@@ -8,10 +8,12 @@ public class PlayerStatus : MonoBehaviour, IDamageable
 
     public event Action<int, int> HpChanged;
     public event Action<int, int> MpChanged;
+    public event Action<int> BlockChanged;
     public event Action Died;
 
     private int _currentHp;
     private int _currentMp;
+    private int _currentBlock;
 
     public int CurrentHp
     {
@@ -28,6 +30,11 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         get { return _currentHp <= 0; }
     }
 
+    public int CurrentBlock
+    {
+        get { return _currentBlock; }
+    }
+
     private void Awake()
     {
         _currentHp = _maxHp;
@@ -38,6 +45,7 @@ public class PlayerStatus : MonoBehaviour, IDamageable
     {
         OnHpChanged();
         OnMpChanged();
+        OnBlockChanged();
     }
 
     public void TakeDamage(int amount)
@@ -47,7 +55,21 @@ public class PlayerStatus : MonoBehaviour, IDamageable
             return;
         }
 
-        _currentHp = Mathf.Max(_currentHp - amount, 0);
+        int blockedAmount = Mathf.Min(_currentBlock, amount);
+        _currentBlock -= blockedAmount;
+        int remainingDamage = amount - blockedAmount;
+
+        if (blockedAmount > 0)
+        {
+            OnBlockChanged();
+        }
+
+        if (remainingDamage <= 0)
+        {
+            return;
+        }
+
+        _currentHp = Mathf.Max(_currentHp - remainingDamage, 0);
         OnHpChanged();
 
         if (IsDead)
@@ -56,7 +78,7 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         }
     }
 
-    public void Heal (int amount)
+    public void Heal(int amount)
     {
         if (IsDead || amount <= 0)
         {
@@ -100,6 +122,23 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         OnMpChanged();
     }
 
+    public void AddBlock(int amount)
+    {
+        if (IsDead || amount <= 0)
+        {
+            return;
+        }
+
+        _currentBlock += amount;
+        OnBlockChanged();
+    }
+
+    public void ResetBlock()
+    {
+        _currentBlock = 0;
+        OnBlockChanged();
+    }
+
     private void OnHpChanged()
     {
         if (HpChanged != null)
@@ -121,6 +160,14 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         if (Died != null)
         {
             Died.Invoke();
+        }
+    }
+
+    private void OnBlockChanged()
+    {
+        if (BlockChanged != null)
+        {
+            BlockChanged.Invoke(_currentBlock);
         }
     }
 }
