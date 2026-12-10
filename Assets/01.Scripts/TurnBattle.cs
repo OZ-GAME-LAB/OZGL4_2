@@ -7,6 +7,8 @@ public sealed class TurnBattle
     public int Mana { get; private set; }
     public int Round { get; private set; } = 1;
     public int Shield { get; private set; }
+    public int PendingDamage => enemyAttack - Shield;
+    public bool CanAct => !Finished && Mana > 0;
     public bool Finished => PlayerHP == 0 || EnemyHP == 0;
     public string Message { get; private set; } = "Choose an action.";
     readonly int maxMana, attack, guard, enemyAttack;
@@ -23,31 +25,28 @@ public sealed class TurnBattle
 
     public void Attack()
     {
-        if (Finished) return;
+        if (!CanAct) return;
         int damage = Math.Min(EnemyHP, attack);
         EnemyHP -= damage;
         Message = "Attack dealt " + damage + ".";
-        SpendMana();
+        Mana--;
     }
 
     public void Defend()
     {
-        if (Finished) return;
+        if (!CanAct) return;
         Shield += Math.Min(guard, enemyAttack - Shield);
         Message = "Guard raised to " + Shield + ".";
-        SpendMana();
+        Mana--;
     }
 
-    void SpendMana()
+    public void EndTurn()
     {
-        Mana--;
-        if (Finished || Mana > 0) return;
-
-        // 방어는 이번 적 공격에만 적용한다.
-        int damage = Math.Min(PlayerHP, enemyAttack - Shield);
+        if (Finished) return;
+        int damage = Math.Min(PlayerHP, PendingDamage);
         PlayerHP -= damage;
         Shield = 0;
-        Message += " Enemy dealt " + damage + ".";
+        Message = "Enemy dealt " + damage + ".";
         if (Finished) return;
         Round++;
         Mana = maxMana;
