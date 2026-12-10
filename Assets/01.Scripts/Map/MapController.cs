@@ -1,44 +1,110 @@
-using JetBrains.Annotations;
+using System;
 using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
 
 namespace Dungeon
 {
-    //지도ㅋ 칸 종류
-
-    public enum NodeType
+    /// <summary>
+    /// 지도 진행 관리: 생성, 현재 위치, 지금 고를 수 있는 칸, 칸 선택.
+    /// 화면은 이벤트만 구독해서 그린다 (MapView는 임시 화면).
+    /// </summary>
+    public class MapController : MonoBehaviour
     {
-        Fight,  //전투
-        Random, //랜덤 (추후 이벤트 / 엘리트 / 상점 등으로 결정
-        Rest,     //휴식
-        Shop,     //상점
-        MidBoss,  //중간 보스
-        FinalBoss //최종보스
+        [SerializeField] private MapRules rules = new MapRules();
+
+        [Tooltip("0이면 실행할 때마다 랜덤 시드")]
+        [SerializeField] private int seed = 0;
+
+        [SerializeField] private bool generateOnStart = true;
+        [SerializeField] private bool logMap = true;
+
+        public MapData Data { get; private set; }
+        public MapNode Current { get; private set; }   // null = 아직 1층을 고르기 전
+        public IReadOnlyList<MapNode> Available => available;
+        public bool IsFinalBossCleared => Current != null && Current.Type == NodeType.FinalBoss;
+
+        // <summary>새 지도가 만들어짐 → 화면을 새로 그린다
+        public event Action<MapData> MapGenerated;
+        // <summary>고를 수 있는 칸이 바뀜 → 버튼 활성/비활성
+        public event Action<IReadOnlyList<MapNode>> AvailableChanged;
+        // 칸에 들어감 → RunFlow가 전투·휴식·이벤트를 연다
+        public event Action<MapNode> NodeEntered;
+
+        private readonly List<MapNode> available = new List<MapNode>();
+
+        private void Start()
+        {
+            if (generateOnStart) Generate(seed);
+        }
+
+        public void Generate(int newSeed)
+        {
+            int useSeed = newSeed != 0 ? newSeed : Environment.TickCount;
+            Data = MapGenerator.Generate(useSeed, rules);
+            Current = null;
+
+            if (logMap) Debug.Log(ToText(Data));
+
+            MapGenerated?.Invoke(Data);
+            RefreshAvailable();
+        }
+
+        public bool CanSelect(MapNode node) => available.Contains(node);
+
+        public bool Select(MapNode node)
+        {
+            if (!CanSelect(node)) return false;
+
+            Current = node;
+            node.Visited = true;
+
+            // 칸 처리 중에는 다른 칸을 못 고르게 비워 둔다
+            available.Clear();
+            AvailableChanged?.Invoke(available);
+
+            NodeEntered?.Invoke(node);
+            return true;
+        }
+
+        //현재 칸(전투·휴식·이벤트)이 끝났을 때 호출 → 다음 층 칸을 고를 수 있게 됨
+        public void CompleteCurrent()
+        {
+            RefreshAvailable();
+        }
+
+        private void RefreshAvailable()
+        {
+            available.Clear();
+            if (Data == null) return;
+
+            if (Current == null) available.AddRange(Data.Floors[0]);
+            else available.AddRange(Current.Next);
+
+            AvailableChanged?.Invoke(available);
+        }
+
+        //콘솔 확인용: 위층부터 아래로 출력
+        public static string ToText(MapData data)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine($"[지도] seed = {data.Seed}");
+            for (int i = data.FloorCount - 1; i >= 0; i--)
+            {
+                sb.Append($"{i + 1,2}층 : ");
+                foreach (var node in data.Floors[i])
+                {
+                    sb.Append($"[{node.Lane}:{node.Type}");
+                    if (node.Next.Count > 0)
+                    {
+                        sb.Append(" →");
+                        foreach (var n in node.Next) sb.Append($" {n.Lane}");
+                    }
+                    sb.Append("] ");
+                }
+                sb.AppendLine();
+            }
+            return sb.ToString();
+        }
     }
-
-    public class MapNode
-    {
-        public int Floor;  //층수. 1층부터 시작함
-        public int Lane;   // 라인(가지)
-        public NodeType Type;
-        public bool Visited; //방문한곳
-        public readonly List<MapNode> Next = new List<MapNode>(); //이어진 다음 층 칸
-
-        public override string ToString() => $"{Floor}층 - {Lane} {Type}";
-
-
-    }
-
-
-
-    // 지도 전체. Floors[0] = > 1층임
-    public class MapData
-    {
-        public int Seed;
-        public readonly List<List<MapNode>> Floors = new List<List<MapNode>>();
-
-        public int FloorCount => Floors.Count;
-
-    }
-
-
 }
