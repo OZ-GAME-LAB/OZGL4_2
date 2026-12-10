@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 648754fbe0c84608b4f400b797b7590f, type: 3}
+  m_Name: ItemDatabase
+  m_EditorClassIdentifier: 
+  items:
+  - {fileID: 6198576915610156674}
+--- !u!114 &6198576915610156674
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_1
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 1
+    displayName: "\uC0C8 \uC544\uC774\uD15C"
+    category: 0
+    tier: 0
+    manaCost: 0
+    effectKey: None
+    value: 0
+    duration: 0
+    width: 1
+    height: 1
+    description: 
