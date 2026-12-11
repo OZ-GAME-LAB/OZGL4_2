@@ -35,6 +35,16 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         get { return _currentBlock; }
     }
 
+    public int MaxHp
+    {
+        get { return _maxHp; }
+    }
+
+    public int MaxMp
+    {
+        get { return _maxMp; }
+    }
+
     private void Awake()
     {
         _currentHp = _maxHp;
@@ -43,6 +53,16 @@ public class PlayerStatus : MonoBehaviour, IDamageable
 
     private void Start()
     {
+        OnHpChanged();
+        OnMpChanged();
+        OnBlockChanged();
+    }
+
+    public void ResetStatus()
+    {
+        _currentHp = _maxHp;
+        _currentMp = _maxMp;
+        _currentBlock = 0;
         OnHpChanged();
         OnMpChanged();
         OnBlockChanged();

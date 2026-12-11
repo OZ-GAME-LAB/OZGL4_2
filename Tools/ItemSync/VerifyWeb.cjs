@@ -31,8 +31,8 @@ const send = data => JSON.parse(context.doPost({postData: {contents: JSON.string
 assert.equal(send({token:'wrong'}).ok, false);
 assert.equal(send({tab:'Other'}).ok, false);
 const first = send({});
-const item = [1001,'검','Weapon','Low',1,'PhysicalDamage',5,0,1,2,'설명',''];
-const other = [2001,'방패','Armor','Low',1,'Block',5,0,2,2,'','10/11'];
+const item = [1001,'검','Weapon','Tier1',1,'PhysicalDamage',5,0,1,2,'설명',''];
+const other = [2001,'방패','Armor','Tier1',1,'Block',5,0,2,2,'','10/11'];
 const write = (revision, rows) => send({action:'write', revision, rows});
 const added = write(first.revision, [item, other]);
 assert.equal(added.ok, true);

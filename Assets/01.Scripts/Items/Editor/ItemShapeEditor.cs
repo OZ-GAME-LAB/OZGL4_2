@@ -38,23 +38,16 @@ internal sealed class ItemShapeEditor : VisualElement
             status.text = "가로와 세로는 1 이상, 클릭 편집 영역은 최대 1024칸입니다.";
             return;
         }
-        string shape = "";
-        if (!string.IsNullOrEmpty(old.shape))
-        {
-            var lines = Enumerable.Range(0, height).Select(y => new string(Enumerable.Range(0, width)
-                .Select(x => old.IsOccupied(x, y) ? '1' : '0').ToArray())).ToArray();
-            if (!lines.Any(line => line.Contains("1"))) lines[0] = "1" + lines[0].Substring(1);
-            shape = string.Join("/", lines);
-        }
-        Save(width, height, shape);
+        var lines = Enumerable.Range(0, height).Select(y => new string(Enumerable.Range(0, width)
+            .Select(x => old.IsOccupied(x, y) ? '1' : '0').ToArray())).ToArray();
+        if (!lines.Any(line => line.Contains("1"))) lines[0] = "1" + lines[0].Substring(1);
+        Save(width, height, string.Join("/", lines));
     }
 
     private void Toggle(int x, int y)
     {
         var current = item.Data;
-        var cells = string.IsNullOrEmpty(current.shape)
-            ? string.Join("/", Enumerable.Repeat(new string('1', current.width), current.height)).ToCharArray()
-            : current.shape.ToCharArray();
+        var cells = current.ShapeText.ToCharArray();
         int index = y * (current.width + 1) + x;
         cells[index] = cells[index] == '1' ? '0' : '1';
         if (!cells.Contains('1')) { status.text = "점유 칸을 하나 이상 남겨 주세요."; return; }
@@ -67,7 +60,7 @@ internal sealed class ItemShapeEditor : VisualElement
         var data = asset.FindProperty("data");
         data.FindPropertyRelative("width").intValue = width;
         data.FindPropertyRelative("height").intValue = height;
-        data.FindPropertyRelative("shape").stringValue = shape.Contains("0") ? shape : "";
+        data.FindPropertyRelative("shape").stringValue = shape;
         asset.ApplyModifiedProperties();
         Draw();
     }

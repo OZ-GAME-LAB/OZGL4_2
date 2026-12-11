@@ -51,7 +51,7 @@ Unity에서 시작하려면 새 ID를 입력하고 **Sub Asset 추가**를 누�
 | A | id | 중복 없는 양의 정수. 기존 ID는 유지 |
 | B | displayName | 표시 이름 |
 | C | category | Weapon, Armor, Gem, Consumable 중 하나 |
-| D | tier | Low, Mid, High 중 하나 |
+| D | tier | Tier1, Tier2, Tier3 중 하나 (1·2·3티어) |
 | E | manaCost | 0 이상의 정수 |
 | F | effectKey | 효과를 구분하는 키. 예시 PhysicalDamage, Block, Heal |
 | G | value | 효과 수치. 음수 포함 정수 |

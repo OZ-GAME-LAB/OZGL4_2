@@ -1,8 +1,9 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 public enum ItemCategory { Weapon, Armor, Gem, Consumable }
-public enum ItemTier { Low, Mid, High }
+public enum ItemTier { Tier1, Tier2, Tier3 }
 
 [Serializable]
 public struct ItemRecord
@@ -18,6 +19,10 @@ public struct ItemRecord
     [Min(1)] public int width, height;
     [TextArea] public string description;
     public string shape;
+
+    public string ShapeText => string.IsNullOrEmpty(shape) && (long)width * height <= 1024
+        ? string.Join("/", Enumerable.Repeat(new string('1', width), height))
+        : shape;
 
     public bool IsOccupied(int x, int y)
     {

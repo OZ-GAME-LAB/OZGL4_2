@@ -15,7 +15,7 @@ internal sealed class ItemTable
 
     public static object[] Cells(ItemRecord r) => new object[] {
         r.id, r.displayName, r.category.ToString(), r.tier.ToString(), r.manaCost,
-        r.effectKey, r.value, r.duration, r.width, r.height, r.description ?? "", r.shape ?? ""
+        r.effectKey, r.value, r.duration, r.width, r.height, r.description ?? "", r.ShapeText ?? ""
     };
 
     public static ItemTable Read(IEnumerable<string[]> rows, bool allowEmpty = false)

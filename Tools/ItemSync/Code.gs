@@ -64,7 +64,7 @@ function validate_(r) {
       ![0,4,6,7,8,9].every(integer) || r[0] <= 0 || r[4] < 0 || r[7] < 0 || r[8] < 1 || r[9] < 1 ||
       ![1,2,3,5,10].every(i => typeof r[i] === 'string' && !r[i].trimStart().startsWith('=')) ||
       !r[1].trim() || !r[5].trim() ||
-      !['Weapon','Armor','Gem','Consumable'].includes(r[2]) || !['Low','Mid','High'].includes(r[3]) ||
+      !['Weapon','Armor','Gem','Consumable'].includes(r[2]) || !['Tier1','Tier2','Tier3'].includes(r[3]) ||
       (['Gem','Consumable'].includes(r[2]) && (r[4] !== 0 || r[8] !== 1 || r[9] !== 1)))
     throw Error('아이템 행의 형식이나 값이 올바르지 않습니다.');
   if (typeof r[11] !== 'string') throw Error('shape는 텍스트여야 합니다.');

@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -11,6 +12,7 @@ public sealed class BattleDemo : MonoBehaviour
     [SerializeField] private OverheadHealthBar playerBar, enemyBar;
     [SerializeField] private Button attackButton, blockButton, turnEndButton, restartButton;
     [SerializeField] private TMP_Text restartText;
+    [SerializeField] private UnityEvent won, lost;
 
     public TurnBattle Battle { get; private set; }
     private int maxMana;
@@ -42,6 +44,11 @@ public sealed class BattleDemo : MonoBehaviour
     }
 
     private void Start()
+    {
+        Begin();
+    }
+
+    public void Begin()
     {
         Battle = new TurnBattle(_playerStatus, enemyHP, attack, blockAmount, enemyAttack);
         Refresh();
@@ -87,7 +94,13 @@ public sealed class BattleDemo : MonoBehaviour
         enemyBar.SetStatus(Battle.Finished ? "Battle over" : $"Next: Attack  {Battle.PendingDamage}");
         restartButton.gameObject.SetActive(Battle.Finished);
         if (Battle.Finished)
-            restartText.text = _playerStatus.IsDead ? "Defeat / Restart" : "Victory / Restart";
+            restartText.text = _playerStatus.IsDead ? "Defeat / Title" : "Victory / Continue";
+    }
+
+    public void Finish()
+    {
+        if (_playerStatus.IsDead) lost.Invoke();
+        else won.Invoke();
     }
 
     public void Restart()
