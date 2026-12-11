@@ -80,7 +80,10 @@ internal sealed class ItemWeb
         var result = JObject.Parse(await Request(endpoint, payload));
         if ((bool?)result["ok"] != true) throw new IOException((string)result["error"] ?? "웹 앱 응답 오류");
         revision = (string)result["revision"];
-        return ItemTable.Read(result["rows"].ToObject<string[][]>(), true);
+        var table = ItemTable.Read(result["rows"].ToObject<string[][]>(), true);
+        if (table.LastRow > 0 && !table.HasShapeColumn)
+            throw new IOException("웹 앱이 shape 열을 반환하지 않습니다. Item 탭의 L1과 Code.gs 배포 버전을 확인하세요.");
+        return table;
     }
 
     public Task<ItemTable> Read() => Call(null);

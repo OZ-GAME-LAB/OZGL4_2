@@ -42,7 +42,7 @@ internal sealed class ItemSheets
 
     public async Task<ItemTable> Read()
     {
-        var json = await Send("/" + Uri.EscapeDataString(tab + "A:K") + "?valueRenderOption=FORMULA");
+        var json = await Send("/" + Uri.EscapeDataString(tab + "A:L") + "?valueRenderOption=FORMULA");
         var rows = json["values"] as JArray ?? new JArray();
         return ItemTable.Read(rows.Select(row => row.Select(cell =>
             Convert.ToString(((JValue)cell).Value, CultureInfo.InvariantCulture) ?? "").ToArray()), true);
@@ -52,11 +52,11 @@ internal sealed class ItemSheets
     {
         var ranges = new JArray();
         void Put(int row, object[] cells) => ranges.Add(new JObject {
-            ["range"] = tab + "A" + row + ":K" + row,
+            ["range"] = tab + "A" + row + ":L" + row,
             ["values"] = new JArray { JArray.FromObject(cells) }
         });
 
-        if (sheet.LastRow == 0) Put(1, ItemTable.Header);
+        if (!sheet.HasShapeColumn) Put(1, ItemTable.Header);
         int last = Math.Max(1, sheet.LastRow);
         foreach (var record in changes)
             Put(sheet.Rows.TryGetValue(record.id, out int row) ? row : ++last, ItemTable.Cells(record));

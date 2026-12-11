@@ -10,14 +10,14 @@ internal sealed class ItemConnectionWindow : EditorWindow
     internal static string Csv => EditorPrefs.GetString(Prefix + "Csv");
     internal static string Endpoint => EditorPrefs.GetString(Prefix + "Endpoint");
     internal static string Token => EditorPrefs.GetString(Prefix + "Token");
-    internal static string Tab => EditorPrefs.GetString(Prefix + "Tab", "Items");
+    internal static string Tab => EditorPrefs.GetString(Prefix + "Tab", "Item");
     [SerializeField] private bool upload;
 
     public static void Open(bool upload)
     {
         var window = CreateInstance<ItemConnectionWindow>();
         window.upload = upload;
-        window.titleContent = new GUIContent(upload ? "시트 업로드 연결" : "시트 연결 설정");
+        window.titleContent = new GUIContent(upload ? "시트 양방향 연결" : "공개 CSV 연결 설정");
         window.minSize = new Vector2(450, upload ? 250 : 145);
         window.ShowUtility();
     }

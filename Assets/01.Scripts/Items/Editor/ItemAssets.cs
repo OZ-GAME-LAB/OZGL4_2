@@ -20,10 +20,12 @@ internal sealed class ItemDataInspector : Editor
         do
         {
             if (SerializedProperty.EqualContents(child, end)) break;
+            if (child.name == "width" || child.name == "height" || child.name == "shape") continue;
             var field = new PropertyField(child.Copy());
             field.SetEnabled(child.name != nameof(ItemRecord.id));
             root.Add(field);
         } while (child.NextVisible(false));
+        root.Add(new ItemShapeEditor((ItemData)target, serializedObject));
         return root;
     }
 }
@@ -31,6 +33,30 @@ internal sealed class ItemDataInspector : Editor
 internal static class ItemAssets
 {
     public const string Path = "Assets/03.Data/ItemDatabase.asset";
+
+    public static void Delete(ItemDatabase db, ItemData item)
+    {
+        if (!db || !item || !db.Items.Contains(item) || !AssetDatabase.IsSubAsset(item) ||
+            AssetDatabase.GetAssetPath(db) != Path || AssetDatabase.GetAssetPath(item) != Path)
+            throw new InvalidOperationException("이 DB에 속한 아이템만 삭제할 수 있습니다.");
+
+        AssetDatabase.SaveAssetIfDirty(item);
+        AssetDatabase.SaveAssetIfDirty(db);
+        Directory.CreateDirectory(ItemDirectSync.BackupFolder);
+        string backup = $"{ItemDirectSync.BackupFolder}/{DateTime.Now:yyyyMMdd-HHmmss-fff}-before-delete-{item.Data.id}.asset.bak";
+        File.Copy(Path, backup);
+
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("Delete item " + item.Data.id);
+        Undo.RegisterCompleteObjectUndo(db, "Remove item reference");
+        db.Remove(item);
+        Undo.DestroyObjectImmediate(item);
+        Undo.CollapseUndoOperations(group);
+        EditorUtility.SetDirty(db);
+        AssetDatabase.SaveAssetIfDirty(db);
+        Debug.Log($"삭제 전 DB 백업  {backup}");
+    }
 
     public static ItemTable Read()
     {
@@ -71,7 +97,8 @@ internal static class ItemAssets
         AssetDatabase.SaveAssetIfDirty(db);
         AssetDatabase.ImportAsset(Path);
         var saved = Read();
-        if (records.Any(r => !saved.Items.TryGetValue(r.id, out var actual) || !actual.Equals(r)))
+        if (records.Any(r => !saved.Items.TryGetValue(r.id, out var actual) ||
+            !ItemTable.Cells(actual).SequenceEqual(ItemTable.Cells(r))))
             throw new InvalidDataException("저장한 아이템을 다시 읽은 결과가 다릅니다. DB를 확인하세요.");
         Selection.activeObject = AssetDatabase.LoadAssetAtPath<ItemDatabase>(Path);
     }

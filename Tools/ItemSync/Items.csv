@@ -1,5 +1,6 @@
-id,displayName,category,tier,manaCost,effectKey,value,duration,width,height,description
-1001,연습용 검,Weapon,Low,1,PhysicalDamage,5,0,1,2,적 하나에게 물리 피해를 준다.
-2001,나무 방패,Armor,Low,1,Block,5,0,2,2,이번 턴에 방어도를 얻는다.
-3001,붉은 보석,Gem,Mid,0,AdjacentAttackBonus,2,0,1,1,인접한 무기의 공격력을 높인다.
-4001,작은 회복약,Consumable,Low,0,Heal,10,0,1,1,체력을 회복한다.
+id,displayName,category,tier,manaCost,effectKey,value,duration,width,height,description,shape
+"1","새 아이템","Weapon","Low","0","None","0","0","1","1","",""
+"1001","연습용 검","Weapon","Low","1","PhysicalDamage","5","0","1","2","적 하나에게 물리 피해를 준다.",""
+"2001","나무 방패","Armor","Low","1","Block","5","0","2","2","이번 턴에 방어도를 얻는다.",""
+"3001","붉은 보석","Gem","Mid","0","AdjacentAttackBonus","2","0","1","1","인접한 무기의 공격력을 높인다.",""
+"4001","작은 회복약","Consumable","Low","0","Heal","10","0","1","1","체력을 회복한다.",""

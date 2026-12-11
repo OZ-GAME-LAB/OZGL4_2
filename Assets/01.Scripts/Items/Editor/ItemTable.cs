@@ -7,14 +7,15 @@ using System.Text;
 
 internal sealed class ItemTable
 {
-    public static readonly string[] Header = "id,displayName,category,tier,manaCost,effectKey,value,duration,width,height,description".Split(',');
+    public static readonly string[] Header = "id,displayName,category,tier,manaCost,effectKey,value,duration,width,height,description,shape".Split(',');
+    public bool HasShapeColumn { get; private set; }
     public readonly Dictionary<int, ItemRecord> Items = new Dictionary<int, ItemRecord>();
     public readonly Dictionary<int, int> Rows = new Dictionary<int, int>();
     public int LastRow { get; private set; }
 
     public static object[] Cells(ItemRecord r) => new object[] {
         r.id, r.displayName, r.category.ToString(), r.tier.ToString(), r.manaCost,
-        r.effectKey, r.value, r.duration, r.width, r.height, r.description ?? ""
+        r.effectKey, r.value, r.duration, r.width, r.height, r.description ?? "", r.shape ?? ""
     };
 
     public static ItemTable Read(IEnumerable<string[]> rows, bool allowEmpty = false)
@@ -25,7 +26,8 @@ internal sealed class ItemTable
             int n = ++table.LastRow;
             if (n == 1)
             {
-                if (!row.SequenceEqual(Header)) throw new InvalidDataException("첫 행의 열 이름과 순서를 확인하세요.\n" + string.Join(",", Header));
+                table.HasShapeColumn = row.SequenceEqual(Header);
+                if (!table.HasShapeColumn && !row.SequenceEqual(Header.Take(Header.Length - 1))) throw new InvalidDataException("첫 행의 열 이름과 순서를 확인하세요.\n" + string.Join(",", Header));
                 continue;
             }
             if (row.All(string.IsNullOrWhiteSpace)) continue;
@@ -43,8 +45,15 @@ internal sealed class ItemTable
                 id = Number(0, 1), displayName = Required(1), category = Choice<ItemCategory>(2),
                 tier = Choice<ItemTier>(3), manaCost = Number(4), effectKey = Required(5),
                 value = Number(6, int.MinValue), duration = Number(7), width = Number(8, 1),
-                height = Number(9, 1), description = Cell(10)
+                height = Number(9, 1), description = Cell(10), shape = Cell(11)
             };
+            if (r.shape.Length > 0)
+            {
+                var lines = r.shape.Split('/');
+                if (!table.HasShapeColumn || !r.shape.Contains("1") || lines.Length != r.height ||
+                    lines.Any(line => line.Length != r.width || line.Any(c => c != '1' && c != '0')))
+                    throw new InvalidDataException($"{n}행 shape와 width, height를 확인하세요. 1은 점유, 0은 빈칸, /는 다음 줄입니다.");
+            }
             if (r.category == ItemCategory.Gem || r.category == ItemCategory.Consumable)
             {
                 if (r.manaCost != 0 || r.width != 1 || r.height != 1)

@@ -45,16 +45,47 @@ internal sealed class ItemDatabaseInspector : Editor
         details = new VisualElement();
         root.Add(details);
         root.Add(new Button(ItemSyncWindow.Open) { text = "아이템 추가 / 로컬 CSV / OAuth" });
-        root.Add(Heading("Google 시트 업로드"));
-        root.Add(new Button(() => ItemSyncWindow.Remote(true)) { text = "변경 내용 시트로 업로드" });
-        root.Add(new Button(() => ItemConnectionWindow.Open(true)) { text = "시트 업로드 연결 열기" });
-        root.Add(Heading("원격 CSV 다운로드"));
-        root.Add(new Button(() => ItemConnectionWindow.Open(false)) { text = "시트 연결 설정 열기" });
-        root.Add(new Button(() => ItemSyncWindow.Remote(false)) { text = "원격 시트에서 다시 동기화" });
+        root.Add(Heading("Google 시트 양방향 동기화"));
+        root.Add(new Button(() => ItemConnectionWindow.Open(true)) { text = "시트 양방향 연결 설정" });
+        root.Add(new Label("검색과 선택에 관계없이 같은 ID의 다른 값을 덮어씁니다. 삭제는 하지 않습니다.")
+            { style = { whiteSpace = WhiteSpace.Normal } });
+        var status = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+        root.Add(new Button(() => Sync(true, root, status)) { text = "바로 업로드   Unity → 시트" });
+        root.Add(new Button(() => Sync(false, root, status)) { text = "바로 가져오기   시트 → Unity" });
+        root.Add(status);
+        root.Add(Heading("공개 CSV 다운로드"));
+        root.Add(new Button(() => ItemConnectionWindow.Open(false)) { text = "공개 CSV 연결 설정" });
+        root.Add(new Button(() => ItemSyncWindow.Remote(false)) { text = "공개 CSV에서 가져오기" });
         root.TrackSerializedObjectValue(serializedObject, _ => Refresh());
         Refresh();
         Select(selected);
         return root;
+    }
+
+    private async void Sync(bool upload, VisualElement root, Label status)
+    {
+        if (string.IsNullOrEmpty(ItemConnectionWindow.Endpoint))
+        {
+            ItemConnectionWindow.Open(true);
+            return;
+        }
+        int selectedId = selected ? selected.Data.id : 0;
+        root.SetEnabled(false);
+        status.text = "동기화 중…";
+        try
+        {
+            status.text = await ItemDirectSync.Apply(upload);
+            if (this && target) Select(((ItemDatabase)target).Find(selectedId));
+        }
+        catch (Exception e)
+        {
+            status.text = "동기화 실패 · " + e.Message;
+            Debug.LogError(status.text);
+        }
+        finally
+        {
+            root.SetEnabled(true);
+        }
     }
 
     private void Refresh()
@@ -92,7 +123,25 @@ internal sealed class ItemDatabaseInspector : Editor
             var editor = new InspectorElement(item);
             editor.RegisterCallback<SerializedPropertyChangeEvent>(_ => Refresh());
             details.Add(editor);
-            details.Add(new Button(() => AssetDatabase.SaveAssetIfDirty(item)) { text = "아이템 저장" });
+            details.Add(new Button(() => Delete(item)) { text = "선택한 아이템 삭제" });
+        }
+        Refresh();
+    }
+
+    private void Delete(ItemData item)
+    {
+        if (!item || !EditorUtility.DisplayDialog("아이템 삭제",
+            $"[{item.Data.id}] {item.Data.displayName}을 Unity DB에서 삭제할까요?\n\n다른 에셋의 참조가 끊길 수 있습니다. 시트에 같은 ID가 남아 있으면 가져올 때 다시 생성됩니다.",
+            "삭제", "취소")) return;
+
+        Select(null);
+        try
+        {
+            ItemAssets.Delete((ItemDatabase)target, item);
+        }
+        catch (Exception e)
+        {
+            EditorUtility.DisplayDialog("아이템 삭제 실패", e.Message, "확인");
         }
         Refresh();
     }

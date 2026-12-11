@@ -17,6 +17,15 @@ public struct ItemRecord
     [Min(0)] public int duration;
     [Min(1)] public int width, height;
     [TextArea] public string description;
+    public string shape;
+
+    public bool IsOccupied(int x, int y)
+    {
+        if (x < 0 || y < 0 || x >= width || y >= height) return false;
+        if (string.IsNullOrEmpty(shape)) return true;
+        long index = y * ((long)width + 1) + x;
+        return index < shape.Length && shape[(int)index] == '1';
+    }
 }
 
 public sealed class ItemData : ScriptableObject

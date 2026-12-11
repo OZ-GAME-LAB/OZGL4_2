@@ -10,5 +10,6 @@ public sealed class ItemDatabase : ScriptableObject
 
 #if UNITY_EDITOR
     public void Add(ItemData item) => items.Add(item);
+    public bool Remove(ItemData item) => items.Remove(item);
 #endif
 }

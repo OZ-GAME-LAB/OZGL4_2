@@ -8,8 +8,9 @@ const sheet = {
   getLastRow: () => rows.length,
   getMaxRows: () => 100,
   getRange: (start, col, count, width) => {
+    if (col === 12 && width === 1) return {setNumberFormat: format => assert.equal(format, '@')};
     assert.equal(col, 1);
-    assert.equal(width, 11);
+    assert.equal(width, 12);
     return {
       getValues: () => rows.slice(start - 1, start - 1 + count),
       getFormulas: () => [],
@@ -30,15 +31,16 @@ const send = data => JSON.parse(context.doPost({postData: {contents: JSON.string
 assert.equal(send({token:'wrong'}).ok, false);
 assert.equal(send({tab:'Other'}).ok, false);
 const first = send({});
-const item = [1001,'검','Weapon','Low',1,'PhysicalDamage',5,0,1,2,'설명'];
-const other = [2001,'방패','Armor','Low',1,'Block',5,0,2,2,''];
+const item = [1001,'검','Weapon','Low',1,'PhysicalDamage',5,0,1,2,'설명',''];
+const other = [2001,'방패','Armor','Low',1,'Block',5,0,2,2,'','10/11'];
 const write = (revision, rows) => send({action:'write', revision, rows});
 const added = write(first.revision, [item, other]);
 assert.equal(added.ok, true);
 assert.equal(added.rows.length, 3);
 assert.equal(write(first.revision, [item]).ok, false);
 assert.equal(write(added.revision, [item, item]).ok, false);
-assert.equal(write(added.revision, [[...item.slice(0,10),'=SUM(A1)']]).ok, false);
+assert.equal(write(added.revision, [[...item.slice(0,10),'=SUM(A1)','']]).ok, false);
+assert.equal(write(added.revision, [[...other.slice(0,11),'00/00']]).ok, false);
 item[6] = 12;
 const updated = write(added.revision, [item]);
 assert.deepEqual(updated.rows.slice(1), [item,other]);

@@ -29,31 +29,37 @@ internal sealed class ItemSyncWindow : EditorWindow
         window.Focus();
     }
 
-    internal static void Remote(bool upload)
+    internal static void DownloadFromWebApp() => Remote(false, true);
+
+    internal static void Remote(bool upload, bool readWebApp = false)
     {
-        if (string.IsNullOrEmpty(upload ? ItemConnectionWindow.Endpoint : ItemConnectionWindow.Csv))
+        bool useWebApp = upload || readWebApp;
+        if (string.IsNullOrEmpty(useWebApp ? ItemConnectionWindow.Endpoint : ItemConnectionWindow.Csv))
         {
-            ItemConnectionWindow.Open(upload);
+            ItemConnectionWindow.Open(useWebApp);
             return;
         }
         var window = CreateInstance<ItemSyncWindow>();
         window.remoteOnly = true;
-        window.titleContent = new GUIContent(upload ? "시트 업로드 비교" : "원격 CSV 비교");
+        window.titleContent = new GUIContent(upload ? "시트 업로드 비교" : readWebApp ? "시트 다운로드 비교" : "원격 CSV 비교");
         window.uploadRemote = upload;
+        window.downloadWebApp = readWebApp;
         window.ShowUtility();
     }
 
     [SerializeField] private bool uploadRemote;
+    [SerializeField] private bool downloadWebApp;
 
     private void CompareRemote()
     {
         Run(() => {
-            if (!uploadRemote)
+            if (!uploadRemote && !downloadWebApp)
             {
                 string csv = ItemConnectionWindow.Csv;
                 return Show(() => ItemWeb.Download(csv), null, "원격 CSV → Unity");
             }
             var web = new ItemWeb(ItemConnectionWindow.Endpoint, ItemConnectionWindow.Token, ItemConnectionWindow.Tab);
+            if (downloadWebApp) return Show(web.Read, null, ItemConnectionWindow.Tab + " → Unity");
             return Show(web.Read, web.Write, "Unity → " + ItemConnectionWindow.Tab);
         });
     }
@@ -94,7 +100,7 @@ internal sealed class ItemSyncWindow : EditorWindow
         local.Add(new Button(ExportCsv) { text = "CSV 내보내기" });
         root.Add(local);
         address = new TextField("시트 URL 또는 ID") { value = EditorPrefs.GetString(Key + "Url") };
-        tab = new TextField("탭 이름") { value = EditorPrefs.GetString(Key + "Tab", "Items") };
+        tab = new TextField("탭 이름") { value = EditorPrefs.GetString(Key + "Tab", "Item") };
         token = new TextField("Access token") { isPasswordField = true };
         foreach (var field in new[] { address, tab, token })
         {

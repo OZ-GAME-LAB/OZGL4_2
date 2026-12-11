@@ -1,4 +1,22 @@
-const HEADER = 'id,displayName,category,tier,manaCost,effectKey,value,duration,width,height,description'.split(',');
+const HEADER = 'id,displayName,category,tier,manaCost,effectKey,value,duration,width,height,description,shape'.split(',');
+
+function setupItemSync() {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  if (!book) throw Error('대상 시트의 확장 프로그램 → Apps Script에서 실행하세요.');
+  const sheet = book.getSheetByName('Item');
+  if (!sheet) throw Error('Item 탭을 찾을 수 없습니다.');
+  const headers = sheet.getRange(1, 1, 1, HEADER.length).getValues()[0];
+  if (JSON.stringify(headers) !== JSON.stringify(HEADER)) throw Error('Item 탭의 A1:L1 헤더를 확인하세요.');
+  const ui = SpreadsheetApp.getUi();
+  const input = ui.prompt('Unity 아이템 연결', book.getName() + ' / Item에 사용할 Unity 공유 토큰을 붙여 넣으세요. 기존 연결 설정은 교체됩니다.', ui.ButtonSet.OK_CANCEL);
+  if (input.getSelectedButton() !== ui.Button.OK) return;
+  const token = input.getResponseText().trim();
+  if (token.length < 32) throw Error('Unity에서 생성한 공유 토큰을 사용하세요.');
+  PropertiesService.getScriptProperties().setProperties({
+    SPREADSHEET_ID: book.getId(), ITEM_TAB: sheet.getName(), UPLOAD_TOKEN: token
+  });
+  ui.alert('연결 설정을 저장했습니다. 웹 앱을 배포하고 Unity에 /exec 주소를 입력하세요.');
+}
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -31,9 +49,9 @@ function snapshot_(sheet) {
   let rows = [];
   if (count) {
     const range = sheet.getRange(1, 1, count, HEADER.length);
-    if (range.getFormulas().some(row => row.some(Boolean))) throw Error('A:K에 수식이 있습니다.');
+    if (range.getFormulas().some(row => row.some(Boolean))) throw Error('A:L에 수식이 있습니다.');
     rows = range.getValues();
-    if (JSON.stringify(rows[0]) !== JSON.stringify(HEADER)) throw Error('Items 헤더를 확인하세요.');
+    if (JSON.stringify(rows[0]) !== JSON.stringify(HEADER)) throw Error('아이템 헤더를 확인하세요.');
   }
   const revision = Utilities.base64Encode(Utilities.computeDigest(
     Utilities.DigestAlgorithm.SHA_256, JSON.stringify(rows), Utilities.Charset.UTF_8));
@@ -49,6 +67,13 @@ function validate_(r) {
       !['Weapon','Armor','Gem','Consumable'].includes(r[2]) || !['Low','Mid','High'].includes(r[3]) ||
       (['Gem','Consumable'].includes(r[2]) && (r[4] !== 0 || r[8] !== 1 || r[9] !== 1)))
     throw Error('아이템 행의 형식이나 값이 올바르지 않습니다.');
+  if (typeof r[11] !== 'string') throw Error('shape는 텍스트여야 합니다.');
+  if (r[11]) {
+    const lines = r[11].split('/');
+    if (!r[11].includes('1') || lines.length !== r[9] ||
+        lines.some(line => line.length !== r[8] || /[^01]/.test(line)))
+      throw Error('shape와 가로·세로 크기를 확인하세요.');
+  }
 }
 
 function apply_(sheet, rows, changes) {
@@ -76,6 +101,7 @@ function apply_(sheet, rows, changes) {
     const start = writes[i][0];
     const group = [];
     while (i < writes.length && writes[i][0] === start + group.length) group.push(writes[i++][1]);
+    sheet.getRange(start, HEADER.length, group.length, 1).setNumberFormat('@');
     sheet.getRange(start, 1, group.length, HEADER.length).setValues(group);
   }
 }

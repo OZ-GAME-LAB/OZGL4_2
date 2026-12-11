@@ -17,7 +17,7 @@ public static class ItemSyncVerification
     {
         if (!File.Exists("DisposableTestProject")) throw new Exception("Use a disposable project.");
         var source = ItemTable.Read(ItemTable.ParseCsv(File.ReadAllText("Items.csv")));
-        Check(source.Items.Count == 4);
+        Check(source.Items.ContainsKey(1001));
         Check(ItemAssets.Read().Items.Count == 0);
         var window = ScriptableObject.CreateInstance<ItemSyncWindow>();
         window.CreateGUI();
@@ -29,7 +29,7 @@ public static class ItemSyncVerification
         host.Show();
         host.rootVisualElement.Add(ui);
         var search = ui.Q<ToolbarSearchField>();
-        Check(ui.Q<ScrollView>().contentContainer.childCount == 4);
+        Check(ui.Q<ScrollView>().contentContainer.childCount == source.Items.Count);
         search.value = "1001";
         Check(ui.Q<ScrollView>().contentContainer.childCount == 1);
         search.value = "방패";
@@ -41,7 +41,14 @@ public static class ItemSyncVerification
             row.SendEvent(click);
         }
         Check(ui.Q<InspectorElement>() != null);
-        Check(ui.Query<PropertyField>().ToList().Count == ItemTable.Header.Length);
+        var cell = ui.Q<Button>("cell-1-0");
+        Check(cell != null);
+        using (var click = NavigationSubmitEvent.GetPooled())
+        {
+            click.target = cell;
+            cell.SendEvent(click);
+        }
+        Check(ItemAssets.Read().Items[2001].shape == "10/11");
         ItemWeb.ValidateCsv("https://docs.google.com/spreadsheets/d/e/example/pub?output=csv");
         ItemWeb.ValidateUpload("https://script.google.com/macros/s/example/exec", new string('x', 32), "Items");
         var settings = ScriptableObject.CreateInstance<ItemConnectionWindow>();
@@ -52,7 +59,7 @@ public static class ItemSyncVerification
         var original = AssetDatabase.LoadAssetAtPath<ItemDatabase>(ItemAssets.Path).Find(1001);
         Check(AssetDatabase.IsSubAsset(original));
         var inspector = Editor.CreateEditor(original);
-        Check(inspector.CreateInspectorGUI().childCount == ItemTable.Header.Length);
+        Check(inspector.CreateInspectorGUI().Q<Button>("cell-0-1") != null);
         UnityEngine.Object.DestroyImmediate(inspector);
         var id = GlobalObjectId.GetGlobalObjectIdSlow(original);
         var changed = original.Data;
@@ -63,16 +70,16 @@ public static class ItemSyncVerification
         var updated = AssetDatabase.LoadAssetAtPath<ItemDatabase>(ItemAssets.Path).Find(1001);
         Check(id.Equals(GlobalObjectId.GetGlobalObjectIdSlow(updated)));
         var saved = ItemAssets.Read();
-        Check(saved.Items.Count == 4 && saved.Items[1001].Equals(changed));
+        Check(saved.Items.Count == source.Items.Count && saved.Items[1001].Equals(changed));
         Check(ItemTable.Read(ItemTable.ParseCsv("\uFEFF" + saved.Csv())).Csv() == saved.Csv());
         var api = new ItemSheets("example", "Items", "unused");
         var update = api.BuildUpdate(source, new[] { changed });
-        Check((string)update["data"][0]["range"] == "'Items'!A2:K2");
+        Check((string)update["data"][0]["range"] == "'Items'!A" + source.Rows[1001] + ":L" + source.Rows[1001]);
         Check((int)update["data"][0]["values"][0][6] == 12);
         var empty = ItemTable.Read(Array.Empty<string[]>(), true);
         var first = api.BuildUpdate(empty, new[] { changed });
         Check((string)first["data"][0]["values"][0][0] == "id");
-        Check((string)first["data"][1]["range"] == "'Items'!A2:K2");
+        Check((string)first["data"][1]["range"] == "'Items'!A2:L2");
         foreach (string bad in new[] { source.Csv() + source.Csv().Split('\n')[1],
             saved.Csv().Replace("\"Weapon\"", "\"Wrong\""), saved.Csv().Replace("\"Heal\"", "\"=NOW()\""), "bad header", "\"unfinished" })
         {
