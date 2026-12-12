@@ -1,0 +1,122 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// 게임 데이터(읽기 전용)를 어디서든 꺼내 쓸 수 있게 해 주는 싱글톤.
+/// 사용법: DataManager.Instance.GetItem(1001)
+///
+/// - Hierarchy에 빈 오브젝트를 만들고 이 스크립트를 붙인 뒤
+///   Inspector의 Item Database 칸에 Assets/03.Data/ItemDatabase 를 끌어다 놓는다.
+/// - 데이터는 "원본" 그대로라 읽기만 한다. 게임 중에 바뀌는 값(개수, 남은 턴 등)은
+///   각자 스크립트(인벤토리, 전투 등)에 따로 저장한다.
+/// </summary>
+// 다른 스크립트의 Awake/Start 보다 먼저 실행되게 순서를 앞당긴다.
+// 그래야 다른 스크립트가 Awake 에서 Instance 를 써도 null 이 아니다.
+[DefaultExecutionOrder(-100)]
+public sealed class DataManager : MonoBehaviour
+{
+    // 어디서든 DataManager.Instance 로 접근한다. 바깥에서는 읽기만 가능.
+    public static DataManager Instance { get; private set; }
+
+    [Header("데이터 에셋 연결")]
+    [Tooltip("Assets/03.Data/ItemDatabase 를 끌어다 놓으세요.")]
+    [SerializeField] private ItemDatabase itemDatabase;
+
+    // ID로 바로 찾기 위한 사전(Dictionary). Awake 에서 한 번만 만든다.
+    // ItemDatabase.Find 는 목록을 처음부터 훑지만, 사전은 바로 찾아서 빠르다.
+    private readonly Dictionary<int, ItemData> itemsById = new Dictionary<int, ItemData>();
+
+    private void Awake()
+    {
+        // 이미 다른 DataManager 가 있으면(씬을 다시 불러왔을 때 등) 새로 생긴 쪽을 지운다.
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+
+        // 씬이 바뀌어도 사라지지 않게 한다.
+        // 주의: 이 기능은 Hierarchy 맨 위(부모가 없는) 오브젝트에서만 동작한다.
+        DontDestroyOnLoad(gameObject);
+
+        BuildCache();
+    }
+
+    private void OnDestroy()
+    {
+        // 내가 지워질 때만 Instance 를 비운다. (중복으로 지워진 쪽은 건드리지 않음)
+        if (Instance == this) Instance = null;
+    }
+
+    // ItemDatabase 안의 아이템들을 ID 사전에 옮겨 담는다.
+    private void BuildCache()
+    {
+        itemsById.Clear();
+
+        if (itemDatabase == null)
+        {
+            Debug.LogError("[DataManager] Item Database 가 연결되지 않았습니다. Inspector 에서 ItemDatabase 에셋을 넣어 주세요.", this);
+            return;
+        }
+
+        foreach (var item in itemDatabase.Items)
+        {
+            if (item == null) continue; // 비어 있는 칸은 건너뛴다.
+
+            int id = item.Data.id;
+            if (itemsById.ContainsKey(id))
+            {
+                // 같은 ID가 두 번 있으면 먼저 들어온 것을 쓰고 경고만 남긴다.
+                Debug.LogWarning($"[DataManager] 중복된 아이템 ID {id} 가 있습니다. 첫 번째 것만 사용합니다.", this);
+                continue;
+            }
+            itemsById.Add(id, item);
+        }
+    }
+
+    // ───────────── 아이템 조회 API ─────────────
+
+    /// <summary>ID로 아이템 하나를 찾는다. 없으면 null 을 돌려준다.</summary>
+    public ItemData GetItem(int id)
+    {
+        itemsById.TryGetValue(id, out var item);
+        return item;
+    }
+
+    /// <summary>ID로 아이템을 찾는다. 찾으면 true. (if 문에서 쓰기 편한 형태)</summary>
+    public bool TryGetItem(int id, out ItemData item) => itemsById.TryGetValue(id, out item);
+
+    /// <summary>ID로 아이템의 실제 값(이름, 마나, 효과 등)을 바로 꺼낸다. 없으면 false.</summary>
+    public bool TryGetRecord(int id, out ItemRecord record)
+    {
+        if (itemsById.TryGetValue(id, out var item))
+        {
+            record = item.Data;
+            return true;
+        }
+        record = default;
+        return false;
+    }
+
+    /// <summary>모든 아이템 목록. (상점, 보상 후보 등에 사용)</summary>
+    public IReadOnlyCollection<ItemData> AllItems => itemsById.Values;
+
+    /// <summary>특정 종류(무기/방어구/보석/소모품)의 아이템만 골라서 돌려준다.</summary>
+    public List<ItemData> GetItemsByCategory(ItemCategory category)
+    {
+        var result = new List<ItemData>();
+        foreach (var item in itemsById.Values)
+            if (item.Data.category == category) result.Add(item);
+        return result;
+    }
+
+    /// <summary>특정 등급(Tier1~3)의 아이템만 골라서 돌려준다.</summary>
+    public List<ItemData> GetItemsByTier(ItemTier tier)
+    {
+        var result = new List<ItemData>();
+        foreach (var item in itemsById.Values)
+            if (item.Data.tier == tier) result.Add(item);
+        return result;
+    }
+}
