@@ -15,7 +15,7 @@ namespace OZGL4.MonsterTest.Editor
 {
     internal static class EliteSceneVerification
     {
-        private const string ScenePath = "Assets/00.Scenes/EliteQuarterViewTest.unity";
+        private const string ScenePath = "Assets/00.Scenes/TestScene/MonsterTestScene/EliteQuarterViewTest.unity";
         private const string PrefabFolder = "Assets/02.Prefabs/Monster/";
         private const string RunningKey = "OZGL4.EliteSceneVerification.Running";
         private const string ResultKey = "OZGL4.EliteSceneVerification.Result";
@@ -229,7 +229,7 @@ namespace OZGL4.MonsterTest.Editor
                 $"Expected an independent prefab at {path}.");
             VerifyNoMissingScripts(asset);
             Require(!AssetDatabase.GetDependencies(path).Any(dependency =>
-                dependency.StartsWith("Assets/01.Scripts/MonsterTest/", StringComparison.Ordinal)),
+                dependency.StartsWith("Assets/01.Scripts/MonsterCombat/Tests/", StringComparison.Ordinal)),
                 $"Unexpected test driver dependency in {path}.");
 
             var clone = UnityEngine.Object.Instantiate(asset);
