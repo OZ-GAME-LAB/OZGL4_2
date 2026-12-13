@@ -1978,6 +1978,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DataManager
   itemDatabase: {fileID: 11400000, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+  monsterDatabase: {fileID: 11400000, guid: 6660a5f12e95038499e1f962d67d0a3b, type: 2}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0

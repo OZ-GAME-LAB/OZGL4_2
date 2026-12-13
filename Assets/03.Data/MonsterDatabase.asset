@@ -1,0 +1,318 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-8665371459117442279
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_24001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 24001
+    displayName: "\uCD5C\uC885\uBCF4\uC2A4"
+    grade: 3
+    type: 3
+    hp: 300
+    attack: 15
+    defense: 8
+    physicalTaken: 80
+    magicTaken: 80
+    chaosTaken: 100
+    actions:
+    - key: 0
+      weight: 30
+    - key: 1
+      weight: 20
+    - key: 9
+      weight: 20
+    - key: 10
+      weight: 15
+    - key: 11
+      weight: 15
+    specialKey: 2
+    specialValue: 10
+    dropItemIds: 
+    description: "\uAC00\uBC29 \uC544\uC774\uD15C 10\uD68C \uC0AC\uC6A9\uB9C8\uB2E4
+      \uD50C\uB808\uC774\uC5B4 \uD134 \uAC15\uC81C \uC885\uB8CC. \uBC18\uC0AC \uBC84\uD504
+      2\uD134. \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-4766103604458033782
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_21003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 21003
+    displayName: "\uC77C\uBC18 \uBC84\uD37C"
+    grade: 0
+    type: 2
+    hp: 30
+    attack: 4
+    defense: 2
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - key: 4
+      weight: 20
+    - key: 0
+      weight: 35
+    - key: 1
+      weight: 25
+    - key: 5
+      weight: 20
+    specialKey: 0
+    specialValue: 0
+    dropItemIds: 
+    description: "\uC544\uAD70 \uD68C\uBCF5, \uC26C\uACE0 \uAC15\uACF5\uACA9. \uB2A5\uB825\uCE58
+      \uC784\uC2DC\uAC12"
+--- !u!114 &-274812315685312879
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_21002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 21002
+    displayName: "\uC77C\uBC18 \uB9C8\uBC95\uD615"
+    grade: 0
+    type: 1
+    hp: 30
+    attack: 5
+    defense: 2
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - key: 3
+      weight: 20
+    - key: 0
+      weight: 45
+    - key: 1
+      weight: 35
+    specialKey: 0
+    specialValue: 0
+    dropItemIds: 
+    description: "\uB9C8\uBC95 \uAE30\uBC18, \uBB3C\uB9AC\uC5D0 \uC57D\uD568. \uB2A5\uB825\uCE58
+      \uC784\uC2DC\uAC12"
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63893805a0a161042abcda33d070bbb6, type: 3}
+  m_Name: MonsterDatabase
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterDatabase
+  monsters:
+  - {fileID: 6660632287600823552}
+  - {fileID: -274812315685312879}
+  - {fileID: -4766103604458033782}
+  - {fileID: 2173525633256616450}
+  - {fileID: 3367954447067040940}
+  - {fileID: 5750906678849448393}
+  - {fileID: 4997489998071278313}
+  - {fileID: -8665371459117442279}
+--- !u!114 &2173525633256616450
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_22001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 22001
+    displayName: "\uC5D8\uB9AC\uD2B8 \uBB3C\uB9AC\uD615"
+    grade: 1
+    type: 0
+    hp: 60
+    attack: 8
+    defense: 4
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - key: 2
+      weight: 20
+    - key: 0
+      weight: 35
+    - key: 1
+      weight: 25
+    - key: 6
+      weight: 20
+    specialKey: 0
+    specialValue: 0
+    dropItemIds: 
+    description: "\uBB3C\uB9AC \uAE30\uBC18, \uB9C8\uBC95\uC5D0 \uC57D\uD568. \uB3C8
+      \uD6D4\uCE58\uAE30. \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &3367954447067040940
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_22002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 22002
+    displayName: "\uC5D8\uB9AC\uD2B8 \uB9C8\uBC95\uD615"
+    grade: 1
+    type: 1
+    hp: 60
+    attack: 8
+    defense: 4
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - key: 3
+      weight: 20
+    - key: 0
+      weight: 35
+    - key: 1
+      weight: 25
+    - key: 7
+      weight: 20
+    specialKey: 0
+    specialValue: 0
+    dropItemIds: 
+    description: "\uB9C8\uBC95 \uAE30\uBC18, \uBB3C\uB9AC\uC5D0 \uC57D\uD568. \uB514\uBC84\uD504[\uBC1B\uD53C\uC99D].
+      \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &4997489998071278313
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_23001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 23001
+    displayName: "\uC911\uAC04\uBCF4\uC2A4"
+    grade: 2
+    type: 3
+    hp: 150
+    attack: 12
+    defense: 6
+    physicalTaken: 80
+    magicTaken: 80
+    chaosTaken: 100
+    actions:
+    - key: 0
+      weight: 35
+    - key: 1
+      weight: 25
+    - key: 9
+      weight: 20
+    - key: 10
+      weight: 20
+    specialKey: 1
+    specialValue: 3
+    dropItemIds: 
+    description: "3\uD134\uB2F9 1\uBC88 \uD589\uB3D9 \uC608\uACE0 \uC228\uAE40. \uC790\uBC84\uD504
+      2\uD134 50% \uC99D\uAC00. \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &5750906678849448393
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_22003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 22003
+    displayName: "\uC5D8\uB9AC\uD2B8 \uBC84\uD37C"
+    grade: 1
+    type: 2
+    hp: 60
+    attack: 7
+    defense: 4
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - key: 4
+      weight: 20
+    - key: 0
+      weight: 35
+    - key: 1
+      weight: 25
+    - key: 8
+      weight: 20
+    specialKey: 0
+    specialValue: 0
+    dropItemIds: 
+    description: "\uBC84\uD504[\uC801 \uB300\uBBF8\uC9C0 \uC99D\uAC00]. \uB2A5\uB825\uCE58
+      \uC784\uC2DC\uAC12"
+--- !u!114 &6660632287600823552
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_21001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 21001
+    displayName: "\uC77C\uBC18 \uBB3C\uB9AC\uD615"
+    grade: 0
+    type: 0
+    hp: 30
+    attack: 5
+    defense: 2
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - key: 2
+      weight: 20
+    - key: 0
+      weight: 45
+    - key: 1
+      weight: 35
+    specialKey: 0
+    specialValue: 0
+    dropItemIds: 
+    description: "\uBB3C\uB9AC \uAE30\uBC18, \uB9C8\uBC95\uC5D0 \uC57D\uD568. \uB2A5\uB825\uCE58
+      \uC784\uC2DC\uAC12"

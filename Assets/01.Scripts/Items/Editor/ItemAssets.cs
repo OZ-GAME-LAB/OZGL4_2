@@ -58,6 +58,42 @@ internal static class ItemAssets
         Debug.Log($"삭제 전 DB 백업  {backup}");
     }
 
+    /// <summary>
+    /// 시트가 주 데이터이므로, 시트(keepIds)에 없는 ID 의 서브에셋을 Unity DB 에서 지운다.
+    /// 지우기 전에 DB 파일을 Library/ItemSyncBackups 에 백업하고, Undo 한 번으로 되돌릴 수 있게 묶는다.
+    /// 지운 개수를 돌려준다.
+    /// </summary>
+    public static int RemoveMissing(ICollection<int> keepIds)
+    {
+        var db = AssetDatabase.LoadAssetAtPath<ItemDatabase>(Path);
+        if (!db) return 0;
+        var targets = db.Items.Where(i => i && !keepIds.Contains(i.Data.id)).ToList();
+        if (targets.Count == 0) return 0;
+
+        // 1) 백업
+        AssetDatabase.SaveAssetIfDirty(db);
+        Directory.CreateDirectory(ItemDirectSync.BackupFolder);
+        string backup = $"{ItemDirectSync.BackupFolder}/{DateTime.Now:yyyyMMdd-HHmmss-fff}-before-sync-delete.asset.bak";
+        File.Copy(Path, backup);
+
+        // 2) 목록에서 빼고 서브에셋 삭제 (Undo 한 묶음)
+        Undo.IncrementCurrentGroup();
+        int group = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName("Remove items missing from sheet");
+        Undo.RegisterCompleteObjectUndo(db, "Remove item references");
+        foreach (var item in targets)
+        {
+            Debug.Log($"시트에 없는 아이템 삭제  {item.Data.id} {item.Data.displayName}");
+            db.Remove(item);
+            Undo.DestroyObjectImmediate(item);
+        }
+        Undo.CollapseUndoOperations(group);
+        EditorUtility.SetDirty(db);
+        AssetDatabase.SaveAssetIfDirty(db);
+        Debug.Log($"삭제 전 DB 백업  {backup}");
+        return targets.Count;
+    }
+
     public static ItemTable Read()
     {
         var db = AssetDatabase.LoadAssetAtPath<ItemDatabase>(Path);

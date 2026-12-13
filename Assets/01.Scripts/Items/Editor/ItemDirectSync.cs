@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -31,7 +32,11 @@ internal static class ItemDirectSync
             var destination = upload ? remote : local;
             var changes = source.Items.Values.Where(item =>
                 !destination.Items.TryGetValue(item.id, out var old) || !old.Equals(item)).ToList();
-            if (changes.Count == 0) return "반영할 변경이 없습니다.";
+            // 시트 → Unity 일 때만: 시트가 주 데이터이므로 시트에 없는 ID 는 Unity 에서 지운다.
+            var removed = upload ? new int[0] : local.Items.Keys.Except(remote.Items.Keys).ToArray();
+            if (!upload && remote.Items.Count == 0 && removed.Length > 0)
+                throw new InvalidOperationException("시트에 아이템이 0개입니다. 실수로 전부 지워지는 것을 막기 위해 중단합니다. 탭 이름과 시트를 확인하세요.");
+            if (changes.Count == 0 && removed.Length == 0) return "반영할 변경이 없습니다.";
 
             Directory.CreateDirectory(BackupFolder);
             string side = upload ? "Sheet" : "Unity";
@@ -39,10 +44,16 @@ internal static class ItemDirectSync
             File.WriteAllText(path, destination.Csv(), new UTF8Encoding(true));
 
             if (upload) await web.Write(remote, changes);
-            else ItemAssets.Apply(changes);
+            else
+            {
+                // 삭제 먼저, 그다음 추가·수정
+                ItemAssets.RemoveMissing(new HashSet<int>(remote.Items.Keys));
+                if (changes.Count > 0) ItemAssets.Apply(changes);
+            }
 
             int added = changes.Count(item => !destination.Items.ContainsKey(item.id));
-            return $"{(upload ? "업로드" : "가져오기")} 완료 · 추가 {added}개 · 수정 {changes.Count - added}개";
+            return $"{(upload ? "업로드" : "가져오기")} 완료 · 추가 {added}개 · 수정 {changes.Count - added}개"
+                + (upload ? "" : $" · 삭제 {removed.Length}개");
         }
         finally
         {

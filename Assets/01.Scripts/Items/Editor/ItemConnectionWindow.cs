@@ -10,7 +10,12 @@ internal sealed class ItemConnectionWindow : EditorWindow
     internal static string Csv => EditorPrefs.GetString(Prefix + "Csv");
     internal static string Endpoint => EditorPrefs.GetString(Prefix + "Endpoint");
     internal static string Token => EditorPrefs.GetString(Prefix + "Token");
-    internal static string Tab => EditorPrefs.GetString(Prefix + "Tab", "Item");
+    // 아이템 탭 이름. 팝업이 아니라 ItemDatabase Inspector 에서 바로 고친다. (몬스터 탭 이름과 같은 방식)
+    internal static string Tab
+    {
+        get => EditorPrefs.GetString(Prefix + "Tab", "Item");
+        set => EditorPrefs.SetString(Prefix + "Tab", value);
+    }
     [SerializeField] private bool upload;
 
     public static void Open(bool upload)
@@ -18,7 +23,7 @@ internal sealed class ItemConnectionWindow : EditorWindow
         var window = CreateInstance<ItemConnectionWindow>();
         window.upload = upload;
         window.titleContent = new GUIContent(upload ? "시트 양방향 연결" : "공개 CSV 연결 설정");
-        window.minSize = new Vector2(450, upload ? 250 : 145);
+        window.minSize = new Vector2(450, upload ? 225 : 145);
         window.ShowUtility();
     }
 
@@ -32,12 +37,10 @@ internal sealed class ItemConnectionWindow : EditorWindow
             : "Items 탭의 CSV 다운로드 주소를 입력하세요. 웹에 게시한 데이터는 공개됩니다. 주소는 이 PC에만 저장됩니다.", HelpBoxMessageType.Info));
         var url = new TextField(upload ? "Apps Script 웹 앱 URL" : "아이템 CSV") { value = upload ? Endpoint : Csv };
         var secret = new TextField("업로드 토큰") { isPasswordField = true, value = Token };
-        var tab = new TextField("아이템 탭 이름") { value = Tab };
         root.Add(url);
         if (upload)
         {
             root.Add(secret);
-            root.Add(tab);
             root.Add(new Button(() => {
                 string path = Path.GetFullPath("Tools/ItemSync/Code.gs");
                 if (File.Exists(path)) EditorUtility.RevealInFinder(path);
@@ -55,10 +58,9 @@ internal sealed class ItemConnectionWindow : EditorWindow
                 string address = url.value.Trim();
                 if (upload)
                 {
-                    if (address != "" || secret.value != "") ItemWeb.ValidateUpload(address, secret.value.Trim(), tab.value.Trim());
+                    if (address != "" || secret.value != "") ItemWeb.ValidateUpload(address, secret.value.Trim(), Tab); // 탭 이름은 Inspector 에서 저장된 값을 쓴다.
                     EditorPrefs.SetString(Prefix + "Endpoint", address);
                     EditorPrefs.SetString(Prefix + "Token", secret.value.Trim());
-                    EditorPrefs.SetString(Prefix + "Tab", tab.value.Trim());
                 }
                 else
                 {

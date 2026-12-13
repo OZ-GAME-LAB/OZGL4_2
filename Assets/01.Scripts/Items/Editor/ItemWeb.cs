@@ -38,7 +38,8 @@ internal sealed class ItemWeb
             throw new ArgumentException("Google Sheets CSV 다운로드 URL을 입력하세요.");
     }
 
-    private static async Task<string> Request(string address, JObject body = null)
+    // MonsterWeb 도 같은 요청 함수를 쓰도록 internal 로 연다.
+    internal static async Task<string> Request(string address, JObject body = null)
     {
         var uri = new Uri(address);
         for (int i = 0; i < 5; i++)

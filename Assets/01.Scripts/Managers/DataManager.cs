@@ -3,10 +3,12 @@ using UnityEngine;
 
 /// <summary>
 /// 게임 데이터(읽기 전용)를 어디서든 꺼내 쓸 수 있게 해 주는 싱글톤.
-/// 사용법: DataManager.Instance.GetItem(1001)
+/// 사용법: DataManager.Instance.GetItem(1001), DataManager.Instance.GetMonster(101)
 ///
 /// - Hierarchy에 빈 오브젝트를 만들고 이 스크립트를 붙인 뒤
-///   Inspector의 Item Database 칸에 Assets/03.Data/ItemDatabase 를 끌어다 놓는다.
+///   Inspector의 Item Database 칸에 Assets/03.Data/ItemDatabase 를,
+///   Monster Database 칸에 Assets/03.Data/MonsterDatabase 를 끌어다 놓는다.
+/// - 아이템과 몬스터는 서로 다른 에셋이다. 몬스터 드랍처럼 서로를 가리킬 때는 ID 로만 참조한다.
 /// - 데이터는 "원본" 그대로라 읽기만 한다. 게임 중에 바뀌는 값(개수, 남은 턴 등)은
 ///   각자 스크립트(인벤토리, 전투 등)에 따로 저장한다.
 /// </summary>
@@ -19,12 +21,13 @@ public sealed class DataManager : MonoBehaviour
     public static DataManager Instance { get; private set; }
 
     [Header("데이터 에셋 연결")]
-    [Tooltip("Assets/03.Data/ItemDatabase 를 끌어다 놓으세요.")]
     [SerializeField] private ItemDatabase itemDatabase;
+    [SerializeField] private MonsterDatabase monsterDatabase;
 
     // ID로 바로 찾기 위한 사전(Dictionary). Awake 에서 한 번만 만든다.
     // ItemDatabase.Find 는 목록을 처음부터 훑지만, 사전은 바로 찾아서 빠르다.
     private readonly Dictionary<int, ItemData> itemsById = new Dictionary<int, ItemData>();
+    private readonly Dictionary<int, MonsterData> monstersById = new Dictionary<int, MonsterData>();
 
     private void Awake()
     {
@@ -41,6 +44,7 @@ public sealed class DataManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         BuildCache();
+        BuildMonsterCache();
     }
 
     private void OnDestroy()
@@ -117,6 +121,96 @@ public sealed class DataManager : MonoBehaviour
         var result = new List<ItemData>();
         foreach (var item in itemsById.Values)
             if (item.Data.tier == tier) result.Add(item);
+        return result;
+    }
+
+    // ───────────── 몬스터 ─────────────
+
+    // MonsterDatabase 안의 몬스터들을 ID 사전에 옮겨 담는다.
+    // 아이템 캐시를 먼저 만든 뒤 호출해야 드랍 아이템 ID 검사가 동작한다.
+    private void BuildMonsterCache()
+    {
+        monstersById.Clear();
+
+        if (monsterDatabase == null)
+        {
+            Debug.LogError("[DataManager] Monster Database 가 연결되지 않았습니다. Inspector 에서 MonsterDatabase 에셋을 넣어 주세요.", this);
+            return;
+        }
+
+        foreach (var monster in monsterDatabase.Monsters)
+        {
+            if (monster == null) continue; // 비어 있는 칸은 건너뛴다.
+
+            int id = monster.Data.id;
+            if (monstersById.ContainsKey(id))
+            {
+                Debug.LogWarning($"[DataManager] 중복된 몬스터 ID {id} 가 있습니다. 첫 번째 것만 사용합니다.", this);
+                continue;
+            }
+            monstersById.Add(id, monster);
+
+            // 드랍 아이템 ID 가 ItemDatabase 에 실제로 있는지 확인한다. (오타 조기 발견용)
+            var drops = monster.Data.dropItemIds;
+            if (drops == null) continue;
+            foreach (int itemId in drops)
+                if (!itemsById.ContainsKey(itemId))
+                    Debug.LogWarning($"[DataManager] 몬스터 {id} 의 드랍 아이템 ID {itemId} 가 ItemDatabase 에 없습니다.", this);
+        }
+    }
+
+    // ───────────── 몬스터 조회 API ─────────────
+
+    /// <summary>ID로 몬스터 하나를 찾는다. 없으면 null 을 돌려준다.</summary>
+    public MonsterData GetMonster(int id)
+    {
+        monstersById.TryGetValue(id, out var monster);
+        return monster;
+    }
+
+    /// <summary>ID로 몬스터를 찾는다. 찾으면 true.</summary>
+    public bool TryGetMonster(int id, out MonsterData monster) => monstersById.TryGetValue(id, out monster);
+
+    /// <summary>ID로 몬스터의 실제 값(HP, 행동 확률 등)을 바로 꺼낸다. 없으면 false.</summary>
+    public bool TryGetMonsterRecord(int id, out MonsterRecord record)
+    {
+        if (monstersById.TryGetValue(id, out var monster))
+        {
+            record = monster.Data;
+            return true;
+        }
+        record = default;
+        return false;
+    }
+
+    /// <summary>모든 몬스터 목록. (전투 편성 후보 등에 사용)</summary>
+    public IReadOnlyCollection<MonsterData> AllMonsters => monstersById.Values;
+
+    /// <summary>특정 등급(일반/엘리트/중간보스/최종보스)의 몬스터만 골라서 돌려준다.</summary>
+    public List<MonsterData> GetMonstersByGrade(MonsterGrade grade)
+    {
+        var result = new List<MonsterData>();
+        foreach (var monster in monstersById.Values)
+            if (monster.Data.grade == grade) result.Add(monster);
+        return result;
+    }
+
+    /// <summary>특정 유형(물리/마법/버퍼/보스)의 몬스터만 골라서 돌려준다.</summary>
+    public List<MonsterData> GetMonstersByType(MonsterType type)
+    {
+        var result = new List<MonsterData>();
+        foreach (var monster in monstersById.Values)
+            if (monster.Data.type == type) result.Add(monster);
+        return result;
+    }
+
+    /// <summary>몬스터가 떨어뜨리는 아이템들을 ItemDatabase 에서 찾아 돌려준다. 없는 ID 는 건너뛴다.</summary>
+    public List<ItemData> GetDropItems(int monsterId)
+    {
+        var result = new List<ItemData>();
+        if (!monstersById.TryGetValue(monsterId, out var monster) || monster.Data.dropItemIds == null) return result;
+        foreach (int itemId in monster.Data.dropItemIds)
+            if (itemsById.TryGetValue(itemId, out var item)) result.Add(item);
         return result;
     }
 }

@@ -44,22 +44,55 @@ internal sealed class ItemDatabaseInspector : Editor
         root.Add(Heading("선택한 데이터"));
         details = new VisualElement();
         root.Add(details);
-        root.Add(new Button(ItemSyncWindow.Open) { text = "아이템 추가 / 로컬 CSV / OAuth" });
+
+        root.Add(Heading("새 아이템 추가"));
+        var addRow = new VisualElement { style = { flexDirection = FlexDirection.Row } };
+        var newId = new IntegerField("새 ID") { value = NextId(), style = { flexGrow = 1 } };
+        addRow.Add(newId);
+        addRow.Add(new Button(() => {
+            try { Select(AddItem(newId.value)); newId.value = NextId(); }
+            catch (Exception e) { EditorUtility.DisplayDialog("아이템 추가", e.Message, "확인"); }
+        }) { text = "Sub Asset 추가" });
+        root.Add(addRow);
         root.Add(Heading("Google 시트 양방향 동기화"));
-        root.Add(new Button(() => ItemConnectionWindow.Open(true)) { text = "시트 양방향 연결 설정" });
-        root.Add(new Label("검색과 선택에 관계없이 같은 ID의 다른 값을 덮어씁니다. 삭제는 하지 않습니다.")
-            { style = { whiteSpace = WhiteSpace.Normal } });
         var status = new Label { style = { whiteSpace = WhiteSpace.Normal } };
-        root.Add(new Button(() => Sync(true, root, status)) { text = "바로 업로드   Unity → 시트" });
-        root.Add(new Button(() => Sync(false, root, status)) { text = "바로 가져오기   시트 → Unity" });
+        root.Add(new Button(() => Sync(true, root, status)) { text = "업로드   Unity → 시트" });
+        root.Add(new Button(() => Sync(false, root, status)) { text = "동기화   시트 → Unity" });
         root.Add(status);
-        root.Add(Heading("공개 CSV 다운로드"));
-        root.Add(new Button(() => ItemConnectionWindow.Open(false)) { text = "공개 CSV 연결 설정" });
-        root.Add(new Button(() => ItemSyncWindow.Remote(false)) { text = "공개 CSV에서 가져오기" });
+
+        // 동기화 버튼과 연결 설정 사이 간격
+        root.Add(new VisualElement { style = { height = 12 } });
+        root.Add(new Button(() => ItemConnectionWindow.Open(true)) { text = "시트 양방향 연결 설정" });
+
+        var tabName = new TextField("아이템 탭 이름") { value = ItemConnectionWindow.Tab, isDelayed = true };
+        tabName.RegisterValueChangedCallback(e => {
+            ItemConnectionWindow.Tab = string.IsNullOrWhiteSpace(e.newValue) ? "Item" : e.newValue.Trim();
+            tabName.SetValueWithoutNotify(ItemConnectionWindow.Tab);
+        });
+        root.Add(tabName);
         root.TrackSerializedObjectValue(serializedObject, _ => Refresh());
         Refresh();
         Select(selected);
         return root;
+    }
+
+    // 지금 DB 에서 가장 큰 ID + 1 을 새 ID 후보로 쓴다. (비어 있으면 1001)
+    private int NextId()
+    {
+        var db = (ItemDatabase)target;
+        return db && db.Items.Any(i => i) ? db.Items.Where(i => i).Max(i => i.Data.id) + 1 : 1001;
+    }
+
+    // 기본값 아이템을 서브에셋으로 추가하고, 추가된 아이템을 돌려준다.
+    // 이름과 효과는 추가한 뒤 Inspector 에서 고친다.
+    private ItemData AddItem(int id)
+    {
+        if (id <= 0 || ItemAssets.Read().Items.ContainsKey(id))
+            throw new ArgumentException("사용하지 않은 양의 정수 ID를 입력하세요.");
+        ItemAssets.Apply(new[] { new ItemRecord {
+            id = id, displayName = "새 아이템", effectKey = "None", width = 1, height = 1
+        } });
+        return ((ItemDatabase)target).Find(id);
     }
 
     private async void Sync(bool upload, VisualElement root, Label status)
@@ -108,7 +141,7 @@ internal sealed class ItemDatabaseInspector : Editor
             list.Add(row);
         }
         int shown = list.contentContainer.childCount;
-        if (shown == 0) list.Add(new Label(items.Length == 0 ? "CSV를 가져오거나 아이템을 추가하세요." : "검색 결과가 없습니다."));
+        if (shown == 0) list.Add(new Label(items.Length == 0 ? "시트에서 가져오거나 아이템을 추가하세요." : "검색 결과가 없습니다."));
         counts.text = $"표시 {shown} / 전체 {items.Length}    " + string.Join("   ", Categories.Select((name, i) =>
             $"{name} {items.Count(x => (int)x.Data.category == i)}"));
     }
