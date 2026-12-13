@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using OZGL4.Monsters;
+using UnitType = global::OZGL4.Monsters.MonsterType;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -107,9 +108,9 @@ namespace OZGL4.MonsterTest.Editor
                     arena = VerifyLinks(activeScene);
                     Require(arena.Battle != null && arena.Battle.PlayerHp == 100 &&
                         arena.Battle.PlayerMana == 3 && arena.Battle.PlayerGold == 20, "Incorrect starting player stats.");
-                    VerifyPrefab(MonsterType.Physical, 52, 12);
-                    VerifyPrefab(MonsterType.Magic, 44, 10);
-                    VerifyPrefab(MonsterType.Support, 48, 6);
+                    VerifyPrefab(UnitType.Physical, 52, 12);
+                    VerifyPrefab(UnitType.Magic, 44, 10);
+                    VerifyPrefab(UnitType.Support, 48, 6);
                     combatChecks = Exercise().GetEnumerator();
                 }
                 else
@@ -141,17 +142,17 @@ namespace OZGL4.MonsterTest.Editor
 
         private static IEnumerable<Action<EliteBattle>> Exercise()
         {
-            arena.ResetEncounter(MonsterType.Physical, false);
+            arena.ResetEncounter(UnitType.Physical, false);
             BeginTurn(EliteMove.Wait);
             yield return battle => Require(battle.PlayerGold == 15 && battle.PlayerHp == 90,
                 "Golden Hook did not steal 5 gold and preserve the expected HP.");
 
-            arena.ResetEncounter(MonsterType.Physical, false);
+            arena.ResetEncounter(UnitType.Physical, false);
             BeginTurn(EliteMove.Guard);
             yield return battle => Require(battle.PlayerGold == 20 && battle.PlayerHp == 95,
                 "Guard did not block Golden Hook and halve the attack.");
 
-            arena.ResetEncounter(MonsterType.Magic, false);
+            arena.ResetEncounter(UnitType.Magic, false);
             BeginTurn(EliteMove.Wait);
             yield return battle => Require(battle.IsVulnerable && battle.PlayerHp == 73,
                 "Vulnerability did not increase the first round's damage by 50%.");
@@ -159,12 +160,12 @@ namespace OZGL4.MonsterTest.Editor
             yield return battle => Require(!battle.IsVulnerable && battle.PlayerHp == 58,
                 "Vulnerability did not affect the next round and then expire.");
 
-            arena.ResetEncounter(MonsterType.Magic, false);
+            arena.ResetEncounter(UnitType.Magic, false);
             BeginTurn(EliteMove.PhysicalAttack);
             yield return battle => Require(!battle.IsVulnerable && battle.PlayerHp == 82,
                 "The physical counter did not interrupt the vulnerability cast.");
 
-            arena.ResetEncounter(MonsterType.Support, false);
+            arena.ResetEncounter(UnitType.Support, false);
             BeginTurn(EliteMove.Wait);
             yield return battle => Require(battle.PlayerHp == 86 && battle.Enemies[0].IsBuffed &&
                 !battle.Enemies[1].IsBuffed && !battle.Enemies[2].IsBuffed,
@@ -173,7 +174,7 @@ namespace OZGL4.MonsterTest.Editor
             yield return battle => Require(battle.PlayerHp == 64 && !battle.Enemies[0].IsBuffed,
                 "The physical ally's boost did not apply once on its next attack.");
 
-            arena.ResetEncounter(MonsterType.Support, false);
+            arena.ResetEncounter(UnitType.Support, false);
             BeginTurn(EliteMove.MagicAttack);
             yield return battle => Require(battle.PlayerHp == 90 && battle.PlayerMana == 2 &&
                 battle.Enemies.All(enemy => !enemy.IsBuffed),
@@ -205,7 +206,7 @@ namespace OZGL4.MonsterTest.Editor
             for (int i = 0; i < units.arraySize; i++)
             {
                 var unit = units.GetArrayElementAtIndex(i).objectReferenceValue as MonsterUnit;
-                var type = (MonsterType)i;
+                var type = (UnitType)i;
                 Require(unit != null && unit.IsElite && unit.Type == type, $"Incorrect MonsterUnit at index {i}.");
                 // The saved prefab link is an authoring property. Play mode can unpack scene instances.
                 if (!Application.isPlaying)
@@ -218,9 +219,9 @@ namespace OZGL4.MonsterTest.Editor
             return driver;
         }
 
-        private static string PrefabPath(MonsterType type) => $"{PrefabFolder}Elite{type}Monster.prefab";
+        private static string PrefabPath(UnitType type) => $"{PrefabFolder}Elite{type}Monster.prefab";
 
-        private static void VerifyPrefab(MonsterType type, int hp, int damage)
+        private static void VerifyPrefab(UnitType type, int hp, int damage)
         {
             string path = PrefabPath(type);
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);

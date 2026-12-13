@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using OZGL4.Monsters;
+using UnitType = global::OZGL4.Monsters.MonsterType;
 
 namespace OZGL4.MonsterTest
 {
@@ -130,19 +131,19 @@ namespace OZGL4.MonsterTest
         public bool IsOver => HasWon || HasLost;
         public bool IsBusy { get; private set; }
         public MonsterUnit Target { get; private set; }
-        public MonsterType Focus { get; private set; }
+        public UnitType Focus { get; private set; }
         public bool Weighted { get; private set; }
         public IReadOnlyList<EliteMonster> Enemies { get; }
         public IReadOnlyList<MonsterBattleEvent> Events { get; }
 
-        public EliteBattle(MonsterUnit[] units, MonsterType focus = MonsterType.Physical, bool weighted = false, Random random = null)
+        public EliteBattle(MonsterUnit[] units, UnitType focus = UnitType.Physical, bool weighted = false, Random random = null)
         {
             if (units == null)
                 throw new ArgumentNullException(nameof(units));
             if (units.Length != 3 ||
-                units[0] == null || units[0].Type != MonsterType.Physical ||
-                units[1] == null || units[1].Type != MonsterType.Magic ||
-                units[2] == null || units[2].Type != MonsterType.Support)
+                units[0] == null || units[0].Type != UnitType.Physical ||
+                units[1] == null || units[1].Type != UnitType.Magic ||
+                units[2] == null || units[2].Type != UnitType.Support)
             {
                 throw new ArgumentException("물리형, 마법형, 버퍼형 순서로 몬스터 3마리가 필요합니다.", nameof(units));
             }
@@ -159,11 +160,11 @@ namespace OZGL4.MonsterTest
             Restart(focus, weighted);
         }
 
-        public void Restart(MonsterType focus, bool weighted)
+        public void Restart(UnitType focus, bool weighted)
         {
             if (IsBusy)
                 return;
-            if (focus != MonsterType.Physical && focus != MonsterType.Magic && focus != MonsterType.Support)
+            if (focus != UnitType.Physical && focus != UnitType.Magic && focus != UnitType.Support)
                 throw new ArgumentOutOfRangeException(nameof(focus));
 
             Focus = focus;
@@ -235,8 +236,8 @@ namespace OZGL4.MonsterTest
                 return 0;
 
             bool weak = move == EliteMove.PhysicalAttack
-                ? Target.Type == MonsterType.Magic
-                : Target.Type == MonsterType.Physical;
+                ? Target.Type == UnitType.Magic
+                : Target.Type == UnitType.Physical;
             int damage = weak ? WeaknessDamage : AttackDamage;
             return FindEnemy(Target).IsGuarding ? damage / 2 : damage;
         }
@@ -444,7 +445,7 @@ namespace OZGL4.MonsterTest
             {
                 victim.IsGuarding = false;
                 Record("defeated", PlayerName, $"{victim.DisplayName} 처치", victim.DisplayName);
-                if (victim.Unit.Type == MonsterType.Physical)
+                if (victim.Unit.Type == UnitType.Physical)
                 {
                     tauntThroughRound = 0;
                     if (StolenGold > 0)
@@ -454,7 +455,7 @@ namespace OZGL4.MonsterTest
                         StolenGold = 0;
                     }
                 }
-                else if (victim.Unit.Type == MonsterType.Support)
+                else if (victim.Unit.Type == UnitType.Support)
                 {
                     foreach (EliteMonster enemy in enemies)
                         enemy.IsBuffed = false;

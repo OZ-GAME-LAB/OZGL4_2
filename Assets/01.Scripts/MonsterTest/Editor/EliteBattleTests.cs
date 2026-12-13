@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using OZGL4.Monsters;
+using UnitType = global::OZGL4.Monsters.MonsterType;
 using UnityEditor;
 using UnityEngine;
 
@@ -42,7 +43,7 @@ namespace OZGL4.MonsterTest
             }
             Require(battle.Round == 2 && battle.PlayerHp == 90 && battle.StolenGold == 5, "탈취 다음 라운드");
 
-            battle.Restart(MonsterType.Physical, false);
+            battle.Restart(UnitType.Physical, false);
             Resolve(battle, EliteMove.Guard);
             Require(battle.PlayerGold == 20 && battle.StolenGold == 0 &&
                 battle.PlayerHp == 95 && !battle.PlayerGuarding, "방어로 탈취 차단");
@@ -60,7 +61,7 @@ namespace OZGL4.MonsterTest
 
         private static void VerifyCurse(Fixture fixture)
         {
-            EliteBattle battle = fixture.Create(MonsterType.Magic);
+            EliteBattle battle = fixture.Create(UnitType.Magic);
             Require(battle.PreviewHp(false) == 73, "낙인 뒤 같은 턴 피해 예고");
             Resolve(battle, EliteMove.Wait);
             Require(battle.IsVulnerable && battle.PlayerHp == 73, "낙인 적용과 피해 증가");
@@ -69,13 +70,13 @@ namespace OZGL4.MonsterTest
             Require(guardedHp == 66 && battle.PlayerHp == guardedHp &&
                 !battle.IsVulnerable && battle.Events.Any(item => item.Kind == "curseExpired"), "낙인 만료와 방어 피해");
 
-            battle.Restart(MonsterType.Magic, false);
+            battle.Restart(UnitType.Magic, false);
             Require(battle.PreviewAttack(EliteMove.PhysicalAttack) == 21, "마법형 물리 약점");
             Resolve(battle, EliteMove.PhysicalAttack);
             Require(fixture.Magic.CurrentHp == 23 && !battle.IsVulnerable &&
                 battle.PlayerHp == 82 && battle.Events.Any(item => item.Kind == "interrupt"), "물리 공격으로 낙인 차단");
 
-            battle = fixture.Create(MonsterType.Magic, new SequenceRandom(20, 90, 55));
+            battle = fixture.Create(UnitType.Magic, new SequenceRandom(20, 90, 55));
             Resolve(battle, EliteMove.Wait);
             Resolve(battle, EliteMove.Wait);
             Require(battle.IsVulnerable && battle.PlayerHp == 64, "연속 낙인 지속 시간 갱신");
@@ -83,7 +84,7 @@ namespace OZGL4.MonsterTest
 
         private static void VerifyBuff(Fixture fixture)
         {
-            EliteBattle battle = fixture.Create(MonsterType.Support);
+            EliteBattle battle = fixture.Create(UnitType.Support);
             Require(battle.PreviewHp(false) == 86, "강화 뒤 같은 턴 피해 예고");
             Resolve(battle, EliteMove.Wait);
             Require(battle.PlayerHp == 86 && battle.Enemies[0].IsBuffed &&
@@ -91,13 +92,13 @@ namespace OZGL4.MonsterTest
             Resolve(battle, EliteMove.Wait);
             Require(battle.PlayerHp == 64 && !battle.Enemies[0].IsBuffed, "다음 공격에서 남은 강화 소모");
 
-            battle.Restart(MonsterType.Support, false);
+            battle.Restart(UnitType.Support, false);
             Resolve(battle, EliteMove.MagicAttack);
             Require(battle.PlayerMana == 2 && battle.PlayerHp == 90 &&
                 battle.Enemies.All(enemy => !enemy.IsBuffed) &&
                 battle.Events.Any(item => item.Kind == "interrupt"), "마법 공격으로 강화 차단");
 
-            battle = fixture.Create(MonsterType.Support, new SequenceRandom(55, 55, 90));
+            battle = fixture.Create(UnitType.Support, new SequenceRandom(55, 55, 90));
             Resolve(battle, EliteMove.Wait);
             Resolve(battle, EliteMove.Wait);
             Require(battle.Enemies[0].IsBuffed && battle.Enemies[1].IsBuffed, "공격 없이 강화 유지");
@@ -132,7 +133,7 @@ namespace OZGL4.MonsterTest
 
         private static void VerifyTauntAndManaBurn(Fixture fixture)
         {
-            EliteBattle battle = fixture.Create(MonsterType.Magic, new SequenceRandom(0, 55, 55, 55, 55, 55));
+            EliteBattle battle = fixture.Create(UnitType.Magic, new SequenceRandom(0, 55, 55, 55, 55, 55));
             Resolve(battle, EliteMove.Wait);
             Require(battle.Target == fixture.Physical && battle.IsTaunted && !battle.Select(fixture.Magic), "다음 턴 물리형 도발");
             Resolve(battle, EliteMove.Wait);
@@ -209,7 +210,7 @@ namespace OZGL4.MonsterTest
                 }
             }
 
-            public EliteBattle Create(MonsterType focus = MonsterType.Physical, System.Random random = null) =>
+            public EliteBattle Create(UnitType focus = UnitType.Physical, System.Random random = null) =>
                 new EliteBattle(units, focus, random != null, random);
 
             private MonsterUnit Load(string name, int maxHp, int attack)

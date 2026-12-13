@@ -1,5 +1,6 @@
 using System;
 using OZGL4.Monsters;
+using UnitType = global::OZGL4.Monsters.MonsterType;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -37,7 +38,7 @@ namespace OZGL4.MonsterTest.Editor
                 var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/02.Prefabs/Monster/{name}.prefab");
                 Require(asset && asset.GetComponent<MonsterUnit>(), name + " missing MonsterUnit");
                 MonsterUnit Spawn() => Object.Instantiate(asset, root).GetComponent<MonsterUnit>();
-                var type = (MonsterType)i;
+                var type = (UnitType)i;
                 var a = local[i] = Spawn();
                 var b = external[i] = Spawn();
                 Require(a.Type == type && a.IsElite == elite && a.MaxHp == hp[i] &&
@@ -51,7 +52,7 @@ namespace OZGL4.MonsterTest.Editor
                 Require(!probe.TryInitialize(null, null, null, null) &&
                         !probe.TryInitialize(type, elite, null, 3) &&
                         !probe.TryInitialize(type, elite, 10, null) &&
-                        !probe.TryInitialize((MonsterType)((i + 1) % 3), elite, 10, 3) &&
+                        !probe.TryInitialize((UnitType)((i + 1) % 3), elite, 10, 3) &&
                         !probe.TryInitialize(type, !elite, 10, 3) &&
                         !probe.TryInitialize(0, 3) && !probe.TryInitialize(-1, 3) &&
                         !probe.TryInitialize(10, -1), name + " accepted invalid data");

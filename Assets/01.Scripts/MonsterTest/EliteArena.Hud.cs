@@ -1,4 +1,5 @@
 using OZGL4.Monsters;
+using UnitType = global::OZGL4.Monsters.MonsterType;
 using UnityEngine;
 
 namespace OZGL4.MonsterTest
@@ -75,7 +76,7 @@ namespace OZGL4.MonsterTest
             for (int i = 0; i < 3; i++)
                 if (Button(new Rect(184 + slot * i, 11, slot - 6, 40), Specials[i], Colors[i],
                     !Battle.Weighted && (int)Battle.Focus == i, !Battle.IsBusy))
-                    ResetEncounter((MonsterType)i, false);
+                    ResetEncounter((UnitType)i, false);
             if (Button(new Rect(width - 250, 11, 124, 40), "가중치 추첨", Sky, Battle.Weighted, !Battle.IsBusy && !Battle.IsOver))
                 Battle.SetWeighted(!Battle.Weighted);
             if (Button(new Rect(width - 120, 11, 104, 40), "다시 시작", Color.white, false, !Battle.IsBusy))

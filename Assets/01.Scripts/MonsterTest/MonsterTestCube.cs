@@ -1,4 +1,5 @@
 using OZGL4.Monsters;
+using UnitType = global::OZGL4.Monsters.MonsterType;
 using UnityEngine;
 
 namespace OZGL4.MonsterTest
@@ -22,8 +23,8 @@ namespace OZGL4.MonsterTest
 
             MonsterKind runtimeKind = unit.Type switch
             {
-                MonsterType.Magic => MonsterKind.Magic,
-                MonsterType.Support => MonsterKind.Support,
+                UnitType.Magic => MonsterKind.Magic,
+                UnitType.Support => MonsterKind.Support,
                 _ => MonsterKind.Physical
             };
             unit.Health.Reset();

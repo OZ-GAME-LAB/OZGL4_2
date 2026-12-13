@@ -1,5 +1,6 @@
 using System.Collections;
 using OZGL4.Monsters;
+using UnitType = global::OZGL4.Monsters.MonsterType;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -78,7 +79,7 @@ namespace OZGL4.MonsterTest
                 }
         }
 
-        public void ResetEncounter(MonsterType focus, bool weighted)
+        public void ResetEncounter(UnitType focus, bool weighted)
         {
             if (Battle.IsBusy) return;
             Battle.Restart(focus, weighted);

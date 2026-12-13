@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using OZGL4.Monsters;
+using UnitType = global::OZGL4.Monsters.MonsterType;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -171,9 +172,9 @@ namespace OZGL4.MonsterTest.Editor
 
             var actors = new SerializedObject(arena).FindProperty("monsters");
             Require(actors.arraySize == 3, "The test arena must reference three monsters.");
-            VerifyPrefab(0, MonsterType.Physical, 26, 8);
-            VerifyPrefab(1, MonsterType.Magic, 30, 6);
-            VerifyPrefab(2, MonsterType.Support, 24, 4);
+            VerifyPrefab(0, UnitType.Physical, 26, 8);
+            VerifyPrefab(1, UnitType.Magic, 30, 6);
+            VerifyPrefab(2, UnitType.Support, 24, 4);
 
             battle = (MonsterBattle)ReadField("battle");
             Require(battle != null, "The arena failed to initialize its battle state.");
@@ -196,7 +197,7 @@ namespace OZGL4.MonsterTest.Editor
 
         private static string PrefabPath(int index) => PrefabFolder + PrefabNames[index] + ".prefab";
 
-        private static void VerifyPrefab(int index, MonsterType type, int hp, int attack)
+        private static void VerifyPrefab(int index, UnitType type, int hp, int attack)
         {
             string path = PrefabPath(index);
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
