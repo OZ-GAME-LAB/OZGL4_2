@@ -171,7 +171,7 @@ MonoBehaviour:
   playerBar: {fileID: 910004}
   enemyBar: {fileID: 910104}
   attackButton: {fileID: 802957388}
-  blockButton: {fileID: 0}
+  blockButton: {fileID: 2109235175}
   turnEndButton: {fileID: 273570174}
   restartButton: {fileID: 910204}
   restartText: {fileID: 910213}
@@ -205,7 +205,7 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
-  monsterSpawner: {fileID: 0}
+  monsterSpawner: {fileID: 921572947}
 --- !u!1 &910000
 GameObject:
   m_ObjectHideFlags: 0
