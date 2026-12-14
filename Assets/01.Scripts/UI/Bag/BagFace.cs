@@ -1,0 +1,97 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.InputSystem;
+using TMPro;
+namespace GameLab.UI
+{
+    public sealed class BagFace : MonoBehaviour
+    {
+        [System.Serializable] public class Contour{
+            public float left,span,width,height;
+            public float[] top,bottom;
+        }
+        public Contour eye;
+        public Image bed,iris,lid,jaw;
+        public Sprite[] lids,mouth;
+        public BagMotionProfile timing;
+        public RectTransform target;
+        public float aperture{get;private set;}
+        public bool Speaking=>line!=null;
+        Canvas canvas;
+        Vector2 gaze;
+        string line;
+        TMP_Text speech;
+        int index;
+        float elapsed,blinkIn,pain,lookHold;
+        Vector2 manual;
+        public void Say(string value,TMP_Text text,bool instant=false){
+            speech=text;
+            speech.text=value??"";
+            speech.maxVisibleCharacters=instant?int.MaxValue:0;
+            line=instant||string.IsNullOrEmpty(value)?null:value;
+            index=0;elapsed=aperture=0;jaw.sprite=mouth[0];
+        }
+        public void ResetPose(){
+            canvas=GetComponentInParent<Canvas>()?.rootCanvas;target=null;
+            gaze=Vector2.zero;blinkIn=2.8f;pain=lookHold=0;
+            DrawEye(0);
+        }
+        public void Hit()=>pain=.26f;
+        public void Look(Vector2 point,float seconds){manual=point;lookHold=seconds;}
+        float Axis(float delta,float min,float max){
+            float extent=Mathf.Max(1,delta<0?-min:max);
+            return Mathf.Sin(Mathf.Clamp(delta/extent,-1,1)*1.5707963f);
+        }
+        Vector2 Aim(){
+            if(lookHold>0)return manual;
+            if(!canvas)canvas=GetComponentInParent<Canvas>()?.rootCanvas;
+            if(!canvas)return Vector2.zero;
+            var screen=(RectTransform)canvas.transform;
+            Vector2 center=screen.InverseTransformPoint(bed.rectTransform.position),p;
+            if(target)p=screen.InverseTransformPoint(target.position);
+            else{
+                var cursor=Pointer.current;
+                if(cursor==null)return Vector2.zero;
+                var cam=canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.worldCamera;
+                if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(screen,cursor.position.ReadValue(),cam,out p)||!screen.rect.Contains(p))return Vector2.zero;
+            }
+            var rect=screen.rect;var d=p-center;
+            return new Vector2(Axis(d.x,rect.xMin-center.x,rect.xMax-center.x),-Axis(d.y,rect.yMin-center.y,rect.yMax-center.y));
+        }
+        void DrawEye(float shut){
+            float t=.5f+.315f*Mathf.Clamp(gaze.x,-1,1);
+            float f=t*(eye.top.Length-1);
+            int a=(int)f,b=Mathf.Min(a+1,eye.top.Length-1);
+            float top=Mathf.Lerp(eye.top[a],eye.top[b],f-a),bottom=Mathf.Lerp(eye.bottom[a],eye.bottom[b],f-a);
+            float x=eye.left+eye.span*t, y=Mathf.Lerp(top,bottom,.49f+.37f*gaze.y);
+            var size=bed.rectTransform.sizeDelta;
+            iris.rectTransform.anchoredPosition=new Vector2((x-eye.width*.5f)*size.x,-(y-eye.height*.5f)*size.y);
+            var art=lids[Mathf.RoundToInt(Mathf.Clamp01(shut)*(lids.Length-1))];
+            if(lid.sprite!=art)lid.sprite=art;
+        }
+        float Duration(char c)=>timing.syllableTime*(char.IsWhiteSpace(c)?.45f:char.IsPunctuation(c)?2.7f:1.15f);
+        static float Weight(char c){
+            if(char.IsWhiteSpace(c)||char.IsPunctuation(c))return 0;
+            if(c<'가'||c>'힣')return .58f;
+            int vowel=(c-'가')/28%21;
+            return vowel switch {0 or 2 or 4 or 6=>1,8 or 12 or 13 or 17=>.6f,18 or 20=>.36f,_=>.76f};
+        }
+        public void Tick(float dt,bool reduced){
+            lookHold-=dt;blinkIn-=dt;pain-=dt;
+            gaze=Vector2.Lerp(gaze,Aim(),1-Mathf.Exp(-dt/Mathf.Max(.01f,timing.lookSmoothing)));
+            if(blinkIn < -timing.blinkSeconds)blinkIn=4.1f;
+            float blink=blinkIn<0?Mathf.Sin(-blinkIn*Mathf.PI/timing.blinkSeconds):0;
+            DrawEye(Mathf.Max(blink,pain/.26f*.94f));
+            if(line==null)return;
+            elapsed+=dt;
+            while(index<line.Length&&elapsed>=Duration(line[index]))elapsed-=Duration(line[index++]);
+            if(index==line.Length||reduced){
+                speech.maxVisibleCharacters=int.MaxValue;line=null;aperture=0;
+            }else{
+                if(speech.maxVisibleCharacters!=index+1)speech.maxVisibleCharacters=index+1;
+                aperture=Weight(line[index])*Mathf.Sin(Mathf.PI*elapsed/Duration(line[index]));
+            }
+            jaw.sprite=mouth[Mathf.RoundToInt(aperture*(mouth.Length-1))];
+        }
+    }
+}
