@@ -2,34 +2,34 @@ using System.Collections.Generic;
 
 namespace Dungeon
 {
-    //Áöµµ¤» Ä­ Á¾·ù
+    //ì§€ë„ã…‹ ì¹¸ ì¢…ë¥˜
 
     public enum NodeType
     {
-        Fight,  //ÀüÅõ
-        Random, //·£´ı (ÃßÈÄ ÀÌº¥Æ® / ¿¤¸®Æ® / »óÁ¡ µîÀ¸·Î °áÁ¤
-        Rest,     //ÈŞ½Ä
-        Shop,     //»óÁ¡
-        MidBoss,  //Áß°£ º¸½º
-        FinalBoss //ÃÖÁ¾º¸½º
+        Fight,  //ì „íˆ¬
+        Random, //ëœë¤ (ì¶”í›„ ì´ë²¤íŠ¸ / ì—˜ë¦¬íŠ¸ / ìƒì  ë“±ìœ¼ë¡œ ê²°ì •
+        Rest,     //íœ´ì‹
+        Shop,     //ìƒì 
+        MidBoss,  //ì¤‘ê°„ ë³´ìŠ¤
+        FinalBoss //ìµœì¢…ë³´ìŠ¤
     }
 
     public class MapNode
     {
-        public int Floor;  //Ãş¼ö. 1ÃşºÎÅÍ ½ÃÀÛÇÔ
-        public int Lane;   // ¶óÀÎ(°¡Áö)
+        public int Floor;  //ì¸µìˆ˜. 1ì¸µë¶€í„° ì‹œì‘í•¨
+        public int Lane;   // ë¼ì¸(ê°€ì§€)
         public NodeType Type;
-        public bool Visited; //¹æ¹®ÇÑ°÷
-        public readonly List<MapNode> Next = new List<MapNode>(); //ÀÌ¾îÁø ´ÙÀ½ Ãş Ä­
+        public bool Visited; //ë°©ë¬¸í•œê³³
+        public readonly List<MapNode> Next = new List<MapNode>(); //ì´ì–´ì§„ ë‹¤ìŒ ì¸µ ì¹¸
 
-        public override string ToString() => $"{Floor}Ãş - {Lane} {Type}";
+        public override string ToString() => $"{Floor}ì¸µ - {Lane} {Type}";
 
 
     }
 
 
 
-    // Áöµµ ÀüÃ¼. Floors[0] = > 1ÃşÀÓ
+    // ì§€ë„ ì „ì²´. Floors[0] = > 1ì¸µì„
     public class MapData
     {
         public int Seed;

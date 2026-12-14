@@ -3,14 +3,14 @@ using UnityEngine;
 namespace Dungeon
 {
     /// <summary>
-    /// Áöµµ ¡ê Ä­(ÀüÅõ¡¤ÈŞ½Ä¡¤»óÁ¡¡¤·£´ı) ÀüÈ¯ °ü¸®. °°Àº ¾À ¾È¿¡¼­ Áöµµ ÇÁ¸®ÆÕÀ» ¼û±â°í º¸ÀÎ´Ù.
-    /// Áö±İÀº ¸ğµç Ä­À» PlaceholderScreenÀ¸·Î ´ë½ÅÇÑ´Ù.
+    /// ì§€ë„ â†” ì¹¸(ì „íˆ¬Â·íœ´ì‹Â·ìƒì Â·ëœë¤) ì „í™˜ ê´€ë¦¬. ê°™ì€ ì”¬ ì•ˆì—ì„œ ì§€ë„ í”„ë¦¬íŒ¹ì„ ìˆ¨ê¸°ê³  ë³´ì¸ë‹¤.
+    /// ì§€ê¸ˆì€ ëª¨ë“  ì¹¸ì„ PlaceholderScreenìœ¼ë¡œ ëŒ€ì‹ í•œë‹¤.
     /// </summary>
     public class RunFlow : MonoBehaviour
     {
         [SerializeField] private MapController map;
 
-        [Tooltip("Áöµµ È­¸é ·çÆ® (MapView°¡ ºÙÀº ÂÊ). MapController´Â ÀÌ ¾Æ·¡¿¡ µÎÁö ¸» °Í")]
+        [Tooltip("ì§€ë„ í™”ë©´ ë£¨íŠ¸ (MapViewê°€ ë¶™ì€ ìª½). MapControllerëŠ” ì´ ì•„ë˜ì— ë‘ì§€ ë§ ê²ƒ")]
         [SerializeField] private GameObject mapRoot;
 
         [SerializeField] private PlaceholderScreen placeholder;
@@ -34,17 +34,17 @@ namespace Dungeon
             switch (node.Type)
             {
                 case NodeType.Fight:
-                    placeholder.Open($"{node.Floor}Ãş ÀüÅõ", canFail: true); break;
+                    placeholder.Open($"{node.Floor}ì¸µ ì „íˆ¬", canFail: true); break;
                 case NodeType.MidBoss:
-                    placeholder.Open($"{node.Floor}Ãş Áß°£ º¸½ºÀü", canFail: true); break;
+                    placeholder.Open($"{node.Floor}ì¸µ ì¤‘ê°„ ë³´ìŠ¤ì „", canFail: true); break;
                 case NodeType.FinalBoss:
-                    placeholder.Open($"{node.Floor}Ãş ÃÖÁ¾ º¸½ºÀü", canFail: true); break;
+                    placeholder.Open($"{node.Floor}ì¸µ ìµœì¢… ë³´ìŠ¤ì „", canFail: true); break;
                 case NodeType.Rest:
-                    placeholder.Open($"{node.Floor}Ãş ÈŞ½Ä", canFail: false); break;
+                    placeholder.Open($"{node.Floor}ì¸µ íœ´ì‹", canFail: false); break;
                 case NodeType.Shop:
-                    placeholder.Open($"{node.Floor}Ãş »óÁ¡", canFail: false); break;
+                    placeholder.Open($"{node.Floor}ì¸µ ìƒì ", canFail: false); break;
                 case NodeType.Random:
-                    placeholder.Open($"{node.Floor}Ãş ·£´ı ÀÌº¥Æ®", canFail: false); break;
+                    placeholder.Open($"{node.Floor}ì¸µ ëœë¤ ì´ë²¤íŠ¸", canFail: false); break;
             }
         }
 
@@ -52,19 +52,19 @@ namespace Dungeon
         {
             if (!success)
             {
-                Debug.Log("ÆĞ¹è ¡æ »õ È¸Â÷ ½ÃÀÛ");
+                Debug.Log("íŒ¨ë°° â†’ ìƒˆ íšŒì°¨ ì‹œì‘");
                 StartNewRun();
                 return;
             }
 
             if (map.IsFinalBossCleared)
             {
-                Debug.Log("ÃÖÁ¾ º¸½º Å¬¸®¾î ¡æ »õ È¸Â÷ ½ÃÀÛ");
+                Debug.Log("ìµœì¢… ë³´ìŠ¤ í´ë¦¬ì–´ â†’ ìƒˆ íšŒì°¨ ì‹œì‘");
                 StartNewRun();
                 return;
             }
 
-            // Áöµµ¸¦ ¸ÕÀú ÄÑ¾ß MapView°¡ ÀÌº¥Æ®¸¦ ´Ù½Ã ±¸µ¶ÇÑ »óÅÂ¿¡¼­ °»½ÅÀ» ¹Ş´Â´Ù
+            // ì§€ë„ë¥¼ ë¨¼ì € ì¼œì•¼ MapViewê°€ ì´ë²¤íŠ¸ë¥¼ ë‹¤ì‹œ êµ¬ë…í•œ ìƒíƒœì—ì„œ ê°±ì‹ ì„ ë°›ëŠ”ë‹¤
             mapRoot.SetActive(true);
             map.CompleteCurrent();
         }
@@ -72,7 +72,7 @@ namespace Dungeon
         private void StartNewRun()
         {
             mapRoot.SetActive(true);
-            map.Generate(0);   // 0 = ·£´ı ½Ãµå
+            map.Generate(0);   // 0 = ëœë¤ ì‹œë“œ
         }
     }
 }

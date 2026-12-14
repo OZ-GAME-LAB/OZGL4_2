@@ -5,24 +5,24 @@ using UnityEngine.UI;
 namespace Dungeon
 {
     /// <summary>
-    /// ÀüÅõ ¡¤ ÈŞ½Ä ¡¤ »óÁ¡ ¡¤ ·£´ı ÀÌº¥Æ® ÀÚ¸®¿¡ ÀÓ½Ã·Î ¶ç¿ì´Â È­¸é (TMP ¾øÀÌ ±âº» Text »ç¿ë).
-    /// °¢ ´ã´çÀÚÀÇ ½ÇÁ¦ È­¸éÀÌ µé¾î¿À¸é RunFlow¿¡¼­ ÀÌ ´ë½Å ±×ÂÊÀ» ºÎ¸£¸é µÈ´Ù.
+    /// ì „íˆ¬ Â· íœ´ì‹ Â· ìƒì  Â· ëœë¤ ì´ë²¤íŠ¸ ìë¦¬ì— ì„ì‹œë¡œ ë„ìš°ëŠ” í™”ë©´ (TMP ì—†ì´ ê¸°ë³¸ Text ì‚¬ìš©).
+    /// ê° ë‹´ë‹¹ìì˜ ì‹¤ì œ í™”ë©´ì´ ë“¤ì–´ì˜¤ë©´ RunFlowì—ì„œ ì´ ëŒ€ì‹  ê·¸ìª½ì„ ë¶€ë¥´ë©´ ëœë‹¤.
     /// </summary>
     public class PlaceholderScreen : MonoBehaviour
     {
-        [Tooltip("ÄÑ°í ²ø ÆĞ³Î. ÀÌ ½ºÅ©¸³Æ®°¡ ºÙÀº ¿ÀºêÁ§Æ®ÀÇ ÀÚ½ÄÀ¸·Î µÑ °Í")]
+        [Tooltip("ì¼œê³  ëŒ íŒ¨ë„. ì´ ìŠ¤í¬ë¦½íŠ¸ê°€ ë¶™ì€ ì˜¤ë¸Œì íŠ¸ì˜ ìì‹ìœ¼ë¡œ ë‘˜ ê²ƒ")]
         [SerializeField] private GameObject panel;
 
-        [Tooltip("UI > Legacy > Text. ÇÑ±ÛÀÌ ¡à·Î ³ª¿À¸é Font¿¡ ÇÑ±Û .ttf¸¦ ÁöÁ¤")]
+        [Tooltip("UI > Legacy > Text. í•œê¸€ì´ â–¡ë¡œ ë‚˜ì˜¤ë©´ Fontì— í•œê¸€ .ttfë¥¼ ì§€ì •")]
         [SerializeField] private Text titleText;
 
-        [Tooltip("¿Ï·á / ½Â¸®")]
+        [Tooltip("ì™„ë£Œ / ìŠ¹ë¦¬")]
         [SerializeField] private Button successButton;
 
-        [Tooltip("ÆĞ¹è (ÀüÅõ Ä­¿¡¼­¸¸ º¸ÀÓ)")]
+        [Tooltip("íŒ¨ë°° (ì „íˆ¬ ì¹¸ì—ì„œë§Œ ë³´ì„)")]
         [SerializeField] private Button failButton;
 
-        /// <summary>true = ¼º°ø(½Â¸®¡¤¿Ï·á), false = ÆĞ¹è</summary>
+        /// <summary>true = ì„±ê³µ(ìŠ¹ë¦¬Â·ì™„ë£Œ), false = íŒ¨ë°°</summary>
         public event Action<bool> Finished;
 
         private void Awake()

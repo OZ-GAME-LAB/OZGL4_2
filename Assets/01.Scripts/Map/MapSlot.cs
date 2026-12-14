@@ -5,22 +5,22 @@ using UnityEngine.UI;
 namespace Dungeon
 {
     /// <summary>
-    /// Áöµµ¿¡ Á÷Á¢ ¹èÄ¡ÇÏ´Â Ä­ ÀÚ¸®. Ãş(floor)°ú ±æ(lane)¸¸ ÁöÁ¤ÇØ µÎ¸é
-    /// MapView°¡ ¸Å ÆÇ Ä­ Á¾·ù ¾ÆÀÌÄÜ°ú ¼±ÅÃ °¡´É ¿©ºÎ¸¦ Ã¤¿ö ³Ö´Â´Ù.
-    /// º¸½º Ãş(7, 15Ãş)Àº lane 1 ÀÚ¸® ÇÏ³ª¸¸ µÎ¸é µÈ´Ù.
+    /// ì§€ë„ì— ì§ì ‘ ë°°ì¹˜í•˜ëŠ” ì¹¸ ìë¦¬. ì¸µ(floor)ê³¼ ê¸¸(lane)ë§Œ ì§€ì •í•´ ë‘ë©´
+    /// MapViewê°€ ë§¤ íŒ ì¹¸ ì¢…ë¥˜ ì•„ì´ì½˜ê³¼ ì„ íƒ ê°€ëŠ¥ ì—¬ë¶€ë¥¼ ì±„ì›Œ ë„£ëŠ”ë‹¤.
+    /// ë³´ìŠ¤ ì¸µ(7, 15ì¸µ)ì€ lane 1 ìë¦¬ í•˜ë‚˜ë§Œ ë‘ë©´ ëœë‹¤.
     /// </summary>
     [RequireComponent(typeof(Button))]
     public class MapSlot : MonoBehaviour
     {
         [SerializeField] private int floor = 1;
 
-        [Tooltip("0 = ¿ŞÂÊ(¾Æ·¡), 1 = °¡¿îµ¥, 2 = ¿À¸¥ÂÊ(À§). º¸½º ÃşÀº 1")]
+        [Tooltip("0 = ì™¼ìª½(ì•„ë˜), 1 = ê°€ìš´ë°, 2 = ì˜¤ë¥¸ìª½(ìœ„). ë³´ìŠ¤ ì¸µì€ 1")]
         [SerializeField] private int lane = 0;
 
-        [Tooltip("Ä­ Á¾·ù ¾ÆÀÌÄÜÀ» Ç¥½ÃÇÒ Image. ºñ¿ì¸é ¹öÆ°ÀÇ Image¸¦ »ç¿ë")]
+        [Tooltip("ì¹¸ ì¢…ë¥˜ ì•„ì´ì½˜ì„ í‘œì‹œí•  Image. ë¹„ìš°ë©´ ë²„íŠ¼ì˜ Imageë¥¼ ì‚¬ìš©")]
         [SerializeField] private Image icon;
 
-        [Tooltip("(¼±ÅÃ) Áö³ª¿Â Ä­¿¡ ÄÑÁú Ç¥½Ã")]
+        [Tooltip("(ì„ íƒ) ì§€ë‚˜ì˜¨ ì¹¸ì— ì¼œì§ˆ í‘œì‹œ")]
         [SerializeField] private GameObject visitedMark;
 
         public int Floor => floor;
@@ -33,7 +33,7 @@ namespace Dungeon
 
         private void Awake() => Init();
 
-        // MapView°¡ ÀÌ Ä­ÀÇ Awakeº¸´Ù ¸ÕÀú È£ÃâÇÒ ¼ö ÀÖ¾î¼­ ÇÊ¿äÇÒ ¶§ ÃÊ±âÈ­ÇÑ´Ù
+        // MapViewê°€ ì´ ì¹¸ì˜ Awakeë³´ë‹¤ ë¨¼ì € í˜¸ì¶œí•  ìˆ˜ ìˆì–´ì„œ í•„ìš”í•  ë•Œ ì´ˆê¸°í™”í•œë‹¤
         private void Init()
         {
             if (button != null) return;
@@ -42,7 +42,7 @@ namespace Dungeon
             button.onClick.AddListener(() => Clicked?.Invoke(this));
         }
 
-        /// <summary>ÀÌ¹ø ÆÇ ÁöµµÀÇ Ä­À» ¿¬°á. node°¡ nullÀÌ¸é ÀÌ ÀÚ¸®´Â ¼û±ä´Ù.</summary>
+        /// <summary>ì´ë²ˆ íŒ ì§€ë„ì˜ ì¹¸ì„ ì—°ê²°. nodeê°€ nullì´ë©´ ì´ ìë¦¬ëŠ” ìˆ¨ê¸´ë‹¤.</summary>
         public void Bind(MapNode node, Sprite sprite)
         {
             Init();
@@ -59,10 +59,10 @@ namespace Dungeon
             if (visitedMark != null) visitedMark.SetActive(Node.Visited);
         }
 
-        // ÀÎ½ºÆåÅÍ¿¡¼­ Ãş¡¤±æÀ» ¹Ù²Ù¸é ¿ÀºêÁ§Æ® ÀÌ¸§ÀÌ ÀÚµ¿À¸·Î ¹Ù²ï´Ù (Slot_Ãş_±æ)
+        // ì¸ìŠ¤í™í„°ì—ì„œ ì¸µÂ·ê¸¸ì„ ë°”ê¾¸ë©´ ì˜¤ë¸Œì íŠ¸ ì´ë¦„ì´ ìë™ìœ¼ë¡œ ë°”ë€ë‹¤ (Slot_ì¸µ_ê¸¸)
         private void OnValidate()
         {
-            if (!gameObject.scene.IsValid()) return;   // ÇÁ¸®ÆÕ ¿¡¼Â ¿øº»Àº ÀÌ¸§À» ¹Ù²ÙÁö ¾ÊÀ½
+            if (!gameObject.scene.IsValid()) return;   // í”„ë¦¬íŒ¹ ì—ì…‹ ì›ë³¸ì€ ì´ë¦„ì„ ë°”ê¾¸ì§€ ì•ŠìŒ
             gameObject.name = $"Slot_{floor:00}_{lane}";
         }
     }

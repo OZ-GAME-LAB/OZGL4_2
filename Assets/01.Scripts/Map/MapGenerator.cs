@@ -4,28 +4,28 @@ using UnityEngine;
 
 namespace Dungeon
 {
-    /// <summary>Áöµµ »ı¼º ±ÔÄ¢. ÀÎ½ºÆåÅÍ¿¡¼­ Á¶Á¤ÇÑ´Ù.</summary>
+    /// <summary>ì§€ë„ ìƒì„± ê·œì¹™. ì¸ìŠ¤í™í„°ì—ì„œ ì¡°ì •í•œë‹¤.</summary>
     [Serializable]
     public class MapRules
     {
-        [Tooltip("ÀüÃ¼ Ãş ¼ö. ¸¶Áö¸· ÃşÀº ÃÖÁ¾ º¸½º")]
+        [Tooltip("ì „ì²´ ì¸µ ìˆ˜. ë§ˆì§€ë§‰ ì¸µì€ ìµœì¢… ë³´ìŠ¤")]
         public int floorCount = 15;
 
-        [Tooltip("Áß°£ º¸½º Ãş")]
+        [Tooltip("ì¤‘ê°„ ë³´ìŠ¤ ì¸µ")]
         public int midBossFloor = 7;
 
-        [Tooltip("ÈŞ½Ä ¡¤ »óÁ¡ ¡¤ ÈŞ½ÄÀ¸·Î °íÁ¤µÇ´Â Ãş")]
+        [Tooltip("íœ´ì‹ Â· ìƒì  Â· íœ´ì‹ìœ¼ë¡œ ê³ ì •ë˜ëŠ” ì¸µ")]
         public int[] restShopFloors = { 6, 14 };
 
-        [Tooltip("Ãş »çÀÌ µÎ ±æ¸¶´Ù ´ë°¢¼± ¿¬°áÀÌ »ı±æ È®·ü. 0ÀÌ¸é Á÷Áø¸¸ (°íÁ¤ ¿¬°á)")]
+        [Tooltip("ì¸µ ì‚¬ì´ ë‘ ê¸¸ë§ˆë‹¤ ëŒ€ê°ì„  ì—°ê²°ì´ ìƒê¸¸ í™•ë¥ . 0ì´ë©´ ì§ì§„ë§Œ (ê³ ì • ì—°ê²°)")]
         [Range(0f, 1f)] public float crossChance = 0.3f;
     }
 
     /// <summary>
-    /// ½Ãµå·Î Áöµµ¸¦ ¸¸µç´Ù. °°Àº ½Ãµå + °°Àº ±ÔÄ¢ÀÌ¸é Ç×»ó °°Àº Áöµµ.
-    /// - ÀÏ¹İ Ãş ±ÔÄ¢: ÀüÅõ 2 + ·£´ı 1, ¼ø¼­´Â ¼¯À½
-    /// - restShopFloors: ÈŞ½Ä ¡¤ »óÁ¡ ¡¤ ÈŞ½Ä
-    /// - midBossFloor, ¸¶Áö¸· Ãş: º¸½º 1Ä­ (¸ğµç ±æÀÌ ÇÕÃÄÁü)
+    /// ì‹œë“œë¡œ ì§€ë„ë¥¼ ë§Œë“ ë‹¤. ê°™ì€ ì‹œë“œ + ê°™ì€ ê·œì¹™ì´ë©´ í•­ìƒ ê°™ì€ ì§€ë„.
+    /// - ì¼ë°˜ ì¸µ ê·œì¹™: ì „íˆ¬ 2 + ëœë¤ 1, ìˆœì„œëŠ” ì„ìŒ
+    /// - restShopFloors: íœ´ì‹ Â· ìƒì  Â· íœ´ì‹
+    /// - midBossFloor, ë§ˆì§€ë§‰ ì¸µ: ë³´ìŠ¤ 1ì¹¸ (ëª¨ë“  ê¸¸ì´ í•©ì³ì§)
     /// </summary>
     public static class MapGenerator
     {
@@ -34,7 +34,7 @@ namespace Dungeon
 
         public static MapData Generate(int seed, MapRules rules)
         {
-            // UnityEngine.RandomÀº Àü¿ª »óÅÂ¶ó ´Ù¸¥ ÄÚµå°¡ È£ÃâÇÏ¸é °á°ú°¡ ¹Ù²ï´Ù ¡æ System.Random »ç¿ë
+            // UnityEngine.Randomì€ ì „ì—­ ìƒíƒœë¼ ë‹¤ë¥¸ ì½”ë“œê°€ í˜¸ì¶œí•˜ë©´ ê²°ê³¼ê°€ ë°”ë€ë‹¤ â†’ System.Random ì‚¬ìš©
             var rng = new System.Random(seed);
             var map = new MapData { Seed = seed };
 
@@ -73,7 +73,7 @@ namespace Dungeon
                 Shuffle(types, rng);
             }
 
-            // ¸®½ºÆ® ÀÎµ¦½º = ±æ ¹øÈ£ (Connect¿¡¼­ ÀÌ ¼ø¼­¿¡ ÀÇÁ¸)
+            // ë¦¬ìŠ¤íŠ¸ ì¸ë±ìŠ¤ = ê¸¸ ë²ˆí˜¸ (Connectì—ì„œ ì´ ìˆœì„œì— ì˜ì¡´)
             for (int lane = 0; lane < LaneCount; lane++)
                 nodes.Add(new MapNode { Floor = floor, Lane = lane, Type = types[lane] });
 
@@ -82,7 +82,7 @@ namespace Dungeon
 
         private static void Connect(List<MapNode> from, List<MapNode> to, MapRules rules, System.Random rng)
         {
-            // º¸½º ÃşÀ¸·Î µé¾î°¡°Å³ª º¸½º Ãş¿¡¼­ ³ª¿Ã ¶§´Â ÀüºÎ ¿¬°á
+            // ë³´ìŠ¤ ì¸µìœ¼ë¡œ ë“¤ì–´ê°€ê±°ë‚˜ ë³´ìŠ¤ ì¸µì—ì„œ ë‚˜ì˜¬ ë•ŒëŠ” ì „ë¶€ ì—°ê²°
             if (from.Count == 1 || to.Count == 1)
             {
                 foreach (var a in from)
@@ -91,11 +91,11 @@ namespace Dungeon
                 return;
             }
 
-            // Á÷ÁøÀº Ç×»ó ¡æ ¸ğµç Ä­¿¡ µé¾î¿À´Â ±æ°ú ³ª°¡´Â ±æÀÌ ÃÖ¼Ò 1°³¾¿ º¸Àå
+            // ì§ì§„ì€ í•­ìƒ â†’ ëª¨ë“  ì¹¸ì— ë“¤ì–´ì˜¤ëŠ” ê¸¸ê³¼ ë‚˜ê°€ëŠ” ê¸¸ì´ ìµœì†Œ 1ê°œì”© ë³´ì¥
             for (int lane = 0; lane < LaneCount; lane++)
                 from[lane].Next.Add(to[lane]);
 
-            // ÀÌ¿ôÇÑ µÎ ±æ »çÀÌ¸¶´Ù ´ë°¢¼±À» ÃÖ´ë 1°³¸¸, ¹æÇâÀº ·£´ı ¡æ ¼±ÀÌ XÀÚ·Î ¾ù°¥¸®Áö ¾ÊÀ½
+            // ì´ì›ƒí•œ ë‘ ê¸¸ ì‚¬ì´ë§ˆë‹¤ ëŒ€ê°ì„ ì„ ìµœëŒ€ 1ê°œë§Œ, ë°©í–¥ì€ ëœë¤ â†’ ì„ ì´ Xìë¡œ ì—‡ê°ˆë¦¬ì§€ ì•ŠìŒ
             for (int gap = 0; gap < LaneCount - 1; gap++)
             {
                 if (rng.NextDouble() >= rules.crossChance) continue;

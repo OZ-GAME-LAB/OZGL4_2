@@ -6,29 +6,29 @@ using UnityEngine;
 namespace Dungeon
 {
     /// <summary>
-    /// Áöµµ ÁøÇà °ü¸®: »ı¼º, ÇöÀç À§Ä¡, Áö±İ °í¸¦ ¼ö ÀÖ´Â Ä­, Ä­ ¼±ÅÃ.
-    /// È­¸éÀº ÀÌº¥Æ®¸¸ ±¸µ¶ÇØ¼­ ±×¸°´Ù (MapView´Â ÀÓ½Ã È­¸é).
+    /// ì§€ë„ ì§„í–‰ ê´€ë¦¬: ìƒì„±, í˜„ì¬ ìœ„ì¹˜, ì§€ê¸ˆ ê³ ë¥¼ ìˆ˜ ìˆëŠ” ì¹¸, ì¹¸ ì„ íƒ.
+    /// í™”ë©´ì€ ì´ë²¤íŠ¸ë§Œ êµ¬ë…í•´ì„œ ê·¸ë¦°ë‹¤ (MapViewëŠ” ì„ì‹œ í™”ë©´).
     /// </summary>
     public class MapController : MonoBehaviour
     {
         [SerializeField] private MapRules rules = new MapRules();
 
-        [Tooltip("0ÀÌ¸é ½ÇÇàÇÒ ¶§¸¶´Ù ·£´ı ½Ãµå")]
+        [Tooltip("0ì´ë©´ ì‹¤í–‰í•  ë•Œë§ˆë‹¤ ëœë¤ ì‹œë“œ")]
         [SerializeField] private int seed = 0;
 
         [SerializeField] private bool generateOnStart = true;
         [SerializeField] private bool logMap = true;
 
         public MapData Data { get; private set; }
-        public MapNode Current { get; private set; }   // null = ¾ÆÁ÷ 1ÃşÀ» °í¸£±â Àü
+        public MapNode Current { get; private set; }   // null = ì•„ì§ 1ì¸µì„ ê³ ë¥´ê¸° ì „
         public IReadOnlyList<MapNode> Available => available;
         public bool IsFinalBossCleared => Current != null && Current.Type == NodeType.FinalBoss;
 
-        // <summary>»õ Áöµµ°¡ ¸¸µé¾îÁü ¡æ È­¸éÀ» »õ·Î ±×¸°´Ù
+        // <summary>ìƒˆ ì§€ë„ê°€ ë§Œë“¤ì–´ì§ â†’ í™”ë©´ì„ ìƒˆë¡œ ê·¸ë¦°ë‹¤
         public event Action<MapData> MapGenerated;
-        // <summary>°í¸¦ ¼ö ÀÖ´Â Ä­ÀÌ ¹Ù²ñ ¡æ ¹öÆ° È°¼º/ºñÈ°¼º
+        // <summary>ê³ ë¥¼ ìˆ˜ ìˆëŠ” ì¹¸ì´ ë°”ë€œ â†’ ë²„íŠ¼ í™œì„±/ë¹„í™œì„±
         public event Action<IReadOnlyList<MapNode>> AvailableChanged;
-        // Ä­¿¡ µé¾î°¨ ¡æ RunFlow°¡ ÀüÅõ¡¤ÈŞ½Ä¡¤ÀÌº¥Æ®¸¦ ¿¬´Ù
+        // ì¹¸ì— ë“¤ì–´ê° â†’ RunFlowê°€ ì „íˆ¬Â·íœ´ì‹Â·ì´ë²¤íŠ¸ë¥¼ ì—°ë‹¤
         public event Action<MapNode> NodeEntered;
 
         private readonly List<MapNode> available = new List<MapNode>();
@@ -59,7 +59,7 @@ namespace Dungeon
             Current = node;
             node.Visited = true;
 
-            // Ä­ Ã³¸® Áß¿¡´Â ´Ù¸¥ Ä­À» ¸ø °í¸£°Ô ºñ¿ö µĞ´Ù
+            // ì¹¸ ì²˜ë¦¬ ì¤‘ì—ëŠ” ë‹¤ë¥¸ ì¹¸ì„ ëª» ê³ ë¥´ê²Œ ë¹„ì›Œ ë‘”ë‹¤
             available.Clear();
             AvailableChanged?.Invoke(available);
 
@@ -67,7 +67,7 @@ namespace Dungeon
             return true;
         }
 
-        //ÇöÀç Ä­(ÀüÅõ¡¤ÈŞ½Ä¡¤ÀÌº¥Æ®)ÀÌ ³¡³µÀ» ¶§ È£Ãâ ¡æ ´ÙÀ½ Ãş Ä­À» °í¸¦ ¼ö ÀÖ°Ô µÊ
+        //í˜„ì¬ ì¹¸(ì „íˆ¬Â·íœ´ì‹Â·ì´ë²¤íŠ¸)ì´ ëë‚¬ì„ ë•Œ í˜¸ì¶œ â†’ ë‹¤ìŒ ì¸µ ì¹¸ì„ ê³ ë¥¼ ìˆ˜ ìˆê²Œ ë¨
         public void CompleteCurrent()
         {
             RefreshAvailable();
@@ -84,20 +84,20 @@ namespace Dungeon
             AvailableChanged?.Invoke(available);
         }
 
-        //ÄÜ¼Ö È®ÀÎ¿ë: À§ÃşºÎÅÍ ¾Æ·¡·Î Ãâ·Â
+        //ì½˜ì†” í™•ì¸ìš©: ìœ„ì¸µë¶€í„° ì•„ë˜ë¡œ ì¶œë ¥
         public static string ToText(MapData data)
         {
             var sb = new StringBuilder();
-            sb.AppendLine($"[Áöµµ] seed = {data.Seed}");
+            sb.AppendLine($"[ì§€ë„] seed = {data.Seed}");
             for (int i = data.FloorCount - 1; i >= 0; i--)
             {
-                sb.Append($"{i + 1,2}Ãş : ");
+                sb.Append($"{i + 1,2}ì¸µ : ");
                 foreach (var node in data.Floors[i])
                 {
                     sb.Append($"[{node.Lane}:{node.Type}");
                     if (node.Next.Count > 0)
                     {
-                        sb.Append(" ¡æ");
+                        sb.Append(" â†’");
                         foreach (var n in node.Next) sb.Append($" {n.Lane}");
                     }
                     sb.Append("] ");

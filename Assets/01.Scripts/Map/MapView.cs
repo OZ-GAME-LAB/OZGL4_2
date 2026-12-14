@@ -5,16 +5,16 @@ using UnityEngine.UI;
 namespace Dungeon
 {
     /// <summary>
-    /// Á÷Á¢ ¹èÄ¡ÇÑ MapSlotµé¿¡ Áöµµ µ¥ÀÌÅÍ¸¦ ÀÔÈù´Ù.
-    /// - Ä­ À§Ä¡: ¾À/ÇÁ¸®ÆÕ¿¡¼­ Á÷Á¢ ¹èÄ¡ (ÀÚ½Ä¿¡ ÀÖ´Â MapSlotÀ» ÀÚµ¿À¸·Î Ã£À½)
-    /// - Ä­ Á¾·ù: Á¾·ùº° ¾ÆÀÌÄÜ ½ºÇÁ¶óÀÌÆ®·Î Ç¥½Ã
-    /// - ¿¬°á¼±: ¸Å ÆÇ ¹Ù²î¹Ç·Î Ä­ À§Ä¡¸¦ ÀĞ¾î ÄÚµå°¡ ±×¸°´Ù
+    /// ì§ì ‘ ë°°ì¹˜í•œ MapSlotë“¤ì— ì§€ë„ ë°ì´í„°ë¥¼ ì…íŒë‹¤.
+    /// - ì¹¸ ìœ„ì¹˜: ì”¬/í”„ë¦¬íŒ¹ì—ì„œ ì§ì ‘ ë°°ì¹˜ (ìì‹ì— ìˆëŠ” MapSlotì„ ìë™ìœ¼ë¡œ ì°¾ìŒ)
+    /// - ì¹¸ ì¢…ë¥˜: ì¢…ë¥˜ë³„ ì•„ì´ì½˜ ìŠ¤í”„ë¼ì´íŠ¸ë¡œ í‘œì‹œ
+    /// - ì—°ê²°ì„ : ë§¤ íŒ ë°”ë€Œë¯€ë¡œ ì¹¸ ìœ„ì¹˜ë¥¼ ì½ì–´ ì½”ë“œê°€ ê·¸ë¦°ë‹¤
     /// </summary>
     public class MapView : MonoBehaviour
     {
         [SerializeField] private MapController controller;
 
-        [Header("Ä­ Á¾·ùº° ¾ÆÀÌÄÜ")]
+        [Header("ì¹¸ ì¢…ë¥˜ë³„ ì•„ì´ì½˜")]
         [SerializeField] private Sprite fightIcon;
         [SerializeField] private Sprite randomIcon;
         [SerializeField] private Sprite restIcon;
@@ -22,10 +22,10 @@ namespace Dungeon
         [SerializeField] private Sprite midBossIcon;
         [SerializeField] private Sprite finalBossIcon;
 
-        [Header("¿¬°á¼±")]
-        [Tooltip("¼±ÀÌ »ı¼ºµÉ RectTransform. Hierarchy¿¡¼­ Ä­µéº¸´Ù À§¿¡ µÎ¸é ¼±ÀÌ Ä­ µÚ¿¡ ±ò¸°´Ù")]
+        [Header("ì—°ê²°ì„ ")]
+        [Tooltip("ì„ ì´ ìƒì„±ë  RectTransform. Hierarchyì—ì„œ ì¹¸ë“¤ë³´ë‹¤ ìœ„ì— ë‘ë©´ ì„ ì´ ì¹¸ ë’¤ì— ê¹”ë¦°ë‹¤")]
         [SerializeField] private RectTransform linesRoot;
-        [Tooltip("(¼±ÅÃ) ¼± ÀÌ¹ÌÁö. ºñ¿ì¸é ´Ü»ö")]
+        [Tooltip("(ì„ íƒ) ì„  ì´ë¯¸ì§€. ë¹„ìš°ë©´ ë‹¨ìƒ‰")]
         [SerializeField] private Sprite lineSprite;
         [SerializeField] private float lineWidth = 4f;
         [SerializeField] private Color lineColor = new Color(0.35f, 0.35f, 0.35f, 1f);
@@ -39,7 +39,7 @@ namespace Dungeon
                 var key = (slot.Floor, slot.Lane);
                 if (slots.ContainsKey(key))
                 {
-                    Debug.LogWarning($"[MapView] °°Àº ÀÚ¸® Ä­ÀÌ µÎ °³ ÀÖÀ½: {slot.name}", slot);
+                    Debug.LogWarning($"[MapView] ê°™ì€ ìë¦¬ ì¹¸ì´ ë‘ ê°œ ìˆìŒ: {slot.name}", slot);
                     continue;
                 }
                 slots.Add(key, slot);
@@ -52,7 +52,7 @@ namespace Dungeon
             controller.MapGenerated += Apply;
             controller.AvailableChanged += Refresh;
 
-            // ¼û°ÜÁ® ÀÖ´ø µ¿¾È »õ Áöµµ°¡ ¸¸µé¾îÁ³À» ¼ö ÀÖÀ¸¹Ç·Î ´Ù½Ã ÀÔÈù´Ù
+            // ìˆ¨ê²¨ì ¸ ìˆë˜ ë™ì•ˆ ìƒˆ ì§€ë„ê°€ ë§Œë“¤ì–´ì¡Œì„ ìˆ˜ ìˆìœ¼ë¯€ë¡œ ë‹¤ì‹œ ì…íŒë‹¤
             if (controller.Data != null)
             {
                 Apply(controller.Data);
@@ -77,7 +77,7 @@ namespace Dungeon
                     if (slots.TryGetValue((node.Floor, node.Lane), out var slot))
                         slot.Bind(node, IconOf(node.Type));
                     else
-                        Debug.LogWarning($"[MapView] ¹èÄ¡µÇÁö ¾ÊÀº ÀÚ¸®: {node.Floor}Ãş ±æ {node.Lane}");
+                        Debug.LogWarning($"[MapView] ë°°ì¹˜ë˜ì§€ ì•Šì€ ìë¦¬: {node.Floor}ì¸µ ê¸¸ {node.Lane}");
                 }
             }
 
@@ -101,7 +101,7 @@ namespace Dungeon
             if (slot.Node != null) controller.Select(slot.Node);
         }
 
-        // ---------------- ¿¬°á¼± ----------------
+        // ---------------- ì—°ê²°ì„  ----------------
 
         private void DrawLines(MapData data)
         {
@@ -118,7 +118,7 @@ namespace Dungeon
                             CreateLine(PositionInLines(a), PositionInLines(b));
         }
 
-        // Ä­ÀÌ ¾î´À ºÎ¸ğ ¾Æ·¡¿¡ ÀÖµç linesRoot ±âÁØ ÁÂÇ¥·Î ¹Ù²Û´Ù
+        // ì¹¸ì´ ì–´ëŠ ë¶€ëª¨ ì•„ë˜ì— ìˆë“  linesRoot ê¸°ì¤€ ì¢Œí‘œë¡œ ë°”ê¾¼ë‹¤
         private Vector2 PositionInLines(MapSlot slot)
         {
             return linesRoot.InverseTransformPoint(slot.transform.position);
@@ -139,7 +139,7 @@ namespace Dungeon
             var image = go.GetComponent<Image>();
             image.sprite = lineSprite;
             image.color = lineColor;
-            image.raycastTarget = false;   // ¼±ÀÌ Ä­ Å¬¸¯À» °¡·ÎÃ¤Áö ¾Ê°Ô
+            image.raycastTarget = false;   // ì„ ì´ ì¹¸ í´ë¦­ì„ ê°€ë¡œì±„ì§€ ì•Šê²Œ
         }
 
         private Sprite IconOf(NodeType type)
