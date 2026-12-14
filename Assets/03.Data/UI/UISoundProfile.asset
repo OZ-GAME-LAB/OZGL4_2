@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44c16c748627dee49bc5fa4a9e748bbe, type: 3}
+  m_Name: UISoundProfile
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UISoundProfile
+  select: {fileID: 8300000, guid: d26e384942dd81940a2391e657387eaa, type: 3}
+  expand: {fileID: 8300000, guid: 5c1b415907c099e41a0f43125861a58c, type: 3}
+  hit: {fileID: 8300000, guid: 40ecbb18f7c81634d8c3b5a56fea3db0, type: 3}
+  jingle: {fileID: 8300000, guid: 93ce381f118b28940a68eae7887bcbcd, type: 3}
+  volume: 0.35
+  cooldown: 0.12

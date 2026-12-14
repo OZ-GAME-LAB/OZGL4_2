@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9e140a7c307f8d498f2de53bde819c4, type: 3}
+  m_Name: BagMotionProfile
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagMotionProfile
+  blinkSeconds: 0.145
+  syllableTime: 0.068
+  foldSeconds: 0.36
+  lookSmoothing: 0.055
+  lunge: 5
+  hurt: 8
+  guard: 2
+  tracks:
+  - part: pack-flap
+    degrees: 2.8
+    delay: 0
+    seconds: 0.34
+    vertical: 0
+  - part: flap-wing:first-child
+    degrees: 3
+    delay: 0.01
+    seconds: 0.395
+    vertical: 0
+  - part: flap-wing:last-child
+    degrees: -3.4
+    delay: 0.022
+    seconds: 0.415
+    vertical: 0
+  - part: pendant
+    degrees: -18
+    delay: 0.039
+    seconds: 0.61
+    vertical: 0
+  - part: brass-key
+    degrees: -23
+    delay: 0.044
+    seconds: 0.895
+    vertical: 0
+  - part: north-star
+    degrees: 18
+    delay: 0.03
+    seconds: 0.71
+    vertical: 0
+  - part: tassel
+    degrees: -15
+    delay: 0.072
+    seconds: 1.03
+    vertical: 0
+  - part: compass-drop
+    degrees: 21
+    delay: 0.056
+    seconds: 0.81
+    vertical: 0
+  - part: pull-tab
+    degrees: 8.5
+    delay: 0.03
+    seconds: 0.5
+    vertical: 0
+  - part: strap-left
+    degrees: -1.8
+    delay: 0.028
+    seconds: 0.425
+    vertical: 0
+  - part: strap-right
+    degrees: 1.9
+    delay: 0.043
+    seconds: 0.46
+    vertical: 0
+  - part: clasp
+    degrees: -2.2
+    delay: 0.06
+    seconds: 0.47
+    vertical: 1
