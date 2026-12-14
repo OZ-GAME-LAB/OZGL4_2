@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b2cffd89c4850f498dfac99b74a45ec, type: 3}
+  m_Name: UITypography
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UITypography
+  body: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
+  title: {fileID: 11400000, guid: 9bd6aef944a2ad1408d33b3862c3a3a9, type: 2}
+  labelSize: 20
+  secondarySize: 16
+  headingSize: 36

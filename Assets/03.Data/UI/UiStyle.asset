@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6ccfc47560521f45a1ae88a8d50bb03, type: 3}
+  m_Name: UiStyle
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UiStyle
+  theme: {fileID: 11400000, guid: 5e72b835835a0b84c826abe9ef4e1a6c, type: 2}
+  typography: {fileID: 11400000, guid: b87741c150dd1ab4cb661a0756eec939, type: 2}
+  motion: {fileID: 11400000, guid: b4f3287d71f257b4eac0208db99c7313, type: 2}
+  feedback: {fileID: 11400000, guid: 384038049147e794085a080ef0106bf2, type: 2}
+  sounds: {fileID: 11400000, guid: e3e039efb77368a48a8d33d511622dcb, type: 2}
+  bag: {fileID: 11400000, guid: 4fe4a4890788b2e4b957a51416a5ce32, type: 2}
