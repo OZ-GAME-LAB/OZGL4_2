@@ -41,6 +41,14 @@ namespace OZGL4.MonsterTest
 #if UNITY_EDITOR
             if (MonsterDbArena.TryStart(this, view, player, units, MonsterGrade.Elite)) return;
 #endif
+            PrepareBodies();
+            Battle = new EliteBattle(units);
+            Battle.StateChanged += RefreshUnits;
+            Resize();
+        }
+
+        private void PrepareBodies()
+        {
             for (int i = 0; i < units.Length; i++)
             {
                 hitboxes[i] = units[i].GetComponentInChildren<BoxCollider>();
@@ -49,9 +57,6 @@ namespace OZGL4.MonsterTest
             homes[Hero] = player.position;
             hitboxes[Hero] = player.GetComponentInChildren<BoxCollider>();
             view.transform.position += view.transform.up * .55f;
-            Battle = new EliteBattle(units);
-            Battle.StateChanged += RefreshUnits;
-            Resize();
         }
 
         private void RefreshUnits()
@@ -127,55 +132,65 @@ namespace OZGL4.MonsterTest
             logOffset = 0;
             foreach (var next in Battle.Play(move))
             {
-                step = next;
-                Transform source = next.Actor ? next.Actor.transform : player;
-                Vector3 start = source.position;
-                Collider body = Hitbox(next.Actor);
-                Transform visual = next.Actor ? next.Actor.VisualRoot : null;
-                if (visual && (visual == source || !visual.IsChildOf(source) || body.transform.IsChildOf(visual)))
-                    visual = null;
-                Vector3 scaleBefore = visual ? visual.localScale : Vector3.one;
-                bool melee = next.Action == EliteAction.PhysicalAttack || next.Action == EliteAction.Steal;
-                float duration = next.Action == EliteAction.Steal ? 1.4f : melee ? .96f : .76f;
-                float contact = melee ? .5f : 1f;
-                Vector3 offset = melee ? MonsterContact.Offset(body.bounds, Hitbox(next.Target).bounds) : Vector3.zero;
-                bool applied = false;
-                progress = 0;
-                while (progress < 1)
-                {
-                    if (!applied && next.IsInvalid)
-                        break;
-                    float t = progress;
-                    if (melee)
-                    {
-                        float lunge = Mathf.Pow(Mathf.Sin(Mathf.PI * t), 3);
-                        source.position = start + offset * lunge
-                            + Vector3.up * (.2f * Mathf.Sin(Mathf.PI * lunge));
-                        if (visual) visual.localScale = Vector3.Scale(scaleBefore,
-                            new Vector3(1, 1 - .1f * Mathf.Sin(t * Mathf.PI * 4), 1));
-                    }
-                    else source.position = start + Vector3.up * (.18f * Mathf.Sin(Mathf.PI * t));
-
-                    if (!applied && t >= contact)
-                    {
-                        ApplyImpact(next, Aim(next.Target));
-                        applied = true;
-                    }
-                    yield return null;
-                    float tick = Mathf.Min(1, t + frameSeconds / duration);
-                    progress = !applied && t < contact ? Mathf.Min(contact, tick) : tick;
-                }
-                source.position = start;
-                if (visual) visual.localScale = scaleBefore;
-                if (!applied && !next.IsInvalid) ApplyImpact(next, Aim(next.Target));
-                step = null;
-                for (float pause = 0; pause < .29f; pause += frameSeconds) yield return null;
+                var animation = AnimateStep(next);
+                while (animation.MoveNext()) yield return null;
             }
+        }
+
+        private IEnumerator AnimateStep(EliteStep next)
+        {
+            step = next;
+            Transform source = next.Actor ? next.Actor.transform : player;
+            Vector3 start = source.position;
+            Collider body = Hitbox(next.Actor);
+            Transform visual = next.Actor ? next.Actor.VisualRoot : null;
+            if (visual && (visual == source || !visual.IsChildOf(source) || body.transform.IsChildOf(visual)))
+                visual = null;
+            Vector3 scaleBefore = visual ? visual.localScale : Vector3.one;
+            bool melee = next.Action == EliteAction.PhysicalAttack || next.Action == EliteAction.Steal;
+            float duration = next.Action == EliteAction.Steal ? 1.4f : melee ? .96f : .76f;
+            float contact = melee ? .5f : 1f;
+            Vector3 offset = melee ? MonsterContact.Offset(body.bounds, Hitbox(next.Target).bounds) : Vector3.zero;
+            bool applied = false;
+            progress = 0;
+            while (progress < 1)
+            {
+                if (!applied && next.IsInvalid)
+                    break;
+                float t = progress;
+                if (melee)
+                {
+                    float lunge = Mathf.Pow(Mathf.Sin(Mathf.PI * t), 3);
+                    source.position = start + offset * lunge
+                        + Vector3.up * (.2f * Mathf.Sin(Mathf.PI * lunge));
+                    if (visual) visual.localScale = Vector3.Scale(scaleBefore,
+                        new Vector3(1, 1 - .1f * Mathf.Sin(t * Mathf.PI * 4), 1));
+                }
+                else source.position = start + Vector3.up * (.18f * Mathf.Sin(Mathf.PI * t));
+
+                if (!applied && t >= contact)
+                {
+                    ApplyImpact(next, Aim(next.Target));
+                    applied = true;
+                }
+                yield return null;
+                float tick = Mathf.Min(1, t + frameSeconds / duration);
+                progress = !applied && t < contact ? Mathf.Min(contact, tick) : tick;
+            }
+            source.position = start;
+            if (visual) visual.localScale = scaleBefore;
+            if (!applied && !next.IsInvalid) ApplyImpact(next, Aim(next.Target));
+            step = null;
+            for (float pause = 0; pause < .29f; pause += frameSeconds) yield return null;
         }
 
         private void ApplyImpact(EliteStep action, Vector3 position)
         {
-            int previous = Battle.PlayerGold;
+            int previous = Battle?.PlayerGold ?? 0;
+            bool guarding = Battle?.PlayerGuarding ?? false;
+#if UNITY_EDITOR
+            if (session) guarding = session.Hero.Guarded;
+#endif
             int amount = action.Apply();
             stolen = action.Action == EliteAction.Steal ? amount : 0;
             lastHit = Time.time;
@@ -185,14 +200,15 @@ namespace OZGL4.MonsterTest
             popup = action.Action switch
             {
                 EliteAction.PhysicalAttack or EliteAction.MagicAttack => $"−{amount} HP",
-                EliteAction.Steal => amount > 0 ? $"−{amount} G" : Battle.PlayerGuarding ? "탈취 차단" : "골드 없음",
+                EliteAction.Steal => amount > 0 ? $"−{amount} G" : guarding ? "탈취 차단" : "골드 없음",
                 EliteAction.Interrupt => "시전 차단",
                 EliteAction.ManaBurn => $"−{amount} MP",
                 EliteAction.Heal => $"+{amount} HP",
                 EliteAction.Buff => action.Targets.Count == 0 ? "대상 없음" : $"공명 +{amount}",
                 _ => Describe(action.Action, amount)
             };
-            if (Battle.PlayerGold > previous) popup += $"  +{Battle.PlayerGold - previous} G 회수";
+            if (Battle == null && action.Action == EliteAction.Buff) popup = $"공격 강화 +{amount}%";
+            if (Battle != null && Battle.PlayerGold > previous) popup += $"  +{Battle.PlayerGold - previous} G 회수";
         }
 
         private static string Describe(EliteAction action, int amount) => action switch

@@ -10,76 +10,158 @@ using Key = MonsterActionKey;
 
 namespace OZGL4.MonsterTest
 {
-    // 전용 씬에서 명시적으로 요청한 한 번의 플레이에만 사용한다.
+    internal interface IMonsterArenaView
+    {
+        void Bind(MonsterDbArena arena);
+        void ResetView();
+        void TickView();
+        void DrawView(float scale, Rect field);
+        IEnumerator Animate(MonsterActionResolver.Step step, Func<int> impact);
+    }
+
+    // 두 전용씬이 같은 입력, 적중 및 턴 순서를 사용한다.
     public sealed class MonsterDbArena : MonoBehaviour
     {
         public const string Request = "OZGL4.MonsterTest.DbScene";
+        public const string LegacyRequest = "OZGL4.MonsterTest.OriginalVerification";
+        public enum Mode { Weighted, Signature, Attack }
+        public Mode Pattern { get; private set; }
+        public string Provider { get; private set; }
         public MonsterActionResolver Battle { get; private set; }
         public MonsterTestReceiver Hero { get; private set; }
         public bool Busy { get; private set; }
         public MonsterTurnPlanner[] Slots { get; private set; }
+        public int Selected => selected;
+        public bool Done => Hero == null || Hero.Hp == 0 || Slots.All(s => s.Unit.IsDead);
         readonly Queue<string> history = new();
-        Transform hero;
+        IMonsterArenaView presentation;
         Camera view;
         Font font;
-        Vector3? orb;
         int selected;
         string error;
-        bool Done => Hero.Hp == 0 || Slots.All(s => s.Unit.IsDead);
+        Rect field;
+        float scale;
+        const float Top = 80, Bottom = 158;
 
         public static bool TryStart(MonoBehaviour owner, Camera camera, Transform player, MonsterUnit[] units, MonsterGrade grade)
         {
-            string path = SessionState.GetString(Request, "");
-            if (path.Length == 0 || path != owner.gameObject.scene.path) return false;
-            SessionState.EraseString(Request);
+            string path = owner.gameObject.scene.path;
+            // 기존 연출 회귀 검증에서만 이전 고정 시나리오를 재생한다.
+            if (SessionState.GetString(LegacyRequest, "") == path)
+            {
+                SessionState.EraseString(LegacyRequest);
+                return false;
+            }
+            bool managed = SessionState.GetString(Request, "") == path;
+            if (managed) SessionState.EraseString(Request);
             owner.enabled = false;
             var arena = owner.gameObject.AddComponent<MonsterDbArena>();
             try
             {
-                arena.Setup(camera, player, units, grade);
+                arena.view = camera;
+                arena.font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 18);
+                if (!camera || !player) throw new InvalidOperationException("카메라 또는 플레이어 누락");
+                arena.Slots = MonsterArenaData.Load(units, grade, managed, out var label);
+                arena.Provider = label;
+                arena.presentation = (IMonsterArenaView)owner;
+                arena.presentation.Bind(arena);
+                arena.Resize();
+                arena.Restart();
             }
             catch (Exception ex)
             {
-                arena.error = "DB 전투 초기화 중단  " + ex.Message;
+                arena.error = "전투 초기화 중단  " + ex.Message;
                 Debug.LogException(ex);
             }
             return true;
         }
 
-        void Setup(Camera camera, Transform player, MonsterUnit[] units, MonsterGrade grade)
+        void Resize()
         {
-            view = camera;
-            hero = player;
-            font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 18);
-            var data = DataManager.Instance;
-            if (!data)
+            float width = Mathf.Max(1, Screen.width), height = Mathf.Max(1, Screen.height);
+            scale = Mathf.Min(width / 1080f, height / 680f);
+            field = new Rect(0, Top, width / scale, height / scale - Top - Bottom);
+            view.rect = new Rect(0, Bottom * scale / height, 1, field.height * scale / height);
+            view.aspect = field.width / field.height;
+            view.orthographicSize = Mathf.Max(4.15f, 7.6f / view.aspect);
+        }
+
+        void Update()
+        {
+            if (error != null) return;
+            Resize();
+            presentation.TickView();
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (Busy || Done || mouse == null || !mouse.leftButton.wasPressedThisFrame) return;
+            var pos = mouse.position.ReadValue();
+            if (!view.pixelRect.Contains(pos)) return;
+            var ray = view.ScreenPointToRay(pos);
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < Slots.Length; i++)
             {
-                var prefab = AssetDatabase.LoadAssetAtPath<DataManager>("Assets/02.Prefabs/Manager/DataManager.prefab");
-                if (!prefab) throw new InvalidOperationException("DataManager 프리팹 누락");
-                data = Instantiate(prefab);
+                var unit = Slots[i].Unit;
+                if (unit.IsDead || !unit.GetComponentInChildren<Collider>().Raycast(ray, out var hit, 100f) ||
+                    hit.distance >= nearest) continue;
+                nearest = hit.distance;
+                Select(i);
             }
-            var rows = data.GetMonstersByGrade(grade).Select(m => m.Data).ToArray();
-            Slots = units.Select(unit =>
+        }
+
+        public bool Select(int index)
+        {
+            if (Busy || Done || index < 0 || index >= Slots.Length || Slots[index].Unit.IsDead ||
+                (Battle.Taunt >= 0 && Battle.Taunt != index)) return false;
+            selected = index;
+            return true;
+        }
+
+        static Key Signature(MonsterUnit unit) => unit.Type switch
+        {
+            OZGL4.Monsters.MonsterType.Physical => unit.IsElite ? Key.StealGold : Key.Taunt,
+            OZGL4.Monsters.MonsterType.Magic => unit.IsElite ? Key.DamageTakenUp : Key.ManaBurn,
+            _ => unit.IsElite ? Key.AllyDamageUp : Key.ChargeHeavyAttack
+        };
+
+        public void Switch(Mode mode)
+        {
+            if (Busy || error != null) return;
+            if (mode == Mode.Signature)
             {
-                var matches = rows.Where(r => r.type == MonsterActionSource.DbType(unit.Type)).ToArray();
-                if (matches.Length != 1) throw new InvalidOperationException($"{grade} {unit.Type} 대응 ID {matches.Length}개");
-                return new MonsterTurnPlanner(unit, data, matches[0].id);
-            }).ToArray();
+                foreach (var slot in Slots)
+                {
+                    var key = Signature(slot.Unit);
+                    if (slot.Source.Has(key)) continue;
+                    Record($"{slot.Source.Record.id} 고유 행동 {key} 누락 / 시연 불가");
+                    return;
+                }
+            }
+            Pattern = mode;
             Restart();
         }
 
         public void Restart()
         {
-            if (Busy) return;
+            if (Busy || error != null) return;
             Battle?.Dispose();
+            presentation.ResetView();
             Hero = new MonsterTestReceiver();
+            foreach (var slot in Slots)
+            {
+                var source = slot.Source;
+                slot.ScriptedIntent = Pattern switch
+                {
+                    Mode.Weighted => null,
+                    Mode.Attack => _ => source.Attack,
+                    _ => round => round % 2 == 1 ? source.ByKey(Signature(slot.Unit)) : source.Attack
+                };
+            }
             Battle = new MonsterActionResolver(Slots, Hero);
             Battle.Log += Record;
             Battle.Restart();
             selected = 0;
             history.Clear();
             Refresh();
-            Record("카드 선택 후 공격 / 행동마다 마나 1 소모");
+            Record("카드 또는 큐브 선택 / 행동마다 마나 1 소모");
         }
 
         void OnDestroy()
@@ -109,49 +191,47 @@ namespace OZGL4.MonsterTest
             Refresh();
         }
 
+        public void Defend()
+        {
+            if (Busy || Done || Hero.Mana <= 0) return;
+            Hero.Guard();
+            Record($"방어도 +{MonsterTestReceiver.BlockPerUse}");
+        }
+
         public void EndTurn()
         {
             if (!Busy && !Done) StartCoroutine(Sequence());
         }
 
+        int Impact(MonsterActionResolver.Step step)
+        {
+            var ally = step.Action.key == Key.Heal ? Slots[step.Target].Unit : null;
+            int hp = Hero.Hp, gold = Hero.Gold, before = ally ? ally.CurrentHp : 0;
+            if (!Battle.Impact(step)) return 0;
+            if (step.Strike) return hp - Hero.Hp;
+            if (ally) return ally.CurrentHp - before;
+            return step.Action.key == Key.StealGold ? gold - Hero.Gold : step.Action.value;
+        }
+
         IEnumerator Sequence()
         {
             Busy = true;
-            while (Hero.Hp > 0 && Battle.Next() is { } step)
+            try
             {
-                var unit = step.Actor.Unit;
-                var root = unit.transform;
-                var home = root.position;
-                bool reach = step.Strike || step.Action.key == Key.StealGold;
-                bool cast = (reach && unit.Type == OZGL4.Monsters.MonsterType.Magic) || step.Action.key == Key.ManaBurn;
-                var body = unit.GetComponentInChildren<BoxCollider>().bounds;
-                var target = hero.GetComponentInChildren<BoxCollider>().bounds;
-                Vector3 offset = reach && !cast ? MonsterContact.Offset(body, target) : Vector3.up * .36f;
-                for (float t = 0; t < 1; t += Time.deltaTime / .42f)
+                while (Hero.Hp > 0 && Battle.Next() is { } step)
                 {
-                    if (cast) orb = Vector3.Lerp(unit.ProjectileOrigin(body.center), target.center, t);
-                    else root.position = home + offset * Mathf.SmoothStep(0, 1, t);
-                    yield return null;
+                    yield return presentation.Animate(step, () => Impact(step));
+                    if (!Battle.Finished(Array.IndexOf(Slots, step.Actor)))
+                        throw new InvalidOperationException("연출 종료 후 미처리 행동");
                 }
-                if (cast) orb = target.center;
-                else root.position = home + offset;
-                Battle.Impact(step);
-                yield return new WaitForSeconds(.09f);
-                orb = null;
-                for (float t = 0; t < 1; t += Time.deltaTime / .28f)
+                if (Hero.Hp > 0)
                 {
-                    if (!cast) root.position = home + offset * (1 - Mathf.SmoothStep(0, 1, t));
-                    yield return null;
+                    Hero.Refill();
+                    Battle.CompleteRound();
+                    Refresh();
                 }
-                root.position = home;
             }
-            if (Hero.Hp > 0)
-            {
-                Hero.Refill();
-                Battle.CompleteRound();
-                Refresh();
-            }
-            Busy = false;
+            finally { Busy = false; }
         }
 
         string Intent(int i)
@@ -180,19 +260,32 @@ namespace OZGL4.MonsterTest
 
         void OnGUI()
         {
-            float scale = Mathf.Min(Screen.width / 1080f, Screen.height / 640f);
+            if (scale <= 0) scale = 1;
             var old = GUI.matrix;
-            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-            float w = Screen.width / scale, h = Screen.height / scale;
-            var label = new GUIStyle(GUI.skin.label) { font = font, fontSize = 17 };
-            var button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 17 };
-            if (error != null) GUI.Label(new Rect(8, 8, w-16, 90), error, label);
-            else Draw(w, h, scale, label, button);
-            GUI.matrix = old;
+            bool enabledBefore = GUI.enabled;
+            var colorBefore = GUI.color;
+            var backgroundBefore = GUI.backgroundColor;
+            try
+            {
+                GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+                float w = Screen.width / scale, h = Screen.height / scale;
+                var label = new GUIStyle(GUI.skin.label) { font = font, fontSize = 17 };
+                var button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 17 };
+                if (error != null) GUI.Label(new Rect(8, 8, w-16, 90), error, label);
+                else Draw(w, h, scale, label, button);
+            }
+            finally
+            {
+                GUI.matrix = old;
+                GUI.enabled = enabledBefore;
+                GUI.color = colorBefore;
+                GUI.backgroundColor = backgroundBefore;
+            }
         }
 
         void Draw(float w, float h, float scale, GUIStyle label, GUIStyle button)
         {
+            presentation.DrawView(scale, field);
             float width = w / Slots.Length;
             for (int i = 0; i < Slots.Length; i++)
             {
@@ -201,37 +294,30 @@ namespace OZGL4.MonsterTest
                 string title = $"{s.Source.Record.id}  {s.Source.Record.displayName}   HP {s.Unit.CurrentHp}/{s.Unit.MaxHp}{state}";
                 GUI.enabled = !Busy && !Done && !s.Unit.IsDead && (Battle.Taunt < 0 || Battle.Taunt == i);
                 GUI.backgroundColor = selected == i ? Color.cyan : Color.white;
-                if (GUI.Button(new Rect(i*width+4, 5, width-8, 70), title + "\n" + Intent(i), button)) selected = i;
+                if (GUI.Button(new Rect(i*width+4, 5, width-8, 70), title + "\n" + Intent(i), button)) Select(i);
             }
             GUI.enabled = true;
             GUI.backgroundColor = Color.white;
-            if (orb.HasValue)
-            {
-                Vector3 p = view.WorldToScreenPoint(orb.Value) / scale;
-                GUI.color = new Color(.84f,.5f,1);
-                GUI.DrawTexture(new Rect(p.x-10,h-p.y-10,20,20), Texture2D.whiteTexture);
-                GUI.color = Color.white;
-            }
-            float y = h-144;
+            float y = h-Bottom;
             GUI.color = new Color(.07f,.08f,.15f,.96f);
-            GUI.DrawTexture(new Rect(0, y, w, 144), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0, y, w, Bottom), Texture2D.whiteTexture);
             GUI.color = Color.white;
             string phase = Done ? (Hero.Hp == 0 ? "패배" : "승리") : Busy ? "적 행동 중" :
                 $"예상 피해 {Math.Min(Hero.Hp,Math.Max(0, Battle.Incoming()-Hero.Block))}";
-            GUI.Label(new Rect(14,y+6,670,30), $"DB   R{Battle.Round}     HP {Hero.Hp}/100    MP {Hero.Mana}/3    방어 {Hero.Block}    골드 {Hero.Gold}    {phase}", label);
+            GUI.Label(new Rect(14,y+6,670,30), $"R{Battle.Round}     HP {Hero.Hp}/100    MP {Hero.Mana}/3    방어 {Hero.Block}    골드 {Hero.Gold}    {phase}", label);
             GUI.Label(new Rect(14,y+36,670,30), $"강화 +{Battle.Power}% ({Battle.PowerTurns}턴)    취약 +{Battle.Vulnerability}% ({Battle.VulnerabilityTurns}턴)    {Slots[selected].Source.Record.displayName} 선택", label);
             GUI.enabled = !Busy && !Done && Hero.Mana > 0;
             if (GUI.Button(new Rect(12,y+78,120,50),"물리 공격",button)) Attack(false);
             if (GUI.Button(new Rect(138,y+78,120,50),"마법 공격",button)) Attack(true);
-            if (GUI.Button(new Rect(264,y+78,110,50),$"방어 +{MonsterTestReceiver.BlockPerUse}",button))
-            {
-                Hero.Guard();
-                Record($"방어도 +{MonsterTestReceiver.BlockPerUse}");
-            }
+            if (GUI.Button(new Rect(264,y+78,110,50),$"방어 +{MonsterTestReceiver.BlockPerUse}",button)) Defend();
             GUI.enabled = !Busy && !Done;
             if (GUI.Button(new Rect(380,y+78,118,50),"턴 종료",button)) EndTurn();
             GUI.enabled = !Busy;
             if (GUI.Button(new Rect(504,y+78,120,50),"다시 시작",button)) Restart();
+            GUI.Label(new Rect(14,y+128,320,28), Provider, label);
+            string mode = Pattern == Mode.Weighted ? "DB 가중치" : Pattern == Mode.Signature ? "고유 능력" : "공격 고정";
+            if (GUI.Button(new Rect(338,y+129,286,27), mode + "  /  모드 변경 후 재시작", button))
+                Switch((Mode)(((int)Pattern + 1) % 3));
             GUI.enabled = true;
             int row = 0;
             foreach (string line in history) GUI.Label(new Rect(648,y+9+row++*31,w-652,30),line,label);

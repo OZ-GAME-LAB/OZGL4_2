@@ -16,7 +16,8 @@ namespace OZGL4.MonsterTest.Editor
         }
 
         [MenuItem("Tools/Monster/Verify DB Actions", true)]
-        static bool Available() => Application.isPlaying && UnityEngine.Object.FindAnyObjectByType<MonsterDbArena>();
+        static bool Available() => Application.isPlaying && UnityEngine.Object.FindAnyObjectByType<MonsterDbArena>()
+            && AssetDatabase.LoadAssetAtPath<MonsterDatabase>(MonsterArenaData.DatabasePath);
 
         [MenuItem("Tools/Monster/Verify DB Actions")]
         public static void Run()
@@ -26,20 +27,30 @@ namespace OZGL4.MonsterTest.Editor
             try
             {
                 var data = DataManager.Instance;
-                MonsterTurnPlanner Spawn(string name, int id)
+                var db = AssetDatabase.LoadAssetAtPath<MonsterDatabase>(MonsterArenaData.DatabasePath);
+                MonsterUnit Clone(int id)
                 {
-                    var prefab = AssetDatabase.LoadAssetAtPath<MonsterUnit>($"Assets/02.Prefabs/Monster/{name}Monster.prefab");
-                    var unit = UnityEngine.Object.Instantiate(prefab, root.transform);
-                    return new MonsterTurnPlanner(unit, data, id);
+                    if (!MonsterGroupFixture.Catalog.TryGetPrefab(id, out var prefab))
+                        throw new InvalidOperationException($"프리팹 불일치 {id}");
+                    return UnityEngine.Object.Instantiate(prefab.GetComponent<MonsterUnit>(), root.transform);
                 }
-                var p = Spawn("Physical", 21001);
-                var m = Spawn("Magic", 21002);
-                var h = Spawn("Support", 21003);
-                var e = Spawn("ElitePhysical", 22001);
-                var c = Spawn("EliteMagic", 22002);
-                var b = Spawn("EliteSupport", 22003);
+                MonsterTurnPlanner[] SpawnTeam(MonsterGrade grade)
+                {
+                    var units = db.Monsters.Where(m => m.Data.grade == grade).OrderBy(m => m.Data.type)
+                        .Select(m => Clone(m.Data.id)).ToArray();
+                    return MonsterArenaData.Load(units, grade, data != null, out _);
+                }
+                var team = SpawnTeam(MonsterGrade.Normal).Concat(SpawnTeam(MonsterGrade.Elite)).ToArray();
+                MonsterTurnPlanner Role(bool elite, global::MonsterType type) =>
+                    team.Single(x => x.Unit.IsElite == elite && x.Source.Record.type == type);
+                var p = Role(false, global::MonsterType.Physical);
+                var m = Role(false, global::MonsterType.Magic);
+                var h = Role(false, global::MonsterType.Buffer);
+                var e = Role(true, global::MonsterType.Physical);
+                var c = Role(true, global::MonsterType.Magic);
+                var b = Role(true, global::MonsterType.Buffer);
                 int links = 0;
-                foreach (var slot in new[] { p, m, h, e, c, b })
+                foreach (var slot in team)
                 {
                     var r = slot.Source.Record;
                     Check(slot.Unit.MaxHp == r.hp && slot.Unit.AttackDamage == r.attack, "stats " + r.id);
@@ -51,12 +62,33 @@ namespace OZGL4.MonsterTest.Editor
                     }
                     Debug.Log($"[DBQA] {r.id} {r.hp}/{r.attack} {r.ActionsText} PASS");
                 }
-                Check(links == 22, "links");
+                // 별도 계산한 누적 구간으로 행동을 지정한다. 실제 추첨 결과와 대조한다.
+                MonsterActionRecord Row(MonsterTurnPlanner actor, Key key, out float roll)
+                {
+                    int start = 0;
+                    foreach (var link in actor.Source.Record.actions)
+                    {
+                        var row = db.FindAction(link.actionId).Data;
+                        if (row.key == key)
+                        {
+                            Check(link.weight > 0, $"{actor.Source.Record.id} {key} 가중치 0, 시나리오 실행 불가");
+                            roll = (start + link.weight * .5f) / 100;
+                            Check(actor.Source.Pick(roll).id == row.id, $"구간 {row.id}");
+                            return row;
+                        }
+                        start += link.weight;
+                    }
+                    throw new InvalidOperationException($"{actor.Source.Record.id} 시나리오에 {key} 필요");
+                }
+                MonsterActionRecord Rule(MonsterTurnPlanner actor, Key key) => Row(actor, key, out _);
+                int Damage(MonsterTurnPlanner actor, int power = 0, int vulnerable = 0, Key key = Key.Attack) =>
+                    (int)decimal.Floor(actor.Source.Record.attack * (decimal)Rule(actor,key).value / 100 *
+                        (1 + power / 100m) * (1 + vulnerable / 100m));
                 var rolls = new Queue<float>();
                 void Pick(MonsterTurnPlanner actor, Key key)
                 {
-                    int i = Enumerable.Range(0,100).First(x => actor.Source.Pick((x+.5f)/100).key == key);
-                    rolls.Enqueue((i+.5f)/100);
+                    Row(actor, key, out float roll);
+                    rolls.Enqueue(roll);
                 }
                 MonsterActionResolver battle = null;
                 MonsterTestReceiver hero = null;
@@ -84,98 +116,137 @@ namespace OZGL4.MonsterTest.Editor
                     battle.CompleteRound();
                 }
 
+                // 고정 상황은 유지하되 기대 수치만 원본 행동 행에서 구한다.
+                var burn = Rule(m, Key.ManaBurn);
+                var guard = Rule(p, Key.Defend);
+                var taunt = Rule(p, Key.Taunt);
+                Check(Rule(h, Key.ChargeHeavyAttack).turns == 1, "강공격 준비는 현재 1턴만 지원");
                 Pick(p, Key.Taunt); Pick(m, Key.ManaBurn); Pick(h, Key.ChargeHeavyAttack);
                 Start(p,m,h);
                 for (int j = 0; j < 30; j++) Check(battle.Incoming() == 0, "reroll");
                 Act();
                 Pick(p, Key.Defend); Pick(m, Key.Attack);
                 Next();
-                Check(hero.Mana == 2 && battle.Taunt == 0 && battle.Hit(1, 14, false) == 0, "mana/taunt");
-                Check(h.Released && battle.Incoming() == 13, "reserved strike");
+                Check(hero.Mana == Math.Max(0, MonsterTestReceiver.MaxMana - burn.value) &&
+                    battle.Taunt == 0 && battle.Hit(1, 14, false) == 0, "mana/taunt");
+                int incoming = Damage(m) + Damage(h, key: Key.ChargeHeavyAttack);
+                Check(h.Released && battle.Incoming() == incoming, "reserved strike");
                 hero.Guard();
+                int expectedHp = Math.Max(0, hero.Hp - Math.Max(0, incoming - hero.Block));
                 Act();
-                Check(hero.Hits == 2 && hero.Hp == 92, "block once");
+                Check(hero.Hits == 2 && hero.Hp == expectedHp, "block once");
                 Pick(p, Key.Attack); Pick(m, Key.Defend); Pick(h, Key.Heal);
                 Next();
-                Check(hero.Mana == 3 && battle.Taunt == -1 && battle.Hit(0,14,false) == 7, "guard expiry/taunt");
-                battle.Hit(1,12,false);
-                battle.Hit(2,18,false);
+                int hit = (int)(MonsterTestReceiver.Attack * (decimal)p.Source.Record.physicalTaken * (100-guard.value) / 10000m);
+                Check(hero.Mana == MonsterTestReceiver.MaxMana && battle.Taunt == (taunt.turns > 1 ? 0 : -1)
+                    && battle.Hit(0,MonsterTestReceiver.Attack,false) == Math.Min(p.Unit.MaxHp, hit), "guard/taunt");
                 Act();
-                Check(h.Unit.CurrentHp == 22, "self heal");
-                Pick(p, Key.Attack); Pick(m, Key.Attack); Pick(h, Key.Heal);
+                for (int i = 0; i < Math.Max(guard.turns, taunt.turns); i++)
+                {
+                    if (!p.Unit.IsDead) Pick(p, Key.Attack);
+                    Pick(m, Key.Attack); Pick(h, Key.Attack);
+                    Next();
+                    Check(p.Guard == (i+1 < guard.turns ? guard.value : 0), "guard clock");
+                    Act();
+                }
+                Check(battle.Taunt == -1, "taunt expiry");
+
+                // 단독 회복과 예약 대상 사망 시 재선택을 따로 검증한다.
+                Pick(h, Key.Heal);
+                Start(h);
+                int wound = h.Unit.TakeDamage(h.Unit.MaxHp - 1);
+                Act();
+                Check(h.Unit.CurrentHp == 1 + Math.Min(wound, Rule(h,Key.Heal).value), "self heal");
+                Pick(m,Key.Attack); Pick(h,Key.Attack);
+                Start(m,h);
+                m.Unit.TakeDamage(m.Unit.MaxHp - 1);
+                Act();
+                Pick(m,Key.Attack); Pick(h,Key.Heal);
                 Next();
-                Check(p.Guard == 0 && battle.Preview(2).Target == 1, "target/defense");
-                m.Unit.TakeDamage(100);
-                Check(battle.Preview(2).Target == 2 && battle.Preview(2).Retargeted, "retarget");
+                Check(battle.Preview(1).Target == 0, "target");
+                h.Unit.TakeDamage(1);
+                m.Unit.TakeDamage(m.Unit.CurrentHp);
+                Check(battle.Preview(1).Target == 1 && battle.Preview(1).Retargeted, "retarget");
                 Act();
-                Check(h.Unit.CurrentHp == 30, "retarget heal");
+                Check(h.Unit.CurrentHp == h.Unit.MaxHp - 1 + Math.Min(1,Rule(h,Key.Heal).value), "retarget heal");
                 Pick(b, Key.Heal);
                 Start(b);
+                int fallbackHp = Math.Max(0, hero.Hp - Damage(b));
                 Act();
-                Check(hero.Hits == 1 && hero.Hp == 93, "fallback");
+                Check(hero.Hits == 1 && hero.Hp == fallbackHp, "fallback");
                 Pick(e, Key.Defend); Pick(c, Key.Defend); Pick(b, Key.Heal);
                 Start(e,c,b);
-                battle.Hit(0,20,false);
-                battle.Hit(1,20,false);
+                int lost = Math.Min(e.Unit.MaxHp, c.Unit.MaxHp) - 1;
+                e.Unit.TakeDamage(lost);
+                c.Unit.TakeDamage(lost);
                 Act();
-                Check(e.Unit.CurrentHp == 55 && c.Unit.CurrentHp == 40, "stable heal / elite 15");
+                Check(e.Unit.CurrentHp == e.Unit.MaxHp - lost + Math.Min(lost, Rule(b,Key.Heal).value)
+                    && c.Unit.CurrentHp == c.Unit.MaxHp - lost, "stable heal");
 
-                Pick(b,Key.AllyDamageUp); Pick(c,Key.DamageTakenUp); Pick(e,Key.Attack);
+                var buff = Rule(b, Key.AllyDamageUp);
+                var debuff = Rule(c, Key.DamageTakenUp);
+                void Cast()
+                {
+                    Pick(b,Key.AllyDamageUp); Pick(c,Key.DamageTakenUp);
+                }
+                Cast(); Pick(e,Key.Attack);
                 Start(b,c,e);
+                int after = Math.Max(0, hero.Hp - Damage(e,buff.value,debuff.value));
                 Act();
-                Check(hero.Hp == 85 && hero.Hits == 1, "combined 15");
-                Check(battle.PowerTurns == 2 && battle.VulnerabilityTurns == 2, "casting round");
-                for (int i = 0; i < 2; i++)
+                Check(hero.Hp == after && hero.Hits == 1, "combined");
+                for (int i = 1; i <= Math.Max(buff.turns,debuff.turns); i++)
                 {
                     Pick(b,Key.Attack); Pick(c,Key.Attack); Pick(e,Key.Attack);
                     Next();
-                    Check(battle.Incoming() == (i == 0 ? 43 : 23), "duration/floor");
-                    Check(battle.AttackPreview(0) == (i == 0 ? 13 : 7) && battle.PowerTurns == 1-i &&
-                          battle.VulnerabilityTurns == 1-i, "card preview / clock");
+                    int power = i < buff.turns ? buff.value : 0;
+                    int vuln = i < debuff.turns ? debuff.value : 0;
+                    int first = Damage(b,power,vuln);
+                    Check(battle.Incoming() == first + Damage(c,power,vuln) + Damage(e,power,vuln), "duration/floor");
+                    Check(battle.AttackPreview(0) == first && battle.PowerTurns == (power > 0 ? buff.turns-i : 0)
+                        && battle.VulnerabilityTurns == (vuln > 0 ? debuff.turns-i : 0), "card preview / clock");
                     Act();
                 }
-                Pick(b,Key.AllyDamageUp); Pick(c,Key.DamageTakenUp);
-                Start(b,c);
+                Cast(); Start(b,c); Act();
+                Cast(); Next();
+                bool stopped = battle.Hit(0,1,true) > 0;
+                bool interrupted = battle.Hit(1,1,false) > 0;
+                Check(b.Interrupted == stopped && c.Interrupted == interrupted &&
+                    battle.Power == (buff.turns > 1 ? buff.value : 0) &&
+                    battle.Vulnerability == (debuff.turns > 1 ? debuff.value : 0), "counter");
                 Act();
-                Pick(b,Key.AllyDamageUp); Pick(c,Key.DamageTakenUp);
-                Next();
-                battle.Hit(0,1,true); battle.Hit(1,1,false);
-                Check(b.Interrupted && c.Interrupted && battle.Power == 30 && battle.Vulnerability == 50, "counter");
-                Act();
-                b.Unit.TakeDamage(100);
-                Check(battle.Power == 0 && battle.Vulnerability == 50, "caster death");
-                Pick(b,Key.AllyDamageUp); Pick(c,Key.DamageTakenUp);
-                Start(b,c);
-                Act();
-                Pick(b,Key.AllyDamageUp); Pick(c,Key.DamageTakenUp);
-                Next();
-                Act();
-                Check(battle.Power == 30 && battle.Vulnerability == 50 && battle.PowerTurns == 2 &&
-                      battle.VulnerabilityTurns == 2, "refresh without stacking");
+                b.Unit.TakeDamage(b.Unit.CurrentHp);
+                Check(battle.Power == 0 && battle.Vulnerability ==
+                    (!interrupted || debuff.turns > 1 ? debuff.value : 0), "caster death");
+                Cast(); Start(b,c); Act();
+                Cast(); Next(); Act();
+                Check(battle.Power == buff.value && battle.Vulnerability == debuff.value &&
+                    battle.PowerTurns == (buff.value == 0 ? 0 : buff.turns) &&
+                    battle.VulnerabilityTurns == (debuff.value == 0 ? 0 : debuff.turns), "refresh without stacking");
                 Pick(e,Key.StealGold);
                 Start(e);
+                int initial = hero.Gold, theft = Rule(e,Key.StealGold).value;
                 hero.Guard();
-                hero.TakeHit(5);
+                hero.TakeHit(hero.Block);
                 Act();
-                Check(hero.Gold == 20, "guard flag");
+                Check(hero.Gold == initial, "guard flag");
                 Pick(e,Key.StealGold);
                 Next();
                 Act();
-                Check(hero.Gold == 15, "theft");
-                e.Unit.TakeDamage(100);
-                e.Unit.TakeDamage(100);
-                Check(hero.Gold == 20, "refund once");
-                var twin = Spawn("ElitePhysical", 22001);
+                Check(hero.Gold == Math.Max(0,initial-theft), "theft");
+                e.Unit.TakeDamage(e.Unit.MaxHp);
+                e.Unit.TakeDamage(e.Unit.MaxHp);
+                Check(hero.Gold == initial, "refund once");
+                var twin = SpawnTeam(MonsterGrade.Elite).Single(x => x.Source.Record.id == e.Source.Record.id);
                 Pick(e,Key.StealGold); Pick(twin,Key.Attack);
                 Start(e,twin);
-                hero.Steal(18);
+                hero.Steal(initial - 2);
                 Act();
-                Check(hero.Gold == 0 && e.Stolen == 2 && twin.Stolen == 0 && hero.Hits == 1, "independent twins");
+                Check(hero.Gold == Math.Max(0,2-theft) && e.Stolen == Math.Min(2,theft) && twin.Stolen == 0 && hero.Hits == 1, "independent twins");
                 Pick(e,Key.Attack); Pick(twin,Key.Attack);
                 battle.Restart();
                 Check(e.Stolen == 0 && battle.Round == 1 && rolls.Count == 0, "reset");
                 battle.Dispose();
-                Debug.Log("[DBQA] PASS 600 buckets, 22 links, 9 actions, counters, death, twins, refund, forecast and impact");
+                Debug.Log($"[DBQA] PASS {team.Length*100} buckets, {links} links, counters, death, twins, refund, forecast and impact");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

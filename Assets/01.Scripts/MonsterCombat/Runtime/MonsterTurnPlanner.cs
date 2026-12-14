@@ -19,9 +19,15 @@ namespace OZGL4.Monsters
         public MonsterTurnPlanner(MonsterUnit unit, DataManager data, int id) : this(unit, data, id, false) { }
 
         internal MonsterTurnPlanner(MonsterUnit unit, DataManager data, int id, bool attach)
+            : this(unit, new MonsterActionSource(data, id, unit), attach) { }
+
+        internal Func<int, MonsterActionRecord> ScriptedIntent { get; set; }
+
+        internal MonsterTurnPlanner(MonsterUnit unit, MonsterActionSource source, bool attach = false)
         {
             Unit = unit;
-            Source = new MonsterActionSource(data, id, unit);
+            Source = source;
+            int id = Source.Record.id;
             var r = Source.Record;
             if (attach)
             {
@@ -45,7 +51,7 @@ namespace OZGL4.Monsters
             plannedRound = round;
             Interrupted = false;
             if (chargedRound < round)
-                Intent = Source.Pick(roll?.Invoke());
+                Intent = ScriptedIntent?.Invoke(round) ?? Source.Pick(roll?.Invoke());
         }
 
         internal void Charge() => chargedRound = plannedRound + Intent.turns;

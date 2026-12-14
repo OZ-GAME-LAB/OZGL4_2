@@ -55,6 +55,7 @@ namespace OZGL4.MonsterTest.Editor
             }
 
             VerifyLinks(SceneManager.GetActiveScene());
+            SessionState.SetString(MonsterDbArena.LegacyRequest, ScenePath);
             SessionState.SetBool(RunningKey, true);
             SessionState.SetInt(ResultKey, 1);
             EditorApplication.EnterPlaymode();
@@ -81,6 +82,7 @@ namespace OZGL4.MonsterTest.Editor
             else if (state == PlayModeStateChange.EnteredEditMode)
             {
                 Cleanup();
+                SessionState.EraseString(MonsterDbArena.LegacyRequest);
                 SessionState.EraseBool(RunningKey);
                 if (Application.isBatchMode)
                     EditorApplication.Exit(SessionState.GetInt(ResultKey, 1));

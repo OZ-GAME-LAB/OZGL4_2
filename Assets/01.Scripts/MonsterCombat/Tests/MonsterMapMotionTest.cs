@@ -1,7 +1,6 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using OZGL4.Monsters;
 using UnityEditor;
@@ -10,114 +9,169 @@ using UnityEngine.UI;
 
 namespace OZGL4.MonsterTest
 {
-    // 전용 메뉴로 진입한 Play 세션에서만 생성한다. 공용 버튼의 바인딩은 변경하지 않는다.
-    public sealed class MonsterMapMotionTest : MonoBehaviour, IPartyGold
+    // 전용 메뉴의 플레이 세션에서만 사용한다. 씬에 저장된 스포너와 버튼 설정은 유지한다.
+    public sealed partial class MonsterMapMotionTest : MonoBehaviour, IPartyGold
     {
         public MonsterEncounter Encounter { get; private set; }
         public bool Busy { get; private set; }
         public int Gold { get; private set; }
+        public PlayerStatus Player { get; private set; }
+        public MonsterSpawner Spawner { get; private set; }
+        public MonsterGroupFixture[] Groups { get; private set; }
+        public int Attack { get; private set; }
+        public int Block { get; private set; }
+        public int Selected { get; private set; }
         MonsterMotion motion;
-        MonsterSpawner spawner;
-        GameFlow flow;
-        PlayerStatus player;
+        Transform[] points;
         Collider target;
-        GameObject controls, legacyBar;
-        Font font;
-        int guard;
-        bool elite, weighted;
+        MonsterGroupFixture current;
+        bool guarded, weighted;
         string last;
 
         IEnumerator Start()
         {
             yield return null;
-            var demo = FindFirstObjectByType<BattleDemo>();
-            flow = FindFirstObjectByType<GameFlow>();
-            var refs = new SerializedObject(demo);
-            spawner = (MonsterSpawner)refs.FindProperty("monsterSpawner").objectReferenceValue;
-            player = (PlayerStatus)refs.FindProperty("_playerStatus").objectReferenceValue;
-            target = player.GetComponentInChildren<Collider>();
-            guard = refs.FindProperty("blockAmount").intValue;
-            var button = (Button)refs.FindProperty("turnEndButton").objectReferenceValue;
-            controls = button.GetComponentInParent<Canvas>(true).gameObject;
-            var bar = (OverheadHealthBar)refs.FindProperty("enemyBar").objectReferenceValue;
-            legacyBar = bar ? bar.gameObject : null;
-            motion = gameObject.AddComponent<MonsterMotion>();
-            font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 18);
+            var flow = FindFirstObjectByType<GameFlow>();
             flow.NewGame();
+            flow.ShowBattle();
+            yield return null;
+            var demo = FindFirstObjectByType<BattleDemo>(FindObjectsInactive.Include);
+            using var refs = new SerializedObject(demo);
+            var original = (MonsterSpawner)refs.FindProperty("monsterSpawner").objectReferenceValue;
+            Player = (PlayerStatus)refs.FindProperty("_playerStatus").objectReferenceValue;
+            target = Player.GetComponentInChildren<Collider>();
+            Block = refs.FindProperty("blockAmount").intValue;
+            Attack = refs.FindProperty("attack").intValue;
+            var button = (Button)refs.FindProperty("turnEndButton").objectReferenceValue;
+            button.GetComponentInParent<Canvas>(true).gameObject.SetActive(false);
+            foreach (var field in new[] { "enemyBar", "playerBar" })
+                if (refs.FindProperty(field).objectReferenceValue is OverheadHealthBar bar)
+                    bar.gameObject.SetActive(false);
+
+            using var source = new SerializedObject(original);
+            var positions = source.FindProperty("points");
+            points = positions.arraySize > 0 ? Enumerable.Range(0, positions.arraySize)
+                .Select(i => (Transform)positions.GetArrayElementAtIndex(i).objectReferenceValue).ToArray()
+                : original.transform.Cast<Transform>().ToArray();
+            original.Clear();
+            Spawner = gameObject.AddComponent<MonsterSpawner>();
+            motion = gameObject.AddComponent<MonsterMotion>();
+            Groups = MonsterGroupFixture.Read();
+            font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 18);
             Load(false, false);
         }
 
-        public void Load(bool useElite, bool useWeights)
+        public void Load(bool elite, bool weights) => Load(MonsterGroupFixture.Trio(elite), weights);
+
+        public void Load(MonsterGroupFixture group, bool weights)
         {
-            if (Busy) return;
-            Encounter?.Dispose();
-            Encounter = null;
-            elite = useElite;
-            weighted = useWeights;
+            var prefabs = group.Resolve(points.Length);
             var data = DataManager.Instance;
-            var rows = data.GetMonstersByGrade(elite ? MonsterGrade.Elite : MonsterGrade.Normal);
-            var rolls = new Queue<float>();
-            // 실행 중인 스포너에만 편성을 넣고 팀의 실제 초기화 경로를 사용한다.
-            var config = new SerializedObject(spawner);
+            var plans = group.ids.Select((id, i) =>
+                new MonsterActionSource(data, id, prefabs[i].GetComponent<MonsterUnit>())).ToArray();
+            if (points.Take(plans.Length).Any(p => !p)) throw new InvalidOperationException("스폰 위치 누락");
+            Close();
+            current = group;
+            weighted = weights;
+            using var config = new SerializedObject(Spawner);
             var list = config.FindProperty("prefabs");
             var ids = config.FindProperty("monsterIds");
-            string[] roles = { "Physical", "Magic", "Support" };
-            list.arraySize = ids.arraySize = roles.Length;
-            for (int i = 0; i < roles.Length; i++)
+            var locations = config.FindProperty("points");
+            list.arraySize = ids.arraySize = locations.arraySize = plans.Length;
+            for (int i = 0; i < plans.Length; i++)
             {
-                string file = (elite ? "Elite" : "") + roles[i] + "Monster.prefab";
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02.Prefabs/Monster/" + file);
-                var type = MonsterActionSource.DbType(prefab.GetComponent<MonsterUnit>().Type);
-                var row = rows.Single(m => m.Data.type == type).Data;
-                list.GetArrayElementAtIndex(i).objectReferenceValue = prefab;
-                ids.GetArrayElementAtIndex(i).intValue = row.id;
-                if (!weighted)
-                {
-                    float roll = Enumerable.Range(0, row.TotalWeight).Select(n => (n + .5f) / row.TotalWeight)
-                        .First(v => data.TryGetMonsterAction(row.PickActionId(v), out var a) && a.key == MonsterActionKey.Attack);
-                    rolls.Enqueue(roll);
-                }
+                list.GetArrayElementAtIndex(i).objectReferenceValue = prefabs[i];
+                ids.GetArrayElementAtIndex(i).intValue = group.ids[i];
+                locations.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
             }
             config.ApplyModifiedPropertiesWithoutUndo();
-            player.ResetStatus();
+            Player.ResetStatus();
             Gold = 20;
-            flow.ShowBattle();
-            controls.SetActive(false);
-            if (legacyBar) legacyBar.SetActive(false);
-            float NextRoll()
-            {
-                float roll = rolls.Dequeue();
-                rolls.Enqueue(roll);
-                return roll;
-            }
-            Encounter = new MonsterEncounter(spawner.Spawned, data, player, this, weighted ? null : NextRoll);
+            guarded = false;
+            Selected = 0;
+            Spawner.Spawn();
+            Encounter = new MonsterEncounter(Spawner.Spawned, data, Player, this,
+                weights ? null : FixedAttacks(plans));
             Encounter.Log += message => last = message;
-            last = "적 턴 실행을 누르면 순서대로 행동합니다.";
+            last = "위 카드를 눌러 대상을 선택하세요.";
+        }
+
+        // 공격 고정은 생존 개체가 줄어도 해당 개체의 공격 구간을 사용한다.
+        Func<float> FixedAttacks(MonsterActionSource[] plans)
+        {
+            var rolls = plans.Select(p => Enumerable.Range(0, p.Record.TotalWeight)
+                .Select(n => (n + .5f) / p.Record.TotalWeight)
+                .First(v => p.Pick(v).key == MonsterActionKey.Attack)).ToArray();
+            int next = 0;
+            return () =>
+            {
+                for (int i = 0; i < rolls.Length; i++)
+                {
+                    int index = next;
+                    next = (next + 1) % rolls.Length;
+                    if (!Spawner.Spawned[index].Unit.IsDead) return rolls[index];
+                }
+                throw new InvalidOperationException("행동할 개체가 없습니다.");
+            };
+        }
+
+        public bool Select(int index)
+        {
+            if (Busy || Encounter == null || Encounter.Finished || index < 0 || index >= Spawner.Spawned.Count ||
+                Spawner.Spawned[index].Unit.IsDead || (Encounter.ForcedTarget >= 0 && Encounter.ForcedTarget != index)) return false;
+            Selected = index;
+            return true;
+        }
+
+        void Refresh()
+        {
+            Spawner.RefreshHealthBars();
+            foreach (var entry in Spawner.Spawned)
+                if (entry.Unit.IsDead) entry.Instance.SetActive(false);
+            if (Encounter.Finished) return;
+            if (Encounter.ForcedTarget >= 0) Selected = Encounter.ForcedTarget;
+            else if (Spawner.Spawned[Selected].Unit.IsDead)
+                Selected = Enumerable.Range(0, Spawner.Spawned.Count).First(i => !Spawner.Spawned[i].Unit.IsDead);
+        }
+
+        bool Ready => !Busy && Encounter != null && !Encounter.Finished && Player.CanUseMp(1);
+
+        public bool Strike(bool magic)
+        {
+            if (!Ready || !Encounter.TryHit(Selected, Attack, magic, out _)) return false;
+            Player.UseMp(1);
+            Refresh();
+            return true;
+        }
+
+        public bool Defend()
+        {
+            if (!Ready) return false;
+            Player.UseMp(1);
+            Player.AddBlock(Block);
+            guarded = true;
+            return true;
         }
 
         public void Play(bool defend)
         {
-            if (Busy || Encounter == null || Encounter.Finished || !target) return;
-            if (defend && !player.CanUseMp(1)) return;
-            if (!Encounter.BeginEnemyTurn(defend)) return;
+            if (Busy || Encounter == null || Encounter.Finished || !target || (defend && !Defend())) return;
+            if (!Encounter.BeginEnemyTurn(guarded)) return;
             Busy = true;
-            if (defend)
-            {
-                player.UseMp(1);
-                player.AddBlock(guard);
-            }
             StartCoroutine(RunTurn());
         }
 
         IEnumerator RunTurn()
         {
-            yield return motion.PlayTurn(Encounter, target, spawner.RefreshHealthBars);
-            if (!Encounter.Finished)
+            yield return motion.PlayTurn(Encounter, target, Refresh);
+            if (!Encounter.Finished && target)
             {
-                player.RefillMp();
-                player.ResetBlock();
-                Encounter.AfterPlayerRefill();
+                Player.RefillMp();
+                Player.ResetBlock();
+                if (!Encounter.AfterPlayerRefill()) throw new InvalidOperationException("적 턴 미완료");
+                guarded = false;
             }
+            Refresh();
             Busy = false;
         }
 
@@ -130,42 +184,18 @@ namespace OZGL4.MonsterTest
 
         public void Deposit(int amount) => Gold += amount;
 
-        void OnDisable()
+        void Close()
         {
             StopAllCoroutines();
             if (motion) motion.Cancel();
+            Busy = false;
             Encounter?.Dispose();
             Encounter = null;
+            if (Spawner) Spawner.Clear();
         }
 
-        void OnDestroy()
-        {
-            if (font) Destroy(font);
-        }
-
-        void OnGUI()
-        {
-            if (Encounter == null) return;
-            var matrix = GUI.matrix;
-            float scale = Mathf.Min(Screen.width / 1000f, Screen.height / 540f);
-            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-            float y = Screen.height / scale - 108;
-            float x = (Screen.width / scale - 980) / 2;
-            var text = new GUIStyle(GUI.skin.label) { font = font, fontSize = 17 };
-            var button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 16 };
-            GUI.Box(new Rect(x, y, 980, 106), "");
-            GUI.Label(new Rect(x+12,y+6,960,32), $"{(elite ? "엘리트" : "일반")}  R{Encounter.Round}   HP {player.CurrentHp}   MP {player.CurrentMp}   방어 {player.CurrentBlock}   골드 {Gold}   예상 피해 {Encounter.PendingDamage}       {last}", text);
-            GUI.enabled = !Busy;
-            if (GUI.Button(new Rect(x+10,y+45,105,47), "일반 3종",button)) Load(false, weighted);
-            if (GUI.Button(new Rect(x+120,y+45,115,47), "엘리트 3종",button)) Load(true, weighted);
-            if (GUI.Button(new Rect(x+240,y+45,215,47), weighted ? "DB 가중치 → 공격 고정" : "공격 고정 → DB 가중치",button)) Load(elite,!weighted);
-            if (GUI.Button(new Rect(x+460,y+45,120,47), "다시 시작",button)) Load(elite,weighted);
-            GUI.enabled = !Busy && !Encounter.Finished;
-            if (GUI.Button(new Rect(x+595,y+45,160,47), "적 턴 실행",button)) Play(false);
-            if (GUI.Button(new Rect(x+760,y+45,210,47), "방어 후 적 턴 실행",button)) Play(true);
-            GUI.enabled = true;
-            GUI.matrix = matrix;
-        }
+        void OnDisable() => Close();
+        void OnDestroy() { if (font) Destroy(font); }
     }
 }
 #endif

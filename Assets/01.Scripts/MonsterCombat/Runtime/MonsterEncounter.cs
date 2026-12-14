@@ -73,6 +73,8 @@ namespace OZGL4.Monsters
         }
 
         public Step Preview(int slot) => Finished || slot < 0 || slot >= slots.Length ? null : battle.Preview(slot);
+        public int PreviewDamage(int slot) => Finished || slot < 0 || slot >= slots.Length ? 0 : battle.AttackPreview(slot);
+        public bool Acted(int slot) => battle.Finished(slot);
 
         public bool TryHit(int slot, int damage, bool magic, out int applied)
         {

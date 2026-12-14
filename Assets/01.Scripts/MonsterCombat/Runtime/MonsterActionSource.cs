@@ -9,6 +9,7 @@ namespace OZGL4.Monsters
     public sealed class MonsterActionSource
     {
         readonly DataManager data;
+        internal delegate bool Lookup(int id, out MonsterActionRecord action);
         readonly Dictionary<int, MonsterActionRecord> actions = new();
         public MonsterRecord Record { get; }
         public MonsterActionRecord Attack { get; }
@@ -21,11 +22,20 @@ namespace OZGL4.Monsters
             _ => throw new ArgumentOutOfRangeException(nameof(type))
         };
 
-        public MonsterActionSource(DataManager data, int id, MonsterUnit unit)
+        static MonsterRecord Read(DataManager data, int id)
         {
-            this.data = data;
-            if (!data || !unit || !data.TryGetMonsterRecord(id, out var record) ||
-                record.id != id || record.type != DbType(unit.Type) ||
+            if (!data || !data.TryGetMonsterRecord(id, out var row) || row.id != id)
+                throw new InvalidOperationException($"몬스터 {id} DB 누락");
+            return row;
+        }
+
+        public MonsterActionSource(DataManager data, int id, MonsterUnit unit)
+            : this(Read(data,id), unit, data.TryGetMonsterAction) => this.data = data;
+
+        internal MonsterActionSource(MonsterRecord record, MonsterUnit unit, Lookup lookup)
+        {
+            int id = record.id;
+            if (id <= 0 || !unit || record.type != DbType(unit.Type) ||
                 record.grade != (unit.IsElite ? MonsterGrade.Elite : MonsterGrade.Normal) ||
                 record.hp <= 0 || record.attack < 0 || record.TotalWeight != 100)
                 throw new InvalidOperationException($"몬스터 {id} 등급, 타입, 능력치 또는 가중치 오류");
@@ -33,13 +43,17 @@ namespace OZGL4.Monsters
             var keys = new HashSet<Key>();
             foreach (var link in record.actions)
             {
-                if (link.weight < 0 || !data.TryGetMonsterAction(link.actionId, out var a) ||
+                if (link.actionId <= 0 || link.weight < 0 || !lookup(link.actionId, out var a) ||
                     a.id != link.actionId || !Valid(a) || !keys.Add(a.key))
                     throw new InvalidOperationException($"몬스터 {id} 행동 {link.actionId} 연결 오류");
                 actions.Add(a.id, a);
             }
-            Attack = actions.Values.Single(a => a.key == Key.Attack);
+            if (!keys.Contains(Key.Attack)) throw new InvalidOperationException($"몬스터 {id} 기본 공격 누락");
+            Attack = ByKey(Key.Attack);
         }
+
+        internal bool Has(Key key) => actions.Values.Any(a => a.key == key);
+        internal MonsterActionRecord ByKey(Key key) => actions.Values.Single(a => a.key == key);
 
         static bool Valid(MonsterActionRecord a)
         {
@@ -59,6 +73,7 @@ namespace OZGL4.Monsters
         public MonsterActionRecord Pick(float? roll = null)
         {
             if (roll.HasValue) return actions[Record.PickActionId(roll.Value)];
+            if (ReferenceEquals(data, null)) return actions[Record.PickActionId()];
             if (data.TryPickMonsterAction(Record.id, out var a) && actions.TryGetValue(a.id, out var result))
                 return result;
             throw new InvalidOperationException($"몬스터 {Record.id} 행동 추첨 실패");
