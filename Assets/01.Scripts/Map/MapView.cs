@@ -14,15 +14,15 @@ namespace Dungeon
     {
         [SerializeField] private MapController controller;
 
-        [Header("칸 종류별 아이콘")]
-        [SerializeField] private Sprite fightIcon;
-        [SerializeField] private Sprite randomIcon;
-        [SerializeField] private Sprite restIcon;
-        [SerializeField] private Sprite shopIcon;
-        [SerializeField] private Sprite midBossIcon;
-        [SerializeField] private Sprite finalBossIcon;
+        [Header("칸 종류별 아이콘 / UI 담당님께서 참고하시고 해당 오브젝트 안에 넣으시면 됩니다")] 
+        [SerializeField] private Sprite fightIcon; //전투
+        [SerializeField] private Sprite randomIcon;  // 랜덤
+        [SerializeField] private Sprite restIcon;  //휴식
+        [SerializeField] private Sprite shopIcon; //상점
+        [SerializeField] private Sprite midBossIcon; //중간보스 
+        [SerializeField] private Sprite finalBossIcon; //마지막 보스
 
-        [Header("연결선")]
+        [Header("연결선 / UI 담당님께서 참고하시고 해당 오브젝트 안에 넣으시면 됩니다")]
         [Tooltip("선이 생성될 RectTransform. Hierarchy에서 칸들보다 위에 두면 선이 칸 뒤에 깔린다")]
         [SerializeField] private RectTransform linesRoot;
         [Tooltip("(선택) 선 이미지. 비우면 단색")]
