@@ -1,0 +1,374 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// 가방 안에 놓인 아이템 하나.
+/// 같은 아이템(ItemData)을 여러 개 가질 수 있으므로 고유 번호(Uid)로 구분한다.
+/// </summary>
+[Serializable]
+public sealed class BagItem
+{
+    // 가방 안에서만 쓰는 고유 번호 (UI 에서 아이템을 찾을 때 사용)
+    public int Uid { get; }
+
+    // 원본 아이템 데이터 (ItemDatabase 의 서브에셋)
+    public ItemData Data { get; }
+
+    // 아이템 모양의 왼쪽 위 칸이 놓인 가방 좌표 (x 는 오른쪽, y 는 아래쪽으로 증가)
+    public Vector2Int Position { get; internal set; }
+
+    public ItemRecord Record => Data.Data;
+    public Vector2Int Size => new Vector2Int(Record.width, Record.height);
+
+    public BagItem(int uid, ItemData data, Vector2Int position)
+    {
+        Uid = uid;
+        Data = data;
+        Position = position;
+    }
+
+    /// <summary>모양 기준 좌표(0,0 = 왼쪽 위)에서 실제로 칸을 차지하는지 확인한다.</summary>
+    public bool OccupiesLocal(Vector2Int local) => Record.IsOccupied(local.x, local.y);
+
+    /// <summary>이 아이템이 차지하는 가방 좌표를 모두 돌려준다.</summary>
+    public IEnumerable<Vector2Int> OccupiedCells() => BagInventory.ShapeCells(Record, Position);
+}
+
+/// <summary>
+/// 그리드 가방의 데이터 모델. 화면(UI)과 분리되어 있어 전투·상점 등 어디서든 같은 규칙을 쓴다.
+///
+/// 규칙 요약
+/// - 가방은 "열린 칸" 집합으로 이루어진다. 직사각형일 필요가 없다.
+/// - 아이템은 ItemRecord 의 shape(1/0 문자열) 모양대로 열린 칸을 차지하며, 다른 아이템과 겹칠 수 없다.
+/// - 레벨업하면 확장 칸 수(PendingCells)가 늘어난다.
+///   플레이어는 지금 열린 칸(또는 이번에 고른 칸)과 상하좌우로 붙은 칸 중에서 고르고,
+///   고른 수가 목표치(SelectionTarget)와 같을 때 ConfirmExpansion 으로 확정한다.
+/// </summary>
+public sealed class BagInventory
+{
+    // 상하좌우 이웃 방향
+    static readonly Vector2Int[] Directions = { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
+
+    readonly HashSet<Vector2Int> openCells = new HashSet<Vector2Int>();
+    readonly List<Vector2Int> openOrder = new List<Vector2Int>();
+    readonly List<BagItem> items = new List<BagItem>();
+    readonly List<Vector2Int> selection = new List<Vector2Int>();
+    int nextUid = 1;
+
+    /// <summary>가방 내용(칸·아이템·확장 선택)이 바뀔 때마다 호출된다. UI 는 이것만 듣고 다시 그리면 된다.</summary>
+    public event Action Changed;
+
+    // 세부 이벤트: 효과음·튜토리얼·보석 효과 재계산 등 특정 변화에만 반응하고 싶을 때 사용한다.
+    public event Action<BagItem> ItemAdded;
+    public event Action<BagItem, Vector2Int> ItemMoved;     // (아이템, 이전 위치)
+    public event Action<BagItem> ItemRemoved;
+    public event Action<int> ExpansionGranted;               // 새로 받은 확장 칸 수
+    public event Action<IReadOnlyList<Vector2Int>> Expanded; // 이번에 열린 칸들
+
+    /// <summary>
+    /// 추가 배치 규칙. 기본 규칙(열린 칸, 겹침 없음)을 통과한 뒤 모두 true 를 돌려줘야 놓을 수 있다.
+    /// 예: 특정 아이템은 맨 아래 줄에만 놓기, 잠긴 칸 만들기 등을 팀원이 코드 수정 없이 추가할 수 있다.
+    /// </summary>
+    public readonly List<IBagPlacementRule> PlacementRules = new List<IBagPlacementRule>();
+
+    /// <summary>한 번의 확장에서 고르는 칸 수 (기획: 레벨마다 3칸)</summary>
+    public int ExpansionBatch { get; set; } = 3;
+
+    /// <summary>가방 전체 폭·높이 제한. 0 이하이면 제한 없음.</summary>
+    public int MaxWidth { get; set; }
+    public int MaxHeight { get; set; }
+
+    /// <summary>아직 고르지 않은 확장 칸 수 (레벨업이 여러 번이면 누적)</summary>
+    public int PendingCells { get; private set; }
+
+    /// <summary>이번 확장에서 골라야 하는 칸 수</summary>
+    public int SelectionTarget => Mathf.Min(ExpansionBatch, PendingCells);
+
+    public bool IsExpanding => PendingCells > 0;
+
+    public IReadOnlyList<Vector2Int> OpenCells => openOrder;
+    public IReadOnlyList<BagItem> Items => items;
+    public IReadOnlyList<Vector2Int> ExpansionSelection => selection;
+    public int OpenCount => openOrder.Count;
+
+    /// <summary>아이템이 차지하고 있는 칸 수</summary>
+    public int UsedCount
+    {
+        get
+        {
+            int used = 0;
+            foreach (var item in items)
+                foreach (var _ in item.OccupiedCells()) used++;
+            return used;
+        }
+    }
+
+    public bool CanConfirmExpansion => IsExpanding && selection.Count == SelectionTarget;
+
+    /// <summary>해당 칸을 이번 확장에서 골라 두었는지</summary>
+    public bool IsSelectedForExpansion(Vector2Int cell) => selection.Contains(cell);
+
+    // ─────────────────────────────── 칸 ───────────────────────────────
+
+    /// <summary>시작 가방: width x height 직사각형을 (0,0)부터 연다.</summary>
+    public void ResetGrid(int width, int height)
+    {
+        openCells.Clear();
+        openOrder.Clear();
+        items.Clear();
+        selection.Clear();
+        PendingCells = 0;
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                OpenCell(new Vector2Int(x, y));
+        NotifyChanged();
+    }
+
+    /// <summary>임의의 칸 목록으로 가방을 연다 (저장 데이터 복원 등).</summary>
+    public void ResetGrid(IEnumerable<Vector2Int> cells)
+    {
+        openCells.Clear();
+        openOrder.Clear();
+        items.Clear();
+        selection.Clear();
+        PendingCells = 0;
+        foreach (var c in cells) OpenCell(c);
+        NotifyChanged();
+    }
+
+    public bool IsOpen(Vector2Int cell) => openCells.Contains(cell);
+
+    void OpenCell(Vector2Int cell)
+    {
+        if (openCells.Add(cell)) openOrder.Add(cell);
+    }
+
+    // ─────────────────────────────── 아이템 배치 ───────────────────────────────
+
+    /// <summary>ItemRecord 모양을 position(왼쪽 위)에 놓았을 때 차지하는 가방 좌표들.</summary>
+    public static IEnumerable<Vector2Int> ShapeCells(ItemRecord record, Vector2Int position)
+    {
+        for (int y = 0; y < record.height; y++)
+            for (int x = 0; x < record.width; x++)
+                if (record.IsOccupied(x, y))
+                    yield return position + new Vector2Int(x, y);
+    }
+
+    /// <summary>해당 칸에 놓인 아이템 (없으면 null)</summary>
+    public BagItem ItemAt(Vector2Int cell)
+    {
+        foreach (var item in items)
+        {
+            var local = cell - item.Position;
+            if (item.OccupiesLocal(local)) return item;
+        }
+        return null;
+    }
+
+    public BagItem Find(int uid) => items.Find(i => i.Uid == uid);
+
+    /// <summary>
+    /// 아이템을 position 에 놓을 수 있는지 검사한다.
+    /// 모양의 모든 칸이 열린 칸이어야 하고, ignore 를 제외한 다른 아이템과 겹치면 안 된다.
+    /// </summary>
+    public bool CanPlace(ItemRecord record, Vector2Int position, BagItem ignore = null)
+    {
+        bool any = false;
+        foreach (var cell in ShapeCells(record, position))
+        {
+            any = true;
+            if (!openCells.Contains(cell)) return false;
+            var other = ItemAt(cell);
+            if (other != null && other != ignore) return false;
+        }
+        if (!any) return false;
+        foreach (var rule in PlacementRules)
+            if (rule != null && !rule.CanPlace(this, record, position, ignore)) return false;
+        return true;
+    }
+
+    /// <summary>빈자리를 위→아래, 왼쪽→오른쪽 순서로 찾아 아이템을 넣는다. 자리가 없으면 false.</summary>
+    public bool TryAdd(ItemData data, out BagItem added)
+    {
+        added = null;
+        if (!data) return false;
+        GetBounds(openOrder, out var lo, out var hi);
+        for (int y = lo.y; y <= hi.y; y++)
+            for (int x = lo.x; x <= hi.x; x++)
+            {
+                var pos = new Vector2Int(x, y);
+                if (TryAddAt(data, pos, out added)) return true;
+            }
+        return false;
+    }
+
+    /// <summary>지정한 위치(왼쪽 위 기준)에 아이템을 넣는다.</summary>
+    public bool TryAddAt(ItemData data, Vector2Int position, out BagItem added)
+    {
+        added = null;
+        if (!data || !CanPlace(data.Data, position)) return false;
+        added = new BagItem(nextUid++, data, position);
+        items.Add(added);
+        ItemAdded?.Invoke(added);
+        NotifyChanged();
+        return true;
+    }
+
+    /// <summary>가방 안 아이템을 다른 위치로 옮긴다. 놓을 수 없으면 제자리에 둔다.</summary>
+    public bool TryMove(BagItem item, Vector2Int position)
+    {
+        if (item == null || !items.Contains(item)) return false;
+        if (!CanPlace(item.Record, position, item)) return false;
+        var previous = item.Position;
+        item.Position = position;
+        ItemMoved?.Invoke(item, previous);
+        NotifyChanged();
+        return true;
+    }
+
+    /// <summary>아이템을 가방에서 뺀다 (판매·버리기·소모품 사용 등).</summary>
+    public bool Remove(BagItem item)
+    {
+        if (item == null || !items.Remove(item)) return false;
+        ItemRemoved?.Invoke(item);
+        NotifyChanged();
+        return true;
+    }
+
+    // ─────────────────────────────── 가방 확장 ───────────────────────────────
+
+    /// <summary>레벨업 보상으로 확장할 칸 수를 더한다. 실제로 열리는 것은 플레이어가 고르고 확정한 뒤다.</summary>
+    public void GrantExpansion(int cells)
+    {
+        if (cells <= 0) return;
+        PendingCells += cells;
+        ExpansionGranted?.Invoke(cells);
+        NotifyChanged();
+    }
+
+    /// <summary>
+    /// 지금 고를 수 있는 확장 후보 칸.
+    /// 열린 칸 또는 이미 고른 칸과 상하좌우로 붙어 있고, 크기 제한을 넘지 않는 빈 칸이다.
+    /// 이미 고른 칸은 포함하지 않는다.
+    /// </summary>
+    public List<Vector2Int> ExpansionCandidates()
+    {
+        var result = new List<Vector2Int>();
+        if (!IsExpanding) return result;
+        var seen = new HashSet<Vector2Int>();
+
+        void Visit(Vector2Int from)
+        {
+            foreach (var d in Directions)
+            {
+                var c = from + d;
+                if (openCells.Contains(c) || selection.Contains(c) || !seen.Add(c)) continue;
+                if (FitsSizeLimit(c)) result.Add(c);
+            }
+        }
+
+        foreach (var c in openOrder) Visit(c);
+        foreach (var c in selection) Visit(c);
+        return result;
+    }
+
+    /// <summary>
+    /// 확장 후보 칸을 누르면 선택/해제한다.
+    /// 해제로 인해 가방과 끊어진 선택 칸은 같이 해제한다.
+    /// </summary>
+    public bool ToggleExpansionCell(Vector2Int cell)
+    {
+        if (!IsExpanding) return false;
+
+        if (selection.Remove(cell))
+        {
+            PruneDisconnectedSelection();
+            NotifyChanged();
+            return true;
+        }
+
+        if (selection.Count >= SelectionTarget) return false;
+        if (!ExpansionCandidates().Contains(cell)) return false;
+        selection.Add(cell);
+        NotifyChanged();
+        return true;
+    }
+
+    /// <summary>고른 칸을 모두 취소한다 (확장 자체는 남아 있음).</summary>
+    public void ClearExpansionSelection()
+    {
+        if (selection.Count == 0) return;
+        selection.Clear();
+        NotifyChanged();
+    }
+
+    /// <summary>고른 칸을 실제로 연다. 고른 수가 목표치와 같아야 성공한다.</summary>
+    public bool ConfirmExpansion()
+    {
+        if (!CanConfirmExpansion) return false;
+        var opened = selection.ToArray();
+        foreach (var c in opened) OpenCell(c);
+        PendingCells -= opened.Length;
+        selection.Clear();
+        Expanded?.Invoke(opened);
+        NotifyChanged();
+        return true;
+    }
+
+    // 선택 칸 중 열린 칸과 연결이 끊긴 칸을 제거한다 (가운데 칸을 해제했을 때)
+    void PruneDisconnectedSelection()
+    {
+        var connected = new HashSet<Vector2Int>();
+        var queue = new Queue<Vector2Int>();
+        foreach (var c in selection)
+            foreach (var d in Directions)
+                if (openCells.Contains(c + d)) { if (connected.Add(c)) queue.Enqueue(c); break; }
+
+        while (queue.Count > 0)
+        {
+            var c = queue.Dequeue();
+            foreach (var d in Directions)
+            {
+                var n = c + d;
+                if (selection.Contains(n) && connected.Add(n)) queue.Enqueue(n);
+            }
+        }
+        selection.RemoveAll(c => !connected.Contains(c));
+    }
+
+    // 후보 칸을 더했을 때 전체 가방 크기가 MaxWidth/MaxHeight 를 넘지 않는지 검사
+    bool FitsSizeLimit(Vector2Int candidate)
+    {
+        if (MaxWidth <= 0 && MaxHeight <= 0) return true;
+        GetBounds(openOrder, out var lo, out var hi);
+        foreach (var c in selection) { lo = Vector2Int.Min(lo, c); hi = Vector2Int.Max(hi, c); }
+        lo = Vector2Int.Min(lo, candidate);
+        hi = Vector2Int.Max(hi, candidate);
+        var size = hi - lo + Vector2Int.one;
+        return (MaxWidth <= 0 || size.x <= MaxWidth) && (MaxHeight <= 0 || size.y <= MaxHeight);
+    }
+
+    /// <summary>칸 목록의 최소·최대 좌표를 구한다.</summary>
+    public static void GetBounds(IReadOnlyList<Vector2Int> cells, out Vector2Int lo, out Vector2Int hi)
+    {
+        lo = hi = Vector2Int.zero;
+        if (cells.Count == 0) return;
+        lo = hi = cells[0];
+        foreach (var c in cells) { lo = Vector2Int.Min(lo, c); hi = Vector2Int.Max(hi, c); }
+    }
+
+    void NotifyChanged() => Changed?.Invoke();
+}
+
+/// <summary>
+/// 가방 배치 규칙 확장점. 구현해서 BagInventory.PlacementRules 에 추가하면 CanPlace 판정에 함께 쓰인다.
+/// </summary>
+public interface IBagPlacementRule
+{
+    /// <param name="bag">검사 중인 가방</param>
+    /// <param name="record">놓으려는 아이템 정보</param>
+    /// <param name="position">놓으려는 위치(모양의 왼쪽 위)</param>
+    /// <param name="moving">옮기는 중인 아이템 (새로 넣는 경우 null)</param>
+    bool CanPlace(BagInventory bag, ItemRecord record, Vector2Int position, BagItem moving);
+}
