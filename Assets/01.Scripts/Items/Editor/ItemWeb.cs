@@ -72,7 +72,12 @@ internal sealed class ItemWeb
 
     private async Task<ItemTable> Call(List<ItemRecord> changes)
     {
-        var payload = new JObject { ["token"] = token, ["tab"] = tab, ["action"] = changes == null ? "read" : "write" };
+        // header: 웹 앱은 이 열 이름 목록으로 시트 1행을 확인하고 그 열 개수만큼 읽고 쓴다.
+        // 열 구성은 ItemTable.Header 에만 있으므로, 열을 바꿔도 Apps Script 는 그대로 둔다.
+        var payload = new JObject {
+            ["token"] = token, ["tab"] = tab, ["action"] = changes == null ? "read" : "write",
+            ["header"] = new JArray(ItemTable.Header)
+        };
         if (changes != null)
         {
             payload["revision"] = revision;
@@ -83,7 +88,7 @@ internal sealed class ItemWeb
         revision = (string)result["revision"];
         var table = ItemTable.Read(result["rows"].ToObject<string[][]>(), true);
         if (table.LastRow > 0 && !table.HasShapeColumn)
-            throw new IOException("웹 앱이 shape 열을 반환하지 않습니다. Item 탭의 L1과 Code.gs 배포 버전을 확인하세요.");
+            throw new IOException("웹 앱이 shape 열을 반환하지 않습니다. Item 탭의 L1 헤더를 확인하세요.");
         return table;
     }
 

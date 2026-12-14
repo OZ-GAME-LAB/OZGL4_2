@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 몬스터 목록 에셋 (Assets/03.Data/MonsterDatabase.asset).
 /// 몬스터 하나하나는 이 에셋 안의 MonsterData 서브에셋이다.
-/// 아이템은 ItemDatabase 에 따로 있고, 드랍 등은 아이템 ID 로만 참조한다.
+/// 아이템은 ItemDatabase 에 따로 있다.
 /// </summary>
 public sealed class MonsterDatabase : ScriptableObject
 {

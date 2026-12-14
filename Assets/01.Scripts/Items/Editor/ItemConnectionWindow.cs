@@ -42,7 +42,8 @@ internal sealed class ItemConnectionWindow : EditorWindow
         {
             root.Add(secret);
             root.Add(new Button(() => {
-                string path = Path.GetFullPath("Tools/ItemSync/Code.gs");
+                // Apps Script 원본은 게임 레포 옆의 문서 레포(OZGL4_2_AGENTS)에 보관한다.
+                string path = Path.GetFullPath("../OZGL4_2_AGENTS/Tools/ItemSync/Code.gs");
                 if (File.Exists(path)) EditorUtility.RevealInFinder(path);
                 else EditorUtility.DisplayDialog("템플릿 누락", path, "확인");
             }) { text = "Google Apps Script 템플릿 표시" });

@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 using UnityEditor;
 
 /// <summary>
-/// Apps Script 웹 앱(Tools/ItemSync/Code.gs)으로 Monster 탭을 읽고 쓴다.
+/// Apps Script 웹 앱(OZGL4_2_AGENTS/Tools/ItemSync/Code.gs)으로 Monster 탭을 읽고 쓴다.
 /// 웹 앱 주소와 공유 토큰은 아이템 연결 설정(ItemConnectionWindow)과 같은 값을 쓴다.
 /// 탭 이름만 몬스터용으로 따로 저장한다.
 /// </summary>
@@ -36,7 +36,12 @@ internal sealed class MonsterWeb
     // read 또는 write 요청을 보내고, 응답의 시트 전체 행을 MonsterTable 로 읽는다.
     private async Task<MonsterTable> Call(List<MonsterRecord> changes)
     {
-        var payload = new JObject { ["token"] = token, ["tab"] = tab, ["action"] = changes == null ? "read" : "write" };
+        // header: 웹 앱은 이 열 이름 목록으로 시트 1행을 확인하고 그 열 개수만큼 읽고 쓴다.
+        // 열 구성과 값 검사는 MonsterTable 에만 있으므로, 열을 바꿔도 Apps Script 는 그대로 둔다.
+        var payload = new JObject {
+            ["token"] = token, ["tab"] = tab, ["action"] = changes == null ? "read" : "write",
+            ["header"] = new JArray(MonsterTable.Header)
+        };
         if (changes != null)
         {
             payload["revision"] = revision;
@@ -44,7 +49,7 @@ internal sealed class MonsterWeb
         }
         var result = JObject.Parse(await ItemWeb.Request(endpoint, payload));
         if ((bool?)result["ok"] != true)
-            throw new IOException((string)result["error"] ?? "웹 앱 응답 오류. Code.gs 가 몬스터 탭을 지원하는 버전으로 재배포됐는지 확인하세요.");
+            throw new IOException((string)result["error"] ?? "웹 앱 응답 오류");
         revision = (string)result["revision"];
         return MonsterTable.Read(result["rows"].ToObject<string[][]>(), true);
     }

@@ -12,7 +12,7 @@ internal sealed class MonsterTable
 {
     // 시트 A:O 열의 헤더. 철자와 순서가 정확히 같아야 한다.
     public static readonly string[] Header =
-        "id,displayName,grade,type,hp,attack,defense,physicalTaken,magicTaken,chaosTaken,actions,specialKey,specialValue,dropItemIds,description".Split(',');
+        "id,displayName,grade,type,hp,attack,defense,physicalTaken,magicTaken,chaosTaken,actions,specialKey,specialValue,description".Split(',');
 
     public readonly Dictionary<int, MonsterRecord> Monsters = new Dictionary<int, MonsterRecord>();
     public readonly Dictionary<int, int> Rows = new Dictionary<int, int>(); // id → 시트 행 번호
@@ -22,7 +22,7 @@ internal sealed class MonsterTable
     public static object[] Cells(MonsterRecord r) => new object[] {
         r.id, r.displayName ?? "", r.grade.ToString(), r.type.ToString(),
         r.hp, r.attack, r.defense, r.physicalTaken, r.magicTaken, r.chaosTaken,
-        r.ActionsText, r.specialKey.ToString(), r.specialValue, r.DropsText, r.description ?? ""
+        r.ActionsText, r.specialKey.ToString(), r.specialValue, r.description ?? ""
     };
 
     /// <summary>두 레코드가 시트 기준으로 같은 값인지 비교할 때 쓰는 문자열.</summary>
@@ -71,9 +71,8 @@ internal sealed class MonsterTable
                 physicalTaken = Number(7), magicTaken = Number(8), chaosTaken = Number(9),
                 actions = ParseActions(Cell(10), () => Invalid(10, "형식 예: Attack:45/Defend:35, 합계 100")),
                 specialKey = Choice<MonsterSpecialKey>(11), specialValue = Number(12),
-                dropItemIds = ParseDrops(Cell(13), () => Invalid(13, "형식 예: 1001/4001")),
                 // 설명은 앞뒤 공백까지 그대로 보존한다.
-                description = row.Length > 14 ? row[14] : ""
+                description = row.Length > 13 ? row[13] : ""
             };
 
             // 보스 등급과 Boss 유형은 반드시 짝이 맞아야 한다.
@@ -112,14 +111,6 @@ internal sealed class MonsterTable
         }
         if (list.Sum(a => a.weight) != 100) throw invalid();
         return list.ToArray();
-    }
-
-    /// <summary>"1001/4001" → 배열. 빈칸이면 드랍 없음.</summary>
-    public static int[] ParseDrops(string text, Func<Exception> invalid)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return Array.Empty<int>();
-        return text.Split('/').Select(s =>
-            int.TryParse(s.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) && id > 0 ? id : throw invalid()).ToArray();
     }
 
     /// <summary>표 전체를 UTF-8 CSV 문자열로 만든다. (백업용)</summary>

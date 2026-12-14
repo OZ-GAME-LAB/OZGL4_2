@@ -178,7 +178,7 @@ internal static class MonsterAssets
             id = id, displayName = "새 몬스터", grade = MonsterGrade.Normal, type = MonsterType.Physical,
             hp = 1, physicalTaken = 100, magicTaken = 100, chaosTaken = 100,
             actions = new[] { new MonsterActionWeight(MonsterActionKey.Attack, 100) },
-            dropItemIds = Array.Empty<int>(), description = ""
+            description = ""
         } });
         return AssetDatabase.LoadAssetAtPath<MonsterDatabase>(Path).Find(id);
     }

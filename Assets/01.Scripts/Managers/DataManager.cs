@@ -8,7 +8,7 @@ using UnityEngine;
 /// - Hierarchy에 빈 오브젝트를 만들고 이 스크립트를 붙인 뒤
 ///   Inspector의 Item Database 칸에 Assets/03.Data/ItemDatabase 를,
 ///   Monster Database 칸에 Assets/03.Data/MonsterDatabase 를 끌어다 놓는다.
-/// - 아이템과 몬스터는 서로 다른 에셋이다. 몬스터 드랍처럼 서로를 가리킬 때는 ID 로만 참조한다.
+/// - 아이템과 몬스터는 서로 다른 에셋이다.
 /// - 데이터는 "원본" 그대로라 읽기만 한다. 게임 중에 바뀌는 값(개수, 남은 턴 등)은
 ///   각자 스크립트(인벤토리, 전투 등)에 따로 저장한다.
 /// </summary>
@@ -127,7 +127,6 @@ public sealed class DataManager : MonoBehaviour
     // ───────────── 몬스터 ─────────────
 
     // MonsterDatabase 안의 몬스터들을 ID 사전에 옮겨 담는다.
-    // 아이템 캐시를 먼저 만든 뒤 호출해야 드랍 아이템 ID 검사가 동작한다.
     private void BuildMonsterCache()
     {
         monstersById.Clear();
@@ -149,13 +148,6 @@ public sealed class DataManager : MonoBehaviour
                 continue;
             }
             monstersById.Add(id, monster);
-
-            // 드랍 아이템 ID 가 ItemDatabase 에 실제로 있는지 확인한다. (오타 조기 발견용)
-            var drops = monster.Data.dropItemIds;
-            if (drops == null) continue;
-            foreach (int itemId in drops)
-                if (!itemsById.ContainsKey(itemId))
-                    Debug.LogWarning($"[DataManager] 몬스터 {id} 의 드랍 아이템 ID {itemId} 가 ItemDatabase 에 없습니다.", this);
         }
     }
 
@@ -201,16 +193,6 @@ public sealed class DataManager : MonoBehaviour
         var result = new List<MonsterData>();
         foreach (var monster in monstersById.Values)
             if (monster.Data.type == type) result.Add(monster);
-        return result;
-    }
-
-    /// <summary>몬스터가 떨어뜨리는 아이템들을 ItemDatabase 에서 찾아 돌려준다. 없는 ID 는 건너뛴다.</summary>
-    public List<ItemData> GetDropItems(int monsterId)
-    {
-        var result = new List<ItemData>();
-        if (!monstersById.TryGetValue(monsterId, out var monster) || monster.Data.dropItemIds == null) return result;
-        foreach (int itemId in monster.Data.dropItemIds)
-            if (itemsById.TryGetValue(itemId, out var item)) result.Add(item);
         return result;
     }
 }

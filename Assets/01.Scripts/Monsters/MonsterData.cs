@@ -87,18 +87,11 @@ public struct MonsterRecord
     public MonsterSpecialKey specialKey;
     [Min(0)] public int specialValue;
 
-    [Header("드랍 아이템 (ItemDatabase 의 ID)")]
-    public int[] dropItemIds;
-
     [TextArea] public string description;
 
     // 시트에 들어가는 문자열 형식: "Taunt:20/Attack:45/Defend:35"
     public string ActionsText => actions == null ? "" :
         string.Join("/", actions.Select(a => a.key + ":" + a.weight.ToString(CultureInfo.InvariantCulture)));
-
-    // 시트에 들어가는 문자열 형식: "1001/4001" (없으면 빈칸)
-    public string DropsText => dropItemIds == null ? "" :
-        string.Join("/", dropItemIds.Select(x => x.ToString(CultureInfo.InvariantCulture)));
 
     /// <summary>모든 행동 확률의 합. 정상 데이터라면 100.</summary>
     public int TotalWeight => actions == null ? 0 : actions.Sum(a => Mathf.Max(0, a.weight));
