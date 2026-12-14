@@ -1,0 +1,61 @@
+using System;
+using Key = MonsterActionKey;
+
+namespace OZGL4.Monsters
+{
+    public sealed class MonsterTurnPlanner
+    {
+        public MonsterUnit Unit { get; }
+        public MonsterActionSource Source { get; }
+        public MonsterActionRecord Intent { get; private set; }
+        public bool Interrupted { get; private set; }
+        public bool Released => chargedRound != 0 && chargedRound == plannedRound;
+        public int HealTarget { get; internal set; } = -1;
+        public int Stolen { get; internal set; }
+        public int Guard { get; internal set; }
+        internal int GuardUntil, TauntUntil;
+        int plannedRound, chargedRound;
+
+        public MonsterTurnPlanner(MonsterUnit unit, DataManager data, int id) : this(unit, data, id, false) { }
+
+        internal MonsterTurnPlanner(MonsterUnit unit, DataManager data, int id, bool attach)
+        {
+            Unit = unit;
+            Source = new MonsterActionSource(data, id, unit);
+            var r = Source.Record;
+            if (attach)
+            {
+                if (!unit.InitializedExternally || unit.MaxHp != r.hp || unit.AttackDamage != r.attack)
+                    throw new InvalidOperationException($"몬스터 {id} 스폰 초기화 불일치");
+                return;
+            }
+            if (!unit.TryInitialize(r.hp, r.attack))
+                throw new InvalidOperationException($"몬스터 {id} 초기화 전에 HP 조회 또는 중복 초기화");
+        }
+
+        internal void Reset()
+        {
+            plannedRound = chargedRound = GuardUntil = TauntUntil = Stolen = Guard = 0;
+            Intent = default;
+        }
+
+        internal void Plan(int round, Func<float> roll)
+        {
+            if (plannedRound == round || Unit.IsDead) return;
+            plannedRound = round;
+            Interrupted = false;
+            if (chargedRound < round)
+                Intent = Source.Pick(roll?.Invoke());
+        }
+
+        internal void Charge() => chargedRound = plannedRound + Intent.turns;
+
+        internal bool Interrupt(bool magic)
+        {
+            if (!Unit.IsElite || Interrupted ||
+                Intent.key != (magic ? Key.AllyDamageUp : Key.DamageTakenUp)) return false;
+            Interrupted = true;
+            return true;
+        }
+    }
+}

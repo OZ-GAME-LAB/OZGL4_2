@@ -1,0 +1,38 @@
+using UnityEditor;
+using UnityEngine.SceneManagement;
+using UnityEditor.SceneManagement;
+
+namespace OZGL4.MonsterTest.Editor
+{
+    [InitializeOnLoad]
+    public static class MonsterDbPlay
+    {
+        static MonsterDbPlay()
+        {
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == PlayModeStateChange.EnteredEditMode)
+                    SessionState.EraseString(MonsterDbArena.Request);
+            };
+        }
+
+        [MenuItem("Tools/Monster/DB Play/Normal")]
+        public static void Normal() => Open("MonsterQuarterViewTest");
+
+        [MenuItem("Tools/Monster/DB Play/Elite")]
+        public static void Elite() => Open("EliteQuarterViewTest");
+
+        static void Open(string scene)
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            string path = $"Assets/00.Scenes/TestScene/MonsterTestScene/{scene}.unity";
+            if (SceneManager.GetActiveScene().path != path || SceneManager.sceneCount != 1)
+            {
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                EditorSceneManager.OpenScene(path);
+            }
+            SessionState.SetString(MonsterDbArena.Request, path);
+            EditorApplication.EnterPlaymode();
+        }
+    }
+}

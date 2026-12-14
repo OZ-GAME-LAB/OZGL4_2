@@ -87,6 +87,10 @@ namespace OZGL4.MonsterTest
                 return;
             }
 
+#if UNITY_EDITOR
+            if (MonsterDbArena.TryStart(this, battleCamera, playerCube,
+                monsters.Select(m => m.GetComponent<OZGL4.Monsters.MonsterUnit>()).ToArray(), MonsterGrade.Normal)) return;
+#endif
             referenceOrthographicSize = battleCamera.orthographicSize;
             referenceViewport = battleCamera.rect;
             homes = monsters.Select(monster => monster.transform.localPosition).ToArray();
@@ -181,6 +185,7 @@ namespace OZGL4.MonsterTest
 
         private void OnDestroy()
         {
+            battle?.Dispose();
             if (selectionMesh != null)
                 Destroy(selectionMesh);
             if (selectionMaterial != null)
@@ -197,8 +202,10 @@ namespace OZGL4.MonsterTest
                 return;
 
             ClearCharge();
+            battle?.Dispose();
             states = monsters.Select(monster => monster.CreateState()).ToArray();
             battle = new MonsterBattle(states);
+            battle.StateChanged += RefreshCubes;
             ResetStage();
             turnError = null;
             RefreshCubes();
@@ -392,7 +399,7 @@ namespace OZGL4.MonsterTest
             if (index == preparedSupport)
                 ClearCharge();
             bool ranged = actor.Kind == MonsterKind.Magic;
-            Vector3 start = ranged ? monster.HitCenter : monster.transform.position;
+            Vector3 start = ranged ? monster.ProjectileOrigin : monster.transform.position;
             Vector3 contact = ranged ? playerHitbox.ClosestPoint(start) : GetMeleeContact(monster, start);
             string label = ranged ? actor.DisplayName : actor.DisplayName + (heavy ? " 강공격" : " 공격");
             strike = new EnemyStrike(index, monster.transform, start, contact, ranged ? 0f : monster.HitBounds.extents.y,
@@ -401,19 +408,8 @@ namespace OZGL4.MonsterTest
             return strike.Done.Task;
         }
 
-        private Vector3 GetMeleeContact(MonsterTestCube monster, Vector3 start)
-        {
-            Vector3 separation = start - playerCube.position;
-            separation.y = 0f;
-            Vector3 direction = separation.normalized;
-            Vector3 extents = monster.HitBounds.extents + playerHitbox.bounds.extents;
-            float xContact = Mathf.Abs(direction.x) > 0.0001f ? extents.x / Mathf.Abs(direction.x) : float.PositiveInfinity;
-            float zContact = Mathf.Abs(direction.z) > 0.0001f ? extents.z / Mathf.Abs(direction.z) : float.PositiveInfinity;
-            float distance = Mathf.Min(separation.magnitude, Mathf.Min(xContact, zContact));
-            Vector3 contact = playerCube.position + direction * distance;
-            contact.y = start.y;
-            return contact;
-        }
+        private Vector3 GetMeleeContact(MonsterTestCube monster, Vector3 start) =>
+            start + MonsterContact.Offset(monster.HitBounds, playerHitbox.bounds);
 
         private void UpdateStrike()
         {
@@ -421,6 +417,11 @@ namespace OZGL4.MonsterTest
             if (current == null)
                 return;
 
+            if (!states[current.Index].IsAlive)
+            {
+                FinishStrike(current, false);
+                return;
+            }
             double now = Time.realtimeSinceStartupAsDouble;
             float elapsed = (float)(now - current.PhaseStarted);
             switch (current.Phase)
@@ -498,9 +499,9 @@ namespace OZGL4.MonsterTest
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            Vector3 start = monsters[Array.IndexOf(states, actor)].HitCenter;
+            Vector3 start = monsters[Array.IndexOf(states, actor)].ProjectileOrigin;
             MonsterTestCube recipient = monsters[Array.IndexOf(states, target)];
-            heal = new EnemyHeal(actor, target, start, recipient.HitBounds.ClosestPoint(start), recipient.HitBounds.max.y, impact);
+            heal = new EnemyHeal(actor, target, start, recipient.HitPoint, recipient.HitBounds.max.y, impact);
             damageText = null;
             return heal.Done.Task;
         }
@@ -752,7 +753,7 @@ namespace OZGL4.MonsterTest
             {
                 MonsterAction.Attack => $"공격 {monster.NextAmount}",
                 MonsterAction.Guard => $"방어 · 피해 {monster.NextAmount}% 감소",
-                MonsterAction.Heal => $"회복 +{monster.NextAmount}" + (monster.HealTarget == null ? "" : $" · 대상 {monster.HealTarget.DisplayName}"),
+                MonsterAction.Heal => $"회복 +{monster.NextAmount}/{MonsterBattle.HealLimit}" + (monster.HealTarget == null ? "" : $" · 대상 {monster.HealTarget.DisplayName}"),
                 MonsterAction.Taunt => "도발",
                 MonsterAction.ManaBurn => $"마나번 −{monster.NextAmount}",
                 MonsterAction.Charge when preparedSupport >= 0 && states[preparedSupport] == monster
@@ -1055,8 +1056,8 @@ namespace OZGL4.MonsterTest
             bool enabled = GUI.enabled;
             Color background = GUI.backgroundColor;
             GUI.enabled = enabled && !InputLocked && !battle.IsOver && !battle.HasActed;
-            if (GUI.Button(layout.Command(0), "공격", actionButton) && battle.Attack())
-                RefreshCubes();
+            if (GUI.Button(layout.Command(0), "공격", actionButton))
+                battle.Attack();
             if (battle.PlayerGuarding)
                 GUI.backgroundColor = GuardColor;
             if (GUI.Button(layout.Command(1), "방어", actionButton) && battle.Guard())

@@ -179,6 +179,37 @@ namespace OZGL4.MonsterTest.Editor
             yield return battle => Require(battle.PlayerHp == 90 && battle.PlayerMana == 2 &&
                 battle.Enemies.All(enemy => !enemy.IsBuffed),
                 "The magic counter did not interrupt Resonance or consume exactly one mana.");
+
+            var roots = arena.Battle.Enemies.Select(e => e.Unit.transform).ToArray();
+            var homes = roots.Select(t => t.position).ToArray();
+            var scales = roots.Select(t => t.localScale).ToArray();
+            try
+            {
+                foreach (float factor in new[] { .7f, 1f, 1.4f })
+                {
+                    arena.ResetEncounter(UnitType.Physical, false);
+                    for (int i = 0; i < roots.Length; i++)
+                        roots[i].localScale = Vector3.Scale(scales[i], new Vector3(factor, factor, 1f));
+                    Physics.SyncTransforms();
+                    BeginTurn(EliteMove.Wait);
+                    yield return battle =>
+                    {
+                        Require(battle.PlayerGold == 15 && battle.PlayerHp == 90, "Scaled turn impact");
+                        for (int i = 0; i < roots.Length; i++)
+                        {
+                            var expected = Vector3.Scale(scales[i], new Vector3(factor, factor, 1f));
+                            Require(roots[i].localScale == expected && roots[i].position == homes[i],
+                                $"Motion changed position or scale of {roots[i].name} at {factor}");
+                        }
+                        Debug.Log($"[EliteMotion] PASS scale {factor}, position, gold and HP");
+                    };
+                }
+            }
+            finally
+            {
+                for (int i = 0; i < roots.Length; i++)
+                    if (roots[i]) roots[i].localScale = scales[i];
+            }
         }
 
         private static void BeginTurn(EliteMove move)

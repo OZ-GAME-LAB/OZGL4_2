@@ -97,17 +97,17 @@ namespace OZGL4.MonsterTest
         {
             if (Event.current.type != EventType.Repaint) return;
             float size = field.height / (2 * view.orthographicSize);
-            Vector2 hero = Point(player.position);
+            Vector2 hero = Point(Aim(null));
             float loop = Mathf.Repeat(Time.time * .56f, 1);
             for (int i = 0; i < 3; i++)
             {
                 var enemy = Battle.Enemies[i];
                 if (enemy.Unit.IsDead) continue;
-                Vector3 world = enemy.Unit.transform.position;
+                Vector3 world = Aim(enemy.Unit);
                 Vector2 pos = Point(world);
                 if (enemy.Unit == Battle.Target)
                 {
-                    Vector2 feet = Point(world + Vector3.down * .48f);
+                    Vector2 feet = Point(new Vector3(world.x, hitboxes[i].bounds.min.y, world.z));
                     Ring(feet, size * .85f, Colors[i]);
                     Ring(feet, size * (.91f + .04f * Mathf.Sin(Time.time * 5)), Colors[i] * .65f);
                 }
@@ -123,8 +123,8 @@ namespace OZGL4.MonsterTest
             if (Battle.IsVulnerable) Seal(hero, .84f * size, Violet);
             if (Battle.PlayerGuarding) Ring(hero, size * .94f, Sky, 1, 8);
             if (step == null) return;
-            Vector2 start = step.Actor ? Point(step.Actor.transform.position) : hero;
-            Vector2 end = step.Target ? Point(step.Target.transform.position) : hero;
+            Vector2 start = step.Actor ? Point(step.Actor.ProjectileOrigin(Hitbox(step.Actor).bounds.center)) : hero;
+            Vector2 end = step.Target ? Point(Aim(step.Target)) : hero;
             Color color = Tint(step.Action);
             switch (step.Action)
             {

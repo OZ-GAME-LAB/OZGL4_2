@@ -64,6 +64,7 @@ namespace OZGL4.MonsterTest
 
         private void OnDestroy()
         {
+            Battle?.Dispose();
             if (font) Destroy(font);
             if (halo) Destroy(halo);
         }
@@ -83,6 +84,19 @@ namespace OZGL4.MonsterTest
                 ResetEncounter(Battle.Focus, Battle.Weighted);
         }
 
+        private string IntentText(EliteMonster enemy)
+        {
+            if (enemy.Intent == EliteAction.Heal)
+                return $"회복 +{enemy.IntentAmount}/{EliteBattle.HealAmount}";
+            if (enemy.Intent != EliteAction.PhysicalAttack && enemy.Intent != EliteAction.MagicAttack)
+                return Describe(enemy.Intent, enemy.IntentAmount);
+
+            int hit = Battle.PreviewDamage(enemy, out int bonus);
+            int raw = enemy.Unit.AttackDamage;
+            string label = bonus > 0 ? $"공격 {raw} + 강화 {bonus}" : $"공격 {raw}";
+            return hit != raw + bonus ? $"{label} → {hit}" : label;
+        }
+
         private void DrawCards()
         {
             float cardWidth = Mathf.Min(192, field.height * .268f, width * .155f);
@@ -99,9 +113,9 @@ namespace OZGL4.MonsterTest
                 Fill(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), selected ? accent : Panel);
                 Fill(r, Ink);
                 Label(new Rect(r.x, r.y + 2, r.width, 21), $"{enemy.DisplayName}  {unit.CurrentHp}/{unit.MaxHp}", accent, 15, true);
-                string status = (enemy.IsGuarding ? " 방어중" : "") + (enemy.IsBuffed ? " 강화" : "");
+                string status = (enemy.IsGuarding ? " 방어중" : "") + (enemy.IsBuffed && enemy.Intent != EliteAction.PhysicalAttack && enemy.Intent != EliteAction.MagicAttack ? " 강화" : "");
                 Label(new Rect(r.x + 3, r.y + 23, r.width - 6, 28),
-                    Describe(enemy.Intent, enemy.IntentAmount) + status, Color.white, 15, true);
+                    IntentText(enemy) + status, Color.white, 15, true);
                 Fill(new Rect(r.x + 7, r.yMax - 10, r.width - 14, 5), Panel);
                 Fill(new Rect(r.x + 7, r.yMax - 10, (r.width - 14) * unit.CurrentHp / unit.MaxHp, 5), accent);
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !Battle.IsBusy && !Battle.IsOver)

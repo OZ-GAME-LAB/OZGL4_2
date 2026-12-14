@@ -14,7 +14,7 @@ namespace OZGL4.MonsterTest
 
         public EliteBattle Battle { get; private set; }
         private readonly Vector3[] homes = new Vector3[4];
-        private readonly Collider[] hitboxes = new Collider[3];
+        private readonly Collider[] hitboxes = new Collider[Hero + 1];
         private EliteStep step;
         private IEnumerator motion;
         private float frameSeconds;
@@ -38,15 +38,35 @@ namespace OZGL4.MonsterTest
 
         private void Awake()
         {
+#if UNITY_EDITOR
+            if (MonsterDbArena.TryStart(this, view, player, units, MonsterGrade.Elite)) return;
+#endif
             for (int i = 0; i < units.Length; i++)
             {
                 hitboxes[i] = units[i].GetComponentInChildren<BoxCollider>();
                 homes[i] = units[i].transform.position;
             }
             homes[Hero] = player.position;
+            hitboxes[Hero] = player.GetComponentInChildren<BoxCollider>();
             view.transform.position += view.transform.up * .55f;
             Battle = new EliteBattle(units);
+            Battle.StateChanged += RefreshUnits;
             Resize();
+        }
+
+        private void RefreshUnits()
+        {
+            foreach (var unit in units)
+                if (unit.IsDead) unit.gameObject.SetActive(false);
+        }
+
+        private Collider Hitbox(MonsterUnit unit) =>
+            hitboxes[unit ? System.Array.IndexOf(units, unit) : Hero];
+
+        private Vector3 Aim(MonsterUnit unit)
+        {
+            Vector3 center = Hitbox(unit).bounds.center;
+            return unit ? unit.HitPoint(center) : center;
         }
 
         private void Resize()
@@ -109,31 +129,36 @@ namespace OZGL4.MonsterTest
             {
                 step = next;
                 Transform source = next.Actor ? next.Actor.transform : player;
-                Transform target = next.Target ? next.Target.transform : player;
                 Vector3 start = source.position;
-                Vector3 delta = target.position - start;
+                Collider body = Hitbox(next.Actor);
+                Transform visual = next.Actor ? next.Actor.VisualRoot : null;
+                if (visual && (visual == source || !visual.IsChildOf(source) || body.transform.IsChildOf(visual)))
+                    visual = null;
+                Vector3 scaleBefore = visual ? visual.localScale : Vector3.one;
                 bool melee = next.Action == EliteAction.PhysicalAttack || next.Action == EliteAction.Steal;
                 float duration = next.Action == EliteAction.Steal ? 1.4f : melee ? .96f : .76f;
                 float contact = melee ? .5f : 1f;
-                // Axis-aligned unit cubes touch when their largest horizontal separation is one.
-                float reach = 1f - 1f / Mathf.Max(1, Mathf.Abs(delta.x), Mathf.Abs(delta.z));
+                Vector3 offset = melee ? MonsterContact.Offset(body.bounds, Hitbox(next.Target).bounds) : Vector3.zero;
                 bool applied = false;
                 progress = 0;
                 while (progress < 1)
                 {
+                    if (!applied && next.IsInvalid)
+                        break;
                     float t = progress;
                     if (melee)
                     {
                         float lunge = Mathf.Pow(Mathf.Sin(Mathf.PI * t), 3);
-                        source.position = start + delta * (reach * lunge)
+                        source.position = start + offset * lunge
                             + Vector3.up * (.2f * Mathf.Sin(Mathf.PI * lunge));
-                        source.localScale = new Vector3(1, 1 - .1f * Mathf.Sin(t * Mathf.PI * 4), 1);
+                        if (visual) visual.localScale = Vector3.Scale(scaleBefore,
+                            new Vector3(1, 1 - .1f * Mathf.Sin(t * Mathf.PI * 4), 1));
                     }
                     else source.position = start + Vector3.up * (.18f * Mathf.Sin(Mathf.PI * t));
 
                     if (!applied && t >= contact)
                     {
-                        ApplyImpact(next, target.position);
+                        ApplyImpact(next, Aim(next.Target));
                         applied = true;
                     }
                     yield return null;
@@ -141,8 +166,8 @@ namespace OZGL4.MonsterTest
                     progress = !applied && t < contact ? Mathf.Min(contact, tick) : tick;
                 }
                 source.position = start;
-                source.localScale = Vector3.one;
-                if (!applied) ApplyImpact(next, target.position);
+                if (visual) visual.localScale = scaleBefore;
+                if (!applied && !next.IsInvalid) ApplyImpact(next, Aim(next.Target));
                 step = null;
                 for (float pause = 0; pause < .29f; pause += frameSeconds) yield return null;
             }
@@ -164,22 +189,20 @@ namespace OZGL4.MonsterTest
                 EliteAction.Interrupt => "시전 차단",
                 EliteAction.ManaBurn => $"−{amount} MP",
                 EliteAction.Heal => $"+{amount} HP",
-                EliteAction.Buff => action.Targets.Count == 0 ? "대상 없음" : "공명 +4",
+                EliteAction.Buff => action.Targets.Count == 0 ? "대상 없음" : $"공명 +{amount}",
                 _ => Describe(action.Action, amount)
             };
             if (Battle.PlayerGold > previous) popup += $"  +{Battle.PlayerGold - previous} G 회수";
-            foreach (var unit in units)
-                if (unit.IsDead) unit.gameObject.SetActive(false);
         }
 
         private static string Describe(EliteAction action, int amount) => action switch
         {
-            EliteAction.Steal => "탈취 5 G",
-            EliteAction.Curse => "취약 +50%",
-            EliteAction.Buff => "공격 강화 +4",
-            EliteAction.Guard => "방어 50%",
+            EliteAction.Steal => $"탈취 {amount} G",
+            EliteAction.Curse => $"취약 +{amount}%",
+            EliteAction.Buff => $"공격 강화 +{amount}",
+            EliteAction.Guard => $"방어 {amount}%",
             EliteAction.Taunt => "도발",
-            EliteAction.ManaBurn => "마나번 1",
+            EliteAction.ManaBurn => $"마나번 {amount}",
             EliteAction.Heal => $"회복 +{amount}",
             EliteAction.Interrupt => "차단",
             _ => $"공격 {amount}"
