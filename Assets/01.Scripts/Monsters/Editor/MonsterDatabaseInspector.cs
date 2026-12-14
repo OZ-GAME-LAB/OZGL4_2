@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// MonsterDatabase.asset 을 선택했을 때 보이는 Inspector.
-/// 검색 · 등급 필터 · 선택한 몬스터 편집 · 추가/삭제 · 시트 양방향 동기화를 한 화면에서 한다.
+/// 검색 · 등급 필터 · 몬스터와 행동 목록 · 선택한 데이터 편집 · 추가/삭제 · 시트 양방향 동기화를 한 화면에서 한다.
 /// (ItemDatabaseInspector 와 같은 구성)
 /// </summary>
 [CustomEditor(typeof(MonsterDatabase))]
@@ -19,8 +19,9 @@ internal sealed class MonsterDatabaseInspector : Editor
 
     private int filter = -1; // -1 = 전체
     private MonsterData selected;
+    private MonsterActionData selectedAction;
     private ToolbarSearchField search;
-    private ScrollView list;
+    private ScrollView list, actionList;
     private VisualElement details, tabs;
     private Label counts;
 
@@ -52,6 +53,12 @@ internal sealed class MonsterDatabaseInspector : Editor
         counts = new Label { style = { whiteSpace = WhiteSpace.Normal } };
         root.Add(counts);
 
+        // ── 행동 목록 (MonsterAction 탭) ──
+        // 검색어는 몬스터 목록과 같이 적용된다. 행동 추가·삭제는 시트에서 하고 동기화한다.
+        root.Add(Heading("몬스터 행동 수치"));
+        actionList = new ScrollView { style = { minHeight = 50, maxHeight = 200 } };
+        root.Add(actionList);
+
         // ── 선택한 몬스터 편집 ──
         root.Add(Heading("선택한 데이터"));
         details = new VisualElement();
@@ -81,10 +88,14 @@ internal sealed class MonsterDatabaseInspector : Editor
         var tabName = new TextField("몬스터 탭 이름") { value = MonsterWeb.Tab, isDelayed = true };
         tabName.RegisterValueChangedCallback(e => MonsterWeb.Tab = string.IsNullOrWhiteSpace(e.newValue) ? "Monster" : e.newValue.Trim());
         root.Add(tabName);
+        var actionTabName = new TextField("행동 탭 이름") { value = MonsterWeb.ActionTab, isDelayed = true };
+        actionTabName.RegisterValueChangedCallback(e => MonsterWeb.ActionTab = string.IsNullOrWhiteSpace(e.newValue) ? "MonsterAction" : e.newValue.Trim());
+        root.Add(actionTabName);
 
         root.TrackSerializedObjectValue(serializedObject, _ => Refresh());
         Refresh();
-        Select(selected);
+        if (selectedAction) SelectAction(selectedAction);
+        else Select(selected);
         return root;
     }
 
@@ -104,12 +115,18 @@ internal sealed class MonsterDatabaseInspector : Editor
             return;
         }
         int selectedId = selected ? selected.Data.id : 0;
+        int selectedActionId = selectedAction ? selectedAction.Data.id : 0;
         root.SetEnabled(false);
         status.text = "동기화 중…";
         try
         {
             status.text = await MonsterDirectSync.Apply(upload);
-            if (this && target) Select(((MonsterDatabase)target).Find(selectedId));
+            if (this && target)
+            {
+                var db = (MonsterDatabase)target;
+                if (selectedActionId != 0) SelectAction(db.FindAction(selectedActionId));
+                else Select(db.Find(selectedId));
+            }
         }
         catch (Exception e)
         {
@@ -143,15 +160,33 @@ internal sealed class MonsterDatabaseInspector : Editor
             list.Add(row);
         }
         int shown = list.contentContainer.childCount;
-        if (shown == 0) list.Add(new Label(monsters.Length == 0 ? "바로 가져오기로 시트에서 가져오거나 몬스터를 추가하세요." : "검색 결과가 없습니다."));
+        if (shown == 0) list.Add(new Label(monsters.Length == 0 ? "동기화로 시트에서 가져오거나 몬스터를 추가하세요." : "검색 결과가 없습니다."));
         counts.text = $"표시 {shown} / 전체 {monsters.Length}    " + string.Join("   ", Grades.Select((name, i) =>
             $"{name} {monsters.Count(x => (int)x.Data.grade == i)}"));
+
+        // 행동 목록: ID, 이름, 종류, 수치
+        actionList.Clear();
+        var actions = ((MonsterDatabase)target).Actions.Where(x => x).OrderBy(x => x.Data.id).ToArray();
+        foreach (var action in actions)
+        {
+            var r = action.Data;
+            if (!r.id.ToString().Contains(query) && (r.displayName ?? "").IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            var row = new Button(() => SelectAction(action)) {
+                text = $"{r.id}   {r.displayName}   [{MonsterActionInfo.Label(r.key)}]   value {r.value}" + (r.turns > 0 ? $" · {r.turns}턴" : ""),
+                style = { unityTextAlign = TextAnchor.MiddleLeft }
+            };
+            if (action == selectedAction) row.style.unityFontStyleAndWeight = FontStyle.Bold;
+            actionList.Add(row);
+        }
+        if (actionList.contentContainer.childCount == 0)
+            actionList.Add(new Label(actions.Length == 0 ? "동기화로 시트 MonsterAction 탭을 가져오세요." : "검색 결과가 없습니다."));
     }
 
     // 목록에서 고른 몬스터의 Inspector 를 아래에 붙인다.
     private void Select(MonsterData monster)
     {
         selected = monster;
+        selectedAction = null;
         details.Clear();
         if (!monster) details.Add(new Label("목록에서 편집할 몬스터를 선택하세요."));
         else
@@ -160,6 +195,22 @@ internal sealed class MonsterDatabaseInspector : Editor
             editor.RegisterCallback<SerializedPropertyChangeEvent>(_ => Refresh());
             details.Add(editor);
             details.Add(new Button(() => Delete(monster)) { text = "선택한 몬스터 삭제" });
+        }
+        Refresh();
+    }
+
+    // 행동 목록에서 고른 행동의 Inspector 를 아래에 붙인다. 행동 삭제는 시트에서 한다.
+    private void SelectAction(MonsterActionData action)
+    {
+        selected = null;
+        selectedAction = action;
+        details.Clear();
+        if (!action) details.Add(new Label("목록에서 편집할 몬스터나 행동을 선택하세요."));
+        else
+        {
+            var editor = new InspectorElement(action);
+            editor.RegisterCallback<SerializedPropertyChangeEvent>(_ => Refresh());
+            details.Add(editor);
         }
         Refresh();
     }

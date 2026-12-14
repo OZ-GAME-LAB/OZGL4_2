@@ -32,15 +32,26 @@ internal sealed class MonsterDataInspector : Editor
             root.Add(field);
         } while (child.NextVisible(false));
 
-        // 행동 확률 합계를 바로 보여 줘서 100 이 아닌 실수를 막는다.
+        // 행동 ID 가 가리키는 행동 이름·수치와 확률 합계를 바로 보여 줘서 실수를 막는다.
         var total = new HelpBox("", HelpBoxMessageType.Info);
         void UpdateTotal()
         {
             if (!target) return;
             var data = ((MonsterData)target).Data;
+            var db = AssetDatabase.LoadAssetAtPath<MonsterDatabase>(MonsterAssets.Path);
+            bool missing = false;
+            var lines = (data.actions ?? new MonsterActionWeight[0]).Select(a =>
+            {
+                var action = db ? db.FindAction(a.actionId) : null;
+                if (!action) { missing = true; return $"{a.actionId}  (없는 행동 ID)  {a.weight}%"; }
+                var r = action.Data;
+                return $"{r.id}  {r.displayName} [{r.key}] value {r.value}" + (r.turns > 0 ? $" · {r.turns}턴" : "") + $"  ·  {a.weight}%";
+            });
             int sum = data.TotalWeight;
-            total.text = $"행동 확률 합계 {sum}%" + (sum == 100 ? "" : "  ·  100% 가 되도록 맞춰 주세요. (시트 업로드가 거부됩니다)");
-            total.messageType = sum == 100 ? HelpBoxMessageType.Info : HelpBoxMessageType.Warning;
+            total.text = string.Join("\n", lines) + $"\n행동 확률 합계 {sum}%"
+                + (sum == 100 ? "" : "  ·  100% 가 되도록 맞춰 주세요. (시트 업로드가 거부됩니다)")
+                + (missing ? "\nMonsterAction 탭에 없는 행동 ID 가 있습니다." : "");
+            total.messageType = sum == 100 && !missing ? HelpBoxMessageType.Info : HelpBoxMessageType.Warning;
         }
         root.Add(total);
         root.TrackSerializedObjectValue(serializedObject, _ => UpdateTotal());
@@ -132,6 +143,17 @@ internal static class MonsterAssets
             .Select(m => MonsterTable.Cells(m.Data).Select(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture) ?? "").ToArray())));
     }
 
+    /// <summary>
+    /// 현재 DB 를 값 검사 없이 표로 읽는다. 시트 → Unity 동기화에서 Unity 쪽을 읽을 때 쓴다.
+    /// 옛 형식이나 잘못된 값이 남아 있어도 시트 값으로 덮어쓸 수 있게 하기 위해서다.
+    /// </summary>
+    public static MonsterTable ReadUnchecked()
+    {
+        var db = AssetDatabase.LoadAssetAtPath<MonsterDatabase>(Path);
+        if (!db) return MonsterTable.FromRecords(new MonsterRecord[0]);
+        return MonsterTable.FromRecords(db.Monsters.Where(m => m).Select(m => m.Data));
+    }
+
     /// <summary>레코드들을 DB 에 반영한다. 없는 ID 는 서브에셋을 새로 만들고, 있는 ID 는 값만 바꾼다.</summary>
     public static void Apply(IEnumerable<MonsterRecord> changes)
     {
@@ -174,10 +196,13 @@ internal static class MonsterAssets
         if (id < 1) throw new ArgumentException("ID 는 1 이상이어야 합니다.");
         var db = AssetDatabase.LoadAssetAtPath<MonsterDatabase>(Path);
         if (db && db.Find(id)) throw new ArgumentException($"ID {id} 는 이미 있습니다.");
+        // 새 몬스터는 가장 작은 ID 의 행동 하나를 100% 로 갖고 시작한다.
+        var firstAction = db ? db.Actions.Where(a => a).OrderBy(a => a.Data.id).FirstOrDefault() : null;
+        if (!firstAction) throw new InvalidOperationException("행동이 없습니다. 먼저 시트에서 MonsterAction 탭을 동기화하세요.");
         Apply(new[] { new MonsterRecord {
             id = id, displayName = "새 몬스터", grade = MonsterGrade.Normal, type = MonsterType.Physical,
             hp = 1, physicalTaken = 100, magicTaken = 100, chaosTaken = 100,
-            actions = new[] { new MonsterActionWeight(MonsterActionKey.Attack, 100) },
+            actions = new[] { new MonsterActionWeight(firstAction.Data.id, 100) },
             description = ""
         } });
         return AssetDatabase.LoadAssetAtPath<MonsterDatabase>(Path).Find(id);

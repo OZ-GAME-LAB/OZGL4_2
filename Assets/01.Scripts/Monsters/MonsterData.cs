@@ -21,8 +21,8 @@ public enum MonsterGrade { Normal, Elite, MidBoss, FinalBoss }
 public enum MonsterType { Physical, Magic, Buffer, Boss }
 
 /// <summary>
-/// 몬스터가 턴마다 고르는 행동. 시트에는 이 이름 그대로 적는다.
-/// 수치(지속 턴, 증가율 등)는 DATA_SCHEMA 문서와 MonsterActionInfo 에 정리되어 있다.
+/// 행동 종류. 전투 코드가 이 값으로 어떤 효과를 낼지 정한다.
+/// 시트 MonsterAction 탭의 key 열에 이 이름 그대로 적고, 수치는 같은 행의 value, turns 에 적는다.
 /// </summary>
 public enum MonsterActionKey
 {
@@ -47,16 +47,19 @@ public enum MonsterActionKey
 /// </summary>
 public enum MonsterSpecialKey { None, HideIntent, ForceEndTurn }
 
-/// <summary>행동 하나와 그 행동이 뽑힐 확률(%)의 쌍.</summary>
+/// <summary>
+/// 행동 하나와 그 행동이 뽑힐 확률(%)의 쌍.
+/// actionId 는 MonsterAction 탭의 id 이다. 행동의 종류와 수치는 그 행에서 찾는다.
+/// </summary>
 [Serializable]
 public struct MonsterActionWeight
 {
-    public MonsterActionKey key;
+    [Min(1)] public int actionId;
     [Range(0, 100)] public int weight; // 확률(%). 한 몬스터의 weight 합은 100 이어야 한다.
 
-    public MonsterActionWeight(MonsterActionKey key, int weight)
+    public MonsterActionWeight(int actionId, int weight)
     {
-        this.key = key;
+        this.actionId = actionId;
         this.weight = weight;
     }
 }
@@ -80,7 +83,7 @@ public struct MonsterRecord
     [Min(0)] public int magicTaken;
     [Min(0)] public int chaosTaken;
 
-    [Header("행동과 확률(%) · 합계 100")]
+    [Header("행동 ID 와 확률(%) · 합계 100")]
     public MonsterActionWeight[] actions;
 
     [Header("보스 특수 패턴")]
@@ -89,22 +92,23 @@ public struct MonsterRecord
 
     [TextArea] public string description;
 
-    // 시트에 들어가는 문자열 형식: "Taunt:20/Attack:45/Defend:35"
+    // 시트에 들어가는 문자열 형식: "행동ID:확률" 을 / 로 이어 붙인다. 예: "31003:20/31001:45/31002:35"
     public string ActionsText => actions == null ? "" :
-        string.Join("/", actions.Select(a => a.key + ":" + a.weight.ToString(CultureInfo.InvariantCulture)));
+        string.Join("/", actions.Select(a => a.actionId.ToString(CultureInfo.InvariantCulture) + ":" + a.weight.ToString(CultureInfo.InvariantCulture)));
 
     /// <summary>모든 행동 확률의 합. 정상 데이터라면 100.</summary>
     public int TotalWeight => actions == null ? 0 : actions.Sum(a => Mathf.Max(0, a.weight));
 
     /// <summary>
-    /// 확률에 따라 이번 턴 행동을 하나 고른다.
+    /// 확률에 따라 이번 턴 행동을 하나 골라 그 행동 ID 를 돌려준다.
     /// roll 은 0 이상 1 미만의 난수 (예: UnityEngine.Random.value).
-    /// 행동이 비어 있으면 기본값으로 Attack 을 돌려준다.
+    /// 행동이 비어 있으면 0 을 돌려준다.
+    /// 행동의 종류와 수치는 DataManager.GetMonsterAction(행동 ID) 로 꺼낸다.
     /// </summary>
-    public MonsterActionKey PickAction(float roll)
+    public int PickActionId(float roll)
     {
         int total = TotalWeight;
-        if (total <= 0) return MonsterActionKey.Attack;
+        if (total <= 0) return 0;
 
         // roll(0~1)을 0 ~ total-1 사이 정수로 바꾼 뒤, 누적 확률을 넘는 첫 행동을 고른다.
         int target = Mathf.Clamp((int)(roll * total), 0, total - 1);
@@ -112,13 +116,13 @@ public struct MonsterRecord
         foreach (var action in actions)
         {
             sum += Mathf.Max(0, action.weight);
-            if (target < sum) return action.key;
+            if (target < sum) return action.actionId;
         }
-        return actions[actions.Length - 1].key;
+        return actions[actions.Length - 1].actionId;
     }
 
-    /// <summary>UnityEngine.Random 을 써서 행동을 고르는 편의 함수.</summary>
-    public MonsterActionKey PickAction() => PickAction(UnityEngine.Random.value);
+    /// <summary>UnityEngine.Random 을 써서 행동 ID 를 고르는 편의 함수.</summary>
+    public int PickActionId() => PickActionId(UnityEngine.Random.value);
 
     /// <summary>받는 피해 비율을 공격 종류별로 꺼낸다. (예: 100 → 1.0배)</summary>
     public float TakenMultiplier(DamageKind kind) => kind switch
@@ -131,35 +135,6 @@ public struct MonsterRecord
 
 /// <summary>피해 종류. 무기 설명(물리 즉시 / 마법 지속 / 카오스 방어 무시)과 맞춘다.</summary>
 public enum DamageKind { Physical, Magic, Chaos }
-
-/// <summary>
-/// 행동별 고정 수치. 플로우차트에 적힌 값만 넣었다.
-/// 아직 정해지지 않은 값(도발 지속 턴, 마나번 양 등)은 전투 로직을 만들 때 채운다.
-/// </summary>
-public static class MonsterActionInfo
-{
-    public const int SelfBuffTurns = 2;        // 자버프 지속 턴 [2턴]
-    public const int SelfBuffAttackPercent = 50; // 자버프 공격 증가율 [50% 증가]
-    public const int ReflectBuffTurns = 2;     // 반사 버프 지속 턴 [2턴]
-
-    /// <summary>행동의 한글 이름. UI 의 행동 예고 표시에 쓴다.</summary>
-    public static string Label(MonsterActionKey key) => key switch
-    {
-        MonsterActionKey.Attack => "공격",
-        MonsterActionKey.Defend => "방어",
-        MonsterActionKey.Taunt => "도발",
-        MonsterActionKey.ManaBurn => "마나번",
-        MonsterActionKey.Heal => "힐",
-        MonsterActionKey.ChargeHeavyAttack => "쉬고 강공격",
-        MonsterActionKey.StealGold => "돈 훔치기",
-        MonsterActionKey.DamageTakenUp => "디버프(받피증)",
-        MonsterActionKey.AllyDamageUp => "버프(적 대미지 증가)",
-        MonsterActionKey.HeavyAttack => "강공격",
-        MonsterActionKey.SelfBuff => "자버프",
-        MonsterActionKey.ReflectBuff => "반사 버프",
-        _ => key.ToString(),
-    };
-}
 
 /// <summary>
 /// 몬스터 한 마리 서브에셋. MonsterDatabase.asset 안에 들어 있다.

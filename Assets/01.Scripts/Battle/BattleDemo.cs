@@ -13,6 +13,8 @@ public sealed class BattleDemo : MonoBehaviour
     [SerializeField] private Button attackButton, blockButton, turnEndButton, restartButton;
     [SerializeField] private TMP_Text restartText;
     [SerializeField] private UnityEvent won, lost;
+    [Tooltip("전투 시작 시 스폰 지점에 몬스터를 생성할 스포너 (선택)")]
+    [SerializeField] private MonsterSpawner monsterSpawner;
 
     public TurnBattle Battle { get; private set; }
     private int maxMana;
@@ -50,8 +52,20 @@ public sealed class BattleDemo : MonoBehaviour
 
     public void Begin()
     {
-        Battle = new TurnBattle(_playerStatus, enemyHP, attack, blockAmount, enemyAttack);
+        // 스포너가 연결되어 있으면 스폰 지점에 몬스터를 새로 생성하고 그 몬스터들과 싸운다.
+        // MonsterUnit 이 있는 몬스터가 하나도 없으면 Inspector 의 enemyHP 로 된 가상의 적과 싸운다.
+        var units = monsterSpawner ? SpawnUnits() : null;
+        Battle = units != null && units.Count > 0
+            ? new TurnBattle(_playerStatus, units, attack, blockAmount)
+            : new TurnBattle(_playerStatus, enemyHP, attack, blockAmount, enemyAttack);
         Refresh();
+    }
+
+    // 스포너로 몬스터를 생성하고 전투에 쓸 MonsterUnit 목록을 돌려준다.
+    private System.Collections.Generic.List<OZGL4.Monsters.MonsterUnit> SpawnUnits()
+    {
+        monsterSpawner.Spawn();
+        return monsterSpawner.GetUnits();
     }
 
     public void Attack()
@@ -86,12 +100,19 @@ public sealed class BattleDemo : MonoBehaviour
     {
         if (Battle == null) return;
 
+        // 생성된 몬스터 머리 위 체력바를 현재 HP로 갱신한다.
+        if (monsterSpawner) monsterSpawner.RefreshHealthBars();
+
         attackButton.interactable = Battle.CanAct;
         if (blockButton) blockButton.interactable = Battle.CanAct;
         playerBar.SetStatus($"MP {_playerStatus.CurrentMp}/{maxMana}   Block {_playerStatus.CurrentBlock}");
         turnEndButton.interactable = !Battle.Finished;
-        enemyBar.SetHealth(Battle.EnemyHP, enemyHP);
-        enemyBar.SetStatus(Battle.Finished ? "Battle over" : $"Next: Attack  {Battle.PendingDamage}");
+        // 씬에 공용 적 체력바가 연결되어 있을 때만 전투 전체 HP를 보여 준다.
+        if (enemyBar)
+        {
+            enemyBar.SetHealth(Battle.EnemyHP, Battle.EnemyMaxHP);
+            enemyBar.SetStatus(Battle.Finished ? "Battle over" : $"Next: Attack  {Battle.PendingDamage}");
+        }
         restartButton.gameObject.SetActive(Battle.Finished);
         if (Battle.Finished)
             restartText.text = _playerStatus.IsDead ? "Defeat / Title" : "Victory / Continue";

@@ -28,6 +28,7 @@ public sealed class DataManager : MonoBehaviour
     // ItemDatabase.Find 는 목록을 처음부터 훑지만, 사전은 바로 찾아서 빠르다.
     private readonly Dictionary<int, ItemData> itemsById = new Dictionary<int, ItemData>();
     private readonly Dictionary<int, MonsterData> monstersById = new Dictionary<int, MonsterData>();
+    private readonly Dictionary<int, MonsterActionData> monsterActionsById = new Dictionary<int, MonsterActionData>();
 
     private void Awake()
     {
@@ -130,6 +131,7 @@ public sealed class DataManager : MonoBehaviour
     private void BuildMonsterCache()
     {
         monstersById.Clear();
+        monsterActionsById.Clear();
 
         if (monsterDatabase == null)
         {
@@ -148,6 +150,20 @@ public sealed class DataManager : MonoBehaviour
                 continue;
             }
             monstersById.Add(id, monster);
+        }
+
+        // 같은 DB 안의 행동 수치도 ID 사전에 담는다.
+        foreach (var action in monsterDatabase.Actions)
+        {
+            if (action == null) continue;
+
+            int id = action.Data.id;
+            if (monsterActionsById.ContainsKey(id))
+            {
+                Debug.LogWarning($"[DataManager] 중복된 몬스터 행동 ID {id} 가 있습니다. 첫 번째 것만 사용합니다.", this);
+                continue;
+            }
+            monsterActionsById.Add(id, action);
         }
     }
 
@@ -194,5 +210,37 @@ public sealed class DataManager : MonoBehaviour
         foreach (var monster in monstersById.Values)
             if (monster.Data.type == type) result.Add(monster);
         return result;
+    }
+
+    // ───────────── 몬스터 행동 조회 API ─────────────
+
+    /// <summary>
+    /// 행동 ID 로 행동 수치(종류, 대상, value, turns)를 찾는다. 없으면 false.
+    /// 사용 예: int id = record.PickActionId(); TryGetMonsterAction(id, out var action);
+    /// </summary>
+    public bool TryGetMonsterAction(int id, out MonsterActionRecord action)
+    {
+        if (monsterActionsById.TryGetValue(id, out var data))
+        {
+            action = data.Data;
+            return true;
+        }
+        action = default;
+        return false;
+    }
+
+    /// <summary>행동 ID 로 행동 서브에셋을 찾는다. 없으면 null.</summary>
+    public MonsterActionData GetMonsterAction(int id)
+    {
+        monsterActionsById.TryGetValue(id, out var action);
+        return action;
+    }
+
+    /// <summary>몬스터가 이번 턴에 할 행동을 확률대로 골라 수치까지 돌려준다. 몬스터나 행동이 없으면 false.</summary>
+    public bool TryPickMonsterAction(int monsterId, out MonsterActionRecord action)
+    {
+        action = default;
+        return monstersById.TryGetValue(monsterId, out var monster)
+            && TryGetMonsterAction(monster.Data.PickActionId(), out action);
     }
 }

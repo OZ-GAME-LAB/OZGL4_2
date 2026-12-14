@@ -10,7 +10,7 @@ using System.Linq;
 /// </summary>
 internal sealed class MonsterTable
 {
-    // 시트 A:O 열의 헤더. 철자와 순서가 정확히 같아야 한다.
+    // 시트 A:N 열의 헤더. 철자와 순서가 정확히 같아야 한다.
     public static readonly string[] Header =
         "id,displayName,grade,type,hp,attack,defense,physicalTaken,magicTaken,chaosTaken,actions,specialKey,specialValue,description".Split(',');
 
@@ -69,7 +69,7 @@ internal sealed class MonsterTable
                 grade = Choice<MonsterGrade>(2), type = Choice<MonsterType>(3),
                 hp = Number(4, 1), attack = Number(5), defense = Number(6),
                 physicalTaken = Number(7), magicTaken = Number(8), chaosTaken = Number(9),
-                actions = ParseActions(Cell(10), () => Invalid(10, "형식 예: Attack:45/Defend:35, 합계 100")),
+                actions = ParseActions(Cell(10), () => Invalid(10, "형식 예: 31001:45/31002:55 (행동ID:확률), 합계 100")),
                 specialKey = Choice<MonsterSpecialKey>(11), specialValue = Number(12),
                 // 설명은 앞뒤 공백까지 그대로 보존한다.
                 description = row.Length > 13 ? row[13] : ""
@@ -92,7 +92,10 @@ internal sealed class MonsterTable
         return table;
     }
 
-    /// <summary>"Taunt:20/Attack:45/Defend:35" → 배열. 같은 행동 중복 금지, 합계 100.</summary>
+    /// <summary>
+    /// "31003:20/31001:45/31002:35" → 배열. 앞은 MonsterAction 탭의 행동 ID, 뒤는 확률(%).
+    /// 같은 행동 중복 금지, 확률 합계 100. 행동 ID 가 실제로 있는지는 MonsterDirectSync 에서 확인한다.
+    /// </summary>
     public static MonsterActionWeight[] ParseActions(string text, Func<Exception> invalid)
     {
         if (string.IsNullOrWhiteSpace(text)) throw invalid();
@@ -101,16 +104,28 @@ internal sealed class MonsterTable
         {
             var pair = part.Split(':');
             if (pair.Length != 2) throw invalid();
-            string name = pair[0].Trim();
-            if (!Enum.GetNames(typeof(MonsterActionKey)).Contains(name)) throw invalid();
+            if (!int.TryParse(pair[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int actionId) || actionId <= 0)
+                throw invalid();
             if (!int.TryParse(pair[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int weight) || weight <= 0)
                 throw invalid();
-            var key = (MonsterActionKey)Enum.Parse(typeof(MonsterActionKey), name);
-            if (list.Any(a => a.key == key)) throw invalid();
-            list.Add(new MonsterActionWeight(key, weight));
+            if (list.Any(a => a.actionId == actionId)) throw invalid();
+            list.Add(new MonsterActionWeight(actionId, weight));
         }
         if (list.Sum(a => a.weight) != 100) throw invalid();
         return list.ToArray();
+    }
+
+    /// <summary>
+    /// 값 검사 없이 레코드를 그대로 담은 표를 만든다.
+    /// 시트 → Unity 동기화 때 Unity 쪽 값이 옛 형식이라 검사를 통과하지 못해도
+    /// 비교·백업은 할 수 있게 하는 용도다. (어차피 시트 값으로 덮어쓴다)
+    /// </summary>
+    public static MonsterTable FromRecords(IEnumerable<MonsterRecord> records)
+    {
+        var table = new MonsterTable();
+        foreach (var r in records)
+            if (!table.Monsters.ContainsKey(r.id)) table.Monsters.Add(r.id, r);
+        return table;
     }
 
     /// <summary>표 전체를 UTF-8 CSV 문자열로 만든다. (백업용)</summary>
