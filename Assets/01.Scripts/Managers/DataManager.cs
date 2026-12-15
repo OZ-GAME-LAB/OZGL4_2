@@ -29,6 +29,7 @@ public sealed class DataManager : MonoBehaviour
     private readonly Dictionary<int, ItemData> itemsById = new Dictionary<int, ItemData>();
     private readonly Dictionary<int, MonsterData> monstersById = new Dictionary<int, MonsterData>();
     private readonly Dictionary<int, MonsterActionData> monsterActionsById = new Dictionary<int, MonsterActionData>();
+    private readonly Dictionary<int, MonsterGroupData> monsterGroupsById = new Dictionary<int, MonsterGroupData>();
 
     private void Awake()
     {
@@ -132,6 +133,7 @@ public sealed class DataManager : MonoBehaviour
     {
         monstersById.Clear();
         monsterActionsById.Clear();
+        monsterGroupsById.Clear();
 
         if (monsterDatabase == null)
         {
@@ -164,6 +166,20 @@ public sealed class DataManager : MonoBehaviour
                 continue;
             }
             monsterActionsById.Add(id, action);
+        }
+
+        // 같은 DB 안의 몬스터 무리도 ID 사전에 담는다.
+        foreach (var group in monsterDatabase.Groups)
+        {
+            if (group == null) continue;
+
+            int id = group.Data.id;
+            if (monsterGroupsById.ContainsKey(id))
+            {
+                Debug.LogWarning($"[DataManager] 중복된 몬스터 무리 ID {id} 가 있습니다. 첫 번째 것만 사용합니다.", this);
+                continue;
+            }
+            monsterGroupsById.Add(id, group);
         }
     }
 
@@ -242,5 +258,71 @@ public sealed class DataManager : MonoBehaviour
         action = default;
         return monstersById.TryGetValue(monsterId, out var monster)
             && TryGetMonsterAction(monster.Data.PickActionId(), out action);
+    }
+
+    // ───────────── 몬스터 무리 조회 API ─────────────
+
+    /// <summary>무리 ID 로 무리(슬롯별 몬스터 ID, 등급, 라운드 범위)를 찾는다. 없으면 false.</summary>
+    public bool TryGetMonsterGroup(int id, out MonsterGroupRecord group)
+    {
+        if (monsterGroupsById.TryGetValue(id, out var data))
+        {
+            group = data.Data;
+            return true;
+        }
+        group = default;
+        return false;
+    }
+
+    /// <summary>특정 등급(일반/엘리트/중간보스/최종보스) 전투에 나오는 무리만 골라서 돌려준다.</summary>
+    public List<MonsterGroupRecord> GetMonsterGroupsByGrade(MonsterGrade grade)
+    {
+        var result = new List<MonsterGroupRecord>();
+        foreach (var group in monsterGroupsById.Values)
+            if (group.Data.grade == grade) result.Add(group.Data);
+        return result;
+    }
+
+    /// <summary>
+    /// 등급에 맞는 무리 중 하나를 같은 확률로 무작위로 고른다. 해당 등급 무리가 없으면 false.
+    /// </summary>
+    public bool TryPickMonsterGroup(MonsterGrade grade, out MonsterGroupRecord group) =>
+        TryPickRandom(GetMonsterGroupsByGrade(grade), out group);
+
+    /// <summary>round 라운드에 나올 수 있는(minRound ~ maxRound 안의) 무리만 골라서 돌려준다.</summary>
+    public List<MonsterGroupRecord> GetMonsterGroupsForRound(int round)
+    {
+        var result = new List<MonsterGroupRecord>();
+        foreach (var group in monsterGroupsById.Values)
+            if (group.Data.ContainsRound(round)) result.Add(group.Data);
+        return result;
+    }
+
+    /// <summary>
+    /// round 라운드에 나올 무리를 같은 확률로 하나 고른다. (구간 무리가 4개면 각각 25%) 맞는 무리가 없으면 false.
+    /// 그 라운드에 보스 무리(중간보스·최종보스)가 있으면 보스 무리 중에서만 고른다.
+    /// 그래서 일반 무리를 5~10 처럼 넓게 잡아도 7라운드에는 중간보스가 나온다.
+    /// </summary>
+    public bool TryPickMonsterGroupForRound(int round, out MonsterGroupRecord group)
+    {
+        var candidates = GetMonsterGroupsForRound(round);
+        var bosses = candidates.FindAll(g => g.IsBoss);
+        return TryPickRandom(bosses.Count > 0 ? bosses : candidates, out group);
+    }
+
+    /// <summary>
+    /// round 라운드에 나올 수 있는 무리 중 grade 등급만 골라 같은 확률로 하나 고른다. 없으면 false.
+    /// 맵에서 엘리트 칸처럼 전투 종류가 정해져 있을 때 쓴다.
+    /// </summary>
+    public bool TryPickMonsterGroupForRound(int round, MonsterGrade grade, out MonsterGroupRecord group) =>
+        TryPickRandom(GetMonsterGroupsForRound(round).FindAll(g => g.grade == grade), out group);
+
+    // 후보 중 하나를 같은 확률로 무작위로 고른다. 후보가 없으면 false.
+    private static bool TryPickRandom(List<MonsterGroupRecord> candidates, out MonsterGroupRecord group)
+    {
+        group = default;
+        if (candidates.Count == 0) return false;
+        group = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+        return true;
     }
 }
