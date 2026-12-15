@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using OZGL4.Monsters;
 using UnitType = global::OZGL4.Monsters.MonsterType;
 using UnityEditor;
@@ -31,6 +32,7 @@ namespace OZGL4.MonsterTest.Editor
         {
             var local = new MonsterUnit[3];
             var external = new MonsterUnit[3];
+            int notifications = 0;
             var names = new[] { "Physical", "Magic", "Support" };
             for (int i = 0; i < names.Length; i++)
             {
@@ -40,11 +42,18 @@ namespace OZGL4.MonsterTest.Editor
                 MonsterUnit Spawn() => Object.Instantiate(asset, root).GetComponent<MonsterUnit>();
                 var type = (UnitType)i;
                 var a = local[i] = Spawn();
-                var b = external[i] = Spawn();
+                Require(MonsterUnit.TrySpawnExternal(asset.GetComponent<MonsterUnit>(), root, i,
+                    type, elite, 80 + i, 17 + i, out var created, out string error), error);
+                var b = external[i] = created;
+                b.Defeated += _ => notifications++;
+                int count = root.childCount;
+                Require(!MonsterUnit.TrySpawnExternal(asset.GetComponent<MonsterUnit>(), root, i,
+                    type, elite, null, 17, out var invalid, out string failure) &&
+                    !invalid && !string.IsNullOrEmpty(failure) && root.childCount == count, name + " DB failure");
                 Require(a.Type == type && a.IsElite == elite && a.MaxHp == hp[i] &&
                         a.CurrentHp == hp[i] && a.AttackDamage == attack[i], name + " defaults");
                 Require(!a.TryInitialize(99, 25), name + " initialized after HP read");
-                Require(b.TryInitialize(type, elite, 80 + i, 17 + i) &&
+                Require(!b.TryInitialize(type, elite, 80 + i, 17 + i) &&
                         b.MaxHp == 80 + i && b.CurrentHp == b.MaxHp && b.AttackDamage == 17 + i,
                         name + " external stats");
 
@@ -61,14 +70,22 @@ namespace OZGL4.MonsterTest.Editor
             }
 
             // Exercise the same state creation paths as both independent test scenes.
-            var localBattle = elite ? new EliteBattle(local) : null;
-            var teamBattle = elite ? new EliteBattle(external) : null;
+            using var localBattle = elite ? new EliteBattle(local) : null;
+            using var teamBattle = elite ? new EliteBattle(external) : null;
+            using var normal = elite ? null : new MonsterBattle(external.Select(unit =>
+                unit.gameObject.AddComponent<MonsterTestCube>().CreateState()).ToArray());
+            if (!elite)
+            {
+                normal.EndTurn();
+                normal.EndTurn();
+                Require(normal.Taunter != null, "도발 시작");
+            }
             for (int i = 0; i < names.Length; i++)
             {
                 var a = local[i];
                 var b = external[i];
                 var localState = elite ? null : a.gameObject.AddComponent<MonsterTestCube>().CreateState();
-                var teamState = elite ? null : b.gameObject.AddComponent<MonsterTestCube>().CreateState();
+                var teamState = normal?.Target;
                 Require(b.TakeDamage(7) == 7 && b.CurrentHp == 73 + i && a.CurrentHp == hp[i],
                         b.name + " shared HP");
                 Require(a.TakeDamage(2) == 2 && !b.TryInitialize(100, 100) &&
@@ -85,8 +102,18 @@ namespace OZGL4.MonsterTest.Editor
                 Require(b.TakeDamage(int.MaxValue) == 73 + i && b.IsDead && b.TakeDamage(1) == 0 &&
                         !b.TryInitialize(10, 3) && b.IsDead && !a.IsDead &&
                         a.TakeDamage(int.MaxValue) == hp[i] - 2 && a.IsDead, b.name + " defeat");
+                if (!elite && i == 0)
+                    Require(normal.Taunter == null && normal.Target.Kind == MonsterKind.Magic, "외부 처치 후 도발 해제");
                 Debug.Log($"[Init] {a.name} default {hp[i]}/{attack[i]}, external {80+i}/{17+i} PASS");
             }
+
+            Require(notifications == names.Length, "개체별 처치 통지 1회");
+            if (elite)
+                Require(teamBattle.HasWon && !teamBattle.CanPlay(EliteMove.Wait) &&
+                    teamBattle.Events.Count(e => e.Kind == "won") == 1, "엘리트 외부 전멸");
+            else
+                Require(normal.HasWon && !normal.EndTurn() &&
+                    normal.Events.Count(e => e.Kind == "won") == 1, "일반 외부 전멸");
         }
 
         private static void Require(bool condition, string message)
