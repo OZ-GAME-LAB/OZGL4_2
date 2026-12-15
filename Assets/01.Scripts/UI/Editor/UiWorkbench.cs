@@ -6,7 +6,6 @@ namespace GameLab.UI
 {
     public sealed partial class UiWorkbench : EditorWindow
     {
-        const string ScenePath="Assets/00.Scenes/DEV_UIManagement.unity";
         readonly string[] sizes={"1280 × 720","1600 × 900","1920 × 1080","2560 × 1440","2560 × 1080"};
         readonly int[] widths={1280,1600,1920,2560,2560}, heights={720,900,1080,1440,1080};
         int resolution=1,index=-1,section;
@@ -65,7 +64,7 @@ namespace GameLab.UI
                 EditorGUILayout.HelpBox("UI 관리 씬을 열면 19개 화면과 세부 상태를 확인할 수 있습니다.",MessageType.Info);
                 using(new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode)){
                     if(GUILayout.Button("DEV_UIManagement 열기")&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                        EditorSceneManager.OpenScene(ScenePath);
+                        EditorSceneManager.OpenScene(UiValidation.Path);
                 }
                 return;
             }

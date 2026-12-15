@@ -1,0 +1,1056 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-9160746710796983425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_33005
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 33005
+    key: 11
+    displayName: "\uBC18\uC0AC \uBC84\uD504"
+    target: 1
+    value: 50
+    turns: 2
+    description: "2\uD134 \uB3D9\uC548 \uBC1B\uC740 \uD53C\uD574\uC758 50% \uB418\uB3CC\uB824
+      \uC8FC\uAE30. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-9076892020313942869
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_42003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 42003
+    displayName: "\uC911\uBC18 \uC5D8\uB9AC\uD2B8 \uBB3C\uB9AC"
+    grade: 1
+    minRound: 5
+    maxRound: 10
+    slot1: 22001
+    slot2: 21001
+    slot3: 0
+    description: "\uC5D8\uB9AC\uD2B8 \uBB3C\uB9AC\uD615 + \uC77C\uBC18 \uBB3C\uB9AC\uD615.
+      \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &-8665371459117442279
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_24001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 24001
+    displayName: "\uCD5C\uC885\uBCF4\uC2A4"
+    grade: 3
+    type: 3
+    hp: 300
+    attack: 15
+    defense: 8
+    physicalTaken: 80
+    magicTaken: 80
+    chaosTaken: 100
+    actions:
+    - actionId: 33001
+      weight: 30
+    - actionId: 33002
+      weight: 20
+    - actionId: 33003
+      weight: 20
+    - actionId: 33004
+      weight: 15
+    - actionId: 33005
+      weight: 15
+    specialKey: 2
+    specialValue: 10
+    description: "\uAC00\uBC29 \uC544\uC774\uD15C 10\uD68C \uC0AC\uC6A9\uB9C8\uB2E4
+      \uD50C\uB808\uC774\uC5B4 \uD134 \uAC15\uC81C \uC885\uB8CC. \uBC18\uC0AC \uBC84\uD504
+      2\uD134. \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-8338952327819750936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_33001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 33001
+    key: 0
+    displayName: "\uACF5\uACA9"
+    target: 0
+    value: 100
+    turns: 0
+    description: "\uACF5\uACA9\uB825\uC758 100% \uD53C\uD574. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-8023182534905453477
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_43003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 43003
+    displayName: "\uD6C4\uBC18 \uC5D8\uB9AC\uD2B8 \uBC84\uD37C \uBB34\uB9AC"
+    grade: 1
+    minRound: 11
+    maxRound: 14
+    slot1: 22003
+    slot2: 22001
+    slot3: 22002
+    description: "\uC5D8\uB9AC\uD2B8 3\uB9C8\uB9AC. \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &-7942900954031411491
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_31006
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 31006
+    key: 5
+    displayName: "\uC26C\uACE0 \uAC15\uACF5\uACA9"
+    target: 0
+    value: 200
+    turns: 1
+    description: "1\uD134 \uC26C\uACE0 \uB2E4\uC74C \uD134 \uACF5\uACA9\uB825\uC758
+      200% \uD53C\uD574. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-7413317256454579164
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_31001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 31001
+    key: 0
+    displayName: "\uACF5\uACA9"
+    target: 0
+    value: 100
+    turns: 0
+    description: "\uACF5\uACA9\uB825\uC758 100% \uD53C\uD574. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-5887733909256788486
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_32002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 32002
+    key: 1
+    displayName: "\uBC29\uC5B4"
+    target: 1
+    value: 50
+    turns: 1
+    description: "1\uD134 \uB3D9\uC548 \uBC1B\uB294 \uD53C\uD574 50% \uAC10\uC18C.
+      \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-5749517042992790190
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_31004
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 31004
+    key: 3
+    displayName: "\uB9C8\uB098\uBC88"
+    target: 0
+    value: 1
+    turns: 0
+    description: "\uD50C\uB808\uC774\uC5B4 \uB9C8\uB098 1 \uAC10\uC18C. \uC218\uCE58
+      \uC784\uC2DC\uAC12"
+--- !u!114 &-5454436647204788535
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_43001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 43001
+    displayName: "\uD6C4\uBC18 \uC5D8\uB9AC\uD2B8 \uBB3C\uB9AC \uBB34\uB9AC"
+    grade: 1
+    minRound: 11
+    maxRound: 14
+    slot1: 22001
+    slot2: 21001
+    slot3: 21002
+    description: "\uC5D8\uB9AC\uD2B8 \uBB3C\uB9AC\uD615 + \uC77C\uBC18 2. \uD3B8\uC131
+      \uC784\uC2DC\uAC12"
+--- !u!114 &-4766103604458033782
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_21003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 21003
+    displayName: "\uC77C\uBC18 \uBC84\uD37C"
+    grade: 0
+    type: 2
+    hp: 30
+    attack: 4
+    defense: 2
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - actionId: 31005
+      weight: 20
+    - actionId: 31001
+      weight: 35
+    - actionId: 31002
+      weight: 25
+    - actionId: 31006
+      weight: 20
+    specialKey: 0
+    specialValue: 0
+    description: "\uC544\uAD70 \uD68C\uBCF5, \uC26C\uACE0 \uAC15\uACF5\uACA9. \uB2A5\uB825\uCE58
+      \uC784\uC2DC\uAC12"
+--- !u!114 &-4094655021313964161
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_43002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 43002
+    displayName: "\uD6C4\uBC18 \uC5D8\uB9AC\uD2B8 \uB9C8\uBC95 \uBB34\uB9AC"
+    grade: 1
+    minRound: 11
+    maxRound: 14
+    slot1: 22002
+    slot2: 21001
+    slot3: 21002
+    description: "\uC5D8\uB9AC\uD2B8 \uB9C8\uBC95\uD615 + \uC77C\uBC18 2. \uD3B8\uC131
+      \uC784\uC2DC\uAC12"
+--- !u!114 &-3274925010201713565
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_41002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 41002
+    displayName: "\uCD08\uBC18 \uB9C8\uBC95 \uBB34\uB9AC"
+    grade: 0
+    minRound: 1
+    maxRound: 4
+    slot1: 21002
+    slot2: 21002
+    slot3: 0
+    description: "\uB9C8\uBC95\uD615 2\uB9C8\uB9AC. \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &-3219858703682060251
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_31005
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 31005
+    key: 4
+    displayName: "\uD790"
+    target: 2
+    value: 10
+    turns: 0
+    description: "\uAC00\uC7A5 \uB9CE\uC774 \uB2E4\uCE5C \uC544\uAD70 HP 10 \uD68C\uBCF5.
+      \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-1965514379901249522
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_32006
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 32006
+    key: 6
+    displayName: "\uB3C8 \uD6D4\uCE58\uAE30"
+    target: 0
+    value: 5
+    turns: 0
+    description: "\uD50C\uB808\uC774\uC5B4 \uACE8\uB4DC 5 \uD6D4\uCE58\uAE30. \uC218\uCE58
+      \uC784\uC2DC\uAC12"
+--- !u!114 &-1334528372093023480
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_42004
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 42004
+    displayName: "\uC911\uBC18 \uC5D8\uB9AC\uD2B8 \uB9C8\uBC95"
+    grade: 1
+    minRound: 5
+    maxRound: 10
+    slot1: 22002
+    slot2: 21002
+    slot3: 0
+    description: "\uC5D8\uB9AC\uD2B8 \uB9C8\uBC95\uD615 + \uC77C\uBC18 \uB9C8\uBC95\uD615.
+      \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &-965739552680901917
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_31002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 31002
+    key: 1
+    displayName: "\uBC29\uC5B4"
+    target: 1
+    value: 50
+    turns: 1
+    description: "1\uD134 \uB3D9\uC548 \uBC1B\uB294 \uD53C\uD574 50% \uAC10\uC18C.
+      \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-549372811548164075
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_41001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 41001
+    displayName: "\uCD08\uBC18 \uBB3C\uB9AC \uBB34\uB9AC"
+    grade: 0
+    minRound: 1
+    maxRound: 4
+    slot1: 21001
+    slot2: 21001
+    slot3: 0
+    description: "\uBB3C\uB9AC\uD615 2\uB9C8\uB9AC. \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &-376050005436207998
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_33002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 33002
+    key: 1
+    displayName: "\uBC29\uC5B4"
+    target: 1
+    value: 50
+    turns: 1
+    description: "1\uD134 \uB3D9\uC548 \uBC1B\uB294 \uD53C\uD574 50% \uAC10\uC18C.
+      \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-299015374176805916
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_31003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 31003
+    key: 2
+    displayName: "\uB3C4\uBC1C"
+    target: 1
+    value: 0
+    turns: 1
+    description: "1\uD134 \uB3D9\uC548 \uD50C\uB808\uC774\uC5B4\uAC00 \uC774 \uBAAC\uC2A4\uD130\uB9CC
+      \uACF5\uACA9 \uAC00\uB2A5. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-274812315685312879
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_21002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 21002
+    displayName: "\uC77C\uBC18 \uB9C8\uBC95\uD615"
+    grade: 0
+    type: 1
+    hp: 30
+    attack: 5
+    defense: 2
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - actionId: 31004
+      weight: 20
+    - actionId: 31001
+      weight: 45
+    - actionId: 31002
+      weight: 35
+    specialKey: 0
+    specialValue: 0
+    description: "\uB9C8\uBC95 \uAE30\uBC18, \uBB3C\uB9AC\uC5D0 \uC57D\uD568. \uB2A5\uB825\uCE58
+      \uC784\uC2DC\uAC12"
+--- !u!114 &-78247860735620863
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_41004
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 41004
+    displayName: "\uCD08\uBC18 3\uB9C8\uB9AC \uBB34\uB9AC"
+    grade: 0
+    minRound: 1
+    maxRound: 4
+    slot1: 21001
+    slot2: 21001
+    slot3: 21002
+    description: "\uBB3C\uB9AC\uD615 2 + \uB9C8\uBC95\uD615 1. \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63893805a0a161042abcda33d070bbb6, type: 3}
+  m_Name: MonsterDatabase
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterDatabase
+  monsters:
+  - {fileID: 6660632287600823552}
+  - {fileID: -274812315685312879}
+  - {fileID: -4766103604458033782}
+  - {fileID: 2173525633256616450}
+  - {fileID: 3367954447067040940}
+  - {fileID: 5750906678849448393}
+  - {fileID: 4997489998071278313}
+  - {fileID: -8665371459117442279}
+  actions:
+  - {fileID: -7413317256454579164}
+  - {fileID: -965739552680901917}
+  - {fileID: -299015374176805916}
+  - {fileID: -5749517042992790190}
+  - {fileID: -3219858703682060251}
+  - {fileID: -7942900954031411491}
+  - {fileID: 4766128593684701096}
+  - {fileID: -5887733909256788486}
+  - {fileID: 8239500167646643037}
+  - {fileID: 985906061338413357}
+  - {fileID: 1392029436133880070}
+  - {fileID: -1965514379901249522}
+  - {fileID: 2138453758460942069}
+  - {fileID: 8352625981942239638}
+  - {fileID: -8338952327819750936}
+  - {fileID: -376050005436207998}
+  - {fileID: 4761872650727670620}
+  - {fileID: 5869764141098087961}
+  - {fileID: -9160746710796983425}
+  groups:
+  - {fileID: -549372811548164075}
+  - {fileID: -3274925010201713565}
+  - {fileID: 6958489819159484040}
+  - {fileID: -78247860735620863}
+  - {fileID: 8295686140362415623}
+  - {fileID: 5114822433714955264}
+  - {fileID: -9076892020313942869}
+  - {fileID: -5454436647204788535}
+  - {fileID: 5074860233131175198}
+  - {fileID: -1334528372093023480}
+  - {fileID: -4094655021313964161}
+  - {fileID: -8023182534905453477}
+  - {fileID: 6801370179124266603}
+  - {fileID: 844987656505286248}
+--- !u!114 &844987656505286248
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_44002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 44002
+    displayName: "\uCD5C\uC885\uBCF4\uC2A4"
+    grade: 3
+    minRound: 15
+    maxRound: 15
+    slot1: 24001
+    slot2: 0
+    slot3: 0
+    description: "15\uB77C\uC6B4\uB4DC \uCD5C\uC885\uBCF4\uC2A4 \uB2E8\uB3C5. \uD3B8\uC131
+      \uC784\uC2DC\uAC12"
+--- !u!114 &985906061338413357
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_32004
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 32004
+    key: 3
+    displayName: "\uB9C8\uB098\uBC88"
+    target: 0
+    value: 1
+    turns: 0
+    description: "\uD50C\uB808\uC774\uC5B4 \uB9C8\uB098 1 \uAC10\uC18C. \uC218\uCE58
+      \uC784\uC2DC\uAC12"
+--- !u!114 &1392029436133880070
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_32005
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 32005
+    key: 4
+    displayName: "\uD790"
+    target: 2
+    value: 15
+    turns: 0
+    description: "\uAC00\uC7A5 \uB9CE\uC774 \uB2E4\uCE5C \uC544\uAD70 HP 15 \uD68C\uBCF5.
+      \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &2138453758460942069
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_32007
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 32007
+    key: 7
+    displayName: "\uB514\uBC84\uD504(\uBC1B\uD53C\uC99D)"
+    target: 0
+    value: 50
+    turns: 2
+    description: "2\uD134 \uB3D9\uC548 \uD50C\uB808\uC774\uC5B4 \uBC1B\uB294 \uD53C\uD574
+      50% \uC99D\uAC00. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &2173525633256616450
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_22001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 22001
+    displayName: "\uC5D8\uB9AC\uD2B8 \uBB3C\uB9AC\uD615"
+    grade: 1
+    type: 0
+    hp: 60
+    attack: 8
+    defense: 4
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - actionId: 32003
+      weight: 20
+    - actionId: 32001
+      weight: 35
+    - actionId: 32002
+      weight: 25
+    - actionId: 32006
+      weight: 20
+    specialKey: 0
+    specialValue: 0
+    description: "\uBB3C\uB9AC \uAE30\uBC18, \uB9C8\uBC95\uC5D0 \uC57D\uD568. \uB3C8
+      \uD6D4\uCE58\uAE30. \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &3367954447067040940
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_22002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 22002
+    displayName: "\uC5D8\uB9AC\uD2B8 \uB9C8\uBC95\uD615"
+    grade: 1
+    type: 1
+    hp: 60
+    attack: 8
+    defense: 4
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - actionId: 32004
+      weight: 20
+    - actionId: 32001
+      weight: 35
+    - actionId: 32002
+      weight: 25
+    - actionId: 32007
+      weight: 20
+    specialKey: 0
+    specialValue: 0
+    description: "\uB9C8\uBC95 \uAE30\uBC18, \uBB3C\uB9AC\uC5D0 \uC57D\uD568. \uB514\uBC84\uD504[\uBC1B\uD53C\uC99D].
+      \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &4761872650727670620
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_33003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 33003
+    key: 9
+    displayName: "\uAC15\uACF5\uACA9"
+    target: 0
+    value: 200
+    turns: 0
+    description: "\uACF5\uACA9\uB825\uC758 200% \uD53C\uD574. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &4766128593684701096
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_32001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 32001
+    key: 0
+    displayName: "\uACF5\uACA9"
+    target: 0
+    value: 100
+    turns: 0
+    description: "\uACF5\uACA9\uB825\uC758 100% \uD53C\uD574. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &4997489998071278313
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_23001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 23001
+    displayName: "\uC911\uAC04\uBCF4\uC2A4"
+    grade: 2
+    type: 3
+    hp: 150
+    attack: 12
+    defense: 6
+    physicalTaken: 80
+    magicTaken: 80
+    chaosTaken: 100
+    actions:
+    - actionId: 33001
+      weight: 35
+    - actionId: 33002
+      weight: 25
+    - actionId: 33003
+      weight: 20
+    - actionId: 33004
+      weight: 20
+    specialKey: 1
+    specialValue: 3
+    description: "3\uD134\uB2F9 1\uBC88 \uD589\uB3D9 \uC608\uACE0 \uC228\uAE40. \uC790\uBC84\uD504
+      2\uD134 50% \uC99D\uAC00. \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &5074860233131175198
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_44001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 44001
+    displayName: "\uC911\uAC04\uBCF4\uC2A4"
+    grade: 2
+    minRound: 7
+    maxRound: 7
+    slot1: 23001
+    slot2: 0
+    slot3: 0
+    description: "7\uB77C\uC6B4\uB4DC \uC911\uAC04\uBCF4\uC2A4 \uB2E8\uB3C5. \uD3B8\uC131
+      \uC784\uC2DC\uAC12"
+--- !u!114 &5114822433714955264
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_42002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 42002
+    displayName: "\uC911\uBC18 \uB9C8\uBC95 \uBB34\uB9AC"
+    grade: 0
+    minRound: 5
+    maxRound: 10
+    slot1: 21002
+    slot2: 21002
+    slot3: 21003
+    description: "\uB9C8\uBC95\uD615 2 + \uBC84\uD37C. \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &5750906678849448393
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_22003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 22003
+    displayName: "\uC5D8\uB9AC\uD2B8 \uBC84\uD37C"
+    grade: 1
+    type: 2
+    hp: 60
+    attack: 7
+    defense: 4
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - actionId: 32005
+      weight: 20
+    - actionId: 32001
+      weight: 35
+    - actionId: 32002
+      weight: 25
+    - actionId: 32008
+      weight: 20
+    specialKey: 0
+    specialValue: 0
+    description: "\uBC84\uD504[\uC801 \uB300\uBBF8\uC9C0 \uC99D\uAC00]. \uB2A5\uB825\uCE58
+      \uC784\uC2DC\uAC12"
+--- !u!114 &5869764141098087961
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_33004
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 33004
+    key: 10
+    displayName: "\uC790\uBC84\uD504"
+    target: 1
+    value: 50
+    turns: 2
+    description: "2\uD134 \uB3D9\uC548 \uC790\uC2E0 \uACF5\uACA9\uB825 50% \uC99D\uAC00
+      (\uD50C\uB85C\uC6B0\uCC28\uD2B8)"
+--- !u!114 &6660632287600823552
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3ec49792279cb4e85c21b6c39136ae, type: 3}
+  m_Name: Monster_21001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterData
+  data:
+    id: 21001
+    displayName: "\uC77C\uBC18 \uBB3C\uB9AC\uD615"
+    grade: 0
+    type: 0
+    hp: 30
+    attack: 5
+    defense: 2
+    physicalTaken: 100
+    magicTaken: 100
+    chaosTaken: 100
+    actions:
+    - actionId: 31003
+      weight: 20
+    - actionId: 31001
+      weight: 45
+    - actionId: 31002
+      weight: 35
+    specialKey: 0
+    specialValue: 0
+    description: "\uBB3C\uB9AC \uAE30\uBC18, \uB9C8\uBC95\uC5D0 \uC57D\uD568. \uB2A5\uB825\uCE58
+      \uC784\uC2DC\uAC12"
+--- !u!114 &6801370179124266603
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_43004
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 43004
+    displayName: "\uD6C4\uBC18 \uC77C\uBC18 \uBB34\uB9AC"
+    grade: 0
+    minRound: 11
+    maxRound: 14
+    slot1: 21001
+    slot2: 21003
+    slot3: 21002
+    description: "\uBB3C\uB9AC\xB7\uBC84\uD37C\xB7\uB9C8\uBC95 1\uB9C8\uB9AC\uC529.
+      \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &6958489819159484040
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_41003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 41003
+    displayName: "\uCD08\uBC18 \uD63C\uD569 \uBB34\uB9AC"
+    grade: 0
+    minRound: 1
+    maxRound: 4
+    slot1: 21001
+    slot2: 21002
+    slot3: 0
+    description: "\uBB3C\uB9AC\uD615 + \uB9C8\uBC95\uD615. \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &8239500167646643037
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_32003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 32003
+    key: 2
+    displayName: "\uB3C4\uBC1C"
+    target: 1
+    value: 0
+    turns: 1
+    description: "1\uD134 \uB3D9\uC548 \uD50C\uB808\uC774\uC5B4\uAC00 \uC774 \uBAAC\uC2A4\uD130\uB9CC
+      \uACF5\uACA9 \uAC00\uB2A5. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &8295686140362415623
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_42001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 42001
+    displayName: "\uC911\uBC18 \uC77C\uBC18 \uBB34\uB9AC"
+    grade: 0
+    minRound: 5
+    maxRound: 10
+    slot1: 21001
+    slot2: 21003
+    slot3: 21002
+    description: "\uBB3C\uB9AC\xB7\uBC84\uD37C\xB7\uB9C8\uBC95 1\uB9C8\uB9AC\uC529.
+      \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &8352625981942239638
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f759d1b3adb34db360128d06b0fe1, type: 3}
+  m_Name: Action_32008
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterActionData
+  data:
+    id: 32008
+    key: 8
+    displayName: "\uBC84\uD504(\uC801 \uB300\uBBF8\uC9C0 \uC99D\uAC00)"
+    target: 3
+    value: 30
+    turns: 2
+    description: "2\uD134 \uB3D9\uC548 \uC544\uAD70 \uBAAC\uC2A4\uD130 \uACF5\uACA9\uB825
+      30% \uC99D\uAC00. \uC218\uCE58 \uC784\uC2DC\uAC12"

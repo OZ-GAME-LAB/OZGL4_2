@@ -6,7 +6,7 @@ namespace GameLab.UI
 {
     public static class UiValidation
     {
-        public const string Path="Assets/00.Scenes/DEV_UIManagement.unity";
+        public const string Path="Assets/00.Scenes/Test/etc/DEV_UIManagement.unity";
         public static int Inspect(List<string> errors)
         {
             var guids=AssetDatabase.FindAssets("t:Prefab",new[]{"Assets/02.Prefabs/UI"});
