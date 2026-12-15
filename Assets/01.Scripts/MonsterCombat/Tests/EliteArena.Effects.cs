@@ -97,34 +97,59 @@ namespace OZGL4.MonsterTest
         {
             if (Event.current.type != EventType.Repaint) return;
             float size = field.height / (2 * view.orthographicSize);
-            Vector2 hero = Point(player.position);
+            Vector2 hero = Point(Aim(null));
             float loop = Mathf.Repeat(Time.time * .56f, 1);
             for (int i = 0; i < 3; i++)
             {
-                var enemy = Battle.Enemies[i];
-                if (enemy.Unit.IsDead) continue;
-                Vector3 world = enemy.Unit.transform.position;
-                Vector2 pos = Point(world);
-                if (enemy.Unit == Battle.Target)
+                var unit = units[i];
+                if (unit.IsDead) continue;
+                Vector3 world = Aim(unit);
+                var enemy = Battle?.Enemies[i];
+                bool selected = unit == Battle?.Target;
+                bool guarded = enemy?.IsGuarding ?? false;
+                bool buffed = enemy?.IsBuffed ?? false;
+                bool preview = Battle != null && !Battle.IsBusy && !Battle.IsOver;
+                var intent = enemy?.Intent;
+#if UNITY_EDITOR
+                if (session)
                 {
-                    Vector2 feet = Point(world + Vector3.down * .48f);
+                    selected = i == session.Selected && !session.Done;
+                    guarded = session.Slots[i].Guard > 0;
+                    buffed = session.Battle.Power > 0;
+                    preview = !session.Busy && !session.Done;
+                    var pending = session.Battle.Preview(i);
+                    intent = pending == null ? null : ToAnimation(pending);
+                }
+#endif
+                Vector2 pos = Point(world);
+                if (selected)
+                {
+                    Vector2 feet = Point(new Vector3(world.x, hitboxes[i].bounds.min.y, world.z));
                     Ring(feet, size * .85f, Colors[i]);
                     Ring(feet, size * (.91f + .04f * Mathf.Sin(Time.time * 5)), Colors[i] * .65f);
                 }
-                if (enemy.IsGuarding) Ring(pos, size * .81f, Sky, 1, 8);
-                if (enemy.IsBuffed) Beam(Point(units[2].transform.position), pos, Mint, loop, false, 16);
-                if (Battle.IsBusy || Battle.IsOver) continue;
-                if (enemy.Intent == EliteAction.Steal || enemy.Intent == EliteAction.Curse)
+                if (guarded) Ring(pos, size * .81f, Sky, 1, 8);
+                if (buffed && i != 2) Beam(Point(units[2].transform.position), pos, Mint, loop, false, 16);
+                if (!preview) continue;
+                if (intent == EliteAction.Steal || intent == EliteAction.Curse)
                     Beam(pos, hero, Colors[i], loop, true);
-                if (enemy.Intent == EliteAction.Buff)
+                if (intent == EliteAction.Buff)
                     for (int j = 0; j < 2; j++)
                         if (!units[j].IsDead) Beam(pos, Point(homes[j]), Mint, loop, true);
             }
-            if (Battle.IsVulnerable) Seal(hero, .84f * size, Violet);
-            if (Battle.PlayerGuarding) Ring(hero, size * .94f, Sky, 1, 8);
+            bool vulnerable = Battle?.IsVulnerable ?? false, defending = Battle?.PlayerGuarding ?? false;
+#if UNITY_EDITOR
+            if (session)
+            {
+                vulnerable = session.Battle.Vulnerability > 0;
+                defending = session.Hero.Guarded;
+            }
+#endif
+            if (vulnerable) Seal(hero, .84f * size, Violet);
+            if (defending) Ring(hero, size * .94f, Sky, 1, 8);
             if (step == null) return;
-            Vector2 start = step.Actor ? Point(step.Actor.transform.position) : hero;
-            Vector2 end = step.Target ? Point(step.Target.transform.position) : hero;
+            Vector2 start = step.Actor ? Point(step.Actor.ProjectileOrigin(Hitbox(step.Actor).bounds.center)) : hero;
+            Vector2 end = step.Target ? Point(Aim(step.Target)) : hero;
             Color color = Tint(step.Action);
             switch (step.Action)
             {

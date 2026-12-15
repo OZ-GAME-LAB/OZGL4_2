@@ -1,0 +1,132 @@
+{
+  "source": "KimJiWoong 8fe88a0",
+  "groups": [
+    {
+      "id": 41001,
+      "ids": [
+        21001,
+        21001
+      ],
+      "minRound": 1,
+      "maxRound": 4,
+      "grade": "Normal"
+    },
+    {
+      "id": 41002,
+      "ids": [
+        21002,
+        21002
+      ],
+      "minRound": 1,
+      "maxRound": 4,
+      "grade": "Normal"
+    },
+    {
+      "id": 41003,
+      "ids": [
+        21001,
+        21002
+      ],
+      "minRound": 1,
+      "maxRound": 4,
+      "grade": "Normal"
+    },
+    {
+      "id": 41004,
+      "ids": [
+        21001,
+        21001,
+        21002
+      ],
+      "minRound": 1,
+      "maxRound": 4,
+      "grade": "Normal"
+    },
+    {
+      "id": 42001,
+      "ids": [
+        21001,
+        21003,
+        21002
+      ],
+      "minRound": 5,
+      "maxRound": 10,
+      "grade": "Normal"
+    },
+    {
+      "id": 42002,
+      "ids": [
+        21002,
+        21002,
+        21003
+      ],
+      "minRound": 5,
+      "maxRound": 10,
+      "grade": "Normal"
+    },
+    {
+      "id": 42003,
+      "ids": [
+        22001,
+        21001
+      ],
+      "minRound": 5,
+      "maxRound": 10,
+      "grade": "Elite"
+    },
+    {
+      "id": 42004,
+      "ids": [
+        22002,
+        21002
+      ],
+      "minRound": 5,
+      "maxRound": 10,
+      "grade": "Elite"
+    },
+    {
+      "id": 43001,
+      "ids": [
+        22001,
+        21001,
+        21002
+      ],
+      "minRound": 11,
+      "maxRound": 14,
+      "grade": "Elite"
+    },
+    {
+      "id": 43002,
+      "ids": [
+        22002,
+        21001,
+        21002
+      ],
+      "minRound": 11,
+      "maxRound": 14,
+      "grade": "Elite"
+    },
+    {
+      "id": 43003,
+      "ids": [
+        22003,
+        22001,
+        22002
+      ],
+      "minRound": 11,
+      "maxRound": 14,
+      "grade": "Elite"
+    },
+    {
+      "id": 43004,
+      "ids": [
+        21001,
+        21003,
+        21002
+      ],
+      "minRound": 11,
+      "maxRound": 14,
+      "grade": "Normal"
+    }
+  ]
+}

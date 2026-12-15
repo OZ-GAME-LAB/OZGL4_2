@@ -4,6 +4,20 @@ using UnityEngine;
 
 namespace OZGL4.MonsterTest
 {
+    public static class MonsterContact
+    {
+        // Stop as soon as the horizontal projections of both world bounds touch.
+        public static Vector3 Offset(Bounds source, Bounds target)
+        {
+            Vector3 delta = target.center - source.center;
+            delta.y = 0;
+            Vector3 extent = source.extents + target.extents;
+            float ratio = Mathf.Max(Mathf.Abs(delta.x) / Mathf.Max(Mathf.Epsilon, extent.x),
+                                     Mathf.Abs(delta.z) / Mathf.Max(Mathf.Epsilon, extent.z));
+            return ratio > 1 ? delta * (1 - 1 / ratio) : Vector3.zero;
+        }
+    }
+
     public sealed class MonsterTestCube : MonoBehaviour
     {
         [SerializeField] private MonsterKind kind = MonsterKind.Physical;
@@ -15,6 +29,8 @@ namespace OZGL4.MonsterTest
 
         internal Bounds HitBounds => hitbox.bounds;
         internal Vector3 HitCenter => hitbox.transform.TransformPoint(hitbox.center);
+        internal Vector3 ProjectileOrigin => unit ? unit.ProjectileOrigin(HitCenter) : HitCenter;
+        internal Vector3 HitPoint => unit ? unit.HitPoint(HitCenter) : HitCenter;
 
         public MonsterState CreateState()
         {

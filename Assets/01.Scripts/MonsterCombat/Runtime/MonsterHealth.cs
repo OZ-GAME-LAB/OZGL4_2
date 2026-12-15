@@ -16,10 +16,20 @@ namespace OZGL4.Monsters
             Reset();
         }
 
-        public int TakeDamage(int amount)
+        internal event Action<MonsterHealth> Damaged;
+        internal event Action Defeated;
+
+        public int TakeDamage(int amount, Action<int> recordHit = null)
         {
             int applied = Math.Min(CurrentHp, Math.Max(0, amount));
             CurrentHp -= applied;
+            recordHit?.Invoke(applied);
+            if (applied > 0)
+            {
+                Damaged?.Invoke(this);
+                if (CurrentHp == 0)
+                    Defeated?.Invoke();
+            }
             return applied;
         }
 

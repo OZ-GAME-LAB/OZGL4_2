@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Key = MonsterActionKey;
+
+namespace OZGL4.Monsters
+{
+    public interface IMonsterActionReceiver
+    {
+        bool Guarded { get; }
+        int TakeHit(int amount);
+        void QueueManaLoss(int amount);
+        int Steal(int amount);
+        void Refund(int amount);
+    }
+
+    public sealed class MonsterActionResolver : IDisposable
+    {
+        public sealed class Step
+        {
+            public readonly MonsterTurnPlanner Actor;
+            public readonly MonsterActionRecord Action;
+            public readonly int Target;
+            public readonly bool Retargeted;
+            public bool Strike => Action.key == Key.Attack || Actor.Released;
+            internal Step(MonsterTurnPlanner actor, MonsterActionRecord action, int target, bool changed)
+            {
+                Actor = actor;
+                Action = action;
+                Target = target;
+                Retargeted = changed;
+            }
+        }
+
+        readonly MonsterTurnPlanner[] slots;
+        readonly IMonsterActionReceiver player;
+        readonly Func<float> roll;
+        MonsterEffectState effects;
+        Step pending;
+        int cursor;
+        bool executing;
+        public int Round { get; private set; }
+        public int Power => effects.Power;
+        public int PowerTurns => Power == 0 ? 0 : effects.PowerEnd - Round;
+        public int VulnerabilityTurns => Vulnerability == 0 ? 0 : effects.VulnerabilityEnd - Round;
+        public bool Finished(int index) => index < cursor;
+        public int Vulnerability => effects.Vulnerability;
+        public int Taunt => Array.FindIndex(slots, s => !s.Unit.IsDead && s.TauntUntil >= Round && Round > 0);
+        public event Action<string> Log;
+
+        public MonsterActionResolver(IEnumerable<MonsterTurnPlanner> team, IMonsterActionReceiver player, Func<float> roll = null)
+        {
+            slots = team.ToArray();
+            this.player = player;
+            this.roll = roll;
+            if (slots.Length == 0 || slots.Select(s => s.Unit).Distinct().Count() != slots.Length)
+                throw new ArgumentException("전투 개체 누락 또는 중복");
+            foreach (var s in slots) s.Unit.Defeated += OnDeath;
+        }
+
+        public void Dispose()
+        {
+            foreach (var s in slots) if (s.Unit) s.Unit.Defeated -= OnDeath;
+            pending = null;
+        }
+
+        void OnDeath(MonsterUnit unit)
+        {
+            effects.Refresh(Round);
+            var s = slots.First(x => x.Unit == unit);
+            var gold = s.Stolen;
+            s.Stolen = 0;
+            if (gold > 0) player.Refund(gold);
+            Log?.Invoke($"{s.Source.Record.displayName} 사망 / 행동 취소" + (gold > 0 ? $" / 골드 +{gold}" : ""));
+        }
+
+        public void Restart()
+        {
+            Round = 0;
+            effects = default;
+            pending = null;
+            executing = false;
+            foreach (var s in slots)
+            {
+                s.Unit.Health.Reset();
+                s.Reset();
+            }
+            BeginRound();
+        }
+
+        internal void BeginAttached()
+        {
+            if (Round != 0) throw new InvalidOperationException("이미 시작된 전투입니다.");
+            BeginRound();
+        }
+
+        void BeginRound()
+        {
+            Round++;
+            cursor = 0;
+            effects.Refresh(Round);
+            foreach (var s in slots)
+            {
+                if (s.GuardUntil < Round) s.Guard = 0;
+                s.Plan(Round, roll);
+                s.HealTarget = s.Intent.key == Key.Heal ? MostWounded() : -1;
+            }
+        }
+
+        int MostWounded()
+        {
+            int result = -1, missing = 0;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var unit = slots[i].Unit;
+                if (unit.IsDead || unit.MaxHp - unit.CurrentHp <= missing) continue;
+                result = i;
+                missing = unit.MaxHp - unit.CurrentHp;
+            }
+            return result;
+        }
+
+        public int Hit(int index, int amount, bool magic)
+        {
+            if (executing || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
+            var s = slots[index];
+            var r = s.Source.Record;
+            int ratio = magic ? r.magicTaken : r.physicalTaken;
+            int damage = s.Unit.TakeDamage((int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m));
+            if (damage > 0 && !s.Unit.IsDead && s.Interrupt(magic))
+                Log?.Invoke($"{r.displayName} 시전 차단");
+            return damage;
+        }
+
+        Step Resolve(MonsterTurnPlanner s)
+        {
+            if (s.Unit.IsDead || s.Interrupted) return null;
+            if (s.Intent.key != Key.Heal) return new Step(s, s.Intent, -1, false);
+            int target = s.HealTarget;
+            if (target < 0 || slots[target].Unit.IsDead || slots[target].Unit.CurrentHp == slots[target].Unit.MaxHp)
+                target = MostWounded();
+            return new Step(s, target < 0 ? s.Source.Attack : s.Intent, target, target != s.HealTarget);
+        }
+
+        public Step Preview(int index) => Resolve(slots[index]);
+
+        // 가중치를 다시 뽑지 않고 현재 순서대로 남은 공격을 합산한다. 방어도는 수신자가 처리한다.
+        public int Incoming() => Forecast(-1);
+        public int AttackPreview(int index) => Forecast(index);
+
+        int Forecast(int requested)
+        {
+            var projected = effects;
+            int sum = 0;
+            for (int i = cursor; i < slots.Length; i++)
+            {
+                var step = Resolve(slots[i]);
+                if (step == null) continue;
+                if (step.Strike)
+                {
+                    int damage = projected.Damage(step.Actor.Unit.AttackDamage, step.Action.value);
+                    if (requested == i) return damage;
+                    sum += damage;
+                }
+                else if (step.Action.key is Key.AllyDamageUp or Key.DamageTakenUp)
+                    projected.Apply(step.Actor.Unit, step.Action, Round);
+            }
+            return requested < 0 ? sum : 0;
+        }
+
+        public Step Next()
+        {
+            executing = true;
+            while (pending == null && cursor < slots.Length)
+            {
+                pending = Resolve(slots[cursor]);
+                if (pending == null) cursor++;
+            }
+            return pending;
+        }
+
+        public bool Impact(Step ticket)
+        {
+            if (ticket == null || ticket != pending) return false;
+            pending = null;
+            cursor++;
+            var s = ticket.Actor;
+            var step = Resolve(s);
+            if (step == null) return false;
+            var a = step.Action;
+            string result;
+            if (step.Strike)
+            {
+                int amount = player.TakeHit(effects.Damage(s.Unit.AttackDamage, a.value));
+                result = (s.Intent.key == Key.Heal ? "회복 대상 없음 → " : s.Released ? "강" : "") + $"공격 피해 {amount}";
+            }
+            else switch (a.key)
+            {
+                case Key.Defend:
+                    s.Guard = a.value;
+                    s.GuardUntil = Round + a.turns;
+                    result = $"방어 {a.value}% / {a.turns}턴";
+                    break;
+                case Key.Taunt:
+                    s.TauntUntil = Round + a.turns;
+                    result = $"도발 {a.turns}턴";
+                    break;
+                case Key.ManaBurn:
+                    player.QueueManaLoss(a.value);
+                    result = $"다음 충전 후 마나 -{a.value}";
+                    break;
+                case Key.Heal:
+                    var ally = slots[step.Target];
+                    int healed = ally.Unit.Health.Heal(a.value);
+                    result = (step.Retargeted ? "대상 변경 " : "") + $"{ally.Source.Record.displayName} 회복 +{healed}";
+                    break;
+                case Key.ChargeHeavyAttack:
+                    s.Charge();
+                    result = $"{a.turns}턴 후 강공격";
+                    break;
+                case Key.StealGold:
+                    int gold = player.Guarded ? 0 : player.Steal(a.value);
+                    s.Stolen += gold;
+                    result = player.Guarded ? "탈취 방어" : $"골드 탈취 {gold}";
+                    break;
+                case Key.DamageTakenUp:
+                case Key.AllyDamageUp:
+                    effects.Apply(s.Unit, a, Round);
+                    result = (a.key == Key.AllyDamageUp ? "강화" : "취약") + $" +{a.value}% / {a.turns}턴";
+                    break;
+                default: throw new InvalidOperationException(a.key.ToString());
+            }
+            Log?.Invoke($"{s.Source.Record.displayName}  {result}");
+            return true;
+        }
+
+        public void CompleteRound()
+        {
+            if (!executing || pending != null || cursor < slots.Length)
+                throw new InvalidOperationException("미처리 행동이 남아 있습니다.");
+            executing = false;
+            BeginRound();
+        }
+    }
+}
