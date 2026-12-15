@@ -52,6 +52,11 @@ namespace OZGL4.Monsters
         public int Round => battle.Round;
         public bool Finished => phase == Phase.Closed || !receiver.Player || receiver.Player.IsDead ||
             slots.Any(s => !s.Unit) || slots.All(s => s.Unit.IsDead);
+        public bool IntentHidden => !Finished && battle.IntentHidden;
+        public bool ForceEndRequested => !Finished && battle.ForceEndRequested;
+        public int ItemUses => slots.Max(s => s.ItemUses);
+        // 모든 효과 처리 후 한 번만 호출. true이면 호출자가 평소의 적 턴을 시작한다.
+        public bool NotifyItemUsed() => phase == Phase.Player && !Finished && battle.ItemUsed();
         public int ForcedTarget => battle.Taunt;
         public int PendingDamage => Finished ? 0 : Math.Min(receiver.Player.CurrentHp,
             Math.Max(0, battle.Incoming() - receiver.Player.CurrentBlock));
@@ -79,7 +84,7 @@ namespace OZGL4.Monsters
         public bool TryHit(int slot, int damage, bool magic, out int applied)
         {
             applied = 0;
-            if (phase != Phase.Player || Finished || damage <= 0 || slot < 0 || slot >= slots.Length ||
+            if (phase != Phase.Player || Finished || ForceEndRequested || damage <= 0 || slot < 0 || slot >= slots.Length ||
                 slots[slot].Unit.IsDead || (ForcedTarget >= 0 && ForcedTarget != slot)) return false;
             applied = battle.Hit(slot, damage, magic);
             return true;

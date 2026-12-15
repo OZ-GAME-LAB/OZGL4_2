@@ -7,7 +7,7 @@ using UnityEditor;
 
 /// <summary>
 /// Apps Script 웹 앱(OZGL4_2_AGENTS/Tools/ItemSync/Code.gs)으로 시트 탭 하나를 읽고 쓴다.
-/// Monster 탭과 MonsterAction 탭이 같은 방식으로 이 클래스를 쓴다.
+/// Monster, MonsterAction, MonsterGroup 탭이 같은 방식으로 이 클래스를 쓴다.
 /// 웹 앱 주소와 공유 토큰은 아이템 연결 설정(ItemConnectionWindow)과 같은 값을 쓰고,
 /// 탭 이름만 몬스터용으로 따로 저장한다.
 /// </summary>
@@ -15,6 +15,7 @@ internal sealed class MonsterWeb
 {
     private const string TabKey = "OZGL4.Monsters.Tab";
     private const string ActionTabKey = "OZGL4.MonsterActions.Tab";
+    private const string GroupTabKey = "OZGL4.MonsterGroups.Tab";
 
     /// <summary>시트의 몬스터 탭 이름. 기본값 Monster. 이 PC 의 EditorPrefs 에 저장된다.</summary>
     internal static string Tab
@@ -28,6 +29,13 @@ internal sealed class MonsterWeb
     {
         get => EditorPrefs.GetString(ActionTabKey, "MonsterAction");
         set => EditorPrefs.SetString(ActionTabKey, value);
+    }
+
+    /// <summary>시트의 몬스터 무리 탭 이름. 기본값 MonsterGroup. 이 PC 의 EditorPrefs 에 저장된다.</summary>
+    internal static string GroupTab
+    {
+        get => EditorPrefs.GetString(GroupTabKey, "MonsterGroup");
+        set => EditorPrefs.SetString(GroupTabKey, value);
     }
 
     private readonly string endpoint, token, tab;
@@ -47,7 +55,7 @@ internal sealed class MonsterWeb
 
     /// <summary>
     /// read(rows == null) 또는 write 요청을 보내고, 응답으로 받은 탭 전체 행(헤더 포함)을 돌려준다.
-    /// 값 검사는 호출한 쪽에서 MonsterTable / MonsterActionTable 로 한다.
+    /// 값 검사는 호출한 쪽에서 MonsterTable / MonsterActionTable / MonsterGroupTable 로 한다.
     /// </summary>
     private async Task<string[][]> Call(IEnumerable<object[]> rows)
     {

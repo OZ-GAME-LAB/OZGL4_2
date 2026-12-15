@@ -21,6 +21,29 @@ MonoBehaviour:
     turns: 2
     description: "2\uD134 \uB3D9\uC548 \uBC1B\uC740 \uD53C\uD574\uC758 50% \uB418\uB3CC\uB824
       \uC8FC\uAE30. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-9076892020313942869
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_42003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 42003
+    displayName: "\uC911\uBC18 \uC5D8\uB9AC\uD2B8 \uBB3C\uB9AC"
+    grade: 1
+    minRound: 5
+    maxRound: 10
+    slot1: 22001
+    slot2: 21001
+    slot3: 0
+    description: "\uC5D8\uB9AC\uD2B8 \uBB3C\uB9AC\uD615 + \uC77C\uBC18 \uBB3C\uB9AC\uD615.
+      \uD3B8\uC131 \uC784\uC2DC\uAC12"
 --- !u!114 &-8665371459117442279
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -80,6 +103,28 @@ MonoBehaviour:
     value: 100
     turns: 0
     description: "\uACF5\uACA9\uB825\uC758 100% \uD53C\uD574. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-8023182534905453477
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_43003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 43003
+    displayName: "\uD6C4\uBC18 \uC5D8\uB9AC\uD2B8 \uBC84\uD37C \uBB34\uB9AC"
+    grade: 1
+    minRound: 11
+    maxRound: 14
+    slot1: 22003
+    slot2: 22001
+    slot3: 22002
+    description: "\uC5D8\uB9AC\uD2B8 3\uB9C8\uB9AC. \uD3B8\uC131 \uC784\uC2DC\uAC12"
 --- !u!114 &-7942900954031411491
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -163,6 +208,29 @@ MonoBehaviour:
     turns: 0
     description: "\uD50C\uB808\uC774\uC5B4 \uB9C8\uB098 1 \uAC10\uC18C. \uC218\uCE58
       \uC784\uC2DC\uAC12"
+--- !u!114 &-5454436647204788535
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_43001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 43001
+    displayName: "\uD6C4\uBC18 \uC5D8\uB9AC\uD2B8 \uBB3C\uB9AC \uBB34\uB9AC"
+    grade: 1
+    minRound: 11
+    maxRound: 14
+    slot1: 22001
+    slot2: 21001
+    slot3: 21002
+    description: "\uC5D8\uB9AC\uD2B8 \uBB3C\uB9AC\uD615 + \uC77C\uBC18 2. \uD3B8\uC131
+      \uC784\uC2DC\uAC12"
 --- !u!114 &-4766103604458033782
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -199,6 +267,51 @@ MonoBehaviour:
     specialValue: 0
     description: "\uC544\uAD70 \uD68C\uBCF5, \uC26C\uACE0 \uAC15\uACF5\uACA9. \uB2A5\uB825\uCE58
       \uC784\uC2DC\uAC12"
+--- !u!114 &-4094655021313964161
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_43002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 43002
+    displayName: "\uD6C4\uBC18 \uC5D8\uB9AC\uD2B8 \uB9C8\uBC95 \uBB34\uB9AC"
+    grade: 1
+    minRound: 11
+    maxRound: 14
+    slot1: 22002
+    slot2: 21001
+    slot3: 21002
+    description: "\uC5D8\uB9AC\uD2B8 \uB9C8\uBC95\uD615 + \uC77C\uBC18 2. \uD3B8\uC131
+      \uC784\uC2DC\uAC12"
+--- !u!114 &-3274925010201713565
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_41002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 41002
+    displayName: "\uCD08\uBC18 \uB9C8\uBC95 \uBB34\uB9AC"
+    grade: 0
+    minRound: 1
+    maxRound: 4
+    slot1: 21002
+    slot2: 21002
+    slot3: 0
+    description: "\uB9C8\uBC95\uD615 2\uB9C8\uB9AC. \uD3B8\uC131 \uC784\uC2DC\uAC12"
 --- !u!114 &-3219858703682060251
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -241,6 +354,29 @@ MonoBehaviour:
     turns: 0
     description: "\uD50C\uB808\uC774\uC5B4 \uACE8\uB4DC 5 \uD6D4\uCE58\uAE30. \uC218\uCE58
       \uC784\uC2DC\uAC12"
+--- !u!114 &-1334528372093023480
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_42004
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 42004
+    displayName: "\uC911\uBC18 \uC5D8\uB9AC\uD2B8 \uB9C8\uBC95"
+    grade: 1
+    minRound: 5
+    maxRound: 10
+    slot1: 22002
+    slot2: 21002
+    slot3: 0
+    description: "\uC5D8\uB9AC\uD2B8 \uB9C8\uBC95\uD615 + \uC77C\uBC18 \uB9C8\uBC95\uD615.
+      \uD3B8\uC131 \uC784\uC2DC\uAC12"
 --- !u!114 &-965739552680901917
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -262,6 +398,28 @@ MonoBehaviour:
     turns: 1
     description: "1\uD134 \uB3D9\uC548 \uBC1B\uB294 \uD53C\uD574 50% \uAC10\uC18C.
       \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &-549372811548164075
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_41001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 41001
+    displayName: "\uCD08\uBC18 \uBB3C\uB9AC \uBB34\uB9AC"
+    grade: 0
+    minRound: 1
+    maxRound: 4
+    slot1: 21001
+    slot2: 21001
+    slot3: 0
+    description: "\uBB3C\uB9AC\uD615 2\uB9C8\uB9AC. \uD3B8\uC131 \uC784\uC2DC\uAC12"
 --- !u!114 &-376050005436207998
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -338,6 +496,28 @@ MonoBehaviour:
     specialValue: 0
     description: "\uB9C8\uBC95 \uAE30\uBC18, \uBB3C\uB9AC\uC5D0 \uC57D\uD568. \uB2A5\uB825\uCE58
       \uC784\uC2DC\uAC12"
+--- !u!114 &-78247860735620863
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_41004
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 41004
+    displayName: "\uCD08\uBC18 3\uB9C8\uB9AC \uBB34\uB9AC"
+    grade: 0
+    minRound: 1
+    maxRound: 4
+    slot1: 21001
+    slot2: 21001
+    slot3: 21002
+    description: "\uBB3C\uB9AC\uD615 2 + \uB9C8\uBC95\uD615 1. \uD3B8\uC131 \uC784\uC2DC\uAC12"
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -379,6 +559,44 @@ MonoBehaviour:
   - {fileID: 4761872650727670620}
   - {fileID: 5869764141098087961}
   - {fileID: -9160746710796983425}
+  groups:
+  - {fileID: -549372811548164075}
+  - {fileID: -3274925010201713565}
+  - {fileID: 6958489819159484040}
+  - {fileID: -78247860735620863}
+  - {fileID: 8295686140362415623}
+  - {fileID: 5114822433714955264}
+  - {fileID: -9076892020313942869}
+  - {fileID: -5454436647204788535}
+  - {fileID: 5074860233131175198}
+  - {fileID: -1334528372093023480}
+  - {fileID: -4094655021313964161}
+  - {fileID: -8023182534905453477}
+  - {fileID: 6801370179124266603}
+  - {fileID: 844987656505286248}
+--- !u!114 &844987656505286248
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_44002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 44002
+    displayName: "\uCD5C\uC885\uBCF4\uC2A4"
+    grade: 3
+    minRound: 15
+    maxRound: 15
+    slot1: 24001
+    slot2: 0
+    slot3: 0
+    description: "15\uB77C\uC6B4\uB4DC \uCD5C\uC885\uBCF4\uC2A4 \uB2E8\uB3C5. \uD3B8\uC131
+      \uC784\uC2DC\uAC12"
 --- !u!114 &985906061338413357
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -590,6 +808,51 @@ MonoBehaviour:
     specialValue: 3
     description: "3\uD134\uB2F9 1\uBC88 \uD589\uB3D9 \uC608\uACE0 \uC228\uAE40. \uC790\uBC84\uD504
       2\uD134 50% \uC99D\uAC00. \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &5074860233131175198
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_44001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 44001
+    displayName: "\uC911\uAC04\uBCF4\uC2A4"
+    grade: 2
+    minRound: 7
+    maxRound: 7
+    slot1: 23001
+    slot2: 0
+    slot3: 0
+    description: "7\uB77C\uC6B4\uB4DC \uC911\uAC04\uBCF4\uC2A4 \uB2E8\uB3C5. \uD3B8\uC131
+      \uC784\uC2DC\uAC12"
+--- !u!114 &5114822433714955264
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_42002
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 42002
+    displayName: "\uC911\uBC18 \uB9C8\uBC95 \uBB34\uB9AC"
+    grade: 0
+    minRound: 5
+    maxRound: 10
+    slot1: 21002
+    slot2: 21002
+    slot3: 21003
+    description: "\uB9C8\uBC95\uD615 2 + \uBC84\uD37C. \uD3B8\uC131 \uC784\uC2DC\uAC12"
 --- !u!114 &5750906678849448393
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -681,6 +944,51 @@ MonoBehaviour:
     specialValue: 0
     description: "\uBB3C\uB9AC \uAE30\uBC18, \uB9C8\uBC95\uC5D0 \uC57D\uD568. \uB2A5\uB825\uCE58
       \uC784\uC2DC\uAC12"
+--- !u!114 &6801370179124266603
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_43004
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 43004
+    displayName: "\uD6C4\uBC18 \uC77C\uBC18 \uBB34\uB9AC"
+    grade: 0
+    minRound: 11
+    maxRound: 14
+    slot1: 21001
+    slot2: 21003
+    slot3: 21002
+    description: "\uBB3C\uB9AC\xB7\uBC84\uD37C\xB7\uB9C8\uBC95 1\uB9C8\uB9AC\uC529.
+      \uD3B8\uC131 \uC784\uC2DC\uAC12"
+--- !u!114 &6958489819159484040
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_41003
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 41003
+    displayName: "\uCD08\uBC18 \uD63C\uD569 \uBB34\uB9AC"
+    grade: 0
+    minRound: 1
+    maxRound: 4
+    slot1: 21001
+    slot2: 21002
+    slot3: 0
+    description: "\uBB3C\uB9AC\uD615 + \uB9C8\uBC95\uD615. \uD3B8\uC131 \uC784\uC2DC\uAC12"
 --- !u!114 &8239500167646643037
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -702,6 +1010,29 @@ MonoBehaviour:
     turns: 1
     description: "1\uD134 \uB3D9\uC548 \uD50C\uB808\uC774\uC5B4\uAC00 \uC774 \uBAAC\uC2A4\uD130\uB9CC
       \uACF5\uACA9 \uAC00\uB2A5. \uC218\uCE58 \uC784\uC2DC\uAC12"
+--- !u!114 &8295686140362415623
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393acb1fe6ecc7a42b08fcbaa8deeaa1, type: 3}
+  m_Name: Group_42001
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterGroupData
+  data:
+    id: 42001
+    displayName: "\uC911\uBC18 \uC77C\uBC18 \uBB34\uB9AC"
+    grade: 0
+    minRound: 5
+    maxRound: 10
+    slot1: 21001
+    slot2: 21003
+    slot3: 21002
+    description: "\uBB3C\uB9AC\xB7\uBC84\uD37C\xB7\uB9C8\uBC95 1\uB9C8\uB9AC\uC529.
+      \uD3B8\uC131 \uC784\uC2DC\uAC12"
 --- !u!114 &8352625981942239638
 MonoBehaviour:
   m_ObjectHideFlags: 0

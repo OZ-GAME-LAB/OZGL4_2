@@ -19,6 +19,7 @@ namespace OZGL4.Monsters
             MonsterType.Physical => global::MonsterType.Physical,
             MonsterType.Magic => global::MonsterType.Magic,
             MonsterType.Support => global::MonsterType.Buffer,
+            MonsterType.MidBoss or MonsterType.FinalBoss => global::MonsterType.Boss,
             _ => throw new ArgumentOutOfRangeException(nameof(type))
         };
 
@@ -36,9 +37,17 @@ namespace OZGL4.Monsters
         {
             int id = record.id;
             if (id <= 0 || !unit || record.type != DbType(unit.Type) ||
-                record.grade != (unit.IsElite ? MonsterGrade.Elite : MonsterGrade.Normal) ||
+                record.grade != unit.Grade ||
                 record.hp <= 0 || record.attack < 0 || record.TotalWeight != 100)
                 throw new InvalidOperationException($"몬스터 {id} 등급, 타입, 능력치 또는 가중치 오류");
+            var expected = record.grade switch
+            {
+                MonsterGrade.MidBoss => MonsterSpecialKey.HideIntent,
+                MonsterGrade.FinalBoss => MonsterSpecialKey.ForceEndTurn,
+                _ => MonsterSpecialKey.None
+            };
+            if (record.specialKey != expected || (expected != MonsterSpecialKey.None && record.specialValue <= 0))
+                throw new InvalidOperationException($"몬스터 {id} 특수 패턴 또는 주기 오류");
             Record = record;
             var keys = new HashSet<Key>();
             foreach (var link in record.actions)
@@ -59,15 +68,15 @@ namespace OZGL4.Monsters
         {
             var target = a.key switch
             {
-                Key.Taunt or Key.Defend => Target.Self,
+                Key.Taunt or Key.Defend or Key.SelfBuff or Key.ReflectBuff => Target.Self,
                 Key.Heal => Target.OneAlly,
                 Key.AllyDamageUp => Target.AllAllies,
-                Key.Attack or Key.ChargeHeavyAttack or Key.DamageTakenUp or Key.ManaBurn or Key.StealGold => Target.Player,
+                Key.Attack or Key.HeavyAttack or Key.ChargeHeavyAttack or Key.DamageTakenUp or Key.ManaBurn or Key.StealGold => Target.Player,
                 _ => (Target)(-1)
             };
-            bool timed = a.key is Key.Defend or Key.Taunt or Key.DamageTakenUp or Key.AllyDamageUp or Key.ChargeHeavyAttack;
+            bool timed = a.key is Key.SelfBuff or Key.ReflectBuff or Key.Defend or Key.Taunt or Key.DamageTakenUp or Key.AllyDamageUp or Key.ChargeHeavyAttack;
             return a.target == target && a.value >= 0 && (timed ? a.turns > 0 : a.turns == 0)
-                && (a.key != Key.Defend || a.value <= 100);
+                && (a.key is not (Key.Defend or Key.ReflectBuff) || a.value <= 100);
         }
 
         public MonsterActionRecord Pick(float? roll = null)
