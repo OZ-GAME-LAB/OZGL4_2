@@ -38,6 +38,12 @@ public sealed class ItemData : ScriptableObject
     [SerializeField] private ItemRecord data;
     public ItemRecord Data => data;
 
+    // 아이템 이미지. 시트와 동기화하지 않는 Unity 전용 값이라 ItemRecord 밖에 둔다.
+    // 시트 동기화(SetData)는 data 만 바꾸므로 넣어 둔 이미지는 유지된다.
+    // 여러 칸 아이템은 이 이미지를 width x height 영역 전체에 그린다.
+    [SerializeField] private Sprite icon;
+    public Sprite Icon => icon;
+
 #if UNITY_EDITOR
     public void SetData(ItemRecord record) => data = record;
 #endif
