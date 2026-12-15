@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// MonsterDatabase.asset 을 선택했을 때 보이는 Inspector.
-/// 검색 · 등급 필터 · 몬스터와 행동 목록 · 선택한 데이터 편집 · 추가/삭제 · 시트 양방향 동기화를 한 화면에서 한다.
+/// 검색 · 등급 필터 · 몬스터·행동·무리 목록 · 선택한 데이터 편집 · 추가/삭제 · 시트 양방향 동기화를 한 화면에서 한다.
 /// (ItemDatabaseInspector 와 같은 구성)
 /// </summary>
 [CustomEditor(typeof(MonsterDatabase))]
@@ -20,8 +20,9 @@ internal sealed class MonsterDatabaseInspector : Editor
     private int filter = -1; // -1 = 전체
     private MonsterData selected;
     private MonsterActionData selectedAction;
+    private MonsterGroupData selectedGroup;
     private ToolbarSearchField search;
-    private ScrollView list, actionList;
+    private ScrollView list, actionList, groupList;
     private VisualElement details, tabs;
     private Label counts;
 
@@ -59,6 +60,12 @@ internal sealed class MonsterDatabaseInspector : Editor
         actionList = new ScrollView { style = { minHeight = 50, maxHeight = 200 } };
         root.Add(actionList);
 
+        // ── 무리 목록 (MonsterGroup 탭) ──
+        // 전투 한 번에 나오는 적 편성. 무리 추가·삭제는 시트에서 하고 동기화한다.
+        root.Add(Heading("몬스터 무리"));
+        groupList = new ScrollView { style = { minHeight = 50, maxHeight = 200 } };
+        root.Add(groupList);
+
         // ── 선택한 몬스터 편집 ──
         root.Add(Heading("선택한 데이터"));
         details = new VisualElement();
@@ -91,10 +98,14 @@ internal sealed class MonsterDatabaseInspector : Editor
         var actionTabName = new TextField("행동 탭 이름") { value = MonsterWeb.ActionTab, isDelayed = true };
         actionTabName.RegisterValueChangedCallback(e => MonsterWeb.ActionTab = string.IsNullOrWhiteSpace(e.newValue) ? "MonsterAction" : e.newValue.Trim());
         root.Add(actionTabName);
+        var groupTabName = new TextField("무리 탭 이름") { value = MonsterWeb.GroupTab, isDelayed = true };
+        groupTabName.RegisterValueChangedCallback(e => MonsterWeb.GroupTab = string.IsNullOrWhiteSpace(e.newValue) ? "MonsterGroup" : e.newValue.Trim());
+        root.Add(groupTabName);
 
         root.TrackSerializedObjectValue(serializedObject, _ => Refresh());
         Refresh();
         if (selectedAction) SelectAction(selectedAction);
+        else if (selectedGroup) SelectGroup(selectedGroup);
         else Select(selected);
         return root;
     }
@@ -116,6 +127,7 @@ internal sealed class MonsterDatabaseInspector : Editor
         }
         int selectedId = selected ? selected.Data.id : 0;
         int selectedActionId = selectedAction ? selectedAction.Data.id : 0;
+        int selectedGroupId = selectedGroup ? selectedGroup.Data.id : 0;
         root.SetEnabled(false);
         status.text = "동기화 중…";
         try
@@ -125,6 +137,7 @@ internal sealed class MonsterDatabaseInspector : Editor
             {
                 var db = (MonsterDatabase)target;
                 if (selectedActionId != 0) SelectAction(db.FindAction(selectedActionId));
+                else if (selectedGroupId != 0) SelectGroup(db.FindGroup(selectedGroupId));
                 else Select(db.Find(selectedId));
             }
         }
@@ -180,6 +193,24 @@ internal sealed class MonsterDatabaseInspector : Editor
         }
         if (actionList.contentContainer.childCount == 0)
             actionList.Add(new Label(actions.Length == 0 ? "동기화로 시트 MonsterAction 탭을 가져오세요." : "검색 결과가 없습니다."));
+
+        // 무리 목록: ID, 이름, 등급, 라운드 범위, 슬롯 몬스터 ID. 등급 필터도 같이 적용된다.
+        groupList.Clear();
+        var groups = ((MonsterDatabase)target).Groups.Where(x => x).OrderBy(x => x.Data.id).ToArray();
+        foreach (var group in groups)
+        {
+            var r = group.Data;
+            if (filter >= 0 && (int)r.grade != filter) continue;
+            if (!r.id.ToString().Contains(query) && (r.displayName ?? "").IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            var row = new Button(() => SelectGroup(group)) {
+                text = $"{r.id}   {r.displayName}   [{Grades[(int)r.grade]} · {r.minRound}~{r.maxRound}R]   {string.Join(" / ", r.MonsterIds)}",
+                style = { unityTextAlign = TextAnchor.MiddleLeft }
+            };
+            if (group == selectedGroup) row.style.unityFontStyleAndWeight = FontStyle.Bold;
+            groupList.Add(row);
+        }
+        if (groupList.contentContainer.childCount == 0)
+            groupList.Add(new Label(groups.Length == 0 ? "동기화로 시트 MonsterGroup 탭을 가져오세요." : "검색 결과가 없습니다."));
     }
 
     // 목록에서 고른 몬스터의 Inspector 를 아래에 붙인다.
@@ -187,6 +218,7 @@ internal sealed class MonsterDatabaseInspector : Editor
     {
         selected = monster;
         selectedAction = null;
+        selectedGroup = null;
         details.Clear();
         if (!monster) details.Add(new Label("목록에서 편집할 몬스터를 선택하세요."));
         else
@@ -204,11 +236,29 @@ internal sealed class MonsterDatabaseInspector : Editor
     {
         selected = null;
         selectedAction = action;
+        selectedGroup = null;
         details.Clear();
         if (!action) details.Add(new Label("목록에서 편집할 몬스터나 행동을 선택하세요."));
         else
         {
             var editor = new InspectorElement(action);
+            editor.RegisterCallback<SerializedPropertyChangeEvent>(_ => Refresh());
+            details.Add(editor);
+        }
+        Refresh();
+    }
+
+    // 무리 목록에서 고른 무리의 Inspector 를 아래에 붙인다. 무리 삭제는 시트에서 한다.
+    private void SelectGroup(MonsterGroupData group)
+    {
+        selected = null;
+        selectedAction = null;
+        selectedGroup = group;
+        details.Clear();
+        if (!group) details.Add(new Label("목록에서 편집할 몬스터, 행동, 무리를 선택하세요."));
+        else
+        {
+            var editor = new InspectorElement(group);
             editor.RegisterCallback<SerializedPropertyChangeEvent>(_ => Refresh());
             details.Add(editor);
         }

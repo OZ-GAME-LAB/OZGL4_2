@@ -68,6 +68,17 @@ internal static class MonsterActionAssets
             .Select(a => MonsterActionTable.Cells(a.Data).Select(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture) ?? "").ToArray())));
     }
 
+    /// <summary>
+    /// 현재 DB 의 행동들을 값 검사 없이 표로 읽는다. 시트 → Unity 동기화에서 Unity 쪽을 읽을 때 쓴다.
+    /// 옛 형식이나 잘못된 값이 남아 있어도 시트 값으로 덮어쓸 수 있게 하기 위해서다.
+    /// </summary>
+    public static MonsterActionTable ReadUnchecked()
+    {
+        var db = AssetDatabase.LoadAssetAtPath<MonsterDatabase>(MonsterAssets.Path);
+        if (!db) return MonsterActionTable.FromRecords(new MonsterActionRecord[0]);
+        return MonsterActionTable.FromRecords(db.Actions.Where(x => x).Select(x => x.Data));
+    }
+
     /// <summary>레코드들을 DB 에 반영한다. 없는 ID 는 서브에셋을 새로 만들고, 있는 ID 는 값만 바꾼다.</summary>
     public static void Apply(IEnumerable<MonsterActionRecord> changes)
     {

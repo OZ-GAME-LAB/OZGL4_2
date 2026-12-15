@@ -78,6 +78,19 @@ internal sealed class MonsterActionTable
         return table;
     }
 
+    /// <summary>
+    /// 값 검사 없이 레코드를 그대로 담은 표를 만든다.
+    /// 시트 → Unity 동기화 때 Unity 쪽 값이 옛 형식이라 검사를 통과하지 못해도
+    /// 비교·백업은 할 수 있게 하는 용도다. (어차피 시트 값으로 덮어쓴다)
+    /// </summary>
+    public static MonsterActionTable FromRecords(IEnumerable<MonsterActionRecord> records)
+    {
+        var table = new MonsterActionTable();
+        foreach (var r in records)
+            if (!table.Actions.ContainsKey(r.id)) table.Actions.Add(r.id, r);
+        return table;
+    }
+
     /// <summary>표 전체를 UTF-8 CSV 문자열로 만든다. (백업용)</summary>
     public string Csv()
     {
