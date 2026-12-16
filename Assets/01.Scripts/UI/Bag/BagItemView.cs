@@ -32,8 +32,7 @@ namespace GameLab.UI
             labelBox.anchorMin=Vector2.zero;labelBox.anchorMax=Vector2.right;
             labelBox.sizeDelta=new Vector2(-2.4f,24f);
             label.text=data.title;label.fontSize=pitch<62.4f?13.2f:16.8f;
-            badge.gameObject.SetActive(data.cost>=0);
-            cost.text=data.cost.ToString();cost.fontSize=pitch<62.4f?12f:14.4f;
+            BindRank(data,pitch);
             icon.sprite=data.icon;
             if(data.appearance!=null){
                 InventoryLining.Bind(frame,data.trim,data.appearance.item.Data);
@@ -45,14 +44,10 @@ namespace GameLab.UI
             foreach(var edgeImage in outline)edgeImage.enabled=true;
             icon.material=null;
             label.gameObject.SetActive(true);
-            badge.rectTransform.anchorMin=badge.rectTransform.anchorMax=Vector2.one;
             icon.preserveAspect=true;
             frame.type=data.cells==null && data.trim && data.trim.border!=Vector4.zero?Image.Type.Sliced:Image.Type.Simple;
             frame.pixelsPerUnitMultiplier=1;
             bool small=pitch<62.4f, tiny=data.size==Vector2Int.one;
-            float edge=small?18f:21.6f, offset=small?2.4f:3.6f;
-            badge.rectTransform.sizeDelta=Vector2.one*edge;
-            badge.rectTransform.anchoredPosition=new Vector2(-edge*.5f-offset,-edge*.5f-offset);
             float margin=tiny?(small?8.4f:10.8f):data.kind=="shield"?10.8f:4.8f;
             icon.rectTransform.offsetMin=new Vector2(margin+(tiny?0:1.2f),small?18f:24f);
             icon.rectTransform.offsetMax=new Vector2(-margin-(small&&tiny?6f:0),-margin);
@@ -70,7 +65,7 @@ namespace GameLab.UI
                 Vector2Int c=data.cells[0];var cell=(Vector2)c*grid.CellStep;
                 UiWidget.Place(iconBox,new Rect(cell+new Vector2(6f,3.6f),grid.CellStep-new Vector2(16.8f,24f)));
                 UiWidget.Place(labelBox,new Rect(cell+new Vector2(0,pitch-22.8f),new Vector2(grid.CellStep.x-4.8f,16.8f)));
-                label.fontSize=12f;badge.gameObject.SetActive(false);
+                label.fontSize=12f;
             }
             Select(false);
         }
@@ -87,27 +82,32 @@ namespace GameLab.UI
             rect.sizeDelta=new Vector2(art.item.Data.width,art.item.Data.height)*pitch*art.scale;
             rect.localRotation=Quaternion.Euler(0,0,data.tilt);
             rect.anchoredPosition=rect.localRotation*(Vector3)(art.offset*pitch);
-            badge.gameObject.SetActive(data.rank>0 || data.cost>=0);
-            if(data.rank>0 || data.cost>=0){
-                var start=data.cells==null?Vector2Int.zero:data.cells[0];
-                float badgeWidth=data.cost>=0?Mathf.Min(38f,pitch*.66f):Mathf.Min(27.6f,pitch*.49f);
-                cost.rectTransform.anchorMin=Vector2.zero;
-                cost.rectTransform.anchorMax=Vector2.one;
-                cost.rectTransform.offsetMin=cost.rectTransform.offsetMax=Vector2.zero;
-                badge.sprite=data.trim;
-                badge.type=Image.Type.Sliced;
-                badge.pixelsPerUnitMultiplier=Mathf.Max(1,data.trim.border.x/badge.pixelsPerUnit/(badgeWidth*.20f));
-                UiWidget.Place(badge.rectTransform,new Rect(start.x*owner.CellStep.x+BagGrid.CellInset,start.y*owner.CellStep.y+BagGrid.CellInset,badgeWidth,badgeWidth*(data.cost>=0?.67f:.81f)));
-                cost.text="+"+data.rank;cost.fontSize=Mathf.Min(13.2f,badgeWidth*.61f);
-                cost.color=data.rank==1?new Color32(242,208,154,255):
-                    data.rank==2?new Color32(156,223,255,255):new Color32(255,220,106,255);
-                if(data.cost>=0){
-                    cost.fontSize=Mathf.Min(16.8f,badgeWidth*.43f);
-                    cost.text="◆"+data.cost;
-                    cost.color=new Color32(151,230,238,255);
-                }
-            }
             Select(false);
+        }
+        void BindRank(BagEntry data,float pitch){
+            badge.gameObject.SetActive(data.rank>0);
+            if(data.rank<=0)return;
+
+            // 회전한 비정형 장비도 첫 줄의 왼쪽 점유 칸 기준
+            var start=Vector2Int.zero;
+            if(data.cells!=null && data.cells.Length>0){
+                start=data.cells[0];
+                foreach(var cell in data.cells)
+                    if(cell.y<start.y || (cell.y==start.y && cell.x<start.x))start=cell;
+            }
+            float width=Mathf.Min(27.6f,pitch*.49f);
+            var origin=(Vector2)start*owner.CellStep+Vector2.one*BagGrid.CellInset;
+            UiWidget.Place(badge.rectTransform,new Rect(origin,new Vector2(width,width*.81f)));
+            badge.sprite=data.trim;
+            badge.type=data.trim?Image.Type.Sliced:Image.Type.Simple;
+            badge.pixelsPerUnitMultiplier=data.trim?Mathf.Max(1,data.trim.border.x/badge.pixelsPerUnit/(width*.20f)):1;
+            cost.rectTransform.anchorMin=Vector2.zero;
+            cost.rectTransform.anchorMax=Vector2.one;
+            cost.rectTransform.offsetMin=cost.rectTransform.offsetMax=Vector2.zero;
+            cost.text="+"+data.rank;
+            cost.fontSize=Mathf.Min(13.2f,width*.61f);
+            cost.color=data.rank==1?new Color32(242,208,154,255):
+                data.rank==2?new Color32(156,223,255,255):new Color32(255,220,106,255);
         }
         public void SetCarried(bool carried){
             // The slot and snap preview live outside this group. Keep the drag handler alive.
