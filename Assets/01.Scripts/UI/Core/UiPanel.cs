@@ -74,7 +74,7 @@ namespace GameLab.UI
                 label.textWrappingMode=multiline?TextWrappingModes.Normal:TextWrappingModes.NoWrap;
                 // The title and location share a fixed left edge and baseline across routes.
                 bool section=key is "panel_vellum_0" or "panel_talk-card_0" && data.labels[0].tag=="j-over" && value.tag!="b";
-                bool left=multiline || section || value.tag is "item-search" or "tier";
+                bool left=multiline || section || value.tag is "item-search" or "tier" or "key-action";
                 bool heading=key is "panel_j-header_0" or "hud_place_0";
                 label.alignment=heading ? TextAlignmentOptions.Left :
                     left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Midline;

@@ -76,32 +76,6 @@ namespace GameLab.UI
             button.texts[0].text=pending?"변경 취소":ReturnCaption("뒤로");
         }
 
-        void GameControls()
-        {
-            var w=currentPanel.Find("panel_vellum_0");
-            var frame=Array.Find(samples.Resolve("settings").layout,v=>v.key==w.key);
-            w.graphic.sprite=frame.sprite;
-            for(int i=1;i<w.texts.Length;i++)w.texts[i].gameObject.SetActive(false);
-            void Row(int index,float y,string description,string key){
-                for(int j=0;j<2;j++){
-                    var label=w.texts[index+j];
-                    label.gameObject.SetActive(true);
-                    label.text=j==0?description:key;
-                    label.fontSize=j==0?24:23;
-                    label.fontStyle=TMPro.FontStyles.Normal;
-                    label.enableAutoSizing=false;
-                    label.color=j==0?root.style.theme.text:root.style.theme.brass;
-                    label.alignment=j==0?TMPro.TextAlignmentOptions.MidlineLeft:TMPro.TextAlignmentOptions.MidlineRight;
-                    UiWidget.Place(label.rectTransform,new Rect(j==0?88:478,y,j==0?386:269,44));
-                }
-            }
-            Row(1,294,"아이템 설명 보기","Tab  /  Shift + Tab");
-            Row(3,349,"가방에서 드래그 중 회전","휠  /  R");
-            Row(5,426,"기본 공격   ·   마나 1","적 명패 클릭");
-            Row(7,482,"선택 취소 / 설정","Esc");
-            Row(9,570,"선택 취소 / 턴 종료","Space");
-        }
-
         void PresentOptions()
         {
             void Set(string key,bool state){
@@ -111,7 +85,6 @@ namespace GameLab.UI
             }
             if(active.screen=="settings"){
                 SettingsReturn(true);
-                if(Run && active.mode=="keys")GameControls();
                 Set("control_enable-fx_0",!root.muted);
                 Set("control_screen-switch_0",fullscreen);
                 if(active.mode=="audio"){
