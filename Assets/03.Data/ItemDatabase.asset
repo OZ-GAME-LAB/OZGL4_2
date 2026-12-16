@@ -1,5 +1,86 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-7283582539885707126
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11006
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11006
+    displayName: "\uAE4C\uB9C8\uADC0 \uC1A1\uACF3\uB2C8"
+    category: 0
+    tier: 1
+    manaCost: 2
+    effectKey: Pierce
+    value: 7
+    duration: 0
+    width: 1
+    height: 2
+    description: "\uC801 \uD558\uB098\uC758 \uBC29\uC5B4\uB3C4\uB97C \uBB34\uC2DC\uD558\uACE0
+      \uD53C\uD574\uB97C \uC900\uB2E4."
+    shape: 1/1
+  icon: {fileID: 21300000, guid: c57c543f382f78d45a2f3879aed3ff38, type: 3}
+--- !u!114 &-6841780698512511216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_13003
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 13003
+    displayName: "\uCCAD\uC625 \uC870\uAC01"
+    category: 2
+    tier: 0
+    manaCost: 0
+    effectKey: RowBlockBonus
+    value: 1
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uAC19\uC740 \uD589\uC5D0 \uC788\uB294 \uBC29\uD328\uC758 \uBC29\uC5B4\uB3C4\uB97C
+      \uB192\uC778\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: caf51de159d8ffb4a858e3fcb6770446, type: 3}
+--- !u!114 &-6737508463795787153
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11005
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11005
+    displayName: "\uB2EC\uC758 \uB9C8\uB3C4\uC11C"
+    category: 0
+    tier: 1
+    manaCost: 2
+    effectKey: Burn
+    value: 4
+    duration: 2
+    width: 2
+    height: 2
+    description: "\uC801 \uD558\uB098\uB97C \uBD88\uD0DC\uC6CC \uB9E4 \uD134 \uD53C\uD574\uB97C
+      \uC900\uB2E4."
+    shape: 11/11
+  icon: {fileID: 21300000, guid: 52cef1c8e01cf6b489231f608769b3c4, type: 3}
 --- !u!114 &-6073755774214153661
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -26,7 +107,140 @@ MonoBehaviour:
     description: "\uC778\uC811\uD55C \uBB34\uAE30\uC758 \uACF5\uACA9\uB825\uC744
       \uB192\uC778\uB2E4."
     shape: 1
-  icon: {fileID: 21300000, guid: 6b89a716ae2045019ceb369d60e1d674, type: 3}
+  icon: {fileID: 21300000, guid: 9966392a618dc6c4e91df1518e8ce634, type: 3}
+--- !u!114 &-5411884563507746940
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_12004
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 12004
+    displayName: "\uC62C\uBE7C\uBBF8 \uAC00\uBA74"
+    category: 1
+    tier: 1
+    manaCost: 2
+    effectKey: Weaken
+    value: 4
+    duration: 2
+    width: 1
+    height: 1
+    description: "\uC77C\uC815 \uD134 \uB3D9\uC548 \uC801 \uD558\uB098\uC758 \uACF5\uACA9\uB825\uC744
+      \uB0AE\uCD98\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: ad93d962047ee0e499071fad659f666a, type: 3}
+--- !u!114 &-4141574373662735830
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_14004
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 14004
+    displayName: "\uC1E0\uC57D\uC758 \uB3C5"
+    category: 3
+    tier: 0
+    manaCost: 0
+    effectKey: Weaken
+    value: 3
+    duration: 2
+    width: 1
+    height: 1
+    description: "\uC77C\uC815 \uD134 \uB3D9\uC548 \uC801 \uD558\uB098\uC758 \uACF5\uACA9\uB825\uC744
+      \uB0AE\uCD98\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: 57af239528ed54b4ebc375e59a3638a6, type: 3}
+--- !u!114 &-2734690061177855178
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_13006
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 13006
+    displayName: "\uCD08\uB85D \uBCF4\uC11D"
+    category: 2
+    tier: 1
+    manaCost: 0
+    effectKey: ColumnAttackBonus
+    value: 2
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uAC19\uC740 \uC5F4\uC5D0 \uC788\uB294 \uBB34\uAE30\uC758 \uACF5\uACA9\uB825\uC744
+      \uB192\uC778\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: 5f9480ed9971f6c42973b836b9949d47, type: 3}
+--- !u!114 &-2130086398058246315
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_12005
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 12005
+    displayName: "\uD0DC\uC591 \uBC29\uD328"
+    category: 1
+    tier: 2
+    manaCost: 3
+    effectKey: Block
+    value: 14
+    duration: 0
+    width: 2
+    height: 2
+    description: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+    shape: 11/11
+  icon: {fileID: 21300000, guid: fe24a1ffe5460c4458ea3a6165f1fad8, type: 3}
+--- !u!114 &-2107831599170470305
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_12003
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 12003
+    displayName: "\uC740\uB9E4 \uBC29\uD328"
+    category: 1
+    tier: 1
+    manaCost: 2
+    effectKey: Block
+    value: 9
+    duration: 0
+    width: 2
+    height: 2
+    description: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+    shape: 11/11
+  icon: {fileID: 21300000, guid: f96a07f392aef5345942d18def0d5948, type: 3}
 --- !u!114 &-1919825499013715672
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -52,7 +266,115 @@ MonoBehaviour:
     height: 2
     description: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
     shape: 11/11
-  icon: {fileID: 21300000, guid: bf103298695d4af8a59956c80c074519, type: 3}
+  icon: {fileID: 21300000, guid: 4b18398ed32bc1a45ac51ae7408d1b12, type: 3}
+--- !u!114 &-1348249708684089657
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_12002
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 12002
+    displayName: "\uBE44\uD0C4\uC758 \uAC00\uBA74"
+    category: 1
+    tier: 0
+    manaCost: 1
+    effectKey: Weaken
+    value: 2
+    duration: 2
+    width: 1
+    height: 1
+    description: "\uC77C\uC815 \uD134 \uB3D9\uC548 \uC801 \uD558\uB098\uC758 \uACF5\uACA9\uB825\uC744
+      \uB0AE\uCD98\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: 91651758ebcd97e4ca248c721141545a, type: 3}
+--- !u!114 &-803305766912201475
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_14005
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 14005
+    displayName: "\uD0DC\uC591\uC758 \uBD88\uC528"
+    category: 3
+    tier: 0
+    manaCost: 0
+    effectKey: Pierce
+    value: 8
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uC801 \uD558\uB098\uC758 \uBC29\uC5B4\uB3C4\uB97C \uBB34\uC2DC\uD558\uACE0
+      \uD53C\uD574\uB97C \uC900\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: 65447ffdef6a4ea4babfb2b60dd6c54d, type: 3}
+--- !u!114 &-565450350188636504
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_13009
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 13009
+    displayName: "\uC655\uAD00\uC758 \uB179\uC625"
+    category: 2
+    tier: 2
+    manaCost: 0
+    effectKey: ColumnAttackBonus
+    value: 3
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uAC19\uC740 \uC5F4\uC5D0 \uC788\uB294 \uBB34\uAE30\uC758 \uACF5\uACA9\uB825\uC744
+      \uB192\uC778\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: ebfe019e18566c94e91fe0faf4ca8d85, type: 3}
+--- !u!114 &-152238873820441814
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_12006
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 12006
+    displayName: "\uC0AC\uC790\uC655\uC758 \uAC00\uBA74"
+    category: 1
+    tier: 2
+    manaCost: 3
+    effectKey: Weaken
+    value: 6
+    duration: 2
+    width: 1
+    height: 1
+    description: "\uC77C\uC815 \uD134 \uB3D9\uC548 \uC801 \uD558\uB098\uC758 \uACF5\uACA9\uB825\uC744
+      \uB0AE\uCD98\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: 01b52e6c62ab1014e88935f004f6818f, type: 3}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -70,6 +392,246 @@ MonoBehaviour:
   - {fileID: -1919825499013715672}
   - {fileID: -6073755774214153661}
   - {fileID: 5518147606159947278}
+  - {fileID: 5800151876884896245}
+  - {fileID: 4952400353173068729}
+  - {fileID: 8184365820656554221}
+  - {fileID: -6737508463795787153}
+  - {fileID: -7283582539885707126}
+  - {fileID: 2721721023521102768}
+  - {fileID: 587271876529310024}
+  - {fileID: 3303216154417982135}
+  - {fileID: -1348249708684089657}
+  - {fileID: -2107831599170470305}
+  - {fileID: -5411884563507746940}
+  - {fileID: -2130086398058246315}
+  - {fileID: -152238873820441814}
+  - {fileID: 8416819072622248506}
+  - {fileID: -6841780698512511216}
+  - {fileID: 4298736732888782560}
+  - {fileID: 6903065684209148536}
+  - {fileID: -2734690061177855178}
+  - {fileID: 4520602700754034811}
+  - {fileID: 6874636134040342036}
+  - {fileID: -565450350188636504}
+  - {fileID: 1308594623426450869}
+  - {fileID: 5170078354862429772}
+  - {fileID: -4141574373662735830}
+  - {fileID: -803305766912201475}
+--- !u!114 &587271876529310024
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11008
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11008
+    displayName: "\uC6D4\uAD11\uC758 \uC9C0\uD321\uC774"
+    category: 0
+    tier: 2
+    manaCost: 3
+    effectKey: Burn
+    value: 5
+    duration: 3
+    width: 1
+    height: 3
+    description: "\uC801 \uD558\uB098\uB97C \uBD88\uD0DC\uC6CC \uB9E4 \uD134 \uD53C\uD574\uB97C
+      \uC900\uB2E4."
+    shape: 1/1/1
+  icon: {fileID: 21300000, guid: 7861e14696a6afd48b1cfcbc4319a8b9, type: 3}
+--- !u!114 &1308594623426450869
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_14002
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 14002
+    displayName: "\uB9C8\uB098 \uBB3C\uC57D"
+    category: 3
+    tier: 0
+    manaCost: 0
+    effectKey: Mana
+    value: 2
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uB9C8\uB098\uB97C \uD68C\uBCF5\uD55C\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: db920e0ccc95559479caa5850cb44396, type: 3}
+--- !u!114 &2721721023521102768
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11007
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11007
+    displayName: "\uBD88\uC0AC\uC870\uC758 \uB3C4\uB07C"
+    category: 0
+    tier: 2
+    manaCost: 3
+    effectKey: PhysicalDamage
+    value: 16
+    duration: 0
+    width: 2
+    height: 3
+    description: "\uC801 \uD558\uB098\uC5D0\uAC8C \uBB3C\uB9AC \uD53C\uD574\uB97C
+      \uC900\uB2E4."
+    shape: 11/11/11
+  icon: {fileID: 21300000, guid: e8f7dcc1339aca2448b28ba73cfbf391, type: 3}
+--- !u!114 &3303216154417982135
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11009
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11009
+    displayName: "\uADF8\uBBD0\uB0AB"
+    category: 0
+    tier: 2
+    manaCost: 3
+    effectKey: Pierce
+    value: 12
+    duration: 0
+    width: 2
+    height: 3
+    description: "\uC801 \uD558\uB098\uC758 \uBC29\uC5B4\uB3C4\uB97C \uBB34\uC2DC\uD558\uACE0
+      \uD53C\uD574\uB97C \uC900\uB2E4."
+    shape: 11/10/10
+  icon: {fileID: 21300000, guid: 80e61119ee30f4f4bbde73567ee1f18d, type: 3}
+--- !u!114 &4298736732888782560
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_13004
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 13004
+    displayName: "\uB179\uC625 \uC870\uAC01"
+    category: 2
+    tier: 0
+    manaCost: 0
+    effectKey: ColumnAttackBonus
+    value: 1
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uAC19\uC740 \uC5F4\uC5D0 \uC788\uB294 \uBB34\uAE30\uC758 \uACF5\uACA9\uB825\uC744
+      \uB192\uC778\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: 6064104b952eac3498217b8f26034f88, type: 3}
+--- !u!114 &4520602700754034811
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_13007
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 13007
+    displayName: "\uC655\uAD00\uC758 \uD64D\uC625"
+    category: 2
+    tier: 2
+    manaCost: 0
+    effectKey: AdjacentAttackBonus
+    value: 3
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uC0C1\uD558\uC88C\uC6B0\uB85C \uC778\uC811\uD55C \uBB34\uAE30\uC758
+      \uACF5\uACA9\uB825\uC744 \uB192\uC778\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: 75cc83fe47b814148adea66a19210e26, type: 3}
+--- !u!114 &4952400353173068729
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11003
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11003
+    displayName: "\uADF8\uB298 \uAD6C\uC2AC"
+    category: 0
+    tier: 0
+    manaCost: 1
+    effectKey: Pierce
+    value: 4
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uC801 \uD558\uB098\uC758 \uBC29\uC5B4\uB3C4\uB97C \uBB34\uC2DC\uD558\uACE0
+      \uD53C\uD574\uB97C \uC900\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: dc0143572af9b82439c4372bc58acfb9, type: 3}
+--- !u!114 &5170078354862429772
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_14003
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 14003
+    displayName: "\uD65C\uB825\uC758 \uC601\uC57D"
+    category: 3
+    tier: 0
+    manaCost: 0
+    effectKey: Boost
+    value: 3
+    duration: 2
+    width: 1
+    height: 1
+    description: "\uC77C\uC815 \uD134 \uB3D9\uC548 \uBB34\uAE30\uC758 \uACF5\uACA9\uB825\uC744
+      \uB192\uC778\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: 01041f1ce902cbb48834c322af5d896a, type: 3}
 --- !u!114 &5518147606159947278
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -95,7 +657,34 @@ MonoBehaviour:
     height: 1
     description: "\uCCB4\uB825\uC744 \uD68C\uBCF5\uD55C\uB2E4."
     shape: 1
-  icon: {fileID: 21300000, guid: f98f6b47738649ca9d32f8aa21ca5937, type: 3}
+  icon: {fileID: 21300000, guid: b00f9477715f8d146a4144740f6a8235, type: 3}
+--- !u!114 &5800151876884896245
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11002
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11002
+    displayName: "\uBB3C\uC548\uAC1C \uB9C8\uBC95\uBD09"
+    category: 0
+    tier: 0
+    manaCost: 1
+    effectKey: Burn
+    value: 2
+    duration: 2
+    width: 1
+    height: 2
+    description: "\uC801 \uD558\uB098\uB97C \uBD88\uD0DC\uC6CC \uB9E4 \uD134 \uD53C\uD574\uB97C
+      \uC900\uB2E4."
+    shape: 1/1
+  icon: {fileID: 21300000, guid: b3c7fa46745688b4fa45733967ab4b70, type: 3}
 --- !u!114 &6156151085284090465
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -122,4 +711,112 @@ MonoBehaviour:
     description: "\uC801 \uD558\uB098\uC5D0\uAC8C \uBB3C\uB9AC \uD53C\uD574\uB97C
       \uC900\uB2E4."
     shape: 1/1
-  icon: {fileID: 21300000, guid: 53f48fedcf264dd688769261e71e868c, type: 3}
+  icon: {fileID: 21300000, guid: 62a032ca19a600140a4bfb35622cbead, type: 3}
+--- !u!114 &6874636134040342036
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_13008
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 13008
+    displayName: "\uC655\uAD00\uC758 \uCCAD\uC625"
+    category: 2
+    tier: 2
+    manaCost: 0
+    effectKey: RowBlockBonus
+    value: 3
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uAC19\uC740 \uD589\uC5D0 \uC788\uB294 \uBC29\uD328\uC758 \uBC29\uC5B4\uB3C4\uB97C
+      \uB192\uC778\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: 6a2d4949bcf664040972d6260d151280, type: 3}
+--- !u!114 &6903065684209148536
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_13005
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 13005
+    displayName: "\uD478\uB978 \uBCF4\uC11D"
+    category: 2
+    tier: 1
+    manaCost: 0
+    effectKey: RowBlockBonus
+    value: 2
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uAC19\uC740 \uD589\uC5D0 \uC788\uB294 \uBC29\uD328\uC758 \uBC29\uC5B4\uB3C4\uB97C
+      \uB192\uC778\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: a437ef436bd95084b8448d1efac6f423, type: 3}
+--- !u!114 &8184365820656554221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11004
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11004
+    displayName: "\uC740\uAE43 \uAC80"
+    category: 0
+    tier: 1
+    manaCost: 2
+    effectKey: PhysicalDamage
+    value: 9
+    duration: 0
+    width: 1
+    height: 3
+    description: "\uC801 \uD558\uB098\uC5D0\uAC8C \uBB3C\uB9AC \uD53C\uD574\uB97C
+      \uC900\uB2E4."
+    shape: 1/1/1
+  icon: {fileID: 21300000, guid: ff4f4af71ea86354593465f1a3efbad0, type: 3}
+--- !u!114 &8416819072622248506
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_13002
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 13002
+    displayName: "\uD64D\uC625 \uC870\uAC01"
+    category: 2
+    tier: 0
+    manaCost: 0
+    effectKey: AdjacentAttackBonus
+    value: 1
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uC0C1\uD558\uC88C\uC6B0\uB85C \uC778\uC811\uD55C \uBB34\uAE30\uC758
+      \uACF5\uACA9\uB825\uC744 \uB192\uC778\uB2E4."
+    shape: 1
+  icon: {fileID: 21300000, guid: 48e4fc44138596249b8636b80ac7aaaa, type: 3}
