@@ -11,6 +11,8 @@ namespace GameLab.UI
         public Rect bubble;
         public Vector2Int[] cells,choices;
         public BagEntry[] items;
+        public ItemData[] drops;
+        public string gold,experience;
         public bool folded;
         public UiExample Copy()=>(UiExample)MemberwiseClone();
         public UiWidgetState[] layout;

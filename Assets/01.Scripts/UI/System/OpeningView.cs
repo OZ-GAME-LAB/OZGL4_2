@@ -12,6 +12,8 @@ namespace GameLab.UI
         public UiControl close;
         public Button[] chapters;
         public RectTransform list;
+        public Button closeList;
+        readonly System.Collections.Generic.List<GameObject> hidden=new();
         public TMP_Text message;
         public bool Busy=>frame.gameObject.activeSelf||list.gameObject.activeSelf;
         public event System.Action Finished;
@@ -27,9 +29,28 @@ namespace GameLab.UI
             player.prepareCompleted+=Prepared;
             player.loopPointReached+=Ended;
             close.Clicked+=_=>Ended(player);
+            if(closeList)closeList.onClick.AddListener(ToggleList);
             for(int i=0;i<chapters.Length;i++){int ix=i;chapters[i].onClick.AddListener(()=>Play(Marks[ix]));}
         }
-        public void ToggleList(){list.SetAsLastSibling();list.gameObject.SetActive(!list.gameObject.activeSelf);}
+        public void ToggleList()
+        {
+            if(list.gameObject.activeSelf){HideList();return;}
+            // Remove the opening logo and actions from the chapter area, including keyboard focus.
+            foreach(var widget in GetComponentInParent<UiPanel>().widgets){
+                var go=widget.anchor.gameObject;
+                if(!go.activeSelf || !widget.control && widget.key!="logo_h1_0")continue;
+                hidden.Add(go);
+                go.SetActive(false);
+            }
+            list.SetAsLastSibling();
+            list.gameObject.SetActive(true);
+        }
+        void HideList()
+        {
+            list.gameObject.SetActive(false);
+            foreach(var go in hidden)if(go)go.SetActive(true);
+            hidden.Clear();
+        }
         public void Play(double at=0){
             Stop();seek=at;session++;
             frame.transform.SetAsLastSibling();close.transform.SetAsLastSibling();
@@ -61,7 +82,7 @@ namespace GameLab.UI
         public void Stop(){
             session=0;player.Stop();player.targetTexture=null;frame.texture=null;frame.color=Color.black;
             if(texture){RenderTexture.ReleaseTemporary(texture);texture=null;}
-            list.gameObject.SetActive(false);frame.gameObject.SetActive(false);close.gameObject.SetActive(false);message.text="";
+            HideList();frame.gameObject.SetActive(false);close.gameObject.SetActive(false);message.text="";
         }
         void Ended(VideoPlayer v){Stop();if(linked)Finished?.Invoke();}
         void OnDisable()=>Stop();

@@ -8,7 +8,7 @@ namespace GameLab.UI
     {
         readonly string[] sizes={"1280 × 720","1600 × 900","1920 × 1080","2560 × 1440","2560 × 1080"};
         readonly int[] widths={1280,1600,1920,2560,2560}, heights={720,900,1080,1440,1080};
-        int resolution=1,index=-1,section;
+        int resolution=2,index=-1,section;
         string selectedRoute=UiShowcase.StartRoute;
         readonly string[] sections={"전체 화면","01 디자인 기준","02 공용 부품","03 말하는 가방","04 전투 HUD","05 탐험과 지도","06 보상과 성장","07 마을과 상점","08 설정과 팝업","09 타이틀과 오프닝","10 효과 갤러리"};
         static bool Matches(int n,string screen)=>n switch{
@@ -72,8 +72,11 @@ namespace GameLab.UI
             bool playing=Application.isPlaying&&show.active!=null;
             using(new EditorGUILayout.HorizontalScope()){
                 if(GUILayout.Button(playing?"재생 종료":"재생"))EditorApplication.isPlaying=!playing;
-                if(GUILayout.Button("전시 전체")&&SceneView.lastActiveSceneView)
-                    SceneView.lastActiveSceneView.Frame(new Bounds(show.display.transform.position,new Vector3(35,113,0)),false);
+                if(GUILayout.Button("전시 전체")&&SceneView.lastActiveSceneView){
+                    var canvas=(RectTransform)show.display.transform;
+                    var size=Vector2.Scale(canvas.rect.size,canvas.lossyScale);
+                    SceneView.lastActiveSceneView.Frame(new Bounds(canvas.TransformPoint(canvas.rect.center),size),false);
+                }
                 if(GUILayout.Button("참조 검사"))UiValidation.Run();
             }
             if(playing){
@@ -81,9 +84,12 @@ namespace GameLab.UI
                 using(new EditorGUILayout.HorizontalScope()){
                     if(GUILayout.Button("초기 상태"))show.Show(show.active.screen);
                     if(GUILayout.Button("다시 보기"))show.Show(show.Current);
-                    show.repeat=GUILayout.Toggle(show.repeat,"반복");
+                    show.repeat=GUILayout.Toggle(show.repeat,"대사 반복");
                     show.root.reduceMotion=GUILayout.Toggle(show.root.reduceMotion,"동작 줄이기");
                     show.root.muted=GUILayout.Toggle(show.root.muted,"음소거");
+                }
+                if(GUILayout.Button(show.Touring?"자동 진행 멈춤   F5":"처음부터 자동 진행   F5")){
+                    if(show.Touring)show.StopTour();else show.StartTour();
                 }
                 show.speed=EditorGUILayout.Slider("재생 속도",show.speed,.25f,2);
                 if(!show.hideControls)DemoControls();
@@ -99,7 +105,7 @@ namespace GameLab.UI
                     GUI.DrawTexture(rect,preview,ScaleMode.ScaleToFit);
                     if(GUILayout.Button("미리보기 닫기"))DestroyImmediate(preview);
                 }
-            }else EditorGUILayout.HelpBox("재생하면 타이틀에서 시작합니다. 아래 목록에서 화면을 선택하면 Scene 뷰에서 해당 위치로 이동합니다.",MessageType.None);
+            }else EditorGUILayout.HelpBox((show.loopOnPlay?"타이틀부터 자동으로 반복합니다. F5를 누르면 멈춥니다.":(show.startInInventory?"가방":"타이틀")+"에서 시작합니다.")+" 목록에서 화면을 고르면 Scene 뷰에서 해당 위치로 이동합니다.",MessageType.None);
             section=EditorGUILayout.Popup(section,sections);
             query=EditorGUILayout.TextField(query,EditorStyles.toolbarSearchField);
             scroll=EditorGUILayout.BeginScrollView(scroll);SpecialSection();
@@ -115,6 +121,11 @@ namespace GameLab.UI
                         EditorGUILayout.LabelField(row.title,EditorStyles.boldLabel);
                         if(GUILayout.Button("원본 열기",GUILayout.Width(90)))AssetDatabase.OpenAsset(PrefabUtility.GetCorrespondingObjectFromSource(panel.gameObject));
                     }
+                }
+                if(!playing && row.route=="reward" && show.display.transform.Find("14B 전리품") is Transform loot &&
+                    GUILayout.Button("전리품 정리 보기",EditorStyles.miniButton)){
+                    Selection.activeGameObject=loot.gameObject;
+                    if(SceneView.lastActiveSceneView)SceneView.lastActiveSceneView.Frame(new Bounds(loot.position,new Vector3(16,9,0)),false);
                 }
                 bool selected=(playing?show.Current:selectedRoute)==row.route;
                 if(GUILayout.Button((selected?"●  ":"     ")+row.caption+"    "+row.route,EditorStyles.miniButton)){

@@ -8,16 +8,17 @@ namespace GameLab.UI
     {
         public UiRoot root;
         public Canvas display;
-        public UiPanel[] panels,stages;
-        public UiPanel stage{get;private set;}
-        public bool showMock=false;
+        public UiPanel[] panels;
         public PreviewArena arena{get;private set;}
         public bool useArena=true;
         public void Background(int mode){
-            showMock=mode==1;useArena=mode==0;
-            ShowStage(showMock);
+            useArena=mode==0;
             if(!currentPanel||!currentPanel.battle)return;
             currentPanel.Render(active.layout);
+            if(active.mode=="aim" && selection!=null && System.Array.Find(active.items,i=>i.id==selection) is BagEntry entry)
+                DescribeGear(entry);
+            PreviewAction();
+            PresentOptions();
             if(arena)arena.Display(useArena,EnemyCount,active.screen=="enemy"&&EnemyCount==1);
             if(!arena||!useArena){
                 currentPanel.battle.Attach(null,null);
@@ -31,20 +32,21 @@ namespace GameLab.UI
             EnemyCount=Mathf.Clamp(count,1,currentPanel.battle.plates.Length);
             if(arena&&useArena)arena.Display(true,EnemyCount,active.screen=="enemy"&&EnemyCount==1);
             else currentPanel.battle.ShowCount(EnemyCount);
-            for(int i=0;i<3;i++){
-                var actor=stage?.Find("actor_actor_"+(i+1));
-                if(actor!=null)actor.anchor.gameObject.SetActive(i<EnemyCount);
-            }
             if(Current=="battle/menu"){currentPanel.battle.ShowCount(0);return;}
             if(Target>=EnemyCount)LookAt(0);
         }
-        public void ShowStage(bool value){showMock=value;if(stage)stage.gameObject.SetActive(value);}
         public UiExamples samples;
+        public InventoryDesk inventory;
+        public PlayerBag testBag;
+        public PlayerLevel testLevel;
+        public bool startInInventory;
+        bool LiveBag => inventory && active?.screen=="bag";
         public const string StartRoute="title";
         public string Current => active?.route;
         public UiExample active {get; private set;}
         public UiPanel currentPanel {get; private set;}
         public bool repeat,hideControls;
+        internal bool PracticeTools {get;private set;}
         [Range(.25f,2f)] public float speed=1;
         readonly Stack<string> history=new();
         public bool CanReturn=>history.Count>0;
@@ -73,79 +75,161 @@ namespace GameLab.UI
         void Awake()
         {
             arena=FindFirstObjectByType<PreviewArena>();
+            if(inventory)inventory.gameObject.SetActive(false);
             display.gameObject.SetActive(false);
             foreach(var panel in panels){
                 panel.gameObject.SetActive(false);
                 panel.ActionRequested+=Handle;
             }
-            foreach(var s in stages){s.gameObject.SetActive(false);s.ActionRequested+=Handle;}
-            Show(StartRoute);
+            if(!inventory || !startInInventory && !loopOnPlay)Show(StartRoute);
         }
+        void Start(){
+            if(loopOnPlay && inventory)StartTour();
+            else if(inventory && startInInventory)Show("bag");
+        }
+        void OnDisable()=>StopTour();
         void Update()
         {
-            clock+=Time.unscaledDeltaTime*speed;
-            if(root.IsBlocked)return;
+            if(active==null)return;
+            float elapsed=Mathf.Min(Time.unscaledDeltaTime,.1f)*speed;
+            clock+=elapsed;
             var keys=Keyboard.current;
+            if(TourInput(keys))return;
+            if(victory){
+                presenting=Touring;
+                try{UpdateRewards(keys);}finally{presenting=false;}
+                return;
+            }
+            if(root.IsBlocked)return;
             if(currentPanel.search&&currentPanel.search.isFocused)return;
             if(currentPanel.film&&currentPanel.film.Busy){currentPanel.film.Input(keys);return;}
+            if(InBattle && Current!="battle/menu" && !root.HasModal && keys?.f10Key.wasPressedThisFrame==true){
+                FinishBattle();return;
+            }
+            if(inventory && !root.HasModal && !root.Dragging && keys!=null){
+                int shortcut=keys.f6Key.wasPressedThisFrame?6:keys.f7Key.wasPressedThisFrame?7:
+                    keys.f8Key.wasPressedThisFrame?8:keys.f9Key.wasPressedThisFrame?9:0;
+                if(shortcut!=0){
+                    if(!LiveBag)Show("bag",true);
+                    inventory.Shortcut(shortcut);
+                    return;
+                }
+            }
             if(keys!=null && keys.escapeKey.wasPressedThisFrame){
+                if(resultAt>=0)return;
+                if(merchant && !root.CapturesGameInput && merchant.Deselect())return;
+                if(LiveBag && !root.CapturesGameInput && inventory.ClearSelection())return;
                 if(!root.Cancel())Back();return;
             }
             if(keys!=null&&keys.f2Key.wasPressedThisFrame)hideControls=!hideControls;
-            if(root.HasModal)return;
-            Playback();
+            if(LiveBag && keys?.f4Key.wasPressedThisFrame==true && !root.CapturesGameInput && !inventory.Sorting){
+                PracticeTools=!PracticeTools;
+                inventory.RefreshTools();
+            }
+            if(!root.HasModal)Playback();
+            AdvanceTour(elapsed);
         }
         public void Show(string route, bool remember=false)
         {
+            if(Touring && !presenting)StopTour();
+            if(remember && inventory && (route=="expand" || route=="expand/storage")){
+                if(!LiveBag)Show("bag",true);
+                if(!inventory.Expanding)inventory.Expand();
+                return;
+            }
             var next=samples.Resolve(route);
             if(next==null)return;
-            if(!remember){history.Clear();returnPick=null;}
+            // Opening a raw sample in the workbench keeps its test controls.
+            if(next.screen=="bag"){
+                if(active?.screen!="reward")PracticeTools=!remember;
+            }else if(next.screen!="reward")PracticeTools=false;
+            if(!remember){history.Clear();returnPick=null;pauseState=null;}
             else if(active!=null&&active.screen=="reward"&&next.screen=="bag")returnPick=chosen;
-            if(remember && active!=null && route!=active.route && active.screen!=next.screen)history.Push(active.route);
+            if(remember && active!=null && route!=active.route){
+                if(route=="battle/menu" && InBattle){
+                    pauseState=new PauseState(Current,selection,Target,EnemyCount,Bag.Folded);
+                }else if(active.screen!=next.screen)history.Push(active.route);
+            }
             Switch(next);
         }
         void Switch(UiExample next)
         {
-            bool navigate=active!=null && next.screen!=active.screen;
+            bool first=active==null;
+            bool navigate=!first && next.screen!=active.screen;
+            bool filterTab=!first && !navigate && next.screen=="codex";
+            string query=filterTab?currentPanel.search.text:"";
+            if(!filterTab)tier=0;
+            if(next.screen=="settings" && (first || navigate))settingsSnapshot=(root.muted,root.volume,fullscreen);
+            if(next.screen=="forge" && (history.Count==0 || active?.screen is not ("bag" or "settings")))forgeFromBag=false;
             BeforeChange();root.ResetView();
             if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
             if(currentPanel)currentPanel.gameObject.SetActive(false);
-            if(stage)stage.gameObject.SetActive(false);
-            stage=null;
             active=next;clock=0;
             currentPanel=System.Array.Find(panels,p=>p.screenId==active.screen);
-            if(active.screen=="battle"||active.screen=="enemy"){
-                stage=stages[active.screen=="battle"?0:1];
-                var backdrop=(RectTransform)stage.transform;
-                backdrop.SetParent(root.screens,false);backdrop.SetAsFirstSibling();
-                backdrop.anchorMin=backdrop.anchorMax=backdrop.pivot=Vector2.one*.5f;
-                backdrop.localScale=Vector3.one;backdrop.anchoredPosition=Vector2.zero;
-                stage.Render(active.layout);stage.gameObject.SetActive(showMock);
-            }
-            var tr=(RectTransform)currentPanel.transform;
+            RenderScreen(currentPanel,active);
+            var binding=navigate && active.screen=="codex"?currentPanel.GetComponent<CodexBinding>():null;
+            if(navigate && active.screen!="reward" && !binding)root.ShowTransition();
+            searchQuery=query;
+            AfterChange();
+            PresentPreview();
+            if(binding)binding.Open(root);
+            else if((navigate || first) && currentPanel.TryGetComponent<UiEntrance>(out var entrance))
+                entrance.Play(root);
+        }
+        internal void RenderScreen(UiPanel panel,UiExample data)
+        {
+            var tr=(RectTransform)panel.transform;
             tr.SetParent(root.screens,false);
             tr.anchorMin=tr.anchorMax=tr.pivot=Vector2.one*.5f;
             tr.localScale=Vector3.one;tr.anchoredPosition=Vector2.zero;
-            currentPanel.Render(active.layout);
-            currentPanel.gameObject.SetActive(true);
-            if(navigate)root.ShowTransition();
-            AfterChange();
+            panel.Render(data.layout);
+            if(panel.screenId=="expand"){
+                // The gallery shows the live card. Standalone examples have their own authored controls.
+                var card=panel.GetComponentInChildren<WorkshopCard>(true);
+                if(card)card.gameObject.SetActive(false);
+                if(panel.TryGetComponent<GrowthBench>(out var bench))bench.page.gameObject.SetActive(false);
+            }
+            panel.gameObject.SetActive(true);
+        }
+        void LeaveJournal()
+        {
+            if(history.Count>0)Switch(samples.Resolve(history.Pop()));
+            else Show("village");
         }
         public void Back()
         {
-            if(Current=="battle/menu"){Show("battle",true);return;}
+            if(active.screen=="codex" && currentPanel.TryGetComponent<CodexBinding>(out var binding)){
+                binding.Close(LeaveJournal);
+                return;
+            }
+            if(victory){ContinueVictory();return;}
+            if(LiveBag && inventory.Sorting){inventory.BackFromTray();return;}
+            if(LiveBag && inventory.Expanding){inventory.Model.ClearExpansionSelection();return;}
+            if(Current=="battle/menu"){ResumePreview();return;}
+            if(InBattle){Show("battle/menu",true);return;}
+            if(active.screen=="settings"){
+                (root.muted,root.volume,fullscreen)=settingsSnapshot;
+                if(!CanReturn){Show(StartRoute);return;}
+            }
             if(Current=="title/exit"){Show("title",true);return;}
             if(history.Count>0){
                 Switch(samples.Resolve(history.Pop()));
                 if(active.screen=="reward"&&returnPick!=null){chosen=returnPick;Choice("pick:"+chosen);returnPick=null;}
                 return;
             }
-            if(active.screen=="battle"||active.screen=="enemy")Show("battle/menu",true);
-            else Show(active.screen=="title"?"title/exit":"village");
+            Show(active.screen=="title"?"title/exit":"village");
         }
         public void Handle(string command)
         {
+            if(Touring && !presenting)StopTour();
+            if(victory){if(command=="claim")ContinueVictory();return;}
             if(root.IsBlocked||string.IsNullOrWhiteSpace(command))return;
+            if(active.screen=="codex" && command=="go:village" || active.screen=="settings" && command=="go:title"){Back();return;}
+            if(command=="pause" && (!InBattle || Current=="battle/menu" || resultAt>=0))return;
+            if(command=="apply" && active.screen=="settings")settingsSnapshot=(root.muted,root.volume,fullscreen);
+            if(command=="start" && active.screen=="title" || command=="new" && active.screen=="result")ResetPreview();
+            if(command=="restart" && Current=="battle/menu"){RestartPreview();return;}
+            if(currentPanel.TryGetComponent<UiEntrance>(out var entrance))entrance.Finish();
             lastAction=command;
             if(!command.StartsWith("target:")&&command!="action")Request?.Invoke(command);
             bool handled=false;
@@ -164,7 +248,6 @@ namespace GameLab.UI
                 case "resume":case "close-menu":case "apply":case "exit":Back();return;
                 case "restart":dest="battle";break;
                 case "pause": dest="battle/menu";break;
-                case "sound":case "audio":case "enable-fx":root.muted=!root.muted;return;
                 case "road":dest="map";break;
                 case "next":dest="title";break;
                 case "start":dest=active.mode=="again"?"village":"dialogue";break;
@@ -172,7 +255,7 @@ namespace GameLab.UI
                 case "loaded":dest="title";break;
                 case "retry":dest="loading";break;
                 case "dialogue":dest=Current=="dialogue/guide"?"battle/aim":"village";break;
-                case "claim":dest=active.mode=="level"?"expand":"map/camp";break;
+                case "claim":dest=inventory?"reward"+(active.mode=="level"?"/level":""):active.mode=="level"?"expand":"map/camp";break;
                 case "skip":dest="map/camp";break;
                 case "forge":dest="forge/done";break;
                 case "rest":dest="rest/full";break;

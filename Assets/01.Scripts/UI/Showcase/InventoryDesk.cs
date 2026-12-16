@@ -1,0 +1,708 @@
+using System;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GameLab.UI
+{
+    public sealed partial class InventoryDesk : MonoBehaviour
+    {
+        public InventoryLibrary library;
+        public InventorySoundSet sounds;
+        public AudioClip LastBagSound {get;private set;}
+        public int BagSoundCount {get;private set;}
+        int liftIndex;
+        public Image portrait, backing;
+        public InventoryLinks links;
+        public TMP_Text title, category, description, stats, feedback, turnText, expandText, hint, status;
+        public Button use, enhance, remove, turn, expand, reset;
+        public Button[] tabs;
+        [Serializable] public sealed class Sample {
+            public Button button;
+            public Image icon,frame;
+            public TMP_Text label;
+        }
+        public Sample[] samples;
+        public UiShowcase Show { get; private set; }
+        BagInventory example;
+        PracticeTarget previousTarget;
+        BagInventory Live => example??Show.testBag.Inventory;
+        public BagInventory Model => arrangement?.Grid ?? Live;
+        public InventoryActions Actions { get; private set; }
+        public PracticeTarget Target { get; private set; }
+        public const int MaxSide=6;
+        public bool Expanding => Show && Model.IsExpanding;
+        bool AtLimit=>Show.testLevel.IsMaxLevel || Model.OpenCount>=MaxSide*MaxSide;
+        public BagItem Selected { get; private set; }
+        public event Action<BagItem> SelectionChanged;
+        public event Action<BagItem> Inspected;
+        public event Action<BagItem,bool> Dragged;
+        int page;
+        BagGrid Grid => Show.Bag.grid;
+        bool bound,initialized;
+        bool previousRichText,previousAspect;
+        readonly List<BagEntry> entries = new();
+        readonly List<Vector2Int> choices = new();
+        static readonly string[] Items = { "무기", "방어", "보석", "소모품" };
+        const string SampleHint="F7  전체 전리품      ·      F8  랜덤 드롭      ·      F9  혼합 전리품";
+        public const string ControlsHint="클릭  선택      ·      드래그  이동      ·      드래그 중 휠 또는 R  회전      ·      Esc  취소";
+        internal static string Type(ItemRecord d) => d.category == ItemCategory.Consumable ? "소모품" :
+            Items[(int)d.category]+"   ·   "+((int)d.tier+1)+"티어";
+
+        public void Attach(UiShowcase show)
+        {
+            Show = show;
+            if(!initialized)BindControls();
+            previousRichText=show.tooltip.title.richText;
+            previousAspect=show.tooltip.icon.preserveAspect;
+            show.tooltip.title.richText=true;
+            show.testBag.Open();
+            gameObject.SetActive(true);
+            transform.SetAsLastSibling();
+            // The tooltip shares this dock, even while the loot tray is hidden.
+            var slot=show.currentPanel.bagSlot;
+            var dock=(RectTransform)randomDrop.transform;
+            var center=slot.TransformPoint(slot.rect.center);
+            var offset=dock.parent.InverseTransformPoint(center)-dock.parent.InverseTransformPoint(dock.TransformPoint(dock.rect.center));
+            dock.anchoredPosition+=Vector2.right*offset.x;
+            foreach (var w in show.currentPanel.widgets)
+                if (w.key.StartsWith("panel_j-") && w.key!="panel_j-header_0" ||
+                    w.key=="panel_vellum_0" || w.key.StartsWith("control_j-") || w.key=="hud_readout_0")
+                    w.anchor.gameObject.SetActive(false);
+            show.Bag.Say("",true);
+            show.Bag.fold.interactable=false;
+            Grid.Chosen+=Choose;
+            Grid.Inspected+=Hover;
+            Grid.Placed+=Drop;
+            Grid.Returned+=PutBack;
+            Grid.DiscardRequested+=AskDiscard;
+            discardPrompt.transform.SetParent(Show.root.popupLayer,false);
+            Grid.CellClicked+=Toggle;
+            Grid.Wheel+=Rotate;
+            Grid.PreviewRotated+=TurnSound;
+            Grid.DragStarted+=Begin;
+            Grid.DragFinished+=End;
+            Grid.CanDrop=CanDrop;
+            Grid.FitAllCells=true;
+            links.rectTransform.SetParent(Grid.content,false);
+            if(show.Current=="bag/range" || show.Current=="bag/full"){
+                previousTarget=Target;
+                Target=new PracticeTarget();
+                example=new BagInventory{MaxWidth=MaxSide,MaxHeight=MaxSide};
+                example.ResetGrid(show.active.cells);
+                foreach(var entry in show.active.items)
+                    if(entry.definition)example.TryAddAt(entry.definition,entry.position,out _);
+                if(show.Current=="bag/range"){
+                    foreach(var item in example.Items)
+                        if(item.Record.category==ItemCategory.Gem)example.TryMove(item,new Vector2Int(0,1));
+                }
+                Actions=new InventoryActions(example,Target);
+            }
+            Model.Changed+=Refresh;
+            bound=true;
+            if(example!=null){
+                Selected=null;
+                Page(0);Refresh();
+                var gem=System.Linq.Enumerable.FirstOrDefault(Model.Items,i=>i.Record.category==ItemCategory.Gem);
+                if(gem!=null)Select(gem);
+                Note("미리보기에서 바꾼 배치는 실제 가방에 반영되지 않습니다.");
+            }
+            else if(Target==null)ResetBag();
+            else {Refresh();Page(page);}
+            RefreshTools();
+        }
+
+        public void Detach()
+        {
+            if (!bound) return;
+            CloseGrowth();
+            afterGrowth=null;
+            afterExpansion=false;
+            CloseDiscard();
+            discardPrompt.transform.SetParent(transform,false);
+            if(Sorting)CloseTray();
+            FinishRewardFade();
+            ResetFeedback();
+            Grid.CancelDrag();
+            links.Display(Grid,null,true);
+            links.rectTransform.SetParent(transform,false);
+            Grid.Chosen-=Choose;
+            Grid.Inspected-=Hover;
+            Grid.Placed-=Drop;
+            Grid.Returned-=PutBack;
+            Grid.DiscardRequested-=AskDiscard;
+            Grid.CellClicked-=Toggle;
+            Grid.Wheel-=Rotate;
+            Grid.PreviewRotated-=TurnSound;
+            Grid.DragStarted-=Begin;
+            Grid.DragFinished-=End;
+            Grid.CanDrop=null;
+            Grid.FitAllCells=false;
+            Model.Changed-=Refresh;
+            if(example!=null){
+                example=null;
+                Target=previousTarget;
+                previousTarget=null;
+                Selected=null;
+                Actions=new InventoryActions(Live,Target);
+            }
+            Show.tooltip.Hide();
+            Show.tooltip.title.richText=previousRichText;
+            Show.tooltip.icon.preserveAspect=previousAspect;
+            bound=false;
+            Show.testBag.Close();
+            gameObject.SetActive(false);
+        }
+
+        void BindControls()
+        {
+            initialized=true;
+            if(!sounds)sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);
+            BindTray();
+            BindDiscard();
+            var theme=Show.root.style.theme;
+            feedback.color=Color.Lerp(theme.text,theme.brass,.48f);
+            use.onClick.AddListener(Use);
+            enhance.onClick.AddListener(Enhance);
+            remove.onClick.AddListener(Remove);
+            reset.onClick.AddListener(ResetBag);
+            turn.onClick.AddListener(Next);
+            expand.onClick.AddListener(Expand);
+            for(int i=0;i<tabs.Length;i++){ int index=i; tabs[i].onClick.AddListener(()=>Page(index)); }
+            for(int i=0;i<samples.Length;i++){
+                int index=i;
+                samples[i].button.onClick.AddListener(()=>Add(index));
+            }
+        }
+
+        public void ResetBag()
+        {
+            if(example!=null)return;
+            FinishRewardFade();
+            if(Sorting)CloseTray();
+            Show.tooltip.Hide();
+            Model.Changed-=Refresh;
+            SeedPreview(Show);
+            Model.Changed+=Refresh;
+            Page(0);
+            Refresh();
+            Note(DefaultNote);
+        }
+
+        internal void SeedPreview(UiShowcase owner)
+        {
+            Show=owner;
+            Show.testLevel.ResetLevel();
+            afterExpansion=false;
+            afterGrowth=null;
+            Model.ResetGrid(4,3);
+            Target=new PracticeTarget();
+            Actions=new InventoryActions(Model,Target);
+            // 자료에 있는 네 종류. 검의 오른쪽에 붉은 보석을 둔다.
+            void Put(int i,int x,int y) => Model.TryAddAt(library.entries[i].item,new Vector2Int(x,y),out _);
+            Put(0,0,0);Put(13,1,0);Put(3,2,0);Put(24,3,2);
+            Selected=null;
+            page=0;
+        }
+
+        public void Page(int index)
+        {
+            page=index;
+            for(int i=0;i<tabs.Length;i++){
+                tabs[i].image.color=i==index?Color.white:new Color(.66f,.62f,.62f);
+                tabs[i].GetComponentInChildren<TMP_Text>().color=i==index?Show.root.style.theme.text:Show.root.style.theme.brass;
+            }
+            Show.tooltip.Hide();
+            for(int i=0;i<samples.Length;i++){
+                var view=samples[i];
+                int slot=page*8+i;
+                view.button.gameObject.SetActive(Show.PracticeTools && slot<library.entries.Length);
+                if(!view.button.gameObject.activeSelf)continue;
+                var a=library.entries[slot];
+                var d=a.item.Data;
+                view.icon.sprite=a.sprite;
+                InventoryLining.Bind(view.frame,library.neutral,d);
+                view.label.text=d.displayName;
+            }
+        }
+
+        public void Add(int index)
+        {
+            if(Sorting || Expanding)return;
+            Show.tooltip.Hide();
+            int slot=page*8+index;
+            if(index<0 || index>=samples.Length || slot>=library.entries.Length)return;
+            var a=library.entries[slot];
+            if(!Model.TryAdd(a.item,out _)) {Note("자리가 부족합니다. 물건을 옮기거나 가방을 넓히세요.");return;}
+            Select(Model.Items[Model.Items.Count-1]);
+            if(CreatesLink(Selected))ActivateLinks(Selected);
+            Note(a.item.Data.displayName+" 추가");
+        }
+        public void Choose(string id)
+        {
+            if(Expanding || Grid.IsDragging || Show.root.HasModal)return;
+            if(choosingDiscard){AskDiscard(Get(id));return;}
+            if(Sorting){PutBack(id);return;}
+            var item=Get(id);
+            if(item==null)return;
+            if(Selected==item){ClearSelection();return;}
+            Select(item);
+            if(!Show.PracticeTools){
+                Note(item.Record.category switch {
+                    ItemCategory.Consumable=>"소모품은 강화할 수 없어요.",
+                    _ when item.Enhancement>=InventoryActions.MaxEnhancement=>"최대 단계까지 강화했어요.",
+                    ItemCategory.Gem=>"보석을 옮기면 효과를 받는 장비가 달라져요.",
+                    _=>"장비를 강화하거나 가방에서 꺼낼 수 있어요."
+                });
+                return;
+            }
+            Note(Selected.Record.category switch {
+                ItemCategory.Gem=>"보석을 옮기면 효과를 받는 아이템이 달라집니다.",
+                ItemCategory.Consumable=>"사용하면 가방에서 사라집니다.",
+                _=>"사용하거나 강화할 수 있습니다."
+            });
+        }
+        public bool ClearSelection()
+        {
+            if(choosingDiscard){SetDiscardMode(false);Note("버리기를 취소했습니다.");return true;}
+            if(Selected==null)return false;
+            Selected=null;
+            HighlightLinks(null);
+            Show.tooltip.Hide();
+            Detail();
+            SelectionChanged?.Invoke(null);
+            if(!Sorting)Note(DefaultNote);
+            return true;
+        }
+        void Select(BagItem item)
+        {
+            Selected=item;
+            HighlightLinks(item);
+            Detail();
+            SelectionChanged?.Invoke(item);
+            PlayBag(sounds?sounds.select:null,Show.root.style.sounds.select);
+        }
+
+        // A quick drag has two distinct contacts, even when both fit inside the menu click cooldown.
+        void PlayBag(AudioClip clip,AudioClip fallback)
+        {
+            var root=Show.root;
+            if(!clip)clip=fallback;
+            if(!clip || !root.voice || root.muted || root.volume<=0 || root.style.sounds.volume<=0)return;
+            root.voice.PlayOneShot(clip,root.style.sounds.volume*Mathf.Clamp01(root.volume));
+            LastBagSound=clip;
+            BagSoundCount++;
+        }
+        void LiftSound()
+        {
+            var clips=sounds?sounds.lift:null;
+            PlayBag(clips!=null && clips.Length>0?clips[liftIndex++%clips.Length]:null,Show.root.style.sounds.select);
+        }
+        void PlaceSound(BagItem item,bool newLink)
+        {
+            Settle(item);
+            if(!Show.PracticeTools && !newLink){
+                foreach(var view in Grid.Items)
+                    if(view.isActiveAndEnabled && view.entry.source==item)
+                        Show.Bag.Attend(view.icon.transform.position,.08f+Mathf.Min(4,Count(item))*.022f);
+            }
+            PlayBag(sounds?sounds.bag.For(item.Record.category):null,Show.root.style.sounds.hit);
+            if(newLink)ActivateLinks(item);
+        }
+        static bool Linked(BagItem a,BagItem b)=>InventoryActions.Affects(a,b) || InventoryActions.Affects(b,a);
+
+        readonly List<BagItem> gains=new();
+        BagItem hoveredBag,previewPose;
+        Vector2Int previewCell;
+        int previewTurn;
+        float linkHold;
+
+        // A move can establish several pairs. Only those pairs flash, with a single sound.
+        bool CreatesLink(BagItem after,BagItem before=null)
+        {
+            gains.Clear();
+            if(after==null)return false;
+            foreach(var other in Model.Items)
+                if(other.Uid!=after.Uid && Linked(after,other) && (before==null || !Linked(before,other)))gains.Add(other);
+            return gains.Count!=0;
+        }
+        void ActivateLinks(BagItem item)
+        {
+            HighlightLinks(item,false,true);
+            linkHold=Show.root.reduceMotion?.42f:InventoryLinks.Duration;
+            PlayBag(sounds?sounds.link:null,Show.root.style.sounds.select);
+            if(links.MarkerCount>0)LookAtBag(links.rectTransform.TransformPoint(links.FirstContact),.25f);
+        }
+        void LookAtBag(Vector3 world,float duration)
+        {
+            if(Show.root.reduceMotion)return;
+            var viewport=Grid.scroll.viewport;
+            Vector2 point=(Vector2)viewport.InverseTransformPoint(world)-viewport.rect.center;
+            Show.Bag.face.Look(new Vector2(Mathf.Clamp(point.x*1.75f/viewport.rect.width,-.8f,.8f),
+                .74f-.38f*point.y/viewport.rect.height),duration);
+        }
+        void UpdateLinks(float dt)
+        {
+            var pose=Grid.PreviewValid?Grid.Preview:InFlight && linkOnArrival?initial.item:null;
+            if(pose!=null){
+                if(previewPose==pose && previewTurn==pose.QuarterTurns && previewCell==pose.Position)return;
+                previewPose=pose;
+                previewTurn=pose.QuarterTurns;
+                previewCell=pose.Position;
+                foreach(var view in Grid.Items){
+                    if(!view.gameObject.activeSelf)continue;
+                    var other=view.entry.source;
+                    bool linked=other.Uid!=pose.Uid && Linked(pose,other);
+                    view.Select(linked,linked);
+                }
+            }else if(previewPose!=null){
+                previewPose=null;
+                HighlightLinks(null);
+            }else if(linkHold>0){
+                linkHold-=dt;
+                if(linkHold<=0)HighlightLinks(hoveredBag??Selected,hoveredBag!=null,false,true);
+            }
+        }
+        BagItem Get(string id) => int.TryParse(id,out var uid) ? Model.Find(uid) : null;
+        void HighlightLinks(BagItem focus,bool hovering=false,bool activated=false,bool steady=false)
+        {
+            previewPose=null;
+            linkHold=0;
+            foreach(var view in Grid.Items){
+                if(!view.gameObject.activeSelf)continue;
+                var target=view.entry.source;
+                bool linked=activated?gains.Contains(target):Linked(focus,target);
+                bool current=target==focus && focus!=null;
+                view.Select(current || linked,linked && !current,current && hovering && focus!=Selected);
+            }
+            links.Display(Grid,focus,Show.root.reduceMotion || steady,activated);
+        }
+        public void Preview(Button button)
+        {
+            if(!bound)return;
+            if(!button || Expanding || Grid.IsDragging || Show.root.HasModal){Show.tooltip.Hide();return;}
+            int index=Array.FindIndex(samples,s=>s.button==button);
+            if(index<0)return;
+            var art=library.entries[page*8+index];
+            var data=art.item.Data;
+            int count=0;
+            foreach(var _ in BagInventory.ShapeCells(data,Vector2Int.zero))count++;
+            Show.tooltip.icon.preserveAspect=true;
+            Show.tooltip.Inspect((RectTransform)button.transform,Show.root.tooltipLayer,art.sprite,
+                TipTitle(data,0,count),Describe(data,data.value));
+        }
+        static string TipTitle(ItemRecord data,int rank,int count)
+        {
+            string tier=data.category==ItemCategory.Consumable?"":((int)data.tier+1)+"티어 · ";
+            string plus=rank>0?" +"+rank:"";
+            return $"{data.displayName}{plus}  <size=65%><color=#E6BF84>{tier}{count}칸</color></size>";
+        }
+        void Hover(BagItemView view)
+        {
+            var item=view ? Get(view.entry.id) : null;
+            Inspected?.Invoke(item);
+            hoveredBag=item;
+            if(linkHold<=0 && !Show.root.Dragging && !InFlight)HighlightLinks(Expanding?null:item??Selected,item!=null);
+            if(item==null || Expanding || InFlight || Show.root.Dragging || Show.root.HasModal){Show.tooltip.Hide();return;}
+            var d=item.Record;
+            Show.tooltip.icon.preserveAspect=true;
+            Show.tooltip.Inspect((RectTransform)view.transform, Show.root.tooltipLayer,view.entry.icon,
+                TipTitle(d,item.Enhancement,Count(item)),Effect(item),view.entry.effect);
+            // The same anchor exists in the desk prefab even when the loot controls are hidden.
+            var layer=Show.root.tooltipLayer;
+            var tip=Show.tooltip.panel;
+            var anchor=(RectTransform)randomDrop.transform;
+            Vector2 below=layer.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
+            var pad=tip.rect.size*.5f+Vector2.one*12;
+            tip.anchoredPosition=new Vector2(Mathf.Clamp(below.x,layer.rect.xMin+pad.x,layer.rect.xMax-pad.x),
+                Mathf.Clamp(below.y,layer.rect.yMin+pad.y,layer.rect.yMax-pad.y));
+        }
+
+        void Begin(BagItemView view)
+        {
+            EndAccents();
+            ClearSelection();
+            hoveredBag=null;
+            HighlightLinks(null);
+            LookAtBag(view.icon.transform.position,.16f);
+            LiftSound();
+            if(Grid.Preview!=null)BeginLift(new LiftStart(view),Grid.PreviewImage);
+            Dragged?.Invoke(view.entry.source,true);
+        }
+        void End(BagItemView view,bool valid)
+        {
+            FinishLift();
+            Dragged?.Invoke(Get(view.entry.id),false);
+            if(!valid){HighlightLinks(Selected);Note("원래 자리에 두었습니다.");}
+        }
+        bool CanDrop(BagItem item,Vector2Int pos,ItemRecord record)
+        {
+            return !Expanding && Model.CanPlace(record,pos,item);
+        }
+        void Drop(BagItem item,BagItem pose)
+        {
+            if(item.Position==pose.Position && item.QuarterTurns==pose.QuarterTurns){
+                Note("원래 자리에 두었습니다.");
+                return;
+            }
+            bool newLink=CreatesLink(pose,item);
+            var before=item.PreviewCopy();
+            if(!Expanding && Model.TryMoveAs(item,pose)){
+                SetDownInBag(item,newLink);
+                RememberMove(item,before,"배치를 바꿨습니다.");
+            }
+            else Note("빈칸으로 옮겨 주세요.");
+        }
+        void Rotate(BagItemView view,int direction,Vector2Int pivot)
+        {
+            var item=Get(view.entry.id);
+            if(Expanding || item==null)return;
+            Show.tooltip.Hide();
+            var before=item.PreviewCopy();
+            if(Model.TryRotate(item,direction,pivot)){
+                TurnSound(item);
+                if(!Show.root.reduceMotion)view.AnimateTurn(direction);
+                if(CreatesLink(item,before))ActivateLinks(item);
+                RememberMove(item,before,"90도 회전했습니다.");
+            }
+            else Note("돌릴 자리가 부족합니다.");
+        }
+
+        public void Use()
+        {
+            if(!Show.PracticeTools || Sorting || Expanding)return;
+            var item=Selected;
+            if(Actions.TryUse(item,out string message)){
+                Show.Bag.React(item.Record.category==ItemCategory.Weapon ? BagReaction.Attack : BagReaction.Guard);
+                Refresh();
+            }
+            Note(message);
+        }
+        public void Enhance()
+        {
+            if(Sorting || Expanding || Selected==null)return;
+            if(!Show.PracticeTools){Show.InspectAtForge(Selected);return;}
+            if(!Model.TryEnhance(Selected,InventoryActions.MaxEnhancement))return;
+            Note(Selected.Record.displayName+"   +"+Selected.Enhancement+" 강화");
+            if(!Show.root.reduceMotion){
+                portrait.GetComponentInChildren<InventoryRadiance>()?.Ignite();
+                foreach(var view in Grid.Items)
+                    if(view.isActiveAndEnabled && view.entry.source==Selected)
+                        view.icon.GetComponentInChildren<InventoryRadiance>()?.Ignite();
+            }
+            PlayEnhancement(Selected.Enhancement);
+        }
+        internal void PlayConfirmation()
+        {
+            if(!sounds)sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);
+            PlayBag(sounds?sounds.confirm:null,Show.root.style.sounds.select);
+        }
+        internal void PlayEnhancement(int level)
+        {
+            if(!sounds)sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);
+            var ranks=sounds?sounds.enhance:null;
+            PlayBag(ranks!=null && ranks.Length>0?ranks[Mathf.Clamp(level,1,ranks.Length)-1]:null,
+                Show.root.style.sounds.jingle);
+        }
+        public void Remove()
+        {
+            if(Sorting || Expanding || Selected==null)return;
+            string id=Selected.Uid.ToString();
+            if(OpenTray(Array.Empty<ItemData>(),0,null))PutBack(id);
+        }
+        public void Next()
+        {
+            if(Sorting || Expanding)return;
+            Note(Target.NextTurn());
+            Refresh();
+        }
+        public void Expand()
+        {
+            if(Sorting || example!=null)return;
+            if(Expanding){Model.ClearExpansionSelection();return;}
+            ClearSelection();
+            var level=Show.testLevel;
+            if(AtLimit)return;
+            Show.Bag.SetFolded(false,false);
+            level.AddExp(level.ExpToNext-level.Exp);
+            Note("+ 표시에서 세 칸을 고르세요. 고른 칸을 다시 누르면 선택이 풀립니다.");
+        }
+        // Opposite-edge candidates can each fit alone but form a seven-cell-wide preview together.
+        // This frame limits candidates only. BagGrid measures what is actually drawn.
+        void CollectChoices()
+        {
+            choices.Clear();
+            if(!Expanding)return;
+            choices.AddRange(Model.ExpansionSelection);
+            if(Model.CanConfirmExpansion)return;
+            BagInventory.GetBounds(Model.OpenCells,out var lo,out var hi);
+            foreach(var c in choices){lo=Vector2Int.Min(lo,c);hi=Vector2Int.Max(hi,c);}
+            int x=Mathf.Clamp(-1,hi.x-MaxSide+1,lo.x);
+            int y=Mathf.Clamp(-1,hi.y-MaxSide+1,lo.y);
+            var frame=new RectInt(x,y,MaxSide,MaxSide);
+            foreach(var c in Model.ExpansionCandidates())
+                if(frame.Contains(c))choices.Add(c);
+        }
+
+        internal Vector2Int? NextExpansion()
+        {
+            int first=Model.ExpansionSelection.Count;
+            if(choices.Count<=first)return null;
+            var preferred=new Vector2Int(first,3);
+            return choices.Contains(preferred) && !Model.IsSelectedForExpansion(preferred)?preferred:choices[first];
+        }
+
+        void Toggle(Vector2Int p)
+        {
+            if(!Expanding){if(!Sorting)ClearSelection();return;}
+            if(!Model.ToggleExpansionCell(p))return;
+            if(!Show.PracticeTools && Model.IsSelectedForExpansion(p))Show.Bag.Attend(Grid.CellCenter(p),0);
+            Note(Model.CanConfirmExpansion?"아래의 확장 확정을 누르면 선택한 칸이 열립니다.":
+                $"가방을 넓힐 칸을 {Model.SelectionTarget-Model.ExpansionSelection.Count}개 더 고르세요.");
+        }
+        public void ConfirmExpansion()
+        {
+            if(!Model.CanConfirmExpansion)return;
+            var opened=new List<Vector2Int>(Model.ExpansionSelection);
+            if(!Model.ConfirmExpansion())return;
+            Note("가방이 "+Model.OpenCount+"칸으로 늘었습니다.");
+            PlayBag(sounds?sounds.expand:null,Show.root.style.sounds.expand);
+            if(afterExpansion && !Expanding)OfferAfterGrowth();
+            if(bound && !Show.PracticeTools && opened.Count>0)
+                Show.Bag.Attend(Grid.CellCenter(opened[opened.Count-1]),.25f,true);
+            if(bound)RevealCells(opened);
+        }
+
+        void Note(string text)=>(Sorting?trayNote:feedback).text=text;
+        void Refresh()
+        {
+            ResetFeedback();
+            hoveredBag=null;
+            if(InFlight)FinishLift();
+            Show.tooltip.Hide();
+            if(Selected!=null && Model.Find(Selected.Uid)!=Selected)Selected=null;
+            entries.Clear();
+            foreach(var item in Model.Items)entries.Add(library.Present(item,Show.root.reduceMotion));
+            CollectChoices();
+            Vector2 scroll=Grid.scroll.normalizedPosition;
+            Grid.CanDrag=!Expanding;
+            Grid.Present(Model.OpenCells,choices,entries,Model.UsedCount);
+            foreach(var view in Grid.Items)view.button.interactable=!Expanding;
+            Grid.scroll.normalizedPosition=scroll;
+            int order=1;
+            foreach(var cell in Model.ExpansionSelection)Grid.MarkExpansion(cell,order++,!Show.PracticeTools);
+            HighlightLinks(Selected);
+            var bag=Show.Bag;
+            bag.mana.Display(Target.Mana,PracticeTarget.MaxMana);
+            if(!Expanding || Show.PracticeTools)CloseGrowth();
+            if(Sorting){DisplayTray();return;}
+            bag.SetAction(Expanding?$"확장 확정  {Model.ExpansionSelection.Count}/{Model.SelectionTarget}":"정비 마치기","");
+            bag.action.button.interactable=!Expanding || Model.CanConfirmExpansion;
+            bag.action.Refresh();
+            var header=Show.currentPanel.Find("panel_j-header_0");
+            if(header!=null)header.texts[0].text="모험가　 /　 Lv. "+Show.testLevel.Level;
+            expandText.text=Expanding?"선택 해제":AtLimit?"확장 완료":"가방 확장";
+            ButtonFinish.SetAvailable(expand, example==null && (Expanding || !AtLimit));
+            ButtonFinish.SetAvailable(reset, example==null);
+            ButtonFinish.SetAvailable(turn, !Expanding);
+            ButtonFinish.SetAvailable(lootButton, !Expanding);
+            turnText.text=Target.Health==0 || Target.Enemy==0?"다시 연습":"다음 턴";
+            foreach(var s in samples)s.button.interactable=!Expanding;
+            stats.text=$"{Target.Turn}턴     체력 {Target.Health} / {PracticeTarget.MaxHealth}     방어 {Target.Block}     적 체력 {Target.Enemy} / {PracticeTarget.MaxEnemy}";
+            if(Target.Weaken>0)stats.text+="   약화 "+Target.Weaken;
+            if(Target.Burn>0)stats.text+="   지속 "+Target.Burn;
+            if(Target.Boost>0)stats.text+="   강화 "+Target.Boost;
+            if(Expanding && !Show.PracticeTools){PresentGrowth();return;}
+            PresentDesk();
+            Detail();
+        }
+        static void Align(RectTransform rect,float left)
+        {
+            rect.anchoredPosition=new Vector2(left+rect.rect.width*rect.pivot.x,rect.anchoredPosition.y);
+        }
+        static void SetAction(Button button,bool enabled)
+        {
+            ButtonFinish.SetAvailable(button, enabled);
+            button.GetComponentInChildren<TMP_Text>(true).alpha=enabled?1:.45f;
+        }
+        void Detail()
+        {
+            var item=Selected;
+            bool active=item!=null && !Expanding;
+            SetAction(use,Show.PracticeTools && active && item.Record.category!=ItemCategory.Gem);
+            SetAction(enhance,active && item.Record.category!=ItemCategory.Consumable && item.Enhancement<InventoryActions.MaxEnhancement);
+            SetAction(remove,active);
+            SetAction(discard,active);
+            if(!ledgerVisible){
+                var leading=item==null?backing.rectTransform:status.rectTransform;
+                float x=leading.anchoredPosition.x-leading.rect.width*leading.pivot.x;
+                Align(title.rectTransform,x);
+                Align(description.rectTransform,x);
+                Align(category.rectTransform,x);
+            }
+            backing.enabled=!ledgerVisible && item!=null;
+            portrait.enabled=item!=null || ledgerVisible;
+            if(ledgerVisible){
+                portrait.rectTransform.sizeDelta=Vector2.one*(item?.Record.category switch {
+                    ItemCategory.Weapon=>160,ItemCategory.Gem or ItemCategory.Consumable=>108,_=>132});
+            }
+            if(item==null){
+                bool empty=Model.Items.Count==0;
+                if(ledgerVisible){
+                    portrait.sprite=bagEmblem;
+                    InventoryRadiance.Apply(portrait,null);
+                    category.text="가방　 /　 소지품";
+                    title.text=empty?"가방이 비었어요":"아이템 선택";
+                    description.text=empty?"전리품을 획득하면 여기에 담겨요.":"가방에서 아이템을 골라 보세요.";
+                    status.text=empty?"":"아이템을 끌어서 자리를 바꿀 수 있어요.";
+                    return;
+                }
+                category.text=Expanding?"가방 확장":"아이템 정보";
+                title.text=Expanding?"넓힐 칸을 고르세요":empty?"가방이 비었어요":"가방에서 아이템을 고르세요";
+                description.text=Expanding?$"수납칸   {Model.OpenCount} → {Model.OpenCount+Model.SelectionTarget}칸":
+                    empty?(Show.PracticeTools?"아래 목록에서 아이템을 넣어 보세요.":"전리품을 획득하면 이곳에 표시됩니다."):"아이템의 효과와 사용 조건을 볼 수 있습니다.";
+                status.text="";
+                return;
+            }
+            var d=item.Record;
+            var a=library.Find(item.Data) ?? new ItemAppearance { item=item.Data,sprite=item.Data.Icon };
+            portrait.sprite=a.sprite;
+            InventoryRadiance.Apply(portrait,library.Effect(item.Enhancement,Show.root.reduceMotion));
+            InventoryLining.Bind(backing,library.neutral,d);
+            title.text=d.displayName+(item.Enhancement>0?"   +"+item.Enhancement:"");
+            category.text=Type(d)+(!Show.PracticeTools?"":a.preview?"   /   시안":"   /   ID "+d.id);
+            description.text=Effect(item);
+            status.text=$"점유 {Count(item)}칸     마나 {d.manaCost}"+(d.category==ItemCategory.Weapon || d.effectKey=="Block" ? "     보석 +"+Actions.Bonus(item) : "");
+            if(d.category==ItemCategory.Gem){
+                int total=0;
+                foreach(var target in Model.Items)if(InventoryActions.Affects(item,target))total++;
+                status.text=$"점유 {Count(item)}칸     효과를 받는 장비 {total}개";
+            }
+        }
+        static int Count(BagItem item){int n=0;foreach(var _ in item.OccupiedCells())n++;return n;}
+        string Effect(BagItem item)
+        {
+            var d=item.Record;
+            int n=d.value+item.Enhancement+Actions.Bonus(item);
+            return Describe(d,n);
+        }
+        internal static string Describe(ItemRecord d,int n)
+        {
+            return d.effectKey switch {
+                "PhysicalDamage"=>$"물리 피해 {n}",
+                "Pierce"=>$"방어 무시 피해 {n}",
+                "Block"=>$"이번 턴 방어도 +{n}",
+                "Heal"=>$"체력 {n} 회복",
+                "Mana"=>$"마나 {n} 회복",
+                "Burn"=>$"{d.duration}턴 동안 매 턴 피해 {n}",
+                "Boost"=>$"{d.duration}턴 동안 무기 공격력 +{n}",
+                "Weaken"=>$"{d.duration}턴 동안 적 공격력 -{n}",
+                "AdjacentAttackBonus"=>$"상하좌우 무기 공격력 +{n}",
+                "ColumnAttackBonus"=>$"같은 열 무기 공격력 +{n}",
+                "RowBlockBonus"=>$"같은 행 방패 방어도 +{n}",
+                _=>d.description
+            };
+        }
+    }
+}

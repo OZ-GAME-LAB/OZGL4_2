@@ -1,0 +1,54 @@
+using System;
+using UnityEngine;
+
+namespace GameLab.UI
+{
+    [Serializable]
+    public sealed class ItemAppearance
+    {
+        public ItemData item;
+        public Sprite sprite;
+        [Tooltip("바닥에 놓인 모습. 비워 두면 정면 이미지를 사용합니다.")]
+        public Sprite groundSprite;
+        public Mesh model;
+        public Material modelMaterial;
+        [Tooltip("바닥에서 가장 긴 변의 길이입니다. 1600×900 기준이며 0이면 종류별 기본값을 씁니다.")]
+        [Min(0)] public float floorLength;
+        [Range(0.3f,1.2f)] public float scale = 0.9f;
+        [Tooltip("칸 기준 중심 이동. 오른쪽, 위쪽이 양수입니다.")]
+        public Vector2 offset;
+        [Tooltip("도감과 상점에서만 적용하는 아이콘 배율입니다.")]
+        [Range(.5f,1.1f)] public float catalogScale = 1f;
+        public bool preview;
+    }
+
+    [CreateAssetMenu(menuName = "GameLab/UI/Inventory Library")]
+    public sealed class InventoryLibrary : ScriptableObject
+    {
+        public ItemAppearance[] entries;
+        public Sprite[] backgrounds;
+        public Material[] enhancement;
+        public Sprite neutral;
+        public InventoryDropStage dropStage;
+
+        public ItemAppearance Find(ItemData data) => Array.Find(entries, e => e.item == data || e.item.Data.id == data.Data.id);
+
+        public Material Effect(int rank,bool reduceMotion) =>
+            !reduceMotion && rank>0 && rank<=enhancement.Length ? enhancement[rank-1] : null;
+
+        public BagEntry Present(BagItem item, bool reduceMotion)
+        {
+            var a = Find(item.Data) ?? new ItemAppearance { item = item.Data, sprite = item.Data.Icon };
+            var d = item.Record;
+            var cells = new System.Collections.Generic.List<Vector2Int>();
+            foreach (var p in item.OccupiedCells()) cells.Add(p-item.Position);
+            return new BagEntry {
+                source = item, id = item.Uid.ToString(), title = d.displayName, cost = -1, position = item.Position,
+                size = item.Size, cells = cells.Count == d.width*d.height ? null : cells.ToArray(),
+                trim = neutral, icon = a?.sprite ? a.sprite : item.Data.Icon, appearance = a,
+                tilt = -90 * item.QuarterTurns, rank = item.Enhancement,
+                effect = Effect(item.Enhancement,reduceMotion)
+            };
+        }
+    }
+}

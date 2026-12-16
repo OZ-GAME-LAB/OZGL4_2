@@ -9,6 +9,7 @@ namespace GameLab.UI
         public RectTransform targetRing,traveller;
         public TMP_Text health,defense,damage;
         public RectTransform lifeTrail;
+        public RawImage previewLoss;
         public Button[] targets;
         public CanvasGroup value;
         public UiPanel panel;
@@ -25,14 +26,15 @@ namespace GameLab.UI
         float pulse=-1;
         int target=-1;
         int expected;
-        Vector2 start;
-        bool reduce;
+        BattleNumbers numbers;
+        public Image forecastIcon;
         public void Attach(Camera sceneCamera,Anchor[] bindings){
             world=sceneCamera;actors=bindings;
             canvas=GetComponentInParent<Canvas>()?.rootCanvas;
             ShowCount(bindings==null?0:bindings.Length);
         }
         void Awake(){
+            numbers=new BattleNumbers(value,damage,panel.style.typography.title);
             for(int i=0;i<targets.Length;i++){
                 int index=i;
                 targets[i].onClick.AddListener(()=>Choose(index));
@@ -59,8 +61,16 @@ namespace GameLab.UI
             }
         }
         public void Impact(string label,Vector2 origin,Color color,bool minimal){
-            damage.transform.parent.SetAsLastSibling();damage.text=label;damage.color=color;start=origin;reduce=minimal;
-            pulse=0;value.alpha=1;damage.rectTransform.anchoredPosition=origin;
+            pulse=0;
+            numbers.Show(BattleValue.Status,label,origin,minimal,color);
+        }
+        public void ShowValue(BattleValue kind,int amount,Vector2 origin,bool minimal){
+            if(amount<=0)return;
+            string text=kind switch {
+                BattleValue.Hurt=>"-"+amount,BattleValue.Heal=>"+"+amount,
+                BattleValue.Block=>"<size=54%>방어</size> +"+amount,_=>amount.ToString()};
+            pulse=0;
+            numbers.Show(kind,text,origin,minimal,Color.white);
         }
         public void ShowStatus(int hp,int maxHp,int block,int previousHp){
             health.text=hp.ToString();defense.text=block.ToString();
@@ -87,11 +97,11 @@ namespace GameLab.UI
             return area.Contains(local);
         }
         void LateUpdate(){
+            numbers.Tick(Time.unscaledDeltaTime);
             if(pulse>=0){
                 pulse+=Time.unscaledDeltaTime;
-                value.alpha=1-Mathf.InverseLerp(.45f,.86f,pulse);
-                damage.rectTransform.anchoredPosition=start+Vector2.up*(reduce?0:54*(1-Mathf.Exp(-4*pulse)));
-                if(lifeTrail.gameObject.activeSelf)lifeTrail.GetChild(1).localScale=new Vector3(value.alpha,1,1);
+                float trail=1-Mathf.InverseLerp(.45f,.86f,pulse);
+                if(lifeTrail.gameObject.activeSelf)lifeTrail.GetChild(1).localScale=new Vector3(trail,1,1);
                 if(pulse>=.86f)pulse=-1;
             }
             ProjectAll();
@@ -141,7 +151,9 @@ namespace GameLab.UI
                 }
             }
         }
+        void OnDestroy()=>numbers?.Release();
         void OnDisable(){
+            numbers?.Clear();
             target=-1;targetRing.gameObject.SetActive(false);value.alpha=0;pulse=-1;
             lifeTrail.gameObject.SetActive(false);
             actors=null;world=null;canvas=null;

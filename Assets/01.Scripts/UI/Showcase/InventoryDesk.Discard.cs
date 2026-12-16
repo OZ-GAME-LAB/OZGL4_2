@@ -1,0 +1,149 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GameLab.UI
+{
+    public sealed partial class InventoryDesk
+    {
+        public Button discard, trayDiscard, discardAccept, discardCancel;
+        public GameObject discardPrompt;
+        public TMP_Text discardName, discardHint;
+        public Image[] promptIcons;
+        public TMP_Text promptOverflow;
+
+        BagItem discardTarget;
+        bool choosingDiscard,leavingLoot;
+        TMP_Text promptQuestion,acceptLabel,cancelLabel;
+        public bool LeavingLoot=>leavingLoot && discardPrompt.activeSelf && Show.root.HasModal;
+
+        void BindDiscard()
+        {
+            promptQuestion=discardName.transform.parent.Find("Confirm").GetComponent<TMP_Text>();
+            acceptLabel=discardAccept.GetComponentInChildren<TMP_Text>(true);
+            cancelLabel=discardCancel.GetComponentInChildren<TMP_Text>(true);
+            discard.onClick.AddListener(() => AskDiscard(Selected));
+            trayDiscard.onClick.AddListener(ToggleDiscard);
+            discardCancel.onClick.AddListener(CloseDiscard);
+            discardAccept.onClick.AddListener(ConfirmDiscard);
+        }
+
+        void ToggleDiscard()
+        {
+            if (!Sorting || Reward || Show.root.HasModal || Show.root.Dragging) return;
+            SetDiscardMode(!choosingDiscard);
+            Note(choosingDiscard ? "가방에서 버릴 아이템을 고르세요." : "버리기를 취소했습니다.");
+        }
+
+        void SetDiscardMode(bool active)
+        {
+            if (choosingDiscard == active) return;
+            choosingDiscard = active;
+            trayDiscard.GetComponentInChildren<TMP_Text>().text = active ? "버리기 취소" : "버리기";
+        }
+
+        void CloseDiscard()
+        {
+            if (discardPrompt.activeSelf && Show.root.HasModal) Show.root.CloseModal();
+            leavingLoot=false;
+            discardTarget = null;
+            SetDiscardMode(false);
+        }
+
+        void PreviewItems(BagItem single, int total)
+        {
+            int count = Mathf.Min(total, promptIcons.Length);
+            int shown = total > count ? count - 1 : count;
+            int index = 0;
+            for (int i = 0; i < promptIcons.Length; i++)
+            {
+                var image = promptIcons[i];
+                var slot = (RectTransform)image.transform.parent;
+                slot.gameObject.SetActive(i < count);
+                slot.anchoredPosition = new Vector2((i - (count - 1) * .5f) * 84, 59);
+                image.sprite = null;
+                image.enabled = false;
+            }
+            promptOverflow.gameObject.SetActive(total > shown);
+            promptOverflow.text = total > shown ? "+" + (total - shown) : "";
+
+            void Add(BagItem item)
+            {
+                if (index >= shown) return;
+                var image = promptIcons[index++];
+                var sprite = library.Find(item.Data)?.sprite;
+                image.sprite = sprite ? sprite : item.Data.Icon;
+                image.enabled = image.sprite;
+            }
+            if (single != null) Add(single);
+            else
+            {
+                // Include belongings taken out of the bag first, then offers across all pages.
+                foreach (var item in unpacked) Add(item);
+                foreach (var item in arrangement.Offers)
+                    if (!arrangement.Contains(item)) Add(item);
+            }
+        }
+
+        void AskToLeave()
+        {
+            if(!Reward || committing || Show.root.CapturesGameInput)return;
+            int left=arrangement.Offers.Count-arrangement.Taken;
+            if(left==0 && unpacked.Count==0){CommitTray();return;}
+            leavingLoot=true;
+            discardTarget=null;
+            Show.tooltip.Hide();
+            discardName.text=unpacked.Count>0?$"내 물건 {unpacked.Count}개    ·    전리품 {left}개":$"남은 전리품 {left}개";
+            PreviewItems(null, unpacked.Count + left);
+            promptQuestion.text="바닥에 있는 아이템은 모두 사라집니다.";
+            discardHint.text="가방에 담은 물건만 챙겨서 이동할까요?";
+            cancelLabel.text="다시 살펴보기";
+            acceptLabel.text="이대로 이동";
+            Show.root.OpenModal(discardPrompt,discardCancel.gameObject);
+        }
+
+        void AskDiscard(BagItem item)
+        {
+            if (Reward || item == null || Expanding || committing || Show.root.CapturesGameInput ||
+                Model.Find(item.Uid) != item) return;
+            if (choosingDiscard){
+                SetDiscardMode(false);
+                Note("클릭해서 담거나 원하는 칸으로 끌어 놓으세요.");
+            }
+            Show.tooltip.Hide();
+            leavingLoot=false;
+            promptQuestion.text="이 아이템을 버릴까요?";
+            cancelLabel.text="취소";
+            acceptLabel.text="버리기";
+            discardTarget = item;
+            PreviewItems(item, 1);
+            discardName.text = item.Record.displayName + (item.Enhancement > 0 ? " +" + item.Enhancement : "")
+                + $"  <size=65%> ·   {Count(item)}칸</size>";
+            discardHint.text = Sorting ? "변경을 확정하기 전까지 취소할 수 있습니다." : "버리면 되돌릴 수 없습니다.";
+            Show.root.OpenModal(discardPrompt, discardCancel.gameObject);
+        }
+
+        void ConfirmDiscard()
+        {
+            if (!discardPrompt.activeSelf || !Show.root.HasModal) return;
+            if(LeavingLoot){
+                CloseDiscard();
+                CommitTray();
+                return;
+            }
+            var item = discardTarget;
+            CloseDiscard();
+            if (item == null || Model.Find(item.Uid) != item || Expanding || committing) return;
+            if (Sorting)
+            {
+                if (arrangement.Discard(item)) Note("변경을 확정하면 이 아이템을 버립니다.");
+            }
+            else if (Model.Remove(item))
+            {
+                SelectionChanged?.Invoke(null);
+                PlayBag(sounds?sounds.discard:null,Show.root.style.sounds.hit);
+                Note(item.Record.displayName + " 아이템을 버렸습니다.");
+            }
+        }
+    }
+}

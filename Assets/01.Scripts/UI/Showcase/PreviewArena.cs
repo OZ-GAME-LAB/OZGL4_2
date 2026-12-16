@@ -17,6 +17,7 @@ namespace GameLab.UI
         Vector3 rest;
         public void Display(bool on,int count,bool boss=false){
             ResetPose();
+            hero.gameObject.SetActive(true);
             terrain.gameObject.SetActive(on);
             sceneCamera.cullingMask=on?(1<<5)|1:1<<5;
             if(!on)return;
@@ -31,6 +32,13 @@ namespace GameLab.UI
             for(int i=0;i<Count;i++)bindings[i]=new BattleHud.Anchor{id=i,head=heads[i],feet=feet[i],isTargetable=true};
             desk.currentPanel.battle.Attach(sceneCamera,bindings);
         }
+        public void ShowClearedArena(bool on){
+            ResetPose();
+            terrain.gameObject.SetActive(on);
+            sceneCamera.cullingMask=on?(1<<5)|1:1<<5;
+            foreach(var actor in actors)actor.gameObject.SetActive(false);
+            hero.gameObject.SetActive(false);
+        }
         public Vector3 Ground(float x,float y){
             float dx=(x-800)/900*11.8f,dy=(450-y)/900*11.8f;
             var p=sceneCamera.transform.TransformPoint(new Vector3(dx,dy,0));
@@ -44,9 +52,10 @@ namespace GameLab.UI
         }
         Transform Subject()=>moving<0?hero:actors[moving];
         void ResetPose(){if(amplitude!=0)Subject().position=rest;amplitude=0;}
+        public static float CameraSize(float aspect)=>5.9f*Mathf.Max(1,(16f/9)/aspect);
         void Update(){
             if(!Visible||!desk||!desk.currentPanel||!desk.currentPanel.battle)return;
-            sceneCamera.orthographicSize=5.9f*Mathf.Max(1,(16f/9)/sceneCamera.aspect);
+            sceneCamera.orthographicSize=CameraSize(sceneCamera.aspect);
             if(amplitude!=0){
                 clock+=Time.unscaledDeltaTime*desk.speed;
                 if(clock>.42f||desk.root.reduceMotion)ResetPose();
