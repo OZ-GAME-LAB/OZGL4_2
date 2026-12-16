@@ -93,10 +93,11 @@ namespace GameLab.UI
             action.shortcut.text=shortcut;
             bool cancel=shortcut=="Esc";
             var slot=actionSlot.rect.size;
-            action.shortcut.fontSize=cancel?15.6f:16.2f;
-            float keyWidth=cancel?36f:55.2f;
-            var keyRect=new Rect(slot.x-36f-keyWidth*.5f,(slot.y-21.6f)*.5f,keyWidth,21.6f);
-            UiWidget.Place(arrow.rectTransform,new Rect(21.6f,(slot.y-28.8f)*.5f,28.8f,28.8f));
+            action.shortcut.fontSize=15.6f;
+            float keyWidth=cancel?36f:54f;
+            float side=18f+keyWidth;
+            var keyRect=new Rect(slot.x-side,(slot.y-24)*.5f,keyWidth,24);
+            UiWidget.Place(arrow.rectTransform,new Rect(side-25.2f,(slot.y-28.8f)*.5f,28.8f,28.8f));
             UiWidget.Place(action.shortcut.rectTransform,keyRect);UiWidget.Place(keycap.rectTransform,keyRect);
             keycap.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));
             arrow.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));arrow.text=cancel?"×":"→";

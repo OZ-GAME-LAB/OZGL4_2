@@ -29,6 +29,7 @@ namespace GameLab.UI
         int target=-1;
         int expected;
         BattleNumbers numbers;
+        UiWidget[] enemyLabels;
         public Image forecastIcon;
         public void Attach(Camera sceneCamera,Anchor[] bindings){
             world=sceneCamera;actors=bindings;
@@ -36,6 +37,8 @@ namespace GameLab.UI
             ShowCount(bindings==null?0:bindings.Length);
         }
         void Awake(){
+            enemyLabels=new UiWidget[plates.Length];
+            for(int i=0;i<plates.Length;i++)enemyLabels[i]=panel.Find("enemy_nameplate_"+i);
             numbers=new BattleNumbers(value,damage,panel.style.typography.title);
             for(int i=0;i<targets.Length;i++){
                 int index=i;
@@ -50,6 +53,7 @@ namespace GameLab.UI
             expected=VisibleCount=Mathf.Clamp(n,0,actors==null?plates.Length:Mathf.Min(plates.Length,actors.Length));
             for(int i=0;i<plates.Length;i++){
                 plates[i].gameObject.SetActive(i<VisibleCount);
+                if(i<VisibleCount && actors!=null && enemyLabels!=null)HudLayout.Enemy(enemyLabels[i]);
                 targets[i].interactable=i<VisibleCount&&(actors==null||actors[i].isTargetable);
             }
             if(target>=n)Focus(0,false);

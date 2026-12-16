@@ -106,8 +106,11 @@ namespace GameLab.UI
         }
         void RefreshForecast(){
             var hud=currentPanel.battle;
-            if(hud && hud.forecastIcon)
-                hud.forecastIcon.enabled=readout!=null && readout.texts.Length>=5 && readout.texts[4].gameObject.activeSelf;
+            if(!hud || !hud.forecastIcon)return;
+            bool forecast=readout!=null && readout.texts.Length>=5 && readout.texts[4].gameObject.activeSelf
+                && (readout.texts.Length==5 || !readout.texts[5].gameObject.activeSelf);
+            hud.forecastIcon.enabled=forecast;
+            if(forecast)HudLayout.Forecast(readout,hud.forecastIcon,false);
         }
         void Describe(string title,string detail){
             if(currentPanel.battle && currentPanel.battle.forecastIcon)currentPanel.battle.forecastIcon.enabled=false;
@@ -116,12 +119,9 @@ namespace GameLab.UI
             for(int i=0;i<texts.Length;i++){
                 var t=texts[i];t.gameObject.SetActive(i<2);if(i>=2)continue;
                 t.text=i==0?title:detail;
-                t.enableAutoSizing=false;
-                t.fontSize=i==0?22.8f:19.2f;
                 t.fontStyle=i==0?TMPro.FontStyles.Bold:TMPro.FontStyles.Normal;
-                t.alignment=TMPro.TextAlignmentOptions.MidlineLeft;
                 t.color=i==0?root.style.theme.text:Color.white;
-                UiWidget.Place(t.rectTransform,new Rect(31.2f,14.4f+i*36f,w-55.2f,28.8f));
+                HudLayout.Description(t,w,i==0);
             }
         }
         void RestoreReadout(){

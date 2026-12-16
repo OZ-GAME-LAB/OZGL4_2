@@ -28,6 +28,7 @@ namespace GameLab.UI
         public Image graphic;
         public TMP_Text[] texts;
         public UiControl control;
+        internal UiWidgetState EnemyLayout {get;private set;}
         public void Apply(UiWidgetState data,UiStyle style)
         {
             var rect=data.rect;
@@ -84,6 +85,10 @@ namespace GameLab.UI
                 if(multiline)box.width+=6f;
                 Place(label.rectTransform,box);
             }
+            EnemyLayout=data.role=="enemy"?data:null;
+            if(EnemyLayout!=null)HudLayout.Enemy(this);
+            if(key=="panel_j-hud_0" && data.labels.Length>=6)HudLayout.Header(texts);
+            if(key=="hud_traveller_0" && data.labels.Length>=5)HudLayout.Traveller(texts);
             if(control && control.TryGetComponent<ButtonFinish>(out var finish))finish.Present(data);
         }
         public static void Place(RectTransform r,Rect box){

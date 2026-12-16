@@ -113,13 +113,8 @@ namespace GameLab.UI
             place[2].gameObject.SetActive(false);
             place[3].rectTransform.anchoredPosition=new Vector2(216, -20.89f);
             place[1].rectTransform.anchoredPosition=new Vector2(249, -20.89f);
-            var status=battlePanel.Find("hud_traveller_0").texts;
             var gauge=battlePanel.battle.lifeTrail;
             gauge.localScale=new Vector3(1,1.34f,1);
-            status[2].rectTransform.sizeDelta=new Vector2(68, 40);
-            status[2].rectTransform.anchoredPosition=new Vector2(209,-60);
-            status[3].rectTransform.sizeDelta=new Vector2(88,35);
-            status[3].rectTransform.anchoredPosition=new Vector2(278,-61);
             place[^1].text=map.Current?.Type switch {
                 NodeType.MidBoss=>"중간 보스",NodeType.FinalBoss=>"최종 보스",
                 _=>rooms.IsRandomBattle?"기습 전투":"일반 전투"};
@@ -143,17 +138,11 @@ namespace GameLab.UI
             UiWidget.Place(w.anchor,new Rect(118.8f,891.6f,458.4f,130.8f));
             UiWidget.Place(w.graphic.rectTransform,new Rect(0,0,458.4f,130.8f));
             ButtonSurface.Fit(w.graphic);
-            UiWidget.Place(w.texts[4].rectTransform,new Rect(32.4f,48,393.6f,30));
-            w.texts[4].alignment=TMPro.TextAlignmentOptions.MidlineLeft;
             var line=w.texts[5];
             line.gameObject.SetActive(true);
             line.font=w.texts[4].font;
             line.fontStyle=TMPro.FontStyles.Normal;
-            line.alignment=TMPro.TextAlignmentOptions.MidlineLeft;
-            line.enableAutoSizing=true;
-            line.fontSizeMin=16;line.fontSizeMax=19.2f;
-            line.textWrappingMode=TMPro.TextWrappingModes.NoWrap;
-            UiWidget.Place(line.rectTransform,new Rect(32.4f,80,393.6f,32));
+            HudLayout.Forecast(w,battlePanel.battle.forecastIcon,true);
             InspectCost(null);
         }
 
@@ -292,10 +281,6 @@ namespace GameLab.UI
                 if (meters) meters.Unbind();
                 return;
             }
-            var hp=hud.texts[2];
-            hp.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,132);
-            hp.rectTransform.anchoredPosition=new Vector2(217,hp.rectTransform.anchoredPosition.y);
-            hp.fontSize=22;
             var xp=Level.IsMaxLevel?"최대 레벨":$"{Level.Exp} / {Level.ExpToNext}";
             SetLabels(hud.key,"모험가","Lv. "+Level.Level,$"{player.CurrentHp} / {player.MaxHp}",xp,
                 "경험치",Wallet.Gold+" G");
