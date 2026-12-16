@@ -29,6 +29,8 @@ namespace GameLab.UI
         public Button slotPrefab;
         public BagItemView itemPrefab;
         public TMP_Text capacity;
+        [SerializeField] TMP_Text storageTitle;
+        [SerializeField] RectTransform storageRule;
         public UiStyle style;
         public event Action<string> Chosen;
         public event Action<BagItemView> Inspected;
@@ -50,7 +52,9 @@ namespace GameLab.UI
             foreach(var cell in cells)cell.interactable=enabled;
         }
         public int Count{get;private set;}
-        public float Pitch{get;private set;}
+        // Placement uses both axes. Icons and lettering use one scale to preserve their proportions.
+        public Vector2 CellStep{get;private set;}
+        public float Pitch=>Mathf.Min(CellStep.x,CellStep.y);
         public bool CanDrag;
         public bool FitAllCells { get; set; }
         readonly List<BagItemView> items=new();
@@ -83,7 +87,7 @@ namespace GameLab.UI
         Vector2Int LocalCell(BagItemView view, Vector2 screen, Camera camera){
             var rect=(RectTransform)view.transform;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(rect,screen,camera,out var p);
-            return Vector2Int.FloorToInt(new Vector2(p.x-rect.rect.xMin+ItemInset,rect.rect.yMax-p.y+ItemInset)/Pitch);
+            return Vector2Int.FloorToInt(new Vector2(p.x-rect.rect.xMin+ItemInset,rect.rect.yMax-p.y+ItemInset)/CellStep);
         }
         public void Scroll(BagItemView view, PointerEventData e){
             if(Preview!=null){e.Use();return;}
@@ -98,6 +102,38 @@ namespace GameLab.UI
             Wheel.Invoke(view,e.scrollDelta.y>0?1:-1,LocalCell(view,e.position,e.enterEventCamera));
             e.Use();
         }
+        // Only the talking bag owns this header. The merchant's grid has its own authored viewport.
+        public Vector2 LayoutStorage(Vector2Int span)
+        {
+            var window=scroll.viewport;
+            var area=((RectTransform)transform).rect.size;
+            bool square=span.x==span.y;
+            float bottom=10.8f;
+            float top=square?37.2f:39.6f;
+            float available=area.y-top-bottom;
+            float width=area.x-(square?18f:0f);
+            var fit=new Vector2(width/span.x,available/span.y);
+            float unit=Mathf.Min(MaxPitch,Mathf.Min(fit.x,fit.y));
+            var step=square?new Vector2(Mathf.Min(MaxPitch,fit.x),unit):Vector2.one*unit;
+            // Share spare vertical space between the heading and the two grid margins.
+            float extra=Mathf.Clamp((available-step.y*span.y)/3f,0,14.4f);
+            top+=extra;
+            float labelY=(square?18f:19.8f)+extra*.5f;
+            float ruleWidth=square?width-7.2f:Mathf.Clamp(step.x*span.x-9.6f,235.2f,area.x-14.4f);
+            float center=area.x*.5f;
+            float textWidth=ruleWidth*.475f;
+            float inset=(ruleWidth-textWidth)*.5f;
+            storageTitle.fontSize=capacity.fontSize=square?15f:16f;
+            storageTitle.rectTransform.sizeDelta=capacity.rectTransform.sizeDelta=new Vector2(textWidth,square?20.4f:22.8f);
+            storageTitle.rectTransform.anchoredPosition=new Vector2(center-inset,-labelY);
+            capacity.rectTransform.anchoredPosition=new Vector2(center+inset,-labelY);
+            storageRule.sizeDelta=new Vector2(ruleWidth,storageRule.sizeDelta.y);
+            storageRule.anchoredPosition=new Vector2(center,-top+(square?7.2f:4.8f));
+            window.sizeDelta=new Vector2(area.x,area.y-top-bottom);
+            window.anchoredPosition=new Vector2(center,-top-window.sizeDelta.y*.5f);
+            return step;
+        }
+
         public void Present(IReadOnlyList<Vector2Int> open,IReadOnlyList<Vector2Int> choices,IReadOnlyList<BagEntry> contents,int used){
             CancelDrag();
             Count=open.Count;
@@ -109,14 +145,18 @@ namespace GameLab.UI
             foreach(var xy in coords){lo=Vector2Int.Min(lo,xy);hi=Vector2Int.Max(hi,xy);}
             // Fit the visible cells, including selectable neighbours, in the actual viewport.
             var span=hi-lo+Vector2Int.one;
+            if(storageTitle && storageRule && FitAllCells)CellStep=LayoutStorage(span);
+            else{
+                var area=scroll.viewport.rect.size;
+                float fit=Mathf.Min(area.x/span.x,area.y/span.y);
+                CellStep=Vector2.one*(FitAllCells?Mathf.Min(fit,MaxPitch):Mathf.Clamp(fit,50.4f,MaxPitch));
+            }
             var viewport=scroll.viewport.rect.size;
-            float fit=Mathf.Min(viewport.x/span.x,viewport.y/span.y);
-            Pitch=FitAllCells?Mathf.Min(fit,MaxPitch):Mathf.Clamp(fit,50.4f,MaxPitch);
-            var bounds=new Vector2(span.x,span.y)*Pitch;
+            var bounds=(Vector2)span*CellStep;
             var size=Vector2.Max(viewport,bounds);
             content.sizeDelta=size;content.anchoredPosition=Vector2.zero;
             scroll.horizontal=bounds.x>viewport.x+.01f;scroll.vertical=bounds.y>viewport.y+.01f;
-            origin=(size-bounds)*.5f-(Vector2)lo*Pitch;
+            origin=(size-bounds)*.5f-(Vector2)lo*CellStep;
             while(cells.Count<coords.Count){
                 var cell=Instantiate(slotPrefab,content);int index=cells.Count;
                 var symbol=cell.transform.GetChild(0).GetComponent<TMP_Text>();
@@ -132,8 +172,8 @@ namespace GameLab.UI
                 navigation.mode=i<open.Count?Navigation.Mode.None:slotPrefab.navigation.mode;
                 cell.navigation=navigation;
                 cell.transform.SetSiblingIndex(i);
-                var pos=origin+(Vector2)coords[i]*Pitch;
-                UiWidget.Place((RectTransform)cell.transform,new Rect(pos+Vector2.one*CellInset,Vector2.one*(Pitch-2*CellInset)));
+                var pos=origin+(Vector2)coords[i]*CellStep;
+                UiWidget.Place((RectTransform)cell.transform,new Rect(pos+Vector2.one*CellInset,CellStep-Vector2.one*(2*CellInset)));
                 var symbol=symbols[i];
                 symbol.gameObject.SetActive(i>=open.Count);
                 if(i>=open.Count){
@@ -149,7 +189,7 @@ namespace GameLab.UI
                 var view=items[i];view.gameObject.SetActive(i<contents.Count);if(i>=contents.Count)continue;
                 var item=contents[i];
                 view.Bind(this,item,Pitch);
-                var box=new Rect(origin+(Vector2)item.position*Pitch+Vector2.one*ItemInset,(Vector2)item.size*Pitch-Vector2.one*ItemGap);
+                var box=new Rect(origin+(Vector2)item.position*CellStep+Vector2.one*ItemInset,(Vector2)item.size*CellStep-Vector2.one*ItemGap);
                 UiWidget.Place((RectTransform)view.transform,box);view.transform.SetAsLastSibling();
             }
         }
@@ -160,7 +200,7 @@ namespace GameLab.UI
             return i>=0 && i<Count?tiles[i]:null;
         }
         public Vector3 CellCenter(Vector2Int xy){
-            var p=origin+((Vector2)xy+Vector2.one*.5f)*Pitch;
+            var p=origin+((Vector2)xy+Vector2.one*.5f)*CellStep;
             return content.TransformPoint(new Vector2(content.rect.xMin+p.x,content.rect.yMax-p.y));
         }
         public void Mark(Vector2Int xy,bool on){
@@ -275,12 +315,12 @@ namespace GameLab.UI
             float pitch=Pitch*scale;
             outline.gameObject.SetActive(OverGrid);
             if(OverGrid){
-                var p=origin+((Vector2)Preview.Position+size*.5f)*Pitch;
+                var p=origin+((Vector2)Preview.Position+size*.5f)*CellStep;
                 center=layer.InverseTransformPoint(content.TransformPoint(
                     new Vector2(content.rect.xMin+p.x,content.rect.yMax-p.y)));
                 outline.rectTransform.anchoredPosition=center;
-                outline.rectTransform.sizeDelta=size*pitch-Vector2.one*ItemGap;
-                contour.Preview(Preview.Record,pitch,PreviewValid);
+                outline.rectTransform.sizeDelta=size*CellStep*scale-Vector2.one*ItemGap;
+                contour.Preview(Preview.Record,CellStep*scale,PreviewValid);
             }
             var rect=dragIcon.rectTransform;
             var data=original.Data.Data;
@@ -339,7 +379,7 @@ namespace GameLab.UI
             point=default;
             if(!RectTransformUtility.RectangleContainsScreenPoint(scroll.viewport,screen,camera))return false;
             if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(content,screen,camera,out var p))return false;
-            point=(new Vector2(p.x-content.rect.xMin,content.rect.yMax-p.y)-origin)/Pitch;
+            point=(new Vector2(p.x-content.rect.xMin,content.rect.yMax-p.y)-origin)/CellStep;
             return true;
         }
         public void EndDrag(BagItemView item,PointerEventData e){

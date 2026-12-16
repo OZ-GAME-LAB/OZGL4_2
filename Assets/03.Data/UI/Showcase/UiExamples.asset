@@ -5022,7 +5022,7 @@ MonoBehaviour:
         heading: 0
         bold: 0
         color: {r: 0.8666667, g: 0.7882353, b: 0.70980394, a: 1}
-      - text: 12 / 36
+      - text: 12 / 42
         tag: b
         rect:
           serializedVersion: 2
@@ -5572,7 +5572,7 @@ MonoBehaviour:
         heading: 0
         bold: 0
         color: {r: 0.8666667, g: 0.7882353, b: 0.70980394, a: 1}
-      - text: 12 / 36
+      - text: 12 / 42
         tag: b
         rect:
           serializedVersion: 2
@@ -5877,7 +5877,7 @@ MonoBehaviour:
     hint: 
     mana: 5
     limit: 5
-    slots: 36
+    slots: 42
     action: "\uC131\uC7A5 \uB9C8\uCE58\uAE30"
     bubble:
       serializedVersion: 2
@@ -5892,36 +5892,42 @@ MonoBehaviour:
     - {x: 3, y: 0}
     - {x: 4, y: 0}
     - {x: 5, y: 0}
+    - {x: 6, y: 0}
     - {x: 0, y: 1}
     - {x: 1, y: 1}
     - {x: 2, y: 1}
     - {x: 3, y: 1}
     - {x: 4, y: 1}
     - {x: 5, y: 1}
+    - {x: 6, y: 1}
     - {x: 0, y: 2}
     - {x: 1, y: 2}
     - {x: 2, y: 2}
     - {x: 3, y: 2}
     - {x: 4, y: 2}
     - {x: 5, y: 2}
+    - {x: 6, y: 2}
     - {x: 0, y: 3}
     - {x: 1, y: 3}
     - {x: 2, y: 3}
     - {x: 3, y: 3}
     - {x: 4, y: 3}
     - {x: 5, y: 3}
+    - {x: 6, y: 3}
     - {x: 0, y: 4}
     - {x: 1, y: 4}
     - {x: 2, y: 4}
     - {x: 3, y: 4}
     - {x: 4, y: 4}
     - {x: 5, y: 4}
+    - {x: 6, y: 4}
     - {x: 0, y: 5}
     - {x: 1, y: 5}
     - {x: 2, y: 5}
     - {x: 3, y: 5}
     - {x: 4, y: 5}
     - {x: 5, y: 5}
+    - {x: 6, y: 5}
     choices: []
     items:
     - id: blade1
@@ -6034,7 +6040,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 280bf217e9cb80541ae147fc191bfbcd, type: 3}
       disabled: 0
       labels:
-      - text: "\uBAA8\uD5D8\uAC00\u3000 /\u3000 Lv. 9"
+      - text: "\uBAA8\uD5D8\uAC00\u3000 /\u3000 Lv. 11"
         tag: j-over
         rect:
           serializedVersion: 2
@@ -6077,7 +6083,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 1514a3be8223ffe4f8d97dda415e3262, type: 3}
       disabled: 0
       labels:
-      - text: "Lv. 9\u3000 /\u3000 \uCD5C\uB300 \uB2E8\uACC4"
+      - text: "Lv. 11\u3000 /\u3000 \uCD5C\uB300 \uB2E8\uACC4"
         tag: j-over
         rect:
           serializedVersion: 2
@@ -6144,7 +6150,7 @@ MonoBehaviour:
         heading: 0
         bold: 0
         color: {r: 0.8666667, g: 0.7882353, b: 0.70980394, a: 1}
-      - text: 36 / 36
+      - text: 42 / 42
         tag: b
         rect:
           serializedVersion: 2
@@ -6261,7 +6267,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 9213b7798b1d93044838578c04388d49, type: 2}
       disabled: 0
       labels:
-      - text: "\uC218\uB0A9 36\uCE78"
+      - text: "\uC218\uB0A9 42\uCE78"
         tag: b
         rect:
           serializedVersion: 2
@@ -19372,7 +19378,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9843137, g: 0.9372549, b: 0.8509804, a: 1}
-      - text: "12 / 36\uCE78"
+      - text: "12 / 42\uCE78"
         tag: menu-cells
         rect:
           serializedVersion: 2

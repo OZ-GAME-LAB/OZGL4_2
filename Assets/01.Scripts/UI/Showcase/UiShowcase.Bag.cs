@@ -46,7 +46,7 @@ namespace GameLab.UI
                 ProjectInventory();
                 if(Current=="battle/menu"){
                     var storage=currentPanel.Find("control_button_0");
-                    int limit=InventoryDesk.MaxSide*InventoryDesk.MaxSide;
+                    int limit=InventoryDesk.MaxSlots;
                     storage.texts[1].text=active.cells.Length+" / "+limit+"칸";
                     storage.control.button.interactable=active.cells.Length<limit;
                     storage.control.Refresh();

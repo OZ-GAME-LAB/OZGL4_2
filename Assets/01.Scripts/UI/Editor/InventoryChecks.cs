@@ -90,7 +90,7 @@ namespace GameLab.UI
             int count=0;
             foreach(var group in groups){
                 var first=(RectTransform)group.First().transform.parent;
-                float pitch=first.rect.width+ExpectedSlotGap;
+                var pitch=first.rect.size+Vector2.one*ExpectedSlotGap;
                 var used=new HashSet<Vector2Int>();
                 foreach(var image in group){
                     var tile=image.rectTransform;
@@ -98,7 +98,7 @@ namespace GameLab.UI
                     var offset=(Vector2)(cell.localPosition-first.localPosition);
                     var index=Vector2Int.RoundToInt(offset/pitch);
                     if(!used.Add(index) || (offset-(Vector2)index*pitch).sqrMagnitude>.001f ||
-                        (cell.rect.size-Vector2.one*(pitch-ExpectedSlotGap)).sqrMagnitude>.001f)
+                        (cell.rect.size-(pitch-Vector2.one*ExpectedSlotGap)).sqrMagnitude>.001f)
                         throw new InvalidOperationException($"Uneven slot spacing in {group.Key.name} at {offset}, pitch {pitch}");
                     float padding=7f/(image.pixelsPerUnit*image.pixelsPerUnitMultiplier);
                     var min=cell.InverseTransformPoint(tile.TransformPoint(tile.rect.min+Vector2.one*padding));
@@ -267,7 +267,7 @@ namespace GameLab.UI
                 Vector2 At(BagItemView v,Vector2 off){
                     var t=(RectTransform)v.transform;
                     var canvas=ui.root.GetComponent<Canvas>();
-                    return RectTransformUtility.WorldToScreenPoint(canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.worldCamera,t.TransformPoint(t.rect.center+off*grid.Pitch));
+                    return RectTransformUtility.WorldToScreenPoint(canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.worldCamera,t.TransformPoint(t.rect.center+off*grid.CellStep));
                 }
                 void Capture(string name,int w=1920,int h=1080)=>UiCapture.Capture(ui.root,w,h,Output+"-"+name+".png");
                 BagItemView Ray(Vector2 point){
@@ -417,7 +417,9 @@ namespace GameLab.UI
                         grid.Items[3].button.onClick.Invoke();d.use.onClick.Invoke();
                         Check(bag.Items.Count==3 && d.Target.Health==40,"consume one");
                         d.reset.onClick.Invoke();
-                        while(bag.Items.Count>0)bag.Remove(bag.Items[0]);
+                        // Check the hollow corner and the link sweep with unequal horizontal and vertical steps.
+                        bag.ResetGrid(4,4);
+                        Check(grid.CellStep.x>grid.CellStep.y && grid.capacity.fontSize==15f,"compact storage heading on wide cells");
                         d.tabs[2].onClick.Invoke();
                         d.samples[2].button.onClick.Invoke();
                         var scythe=bag.Items[0];
@@ -443,8 +445,8 @@ namespace GameLab.UI
                         Check(Ray(At(first,new Vector2(.5f,-1)))==null,"empty gap passes through");
                         Check(d.links.MarkerCount==1,"a two-sided contact still shows a single link");
                         var bounds=first.frame.rectTransform.rect;
-                        float innerEdge=grid.Pitch-2*ExpectedItemInset;
-                        var joint=new Vector2(bounds.xMin+innerEdge,bounds.yMax-innerEdge);
+                        var innerEdge=grid.CellStep-Vector2.one*(2*ExpectedItemInset);
+                        var joint=new Vector2(bounds.xMin+innerEdge.x,bounds.yMax-innerEdge.y);
                         Check(first.frame.canvasRenderer.GetMesh().vertices.Count(v=>
                             ((Vector2)v-joint).sqrMagnitude<.001f)==2 &&
                             first.highlight.canvasRenderer.GetMesh().vertexCount==6*8,
@@ -478,22 +480,31 @@ namespace GameLab.UI
                         d.Page(3);Capture("Potions");
                         d.Page(1);Capture("Tier2");
                         d.ResetBag();
-                        Check(bag.MaxWidth==6 && bag.MaxHeight==6,"scene caps both axes at six");
-                        for(int batch=0;batch<8;batch++){
+                        Check(bag.MaxWidth==7 && bag.MaxHeight==6,"scene caps columns at seven and rows at six");
+                        for(int batch=0;batch<10;batch++){
                             d.Expand();
                             for(int n=0;n<3;n++){
                                 int k=batch*3+n;
-                                var cell=k<6?new Vector2Int(k<3?-1:4,k%3):new Vector2Int(k%6-1,k>=18?-1:k/6+2);
-                                Check(bag.ToggleExpansionCell(cell),"select within six by six "+cell);
-                                if(k>=3)Check(!bag.ToggleExpansionCell(new Vector2Int(5,0)) &&
-                                    !bag.ToggleExpansionCell(new Vector2Int(-2,0)),"reject seventh column");
+                                var cell=k>=24?new Vector2Int(5,k-25):
+                                    k<6?new Vector2Int(k<3?-1:4,k%3):new Vector2Int(k%6-1,k>=18?-1:k/6+2);
+                                Check(bag.ToggleExpansionCell(cell),"select within seven by six "+cell);
+                                if(k>=24)Check(!bag.ToggleExpansionCell(new Vector2Int(6,-1)) &&
+                                    !bag.ToggleExpansionCell(new Vector2Int(-2,0)),"reject eighth column");
                                 if(k>=18)Check(!bag.ToggleExpansionCell(new Vector2Int(0,-2)) &&
                                     !bag.ToggleExpansionCell(new Vector2Int(0,5)),"reject seventh row");
                             }
                             d.ConfirmExpansion();
+                            if(batch==7){
+                                d.AdvancePresentation(.5f);
+                                Check(bag.OpenCount==36 && !ui.testLevel.IsMaxLevel && d.expand.interactable,"six by six still grows");
+                                Check((grid.CellStep*6-new Vector2(313.2f,291.6f)).sqrMagnitude<.001f,"wide square grid");
+                                CheckSlotArt(grid.content);
+                            }
                         }
-                        Check(bag.OpenCount==36 && ui.testLevel.IsMaxLevel && !d.expand.interactable,"36 cells");
-                        Check(!grid.scroll.horizontal && !grid.scroll.vertical && grid.Pitch*6<=grid.scroll.viewport.rect.height+.01f,"entire 6x6 grid visible");
+                        Check(bag.OpenCount==42 && ui.testLevel.IsMaxLevel && !d.expand.interactable,"42 cells");
+                        Check(!grid.scroll.horizontal && !grid.scroll.vertical &&
+                            grid.CellStep.y*6<=grid.scroll.viewport.rect.height+.01f &&
+                            grid.CellStep.x*7<=grid.scroll.viewport.rect.width+.01f,"entire 7x6 grid visible");
                         d.Expand();
                         Check(!d.Expanding && bag.PendingCells==0,"no pending growth at maximum");
                         grid.Items[1].button.onClick.Invoke();
@@ -509,7 +520,7 @@ namespace GameLab.UI
                         d.Add(0);d.Enhance();d.Add(1);d.Enhance();d.Enhance();d.Add(2);d.Enhance();d.Enhance();d.Enhance();
                         Capture("Full");
                         ui.Show("bag/range");ui.Show("bag");
-                        Check(d.gameObject.activeInHierarchy && bag.OpenCount==36,"restore after sample route");
+                        Check(d.gameObject.activeInHierarchy && bag.OpenCount==42,"restore after sample route");
                         d.ResetBag();
                         CheckPlacement(ui);
                         d.OpenSample();
@@ -902,8 +913,8 @@ namespace GameLab.UI
                 var point=Rect.PointToNormalized(rect,points[i]);
                 float cell=Mathf.Floor(uv[i].z*.5f+.01f);
                 if(shaped){
-                    float pitch=footprint.item.owner.Pitch;
-                    float x=(points[i].x-rect.xMin+ExpectedItemInset)/pitch, y=(rect.yMax-points[i].y+ExpectedItemInset)/pitch;
+                    var pitch=footprint.item.owner.CellStep;
+                    float x=(points[i].x-rect.xMin+ExpectedItemInset)/pitch.x, y=(rect.yMax-points[i].y+ExpectedItemInset)/pitch.y;
                     point=new Vector2((uv[i].w-tier)*2,uv[i].z-2*cell);
                     var origin=new Vector2(x-point.x,y+point.y-1);
                     var pos=Vector2Int.RoundToInt(origin);

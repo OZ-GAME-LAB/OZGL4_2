@@ -41,7 +41,7 @@ namespace GameLab.UI
             }
             Vector2 Cell(int x,int y){
                 var t=(RectTransform)grid.Items[0].transform;
-                return RectTransformUtility.WorldToScreenPoint(null,t.TransformPoint(t.rect.center+new Vector2(x,.5f-y)*grid.Pitch));
+                return RectTransformUtility.WorldToScreenPoint(null,t.TransformPoint(t.rect.center+new Vector2(x,.5f-y)*grid.CellStep));
             }
             void Drag(int id,int x,int y){
                 var pick=Find(id);

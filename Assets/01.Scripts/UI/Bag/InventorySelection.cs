@@ -8,9 +8,9 @@ namespace GameLab.UI
     {
         public BagItemView view;
         bool preview,valid;
-        float previewPitch;
+        Vector2 previewPitch;
         ItemRecord shape;
-        public void Preview(ItemRecord record,float pitch,bool allowed)
+        public void Preview(ItemRecord record,Vector2 pitch,bool allowed)
         {
             if(preview && valid==allowed && previewPitch==pitch && shape.width==record.width &&
                 shape.height==record.height && shape.shape==record.shape)return;
@@ -22,7 +22,7 @@ namespace GameLab.UI
             if(!IsActive() || !preview && (!view || view.entry?.appearance==null))return;
             var box=((RectTransform)transform).rect;
             var cells=preview?null:view.entry.cells;
-            var pitch=preview?previewPitch:view.owner.Pitch;
+            var pitch=preview?previewPitch:view.owner.CellStep;
             mesh.Clear();
             var rim=preview?(valid?new Color32(124,228,201,234):new Color32(247,128,103,236)):
                 view.Linked?new Color32(99,206,194,194):view.Hovering?new Color32(246,211,151,154):new Color32(255,220,147,235);
@@ -77,8 +77,8 @@ namespace GameLab.UI
                 float right=Has(p+Vector2Int.right)?BagGrid.ItemInset:0;
                 float bottom=Has(p+Vector2Int.up)?BagGrid.ItemInset:0;
                 float top=Has(p+Vector2Int.down)?BagGrid.ItemInset:0;
-                Draw(box.xMin+p.x*pitch-left,box.yMax-(p.y+1)*pitch+BagGrid.ItemGap-bottom,
-                    pitch-BagGrid.ItemGap+left+right,pitch-BagGrid.ItemGap+top+bottom,p);
+                Draw(box.xMin+p.x*pitch.x-left,box.yMax-(p.y+1)*pitch.y+BagGrid.ItemGap-bottom,
+                    pitch.x-BagGrid.ItemGap+left+right,pitch.y-BagGrid.ItemGap+top+bottom,p);
             }
         }
     }

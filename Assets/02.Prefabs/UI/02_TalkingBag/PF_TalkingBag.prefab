@@ -1973,6 +1973,22 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1699246190794695517}
     m_Modifications:
+    - target: {fileID: 131656557232312256, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_fontSize
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 131656557232312256, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_fontSizeBase
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 1289136337068353992, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_fontSize
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 1289136337068353992, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_fontSizeBase
+      value: 16
+      objectReference: {fileID: 0}
     - target: {fileID: 2279496974559877498, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -2057,11 +2073,60 @@ PrefabInstance:
       propertyPath: m_Name
       value: PF_BagGrid
       objectReference: {fileID: 0}
+    - target: {fileID: 5274234120337516340, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 274.80002
+      objectReference: {fileID: 0}
+    - target: {fileID: 5274234120337516340, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -191.40001
+      objectReference: {fileID: 0}
+    - target: {fileID: 5285852300324499939, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 150.48
+      objectReference: {fileID: 0}
+    - target: {fileID: 5285852300324499939, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 248.76001
+      objectReference: {fileID: 0}
+    - target: {fileID: 5285852300324499939, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -27
+      objectReference: {fileID: 0}
+    - target: {fileID: 5582405665791948480, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -49.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7002781067453681847, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 150.48
+      objectReference: {fileID: 0}
+    - target: {fileID: 7002781067453681847, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 82.44001
+      objectReference: {fileID: 0}
+    - target: {fileID: 7002781067453681847, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -27
+      objectReference: {fileID: 0}
+    - target: {fileID: 7434167853460151955, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: storageRule
+      value: 
+      objectReference: {fileID: 1227678871134146896}
+    - target: {fileID: 7434167853460151955, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+      propertyPath: storageTitle
+      value: 
+      objectReference: {fileID: 5589751804865662552}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+--- !u!224 &1227678871134146896 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 5582405665791948480, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+  m_PrefabInstance: {fileID: 6661148262954444688}
+  m_PrefabAsset: {fileID: 0}
 --- !u!114 &4276835575417469187 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7434167853460151955, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
@@ -2078,6 +2143,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 2279496974559877498, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
   m_PrefabInstance: {fileID: 6661148262954444688}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5589751804865662552 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1289136337068353992, guid: 77135646d9839f34a94afeaca2bd5f79, type: 3}
+  m_PrefabInstance: {fileID: 6661148262954444688}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!1001 &8179439064068050707
 PrefabInstance:
   m_ObjectHideFlags: 0

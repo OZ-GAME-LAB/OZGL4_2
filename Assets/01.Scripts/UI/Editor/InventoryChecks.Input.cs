@@ -72,7 +72,7 @@ namespace GameLab.UI
             Vector2 Point(Component c,float x=0,float y=0){
                 var t=(RectTransform)c.transform;
                 return RectTransformUtility.WorldToScreenPoint(canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.worldCamera,
-                    t.TransformPoint(t.rect.center+new Vector2(x,y)*grid.Pitch));
+                    t.TransformPoint(t.rect.center+new Vector2(x,y)*grid.CellStep));
             }
             int Pointer(Vector2 p,bool pressed=false,float scroll=0){
                 var state=new MouseState {position=p,scroll=Vector2.up*scroll}.WithButton(MouseButton.Left,pressed);

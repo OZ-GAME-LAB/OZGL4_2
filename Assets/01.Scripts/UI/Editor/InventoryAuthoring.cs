@@ -114,14 +114,14 @@ namespace GameLab.UI
         {
             if(show.gameObject.scene.path!=UiValidation.Path)throw new InvalidOperationException();
             var bag=new SerializedObject(show.testBag);
-            bag.FindProperty("maxWidth").intValue=InventoryDesk.MaxSide;
-            bag.FindProperty("maxHeight").intValue=InventoryDesk.MaxSide;
+            bag.FindProperty("maxWidth").intValue=InventoryDesk.MaxColumns;
+            bag.FindProperty("maxHeight").intValue=InventoryDesk.MaxRows;
             int start=bag.FindProperty("startWidth").intValue*bag.FindProperty("startHeight").intValue;
             int step=bag.FindProperty("cellsPerLevel").intValue;
             bag.ApplyModifiedProperties();
             var level=new SerializedObject(show.testLevel);
             level.FindProperty("maxLevel").intValue=level.FindProperty("startLevel").intValue+
-                (InventoryDesk.MaxSide*InventoryDesk.MaxSide-start)/step;
+                (InventoryDesk.MaxSlots-start)/step;
             level.ApplyModifiedProperties();
         }
 

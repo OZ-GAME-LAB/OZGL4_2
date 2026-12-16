@@ -9,18 +9,17 @@ namespace GameLab.UI
         // A scene sample has no live inventory or grid after a domain reload.
         [SerializeField, HideInInspector] Vector2Int[] sampleCells;
         Vector2Int[] Cells=>Application.isPlaying?item.entry?.cells:sampleCells;
-        float Pitch {
+        Vector2 Step {
             get {
-                if(Application.isPlaying)return item.owner.Pitch;
-                // Gallery frames span the occupied columns minus the two outer insets.
-                int columns=1;
-                foreach(var cell in sampleCells)columns=Mathf.Max(columns,cell.x+1);
-                return (graphic.rectTransform.rect.width+BagGrid.ItemGap)/columns;
+                if(Application.isPlaying)return item.owner.CellStep;
+                var span=Vector2Int.one;
+                foreach(var cell in sampleCells)span=Vector2Int.Max(span,cell+Vector2Int.one);
+                return (graphic.rectTransform.rect.size+Vector2.one*BagGrid.ItemGap)/(Vector2)span;
             }
         }
 #else
         Vector2Int[] Cells=>item.entry?.cells;
-        float Pitch=>item.owner.Pitch;
+        Vector2 Step=>item.owner.CellStep;
 #endif
         public bool HasShape=>item && Cells is { Length: > 0 };
         public bool Occupied(Vector2Int cell){
@@ -32,13 +31,13 @@ namespace GameLab.UI
             if(!HasShape)return true;
             var t=(RectTransform)transform;
             if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(t,screenPoint,camera,out var q))return false;
-            float pitch=Pitch;
-            return Occupied(new Vector2Int(Mathf.FloorToInt((q.x-t.rect.xMin+BagGrid.ItemInset)/pitch),Mathf.FloorToInt((t.rect.yMax-q.y+BagGrid.ItemInset)/pitch)));
+            var pitch=Step;
+            return Occupied(new Vector2Int(Mathf.FloorToInt((q.x-t.rect.xMin+BagGrid.ItemInset)/pitch.x),Mathf.FloorToInt((t.rect.yMax-q.y+BagGrid.ItemInset)/pitch.y)));
         }
         public override void ModifyMesh(VertexHelper mesh){
             if(!IsActive()||!HasShape)return;
             var rect=((RectTransform)transform).rect;
-            float pitch=Pitch;
+            var pitch=Step;
             var box=UnityEngine.Sprites.DataUtility.GetOuterUV(item.frame.sprite);
             mesh.Clear();
             if((!Application.isPlaying || item.entry.appearance!=null) && item.frame.sprite.border!=Vector4.zero){
@@ -47,18 +46,18 @@ namespace GameLab.UI
             }
             foreach(var xy in Cells){
                 int i=mesh.currentVertCount;
-                var x=rect.xMin+xy.x*pitch;var y=rect.yMax-xy.y*pitch;float d=pitch-BagGrid.ItemGap;
+                var x=rect.xMin+xy.x*pitch.x;var y=rect.yMax-xy.y*pitch.y;var d=pitch-Vector2.one*BagGrid.ItemGap;
                 var c=item.frame.color;
-                mesh.AddVert(new Vector3(x,y-d),c,new Vector2(box.x,box.y));
+                mesh.AddVert(new Vector3(x,y-d.y),c,new Vector2(box.x,box.y));
                 mesh.AddVert(new Vector3(x,y),c,new Vector2(box.x,box.w));
-                mesh.AddVert(new Vector3(x+d,y),c,new Vector2(box.z,box.w));
-                mesh.AddVert(new Vector3(x+d,y-d),c,new Vector2(box.z,box.y));
+                mesh.AddVert(new Vector3(x+d.x,y),c,new Vector2(box.z,box.w));
+                mesh.AddVert(new Vector3(x+d.x,y-d.y),c,new Vector2(box.z,box.y));
                 mesh.AddTriangle(i,i+1,i+2);mesh.AddTriangle(i,i+2,i+3);
             }
         }
 
         // Share the lining between occupied neighbours. Only the outside of the shape has metal trim.
-        void DrawPocket(VertexHelper mesh,Rect rect,float pitch,Vector4 outer)
+        void DrawPocket(VertexHelper mesh,Rect rect,Vector2 pitch,Vector4 outer)
         {
             var frame=item.frame;
             var inner=UnityEngine.Sprites.DataUtility.GetInnerUV(frame.sprite);
@@ -70,9 +69,9 @@ namespace GameLab.UI
                 bool br=r && b && !Occupied(cell+new Vector2Int(1,1));
                 bool tl=l && t && !Occupied(cell+new Vector2Int(-1,-1));
                 bool tr=r && t && !Occupied(cell+new Vector2Int(1,-1));
-                float x=rect.xMin+cell.x*pitch, y=rect.yMax-cell.y*pitch;
-                float x0=x-(l?BagGrid.ItemInset:0), x1=x+pitch-BagGrid.ItemGap+(r?BagGrid.ItemInset:0);
-                float y0=y-pitch+BagGrid.ItemGap-(b?BagGrid.ItemInset:0), y1=y+(t?BagGrid.ItemInset:0);
+                float x=rect.xMin+cell.x*pitch.x, y=rect.yMax-cell.y*pitch.y;
+                float x0=x-(l?BagGrid.ItemInset:0), x1=x+pitch.x-BagGrid.ItemGap+(r?BagGrid.ItemInset:0);
+                float y0=y-pitch.y+BagGrid.ItemGap-(b?BagGrid.ItemInset:0), y1=y+(t?BagGrid.ItemInset:0);
                 var xs=new Vector4(x0,l?x0:x0+border.x,r?x1:x1-border.z,x1);
                 var ys=new Vector4(y0,b?y0:y0+border.y,t?y1:y1-border.w,y1);
                 var us=new Vector4(outer.x,inner.x,inner.z,outer.z);
@@ -95,7 +94,7 @@ namespace GameLab.UI
                 // Pass the same neighbour flags used by the trim to the lining.
                 int neighbours=(l?1:0)|(r?2:0)|(b?4:0)|(t?8:0);
                 void Vertex(float px,float py,float u,float v){
-                    float sx=(px-x+BagGrid.ItemInset)/pitch,sy=(py-y+pitch-BagGrid.ItemInset)/pitch;
+                    float sx=(px-x+BagGrid.ItemInset)/pitch.x,sy=(py-y+pitch.y-BagGrid.ItemInset)/pitch.y;
                     mesh.AddVert(new Vector3(px,py),frame.color,new Vector4(u,v,2*(neighbours+1)+sy,sx));
                 }
                 int first=mesh.currentVertCount;

@@ -67,9 +67,9 @@ namespace GameLab.UI
                 t.localEulerAngles=new Vector3(0,0,-47);
             }
             if(data.cells!=null&&data.cells.Length>0){
-                Vector2Int c=data.cells[0];var cell=new Vector2(c.x,c.y)*pitch;
-                UiWidget.Place(iconBox,new Rect(cell+new Vector2(6f,3.6f),new Vector2(pitch-16.8f,pitch-24f)));
-                UiWidget.Place(labelBox,new Rect(cell+new Vector2(0,pitch-22.8f),new Vector2(pitch-4.8f,16.8f)));
+                Vector2Int c=data.cells[0];var cell=(Vector2)c*grid.CellStep;
+                UiWidget.Place(iconBox,new Rect(cell+new Vector2(6f,3.6f),grid.CellStep-new Vector2(16.8f,24f)));
+                UiWidget.Place(labelBox,new Rect(cell+new Vector2(0,pitch-22.8f),new Vector2(grid.CellStep.x-4.8f,16.8f)));
                 label.fontSize=12f;badge.gameObject.SetActive(false);
             }
             Select(false);
@@ -94,7 +94,7 @@ namespace GameLab.UI
                 badge.sprite=data.trim;
                 badge.type=Image.Type.Sliced;
                 badge.pixelsPerUnitMultiplier=Mathf.Max(1,data.trim.border.x/badge.pixelsPerUnit/(badgeWidth*.20f));
-                UiWidget.Place(badge.rectTransform,new Rect(start.x*pitch+BagGrid.CellInset,start.y*pitch+BagGrid.CellInset,badgeWidth,badgeWidth*.81f));
+                UiWidget.Place(badge.rectTransform,new Rect(start.x*owner.CellStep.x+BagGrid.CellInset,start.y*owner.CellStep.y+BagGrid.CellInset,badgeWidth,badgeWidth*.81f));
                 cost.text="+"+data.rank;cost.fontSize=Mathf.Min(13.2f,badgeWidth*.61f);
                 cost.color=data.rank==1?new Color32(242,208,154,255):
                     data.rank==2?new Color32(156,223,255,255):new Color32(255,220,106,255);

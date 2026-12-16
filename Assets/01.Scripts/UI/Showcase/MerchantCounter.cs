@@ -211,10 +211,10 @@ namespace GameLab.UI
             var origin=grid.CellCenter(item.Position);
             var end=grid.CellCenter(item.Position+item.Size-Vector2Int.one);
             var rt=(RectTransform)outline.transform;
-            rt.sizeDelta=(Vector2)item.Size*grid.Pitch-Vector2.one*BagGrid.ItemGap;
+            rt.sizeDelta=(Vector2)item.Size*grid.CellStep-Vector2.one*BagGrid.ItemGap;
             rt.position=(origin+end)*.5f;
             outline.gameObject.SetActive(true);
-            outline.Preview(item.Record,grid.Pitch,true);
+            outline.Preview(item.Record,grid.CellStep,true);
             preview.gameObject.SetActive(true);
             preview.sprite=appearance.sprite;
             var pose=preview.rectTransform;

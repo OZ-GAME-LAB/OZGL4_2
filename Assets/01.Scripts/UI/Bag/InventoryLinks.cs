@@ -15,7 +15,7 @@ namespace GameLab.UI
         readonly Dictionary<Vector2Int, Vector2Int> boundary = new();
         readonly List<Vector2> path = new();
         readonly List<Vector2> rises = new();
-        readonly List<(Vector2 center,float halfSize,float delay,bool opening)> pulses = new();
+        readonly List<(Vector2 center,Vector2 halfSize,float delay,bool opening)> pulses = new();
         float pulseTime;
         const float PulseDuration=.48f;
         public int PulseCount => pulses.Count;
@@ -34,8 +34,8 @@ namespace GameLab.UI
             rises.Clear();
             if (focus != null)
             {
-                float pitch = grid.Pitch;
-                scale = Mathf.Min(1, pitch / BagGrid.MaxPitch);
+                var pitch = grid.CellStep;
+                scale = Mathf.Min(1, grid.Pitch / BagGrid.MaxPitch);
                 BagItemView current = null;
                 foreach (var v in grid.Items)
                     if (v.gameObject.activeSelf && v.entry.source == focus) { current = v; break; }
@@ -54,7 +54,7 @@ namespace GameLab.UI
                             var shape=gear.entry.source.Record;
                             int column=shape.width-1;
                             while(column>0 && !shape.IsOccupied(column,0)) column--;
-                            Vector2 point=box.rect.max-new Vector2((shape.width-1-column)*pitch+13.2f*scale,15.6f*scale);
+                            Vector2 point=box.rect.max-new Vector2((shape.width-1-column)*pitch.x+13.2f*scale,15.6f*scale);
                             rises.Add(rectTransform.InverseTransformPoint(box.TransformPoint(point)));
                         }
                     }
@@ -69,7 +69,7 @@ namespace GameLab.UI
             SetVerticesDirty();
         }
 
-        void Connect(BagItemView gem, BagItemView gear, float pitch)
+        void Connect(BagItemView gem, BagItemView gear, Vector2 pitch)
         {
             var source = gem.entry.source;
             var target = gear.entry.source;
@@ -93,7 +93,7 @@ namespace GameLab.UI
             var deltaUI = new Vector2(offset.x, -offset.y);
             var dir = deltaUI.normalized;
             bool far = offset.sqrMagnitude > 1;
-            float inset = pitch * .5f - (far ? 5.7f * scale : 0);
+            float inset = (offset.x==0?pitch.y:pitch.x) * .5f - (far ? 5.7f * scale : 0);
             var start = center + dir * inset;
             var end = far ? center + deltaUI * pitch - dir * inset : start;
             bool first = marks.Count == 0;
@@ -110,7 +110,7 @@ namespace GameLab.UI
         }
 
         // Walk exposed edges clockwise. Internal seams are never part of the path.
-        void Trace(BagItemView view, Vector2 contact, float pitch)
+        void Trace(BagItemView view, Vector2 contact, Vector2 pitch)
         {
             boundary.Clear();
             path.Clear();
@@ -199,7 +199,7 @@ namespace GameLab.UI
             }
         }
 
-        public void Pulse(RectTransform tile,float pitch,float delay,bool opening)
+        public void Pulse(RectTransform tile,Vector2 pitch,float delay,bool opening)
         {
             Vector2 center=rectTransform.InverseTransformPoint(tile.TransformPoint(tile.rect.center));
             pulses.Add((center,pitch*.5f,delay,opening));
@@ -245,8 +245,8 @@ namespace GameLab.UI
             foreach(var p in pulses){
                 float t=(pulseTime-p.delay)/PulseDuration;
                 if(t<0 || t>=1)continue;
-                var half=Vector2.right*p.halfSize;
-                var side=Vector2.up*p.halfSize;
+                var half=Vector2.right*p.halfSize.x;
+                var side=Vector2.up*p.halfSize.y;
                 Quad(p.center-half,p.center+half,side,side,-1,1,p.opening?5:6,t);
             }
             if (Sweeping){

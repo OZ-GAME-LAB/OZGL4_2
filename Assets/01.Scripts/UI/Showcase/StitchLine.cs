@@ -36,8 +36,7 @@ namespace GameLab.UI
             vh.Clear();
             float t=1-(1-phase)*(1-phase);
             if(grid){
-                float pitch=grid.Pitch,half=pitch*.5f;
-                int steps=Mathf.Max(3,Mathf.RoundToInt(pitch/7.8f));
+                var size=grid.CellStep;
                 for(int k=0;k<cells.Count;k++){
                     var cell=cells[k];
                     Vector2 c=rectTransform.InverseTransformPoint(grid.CellCenter(cell));
@@ -45,13 +44,17 @@ namespace GameLab.UI
                         Vector2Int edge=side switch{0=>Vector2Int.down,1=>Vector2Int.right,2=>Vector2Int.up,_=>Vector2Int.left};
                         if(cells.Contains(cell+edge))continue;
                         var along=new Vector2Int(-edge.y,edge.x);
+                        float length=edge.x==0?size.x:size.y;
+                        float half=length*.5f;
+                        float normal=(edge.x==0?size.y:size.x)*.5f;
+                        int steps=Mathf.Max(3,Mathf.RoundToInt(length/7.8f));
                         float start=-half+(cells.Contains(cell-along)?0:4.8f);
                         float end=half-(cells.Contains(cell+along)?0:4.8f);
                         float step=(end-start)/steps;
                         for(int i=0;i<steps;i++){
                             float u=(side+(i+.5f)/steps)*.25f;
                             if(k==cells.Count-1 && u>t)continue;
-                            Vector2 a=c+new Vector2(edge.x,-edge.y)*(half-4.8f)+new Vector2(along.x,-along.y)*(start+(i+.5f)*step);
+                            Vector2 a=c+new Vector2(edge.x,-edge.y)*(normal-4.8f)+new Vector2(along.x,-along.y)*(start+(i+.5f)*step);
                             var tint=k==cells.Count-1&&phase<1&&t-u<.14f?new Color32(255,239,187,255):Thread;
                             Box(vh,a,side%2==0?step*.69f:1.38f,side%2==0?1.38f:step*.69f,tint);
                         }

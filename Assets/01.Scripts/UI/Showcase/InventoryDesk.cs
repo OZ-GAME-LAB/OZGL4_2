@@ -31,9 +31,10 @@ namespace GameLab.UI
         public BagInventory Model => arrangement?.Grid ?? Live;
         public InventoryActions Actions { get; private set; }
         public PracticeTarget Target { get; private set; }
-        public const int MaxSide=6;
+        public const int MaxColumns=7, MaxRows=6;
+        public const int MaxSlots=MaxColumns*MaxRows;
         public bool Expanding => Show && Model.IsExpanding;
-        bool AtLimit=>Show.testLevel.IsMaxLevel || Model.OpenCount>=MaxSide*MaxSide;
+        bool AtLimit=>Show.testLevel.IsMaxLevel || Model.OpenCount>=MaxSlots;
         public BagItem Selected { get; private set; }
         public event Action<BagItem> SelectionChanged;
         public event Action<BagItem> Inspected;
@@ -89,7 +90,7 @@ namespace GameLab.UI
             if(show.Current=="bag/range" || show.Current=="bag/full"){
                 previousTarget=Target;
                 Target=new PracticeTarget();
-                example=new BagInventory{MaxWidth=MaxSide,MaxHeight=MaxSide};
+                example=new BagInventory{MaxWidth=MaxColumns,MaxHeight=MaxRows};
                 example.ResetGrid(show.active.cells);
                 foreach(var entry in show.active.items)
                     if(entry.definition)example.TryAddAt(entry.definition,entry.position,out _);
@@ -538,9 +539,9 @@ namespace GameLab.UI
             if(Model.CanConfirmExpansion)return;
             BagInventory.GetBounds(Model.OpenCells,out var lo,out var hi);
             foreach(var c in choices){lo=Vector2Int.Min(lo,c);hi=Vector2Int.Max(hi,c);}
-            int x=Mathf.Clamp(-1,hi.x-MaxSide+1,lo.x);
-            int y=Mathf.Clamp(-1,hi.y-MaxSide+1,lo.y);
-            var frame=new RectInt(x,y,MaxSide,MaxSide);
+            int x=Mathf.Clamp(-1,hi.x-MaxColumns+1,lo.x);
+            int y=Mathf.Clamp(-1,hi.y-MaxRows+1,lo.y);
+            var frame=new RectInt(x,y,MaxColumns,MaxRows);
             foreach(var c in Model.ExpansionCandidates())
                 if(frame.Contains(c))choices.Add(c);
         }
