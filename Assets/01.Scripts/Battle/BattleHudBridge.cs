@@ -497,6 +497,9 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private void Update()
     {
         if (bag == null || bound == null) return;
+        // 2026-12-16 전찬우 | 메뉴·전투 입력 중복 방지
+        if (panel != null && !panel.gameObject.activeInHierarchy) return;
+        if (uiRoot != null && (uiRoot.HasModal || uiRoot.IsBlocked)) return;
         var keys = Keyboard.current;
         if (keys == null) return;
         if (keys.escapeKey.wasPressedThisFrame) CancelSelection();
