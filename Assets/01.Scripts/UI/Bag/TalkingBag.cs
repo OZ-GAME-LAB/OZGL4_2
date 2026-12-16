@@ -87,7 +87,17 @@ namespace GameLab.UI
             Say(words,instant);
             SetAction(button,key);
         }
+        internal void SetStatus(string text)
+        {
+            SetAction(text,"");
+            action.button.interactable=false;
+            action.Refresh();
+            action.label.fontSize=19.2f;
+            action.label.color=new Color32(227,201,158,255);
+            action.frame.raycastTarget=false;
+        }
         public void SetAction(string text,string shortcut){
+            action.frame.raycastTarget=true;
             action.gameObject.SetActive(!string.IsNullOrEmpty(text));
             action.label.text=text;action.label.fontSize=text!=null&&text.Length>7?19.2f:22.8f;
             action.shortcut.text=shortcut;

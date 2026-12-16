@@ -323,10 +323,12 @@ namespace GameLab.UI
             int taken=arrangement.Taken;
             bool loot=Reward && !sampleTray;
             var bag=Show.Bag;
-            bag.SetAction(opening?"상자 여는 중":loot?$"담은 물건 {taken}개":"선택 취소","");
-            bag.action.button.interactable=!loot;
-            bag.action.Refresh();
-            if(loot)bag.action.label.alpha=1;
+            if(loot)bag.SetStatus(opening?"상자 여는 중":$"담은 물건 {taken}개");
+            else{
+                bag.SetAction(opening?"상자 여는 중":"선택 취소","");
+                bag.action.button.interactable=true;
+                bag.action.Refresh();
+            }
             cancel.gameObject.SetActive(loot && !opening);
             skip.gameObject.SetActive(!opening && Reward && taken==0);
             confirm.gameObject.SetActive(!opening && (!Reward || taken>0));

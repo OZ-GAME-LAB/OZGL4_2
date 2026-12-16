@@ -32,10 +32,7 @@ namespace GameLab.UI
             thread.gameObject.SetActive(true);
             thread.Display(grid,model,minimal);
             progress.Display(null,model,minimal);
-            bag.SetAction($"{count} / {total}칸 선택","");
-            bag.action.button.interactable=false;
-            bag.action.Refresh();
-            bag.action.label.alpha=1;
+            bag.SetStatus($"{count} / {total}칸 선택");
             Place(1,"growth:clear","다시 고르기",count>0,914.4f);
             Place(0,"action",total+"칸 확장",remaining==0,1262.4f);
             void Place(int index,string command,string text,bool active,float left){
