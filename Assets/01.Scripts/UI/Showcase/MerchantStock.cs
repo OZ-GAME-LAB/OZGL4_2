@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace GameLab.UI
+{
+    // A run-local display model for DEV_UIManagement. Never writes to the item database.
+    internal sealed class MerchantStock
+    {
+        readonly Dictionary<BagItem,int> quotes=new();
+        public BagInventory Grid {get;}
+        public Vector2Int Extent {get;}
+
+        public MerchantStock(ItemData[] goods,int[] prices,BagInventory player)
+        {
+            var layout=goods.OrderByDescending(x=>x.Data.height)
+                .ThenBy(x=>x.Data.height==1?(int)x.Data.category:0)
+                .ThenBy(x=>x.Data.height==1?x.Data.id:0).ToList();
+            int area=layout.Sum(x=>x.Data.ShapeText.Count(c=>c=='1'));
+            float best=float.NegativeInfinity;
+            // Leave enough room for a sale. Keep stock positions stable throughout a visit.
+            int limit=Mathf.Max(10,Mathf.CeilToInt(Mathf.Sqrt(area+4))+3);
+            for(int w=3;w<=limit;w++)
+            for(int h=Mathf.Max(3,w-2);h<=Mathf.Min(w+1,limit);h++){
+                if(w*h-area<4)continue;
+                var candidate=new BagInventory{MaxWidth=w,MaxHeight=h};
+                candidate.ResetGrid(w,h);
+                if(!layout.All(item=>candidate.TryAdd(item,out _)))continue;
+                int fits=0;
+                foreach(var own in player.Items){
+                    using var attempt=new BagInventory.Arrangement(candidate,new[]{own.Data},1);
+                    if(attempt.Pack(attempt.Offers[0]))fits++;
+                }
+                float fill=(float)area/(w*h);
+                float unit=Mathf.Min(81.6f,535f/Mathf.Max(w,h));
+                float score=fits*6+unit*.07f-Mathf.Abs(fill-.79f)*10-Mathf.Abs(w-h)*.26f-(w<h?.5f:0);
+                if(score<=best)continue;
+                best=score;
+                Grid=candidate;
+                Extent=new Vector2Int(w,h);
+            }
+            if(Grid==null)throw new System.InvalidOperationException("Check the showcase stock dimensions.");
+            var remaining=new List<BagItem>(Grid.Items);
+            for(int i=0;i<goods.Length;i++){
+                var item=remaining.Find(it=>it.Data==goods[i]);
+                quotes.Add(item,prices[i]);
+                remaining.Remove(item);
+            }
+        }
+
+        // Retain the exact quote for a buyback, including duplicate stacks with different ranks.
+        public int Price(BagItem item)=>quotes.TryGetValue(item,out int price)?price:
+            item.Record.id==11001?7:4;
+
+        public sealed class Offer : System.IDisposable
+        {
+            readonly MerchantStock shop;
+            readonly BagInventory from,to;
+            readonly BagInventory.Arrangement draft;
+            readonly int rank;
+            public readonly bool Selling;
+            public readonly BagItem Item,Placement;
+            public readonly int Amount;
+            public bool Available=>from.Find(Item.Uid)==Item && Item.Enhancement==rank
+                && !from.IsExpanding && draft!=null && draft.CanFinish;
+            public int Delta=>Selling?Amount:-Amount;
+
+            public Offer(MerchantStock shop,BagInventory player,BagItem item,bool selling)
+            {
+                this.shop=shop;
+                Item=item;
+                rank=item.Enhancement;
+                Selling=selling;
+                Amount=shop.Price(item);
+                from=selling?player:shop.Grid;
+                to=selling?shop.Grid:player;
+                if(from.IsExpanding || to.IsExpanding || from.Find(item.Uid)!=item
+                    || rank<0 || rank>InventoryActions.MaxEnhancement
+                    || (rank>0 && item.Record.category==ItemCategory.Consumable))return;
+                draft=new BagInventory.Arrangement(to,new[]{item.Data},1);
+                var copy=draft.Offers[0];
+                for(int i=0;i<item.QuarterTurns;i++)draft.Rotate(copy,1);
+                if(draft.Pack(copy))Placement=copy;
+            }
+
+            public bool Commit(int gold,out BagItem received)
+            {
+                received=null;
+                if(!Available || gold+Delta<0 || !draft.Commit(out _))return false;
+                var added=to.ItemAt(Placement.OccupiedCells().First());
+                for(int i=0;i<rank;i++){
+                    if(to.TryEnhance(added,InventoryActions.MaxEnhancement))continue;
+                    to.Remove(added);
+                    return false;
+                }
+                if(!from.Remove(Item)){
+                    to.Remove(added);
+                    return false;
+                }
+                shop.quotes.Remove(Item);
+                shop.quotes[added]=Amount;
+                received=added;
+                return true;
+            }
+            public void Dispose()=>draft?.Dispose();
+        }
+    }
+}

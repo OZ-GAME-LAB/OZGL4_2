@@ -14,25 +14,31 @@ namespace GameLab.UI
         public CanvasGroup transition;
         public Image inputBlocker;
         public AudioSource voice;
+        [SerializeField] AudioSource buttonVoice;
         public bool reduceMotion, muted;
         public float volume=1;
         public bool IsBlocked => inputBlocker && inputBlocker.gameObject.activeSelf;
         public bool HasModal => stack.Count!=0;
         public bool Dragging => dragCancel!=null;
+        internal Transform NavigationScope => IsBlocked || Dragging || targetingCancel != null ? null :
+            HasModal ? stack.Peek().root.transform : screens;
         public bool CapturesGameInput => IsBlocked || HasModal || Dragging || targetingCancel!=null;
         readonly Stack<(GameObject root,GameObject focus,CanvasGroup group,bool enabled)> stack=new();
         readonly Dictionary<AudioClip,float> cooldowns=new();
         Action dragCancel,targetingCancel;
         float lastSound=-1;
         Coroutine fade;
-        public void Play(AudioClip clip)
+        // A screen change stops its own effects while the button that opened it finishes.
+        public void PlayButton(AudioClip clip) => Play(clip,buttonVoice);
+        public void Play(AudioClip clip) => Play(clip,voice);
+        void Play(AudioClip clip,AudioSource channel)
         {
-            if (!clip || !voice || muted || !style || !style.sounds) return;
+            if (!clip || !channel || muted || !style || !style.sounds) return;
             float now=Time.unscaledTime;
             if(now-lastSound<.045f || cooldowns.TryGetValue(clip,out var until) && until>now)return;
             lastSound=now;
             cooldowns[clip]=now+style.sounds.cooldown;
-            voice.PlayOneShot(clip,style.sounds.volume*Mathf.Clamp01(volume));
+            channel.PlayOneShot(clip,style.sounds.volume*Mathf.Clamp01(volume));
         }
         public void SetDrag(Action cancel) => dragCancel=cancel;
         public void SetTarget(Action cancel) => targetingCancel=cancel;
@@ -92,6 +98,9 @@ namespace GameLab.UI
             if(fade!=null)StopCoroutine(fade);
             Release();
         }
-        void OnDisable()=>ResetView();
+        void OnDisable(){
+            ResetView();
+            if(buttonVoice)buttonVoice.Stop();
+        }
     }
 }

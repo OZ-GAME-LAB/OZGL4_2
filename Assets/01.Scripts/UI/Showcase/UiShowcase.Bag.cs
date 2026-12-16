@@ -21,6 +21,7 @@ namespace GameLab.UI
         partial void TickScene();
         partial void OtherAction(string command,ref bool handled);
         partial void BeforeChange(){
+            if(LiveBag)inventory.Detach();
             version++;if(currentPanel){currentPanel.requests.Cancel();currentPanel.feedback.Stop();}
             if(tooltip)tooltip.Hide();
             ExitScene();if(arena)arena.Display(false,0);
@@ -39,22 +40,39 @@ namespace GameLab.UI
             if(currentPanel.bagSlot&&currentPanel.bagSlot.gameObject.activeSelf){
                 Bag=currentPanel.bag;
                 readout=currentPanel.Find("hud_readout_0");
+                RefreshForecast();
                 Bag.Requested+=Handle;Bag.FoldOffset+=MoveReadout;
                 Bag.grid.Chosen+=Pick;Bag.grid.Inspected+=Inspect;Bag.grid.Dropped+=Move;Bag.grid.CellClicked+=Cell;
+                ProjectInventory();
+                if(Current=="battle/menu"){
+                    var storage=currentPanel.Find("control_button_0");
+                    int limit=InventoryDesk.MaxSide*InventoryDesk.MaxSide;
+                    storage.texts[1].text=active.cells.Length+" / "+limit+"칸";
+                    storage.control.button.interactable=active.cells.Length<limit;
+                    storage.control.Refresh();
+                }
                 arrangement=active.items;
+                Bag.grid.FitAllCells=true;
                 Bag.grid.CanDrag=active.screen=="bag";Bag.Speed=speed;
                 Bag.Configure(active.folded,active.bubble,active.line,active.action,
                     active.mode=="aim"?"Esc":InBattle?"Space":"",true);
                 Bag.grid.Present(active.cells,active.choices,active.items,Used(active));
-                Bag.mana.Display(active.mana,active.limit,active.mode=="aim"?2:0);
+                var aimed=active.mode=="aim"?System.Array.Find(active.items,i=>i.kind=="blade" || i.kind=="focus"):null;
+                Bag.mana.Display(active.mana,active.limit,aimed?.cost??0);
                 Bag.action.button.interactable=Current!="expand";Bag.action.Refresh();
-                if(active.mode=="aim"){selection="blade1";Bag.grid.Highlight(selection);root.SetTarget(CancelSelection);LookAt(0);}
+                if(aimed!=null){selection=aimed.id;Bag.grid.Highlight(selection);root.SetTarget(CancelSelection);LookAt(0);DescribeGear(aimed);}
                 if(active.mode=="motion")Bag.React(BagReaction.Attack);
                 if(active.mode=="guard")Bag.React(BagReaction.Guard);
+                PreviewAction();
             }
             EnterScene();
+            if(LiveBag){
+                Bag.grid.Chosen-=Pick;Bag.grid.Inspected-=Inspect;Bag.grid.Dropped-=Move;Bag.grid.CellClicked-=Cell;
+                Bag.FoldOffset-=MoveReadout;
+                inventory.Attach(this);
+            }
         }
-        bool InBattle=>active.screen=="enemy"||active.screen=="battle";
+        bool InBattle=>active!=null && (active.screen=="enemy"||active.screen=="battle");
         int Used(UiExample s){
             int n=0;foreach(var t in s.items)n+=(t.cells!=null&&t.cells.Length>0)?t.cells.Length:t.size.x*t.size.y;return n;
         }
@@ -68,46 +86,48 @@ namespace GameLab.UI
         public void LookAt(int i){
             if(!Bag)return;
             if(i<0||i>=EnemyCount)return;
-            if(!showMock){
-                Bag.face.target=currentPanel.battle.plates[i];Target=i;
-                currentPanel.battle.Focus(i,selection!=null);return;
-            }
-            var actor=stage?stage.Find("actor_actor_"+(1+i)):null;
-            if(actor!=null&&actor.anchor.gameObject.activeInHierarchy){
-                Bag.face.target=actor.anchor;Target=i;
-                if(currentPanel.battle)currentPanel.battle.Focus(i,selection!=null);
-            }
+            Bag.face.target=currentPanel.battle.plates[i];Target=i;
+            currentPanel.battle.Focus(i,selection!=null);
         }
         void Inspect(BagItemView view){
             if(tooltip&&active.screen=="bag"){
                 if(!view)tooltip.Hide();
                 else tooltip.Inspect((RectTransform)view.transform,root.tooltipLayer,view.entry.icon,view.entry.title,
-                    view.entry.kind=="gem"?"같은 열의 무기 피해 +2":"빈칸으로 끌어 배치하세요.");
+                    view.entry.detail);
                 return;
             }
             if(selection!=null||readout==null||!InBattle||Current=="battle/menu")return;
             if(!view){if(tooltip)tooltip.Hide();else RestoreReadout();return;}
             var t=view.entry;
-            var description=t.kind switch {"blade"=>"적 하나에게 피해 14","shield"=>"이번 턴에 방어 8","potion"=>"체력을 회복합니다.","gem"=>"같은 열에 있는 무기를 강화합니다.",_=>"아이템 정보"};
+            var description=t.detail;
             var name=t.title+(t.cost>=0?"     마나 "+t.cost:"");
-            if(tooltip)tooltip.Inspect((RectTransform)view.transform,root.tooltipLayer,t.icon,name,description);
+            if(tooltip)tooltip.Inspect((RectTransform)view.transform,root.tooltipLayer,t.icon,name,description,t.effect);
             else Describe(name,description);
         }
+        void RefreshForecast(){
+            var hud=currentPanel.battle;
+            if(hud && hud.forecastIcon)
+                hud.forecastIcon.enabled=readout!=null && readout.texts.Length>=5 && readout.texts[4].gameObject.activeSelf;
+        }
         void Describe(string title,string detail){
+            if(currentPanel.battle && currentPanel.battle.forecastIcon)currentPanel.battle.forecastIcon.enabled=false;
             if(readout==null||readout.texts.Length<2)return;
             var texts=readout.texts;float w=readout.anchor.rect.width;
             for(int i=0;i<texts.Length;i++){
                 var t=texts[i];t.gameObject.SetActive(i<2);if(i>=2)continue;
-                t.text=i==0?title:detail;t.fontSize=i==0?18:16;
+                t.text=i==0?title:detail;
+                t.enableAutoSizing=false;
+                t.fontSize=i==0?19:16;
+                t.fontStyle=i==0?TMPro.FontStyles.Bold:TMPro.FontStyles.Normal;
                 t.alignment=TMPro.TextAlignmentOptions.MidlineLeft;
                 t.color=i==0?root.style.theme.text:Color.white;
-                UiWidget.Place(t.rectTransform,new Rect(54,11+i*30,w-65,24));
+                UiWidget.Place(t.rectTransform,new Rect(26,12+i*30,w-46,24));
             }
         }
         void RestoreReadout(){
             if(readout==null)return;
             var data=System.Array.Find(active.layout,w=>w.key==readout.key);
-            if(data!=null){readout.Apply(data,root.style);MoveReadout(Bag.Folded?283:0);}
+            if(data!=null){readout.Apply(data,root.style);RefreshForecast();MoveReadout(Bag.Folded?283:0);}
         }
         public void Pick(string id){
             if(resultAt>=0||root.IsBlocked||Current=="battle/menu")return;
@@ -125,15 +145,13 @@ namespace GameLab.UI
             if(item.cost>Bag.mana.Value){Describe("마나가 부족합니다.","다른 장비를 고르세요.");return;}
             var current=Bag.grid.Items[System.Array.IndexOf(active.items,item)];
             Vector2 end=root.screens.InverseTransformPoint(current.transform.position);
-            currentPanel.feedback.Play(new Vector2(244,-344),end+new Vector2(800,-450),root.style.theme.mana,root.reduceMotion);
+            Vector2 source=root.screens.InverseTransformPoint(Bag.mana.transform.position);
+            var center=new Vector2(800,-450);
+            currentPanel.feedback.Play(source+center,end+center,root.style.theme.mana,root.reduceMotion);
             selection=id;Bag.grid.Highlight(id);Bag.mana.Display(Bag.mana.Value,Bag.mana.Limit,item.cost);
             root.SetTarget(CancelSelection);root.Play(root.style.sounds.select);Bag.SetAction("선택 취소","Esc");
             if(item.kind=="blade"||item.kind=="focus"){
-                var preview=System.Array.Find(samples.Resolve("battle/aim").layout,x=>x.key=="hud_readout_0");
-                if(item.kind=="blade"&&readout!=null&&preview!=null&&preview.labels.Length<=readout.texts.Length){
-                    readout.Apply(preview,root.style);
-                    MoveReadout(Bag.Folded?283:0);
-                }else Describe(item.title+"     마나 "+item.cost,"공격할 적을 고르세요.");
+                DescribeGear(item);
                 LookAt(0);Say("누굴 먼저 칠까?");
             }else Submit("use:"+id);
         }
@@ -175,7 +193,7 @@ namespace GameLab.UI
             if(arrangement==active.items)arrangement=(BagEntry[])active.items.Clone();
             int i=System.Array.IndexOf(active.items,preview);
             arrangement[i]=new BagEntry{id=id,kind=preview.kind,title=preview.title,detail=preview.detail,icon=preview.icon,
-                trim=preview.trim,cost=preview.cost,tilt=preview.tilt,size=preview.size,position=pos};
+                trim=preview.trim,cost=preview.cost,tilt=preview.tilt,size=preview.size,position=pos,appearance=preview.appearance,definition=preview.definition};
             CancelSelection();Bag.grid.Present(active.cells,active.choices,arrangement,Used(active));
         }
         void Cell(Vector2Int pos){
@@ -195,6 +213,18 @@ namespace GameLab.UI
             root.SetTarget(null);Bag.action.button.interactable=false;
         }
         partial void BagCommand(string command,ref bool handled){
+            if(LiveBag && inventory.Expanding && command=="growth:clear"){
+                inventory.Model.ClearExpansionSelection();
+                handled=true;
+                return;
+            }
+            if(LiveBag && command=="action"){
+                handled=true;
+                if(inventory.Sorting)inventory.BackFromTray();
+                else if(inventory.Expanding)inventory.ConfirmExpansion();
+                else if(CanReturn)Back();else Show("village");
+                return;
+            }
             OtherAction(command,ref handled);
             if(handled||!Bag||Current=="battle/menu")return;
             handled=true;
@@ -218,7 +248,30 @@ namespace GameLab.UI
             if(selection!=null){if(resultAt<0)CancelSelection();return;}
             Submit("end-turn");
         }
+        // The test hero has no world-space head marker. The arena projects its centre in HUD units.
+        Vector2 HeroValueOrigin(){
+            if(arena && arena.hero && currentPanel.battle.Project(arena.hero.position,out var p))
+                return new Vector2(p.x,p.y+177);
+            return new Vector2(635,-501);
+        }
+        void PresentResult(BagEntry item,int target){
+            var hud=currentPanel.battle;
+            if(!hud || item==null)return;
+            hud.ProjectAll();
+            var origin=HeroValueOrigin();
+            var key=item.definition?item.definition.Data.effectKey:"";
+            switch(key){
+                case "PhysicalDamage":case "Pierce":
+                    var plate=hud.plates[Mathf.Clamp(target,0,hud.plates.Length-1)];
+                    hud.ShowValue(BattleValue.Damage,item.magnitude,plate.anchoredPosition+Vector2.up*(plate.rect.height*.5f+32),root.reduceMotion);
+                    break;
+                case "Block":hud.ShowValue(BattleValue.Block,item.magnitude,origin,root.reduceMotion);break;
+                case "Heal":hud.ShowValue(BattleValue.Heal,item.magnitude,origin,root.reduceMotion);break;
+                default:hud.Impact(item.title,origin,root.style.theme.text,root.reduceMotion);break;
+            }
+        }
         partial void Playback(){
+            if(LiveBag)return;
             TickScene();
             currentPanel.feedback.Tick(Time.unscaledDeltaTime*speed);
             if(!Bag||Current=="battle/menu")return;
@@ -229,20 +282,18 @@ namespace GameLab.UI
                 var queue=currentPanel.requests;
                 if(!queue.Reply(queue.Current.ticket,!refuseNext,refuseNext?"사용 불가":""))return;
                 if(refuseNext){refuseNext=false;CancelSelection();Describe("사용할 수 없습니다.","다른 대상을 고르세요.");return;}
-                if(pending=="end-turn"){if(arena)arena.React(-1,false);currentPanel.battle.ShowStatus(30,48,0,38);currentPanel.battle.Impact("-8",new Vector2(635,-390),root.style.theme.warning,root.reduceMotion);Bag.React(BagReaction.Hurt);Describe("피격 후 체력     30 / 48","잿빛 검병에게 피해 8을 받았습니다.");return;}
+                if(pending=="end-turn"){if(arena)arena.React(-1,false);currentPanel.battle.ShowStatus(previewHP-8,48,0,previewHP);currentPanel.battle.ShowValue(BattleValue.Hurt,8,HeroValueOrigin(),root.reduceMotion);Bag.React(BagReaction.Hurt);Describe($"피격 후 체력     {previewHP-8} / 48","잿빛 검병에게 피해 8을 받았습니다.");return;}
                 var item=System.Array.Find(active.items,i=>i.id==selection);
                 if(item!=null){
                     var mode=item.kind=="shield"?"battle/guard":"battle/motion";
                     int i=Target;
-                    if(active.screen=="enemy"||active.mode=="expanded"||i>0){
+                    bool hit=item.definition && item.definition.Data.effectKey is "PhysicalDamage" or "Pierce";
+                    if(active.screen=="enemy"||active.mode=="expanded"||i>0||(!hit && item.kind!="shield")){
                         Bag.React(item.kind=="shield"?BagReaction.Guard:BagReaction.Attack);
                         CancelSelection();
-                    }else Show(mode,true);
+                    }else {Show(mode,true);PreviewAction(item);}
                     if(arena)arena.React(-1,true);
-                    if(currentPanel.battle){
-                        var plate=currentPanel.battle.plates[Mathf.Min(i,currentPanel.battle.plates.Length-1)];
-                        currentPanel.battle.Impact(item.kind=="shield"?"+7":"-14",plate.anchoredPosition+Vector2.up*72,root.style.theme.text,root.reduceMotion);
-                    }
+                    PresentResult(item,i);
                     return;
                 }
             }
@@ -251,10 +302,10 @@ namespace GameLab.UI
             var es=UnityEngine.EventSystems.EventSystem.current;
             bool focused=es&&es.currentSelectedGameObject&&es.currentSelectedGameObject.GetComponent<UnityEngine.UI.Button>();
             if(!focused&&k.spaceKey.wasPressedThisFrame&&Bag.action.button.IsInteractable())Handle("action");
-            if(k.digit1Key.wasPressedThisFrame)Pick("blade1");
-            if(k.digit2Key.wasPressedThisFrame)Pick("shield2");
-            if(k.digit3Key.wasPressedThisFrame)Pick("potion3");
-            if(k.digit4Key.wasPressedThisFrame)Pick("gem4");
+            if(k.digit1Key.wasPressedThisFrame)PickSlot(0);
+            if(k.digit2Key.wasPressedThisFrame)PickSlot(1);
+            if(k.digit3Key.wasPressedThisFrame)PickSlot(2);
+            if(k.digit4Key.wasPressedThisFrame)PickSlot(3);
             if(selection!=null&&currentPanel.battle){
                 int n=currentPanel.battle.VisibleCount;
                 if(n>0&&k.leftArrowKey.wasPressedThisFrame)LookAt((Target+n-1)%n);

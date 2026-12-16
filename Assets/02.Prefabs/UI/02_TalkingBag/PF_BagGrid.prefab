@@ -267,7 +267,7 @@ MonoBehaviour:
   content: {fileID: 7176084243190832179}
   scroll: {fileID: 5080760390388448388}
   slotPrefab: {fileID: 240275369113950321, guid: bc17a447ce1ad7b43ae817bd720ca977, type: 3}
-  itemPrefab: {fileID: 2990634462525065156, guid: d556f5862813bbd40aa66da40a625984, type: 3}
+  itemPrefab: {fileID: 4583118607135954057, guid: 02f807e6d825ffd4991297fb6fbbd695, type: 3}
   capacity: {fileID: 131656557232312256}
   style: {fileID: 11400000, guid: b1c625fb314be574e9196026c539092f, type: 2}
   CanDrag: 0
@@ -443,7 +443,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 138, y: -156}
+  m_AnchoredPosition: {x: 138, y: -160}
   m_SizeDelta: {x: 276, y: 228}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &6276315986900274508

@@ -1,0 +1,129 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace GameLab.UI
+{
+    public sealed class InventoryPickButton : Button, IScrollHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, ICanvasRaycastFilter
+    {
+        public Image icon;
+        public InventoryFloorArt surface;
+        public Vector2 Bounds {get;private set;}
+        float thickness;
+        ItemAppearance appearance;
+        public ItemAppearance Appearance=>appearance;
+        public Vector3 WorldCenter {get;set;}
+        public Vector2 Extent { get; private set; }
+        public BagItem Item { get; private set; }
+        public Sprite Front { get; private set; }
+        public void Present(BagItem item, BagEntry art, bool packed, bool blocked)
+        {
+            if(Item!=item)SetFocus(false);
+            Item=item;
+            gameObject.SetActive(item!=null && !packed);
+            if(item==null)return;
+            icon.enabled=true;
+            surface.InWorld=false;
+            Front=art.icon;
+            appearance=art.appearance;
+            var ground=appearance?.groundSprite;
+            icon.sprite=ground?ground:Front;
+            var size=new Vector2(item.Data.Data.width,item.Data.Data.height);
+            float longest=Mathf.Max(size.x,size.y);
+            bool bulky=size.x>=2;
+            bool gem=item.Record.category==ItemCategory.Gem;
+            bool potion=item.Record.category==ItemCategory.Consumable;
+            float extent=longest>=3?304:bulky?224:longest>=2?193:gem?82:potion?107:148;
+            Vector2 bounds=size*(extent/longest);
+            float aspect=icon.sprite.rect.width/icon.sprite.rect.height;
+            if(appearance?.model){
+                var size3=appearance.model.bounds.size;
+                aspect=size3.x/size3.y;
+                icon.sprite=Front;
+            }
+            if(aspect>size.x/size.y)bounds.y=bounds.x/aspect;else bounds.x=bounds.y*aspect;
+            if(appearance!=null && appearance.floorLength>0)
+                bounds*=appearance.floorLength/Mathf.Max(bounds.x,bounds.y);
+            thickness=potion?8:bulky?10:gem?7:5;
+            Bounds=bounds;
+            if(surface.model)surface.model.SetEffect(art.effect);
+            icon.material=appearance?.model?null:art.effect;
+            icon.color=blocked?new Color(.61f,.6f,.59f):Color.white;
+            transform.localScale=Vector3.one;
+        }
+        public void Project(Vector2 center,Quaternion pose,float scale,float height)
+        {
+            var t=(RectTransform)transform;
+            t.anchoredPosition=center;
+            if(!isActiveAndEnabled || !icon.enabled)return;
+            icon.rectTransform.sizeDelta=Bounds*scale;
+            Extent=surface.Pose(pose,thickness*scale,Bounds*scale,appearance,height);
+            t.sizeDelta=Extent+Vector2.one*30;
+        }
+        public void ShowArt(bool visible)
+        {
+            icon.enabled=visible;
+            if(surface.model)surface.model.gameObject.SetActive(visible);
+        }
+
+        // 각 아이템이 차지하는 화면 영역과 바닥 경계를 기준으로 크기를 맞춘다.
+        // 이미 챙긴 물건의 자리도 유지해 클릭할 때 나머지 물건이 움직이지 않게 한다.
+        public void Fit(InventoryPickButton[] others, Vector2 area)
+        {
+            if(Item==null)return;
+            var centerPos=((RectTransform)transform).anchoredPosition;
+            var xy=new Vector2(centerPos.x,-centerPos.y);
+            var space=Vector2.Min(xy,area-xy)-Vector2.one*10;
+            float scale=Mathf.Min(1,2*space.x/Extent.x,2*space.y/Extent.y);
+            foreach(var other in others){
+                if(other==this || other.Item==null)continue;
+                var gap=centerPos-((RectTransform)other.transform).anchoredPosition;
+                var span=(Extent+other.Extent)*.5f;
+                float fit=Mathf.Max((Mathf.Abs(gap.x)-23)/span.x,(Mathf.Abs(gap.y)-23)/span.y);
+                scale=Mathf.Min(scale,fit);
+            }
+            transform.localScale=Vector3.one*Mathf.Max(.1f,scale);
+        }
+        public bool IsRaycastLocationValid(Vector2 screen,Camera camera)
+        {
+            if(!icon || !icon.enabled || Item==null)return false;
+            var art=icon.rectTransform;
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(art,screen,camera,out var local) &&
+                surface.Contains(local,art.rect.size,15);
+        }
+        void SetFocus(bool focused){if(surface)surface.Focus(focused);}
+        InventoryDesk desk;
+        protected override void Awake()
+        {
+            base.Awake();
+            desk=GetComponentInParent<InventoryDesk>();
+            onClick.AddListener(()=>desk.Take(this));
+        }
+        public override void OnPointerEnter(PointerEventData e)
+        {
+            base.OnPointerEnter(e);
+            SetFocus(true);
+            if(desk)desk.InspectOffer(this);
+        }
+        public override void OnPointerExit(PointerEventData e)
+        {
+            base.OnPointerExit(e);
+            SetFocus(false);
+            if(desk)desk.InspectOffer(null);
+        }
+        public void OnScroll(PointerEventData e)
+        {
+            if(Mathf.Abs(e.scrollDelta.y)<.001f)return;
+            desk.TurnOffer(Item,e.scrollDelta.y>0?1:-1);
+            e.Use();
+        }
+        public void OnBeginDrag(PointerEventData e)
+        {
+            if(e.button!=PointerEventData.InputButton.Left)return;
+            e.eligibleForClick=false;
+            desk.StartOffer(this,e);
+        }
+        public void OnDrag(PointerEventData e)=>desk.DragOffer(Item,e,false);
+        public void OnEndDrag(PointerEventData e)=>desk.DragOffer(Item,e,true);
+    }
+}

@@ -16,5 +16,6 @@ MonoBehaviour:
   expand: {fileID: 8300000, guid: 5c1b415907c099e41a0f43125861a58c, type: 3}
   hit: {fileID: 8300000, guid: 40ecbb18f7c81634d8c3b5a56fea3db0, type: 3}
   jingle: {fileID: 8300000, guid: 93ce381f118b28940a68eae7887bcbcd, type: 3}
+  button: {fileID: 8300000, guid: 866fac9e7aac71646a1025b9576a3b65, type: 3}
   volume: 0.35
   cooldown: 0.12

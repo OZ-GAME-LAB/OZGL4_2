@@ -27,6 +27,35 @@ namespace GameLab.UI
         Vector2 rest;
         UiRoot root;
         BagReaction reaction;
+        public Shader polish;
+        public Image[] hardware;
+        Material reflection;
+        float settleTime=1,weight;
+        static readonly int Strike=Shader.PropertyToID("_Strike");
+
+        // Let the eye and suspended ornaments register a placement without shifting the hit area.
+        public void Attend(Vector3 world,float impulse,bool catchLight=false){
+            if(root && root.reduceMotion)return;
+            var viewport=grid.scroll.viewport;
+            Vector2 offset=(Vector2)viewport.InverseTransformPoint(world)-viewport.rect.center;
+            float side=Mathf.Clamp(1.75f*offset.x/viewport.rect.width,-.8f,.8f);
+            face.Look(new Vector2(side,.74f-.38f*offset.y/viewport.rect.height),catchLight?.48f:.24f);
+            if(impulse<=0)return;
+            settleTime=0;
+            weight=(side<0?-1:1)*impulse;
+            if(!catchLight || !polish || !polish.isSupported)return;
+            if(!reflection)reflection=new Material(polish){hideFlags=HideFlags.HideAndDontSave};
+            reflection.SetVector(Strike,new Vector4(0,.64f,-1,0));
+            foreach(var fitting in hardware)fitting.material=reflection;
+            reflecting=true;
+        }
+        bool reflecting;
+        void EndReflection(){
+            if(!reflecting)return;
+            foreach(var fitting in hardware)if(fitting && fitting.material==reflection)fitting.material=null;
+            reflecting=false;
+        }
+        void OnDestroy(){if(reflection)Destroy(reflection);}
         void Awake(){
             rest=rig.anchoredPosition;
             fold.onClick.AddListener(()=>SetFolded(!Folded,true));
@@ -35,6 +64,7 @@ namespace GameLab.UI
         }
         void OnEnable(){root=GetComponentInParent<UiRoot>();}
         void OnDisable(){
+            EndReflection();settleTime=1;
             motionTime=10;strength=0;time=0;
             if(rig)rig.anchoredPosition=rest;
             foreach(var r in joints)if(r)r.localRotation=Quaternion.identity;
@@ -52,7 +82,10 @@ namespace GameLab.UI
             action.label.text=text;action.label.fontSize=text!=null&&text.Length>7?16:19;
             action.shortcut.text=shortcut;
             bool cancel=shortcut=="Esc";
-            var keyRect=cancel?new Rect(153.109f,10,25.766f,18):new Rect(146,10,38,18);
+            var slot=actionSlot.rect.size;
+            float keyWidth=cancel?26:38;
+            var keyRect=new Rect(slot.x-30-keyWidth*.5f,(slot.y-18)*.5f,keyWidth,18);
+            UiWidget.Place(arrow.rectTransform,new Rect(18,(slot.y-24)*.5f,24,24));
             UiWidget.Place(action.shortcut.rectTransform,keyRect);UiWidget.Place(keycap.rectTransform,keyRect);
             keycap.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));
             arrow.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));arrow.text=cancel?"×":"→";
@@ -75,7 +108,8 @@ namespace GameLab.UI
             contentClip.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,283-shift);
             body.gameObject.SetActive(shift<282.99f);contentClip.gameObject.SetActive(shift<282.99f);
             footer.anchoredPosition=new Vector2(200,-532+shift);
-            actionSlot.anchoredPosition=new Vector2(200,-528+shift);
+            // The centre of the stitched inset sits above the footer's leather edge.
+            actionSlot.anchoredPosition=new Vector2(198.5f,-525+shift);
             FoldOffset?.Invoke(shift);
         }
         public void React(BagReaction kind){
@@ -88,6 +122,11 @@ namespace GameLab.UI
         }
         public void Animate(float dt,bool reduce){
             time+=dt;motionTime+=dt;
+            if(settleTime<1)settleTime=reduce?1:settleTime+dt;
+            if(reflecting){
+                if(settleTime>=.64f)EndReflection();
+                else reflection.SetVector(Strike,new Vector4(settleTime,.64f,-1,0));
+            }
             folded=Mathf.MoveTowards(folded,Folded?1:0,reduce?1:dt/style.bag.foldSeconds);
             if(previous!=folded)FoldPose();
             face.Tick(dt,reduce);mana.Tick(time,dt,reduce);
@@ -99,6 +138,10 @@ namespace GameLab.UI
                 float phase=(motionTime-track.delay)/track.seconds;
                 float weight=reduce||phase<0||phase>=1?0:Mathf.Sin(phase*Mathf.PI*3.35f)*Mathf.Pow(1-phase,2)*strength;
                 float angle=track.degrees*weight;
+                if(settleTime<.8f && !track.vertical && Mathf.Abs(track.degrees)>6){
+                    float t=Mathf.Max(0,settleTime-track.delay);
+                    angle+=track.degrees*weight*Mathf.Exp(-7.5f*t)*Mathf.Sin(t*19);
+                }
                 if(joint==zip)angle-=face.aperture*7;
                 if(track.vertical)joint.anchoredPosition=new Vector2(198.5f,-51.5f+angle);
                 else joint.localRotation=Quaternion.Euler(0,0,angle);

@@ -1,0 +1,271 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GameLab.UI
+{
+    // One non-interactive overlay in the scroll content. The desk owns the link rules.
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class InventoryLinks : MaskableGraphic
+    {
+        public const float Duration = .86f;
+        readonly List<(Vector2 center, Vector2 dir, bool distant)> marks = new();
+        readonly List<(Vector2 center, Vector2 side, float distance)> ribbon = new();
+        readonly List<(Vector2 from, Vector2 to, Vector2 sideA, Vector2 sideB, float start, float end, bool linked)> edges = new();
+        readonly Dictionary<Vector2Int, Vector2Int> boundary = new();
+        readonly List<Vector2> path = new();
+        readonly List<Vector2> rises = new();
+        readonly List<(Vector2 center,float halfSize,float delay,bool opening)> pulses = new();
+        float pulseTime;
+        const float PulseDuration=.48f;
+        public int PulseCount => pulses.Count;
+        float progress, scale;
+        public int MarkerCount => marks.Count;
+        public int RisingCount => Sweeping ? rises.Count : 0;
+        public Vector2 FirstContact => marks[0].center;
+        public bool Sweeping => marks.Count > 0 && progress < 1;
+
+        public void Display(BagGrid grid, BagItem focus, bool reduceMotion, bool activated=false)
+        {
+            var previous = marks.Count;
+            var oldCenter = previous > 0 ? marks[0].center : Vector2.zero;
+            marks.Clear();
+            edges.Clear();
+            rises.Clear();
+            if (focus != null)
+            {
+                float pitch = grid.Pitch;
+                scale = Mathf.Min(1, pitch / 68);
+                BagItemView current = null;
+                foreach (var v in grid.Items)
+                    if (v.gameObject.activeSelf && v.entry.source == focus) { current = v; break; }
+                if (current)
+                {
+                    foreach (var v in grid.Items)
+                    {
+                        if (!v.gameObject.activeSelf || !v.Linked) continue;
+                        if (focus.Record.category == ItemCategory.Gem) Connect(current, v, pitch);
+                        else Connect(v, current, pitch);
+                        if (activated && !reduceMotion)
+                        {
+                            var gear=focus.Record.category==ItemCategory.Gem?v:current;
+                            if (gear==current && rises.Count>0) continue;
+                            var box=gear.frame.rectTransform;
+                            var shape=gear.entry.source.Record;
+                            int column=shape.width-1;
+                            while(column>0 && !shape.IsOccupied(column,0)) column--;
+                            Vector2 point=box.rect.max-new Vector2((shape.width-1-column)*pitch+11*scale,13*scale);
+                            rises.Add(rectTransform.InverseTransformPoint(box.TransformPoint(point)));
+                        }
+                    }
+                }
+            }
+            enabled = marks.Count > 0 || pulses.Count > 0;
+            if (marks.Count==0) { if(enabled)SetVerticesDirty(); return; }
+            rectTransform.SetAsLastSibling();
+            // Hover, click and refresh may all report the same connection.
+            if (activated || previous != marks.Count || oldCenter != marks[0].center) progress = 0;
+            if (reduceMotion) progress = 1;
+            SetVerticesDirty();
+        }
+
+        void Connect(BagItemView gem, BagItemView gear, float pitch)
+        {
+            var source = gem.entry.source;
+            var target = gear.entry.source;
+            var offset = Vector2Int.zero;
+            int best = int.MaxValue;
+            foreach (var cell in target.OccupiedCells())
+            {
+                var delta = cell - source.Position;
+                if (delta.x != 0 && delta.y != 0) continue;
+                if (source.Record.effectKey == "RowBlockBonus" && delta.y != 0 ||
+                    source.Record.effectKey == "ColumnAttackBonus" && delta.x != 0) continue;
+                // A gem in the crook of an L still gives just one bonus.
+                int score = 2 * delta.sqrMagnitude + (delta.y == 0 ? 0 : 1);
+                if (score >= best) continue;
+                offset = delta;
+                best = score;
+            }
+            if (offset == Vector2Int.zero) return;
+            var box = gem.frame.rectTransform;
+            var center = (Vector2)rectTransform.InverseTransformPoint(box.TransformPoint(box.rect.center));
+            var deltaUI = new Vector2(offset.x, -offset.y);
+            var dir = deltaUI.normalized;
+            bool far = offset.sqrMagnitude > 1;
+            float inset = pitch * .5f - (far ? 4.75f * scale : 0);
+            var start = center + dir * inset;
+            var end = far ? center + deltaUI * pitch - dir * inset : start;
+            bool first = marks.Count == 0;
+            AddMark(start, dir, far);
+            if (far) AddMark(end, -dir, true);
+            if (first || gem.Linked) Trace(gem, start, pitch);
+            if (first || gear.Linked) Trace(gear, end, pitch);
+        }
+
+        void AddMark(Vector2 center, Vector2 dir, bool far)
+        {
+            foreach (var m in marks) if (m.center == center) return;
+            marks.Add((center, dir, far));
+        }
+
+        // Walk exposed edges clockwise. Internal seams are never part of the path.
+        void Trace(BagItemView view, Vector2 contact, float pitch)
+        {
+            boundary.Clear();
+            path.Clear();
+            var item = view.entry.source;
+            var record = item.Record;
+            var first = Vector2Int.zero;
+            for (int y = 0; y < record.height; y++)
+            for (int x = 0; x < record.width; x++)
+            {
+                if (!record.IsOccupied(x, y)) continue;
+                var a = new Vector2Int(x, y);
+                var b = a + Vector2Int.right;
+                var c = b + Vector2Int.up;
+                var d = a + Vector2Int.up;
+                if (boundary.Count == 0) first = a;
+                if (!record.IsOccupied(x, y-1)) boundary[a] = b;
+                if (!record.IsOccupied(x+1, y)) boundary[b] = c;
+                if (!record.IsOccupied(x, y+1)) boundary[c] = d;
+                if (!record.IsOccupied(x-1, y)) boundary[d] = a;
+            }
+            var box = view.frame.rectTransform;
+            var origin = (Vector2)rectTransform.InverseTransformPoint(box.TransformPoint(
+                new Vector2(box.rect.xMin - 2, box.rect.yMax + 2)));
+            var p = first;
+            int nearest = 0;
+            float best = float.MaxValue;
+            for (int i = 0; i < boundary.Count; i++)
+            {
+                if (!boundary.TryGetValue(p, out var next)) return;
+                var vertex = origin + new Vector2(p.x, -p.y) * pitch;
+                var mid = vertex + new Vector2(next.x-p.x, p.y-next.y) * (pitch * .5f);
+                float dist = (mid - contact).sqrMagnitude;
+                if (dist < best) { best = dist; nearest = i; }
+                path.Add(vertex);
+                p = next;
+                if (p == first) break;
+            }
+            int n = path.Count;
+            if (n < 4 || p != first) return;
+            Vector2 Inset(int i)
+            {
+                Vector2 tangent = (path[(i+1)%n] - path[(i+n-1)%n]) / pitch;
+                var normal = new Vector2(Mathf.Sign(tangent.y), -Mathf.Sign(tangent.x));
+                if (Mathf.Abs(tangent.y) < .5f) normal.x = 0;
+                if (Mathf.Abs(tangent.x) < .5f) normal.y = 0;
+                return path[i] + normal * (2 + 1.4f * scale);
+            }
+            // Round each turn and use the same cross-section on both sides of a seam.
+            ribbon.Clear();
+            float length = 0, phase = 0;
+            void Add(Vector2 center, Vector2 normal)
+            {
+                if (ribbon.Count > 0) length += Vector2.Distance(ribbon[ribbon.Count-1].center, center);
+                ribbon.Add((center, normal * (3.25f * scale), length));
+            }
+            float radius = 4.8f * scale;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 vertex = Inset(i);
+                Vector2 incoming = (vertex - Inset((i+n-1)%n)).normalized;
+                Vector2 outgoing = (Inset((i+1)%n) - vertex).normalized;
+                if (incoming == outgoing) Add(vertex, Vector2.Perpendicular(incoming));
+                else
+                {
+                    Vector2 pivot = vertex + (outgoing - incoming) * radius;
+                    for (int j = 0; j <= 3; j++)
+                    {
+                        float t = j / 3f;
+                        var point = pivot + Vector2.Lerp(-outgoing, incoming, t).normalized * radius;
+                        Add(point, Vector2.Perpendicular(Vector2.Lerp(incoming, outgoing, t).normalized));
+                    }
+                }
+                if (i == nearest)
+                {
+                    var end = ribbon[ribbon.Count-1].center;
+                    phase = length + Vector2.Dot(contact-end, outgoing);
+                }
+            }
+            Add(ribbon[0].center, ribbon[0].side.normalized);
+            for (int i = 1; i < ribbon.Count; i++)
+            {
+                var a = ribbon[i-1];
+                var b = ribbon[i];
+                edges.Add((a.center, b.center, a.side, b.side,
+                    (a.distance-phase)/length, (b.distance-phase)/length, view.Linked));
+            }
+        }
+
+        public void Pulse(RectTransform tile,float pitch,float delay,bool opening)
+        {
+            Vector2 center=rectTransform.InverseTransformPoint(tile.TransformPoint(tile.rect.center));
+            pulses.Add((center,pitch*.5f,delay,opening));
+            enabled=true;
+            rectTransform.SetAsLastSibling();
+            SetVerticesDirty();
+        }
+        public void ClearPulses()
+        {
+            if(pulses.Count==0)return;
+            pulses.Clear();
+            pulseTime=0;
+            enabled=marks.Count>0;
+            if(enabled)SetVerticesDirty();
+        }
+        void Update() => Advance(Time.unscaledDeltaTime);
+
+        public void Advance(float delta)
+        {
+            if (delta <= 0 || (!Sweeping && pulses.Count==0)) return;
+            if(Sweeping)progress = Mathf.Min(1, progress + delta / Duration);
+            if(pulses.Count>0){
+                pulseTime+=delta;
+                if(pulseTime>=pulses[pulses.Count-1].delay+PulseDuration)ClearPulses();
+            }
+            SetVerticesDirty();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            void Quad(Vector2 a, Vector2 b, Vector2 sideA, Vector2 sideB, float u, float v, float kind,float time=-1)
+            {
+                if(time<0)time=progress;
+                int i = mesh.currentVertCount;
+                mesh.AddVert(a-sideA, color, new Vector4(u,-1,time,kind));
+                mesh.AddVert(a+sideA, color, new Vector4(u, 1,time,kind));
+                mesh.AddVert(b+sideB, color, new Vector4(v, 1,time,kind));
+                mesh.AddVert(b-sideB, color, new Vector4(v,-1,time,kind));
+                mesh.AddTriangle(i,i+1,i+2);
+                mesh.AddTriangle(i,i+2,i+3);
+            }
+            foreach(var p in pulses){
+                float t=(pulseTime-p.delay)/PulseDuration;
+                if(t<0 || t>=1)continue;
+                var half=Vector2.right*p.halfSize;
+                var side=Vector2.up*p.halfSize;
+                Quad(p.center-half,p.center+half,side,side,-1,1,p.opening?5:6,t);
+            }
+            if (Sweeping){
+                foreach (var e in edges)
+                    Quad(e.from, e.to, e.sideA, e.sideB, e.start, e.end, e.linked ? 2 : 3);
+                foreach(var point in rises)
+                {
+                    var center=point+Vector2.up*((Mathf.SmoothStep(0,1,progress)*9-4)*scale);
+                    var half=Vector2.right*(16*scale);
+                    var side=Vector2.Perpendicular(half);
+                    Quad(center-half,center+half,side,side,-1,1,4);
+                }
+            }
+            foreach (var m in marks)
+            {
+                var reach = m.dir * (32*scale);
+                var side = Vector2.Perpendicular(reach);
+                Quad(m.center-reach, m.center+reach, side, side, -1, 1, m.distant ? 1 : 0);
+            }
+        }
+    }
+}
