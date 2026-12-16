@@ -18,7 +18,60 @@ public sealed class BagItem
     // 아이템 모양의 왼쪽 위 칸이 놓인 가방 좌표 (x 는 오른쪽, y 는 아래쪽으로 증가)
     public Vector2Int Position { get; internal set; }
 
-    public ItemRecord Record => Data.Data;
+    // 기존 구현은 항상 원본의 점유 방향을 사용했다.
+    // public ItemRecord Record => Data.Data;
+    public int QuarterTurns { get; private set; }
+    public int Enhancement { get; internal set; }
+    ItemRecord rotated;
+    public ItemRecord Record => QuarterTurns == 0 ? Data.Data : rotated;
+
+    // 좌상단 기준, 시계 방향이 양수. 원본 에셋은 다른 복사본과 공유한다.
+    public static Vector2Int TurnCell(Vector2Int p, Vector2Int size, int direction) =>
+        direction > 0 ? new Vector2Int(size.y-1-p.y, p.x) : new Vector2Int(p.y, size.x-1-p.x);
+
+    public ItemRecord Turned(int direction)
+    {
+        var src = Record;
+        var next = src;
+        next.width = src.height;
+        next.height = src.width;
+        if (!string.IsNullOrEmpty(src.shape))
+        {
+            var rows = new string[next.height];
+            var line = new char[next.width];
+            var size = new Vector2Int(next.width, next.height);
+            for (int y = 0; y < next.height; y++)
+            {
+                for (int x = 0; x < next.width; x++)
+                {
+                    var p = TurnCell(new Vector2Int(x,y), size, -direction);
+                    line[x] = src.IsOccupied(p.x,p.y) ? '1' : '0';
+                }
+                rows[y] = new string(line);
+            }
+            next.shape = string.Join("/", rows);
+        }
+        return next;
+    }
+
+    internal void ApplyTurn(int direction, ItemRecord record)
+    {
+        rotated = record;
+        QuarterTurns = (QuarterTurns + (direction > 0 ? 1 : 3)) % 4;
+    }
+    internal void CopyRotationFrom(BagItem from)
+    {
+        rotated = from.rotated;
+        QuarterTurns = from.QuarterTurns;
+    }
+
+    // 드래그 중에는 이 복사본만 돌린다. 취소하면 원래 아이템에는 변경이 없다.
+    internal BagItem PreviewCopy()
+    {
+        var copy = new BagItem(Uid, Data, Position) { Enhancement = Enhancement };
+        copy.CopyRotationFrom(this);
+        return copy;
+    }
     public Vector2Int Size => new Vector2Int(Record.width, Record.height);
 
     public BagItem(int uid, ItemData data, Vector2Int position)
@@ -45,7 +98,8 @@ public sealed class BagItem
 ///   플레이어는 지금 열린 칸(또는 이번에 고른 칸)과 상하좌우로 붙은 칸 중에서 고르고,
 ///   고른 수가 목표치(SelectionTarget)와 같을 때 ConfirmExpansion 으로 확정한다.
 /// </summary>
-public sealed class BagInventory
+// public sealed class BagInventory
+public sealed partial class BagInventory
 {
     // 상하좌우 이웃 방향
     static readonly Vector2Int[] Directions = { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
@@ -63,6 +117,8 @@ public sealed class BagInventory
     public event Action<BagItem> ItemAdded;
     public event Action<BagItem, Vector2Int> ItemMoved;     // (아이템, 이전 위치)
     public event Action<BagItem> ItemRemoved;
+    public event Action<BagItem> ItemRotated;
+    public event Action<BagItem> ItemEnhanced;
     public event Action<int> ExpansionGranted;               // 새로 받은 확장 칸 수
     public event Action<IReadOnlyList<Vector2Int>> Expanded; // 이번에 열린 칸들
 
@@ -211,6 +267,37 @@ public sealed class BagInventory
         added = new BagItem(nextUid++, data, position);
         items.Add(added);
         ItemAdded?.Invoke(added);
+        NotifyChanged();
+        return true;
+    }
+
+    /// <summary>점유 칸이 모두 비었을 때만 해당 인스턴스의 방향을 바꾼다.</summary>
+    public bool TryRotate(BagItem item, int direction, Vector2Int pivot)
+    {
+        if (direction == 0 || item == null || !items.Contains(item) || !item.OccupiesLocal(pivot)) return false;
+        var next = item.Turned(direction);
+        // 먼저 커서 밑의 칸을 유지하고, 벽에 걸리면 원래 경계 상자의 좌상단도 시도한다.
+        var old = item.Position;
+        var position = old + pivot - BagItem.TurnCell(pivot, item.Size, direction);
+        if (!CanPlace(next, position, item))
+        {
+            if (position == old || !CanPlace(next, old, item)) return false;
+            position = old;
+        }
+        item.ApplyTurn(direction,next);
+        item.Position = position;
+        ItemRotated?.Invoke(item);
+        if (position != old) ItemMoved?.Invoke(item,old);
+        NotifyChanged();
+        return true;
+    }
+
+    public bool TryEnhance(BagItem item, int limit)
+    {
+        if (item == null || !items.Contains(item) || item.Enhancement >= limit ||
+            item.Record.category == ItemCategory.Consumable) return false;
+        item.Enhancement++;
+        ItemEnhanced?.Invoke(item);
         NotifyChanged();
         return true;
     }
