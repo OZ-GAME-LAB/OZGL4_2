@@ -9,7 +9,7 @@ namespace OZGL4.MonsterTest.Editor
     public static class MonsterMapPlay
     {
         const string Key = "OZGL4.MonsterTest.MapMotion";
-        const string Path = "Assets/00.Scenes/TestScene/MapBattleTest.unity";
+        const string Path = "Assets/00.Scenes/Test/etc/TestScene/MapBattleTest.unity";
 
         static MonsterMapPlay()
         {

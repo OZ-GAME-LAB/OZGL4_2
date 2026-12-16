@@ -43,7 +43,7 @@ namespace OZGL4.Monsters
 
         internal static string Resolve(MonsterUnit unit, DataManager data, int id)
         {
-            var grade = unit.IsElite ? MonsterGrade.Elite : MonsterGrade.Normal;
+            var grade = unit.Grade;
             var type = MonsterActionSource.DbType(unit.Type);
             if (data && id > 0 && data.TryGetMonsterRecord(id, out var record) &&
                 record.grade == grade && record.type == type && !string.IsNullOrWhiteSpace(record.displayName))
@@ -63,6 +63,8 @@ namespace OZGL4.Monsters
                     return match.Data.displayName.Trim();
             }
 
+            if (unit.Type == MonsterType.MidBoss) return "중간보스";
+            if (unit.Type == MonsterType.FinalBoss) return "최종보스";
             string role = unit.Type switch
             {
                 MonsterType.Physical => "물리형",

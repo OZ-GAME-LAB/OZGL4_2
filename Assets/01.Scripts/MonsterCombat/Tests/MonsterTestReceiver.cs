@@ -28,11 +28,11 @@ namespace OZGL4.MonsterTest
             return true;
         }
 
-        public void Guard()
+        public void Guard(int amount = BlockPerUse)
         {
             if (!Spend()) return;
             Guarded = true;
-            Block += BlockPerUse;
+            Block += amount;
         }
 
         public int TakeHit(int amount)

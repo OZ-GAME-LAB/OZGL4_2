@@ -31,7 +31,7 @@ namespace OZGL4.Monsters
             }
         }
 
-        public int Damage(int attack, int percent) =>
-            (int)Math.Min(int.MaxValue, attack * (decimal)percent * (100m + Power) * (100m + Vulnerability) / 1000000m);
+        public int Damage(int attack, int percent, int selfPower = 0) =>
+            (int)Math.Min(int.MaxValue, attack * (decimal)percent * (100m + Power + selfPower) * (100m + Vulnerability) / 1000000m);
     }
 }

@@ -6,7 +6,9 @@ namespace OZGL4.Monsters
     {
         Physical,
         Magic,
-        Support
+        Support,
+        MidBoss,
+        FinalBoss
     }
 
     [DisallowMultipleComponent]
@@ -33,6 +35,12 @@ namespace OZGL4.Monsters
 
         public MonsterType Type => type;
         public bool IsElite => isElite;
+        public MonsterGrade Grade => type switch
+        {
+            MonsterType.MidBoss => MonsterGrade.MidBoss,
+            MonsterType.FinalBoss => MonsterGrade.FinalBoss,
+            _ => isElite ? MonsterGrade.Elite : MonsterGrade.Normal
+        };
         public int CurrentHp => Health.CurrentHp;
         public int MaxHp => Health.MaxHp;
         public bool IsDead => CurrentHp == 0;

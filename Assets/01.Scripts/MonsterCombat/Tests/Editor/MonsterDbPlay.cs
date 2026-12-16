@@ -22,10 +22,16 @@ namespace OZGL4.MonsterTest.Editor
         [MenuItem("Tools/Monster/DB Play/Elite")]
         public static void Elite() => Open("EliteQuarterViewTest");
 
+        [MenuItem("Tools/Monster/DB Play/Mid Boss")]
+        public static void MidBoss() => Open("MidBossQuarterViewTest");
+
+        [MenuItem("Tools/Monster/DB Play/Final Boss")]
+        public static void FinalBoss() => Open("FinalBossQuarterViewTest");
+
         static void Open(string scene)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-            string path = $"Assets/00.Scenes/TestScene/MonsterTestScene/{scene}.unity";
+            string path = $"Assets/00.Scenes/Test/CHA/MonsterTestScene/{scene}.unity";
             if (SceneManager.GetActiveScene().path != path || SceneManager.sceneCount != 1)
             {
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

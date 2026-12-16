@@ -35,6 +35,8 @@ namespace OZGL4.MonsterTest
         public bool Done => Hero == null || Hero.Hp == 0 || Slots.All(s => s.Unit.IsDead);
         readonly Queue<string> history = new();
         IMonsterArenaView presentation;
+        BossArena boss;
+        int GuardValue => boss ? boss.Block : MonsterTestReceiver.BlockPerUse;
         Camera view;
         Font font;
         int selected;
@@ -64,6 +66,7 @@ namespace OZGL4.MonsterTest
                 arena.Slots = MonsterArenaData.Load(units, grade, managed, out var label);
                 arena.Provider = label;
                 arena.presentation = (IMonsterArenaView)owner;
+                arena.boss = owner as BossArena;
                 arena.presentation.Bind(arena);
                 arena.Resize();
                 arena.Restart();
@@ -119,6 +122,8 @@ namespace OZGL4.MonsterTest
         {
             OZGL4.Monsters.MonsterType.Physical => unit.IsElite ? Key.StealGold : Key.Taunt,
             OZGL4.Monsters.MonsterType.Magic => unit.IsElite ? Key.DamageTakenUp : Key.ManaBurn,
+            OZGL4.Monsters.MonsterType.MidBoss => Key.SelfBuff,
+            OZGL4.Monsters.MonsterType.FinalBoss => Key.ReflectBuff,
             _ => unit.IsElite ? Key.AllyDamageUp : Key.ChargeHeavyAttack
         };
 
@@ -186,16 +191,29 @@ namespace OZGL4.MonsterTest
         public void Attack(bool magic)
         {
             if (Busy || Done || !Hero.Spend()) return;
-            int damage = Battle.Hit(selected, MonsterTestReceiver.Attack, magic);
+            int hp = Hero.Hp;
+            int damage = Battle.Hit(selected, boss ? boss.Attack : MonsterTestReceiver.Attack, magic);
+            if (boss) boss.Flash(damage, hp - Hero.Hp);
             Record($"{Slots[selected].Source.Record.displayName} 피격 -{damage}");
             Refresh();
+            CountItem();
+        }
+
+        void CountItem()
+        {
+            if (!Done && Battle.ItemUsed())
+            {
+                Record("아이템 사용 한도 도달 / 턴 종료");
+                EndTurn();
+            }
         }
 
         public void Defend()
         {
             if (Busy || Done || Hero.Mana <= 0) return;
-            Hero.Guard();
-            Record($"방어도 +{MonsterTestReceiver.BlockPerUse}");
+            Hero.Guard(GuardValue);
+            Record($"방어도 +{GuardValue}");
+            CountItem();
         }
 
         public void EndTurn()
@@ -238,14 +256,16 @@ namespace OZGL4.MonsterTest
         {
             var s = Slots[i];
             if (s.Unit.IsDead) return "전투 불능";
+            if (s.HideIn == 0) return "?  행동 예고 숨김";
             var step = Battle.Preview(i);
             if (step == null) return "시전 차단";
             if (Battle.Finished(i)) return "행동 완료";
             var a = step.Action;
-            if (step.Strike) return (s.Released ? "강공격" : s.Intent.key == Key.Heal ? "회복 대상 없음 → 공격" : "공격")
+            if (step.Strike) return (s.Released || a.key == Key.HeavyAttack ? "강공격" : s.Intent.key == Key.Heal ? "회복 대상 없음 → 공격" : "공격")
                 + $" {Battle.AttackPreview(i)}";
             return a.key switch
             {
+                Key.SelfBuff or Key.ReflectBuff => $"{a.displayName} {a.value}% / {a.turns}턴",
                 Key.Heal => $"회복 +{a.value} → {Slots[step.Target].Source.Record.displayName}",
                 Key.Defend => $"방어 {a.value}%",
                 Key.Taunt => $"도발 {a.turns}턴",
@@ -302,14 +322,14 @@ namespace OZGL4.MonsterTest
             GUI.color = new Color(.07f,.08f,.15f,.96f);
             GUI.DrawTexture(new Rect(0, y, w, Bottom), Texture2D.whiteTexture);
             GUI.color = Color.white;
-            string phase = Done ? (Hero.Hp == 0 ? "패배" : "승리") : Busy ? "적 행동 중" :
+            string phase = Done ? (Hero.Hp == 0 ? "패배" : "승리") : Busy ? "적 행동 중" : Battle.IntentHidden ? "예상 피해 ?" :
                 $"예상 피해 {Math.Min(Hero.Hp,Math.Max(0, Battle.Incoming()-Hero.Block))}";
             GUI.Label(new Rect(14,y+6,670,30), $"R{Battle.Round}     HP {Hero.Hp}/100    MP {Hero.Mana}/3    방어 {Hero.Block}    골드 {Hero.Gold}    {phase}", label);
-            GUI.Label(new Rect(14,y+36,670,30), $"강화 +{Battle.Power}% ({Battle.PowerTurns}턴)    취약 +{Battle.Vulnerability}% ({Battle.VulnerabilityTurns}턴)    {Slots[selected].Source.Record.displayName} 선택", label);
+            GUI.Label(new Rect(14,y+36,630,30), boss ? boss.Status : $"강화 +{Battle.Power}% ({Battle.PowerTurns}턴)    취약 +{Battle.Vulnerability}% ({Battle.VulnerabilityTurns}턴)    {Slots[selected].Source.Record.displayName} 선택", label);
             GUI.enabled = !Busy && !Done && Hero.Mana > 0;
             if (GUI.Button(new Rect(12,y+78,120,50),"물리 공격",button)) Attack(false);
             if (GUI.Button(new Rect(138,y+78,120,50),"마법 공격",button)) Attack(true);
-            if (GUI.Button(new Rect(264,y+78,110,50),$"방어 +{MonsterTestReceiver.BlockPerUse}",button)) Defend();
+            if (GUI.Button(new Rect(264,y+78,110,50),$"방어 +{GuardValue}",button)) Defend();
             GUI.enabled = !Busy && !Done;
             if (GUI.Button(new Rect(380,y+78,118,50),"턴 종료",button)) EndTurn();
             GUI.enabled = !Busy;

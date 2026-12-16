@@ -22,7 +22,7 @@ namespace OZGL4.Monsters
             public readonly MonsterActionRecord Action;
             public readonly int Target;
             public readonly bool Retargeted;
-            public bool Strike => Action.key == Key.Attack || Actor.Released;
+            public bool Strike => Action.key is Key.Attack or Key.HeavyAttack || Actor.Released;
             internal Step(MonsterTurnPlanner actor, MonsterActionRecord action, int target, bool changed)
             {
                 Actor = actor;
@@ -97,6 +97,7 @@ namespace OZGL4.Monsters
         void BeginRound()
         {
             Round++;
+            ForceEndRequested = false;
             cursor = 0;
             effects.Refresh(Round);
             foreach (var s in slots)
@@ -120,17 +121,34 @@ namespace OZGL4.Monsters
             return result;
         }
 
+        public bool IntentHidden => slots.Any(s => !s.Unit.IsDead && s.HideIn == 0);
+        public bool ItemUsed()
+        {
+            if (executing || Round == 0 || ForceEndRequested) return false;
+            foreach (var slot in slots)
+                if (slot.CountUse()) ForceEndRequested = true;
+            return ForceEndRequested;
+        }
+        public bool ForceEndRequested { get; private set; }
+
         public int Hit(int index, int amount, bool magic)
         {
-            if (executing || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
+            if (executing || ForceEndRequested || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
             var s = slots[index];
             var r = s.Source.Record;
             int ratio = magic ? r.magicTaken : r.physicalTaken;
             int damage = s.Unit.TakeDamage((int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m));
+            if (!s.Unit.IsDead && s.Reflect > 0)
+            {
+                int reflected = (int)(damage * (long)s.Reflect / 100);
+                if (reflected > 0) LogReflection(player.TakeHit(reflected));
+            }
             if (damage > 0 && !s.Unit.IsDead && s.Interrupt(magic))
                 Log?.Invoke($"{r.displayName} 시전 차단");
             return damage;
         }
+
+        void LogReflection(int amount) => Log?.Invoke($"반사 피해 {amount}");
 
         Step Resolve(MonsterTurnPlanner s)
         {
@@ -142,7 +160,7 @@ namespace OZGL4.Monsters
             return new Step(s, target < 0 ? s.Source.Attack : s.Intent, target, target != s.HealTarget);
         }
 
-        public Step Preview(int index) => Resolve(slots[index]);
+        public Step Preview(int index) => slots[index].HideIn == 0 ? null : Resolve(slots[index]);
 
         // 가중치를 다시 뽑지 않고 현재 순서대로 남은 공격을 합산한다. 방어도는 수신자가 처리한다.
         public int Incoming() => Forecast(-1);
@@ -150,6 +168,7 @@ namespace OZGL4.Monsters
 
         int Forecast(int requested)
         {
+            if (IntentHidden) return 0;
             var projected = effects;
             int sum = 0;
             for (int i = cursor; i < slots.Length; i++)
@@ -158,7 +177,7 @@ namespace OZGL4.Monsters
                 if (step == null) continue;
                 if (step.Strike)
                 {
-                    int damage = projected.Damage(step.Actor.Unit.AttackDamage, step.Action.value);
+                    int damage = projected.Damage(step.Actor.Unit.AttackDamage, step.Action.value, step.Actor.SelfPower);
                     if (requested == i) return damage;
                     sum += damage;
                 }
@@ -191,11 +210,16 @@ namespace OZGL4.Monsters
             string result;
             if (step.Strike)
             {
-                int amount = player.TakeHit(effects.Damage(s.Unit.AttackDamage, a.value));
-                result = (s.Intent.key == Key.Heal ? "회복 대상 없음 → " : s.Released ? "강" : "") + $"공격 피해 {amount}";
+                int amount = player.TakeHit(effects.Damage(s.Unit.AttackDamage, a.value, s.SelfPower));
+                result = (s.Intent.key == Key.Heal ? "회복 대상 없음 → " : s.Released || a.key == Key.HeavyAttack ? "강" : "") + $"공격 피해 {amount}";
             }
             else switch (a.key)
             {
+                case Key.SelfBuff:
+                case Key.ReflectBuff:
+                    s.Buff(a);
+                    result = $"{a.displayName} {a.value}% / {a.turns}턴";
+                    break;
                 case Key.Defend:
                     s.Guard = a.value;
                     s.GuardUntil = Round + a.turns;
