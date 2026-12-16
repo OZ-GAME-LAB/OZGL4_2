@@ -194,6 +194,8 @@ namespace GameLab.UI
                 if(has)card.note.text=busy?"장비에 마력을 부여했어요.":left==0?"이곳에서 마력 부여를 마쳤어요.":max?"다른 장비를 골라 보세요.":left==1?"마력을 부여하면 이곳에서 체력을 회복할 수 없어요.":$"남은 횟수 {left}회  ·  마력을 부여하면 회복할 수 없어요.";
             }
             submit.control.Refresh();
+            if(!Busy && (Spent || resultSample))
+                card.FinishActions(show.currentPanel.Find("control_j-btn_2"),submit);
         }
 
         public bool CanSubmit(int gold)=>!resultSample && remaining<=0 && Eligible(Selected) &&

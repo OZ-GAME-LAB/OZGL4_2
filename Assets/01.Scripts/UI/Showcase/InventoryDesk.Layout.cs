@@ -70,10 +70,11 @@ namespace GameLab.UI
             Label(area.Find("Combat").GetComponent<TMP_Text>(),189.6f,438f,146.4f,43.2f,25.2f,true);
             Label(stats,480f,438f,444f,43.2f,22.8f,true);
             Place((RectTransform)expand.transform,858f,438f,218.4f,60f);
-            Label(feedback,540f,511.2f,916.8f,40.8f,21.6f);
+            Label(feedback,540f,Show.Run?548.4f:511.2f,916.8f,40.8f,21.6f);
             Place((RectTransform)enhance.transform,252f,WorkshopCard.ActionY,273.6f,WorkshopCard.ActionHeight);
             Place((RectTransform)remove.transform,540f,WorkshopCard.ActionY,273.6f,WorkshopCard.ActionHeight);
-            Place((RectTransform)discard.transform,828f,WorkshopCard.ActionY,273.6f,WorkshopCard.ActionHeight);
+            if(Show.Run)Place((RectTransform)discard.transform,830.4f,438f,225.6f,62.4f);
+            else Place((RectTransform)discard.transform,828f,WorkshopCard.ActionY,273.6f,WorkshopCard.ActionHeight);
             Label(hint,540f,663.6f,940.8f,38.4f,19.2f);
         }
 

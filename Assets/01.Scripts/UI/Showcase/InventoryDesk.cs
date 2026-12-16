@@ -638,7 +638,6 @@ namespace GameLab.UI
                 expand.gameObject.SetActive(false);
                 enhance.gameObject.SetActive(false);
                 remove.gameObject.SetActive(false);
-                UiWidget.Place((RectTransform)discard.transform,new Rect(403.2f,WorkshopCard.ActionY-WorkshopCard.ActionHeight*.5f,273.6f,WorkshopCard.ActionHeight));
                 Detail();
                 return;
             }
@@ -668,6 +667,7 @@ namespace GameLab.UI
             SetAction(use,Show.PracticeTools && active && item.Record.category!=ItemCategory.Gem);
             SetAction(enhance,!Show.Run && active && item.Record.category!=ItemCategory.Consumable && item.Enhancement<InventoryActions.MaxEnhancement);
             SetAction(remove,active);
+            discard.gameObject.SetActive(!Show.Run || active);
             SetAction(discard,active);
             if(!ledgerVisible){
                 var leading=item==null?backing.rectTransform:status.rectTransform;

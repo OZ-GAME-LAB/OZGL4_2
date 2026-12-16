@@ -43,6 +43,15 @@ namespace GameLab.UI
             }
         }
 
+        internal void FinishActions(UiWidget back,UiWidget submit)
+        {
+            submit.anchor.gameObject.SetActive(false);
+            var pos=back.anchor.anchoredPosition;
+            back.anchor.anchoredPosition=new Vector2(Page.center.x,pos.y);
+            if(back.control.TryGetComponent<ButtonFinish>(out var finish))
+                finish.Present(new UiWidgetState{skin="action"});
+        }
+
         public void Progress(int value,int total,bool instant)
         {
             age=instant || value<=lit?1:0;
