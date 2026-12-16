@@ -62,9 +62,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 1319.868
-          y: 712.428
+          y: 707.828
           width: 58.056
-          height: 22.8
+          height: 32
         size: 19.2
         heading: 1
         bold: 0
@@ -230,9 +230,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 1378.092
-          y: 712.428
+          y: 707.828
           width: 58.056
-          height: 22.8
+          height: 32
         size: 19.2
         heading: 1
         bold: 0
@@ -3707,9 +3707,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -4273,9 +4273,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -4480,9 +4480,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -4697,9 +4697,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -4916,9 +4916,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -5478,9 +5478,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -6057,9 +6057,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -7223,9 +7223,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -8019,9 +8019,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -8815,9 +8815,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -9611,9 +9611,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -10407,9 +10407,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -10537,9 +10537,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -10894,9 +10894,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -11251,9 +11251,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -11912,9 +11912,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -12572,9 +12572,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -13482,9 +13482,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -14178,9 +14178,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -14886,9 +14886,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -15591,9 +15591,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -16264,9 +16264,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -16938,9 +16938,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -17671,9 +17671,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -18345,9 +18345,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -19019,9 +19019,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -19826,9 +19826,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -20349,9 +20349,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -20860,9 +20860,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -21419,9 +21419,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -21978,9 +21978,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -22707,9 +22707,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -23381,9 +23381,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -23898,9 +23898,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -24243,9 +24243,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -24589,9 +24589,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -25005,7 +25005,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9764706, g: 0.8980392, b: 0.77254903, a: 1}
-      - text: "\uC7A5\uBE44 \uC7AC\uB828"
+      - text: "\uB9C8\uB825 \uBD80\uC5EC"
         tag: small
         rect:
           serializedVersion: 2
@@ -25503,7 +25503,7 @@ MonoBehaviour:
       labels: []
     - key: control_j-btn_0
       role: control
-      command: go:map/boss
+      command: go:forge
       skin: secondary
       rect:
         serializedVersion: 2
@@ -25520,7 +25520,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: fae4da47c4ff5f94889471ccea64eb22, type: 3}
       disabled: 0
       labels:
-      - text: "\uC9C0\uB3C4\uB85C"
+      - text: "\uB9C8\uB825 \uBD80\uC5EC"
         tag: 'j-btn '
         rect:
           serializedVersion: 2
@@ -25781,7 +25781,7 @@ MonoBehaviour:
       labels: []
     - key: control_j-btn_0
       role: control
-      command: go:map/boss
+      command: go:forge
       skin: secondary
       rect:
         serializedVersion: 2
@@ -25798,7 +25798,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: fae4da47c4ff5f94889471ccea64eb22, type: 3}
       disabled: 0
       labels:
-      - text: "\uC9C0\uB3C4\uB85C"
+      - text: "\uB9C8\uB825 \uBD80\uC5EC"
         tag: 'j-btn '
         rect:
           serializedVersion: 2
@@ -25812,7 +25812,7 @@ MonoBehaviour:
         color: {r: 1, g: 0.92156863, b: 0.7764706, a: 1}
     - key: control_j-btn_1
       role: control
-      command: rest
+      command: go:map/boss
       skin: action
       rect:
         serializedVersion: 2
@@ -25827,9 +25827,9 @@ MonoBehaviour:
         width: 300
         height: 74.4
       sprite: {fileID: 21300000, guid: 347b7aca143a3a648a6501e7c2187d1d, type: 3}
-      disabled: 1
+      disabled: 0
       labels:
-      - text: "\uCD5C\uB300 \uCCB4\uB825"
+      - text: "\uC9C0\uB3C4\uB85C"
         tag: j-btn gold
         rect:
           serializedVersion: 2
@@ -25844,8 +25844,8 @@ MonoBehaviour:
   - screen: forge
     route: forge
     mode: base
-    title: "\uC7AC\uB828"
-    caption: "\uAC15\uD654 \uC804"
+    title: "\uB9C8\uB825 \uBD80\uC5EC"
+    caption: "\uBD80\uC5EC \uC804"
     line: 
     hint: 
     mana: 5
@@ -25901,10 +25901,10 @@ MonoBehaviour:
         y: -0.28707278
         width: 1920
         height: 1080.5742
-      sprite: {fileID: 21300000, guid: c4be3dc7e8aca344d8993f13d4f4043e, type: 3}
+      sprite: {fileID: -3331951759275400799, guid: 58808fa154f5b474685fba6d9c2028b2, type: 3}
       disabled: 0
       labels:
-      - text: "\uB300\uC7A5\uC7A5\uC774"
+      - text: 
         tag: strong
         rect:
           serializedVersion: 2
@@ -25916,8 +25916,7 @@ MonoBehaviour:
         heading: 1
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uB531 \uD55C \uBC88\uB9CC \uB354 \uC190\uBCFC \uC218 \uC788\uC5B4.
-          \uC798 \uACE8\uB77C."
+      - text: 
         tag: p
         rect:
           serializedVersion: 2
@@ -25960,14 +25959,14 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uBCC4\uBD88 \uB300\uC7A5\uAC04"
+      - text: "\uB9C8\uB825 \uBD80\uC5EC"
         tag: h2
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -26175,7 +26174,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 6a915750d0fb19e498edd9fa05959004, type: 3}
       disabled: 0
       labels:
-      - text: "\uC7AC\uB828\uD558\uAE30"
+      - text: "\uB9C8\uB825 \uBD80\uC5EC"
         tag: j-btn gold
         rect:
           serializedVersion: 2
@@ -26190,8 +26189,8 @@ MonoBehaviour:
   - screen: forge
     route: forge/done
     mode: done
-    title: "\uC7AC\uB828"
-    caption: "\uAC15\uD654 \uC644\uB8CC"
+    title: "\uB9C8\uB825 \uBD80\uC5EC"
+    caption: "\uBD80\uC5EC \uC644\uB8CC"
     line: 
     hint: 
     mana: 5
@@ -26247,10 +26246,10 @@ MonoBehaviour:
         y: -0.28707278
         width: 1920
         height: 1080.5742
-      sprite: {fileID: 21300000, guid: c4be3dc7e8aca344d8993f13d4f4043e, type: 3}
+      sprite: {fileID: -3331951759275400799, guid: 58808fa154f5b474685fba6d9c2028b2, type: 3}
       disabled: 0
       labels:
-      - text: "\uB300\uC7A5\uC7A5\uC774"
+      - text: 
         tag: strong
         rect:
           serializedVersion: 2
@@ -26262,8 +26261,7 @@ MonoBehaviour:
         heading: 1
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uC774 \uC815\uB3C4\uBA74 \uD55C\uB3D9\uC548 \uB044\uB5A1\uC5C6\uC744
-          \uAC70\uC57C."
+      - text: 
         tag: p
         rect:
           serializedVersion: 2
@@ -26306,14 +26304,14 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uBCC4\uBD88 \uB300\uC7A5\uAC04"
+      - text: "\uB9C8\uB825 \uBD80\uC5EC"
         tag: h2
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -26521,7 +26519,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 6a915750d0fb19e498edd9fa05959004, type: 3}
       disabled: 1
       labels:
-      - text: "\uC7AC\uB828 \uC644\uB8CC"
+      - text: "\uBD80\uC5EC \uC644\uB8CC"
         tag: j-btn gold
         rect:
           serializedVersion: 2
@@ -27870,9 +27868,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -28531,9 +28529,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1
@@ -29192,9 +29190,9 @@ MonoBehaviour:
         rect:
           serializedVersion: 2
           x: 176.4
-          y: 82.692
+          y: 80.292
           width: 504
-          height: 67.2
+          height: 72
         size: 46.8
         heading: 1
         bold: 1

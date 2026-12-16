@@ -35,7 +35,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 328.8, y: -206.4}
+  m_AnchoredPosition: {x: 326.6, y: -204}
   m_SizeDelta: {x: 192, y: 192}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &521804750150846233
@@ -483,7 +483,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC7AC\uB828\uD558\uAE30"
+  m_text: "\uB9C8\uB825 \uBD80\uC5EC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -757,7 +757,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uB300\uC7A5\uC7A5\uC774"
+  m_text: 
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 9bd6aef944a2ad1408d33b3862c3a3a9, type: 2}
   m_sharedMaterial: {fileID: -7612677977734223497, guid: 9bd6aef944a2ad1408d33b3862c3a3a9, type: 2}
@@ -894,8 +894,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uB531 \uD55C \uBC88\uB9CC \uB354 \uC190\uBCFC \uC218 \uC788\uC5B4. \uC798
-    \uACE8\uB77C."
+  m_text: 
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -1300,14 +1299,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.83, g: 0.84, b: 0.94, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: c4be3dc7e8aca344d8993f13d4f4043e, type: 3}
+  m_Sprite: {fileID: -3331951759275400799, guid: 58808fa154f5b474685fba6d9c2028b2, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1329,7 +1328,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b314978629a0ba8489274d2313f92f49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UiBackdrop
-  edgeFade: {fileID: 0}
+  edgeFade: {fileID: 2100000, guid: 05c46213f2406334ba0fed92def9c2ac, type: 2}
 --- !u!1 &2907779740994497984
 GameObject:
   m_ObjectHideFlags: 0
@@ -1999,7 +1998,7 @@ MonoBehaviour:
   card: {fileID: 7179927177397407057}
   previewFee: 8
   emptyIcon: {fileID: 21300000, guid: 0c51483da10cee143aa08b4854d9c517, type: 2}
-  tempering: {fileID: 4800000, guid: d94b84851702512408f4083afcb64a27, type: 3}
+  arrival: {fileID: 0}
 --- !u!1 &3704840549206052178
 GameObject:
   m_ObjectHideFlags: 0
@@ -2720,7 +2719,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 350.4, y: -71.892006}
-  m_SizeDelta: {x: 504, y: 67.2}
+  m_SizeDelta: {x: 504, y: 72}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7665038926442932088
 CanvasRenderer:
@@ -2750,7 +2749,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uBCC4\uBD88 \uB300\uC7A5\uAC04"
+  m_text: "\uB9C8\uB825 \uBD80\uC5EC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 9bd6aef944a2ad1408d33b3862c3a3a9, type: 2}
   m_sharedMaterial: {fileID: -7612677977734223497, guid: 9bd6aef944a2ad1408d33b3862c3a3a9, type: 2}
@@ -3253,7 +3252,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: ac297cda5f70b3a41b3e97b0a9834f3f, type: 3}
+  m_Sprite: {fileID: 21300000, guid: c2a8e2d998e63c04b9dae71420c56509, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
