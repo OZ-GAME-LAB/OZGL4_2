@@ -31,7 +31,7 @@ namespace GameLab.UI
 
     public sealed partial class MerchantCounter
     {
-        string Instructions=>show.Run?"클릭  상세 정보      ·      드래그  구매 / 판매      ·      휠 또는 R  회전":Help;
+        string Instructions=>show.Run?"거래 버튼은 즉시 확정    ·    드래그는 확인 후 거래    ·    휠 또는 R  회전":Help;
         bool Unavailable(BagItem item,bool sale)=>show.Run && !sale && item.Record.effectKey is "Burn" or "Boost" or "Weaken";
         void ConnectGrids(bool active)
         {

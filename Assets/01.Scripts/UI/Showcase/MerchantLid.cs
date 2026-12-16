@@ -21,7 +21,9 @@ namespace GameLab.UI
         const float SlideStart = -.50f;
         const float SoundLead = .20f;
         Vector2 seat, shelfHome, tradeHome, stageSize;
-        RectTransform tradeRect;
+        RectTransform tradeRect,backRect;
+        Vector2 backHome;
+        Vector3 backScale;
         Vector3 alpha;
         Vector3 shelfScale, tradeScale, stageScale;
         const float Duration = 1.465f;
@@ -65,6 +67,9 @@ namespace GameLab.UI
             tradeRect = (RectTransform)trade.transform;
             tradeHome = tradeRect.anchoredPosition;
             tradeScale = tradeRect.localScale;
+            backRect = (RectTransform)back.transform;
+            backHome = backRect.anchoredPosition;
+            backScale = backRect.localScale;
             rect.sizeDelta = Vector2.Scale(frame.rectTransform.rect.size, new Vector2(StageWidth/1080f, StageHeight/720f));
             seat = rect.anchoredPosition;
             rect.SetAsLastSibling();
@@ -92,7 +97,7 @@ namespace GameLab.UI
             float seated = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.038f, .056f, seconds));
             shelves.alpha = alpha.x * seated;
             trade.alpha = alpha.y * seated;
-            back.alpha = alpha.z * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.07f, .34f, seconds));
+            back.alpha = alpha.z * seated;
         }
 
         internal void Sample(float seconds)
@@ -148,6 +153,8 @@ namespace GameLab.UI
             tradeRect.localScale = tradeScale * scale;
             lid.localScale = stageScale * scale;
             carrier.anchoredPosition = shelfHome + offset + seat*shrink;
+            backRect.localScale = backScale * scale;
+            backRect.anchoredPosition = backHome + offset + (seat + shelfHome - backHome)*shrink;
             tradeRect.anchoredPosition = tradeHome + offset + (seat + shelfHome - tradeHome)*shrink;
             lid.anchoredPosition = seat + offset + Vector2.up*(LidCenter-ViewCenter)*scale;
         }
@@ -160,6 +167,8 @@ namespace GameLab.UI
             trade.alpha = alpha.y;
             back.alpha = alpha.z;
             counter.counter.localScale = shelfScale;
+            backRect.localScale = backScale;
+            backRect.anchoredPosition = backHome;
             tradeRect.localScale = tradeScale;
             stage.rectTransform.localScale = stageScale;
             counter.counter.anchoredPosition = shelfHome;

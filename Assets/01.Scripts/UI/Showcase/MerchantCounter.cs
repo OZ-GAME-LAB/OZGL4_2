@@ -65,8 +65,7 @@ namespace GameLab.UI
             bag.grid.CellClicked+=ClearAt;
             stock.CellClicked+=ClearAt;
             submit=panel.Find("control_j-btn_5");
-            PlaceButton(submit,new Rect(1383.6f,747.6f,321.6f,73.2f));
-            PlaceButton(panel.Find("control_j-btn_4"),new Rect(228f,922.8f,237.6f,67.2f));
+            LayoutActions(panel);
             Draw();
             Idle();
             if(saleExample && player.Items.Count>0)Choose(player.Items[0],true);
@@ -80,6 +79,12 @@ namespace GameLab.UI
                 }
                 Choose(sample,false);
             }
+        }
+        internal void LayoutActions(UiPanel panel)
+        {
+            UiWidget.Place(stock.scroll.viewport,new Rect(0,55,535,427));
+            PlaceButton(panel.Find("control_j-btn_4"),new Rect(896.4f,750.6f,364.8f,74.4f));
+            PlaceButton(panel.Find("control_j-btn_5"),new Rect(1362.6f,750.6f,364.8f,74.4f));
         }
         static void PlaceButton(UiWidget w,Rect box)
         {
@@ -162,14 +167,14 @@ namespace GameLab.UI
             if(!show)return;
             Highlight(v);
             var tooltip=show.tooltip;
-            note.enabled=!v;
+            note.enabled=!v || v.owner==bag.grid;
             if(!v){tooltip.Hide();return;}
             var obj=v.entry.source;
             bool sell=v.owner==bag.grid;
             var description=(Unavailable(obj,sell)?"전투 효과 준비 중":Effect(obj))+"   ·   "+(sell?"판매 ":"구매 ")+shelf.Price(obj)+" G";
             tooltip.Inspect((RectTransform)v.transform,show.root.tooltipLayer,v.entry.icon,NameOf(obj),description);
-            // Leave both the map button and the transaction action unobstructed.
-            tooltip.panel.anchoredPosition=new Vector2(sell?-268.8f:120f,-415.2f);
+            if(sell)show.inventory.PlaceBagTip();
+            else tooltip.PlaceAt(show.root.tooltipLayer,note.rectTransform);
         }
         void Sell(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(player.Find(uid),true);}
         void Buy(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(Stock.Find(uid),false);}
@@ -199,7 +204,7 @@ namespace GameLab.UI
             if(Unavailable(item,sell)){
                 status.text="전투 효과가 준비되면 구매할 수 있어요.";
                 status.color=Blocked;
-                balance.text="판매가    "+offer.Amount+" G";
+                balance.text="구매가    "+offer.Amount+" G";
                 Submit("구매 불가",false);
                 return;
             }
@@ -212,7 +217,8 @@ namespace GameLab.UI
                 after<0?(-after)+" G 더 필요해요":sell?"상인 보관함에 들어갑니다":"가방에 들어갑니다";
             status.color=allowed?Ready:Blocked;
             balance.text=allowed?mode+" 후    "+after+" G":mode+"가    "+offer.Amount+" G";
-            Submit(!fit?"공간 부족":after<0?"골드 부족":!interactive?"미리보기":offer.Amount+" G    "+mode,allowed);
+            string action=$"{mode}　{offer.Amount} G";
+            Submit(!fit?"공간 부족":after<0?"골드 부족":!interactive?"미리보기":action,allowed);
             note.text=Instructions;
         }
         void Preview(BagGrid grid,BagItem item)

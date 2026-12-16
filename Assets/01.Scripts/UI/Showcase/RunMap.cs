@@ -465,7 +465,7 @@ namespace GameLab.UI
 
         void SelectNode(MapNode node)
         {
-            Button(3, "입장", "travel", map.CanSelect(node));
+            Button(3, node==null?"입장":$"{node.Floor}층 입장", "travel", map.CanSelect(node));
             if (node == null)
             {
                 SetLabels("panel_vellum_0", "", "탐험 완료", "");
