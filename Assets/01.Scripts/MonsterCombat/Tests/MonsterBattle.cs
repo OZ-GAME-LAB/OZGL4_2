@@ -102,16 +102,19 @@ namespace OZGL4.MonsterTest
             HealTarget = healTarget;
         }
 
-        internal MonsterHit TakeDamage(int amount)
+        internal MonsterHealth Health => health;
+
+        internal void TakeDamage(int amount, Action<MonsterHit> recordHit)
         {
             int afterGuard = IsGuarding ? amount / 2 : amount;
-            return new MonsterHit(health.TakeDamage(afterGuard), amount - afterGuard);
+            int blocked = amount - afterGuard;
+            health.TakeDamage(afterGuard, value => recordHit(new MonsterHit(value, blocked)));
         }
 
         internal int Heal(int amount) => health.Heal(amount);
     }
 
-    public sealed class MonsterBattle
+    public sealed class MonsterBattle : IDisposable
     {
         private const string PlayerName = "플레이어";
         private const string EnemyName = "몬스터";
@@ -119,7 +122,7 @@ namespace OZGL4.MonsterTest
         private const int PlayerStartingMana = 3;
         private const int PlayerAttackDamage = 14;
         private const int GuardPercent = 50;
-        private const int SupportHealAmount = 8;
+        internal const int HealLimit = 8;
         private const int HeavyAttackDamage = 12;
         private const int LogLimit = 12;
         private const int EventRoundLimit = 5;
@@ -167,6 +170,8 @@ namespace OZGL4.MonsterTest
                 return;
             }
 
+            foreach (var monster in this.monsters)
+                monster.Health.Damaged += OnDamaged;
             RefreshIntents();
             RecordRound(PlayerName);
         }
@@ -188,25 +193,40 @@ namespace OZGL4.MonsterTest
                 return false;
 
             HasActed = true;
-            MonsterHit hit = Target.TakeDamage(PlayerAttackDamage);
-            Record("attack", PlayerName, $"{Target.DisplayName}에게 피해 {hit.Amount}을 줬습니다.",
-                Target.DisplayName, hit.Amount, hit.Blocked);
-            if (!Target.IsAlive)
+            MonsterState victim = Target;
+            victim.TakeDamage(PlayerAttackDamage, hit =>
+                Record("attack", PlayerName, $"{victim.DisplayName}에게 피해 {hit.Amount}을 줬습니다.",
+                    victim.DisplayName, hit.Amount, hit.Blocked));
+            return true;
+        }
+
+        public event Action StateChanged;
+
+        public void Dispose()
+        {
+            foreach (var monster in monsters)
+                monster.Health.Damaged -= OnDamaged;
+            StateChanged = null;
+        }
+
+        private void OnDamaged(MonsterHealth health)
+        {
+            if (IsOver) return;
+            var victim = Array.Find(monsters, monster => monster.Health == health);
+            if (!victim.IsAlive)
             {
-                Target.IsGuarding = false;
-                Record("defeated", PlayerName, $"{Target.DisplayName} 처치.", Target.DisplayName);
-                if (Taunter == Target)
-                    Taunter = null;
-                Target = Array.Find(monsters, monster => monster.IsAlive);
-                if (HasWon)
-                {
-                    Record("won", PlayerName, "전투 승리. 몬스터 3마리를 모두 쓰러뜨렸습니다.");
-                    return true;
-                }
+                victim.IsGuarding = false;
+                Record("defeated", EnemyName, $"{victim.DisplayName} 처치.", victim.DisplayName);
+                if (Taunter == victim) Taunter = null;
+                if (Target == victim)
+                    Target = Array.Find(monsters, monster => monster.IsAlive);
             }
 
-            RefreshIntents();
-            return true;
+            if (HasWon)
+                Record("won", PlayerName, "전투 승리. 몬스터 3마리를 모두 쓰러뜨렸습니다.");
+            else if (!IsEnemyTurn)
+                RefreshIntents();
+            StateChanged?.Invoke();
         }
 
         public bool Guard()
@@ -262,7 +282,7 @@ namespace OZGL4.MonsterTest
                 RecordRound(EnemyName);
                 foreach (MonsterState monster in monsters)
                 {
-                    if (cancellationToken.IsCancellationRequested || HasLost)
+                    if (cancellationToken.IsCancellationRequested || IsOver)
                         break;
                     if (!monster.IsAlive)
                         continue;
@@ -280,6 +300,7 @@ namespace OZGL4.MonsterTest
                 }
 
                 PlayerGuarding = false;
+                if (HasWon) return true;
                 if (HasLost)
                 {
                     Taunter = null;
@@ -315,7 +336,7 @@ namespace OZGL4.MonsterTest
                     MonsterState ally = Array.Find(monsters, monster =>
                         monster != support && monster.IsAlive && monster.Hp < monster.MaxHp);
                     if (support.IsAlive && ally != null)
-                        support.SetIntent(MonsterAction.Heal, SupportHealAmount, ally);
+                        support.SetIntent(MonsterAction.Heal, Math.Min(HealLimit, ally.MaxHp - ally.Hp), ally);
                     else
                         support.SetIntent(MonsterAction.Attack, support.AttackDamage);
                     break;
@@ -427,6 +448,7 @@ namespace OZGL4.MonsterTest
 
         private MonsterHit ApplyEnemyHit(MonsterState monster, MonsterAction action, int damage)
         {
+            if (!monster.IsAlive || IsOver) return default;
             MonsterHit hit = CalculateEnemyHit(PlayerHp, damage, PlayerGuarding);
             PlayerHp -= hit.Amount;
 
@@ -457,6 +479,7 @@ namespace OZGL4.MonsterTest
 
         private int ResolveAction(MonsterState monster)
         {
+            if (!monster.IsAlive || IsOver) return 0;
             string actor = monster.DisplayName;
             switch (monster.NextAction)
             {

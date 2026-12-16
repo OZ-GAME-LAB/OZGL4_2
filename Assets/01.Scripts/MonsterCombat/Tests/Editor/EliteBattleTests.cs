@@ -22,7 +22,44 @@ namespace OZGL4.MonsterTest
             VerifyHeal(fixture);
             VerifyTauntAndManaBurn(fixture);
             VerifyTurnLifecycle(fixture);
+            VerifyExternalDamage(fixture);
+            VerifyContact();
             Debug.Log("EliteBattleTests passed.");
+        }
+
+        private static void VerifyExternalDamage(Fixture fixture)
+        {
+            var battle = fixture.Create();
+            Resolve(battle, EliteMove.Wait);
+            fixture.Physical.TakeDamage(int.MaxValue);
+            Require(battle.PlayerGold == 20 && battle.StolenGold == 0 &&
+                battle.Target == fixture.Magic, "외부 처치 후 골드 회수와 대상 갱신");
+            battle.Restart(UnitType.Support, false);
+            Require(battle.PreviewDamage(battle.Enemies[1], out int bonus) == 14 && bonus == 4,
+                "마법형 강화 예고");
+            Resolve(battle, EliteMove.Wait);
+            fixture.Support.TakeDamage(int.MaxValue);
+            Require(!battle.Enemies[0].IsBuffed, "외부 처치 후 강화 해제");
+            battle.Restart(UnitType.Magic, false);
+            Require(battle.PreviewDamage(battle.Enemies[0], out _) == 18, "취약 예고");
+            using var turn = battle.Play(EliteMove.Wait).GetEnumerator();
+            Require(turn.MoveNext(), "적 행동 시작");
+            foreach (var enemy in battle.Enemies) enemy.Unit.TakeDamage(int.MaxValue);
+            Require(turn.Current.Apply() == 0 && !turn.MoveNext() && battle.HasWon &&
+                battle.Events.Count(e => e.Kind == "won") == 1 && !battle.IsVulnerable, "적중 전 외부 전멸");
+        }
+
+        private static void VerifyContact()
+        {
+            var target = new Bounds(new Vector3(5, 0, 2), Vector3.one);
+            foreach (float width in new[] { .7f, 1f, 1.4f })
+            {
+                var body = new Bounds(Vector3.zero, new Vector3(width, 1, 1));
+                Vector3 offset = MonsterContact.Offset(body, target);
+                Require(Mathf.Approximately(offset.x + body.extents.x, target.min.x) &&
+                    offset.y == 0, "크기별 근접 접촉");
+            }
+            Require(MonsterContact.Offset(target, target) == Vector3.zero, "접촉 시 추가 이동 금지");
         }
 
         private static void VerifySteal(Fixture fixture)
@@ -210,8 +247,13 @@ namespace OZGL4.MonsterTest
                 }
             }
 
-            public EliteBattle Create(UnitType focus = UnitType.Physical, System.Random random = null) =>
-                new EliteBattle(units, focus, random != null, random);
+            private EliteBattle active;
+
+            public EliteBattle Create(UnitType focus = UnitType.Physical, System.Random random = null)
+            {
+                active?.Dispose();
+                return active = new EliteBattle(units, focus, random != null, random);
+            }
 
             private MonsterUnit Load(string name, int maxHp, int attack)
             {
@@ -223,7 +265,11 @@ namespace OZGL4.MonsterTest
                 return unit;
             }
 
-            public void Dispose() => UnityEngine.Object.DestroyImmediate(root);
+            public void Dispose()
+            {
+                active?.Dispose();
+                UnityEngine.Object.DestroyImmediate(root);
+            }
         }
 
         private sealed class SequenceRandom : System.Random

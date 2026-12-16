@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Step = OZGL4.Monsters.MonsterActionResolver.Step;
+
+namespace OZGL4.Monsters
+{
+    public interface IPartyGold
+    {
+        int WithdrawUpTo(int amount);
+        void Deposit(int amount);
+    }
+
+    public sealed class MonsterEncounter : IDisposable
+    {
+        enum Phase { Player, Enemy, Applying, Refill, Closed }
+
+        sealed class Receiver : IMonsterActionReceiver
+        {
+            public readonly PlayerStatus Player;
+            readonly IPartyGold gold;
+            public bool Guarded { get; set; }
+            int pendingLoss;
+            public Receiver(PlayerStatus player, IPartyGold gold)
+            {
+                Player = player;
+                this.gold = gold;
+            }
+            public int TakeHit(int amount)
+            {
+                int before = Player.CurrentHp;
+                Player.TakeDamage(amount);
+                return before - Player.CurrentHp;
+            }
+            public void QueueManaLoss(int amount) => pendingLoss += amount;
+            public void AfterRefill()
+            {
+                int loss = Math.Min(Player.CurrentMp, pendingLoss);
+                pendingLoss = 0;
+                Guarded = false;
+                if (loss > 0) Player.UseMp(loss);
+            }
+            public int Steal(int amount) => gold.WithdrawUpTo(amount);
+            public void Refund(int amount) => gold.Deposit(amount);
+        }
+
+        readonly MonsterTurnPlanner[] slots;
+        readonly MonsterActionResolver battle;
+        readonly Receiver receiver;
+        Phase phase;
+        Step pending;
+        public int Round => battle.Round;
+        public bool Finished => phase == Phase.Closed || !receiver.Player || receiver.Player.IsDead ||
+            slots.Any(s => !s.Unit) || slots.All(s => s.Unit.IsDead);
+        public int ForcedTarget => battle.Taunt;
+        public int PendingDamage => Finished ? 0 : Math.Min(receiver.Player.CurrentHp,
+            Math.Max(0, battle.Incoming() - receiver.Player.CurrentBlock));
+        public event Action<string> Log { add => battle.Log += value; remove => battle.Log -= value; }
+
+        // 이미 스포너가 DB 초기화를 완료한 개체만 인계받는다. 기존 HP를 보존한다.
+        public MonsterEncounter(IEnumerable<MonsterSpawner.SpawnedMonster> spawned, DataManager data,
+            PlayerStatus player, IPartyGold gold, Func<float> testRoll = null)
+        {
+            if (!player || gold == null) throw new ArgumentException("플레이어 또는 재화 관리 누락");
+            if (spawned == null) throw new ArgumentNullException(nameof(spawned));
+            receiver = new Receiver(player, gold);
+            slots = spawned.Select(x => new MonsterTurnPlanner(x.Unit, data, x.MonsterId, true)).ToArray();
+            if (slots.Any(s => s.Unit.BattleAttached)) throw new InvalidOperationException("이미 등록된 몬스터");
+            battle = new MonsterActionResolver(slots, receiver, testRoll);
+            foreach (var s in slots) s.Unit.BattleAttached = true;
+            try { battle.BeginAttached(); }
+            catch { Dispose(); throw; }
+        }
+
+        public Step Preview(int slot) => Finished || slot < 0 || slot >= slots.Length ? null : battle.Preview(slot);
+        public int PreviewDamage(int slot) => Finished || slot < 0 || slot >= slots.Length ? 0 : battle.AttackPreview(slot);
+        public bool Acted(int slot) => battle.Finished(slot);
+
+        public bool TryHit(int slot, int damage, bool magic, out int applied)
+        {
+            applied = 0;
+            if (phase != Phase.Player || Finished || damage <= 0 || slot < 0 || slot >= slots.Length ||
+                slots[slot].Unit.IsDead || (ForcedTarget >= 0 && ForcedTarget != slot)) return false;
+            applied = battle.Hit(slot, damage, magic);
+            return true;
+        }
+
+        public bool BeginEnemyTurn(bool usedGuard)
+        {
+            if (phase != Phase.Player || Finished) return false;
+            receiver.Guarded = usedGuard;
+            phase = Phase.Enemy;
+            return true;
+        }
+
+        public Step Next()
+        {
+            if (phase != Phase.Enemy || Finished) return null;
+            pending = battle.Next();
+            if (pending == null) phase = Phase.Refill;
+            return pending;
+        }
+
+        public bool Impact(Step ticket)
+        {
+            if (phase != Phase.Enemy || Finished || ticket == null || ticket != pending) return false;
+            pending = null;
+            phase = Phase.Applying;
+            try { return battle.Impact(ticket); }
+            finally { if (phase == Phase.Applying) phase = Phase.Enemy; }
+        }
+
+        // 코어가 RefillMp와 ResetBlock을 호출한 직후 한 번만 호출.
+        public bool AfterPlayerRefill()
+        {
+            if (phase != Phase.Refill || Finished) return false;
+            phase = Phase.Applying;
+            receiver.AfterRefill();
+            if (phase == Phase.Closed) return false;
+            battle.CompleteRound();
+            phase = Phase.Player;
+            return true;
+        }
+
+        public void Dispose()
+        {
+            if (phase == Phase.Closed) return;
+            phase = Phase.Closed;
+            pending = null;
+            battle.Dispose();
+            foreach (var s in slots) if (s.Unit) s.Unit.BattleAttached = false;
+        }
+    }
+}

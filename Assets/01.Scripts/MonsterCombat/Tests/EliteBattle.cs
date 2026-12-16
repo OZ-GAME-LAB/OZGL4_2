@@ -37,6 +37,7 @@ namespace OZGL4.MonsterTest
         public MonsterUnit Target { get; }
         public IReadOnlyList<MonsterUnit> Targets { get; }
         public int Amount { get; }
+        internal bool IsInvalid => (Actor != null && Actor.IsDead) || (Target != null && Target.IsDead);
         internal bool IsApplied { get; private set; }
 
         internal EliteStep(EliteAction action, MonsterUnit actor, MonsterUnit target, int amount,
@@ -57,6 +58,7 @@ namespace OZGL4.MonsterTest
 
             Func<int> impact = apply;
             apply = null;
+            if (IsInvalid) return 0;
             IsApplied = true;
             result = impact();
             return result;
@@ -84,7 +86,7 @@ namespace OZGL4.MonsterTest
         }
     }
 
-    public sealed class EliteBattle
+    public sealed class EliteBattle : IDisposable
     {
         private const string PlayerName = "플레이어";
         private const int StartingHp = 100;
@@ -96,7 +98,7 @@ namespace OZGL4.MonsterTest
         private const int StolenAmount = 5;
         private const int CursePercent = 50;
         private const int BuffAmount = 4;
-        private const int HealAmount = 10;
+        internal const int HealAmount = 10;
         private const int EventLimit = 16;
 
         private static readonly EliteAction[,] Actions =
@@ -158,6 +160,17 @@ namespace OZGL4.MonsterTest
             Enemies = Array.AsReadOnly(enemies);
             Events = events.AsReadOnly();
             Restart(focus, weighted);
+            foreach (var enemy in enemies)
+                enemy.Unit.Health.Damaged += OnDamaged;
+        }
+
+        public event Action StateChanged;
+
+        public void Dispose()
+        {
+            foreach (var enemy in enemies)
+                enemy.Unit.Health.Damaged -= OnDamaged;
+            StateChanged = null;
         }
 
         public void Restart(UnitType focus, bool weighted)
@@ -242,8 +255,28 @@ namespace OZGL4.MonsterTest
             return FindEnemy(Target).IsGuarding ? damage / 2 : damage;
         }
 
-        public int PreviewHp(bool guarding)
+        public int PreviewHp(bool guarding) => Forecast(guarding, null, out _, out _);
+
+        public int PreviewDamage(EliteMonster actor, out int bonus)
         {
+            if (actor == null || actor.Unit.IsDead || !IsAttack(actor.Intent))
+            {
+                bonus = 0;
+                return 0;
+            }
+            if (IsBusy)
+            {
+                // 처리 중에는 이미 적용된 강화와 방어만 사용한다.
+                bonus = actor.IntentAmount - actor.Unit.AttackDamage;
+                return IncomingDamage(actor.IntentAmount, PlayerGuarding, IsVulnerable);
+            }
+            Forecast(false, actor, out int damage, out bonus);
+            return damage;
+        }
+
+        private int Forecast(bool guarding, EliteMonster actor, out int damage, out int bonus)
+        {
+            damage = bonus = 0;
             int hp = PlayerHp;
             bool vulnerable = IsVulnerable;
             bool reinforced = false;
@@ -259,9 +292,15 @@ namespace OZGL4.MonsterTest
                 else if (IsAttack(enemy.Intent))
                 {
                     bool buffed = enemy.IsBuffed || (reinforced && i != 2);
-                    hp -= IncomingDamage(AttackAmount(enemy, buffed), guarding, vulnerable);
-                    if (hp <= 0)
-                        return 0;
+                    int raw = AttackAmount(enemy, buffed);
+                    int hit = IncomingDamage(raw, guarding, vulnerable);
+                    if (enemy == actor)
+                    {
+                        damage = hit;
+                        bonus = raw - enemy.Unit.AttackDamage;
+                    }
+                    if (actor == null && hit >= hp) return 0;
+                    if (actor == null) hp -= hit;
                 }
             }
 
@@ -363,7 +402,7 @@ namespace OZGL4.MonsterTest
                     EliteAction.PhysicalAttack or EliteAction.MagicAttack => AttackAmount(enemy, enemy.IsBuffed),
                     EliteAction.Guard => GuardPercent,
                     EliteAction.Taunt or EliteAction.ManaBurn => 1,
-                    EliteAction.Heal => HealAmount,
+                    EliteAction.Heal => Math.Min(HealAmount, enemy.HealTarget.MaxHp - enemy.HealTarget.CurrentHp),
                     EliteAction.Steal => StolenAmount,
                     EliteAction.Curse => CursePercent,
                     EliteAction.Buff => BuffAmount,
@@ -405,8 +444,7 @@ namespace OZGL4.MonsterTest
                     return new EliteStep(action, unit, null, Math.Min(amount, PlayerMana), () => ApplyManaBurn(enemy));
                 case EliteAction.Heal:
                     EliteMonster ally = FindEnemy(enemy.HealTarget);
-                    int healing = Math.Min(amount, ally.Unit.MaxHp - ally.Unit.CurrentHp);
-                    return new EliteStep(action, unit, ally.Unit, healing, () => ApplyHeal(enemy, ally));
+                    return new EliteStep(action, unit, ally.Unit, amount, () => ApplyHeal(enemy, ally, amount));
                 case EliteAction.Steal:
                     int stolen = PlayerGuarding ? 0 : Math.Min(amount, PlayerGold);
                     return new EliteStep(action, unit, null, stolen, () => ApplySteal(enemy));
@@ -437,10 +475,16 @@ namespace OZGL4.MonsterTest
             bool magic = action == EliteAction.MagicAttack;
             if (magic)
                 PlayerMana--;
-            int actual = victim.Unit.TakeDamage(amount);
             string attack = magic ? "마법 공격" : "물리 공격";
-            Record(magic ? "magicAttack" : "attack", PlayerName,
-                $"{attack} · {victim.DisplayName} 피해 {actual}", victim.DisplayName, actual);
+            return victim.Unit.Health.TakeDamage(amount, actual =>
+                Record(magic ? "magicAttack" : "attack", PlayerName,
+                    $"{attack} · {victim.DisplayName} 피해 {actual}", victim.DisplayName, actual));
+        }
+
+        private void OnDamaged(MonsterHealth health)
+        {
+            if (IsOver) return;
+            var victim = Array.Find(enemies, enemy => enemy.Unit.Health == health);
             if (victim.Unit.IsDead)
             {
                 victim.IsGuarding = false;
@@ -461,11 +505,15 @@ namespace OZGL4.MonsterTest
                         enemy.IsBuffed = false;
                 }
 
-                Target = Array.Find(enemies, enemy => !enemy.Unit.IsDead)?.Unit;
+                if (Target == victim.Unit)
+                    Target = Array.Find(enemies, enemy => !enemy.Unit.IsDead)?.Unit;
             }
 
-            RefreshIntents();
-            return actual;
+            if (HasWon)
+                Record("won", PlayerName, "전투 승리");
+            else
+                RefreshIntents();
+            StateChanged?.Invoke();
         }
 
         private int ApplyEnemyAttack(EliteMonster enemy, int amount)
@@ -504,9 +552,9 @@ namespace OZGL4.MonsterTest
             return burned;
         }
 
-        private int ApplyHeal(EliteMonster enemy, EliteMonster ally)
+        private int ApplyHeal(EliteMonster enemy, EliteMonster ally, int amount)
         {
-            int healed = ally.Unit.Health.Heal(HealAmount);
+            int healed = ally.Unit.Health.Heal(amount);
             Record("heal", enemy.DisplayName, $"{enemy.DisplayName} → {ally.DisplayName} 회복 +{healed}", ally.DisplayName, healed);
             RefreshIntents();
             return healed;
@@ -559,7 +607,7 @@ namespace OZGL4.MonsterTest
             PlayerGuarding = false;
             if (IsOver)
             {
-                Record(HasWon ? "won" : "lost", PlayerName, HasWon ? "전투 승리" : "전투 패배");
+                if (HasLost) Record("lost", PlayerName, "전투 패배");
                 return;
             }
 
