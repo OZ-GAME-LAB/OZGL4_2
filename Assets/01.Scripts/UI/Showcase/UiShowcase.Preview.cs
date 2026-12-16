@@ -130,6 +130,14 @@ namespace GameLab.UI
             if(active.screen=="rest" && previewHP==48 && active.mode!="full"){
                 currentPanel.Render(samples.Resolve("rest/full").layout);
             }
+            if(active.screen=="rest"){
+                var hp=active.mode=="full"?48:previewHP;
+                var stats=currentPanel.Find("panel_j-stats_0").texts;
+                stats[1].text=hp+" / 48";
+                stats[3].text="+"+(48-hp);
+                stats[5].text="48";
+                currentPanel.GetComponentInChildren<RestGauge>(true).Display(hp,48-hp,48);
+            }
             if(active.screen=="village"){
                 var stats=currentPanel.Find("panel_j-stats_0").texts;
                 stats[1].text=previewHP+" / 48";

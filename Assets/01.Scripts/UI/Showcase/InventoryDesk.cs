@@ -582,7 +582,7 @@ namespace GameLab.UI
             if(!Expanding){if(!Sorting)ClearSelection();return;}
             if(!Model.ToggleExpansionCell(p))return;
             if(!Show.PracticeTools && Model.IsSelectedForExpansion(p))Show.Bag.Attend(Grid.CellCenter(p),0);
-            Note(Model.CanConfirmExpansion?"아래의 확장 확정을 누르면 선택한 칸이 열립니다.":
+            Note(Model.CanConfirmExpansion?"확정하면 선택한 칸이 열립니다.":
                 $"가방을 넓힐 칸을 {Model.SelectionTarget-Model.ExpansionSelection.Count}개 더 고르세요.");
         }
         public void ConfirmExpansion()

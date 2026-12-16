@@ -242,6 +242,7 @@ namespace GameLab.UI
                 case "rest":
                     SetLabels("panel_j-stats_0","현재 체력",$"{player.CurrentHp} / {player.MaxHp}",
                         "회복량","+"+restAmount,"휴식 후",(player.CurrentHp+restAmount).ToString());
+                    Page.GetComponentInChildren<RestGauge>(true).Display(player.CurrentHp,restAmount,player.MaxHp);
                     Button(0,"마력 부여","go:forge");
                     Button(1,restAmount>0?"휴식하기":"그냥 지나가기","rest");
                     break;
