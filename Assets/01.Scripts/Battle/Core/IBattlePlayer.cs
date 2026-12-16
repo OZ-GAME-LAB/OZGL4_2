@@ -16,6 +16,10 @@ namespace OZGL4.BattleCore
         void AddBlock(int amount);
         void TakeDamage(int amount);
 
+        // 아이템 효과: HP 회복, MP 회복
+        void Heal(int amount);
+        void RestoreMp(int amount);
+
         // 플레이어 턴 시작 시 MP 채우기·방어도 초기화
         void RefillMp();
         void ResetBlock();

@@ -64,7 +64,8 @@ public sealed class BattleDemo : MonoBehaviour
         if (!_playerStatus)
         {
             Debug.LogError("Assign Player Status on BattleDemo.", this);
-            attackButton.interactable = turnEndButton.interactable = false;
+            if (attackButton) attackButton.interactable = false;
+            if (turnEndButton) turnEndButton.interactable = false;
             if (blockButton) blockButton.interactable = false;
             enabled = false;
             return;

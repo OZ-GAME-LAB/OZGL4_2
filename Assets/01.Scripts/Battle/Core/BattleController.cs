@@ -107,6 +107,9 @@ namespace OZGL4.BattleCore
         /// <summary>전투 끝 (true = 승리, false = 패배). 한 번만 불린다</summary>
         public event Action<bool> BattleEnded;
 
+        /// <summary>플레이어가 HP를 회복함 (회복량)</summary>
+        public event Action<int> PlayerHealed;
+
         /// <summary>상태가 바뀜. 화면 갱신용 (버튼 활성화, 예고 피해, 적 HP 등)</summary>
         public event Action Changed;
 
@@ -175,6 +178,60 @@ namespace OZGL4.BattleCore
             PlayerGuarded?.Invoke(Setup.PlayerGuard);
 
             AfterPlayerAction();
+        }
+
+        /// <summary>
+        /// 아이템 하나를 쓴다. effect.ManaCost 만큼 MP를 쓰고 피해·방어도·회복·MP 회복을 차례로 적용한다.
+        /// 피해는 slot 적에게 (도발 중이면 도발한 적, 쓰러진 적이면 기본 대상).
+        /// 쓸 수 없으면 false 와 이유를 돌려주고 아무것도 바꾸지 않는다.
+        /// </summary>
+        public bool UseItem(BattleItemEffect effect, int slot, out string reason)
+        {
+            if (Phase != BattlePhase.PlayerTurn) { reason = "지금은 아이템을 쓸 수 없습니다."; return false; }
+            if (!player.CanUseMp(effect.ManaCost)) { reason = "마나가 부족합니다."; return false; }
+
+            EnemyState target = null;
+            if (effect.Damage > 0)
+            {
+                int forced = enemySide.ForcedTarget;
+                target = forced >= 0 ? GetEnemy(forced) : GetEnemy(slot);
+                if (target == null || target.IsDead) target = GetEnemy(DefaultTargetSlot);
+                if (target == null) { reason = "공격할 대상이 없습니다."; return false; }
+            }
+
+            if (effect.ManaCost > 0) player.UseMp(effect.ManaCost);
+
+            // 피해
+            if (target != null)
+            {
+                int applied = enemySide.Hit(target.Slot, effect.Damage);
+                bool wasAlive = !target.IsDead;
+                target.SetHp(enemySide.GetHp(target.Slot));
+                EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
+                if (wasAlive && target.IsDead) EnemyDied?.Invoke(target.Slot);
+            }
+
+            // 방어도
+            if (effect.Block > 0)
+            {
+                player.AddBlock(effect.Block);
+                guardedThisTurn = true;
+                PlayerGuarded?.Invoke(effect.Block);
+            }
+
+            // 회복
+            if (effect.Heal > 0)
+            {
+                player.Heal(effect.Heal);
+                PlayerHealed?.Invoke(effect.Heal);
+            }
+
+            // MP 회복
+            if (effect.Mana > 0) player.RestoreMp(effect.Mana);
+
+            reason = "";
+            AfterPlayerAction();
+            return true;
         }
 
         /// <summary>턴을 끝낸다. 적 쪽이 몬스터 행동을 하나씩 실행한 뒤 다음 플레이어 턴을 시작한다.</summary>

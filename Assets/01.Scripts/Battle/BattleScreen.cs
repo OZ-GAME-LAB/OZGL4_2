@@ -68,12 +68,16 @@ public sealed class BattleScreen
     {
         if (bound == null) return;
 
-        attackButton.interactable = bound.CanAct;
+        // 버튼·체력바는 씬에서 빼도 되도록 비어 있으면 건너뛴다
+        if (attackButton) attackButton.interactable = bound.CanAct;
         if (blockButton) blockButton.interactable = bound.CanAct;
-        turnEndButton.interactable = !bound.Finished;
+        if (turnEndButton) turnEndButton.interactable = !bound.Finished;
 
-        playerBar.SetHealth(player.CurrentHp, player.MaxHp);
-        playerBar.SetStatus($"MP {player.CurrentMp}/{player.MaxMp}   Block {player.CurrentBlock}");
+        if (playerBar)
+        {
+            playerBar.SetHealth(player.CurrentHp, player.MaxHp);
+            playerBar.SetStatus($"MP {player.CurrentMp}/{player.MaxMp}   Block {player.CurrentBlock}");
+        }
 
         // 씬에 공용 적 체력바가 연결되어 있을 때만 적 전체 HP를 보여 준다.
         if (enemyBar)
@@ -82,12 +86,15 @@ public sealed class BattleScreen
             enemyBar.SetStatus(bound.Finished ? "Battle over" : $"Next: Attack  {bound.PendingDamage}");
         }
 
-        restartButton.gameObject.SetActive(bound.Finished);
-        if (bound.Finished)
+        if (restartButton) restartButton.gameObject.SetActive(bound.Finished);
+        if (bound.Finished && restartText)
             restartText.text = bound.Phase == BattlePhase.Lost ? "Defeat / Title" : "Victory / Continue";
     }
 
-    private void OnHpChanged(int current, int max) => playerBar.SetHealth(current, max);
+    private void OnHpChanged(int current, int max)
+    {
+        if (playerBar) playerBar.SetHealth(current, max);
+    }
     private void OnMpChanged(int current, int max) => Refresh();
     private void OnBlockChanged(int block) => Refresh();
 }

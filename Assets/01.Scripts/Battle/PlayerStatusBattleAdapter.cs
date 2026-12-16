@@ -18,6 +18,8 @@ public sealed class PlayerStatusBattleAdapter : IBattlePlayer
     public void UseMp(int amount) => status.UseMp(amount);
     public void AddBlock(int amount) => status.AddBlock(amount);
     public void TakeDamage(int amount) => status.TakeDamage(amount);
+    public void Heal(int amount) => status.Heal(amount);
+    public void RestoreMp(int amount) => status.RestoreMp(amount);
     public void RefillMp() => status.RefillMp();
     public void ResetBlock() => status.ResetBlock();
 }
