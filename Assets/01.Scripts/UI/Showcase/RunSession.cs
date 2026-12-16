@@ -328,9 +328,12 @@ namespace GameLab.UI
             }
             if(fighting || Root.IsBlocked || ui.active==null)return;
             if(ui.Current=="reward"){AdvanceReward();return;}
-            if(Keyboard.current?.escapeKey.wasPressedThisFrame!=true)return;
-            if(ui.currentPanel.film && ui.currentPanel.film.Busy)return;
-            if(ui.inventory.CancelTrade() || Root.Cancel())return;
+            if(ui.currentPanel.film && ui.currentPanel.film.Busy){
+                ui.currentPanel.film.Input(Keyboard.current);
+                return;
+            }
+            if(Keyboard.current?.escapeKey.wasPressedThisFrame!=true || ui.EditingSearch)return;
+            if(ui.inventory.CancelPrompt() || Root.Cancel())return;
             if(ui.Current=="bag" && ui.inventory.ClearSelection())return;
             if(ui.Current=="shop" && Page.GetComponent<MerchantCounter>().Deselect())return;
             ui.Back();

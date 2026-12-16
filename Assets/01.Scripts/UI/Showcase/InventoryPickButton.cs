@@ -102,14 +102,17 @@ namespace GameLab.UI
         public override void OnPointerEnter(PointerEventData e)
         {
             base.OnPointerEnter(e);
-            SetFocus(true);
-            if(desk)desk.InspectOffer(this);
+            KeyboardFocus.Point(this,true);
         }
         public override void OnPointerExit(PointerEventData e)
         {
             base.OnPointerExit(e);
-            SetFocus(false);
-            if(desk)desk.InspectOffer(null);
+            KeyboardFocus.Point(this,false);
+        }
+        internal void Inspect(bool active)
+        {
+            SetFocus(active);
+            if(desk)desk.InspectOffer(active?this:null);
         }
         public void OnScroll(PointerEventData e)
         {

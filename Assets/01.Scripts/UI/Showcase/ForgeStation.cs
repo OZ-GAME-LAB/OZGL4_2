@@ -126,15 +126,14 @@ namespace GameLab.UI
         void Inspect(BagItemView view)
         {
             Highlight(view);
-            if(!view || Spent || remaining>0 || Eligible(view.entry.source)){show.tooltip.Hide();return;}
+            if(!view || Spent || remaining>0 || show.root.CapturesGameInput){show.tooltip.Hide();return;}
             var entry=view.entry;
-            string reason=entry.source.Record.category==ItemCategory.Consumable?"소모품은 강화할 수 없어요.":"최대 단계까지 강화했어요.";
+            var item=entry.source;
+            string reason=Eligible(item)?InventoryDesk.Describe(item.Record,item.Record.value+item.Enhancement):
+                item.Record.category==ItemCategory.Consumable?"소모품에는 마력을 부여할 수 없어요.":"이미 최대 단계입니다.";
             var layer=show.root.tooltipLayer;
             show.tooltip.Inspect((RectTransform)view.transform,layer,entry.icon,entry.title,reason);
-            var slot=(RectTransform)bag.transform.parent;
-            var tip=show.tooltip.panel;
-            Vector2 below=layer.InverseTransformPoint(slot.TransformPoint(new Vector2(slot.rect.center.x,slot.rect.yMin)));
-            tip.anchoredPosition=new Vector2(below.x,Mathf.Max(layer.rect.yMin+tip.rect.height*.5f+14.4f,below.y-tip.rect.height*.5f-18f));
+            show.inventory.PlaceBagTip();
         }
 
         void Detail()

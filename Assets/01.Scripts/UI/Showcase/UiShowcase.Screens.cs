@@ -63,6 +63,8 @@ namespace GameLab.UI
             browser=currentPanel.GetComponent<ItemBrowser>();
             if(browser)browser.Display(active.mode,tier,searchQuery);
             if(currentPanel.search){
+                currentPanel.search.restoreOriginalTextOnEscape=false;
+                currentPanel.search.onEndEdit.AddListener(SearchEnded);
                 currentPanel.search.SetTextWithoutNotify(searchQuery);currentPanel.search.onValueChanged.AddListener(Filter);
             }
         }
@@ -74,11 +76,18 @@ namespace GameLab.UI
             victory=null;
             if(!currentPanel)return;
             if(currentPanel.film){currentPanel.film.Finished-=Title;currentPanel.film.Stop();}
-            if(currentPanel.search)currentPanel.search.onValueChanged.RemoveListener(Filter);
+            if(currentPanel.search){
+                currentPanel.search.onEndEdit.RemoveListener(SearchEnded);
+                currentPanel.search.onValueChanged.RemoveListener(Filter);
+            }
             if(currentPanel.battle){
                 currentPanel.battle.TargetChosen-=TargetPicked;
             }
         }
+        int searchEndFrame=-1;
+        void SearchEnded(string _) => searchEndFrame=Time.frameCount;
+        internal bool EditingSearch => currentPanel && currentPanel.search && (currentPanel.search.isFocused || searchEndFrame==Time.frameCount);
+
         void Filter(string query){
             if(browser)browser.Display(active.mode,tier,query,browser.CurrentId);
         }

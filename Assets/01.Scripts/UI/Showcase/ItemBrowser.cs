@@ -22,6 +22,7 @@ namespace GameLab.UI
         int page, selected;
         int PageSize=>icons.Length;
         public int Total=>results.Count;
+        internal bool ViewerButton(Button button)=>inspection && (button==inspection.reset || button==inspection.spin);
         public int Page=>page;
         public int CurrentId => selected < Total ? results[selected].item.Data.id : 0;
         void Awake()

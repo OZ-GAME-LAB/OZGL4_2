@@ -13,7 +13,7 @@ namespace GameLab.UI
         public TMP_Text promptOverflow;
 
         BagItem discardTarget;
-        bool choosingDiscard,leavingLoot;
+        bool choosingDiscard,leavingLoot,resettingLoot;
         TMP_Text promptQuestion,acceptLabel,cancelLabel;
         public bool LeavingLoot=>leavingLoot && discardPrompt.activeSelf && Show.root.HasModal;
 
@@ -59,6 +59,11 @@ namespace GameLab.UI
             PreviewItems(item,1);
             Show.root.OpenModal(discardPrompt,discardCancel.gameObject);
         }
+        internal bool CancelPrompt(){
+            if(!discardPrompt || !discardPrompt.activeSelf || !Show.root.HasModal)return false;
+            CloseDiscard();
+            return true;
+        }
         internal bool CancelTrade(){
             if(answer==null)return false;
             CloseDiscard();
@@ -68,7 +73,7 @@ namespace GameLab.UI
         void CloseDiscard()
         {
             if (discardPrompt.activeSelf && Show.root.HasModal) Show.root.CloseModal();
-            leavingLoot=false;
+            leavingLoot=resettingLoot=false;
             discardTarget = null;
             SetDiscardMode(false);
             var pending=answer;
@@ -101,7 +106,11 @@ namespace GameLab.UI
                 image.sprite = sprite ? sprite : item.Data.Icon;
                 image.enabled = image.sprite;
             }
-            if (single != null) Add(single);
+            if(resettingLoot){
+                foreach(var item in arrangement.Offers)if(arrangement.Contains(item))Add(item);
+                foreach(var item in arrangement.Owned)if(Moved(item))Add(item);
+            }
+            else if (single != null) Add(single);
             else
             {
                 // Include belongings taken out of the bag first, then offers across all pages.
@@ -109,6 +118,39 @@ namespace GameLab.UI
                 foreach (var item in arrangement.Offers)
                     if (!arrangement.Contains(item)) Add(item);
             }
+        }
+
+        bool Moved(BagItem item)
+        {
+            var original=Live.Find(item.Uid);
+            return !arrangement.Contains(item) || original==null ||
+                item.Position!=original.Position || item.QuarterTurns!=original.QuarterTurns;
+        }
+
+        int ChangedCount()
+        {
+            int count=arrangement.Taken;
+            foreach(var item in arrangement.Owned)if(Moved(item))count++;
+            return count;
+        }
+
+        void AskToReset()
+        {
+            if(!Sorting || committing || Show.root.CapturesGameInput)return;
+            if(!Reward){ResetTray();return;}
+            int changed=ChangedCount();
+            if(changed==0 && !floorMoved)return;
+            resettingLoot=true;
+            leavingLoot=false;
+            discardTarget=null;
+            Show.tooltip.Hide();
+            discardName.text="배치 초기화";
+            PreviewItems(null,changed);
+            promptQuestion.text="가방과 전리품 배치를 되돌릴까요?";
+            discardHint.text="이미 챙긴 금화는 그대로 남습니다.";
+            cancelLabel.text="취소";
+            acceptLabel.text="초기화";
+            Show.root.OpenModal(discardPrompt,discardCancel.gameObject);
         }
 
         void AskToLeave()
@@ -157,6 +199,11 @@ namespace GameLab.UI
                 answer=null;
                 CloseDiscard();
                 pending(true);
+                return;
+            }
+            if(resettingLoot){
+                CloseDiscard();
+                ResetTray();
                 return;
             }
             if(LeavingLoot){

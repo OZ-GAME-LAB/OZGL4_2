@@ -126,8 +126,8 @@ namespace GameLab.UI
         }
         public void OnScroll(PointerEventData e)=>owner.Scroll(this,e);
         void Awake(){button.onClick.AddListener(()=>owner.Select(entry.id));}
-        public void OnPointerEnter(PointerEventData e)=>owner.Hover(this);
-        public void OnPointerExit(PointerEventData e)=>owner.Hover(null);
+        public void OnPointerEnter(PointerEventData e)=>KeyboardFocus.Point(this,true);
+        public void OnPointerExit(PointerEventData e)=>KeyboardFocus.Point(this,false);
         public void OnBeginDrag(PointerEventData e){if(e.button==PointerEventData.InputButton.Left)owner.StartDrag(this,e);}
         public void OnDrag(PointerEventData e)=>owner.Drag(this,e);
         public void OnEndDrag(PointerEventData e)=>owner.EndDrag(this,e);

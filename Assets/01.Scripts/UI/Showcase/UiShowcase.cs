@@ -108,7 +108,7 @@ namespace GameLab.UI
             clock+=elapsed;
             var keys=Keyboard.current;
             if(Run){
-                if(currentPanel.film && currentPanel.film.Busy){currentPanel.film.Input(keys);return;}
+                if(currentPanel.film && currentPanel.film.Busy)return;
                 if(!root.IsBlocked && !root.HasModal && !victory)Playback();
                 return;
             }
@@ -124,7 +124,7 @@ namespace GameLab.UI
                 return;
             }
             if(root.IsBlocked)return;
-            if(currentPanel.search&&currentPanel.search.isFocused)return;
+            if(EditingSearch)return;
             if(currentPanel.film&&currentPanel.film.Busy){currentPanel.film.Input(keys);return;}
             if(InBattle && Current!="battle/menu" && !root.HasModal && keys?.f10Key.wasPressedThisFrame==true){
                 FinishBattle();return;
@@ -139,7 +139,7 @@ namespace GameLab.UI
                 }
             }
             if(keys!=null && keys.escapeKey.wasPressedThisFrame){
-                if(resultAt>=0)return;
+                if(resultAt>=0 || inventory && inventory.CancelPrompt())return;
                 if(merchant && !root.CapturesGameInput && merchant.Deselect())return;
                 if(LiveBag && !root.CapturesGameInput && inventory.ClearSelection())return;
                 if(!root.Cancel())Back();return;

@@ -432,14 +432,12 @@ namespace GameLab.UI
             Show.tooltip.icon.preserveAspect=true;
             Show.tooltip.Inspect((RectTransform)view.transform, Show.root.tooltipLayer,view.entry.icon,
                 TipTitle(d,item.Enhancement,Count(item)),Effect(item),view.entry.effect);
-            // The same anchor exists in the desk prefab even when the loot controls are hidden.
-            var layer=Show.root.tooltipLayer;
-            var tip=Show.tooltip.panel;
-            var anchor=(RectTransform)randomDrop.transform;
-            Vector2 below=layer.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
-            var pad=tip.rect.size*.5f+Vector2.one*14.4f;
-            tip.anchoredPosition=new Vector2(Mathf.Clamp(below.x,layer.rect.xMin+pad.x,layer.rect.xMax-pad.x),
-                Mathf.Clamp(below.y,layer.rect.yMin+pad.y,layer.rect.yMax-pad.y));
+            PlaceBagTip();
+        }
+
+        internal void PlaceBagTip()
+        {
+            Show.tooltip.PlaceAt(Show.root.tooltipLayer,(RectTransform)randomDrop.transform);
         }
 
         void Begin(BagItemView view)
