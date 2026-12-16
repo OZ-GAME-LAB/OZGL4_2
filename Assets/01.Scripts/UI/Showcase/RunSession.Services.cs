@@ -30,13 +30,16 @@ namespace GameLab.UI
             ui.Show("shop");
         }
 
-        void PresentService()
+        void PresentService(BagItem item,bool selling)
         {
             switch(ui.active.screen)
             {
-                case "shop":market.Open(ui,Wallet.Gold,false,false);break;
+                case "shop":
+                    market.Open(ui,Wallet.Gold,false,false);
+                    market.RestoreSelection(item,selling);
+                    break;
                 case "forge":
-                    forge.Open(ui,lastForged,Wallet.Gold,false);
+                    forge.Open(ui,item??lastForged,Wallet.Gold,false);
                     Button(2,forged?"지도로":"휴식처로","forge-back");
                     break;
                 case "map":PresentMap();break;

@@ -112,6 +112,11 @@ namespace GameLab.UI
         }
         void BagAction(string cmd){if(cmd=="action")show.Handle("go:bag");}
         void ClearAt(Vector2Int pos)=>Idle();
+        internal void RestoreSelection(BagItem item,bool selling)
+        {
+            // 보유 여부 확인 후 현재 금액과 빈칸으로 재계산
+            if(item!=null && (selling?player:Stock).Find(item.Uid)==item)Choose(item,selling);
+        }
         public bool Deselect(){
             if(offer==null)return false;
             Idle();

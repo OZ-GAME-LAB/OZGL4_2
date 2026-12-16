@@ -288,7 +288,7 @@ namespace GameLab.UI
                 Level.IsMaxLevel?1:Level.Exp/(float)Mathf.Max(1,Level.ExpToNext));
         }
 
-        internal void Present()
+        internal void Present(BagItem item,bool selling)
         {
             Status();
             switch(ui.active.screen){
@@ -320,7 +320,7 @@ namespace GameLab.UI
                     break;
                 case "map":case "shop":case "forge":
                     SetLabels("panel_j-header_0",Floor==0?"던전 입구":$"제{Floor}층   /   {map.Data.FloorCount}층");
-                    PresentService();
+                    PresentService(item,selling);
                     break;
             }
         }

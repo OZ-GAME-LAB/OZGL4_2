@@ -60,7 +60,7 @@ namespace GameLab.UI
             if(!Run)return fallback;
             if(Run.InBattleMenu)return "전투 계속";
             if(!CanReturn)return fallback;
-            return samples.Resolve(history.Peek())?.screen switch{
+            return samples.Resolve(history.Peek().route)?.screen switch{
                 "shop"=>"상점으로", "forge"=>"마력 부여로", "map"=>"지도로",
                 "village"=>"마을로", "title"=>"타이틀로", _=>fallback
             };

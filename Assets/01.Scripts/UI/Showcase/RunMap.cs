@@ -184,7 +184,7 @@ namespace GameLab.UI
 
             bool keep = map.CanSelect(selected);
             if (!keep) selected = map.Available.Count == 0 ? null : map.Available[0];
-            goalY = Target(selected?.Floor ?? map.Current?.Floor ?? 1);
+            goalY = keep ? Mathf.Clamp(topY, 0, Limit) : Target(selected?.Floor ?? map.Current?.Floor ?? 1);
             topY = reduce || keep ? goalY : map.Current != null ? Target(map.Current.Floor) : -62;
             originCaption.text = map.Current == null ? "현재 위치" : "던전 입구";
             hint.text = "드래그 또는 휠로 지도 이동";

@@ -55,7 +55,7 @@ namespace GameLab.UI
         public bool repeat,hideControls;
         internal bool PracticeTools {get;private set;}
         [Range(.25f,2f)] public float speed=1;
-        readonly Stack<string> history=new();
+        readonly Stack<(string route,BagItem item,bool selling)> history=new();
         public bool CanReturn=>history.Count>0;
         public void DemonstrateShape(){
             if(!Bag)return;
@@ -172,13 +172,17 @@ namespace GameLab.UI
             if(remember && active!=null && route!=active.route){
                 if(route=="battle/menu" && InBattle){
                     pauseState=new PauseState(Current,selection,Target,EnemyCount,Bag.Folded);
-                }else if(active.screen!=next.screen)history.Push(active.route);
+                }else if(active.screen!=next.screen){
+                    // 하위 화면에서 돌아올 때 원본 아이템만 다시 조회
+                    var item=merchant?merchant.Selected:forge?forge.Selected:null;
+                    history.Push((active.route,item,merchant && merchant.Selling));
+                }
             }
             Switch(next);
         }
         TalkingBag VisibleBag => merchant ? merchant.bag : forge ? forge.bag : Bag;
 
-        void Switch(UiExample next)
+        void Switch(UiExample next,BagItem item=null,bool selling=false)
         {
             headers?.Finish();
             if(rehearsal)rehearsal.Exit();
@@ -205,7 +209,7 @@ namespace GameLab.UI
             if(navigate && active.screen!="reward" && !binding && !camp && !openingShop)root.ShowTransition();
             searchQuery=query;
             AfterChange();
-            if(Run){PresentOptions();Run.Present();}
+            if(Run){PresentOptions();Run.Present(item,selling);}
             else PresentPreview();
             if(camp){fire.Begin(this,camp);return;}
             if(binding)binding.Open(root);
@@ -228,9 +232,14 @@ namespace GameLab.UI
             }
             panel.gameObject.SetActive(true);
         }
+        void ReturnToPrevious()
+        {
+            var previous=history.Pop();
+            Switch(samples.Resolve(previous.route),previous.item,previous.selling);
+        }
         void LeaveJournal()
         {
-            if(history.Count>0)Switch(samples.Resolve(history.Pop()));
+            if(history.Count>0)ReturnToPrevious();
             else Show("village");
         }
         internal void Park()
@@ -274,7 +283,7 @@ namespace GameLab.UI
             }
             if(Current=="title/exit"){Show("title",true);return;}
             if(history.Count>0){
-                Switch(samples.Resolve(history.Pop()));
+                ReturnToPrevious();
                 if(active.screen=="reward"&&returnPick!=null){chosen=returnPick;Choice("pick:"+chosen);returnPick=null;}
                 return;
             }
