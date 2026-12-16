@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace GameLab.UI
 {
     public enum BagReaction {Open,Close,Attack,Hurt,Guard,Death}
-    public sealed class TalkingBag : MonoBehaviour
+    public sealed partial class TalkingBag : MonoBehaviour
     {
         public UiStyle style;
         public BagFace face;
@@ -28,11 +28,12 @@ namespace GameLab.UI
         float time,motionTime=10,strength,folded,previous=-1;
         Vector2 rest;
         UiRoot root;
-        BagReaction reaction;
+        internal bool DrivenByTransition { get; set; }
+        BagDeformation leather;
         public Shader polish;
         public Image[] hardware;
         Material reflection;
-        float settleTime=1,weight;
+        float settleTime=1,placementImpulse;
         static readonly int Strike=Shader.PropertyToID("_Strike");
 
         // Let the eye and suspended ornaments register a placement without shifting the hit area.
@@ -44,7 +45,7 @@ namespace GameLab.UI
             face.Look(new Vector2(side,.74f-.38f*offset.y/viewport.rect.height),catchLight?.48f:.24f);
             if(impulse<=0)return;
             settleTime=0;
-            weight=(side<0?-1:1)*impulse;
+            placementImpulse=(side<0?-1:1)*impulse;
             if(!catchLight || !polish || !polish.isSupported)return;
             if(!reflection)reflection=new Material(polish){hideFlags=HideFlags.HideAndDontSave};
             reflection.SetVector(Strike,new Vector4(0,.64f,-1,0));
@@ -60,19 +61,26 @@ namespace GameLab.UI
         void OnDestroy(){if(reflection)Destroy(reflection);}
         void Awake(){
             rest=rig.anchoredPosition;
+            leather=new BagDeformation(this);
             fold.onClick.AddListener(()=>SetFolded(!Folded,true));
             ask.onClick.AddListener(()=>Requested?.Invoke("talk"));
             action.Clicked+=b=>Requested?.Invoke("action");
         }
         void OnEnable(){root=GetComponentInParent<UiRoot>();}
         void OnDisable(){
+            DrivenByTransition=false;
+            FinishArrival();
+            landing=1;
             EndReflection();settleTime=1;
             motionTime=10;strength=0;time=0;
             if(rig)rig.anchoredPosition=rest;
-            foreach(var r in joints)if(r)r.localRotation=Quaternion.identity;
+            leather?.Reset();
             face.target=null;
         }
         public void Configure(bool closed,Rect bubble,string words,string button,string key,bool instant){
+            EndArrival();
+            landing=1;
+            EndReflection();settleTime=1;
             face.ResetPose();motionTime=10;time=0;strength=0;
             SetFolded(closed,false);
             UiWidget.Place(speechAnchor,bubble);
@@ -98,10 +106,18 @@ namespace GameLab.UI
             speech.enableAutoSizing=true;speech.fontSizeMin=16.8f;speech.fontSizeMax=20.4f;
             face.Say(line,speech,instant||root&&root.reduceMotion);
         }
-        public void SetFolded(bool state,bool animate){
+        public void SetFolded(bool state,bool animate)=>SetFolded(state,animate,true);
+        internal void SetFolded(bool state,bool animate,bool sound){
             Folded=state;
-            if(!animate||root&&root.reduceMotion){folded=state?1:0;FoldPose();return;}
-            React(state?BagReaction.Close:BagReaction.Open);
+            bool reduce=root&&root.reduceMotion;
+            if(!animate || reduce)landing=1;
+            if(animate&&!reduce){
+                React(state?BagReaction.Close:BagReaction.Open,sound);
+                return;
+            }
+            folded=state?1:0;
+            FoldPose();
+            if(leather!=null)ApplyPose(reduce);
         }
         void FoldPose(){
             previous=folded;star.gameObject.SetActive(folded<.3f);
@@ -111,18 +127,20 @@ namespace GameLab.UI
             body.gameObject.SetActive(shift<FoldTravel-.01f);contentClip.gameObject.SetActive(shift<FoldTravel-.01f);
             footer.anchoredPosition=new Vector2(240f,-638.4f+shift);
             // The centre of the stitched inset sits above the footer's leather edge.
-            actionSlot.anchoredPosition=new Vector2(238.2f,-630f+shift);
+            leather?.SetFold(shift);
             FoldOffset?.Invoke(shift);
         }
-        public void React(BagReaction kind){
-            reaction=kind;motionTime=0;
+        public void React(BagReaction kind)=>React(kind,true);
+        void React(BagReaction kind,bool sound){
+            motionTime=0;
             var m=style.bag;
             strength=kind switch {BagReaction.Close=>-.82f,BagReaction.Open=>.98f,BagReaction.Attack=>m.lunge/6,
                 BagReaction.Guard=>-m.guard/6,BagReaction.Death=>-1.5f,_=>-m.hurt/6};
             if(kind==BagReaction.Hurt||kind==BagReaction.Death)face.Hit();
-            if(root)root.Play(kind==BagReaction.Hurt?style.sounds.hit:style.sounds.jingle);
+            if(sound && root)root.Play(kind==BagReaction.Hurt?style.sounds.hit:style.sounds.jingle);
         }
         public void Animate(float dt,bool reduce){
+            if(Arriving)AdvanceArrival(dt,reduce);
             time+=dt;motionTime+=dt;
             if(settleTime<1)settleTime=reduce?1:settleTime+dt;
             if(reflecting){
@@ -130,25 +148,21 @@ namespace GameLab.UI
                 else reflection.SetVector(Strike,new Vector4(settleTime,.64f,-1,0));
             }
             folded=Mathf.MoveTowards(folded,Folded?1:0,reduce?1:dt/style.bag.foldSeconds);
+            if(!reduce && previous>0 && folded==0)landing=0;
+            else if(landing<1)landing=reduce?1:Mathf.Min(1,landing+dt);
             if(previous!=folded)FoldPose();
             face.Tick(dt,reduce);mana.Tick(time,dt,reduce);
-            float spring=reduce?0:style.motion.swing.Evaluate(Mathf.Clamp01(motionTime/style.motion.recoil))*strength;
-            float breath=reduce?0:Mathf.Sin(time*1.65f)*.54f;
-            rig.anchoredPosition=rest+new Vector2(spring*7.2f,spring*2.4f+breath);
-            for(int i=0;i<joints.Length;i++){
-                var track=style.bag.tracks[i];var joint=joints[i];
-                float phase=(motionTime-track.delay)/track.seconds;
-                float weight=reduce||phase<0||phase>=1?0:Mathf.Sin(phase*Mathf.PI*3.35f)*Mathf.Pow(1-phase,2)*strength;
-                float angle=track.degrees*weight;
-                if(settleTime<.8f && !track.vertical && Mathf.Abs(track.degrees)>6){
-                    float t=Mathf.Max(0,settleTime-track.delay);
-                    angle+=track.degrees*weight*Mathf.Exp(-7.5f*t)*Mathf.Sin(t*19);
-                }
-                if(joint==zip)angle-=face.aperture*7;
-                if(track.vertical)joint.anchoredPosition=new Vector2(238.2f,-61.8f+angle);
-                else joint.localRotation=Quaternion.Euler(0,0,angle);
-            }
+            ApplyPose(reduce);
         }
-        void Update()=>Animate(Time.unscaledDeltaTime*Speed,root&&root.reduceMotion);
+        void ApplyPose(bool reduce){
+            float spring=reduce?0:style.motion.swing.Evaluate(Mathf.Clamp01(motionTime/style.motion.recoil))*strength;
+            var recoil=new Vector2(spring*7.2f,spring*2.4f);
+            rig.anchoredPosition=rest+recoil;
+            leather.Sample(time,recoil,reduce,motionTime,strength,settleTime,placementImpulse,face.aperture,landing);
+            actionSlot.anchoredPosition=new Vector2(238.2f,-630f+leather.Fold-leather.HemOffset);
+        }
+        void Update(){
+            if(!DrivenByTransition)Animate(Time.unscaledDeltaTime*Speed,root&&root.reduceMotion);
+        }
     }
 }

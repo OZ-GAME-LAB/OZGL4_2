@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 3700791374920393520}
   - component: {fileID: 8569570946651335169}
   - component: {fileID: 3877135026509742185}
+  - component: {fileID: 2159120918426891576}
   m_Layer: 5
   m_Name: strap-right
   m_TagString: Untagged
@@ -75,6 +76,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &2159120918426891576
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1104539028734461430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 4
 --- !u!1 &1118602138809534590
 GameObject:
   m_ObjectHideFlags: 0
@@ -86,6 +100,7 @@ GameObject:
   - component: {fileID: 928863044707460783}
   - component: {fileID: 3452587091199598545}
   - component: {fileID: 2602472451632525082}
+  - component: {fileID: 8813759431092121769}
   m_Layer: 5
   m_Name: wall-right
   m_TagString: Untagged
@@ -150,6 +165,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8813759431092121769
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1118602138809534590}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 2
 --- !u!1 &1348229363344642709
 GameObject:
   m_ObjectHideFlags: 0
@@ -272,6 +300,7 @@ GameObject:
   - component: {fileID: 5582587498095548533}
   - component: {fileID: 8170405464169426671}
   - component: {fileID: 2732040301566708437}
+  - component: {fileID: 7455369356119906756}
   m_Layer: 5
   m_Name: wall-center
   m_TagString: Untagged
@@ -336,6 +365,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7455369356119906756
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1887158941414741534}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 2
 --- !u!1 &2466008819440028902
 GameObject:
   m_ObjectHideFlags: 0
@@ -966,6 +1008,7 @@ GameObject:
   - component: {fileID: 1801739861922632919}
   - component: {fileID: 3043056758807960119}
   - component: {fileID: 5012453226459632173}
+  - component: {fileID: 616492704538300981}
   m_Layer: 5
   m_Name: pocket-cloth
   m_TagString: Untagged
@@ -1030,6 +1073,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &616492704538300981
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5938270026835357767}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 3
 --- !u!1 &6808999395147033651
 GameObject:
   m_ObjectHideFlags: 0
@@ -1041,6 +1097,7 @@ GameObject:
   - component: {fileID: 599528796121557224}
   - component: {fileID: 5784006263235486210}
   - component: {fileID: 3295853124463178627}
+  - component: {fileID: 7291455504241802225}
   m_Layer: 5
   m_Name: clasp
   m_TagString: Untagged
@@ -1105,6 +1162,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7291455504241802225
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6808999395147033651}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 4
 --- !u!1 &7131795397833673432
 GameObject:
   m_ObjectHideFlags: 0
@@ -1116,6 +1186,7 @@ GameObject:
   - component: {fileID: 31464278586880562}
   - component: {fileID: 1678689968416464154}
   - component: {fileID: 3002955806624586240}
+  - component: {fileID: 4337884761684011411}
   m_Layer: 5
   m_Name: wall-left
   m_TagString: Untagged
@@ -1180,6 +1251,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &4337884761684011411
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7131795397833673432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 2
 --- !u!1 &7746912214035721611
 GameObject:
   m_ObjectHideFlags: 0
@@ -1303,6 +1387,7 @@ GameObject:
   - component: {fileID: 5867338617240054552}
   - component: {fileID: 1369327281564761791}
   - component: {fileID: 6988032913415476037}
+  - component: {fileID: 5192813009575545272}
   m_Layer: 5
   m_Name: strap-left
   m_TagString: Untagged
@@ -1367,6 +1452,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &5192813009575545272
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8283550443135955318}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 4
 --- !u!1 &8608724509539720080
 GameObject:
   m_ObjectHideFlags: 0

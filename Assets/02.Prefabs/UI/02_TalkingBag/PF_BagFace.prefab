@@ -469,6 +469,7 @@ GameObject:
   - component: {fileID: 1656855218694552185}
   - component: {fileID: 8326941874981636411}
   - component: {fileID: 1128537971832763760}
+  - component: {fileID: 2923776539252434424}
   m_Layer: 5
   m_Name: flap-wing-first-child
   m_TagString: Untagged
@@ -533,6 +534,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &2923776539252434424
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3974650558265685752}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 1
 --- !u!1 &4113409549254903346
 GameObject:
   m_ObjectHideFlags: 0
@@ -694,6 +708,7 @@ GameObject:
   - component: {fileID: 2503906675667665608}
   - component: {fileID: 7151010189904657265}
   - component: {fileID: 1574494727425526317}
+  - component: {fileID: 3814011889332710330}
   m_Layer: 5
   m_Name: flap-wing-last-child
   m_TagString: Untagged
@@ -758,6 +773,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &3814011889332710330
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6109344266640279886}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 0
 --- !u!1 &6356329102322512736
 GameObject:
   m_ObjectHideFlags: 0
@@ -769,6 +797,7 @@ GameObject:
   - component: {fileID: 8339648135692623987}
   - component: {fileID: 3339335794027884719}
   - component: {fileID: 6657994555050030978}
+  - component: {fileID: 3049427988038591182}
   m_Layer: 5
   m_Name: bag-face
   m_TagString: Untagged
@@ -833,3 +862,16 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &3049427988038591182
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6356329102322512736}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 0

@@ -64,7 +64,9 @@ namespace GameLab.UI
         readonly List<Vector2Int> coords=new();
         BagItemView held;
         UiRoot root;
-        Image ghost;
+        Image ghost,carried;
+        internal BagGrid TradePartner {get;set;}
+        internal BagGrid PreviewGrid {get;private set;}
         Vector2 origin;
         public BagItem Preview {get;private set;}
         public Image PreviewImage=>dragIcon;
@@ -295,7 +297,13 @@ namespace GameLab.UI
         }
         void LateUpdate()
         {
-            if(Preview!=null)ReadTurn();
+            if(Preview==null)return;
+            ReadTurn();
+            if(carried && carried.gameObject.activeSelf){
+                var t=carried.rectTransform;
+                t.localRotation=Quaternion.Slerp(t.localRotation,Quaternion.Euler(0,0,PreviewDegrees),
+                    root.reduceMotion?1:1-Mathf.Exp(-23*Time.unscaledDeltaTime));
+            }
         }
         public void UpdatePreview(PointerEventData e)
         {
@@ -308,19 +316,25 @@ namespace GameLab.UI
             var layer=root.dragLayer;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(layer,cursor,dragCamera,out var center);
             PointerCenter=center;
+            var grid=this;
             OverGrid=GridPoint(cursor,dragCamera,out var point);
+            if(!OverGrid && TradePartner && TradePartner.GridPoint(cursor,dragCamera,out point)){
+                grid=TradePartner;
+                OverGrid=true;
+            }
+            PreviewGrid=OverGrid?grid:null;
             PreviewValid=OverGrid && Snap(point);
             var size=(Vector2)Preview.Size;
-            float scale=layer.InverseTransformVector(content.TransformVector(Vector3.right)).magnitude;
-            float pitch=Pitch*scale;
+            float scale=layer.InverseTransformVector(grid.content.TransformVector(Vector3.right)).magnitude;
+            float pitch=grid.Pitch*scale;
             outline.gameObject.SetActive(OverGrid);
             if(OverGrid){
-                var p=origin+((Vector2)Preview.Position+size*.5f)*CellStep;
-                center=layer.InverseTransformPoint(content.TransformPoint(
-                    new Vector2(content.rect.xMin+p.x,content.rect.yMax-p.y)));
+                var p=grid.origin+((Vector2)Preview.Position+size*.5f)*grid.CellStep;
+                center=layer.InverseTransformPoint(grid.content.TransformPoint(
+                    new Vector2(grid.content.rect.xMin+p.x,grid.content.rect.yMax-p.y)));
                 outline.rectTransform.anchoredPosition=center;
-                outline.rectTransform.sizeDelta=size*CellStep*scale-Vector2.one*ItemGap;
-                contour.Preview(Preview.Record,CellStep*scale,PreviewValid);
+                outline.rectTransform.sizeDelta=size*grid.CellStep*scale-Vector2.one*ItemGap;
+                contour.Preview(Preview.Record,grid.CellStep*scale,PreviewValid);
             }
             var rect=dragIcon.rectTransform;
             var data=original.Data.Data;
@@ -328,7 +342,11 @@ namespace GameLab.UI
             rect.localRotation=Quaternion.Euler(0,0,-90*Preview.QuarterTurns);
             rect.anchoredPosition=center+(Vector2)(rect.localRotation*(Vector3)((art?.offset??Vector2.zero)*pitch));
             // The mesh follows the hand. This image only previews the proposed grid placement.
-            bool mesh=art?.model && art.modelMaterial;
+            if(TradePartner && carried){
+                carried.rectTransform.anchoredPosition=PointerCenter+Vector2.up*40;
+                carried.rectTransform.sizeDelta=new Vector2(data.width,data.height)*(Pitch*(art?.scale??.9f));
+            }
+            bool mesh=TradePartner || art?.model && art.modelMaterial;
             float alpha=mesh?(OverGrid?(PreviewValid?.42f:.25f):0):.96f;
             dragIcon.color=OverGrid && !PreviewValid?new Color(1,.43f,.32f,alpha):new Color(1,1,1,alpha);
         }
@@ -356,6 +374,14 @@ namespace GameLab.UI
             ghost.material=item.entry.appearance!=null?null:item.icon.material;
             if(CanDrop!=null && item.entry.source!=null){
                 BeginPreview(item.entry.source,ghost,item.entry.appearance,CanDrop);
+                if(TradePartner){
+                    if(!carried)carried=Instantiate(ghost,root.dragLayer);
+                    carried.transform.SetAsLastSibling();
+                    carried.sprite=ghost.sprite;
+                    carried.color=Color.white;
+                    carried.rectTransform.localRotation=item.icon.rectTransform.localRotation;
+                    carried.gameObject.SetActive(true);
+                }
             }else{
                 t.sizeDelta=((RectTransform)item.transform).sizeDelta;
                 t.localRotation=item.icon.rectTransform.localRotation;
@@ -400,6 +426,7 @@ namespace GameLab.UI
                 bool valid=PreviewValid;
                 FinishDrag(valid);
                 if(valid)Placed?.Invoke(source,pose);
+                PreviewGrid=null;
                 return;
             }
             bool hit=GridPoint(e.position,e.pressEventCamera,out var point);
@@ -414,10 +441,12 @@ namespace GameLab.UI
             var item=held;
             item.SetCarried(false);
             if(Preview!=null)ClearPreview();
+            if(carried)carried.gameObject.SetActive(false);
+            if(!valid)PreviewGrid=null;
             held=null;if(ghost)ghost.gameObject.SetActive(false);if(root)root.SetDrag(null);
             DragFinished?.Invoke(item,valid);
         }
         void OnDisable()=>CancelDrag();
-        void OnDestroy(){if(ghost)Destroy(ghost.gameObject);if(outline)Destroy(outline.gameObject);}
+        void OnDestroy(){if(carried)Destroy(carried.gameObject);if(ghost)Destroy(ghost.gameObject);if(outline)Destroy(outline.gameObject);}
     }
 }

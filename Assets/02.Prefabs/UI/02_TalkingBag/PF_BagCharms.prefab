@@ -86,6 +86,7 @@ GameObject:
   - component: {fileID: 4919921457362888352}
   - component: {fileID: 2547353385954074525}
   - component: {fileID: 794445449318056651}
+  - component: {fileID: 8110860469629712433}
   m_Layer: 5
   m_Name: compass-drop
   m_TagString: Untagged
@@ -150,6 +151,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8110860469629712433
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1284313217402365809}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f5ac275e01a113429d6be2d1e503fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagLeather
+  section: 5
 --- !u!1 &2525804601674437804
 GameObject:
   m_ObjectHideFlags: 0
