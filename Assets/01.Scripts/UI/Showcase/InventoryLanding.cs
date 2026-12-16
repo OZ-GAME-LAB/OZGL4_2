@@ -42,7 +42,7 @@ namespace GameLab.UI
         int count;
         public void Set(int i,Vector2 origin,float age,Vector2 size)
         {
-            impacts[i]=new Impact{position=origin,age=age,radius=Mathf.Clamp(size.magnitude*.42f,32,94)};
+            impacts[i]=new Impact{position=origin,age=age,radius=Mathf.Clamp(size.magnitude*.42f,38.4f,112.8f)};
         }
         public void Refresh(int visible){count=visible;SetVerticesDirty();}
         protected override void OnPopulateMesh(VertexHelper mesh)
@@ -69,9 +69,9 @@ namespace GameLab.UI
                 for(int j=0;j<9;j++){
                     float a=j*2.4f+i*4.1f;
                     float f=.55f+.45f*Mathf.Abs(Mathf.Sin(19*a));
-                    Vector2 p=center+new Vector2(Mathf.Cos(a)*r*f,Mathf.Sin(a)*r*.54f*f+26*t*f);
-                    Spot(p,4,4,new Color(1,.59f,.12f,.31f*fade),8);
-                    Spot(p,1.6f,2.5f,new Color(1,.87f,.57f,.95f*fade),5);
+                    Vector2 p=center+new Vector2(Mathf.Cos(a)*r*f,Mathf.Sin(a)*r*.54f*f+31.2f*t*f);
+                    Spot(p,4.8f,4.8f,new Color(1,.59f,.12f,.31f*fade),8);
+                    Spot(p,1.92f,3f,new Color(1,.87f,.57f,.95f*fade),5);
                 }
             }
         }

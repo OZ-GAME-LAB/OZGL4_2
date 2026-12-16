@@ -75,7 +75,7 @@ namespace GameLab.UI
             if(readout!=null){
                 var basic=Array.Find(samples.Resolve("battle").layout,w=>w.key==readout.key);
                 readout.Apply(basic,root.style);
-                MoveReadout(Bag.Folded?283:0);
+                MoveReadout(Bag.Folded?TalkingBag.FoldTravel:0);
             }
             Describe(entry.title+"     마나 "+entry.cost,entry.detail+"    ·    대상 선택");
         }

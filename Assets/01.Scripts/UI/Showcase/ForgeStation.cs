@@ -50,7 +50,7 @@ namespace GameLab.UI
             }
             submit=panel.Find("control_j-btn_3");
             card.PlaceActions(back,submit);
-            bag.Configure(false,new Rect(410,101,280,74),"","가방 정리","",true);
+            bag.Configure(false,new Rect(492f,121.2f,336f,88.8f),"","가방 정리","",true);
             bag.fold.interactable=false;
             bag.ask.interactable=false;
             bag.Requested+=BagAction;
@@ -133,7 +133,7 @@ namespace GameLab.UI
             var slot=(RectTransform)bag.transform.parent;
             var tip=show.tooltip.panel;
             Vector2 below=layer.InverseTransformPoint(slot.TransformPoint(new Vector2(slot.rect.center.x,slot.rect.yMin)));
-            tip.anchoredPosition=new Vector2(below.x,Mathf.Max(layer.rect.yMin+tip.rect.height*.5f+12,below.y-tip.rect.height*.5f-15));
+            tip.anchoredPosition=new Vector2(below.x,Mathf.Max(layer.rect.yMin+tip.rect.height*.5f+14.4f,below.y-tip.rect.height*.5f-18f));
         }
 
         void Detail()
@@ -151,7 +151,7 @@ namespace GameLab.UI
             bool result=busy || max;
             int bonus=has?show.inventory.Actions.Bonus(item):0;
             bool compare=has && !result;
-            card.title.fontSize=has?40:31;
+            card.title.fontSize=has?48f:37.2f;
             card.current.gameObject.SetActive(has);
             card.before.gameObject.SetActive(has);
             card.next.gameObject.SetActive(has);
@@ -161,7 +161,7 @@ namespace GameLab.UI
                 var data=item.Record;
                 var art=Library.Find(item.Data);
                 portrait.sprite=art!=null && art.sprite?art.sprite:item.Data.Icon;
-                float size=data.category switch { ItemCategory.Gem=>102,ItemCategory.Armor=>136,_=>160 };
+                float size=data.category switch { ItemCategory.Gem=>122.4f,ItemCategory.Armor=>163.2f,_=>192f };
                 portrait.rectTransform.sizeDelta=Vector2.one*size;
                 InventoryRadiance.Apply(portrait,Library.Effect(rank,show.root.reduceMotion));
                 card.category.text="장비 강화　 /　 "+InventoryDesk.Type(data);
@@ -173,7 +173,7 @@ namespace GameLab.UI
                 card.after.text=InventoryDesk.Describe(data,result?amount:amount+1);
             }else{
                 portrait.sprite=emptyIcon;
-                portrait.rectTransform.sizeDelta=Vector2.one*128;
+                portrait.rectTransform.sizeDelta=Vector2.one*153.6f;
                 InventoryRadiance.Apply(portrait,null);
                 card.category.text="장비 강화";
                 card.title.text=capped?"모든 장비가 최대 단계예요":"강화할 장비가 없어요";

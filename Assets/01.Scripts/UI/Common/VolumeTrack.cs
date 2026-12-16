@@ -24,8 +24,8 @@ namespace GameLab.UI
             button=GetComponent<Button>();
             var visual=rail.parent.GetComponent<Image>();
             visual.enabled=false;
-            ((RectTransform)transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,36);
-            visual.rectTransform.anchoredPosition=new Vector2(128,-18);
+            ((RectTransform)transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,43.2f);
+            visual.rectTransform.anchoredPosition=new Vector2(153.6f,-21.6f);
             Display();
         }
 

@@ -69,7 +69,7 @@ namespace GameLab.UI
             var box=rectTransform.rect;
             float aspect=source.sprite.rect.width/source.sprite.rect.height;
             var size=Vector2.Min(box.size,new Vector2(box.height*aspect,box.width/aspect));
-            float scale=Mathf.Clamp(Mathf.Max(size.x,size.y)/115,.42f,1.16f);
+            float scale=Mathf.Clamp(Mathf.Max(size.x,size.y)/138f,.42f,1.16f);
             Color glow=rank==1?new Color(.94f,.67f,.38f):rank==2?new Color(.5f,.77f,.96f):new Color(1,.65f,.19f);
             Color core=rank==2?new Color(.89f,.98f,1):new Color(1,.95f,.74f);
             Vector2 At(float x,float y)=>box.center+Vector2.Scale(size,new Vector2(x,y));
@@ -100,27 +100,27 @@ namespace GameLab.UI
             void Glint(Vector2 at,float energy)
             {
                 if(energy<.01f)return;
-                float r=(4+energy*9)*scale;
+                float r=(4.8f+energy*10.8f)*scale;
                 Soft(at,Vector2.one*r*1.75f,glow,energy*.095f);
                 Soft(at,Vector2.one*r*.8f,glow,energy*.27f);
-                Soft(at,new Vector2(r*1.18f,1.05f),core,energy*.82f);
-                Soft(at,new Vector2(.85f,r*.54f),core,energy*.72f);
-                Soft(at,Vector2.one*(1.65f*scale),Color.white,energy);
+                Soft(at,new Vector2(r*1.18f,1.26f),core,energy*.82f);
+                Soft(at,new Vector2(1.02f,r*.54f),core,energy*.72f);
+                Soft(at,Vector2.one*(1.98f*scale),Color.white,energy);
             }
             // A short, single travelling highlight on upgrade. Idle reflections use a slower cadence.
             float hit=Mathf.Sin(burst*Mathf.PI);
-            float width=Mathf.Min(size.x*.42f+6*scale,box.width*.44f);
+            float width=Mathf.Min(size.x*.42f+7.2f*scale,box.width*.44f);
             Soft(At(.04f,.04f),new Vector2(width,size.y*.49f),glow,.005f*rank+hit*.016f);
             if(burst>0){
                 float travel=.42f-burst*.84f;
                 Glint(At(.11f,travel),hit*(.31f+rank*.23f));
-                if(rank>1)Soft(At(-.1f,travel-.13f),Vector2.one*(7*scale),core,hit*.14f);
+                if(rank>1)Soft(At(-.1f,travel-.13f),Vector2.one*(8.4f*scale),core,hit*.14f);
                 if(rank==3){
                     for(int j=0;j<8;j++){
-                        float a=j*2.4f,radial=(1-burst*burst)*scale*(12+j*1.75f);
+                        float a=j*2.4f,radial=(1-burst*burst)*scale*(14.4f+j*2.1f);
                         var at=box.center+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radial;
-                        Soft(at,Vector2.one*3.2f,glow,hit*.18f);
-                        Soft(at,Vector2.one*(.7f+scale*.38f),core,hit*.86f);
+                        Soft(at,Vector2.one*3.84f,glow,hit*.18f);
+                        Soft(at,Vector2.one*(.84f+scale*.456f),core,hit*.86f);
                     }
                 }
             }
@@ -133,7 +133,7 @@ namespace GameLab.UI
                 float fade=Mathf.Sin(age*Mathf.PI);
                 float side=(i%2==0?1:-1)*(.26f+.1f*Mathf.Sin(time*1.5f+i*4));
                 var at=At(side,(age-.5f)*.84f);
-                float radius=scale*(.8f+.55f*Mathf.Cos(i*5+time));
+                float radius=scale*(.96f+.66f*Mathf.Cos(i*5+time));
                 Soft(at,Vector2.one*radius*4.8f,glow,fade*.125f);
                 Soft(at,new Vector2(radius,radius*1.45f),core,fade*.92f);
             }

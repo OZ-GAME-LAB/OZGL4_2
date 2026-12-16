@@ -60,7 +60,7 @@ namespace GameLab.UI
                 var image = promptIcons[i];
                 var slot = (RectTransform)image.transform.parent;
                 slot.gameObject.SetActive(i < count);
-                slot.anchoredPosition = new Vector2((i - (count - 1) * .5f) * 84, 59);
+                slot.anchoredPosition = new Vector2((i - (count - 1) * .5f) * 100.8f, 70.8f);
                 image.sprite = null;
                 image.enabled = false;
             }

@@ -22,6 +22,8 @@ namespace GameLab.UI
         public float Speed=1;
         public event System.Action<string> Requested;
         public event System.Action<float> FoldOffset;
+        public const float OpenWidth=480f;
+        public const float FoldTravel=339.6f;
         public bool Moving=>motionTime<1.15f;
         float time,motionTime=10,strength,folded,previous=-1;
         Vector2 rest;
@@ -79,21 +81,21 @@ namespace GameLab.UI
         }
         public void SetAction(string text,string shortcut){
             action.gameObject.SetActive(!string.IsNullOrEmpty(text));
-            action.label.text=text;action.label.fontSize=text!=null&&text.Length>7?16:19;
+            action.label.text=text;action.label.fontSize=text!=null&&text.Length>7?19.2f:22.8f;
             action.shortcut.text=shortcut;
             bool cancel=shortcut=="Esc";
             var slot=actionSlot.rect.size;
-            float keyWidth=cancel?26:38;
-            var keyRect=new Rect(slot.x-30-keyWidth*.5f,(slot.y-18)*.5f,keyWidth,18);
-            UiWidget.Place(arrow.rectTransform,new Rect(18,(slot.y-24)*.5f,24,24));
+            float keyWidth=cancel?31.2f:45.6f;
+            var keyRect=new Rect(slot.x-36f-keyWidth*.5f,(slot.y-21.6f)*.5f,keyWidth,21.6f);
+            UiWidget.Place(arrow.rectTransform,new Rect(21.6f,(slot.y-28.8f)*.5f,28.8f,28.8f));
             UiWidget.Place(action.shortcut.rectTransform,keyRect);UiWidget.Place(keycap.rectTransform,keyRect);
             keycap.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));
             arrow.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));arrow.text=cancel?"×":"→";
         }
         public void Say(string line,bool instant=false){
             speechAnchor.gameObject.SetActive(!string.IsNullOrEmpty(line));
-            speech.textWrappingMode=speechAnchor.sizeDelta.y<60?TMPro.TextWrappingModes.NoWrap:TMPro.TextWrappingModes.Normal;
-            speech.enableAutoSizing=true;speech.fontSizeMin=14;speech.fontSizeMax=17;
+            speech.textWrappingMode=speechAnchor.sizeDelta.y<72f?TMPro.TextWrappingModes.NoWrap:TMPro.TextWrappingModes.Normal;
+            speech.enableAutoSizing=true;speech.fontSizeMin=16.8f;speech.fontSizeMax=20.4f;
             face.Say(line,speech,instant||root&&root.reduceMotion);
         }
         public void SetFolded(bool state,bool animate){
@@ -103,13 +105,13 @@ namespace GameLab.UI
         }
         void FoldPose(){
             previous=folded;star.gameObject.SetActive(folded<.3f);
-            float shift=283*style.motion.ease.Evaluate(folded);
-            body.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,283-shift);
-            contentClip.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,283-shift);
-            body.gameObject.SetActive(shift<282.99f);contentClip.gameObject.SetActive(shift<282.99f);
-            footer.anchoredPosition=new Vector2(200,-532+shift);
+            float shift=FoldTravel*style.motion.ease.Evaluate(folded);
+            body.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,FoldTravel-shift);
+            contentClip.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,FoldTravel-shift);
+            body.gameObject.SetActive(shift<FoldTravel-.01f);contentClip.gameObject.SetActive(shift<FoldTravel-.01f);
+            footer.anchoredPosition=new Vector2(240f,-638.4f+shift);
             // The centre of the stitched inset sits above the footer's leather edge.
-            actionSlot.anchoredPosition=new Vector2(198.5f,-525+shift);
+            actionSlot.anchoredPosition=new Vector2(238.2f,-630f+shift);
             FoldOffset?.Invoke(shift);
         }
         public void React(BagReaction kind){
@@ -131,8 +133,8 @@ namespace GameLab.UI
             if(previous!=folded)FoldPose();
             face.Tick(dt,reduce);mana.Tick(time,dt,reduce);
             float spring=reduce?0:style.motion.swing.Evaluate(Mathf.Clamp01(motionTime/style.motion.recoil))*strength;
-            float breath=reduce?0:Mathf.Sin(time*1.65f)*.45f;
-            rig.anchoredPosition=rest+new Vector2(spring*6,spring*2+breath);
+            float breath=reduce?0:Mathf.Sin(time*1.65f)*.54f;
+            rig.anchoredPosition=rest+new Vector2(spring*7.2f,spring*2.4f+breath);
             for(int i=0;i<joints.Length;i++){
                 var track=style.bag.tracks[i];var joint=joints[i];
                 float phase=(motionTime-track.delay)/track.seconds;
@@ -143,7 +145,7 @@ namespace GameLab.UI
                     angle+=track.degrees*weight*Mathf.Exp(-7.5f*t)*Mathf.Sin(t*19);
                 }
                 if(joint==zip)angle-=face.aperture*7;
-                if(track.vertical)joint.anchoredPosition=new Vector2(198.5f,-51.5f+angle);
+                if(track.vertical)joint.anchoredPosition=new Vector2(238.2f,-61.8f+angle);
                 else joint.localRotation=Quaternion.Euler(0,0,angle);
             }
         }

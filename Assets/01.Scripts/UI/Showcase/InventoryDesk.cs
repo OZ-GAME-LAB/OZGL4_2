@@ -414,7 +414,7 @@ namespace GameLab.UI
             var tip=Show.tooltip.panel;
             var anchor=(RectTransform)randomDrop.transform;
             Vector2 below=layer.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
-            var pad=tip.rect.size*.5f+Vector2.one*12;
+            var pad=tip.rect.size*.5f+Vector2.one*14.4f;
             tip.anchoredPosition=new Vector2(Mathf.Clamp(below.x,layer.rect.xMin+pad.x,layer.rect.xMax-pad.x),
                 Mathf.Clamp(below.y,layer.rect.yMin+pad.y,layer.rect.yMax-pad.y));
         }
@@ -645,7 +645,7 @@ namespace GameLab.UI
             portrait.enabled=item!=null || ledgerVisible;
             if(ledgerVisible){
                 portrait.rectTransform.sizeDelta=Vector2.one*(item?.Record.category switch {
-                    ItemCategory.Weapon=>160,ItemCategory.Gem or ItemCategory.Consumable=>108,_=>132});
+                    ItemCategory.Weapon=>192f,ItemCategory.Gem or ItemCategory.Consumable=>129.6f,_=>158.4f});
             }
             if(item==null){
                 bool empty=Model.Items.Count==0;

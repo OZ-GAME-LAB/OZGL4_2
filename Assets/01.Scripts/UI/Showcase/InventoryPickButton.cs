@@ -33,7 +33,7 @@ namespace GameLab.UI
             bool bulky=size.x>=2;
             bool gem=item.Record.category==ItemCategory.Gem;
             bool potion=item.Record.category==ItemCategory.Consumable;
-            float extent=longest>=3?304:bulky?224:longest>=2?193:gem?82:potion?107:148;
+            float extent=longest>=3?364.8f:bulky?268.8f:longest>=2?231.6f:gem?98.4f:potion?128.4f:177.6f;
             Vector2 bounds=size*(extent/longest);
             float aspect=icon.sprite.rect.width/icon.sprite.rect.height;
             if(appearance?.model){
@@ -44,7 +44,7 @@ namespace GameLab.UI
             if(aspect>size.x/size.y)bounds.y=bounds.x/aspect;else bounds.x=bounds.y*aspect;
             if(appearance!=null && appearance.floorLength>0)
                 bounds*=appearance.floorLength/Mathf.Max(bounds.x,bounds.y);
-            thickness=potion?8:bulky?10:gem?7:5;
+            thickness=potion?9.6f:bulky?12f:gem?8.4f:6f;
             Bounds=bounds;
             if(surface.model)surface.model.SetEffect(art.effect);
             icon.material=appearance?.model?null:art.effect;
@@ -58,7 +58,7 @@ namespace GameLab.UI
             if(!isActiveAndEnabled || !icon.enabled)return;
             icon.rectTransform.sizeDelta=Bounds*scale;
             Extent=surface.Pose(pose,thickness*scale,Bounds*scale,appearance,height);
-            t.sizeDelta=Extent+Vector2.one*30;
+            t.sizeDelta=Extent+Vector2.one*36f;
         }
         public void ShowArt(bool visible)
         {
@@ -73,13 +73,13 @@ namespace GameLab.UI
             if(Item==null)return;
             var centerPos=((RectTransform)transform).anchoredPosition;
             var xy=new Vector2(centerPos.x,-centerPos.y);
-            var space=Vector2.Min(xy,area-xy)-Vector2.one*10;
+            var space=Vector2.Min(xy,area-xy)-Vector2.one*12f;
             float scale=Mathf.Min(1,2*space.x/Extent.x,2*space.y/Extent.y);
             foreach(var other in others){
                 if(other==this || other.Item==null)continue;
                 var gap=centerPos-((RectTransform)other.transform).anchoredPosition;
                 var span=(Extent+other.Extent)*.5f;
-                float fit=Mathf.Max((Mathf.Abs(gap.x)-23)/span.x,(Mathf.Abs(gap.y)-23)/span.y);
+                float fit=Mathf.Max((Mathf.Abs(gap.x)-27.6f)/span.x,(Mathf.Abs(gap.y)-27.6f)/span.y);
                 scale=Mathf.Min(scale,fit);
             }
             transform.localScale=Vector3.one*Mathf.Max(.1f,scale);
@@ -89,7 +89,7 @@ namespace GameLab.UI
             if(!icon || !icon.enabled || Item==null)return false;
             var art=icon.rectTransform;
             return RectTransformUtility.ScreenPointToLocalPointInRectangle(art,screen,camera,out var local) &&
-                surface.Contains(local,art.rect.size,15);
+                surface.Contains(local,art.rect.size,18f);
         }
         void SetFocus(bool focused){if(surface)surface.Focus(focused);}
         InventoryDesk desk;

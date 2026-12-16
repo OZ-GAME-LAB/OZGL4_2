@@ -27,13 +27,17 @@ namespace GameLab.UI
             Debug.LogException(ex);
         }
         static double start;
+        const float ExpectedItemInset=2.4f;
+        const float ExpectedSlotGap=2.4f;
         static int step;
+        static bool? previousBackground;
         static void Check(bool ok,string message){
             if(!ok)throw new InvalidOperationException("Inventory: "+message);
             Record("BAG_CHECK "+message);
         }
         static void CheckExpansionFit(BagGrid grid)
         {
+            CheckSlotArt(grid.content);
             var viewport=grid.scroll.viewport;
             var min=new Vector2(float.PositiveInfinity,float.PositiveInfinity);
             var max=-min;
@@ -45,7 +49,7 @@ namespace GameLab.UI
             }
             var gap=viewport.rect.size-(max-min);
             Check(((min+max)*.5f-viewport.rect.center).sqrMagnitude<.01f && gap.x>=0 && gap.y>=0 &&
-                Mathf.Min(gap.x,gap.y)<=2.1f,"growth cells centred and fitted to visible bounds");
+                Mathf.Min(gap.x,gap.y)<=ExpectedSlotGap+.1f,"growth cells centred and fitted to visible bounds");
         }
 
         public static void Run()
@@ -77,6 +81,65 @@ namespace GameLab.UI
             Record("INVENTORY_BEGIN "+System.Diagnostics.Process.GetCurrentProcess().Id+" "+SceneManager.GetActiveScene().path);
             Begin();
         }
+        static void CheckSlotArt(Transform parent)
+        {
+            // Seven source pixels on each side of the sliced slot are shadow, not the rim.
+            var groups=parent.GetComponentsInChildren<UnityEngine.UI.Image>()
+                .Where(i=>i.name=="tile" && i.type==UnityEngine.UI.Image.Type.Sliced)
+                .GroupBy(i=>i.transform.parent.parent);
+            int count=0;
+            foreach(var group in groups){
+                var first=(RectTransform)group.First().transform.parent;
+                float pitch=first.rect.width+ExpectedSlotGap;
+                var used=new HashSet<Vector2Int>();
+                foreach(var image in group){
+                    var tile=image.rectTransform;
+                    var cell=(RectTransform)tile.parent;
+                    var offset=(Vector2)(cell.localPosition-first.localPosition);
+                    var index=Vector2Int.RoundToInt(offset/pitch);
+                    if(!used.Add(index) || (offset-(Vector2)index*pitch).sqrMagnitude>.001f ||
+                        (cell.rect.size-Vector2.one*(pitch-ExpectedSlotGap)).sqrMagnitude>.001f)
+                        throw new InvalidOperationException($"Uneven slot spacing in {group.Key.name} at {offset}, pitch {pitch}");
+                    float padding=7f/(image.pixelsPerUnit*image.pixelsPerUnitMultiplier);
+                    var min=cell.InverseTransformPoint(tile.TransformPoint(tile.rect.min+Vector2.one*padding));
+                    var max=cell.InverseTransformPoint(tile.TransformPoint(tile.rect.max-Vector2.one*padding));
+                    if(((Vector2)min-cell.rect.min).sqrMagnitude>.001f || ((Vector2)max-cell.rect.max).sqrMagnitude>.001f)
+                        throw new InvalidOperationException($"Slot art does not match {cell.name} at {cell.anchoredPosition}, scale {tile.localScale}, padding {padding}");
+                    count++;
+                }
+            }
+            Check(count>0,"slot art matches cells "+parent.name+" "+count);
+        }
+
+        static void CheckGallery(UiShowcase show)
+        {
+            var gallery=show.display;
+            var scaler=gallery.GetComponent<UnityEngine.UI.CanvasScaler>();
+            var game=show.root.GetComponent<UnityEngine.UI.CanvasScaler>();
+            Check(scaler && scaler.referencePixelsPerUnit==game.referencePixelsPerUnit &&
+                scaler.referenceResolution==game.referenceResolution,"gallery and game sprite density");
+            int tested=0;
+            foreach(var shape in gallery.GetComponentsInChildren<BagFootprint>()){
+                if(!shape.HasShape)continue;
+                var rect=shape.item.frame.rectTransform.rect;
+                using var mesh=new UnityEngine.UI.VertexHelper();
+                shape.ModifyMesh(mesh);
+                var lo=Vector2.positiveInfinity;
+                var hi=Vector2.negativeInfinity;
+                UIVertex vertex=default;
+                for(int i=0;i<mesh.currentVertCount;i++){
+                    mesh.PopulateUIVertex(ref vertex,i);
+                    lo=Vector2.Min(lo,vertex.position);
+                    hi=Vector2.Max(hi,vertex.position);
+                }
+                Check((lo-rect.min).sqrMagnitude<.001f && (hi-rect.max).sqrMagnitude<.001f,
+                    "gallery footprint bounds "+shape.name);
+                tested++;
+            }
+            Check(tested>0,"gallery includes shaped items");
+            CheckSlotArt(gallery.transform);
+        }
+
         static void Begin()
         {
             var show=Object.FindFirstObjectByType<UiShowcase>();
@@ -85,6 +148,7 @@ namespace GameLab.UI
             var errors=new List<string>();
             int prefabs=UiValidation.Inspect(errors);
             Check(errors.Count==0,"UI references "+prefabs+" "+string.Join(", ",errors.Take(3)));
+            CheckGallery(show);
             // A pre-stretched screenshot passes all mesh ratio checks. Verify the source separately.
             var original=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/05.Art/UI/Slices/folio_folio.asset");
             var exit=show.samples.Resolve("title/exit").layout.Single(w=>w.key=="panel_vellum_0");
@@ -128,11 +192,18 @@ namespace GameLab.UI
         static void OnState(PlayModeStateChange state)
         {
             if(state==PlayModeStateChange.ExitingPlayMode){
+                if(previousBackground.HasValue){
+                    Application.runInBackground=previousBackground.Value;
+                    previousBackground=null;
+                }
                 EditorApplication.update-=Tick;
                 EditorApplication.update-=DriveInputs;
                 EndInputs();
             }
             if(state==PlayModeStateChange.EnteredPlayMode){
+                // Editor updates keep running when an unfocused Game View stops advancing frames.
+                previousBackground=Application.runInBackground;
+                Application.runInBackground=true;
                 step=0;
                 start=EditorApplication.timeSinceStartup;
                 EditorApplication.update+=Tick;
@@ -207,6 +278,9 @@ namespace GameLab.UI
                 switch(step++){
                     case 0:
                         Check(SceneManager.GetActiveScene().path==UiValidation.Path && ui.Current=="bag" && d.gameObject.activeInHierarchy && ui.Bag.gameObject.activeInHierarchy,"active desk");
+                        var screen=(RectTransform)ui.currentPanel.transform;
+                        Check(screen.rect.size==ui.root.screens.rect.size && screen.anchoredPosition==Vector2.zero &&
+                            screen.localScale==Vector3.one,"active panel fills screen without extra scaling");
                         Check(bag.OpenCount==12 && bag.UsedCount==8 && d.Actions.Bonus(sword)==2,"initial placement and adjacency");
                         Check(Ray(At(first,Vector2.zero))==first,"bag pointer target");
                         Check(first.highlight.GetComponent<InventorySelection>(),"selection variant");
@@ -369,7 +443,8 @@ namespace GameLab.UI
                         Check(Ray(At(first,new Vector2(.5f,-1)))==null,"empty gap passes through");
                         Check(d.links.MarkerCount==1,"a two-sided contact still shows a single link");
                         var bounds=first.frame.rectTransform.rect;
-                        var joint=new Vector2(bounds.xMin+grid.Pitch-4,bounds.yMax-grid.Pitch+4);
+                        float innerEdge=grid.Pitch-2*ExpectedItemInset;
+                        var joint=new Vector2(bounds.xMin+innerEdge,bounds.yMax-innerEdge);
                         Check(first.frame.canvasRenderer.GetMesh().vertices.Count(v=>
                             ((Vector2)v-joint).sqrMagnitude<.001f)==2 &&
                             first.highlight.canvasRenderer.GetMesh().vertexCount==6*8,
@@ -418,7 +493,7 @@ namespace GameLab.UI
                             d.ConfirmExpansion();
                         }
                         Check(bag.OpenCount==36 && ui.testLevel.IsMaxLevel && !d.expand.interactable,"36 cells");
-                        Check(!grid.scroll.horizontal && !grid.scroll.vertical && grid.Pitch*6<=228,"entire 6x6 grid visible");
+                        Check(!grid.scroll.horizontal && !grid.scroll.vertical && grid.Pitch*6<=grid.scroll.viewport.rect.height+.01f,"entire 6x6 grid visible");
                         d.Expand();
                         Check(!d.Expanding && bag.PendingCells==0,"no pending growth at maximum");
                         grid.Items[1].button.onClick.Invoke();
@@ -426,6 +501,9 @@ namespace GameLab.UI
                         Capture("CompactLinks");
                         Check(d.links.PulseCount==3,"three opening cells can overlap a link sweep");
                         CheckLinkPaths(d.links,2);
+                        // Wait out the staggered scale reveal of the three new tiles.
+                        d.AdvancePresentation(.5f);
+                        CheckSlotArt(grid.content);
                         d.ClearSelection();
                         d.Page(2);
                         d.Add(0);d.Enhance();d.Add(1);d.Enhance();d.Enhance();d.Add(2);d.Enhance();d.Enhance();d.Enhance();
@@ -641,7 +719,7 @@ namespace GameLab.UI
                         var originalSize=scaledTip.sizeDelta;
                         var border=scaledTip.GetComponent<UnityEngine.UI.Image>();
                         Check(border.type==UnityEngine.UI.Image.Type.Sliced && border.sprite.border.w>0 && border.sprite.border.x>0,"four-sided tooltip");
-                        scaledTip.sizeDelta=new Vector2(502,164);
+                        scaledTip.sizeDelta=new Vector2(602.4f,196.8f);
                         d.InspectOffer(d.picks[1]);
                         Capture("TooltipLarge");
                         scaledTip.sizeDelta=originalSize;
@@ -825,7 +903,7 @@ namespace GameLab.UI
                 float cell=Mathf.Floor(uv[i].z*.5f+.01f);
                 if(shaped){
                     float pitch=footprint.item.owner.Pitch;
-                    float x=(points[i].x-rect.xMin+2)/pitch, y=(rect.yMax-points[i].y+2)/pitch;
+                    float x=(points[i].x-rect.xMin+ExpectedItemInset)/pitch, y=(rect.yMax-points[i].y+ExpectedItemInset)/pitch;
                     point=new Vector2((uv[i].w-tier)*2,uv[i].z-2*cell);
                     var origin=new Vector2(x-point.x,y+point.y-1);
                     var pos=Vector2Int.RoundToInt(origin);
@@ -879,7 +957,7 @@ namespace GameLab.UI
             var frame=tip.panel.GetComponent<UnityEngine.UI.Image>();
             var original=tip.panel.sizeDelta;
             try{
-                foreach(var size in new[]{new Vector2(304,96),original,new Vector2(502,164)}){
+                foreach(var size in new[]{new Vector2(364.8f,115.2f),original,new Vector2(602.4f,196.8f)}){
                     tip.panel.sizeDelta=size;
                     ui.inventory.InspectOffer(item);
                     CheckFrameScale(frame);

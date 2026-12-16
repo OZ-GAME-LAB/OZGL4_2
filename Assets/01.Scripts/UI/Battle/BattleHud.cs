@@ -57,7 +57,7 @@ namespace GameLab.UI
             targetRing.gameObject.SetActive(target>=0);
             if(target>=0){targetRing.SetAsLastSibling();
                 var p=plates[target].anchoredPosition;
-                targetRing.anchoredPosition=new Vector2(p.x,p.y-plates[target].rect.height*.5f-24);
+                targetRing.anchoredPosition=new Vector2(p.x,p.y-plates[target].rect.height*.5f-28.8f);
             }
         }
         public void Impact(string label,Vector2 origin,Color color,bool minimal){
@@ -78,13 +78,13 @@ namespace GameLab.UI
             float f=Mathf.Clamp01((float)hp/Mathf.Max(1,maxHp));
             lifeTrail.gameObject.SetActive(true);
             lifeTrail.anchorMin=lifeTrail.anchorMax=Vector2.up;
-            lifeTrail.pivot=new Vector2(0,.5f);lifeTrail.anchoredPosition=new Vector2(119,-82);
-            lifeTrail.sizeDelta=new Vector2(258,10);
+            lifeTrail.pivot=new Vector2(0,.5f);lifeTrail.anchoredPosition=new Vector2(142.8f,-98.4f);
+            lifeTrail.sizeDelta=new Vector2(309.6f,12f);
             var bar=(RectTransform)lifeTrail.GetChild(0);
-            bar.sizeDelta=new Vector2(258*f,10);
+            bar.sizeDelta=new Vector2(309.6f*f,12f);
             var trail=(RectTransform)lifeTrail.GetChild(1);
             trail.anchoredPosition=new Vector2(bar.sizeDelta.x,0);
-            trail.sizeDelta=new Vector2(258*Mathf.Clamp01((float)previousHp/Mathf.Max(1,maxHp)-f),10);
+            trail.sizeDelta=new Vector2(309.6f*Mathf.Clamp01((float)previousHp/Mathf.Max(1,maxHp)-f),12f);
         }
         public bool Project(Vector3 point,out Vector2 position){
             position=default;
@@ -112,22 +112,22 @@ namespace GameLab.UI
             float half=size.y*.5f;
             float left=0;
             if(panel && panel.bagSlot && panel.bagSlot.gameObject.activeInHierarchy)
-                left=panel.bagSlot.anchoredPosition.x+panel.bagSlot.rect.width*panel.bagSlot.localScale.x+12;
-            float x=Mathf.Clamp(head.x,left+size.x*.5f,area.x-size.x*.5f-10);
-            float top=-106-half, bottom=-area.y+158+half;
-            float y=Mathf.Clamp(head.y+half+8,bottom,top);
+                left=panel.bagSlot.anchoredPosition.x+panel.bagSlot.rect.width*panel.bagSlot.localScale.x+14.4f;
+            float x=Mathf.Clamp(head.x,left+size.x*.5f,area.x-size.x*.5f-12f);
+            float top=-127.2f-half, bottom=-area.y+189.6f+half;
+            float y=Mathf.Clamp(head.y+half+9.6f,bottom,top);
             // Keep clustered plates above the actors. At the top edge try the adjacent columns.
             for(int column=0;column<=2*index;column++){
-                float u=x+((column+1)/2)*(column%2==0?-1:1)*(size.x+14);
-                if(u<left+size.x*.5f || u>area.x-size.x*.5f-10)continue;
+                float u=x+((column+1)/2)*(column%2==0?-1:1)*(size.x+16.8f);
+                if(u<left+size.x*.5f || u>area.x-size.x*.5f-12f)continue;
                 float v=y;
                 for(int attempt=0;attempt<=index;attempt++){
                     float before=v;
                     for(int j=0;j<index;j++){
                         var other=plates[j];if(!other.gameObject.activeSelf)continue;
                         var d=other.anchoredPosition;
-                        float gap=(size.y+other.rect.height)*.5f+14;
-                        if(Mathf.Abs(u-d.x)<(size.x+other.rect.width)*.5f+12 && Mathf.Abs(v-d.y)<gap-.01f)
+                        float gap=(size.y+other.rect.height)*.5f+16.8f;
+                        if(Mathf.Abs(u-d.x)<(size.x+other.rect.width)*.5f+14.4f && Mathf.Abs(v-d.y)<gap-.01f)
                             v=d.y+gap;
                     }
                     if(v>top)break;

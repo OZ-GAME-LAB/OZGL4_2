@@ -7,6 +7,11 @@ namespace GameLab.UI
     public static class UiValidation
     {
         public const string Path="Assets/00.Scenes/Test/jeonchanwoo/DEV_UIManagement.unity";
+        static readonly Vector2 FullHD=new Vector2(1920,1080);
+        static bool DesignLayer(RectTransform layer)=>layer && layer.rect.size==FullHD &&
+            layer.anchoredPosition==Vector2.zero && layer.localScale==Vector3.one;
+        static bool FullViewport(RectTransform layer)=>layer && layer.anchorMin==Vector2.zero &&
+            layer.anchorMax==Vector2.one && layer.offsetMin==Vector2.zero && layer.offsetMax==Vector2.zero;
         public static int Inspect(List<string> errors)
         {
             var guids=AssetDatabase.FindAssets("t:Prefab",new[]{"Assets/02.Prefabs/UI"});
@@ -19,7 +24,10 @@ namespace GameLab.UI
                     var scaler=root.GetComponent<UnityEngine.UI.CanvasScaler>();
                     if(!scaler || scaler.uiScaleMode!=UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize ||
                        scaler.screenMatchMode!=UnityEngine.UI.CanvasScaler.ScreenMatchMode.Expand ||
-                       scaler.referenceResolution!=root.screens.rect.size)
+                       scaler.referenceResolution!=FullHD ||
+                       !Mathf.Approximately(scaler.referencePixelsPerUnit,120f) ||
+                       !DesignLayer(root.screens) || !DesignLayer(root.tooltipLayer) || !DesignLayer(root.dragLayer) ||
+                       !FullViewport(root.popupLayer) || !FullViewport(root.transitions))
                         errors.Add(path+" 캔버스와 기준 화면 크기 불일치");
                 }
                 foreach(var t in prefab.GetComponentsInChildren<Transform>(true)){
@@ -45,8 +53,11 @@ namespace GameLab.UI
                     errors.Add(path + " 키보드 포커스");
                 foreach(var c in prefab.GetComponentsInChildren<UiControl>(true))
                     if(!c.frame||!c.visual||!c.button||!c.label||!c.style)errors.Add(path+" 버튼 "+c.name);
-                foreach(var panel in prefab.GetComponentsInChildren<UiPanel>(true))
+                foreach(var panel in prefab.GetComponentsInChildren<UiPanel>(true)){
+                    if(((RectTransform)panel.transform).sizeDelta!=FullHD)
+                        errors.Add(path+" 화면 크기가 1920×1080과 다름");
                     if(panel.widgets.Any(w=>!w.anchor||!w.graphic||w.texts.Any(t=>!t)))errors.Add(path+" 표시 요소");
+                }
                 foreach(var obj in prefab.GetComponentsInChildren<MonoBehaviour>(true)){
                     if(!obj)continue;
                     var properties=new SerializedObject(obj);

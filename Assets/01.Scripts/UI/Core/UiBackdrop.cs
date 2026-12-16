@@ -55,24 +55,27 @@ namespace GameLab.UI
             var rect=graphic.rectTransform.rect;
             if(rect.width<=0 || rect.height<=0)return;
             renderedSize=((RectTransform)root.transform).rect.size;
+            if(renderedSize.x<=0 || renderedSize.y<=0 || renderedSize==rect.size)return;
             var ratio=renderedSize/rect.size;
-            var scale=Mathf.Max(ratio.x,ratio.y);
-            if(scale<=1.0001f)return;
-            // Scenery can fill by cropping. Maps and illustrations containing portraits
-            // keep the original registration, with only their margins extended.
-            Vector2 factor=edgeFade ? ratio : Vector2.one*scale;
+            // Keep the quad on the viewport. Crop scenery uniformly in UV space.
+            // Registered maps and portraits use the edge shader to extend only their margins.
+            Vector2 window=edgeFade ? ratio : ratio/Mathf.Max(ratio.x,ratio.y);
             UIVertex v=default;
+            mesh.PopulateUIVertex(ref v,0);
+            Vector2 first=v.uv0;
+            mesh.PopulateUIVertex(ref v,2);
+            Vector2 center=(first+(Vector2)v.uv0)*.5f;
             for(int i=0;i<4;i++){
                 mesh.PopulateUIVertex(ref v,i);
-                v.position=rect.center+((Vector2)v.position-rect.center)*factor;
+                v.position=rect.center+((Vector2)v.position-rect.center)*ratio;
+                var uv=v.uv0;
+                uv.x=center.x+(uv.x-center.x)*window.x;
+                uv.y=center.y+(uv.y-center.y)*window.y;
                 if(edgeFade){
-                    var uv=v.uv0;
-                    uv.x=.5f+(uv.x-.5f)*factor.x;
-                    uv.y=.5f+(uv.y-.5f)*factor.y;
-                    uv.z=factor.x>factor.y?1:0;
+                    uv.z=ratio.x>ratio.y?1:0;
                     uv.w=1-uv.z;
-                    v.uv0=uv;
                 }
+                v.uv0=uv;
                 mesh.SetUIVertex(v,i);
             }
         }

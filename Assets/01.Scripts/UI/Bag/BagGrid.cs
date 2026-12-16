@@ -76,10 +76,14 @@ namespace GameLab.UI
         Vector2 cursor;
         Camera dragCamera;
         int wheelFrame = -1;
+        internal const float MaxPitch=81.6f;
+        internal const float CellInset=1.2f;
+        internal const float ItemInset=2*CellInset;
+        internal const float ItemGap=2*ItemInset;
         Vector2Int LocalCell(BagItemView view, Vector2 screen, Camera camera){
             var rect=(RectTransform)view.transform;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(rect,screen,camera,out var p);
-            return Vector2Int.FloorToInt(new Vector2(p.x-rect.rect.xMin+2,rect.rect.yMax-p.y+2)/Pitch);
+            return Vector2Int.FloorToInt(new Vector2(p.x-rect.rect.xMin+ItemInset,rect.rect.yMax-p.y+ItemInset)/Pitch);
         }
         public void Scroll(BagItemView view, PointerEventData e){
             if(Preview!=null){e.Use();return;}
@@ -107,7 +111,7 @@ namespace GameLab.UI
             var span=hi-lo+Vector2Int.one;
             var viewport=scroll.viewport.rect.size;
             float fit=Mathf.Min(viewport.x/span.x,viewport.y/span.y);
-            Pitch=FitAllCells?Mathf.Min(fit,68):Mathf.Clamp(Mathf.Floor(fit),42,68);
+            Pitch=FitAllCells?Mathf.Min(fit,MaxPitch):Mathf.Clamp(fit,50.4f,MaxPitch);
             var bounds=new Vector2(span.x,span.y)*Pitch;
             var size=Vector2.Max(viewport,bounds);
             content.sizeDelta=size;content.anchoredPosition=Vector2.zero;
@@ -129,13 +133,13 @@ namespace GameLab.UI
                 cell.navigation=navigation;
                 cell.transform.SetSiblingIndex(i);
                 var pos=origin+(Vector2)coords[i]*Pitch;
-                UiWidget.Place((RectTransform)cell.transform,new Rect(pos+Vector2.one,Vector2.one*(Pitch-2)));
+                UiWidget.Place((RectTransform)cell.transform,new Rect(pos+Vector2.one*CellInset,Vector2.one*(Pitch-2*CellInset)));
                 var symbol=symbols[i];
                 symbol.gameObject.SetActive(i>=open.Count);
                 if(i>=open.Count){
                     symbol.text="+";
                     symbol.color=new Color(1,.82f,.5f);
-                    symbol.fontSize=Mathf.Min(26,Pitch*.65f);
+                    symbol.fontSize=Mathf.Min(31.2f,Pitch*.65f);
                 }
                 tiles[i].color=i>=open.Count?new Color(1,.75f,.38f,.84f):Color.white;
                 cell.targetGraphic.color=i<open.Count?Color.white:new Color(1,.82f,.41f,.94f);
@@ -145,7 +149,7 @@ namespace GameLab.UI
                 var view=items[i];view.gameObject.SetActive(i<contents.Count);if(i>=contents.Count)continue;
                 var item=contents[i];
                 view.Bind(this,item,Pitch);
-                var box=new Rect(origin+(Vector2)item.position*Pitch+Vector2.one*2,(Vector2)item.size*Pitch-Vector2.one*4);
+                var box=new Rect(origin+(Vector2)item.position*Pitch+Vector2.one*ItemInset,(Vector2)item.size*Pitch-Vector2.one*ItemGap);
                 UiWidget.Place((RectTransform)view.transform,box);view.transform.SetAsLastSibling();
             }
         }
@@ -170,7 +174,7 @@ namespace GameLab.UI
             symbol.text=order.ToString();
             if(stitched){
                 symbol.color=new Color32(255,224,161,255);
-                symbol.fontSize=Mathf.Min(18,Pitch*.48f);
+                symbol.fontSize=Mathf.Min(21.6f,Pitch*.48f);
                 tiles[i].color=new Color32(200,124,57,206);
                 cells[i].targetGraphic.color=new Color32(255,198,128,255);
                 return;
@@ -275,7 +279,7 @@ namespace GameLab.UI
                 center=layer.InverseTransformPoint(content.TransformPoint(
                     new Vector2(content.rect.xMin+p.x,content.rect.yMax-p.y)));
                 outline.rectTransform.anchoredPosition=center;
-                outline.rectTransform.sizeDelta=size*pitch-Vector2.one*4;
+                outline.rectTransform.sizeDelta=size*pitch-Vector2.one*ItemGap;
                 contour.Preview(Preview.Record,pitch,PreviewValid);
             }
             var rect=dragIcon.rectTransform;

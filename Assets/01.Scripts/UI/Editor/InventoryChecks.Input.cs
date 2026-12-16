@@ -179,7 +179,7 @@ namespace GameLab.UI
                 Check(SourceVisible(shield,false) && d.Lifted.model.Visible &&
                     grid.PreviewImage.color.a>0 && grid.PreviewImage.color.a<.5f,"drag clears source and shows separate preview");
                 while(d.Lifting)yield return 1;
-                float expectedGrip=40f*canvas.scaleFactor/1.2f;
+                float expectedGrip=40f*canvas.scaleFactor;
                 float shieldGap=Vector2.Distance((Vector2)d.Lifted.transform.position,corner);
                 Record($"GRIP shield={shieldGap:F2}px");
                 Check(Mathf.Abs(shieldGap-expectedGrip)<.5f,"shield grip is 40 px at FHD");
@@ -639,6 +639,8 @@ namespace GameLab.UI
                 ui.Show("shop");
                 while(root.IsBlocked || ui.currentPanel.GetComponent<UiEntrance>()?.Running==true)yield return 1;
                 var store=ui.currentPanel.GetComponent<MerchantCounter>();
+                CheckSlotArt(store.bag.grid.content);
+                CheckSlotArt(store.stock.content);
                 var submit=ui.currentPanel.Find("control_j-btn_5").control.button;
                 var swordView=store.bag.grid.Items.First(v=>v.isActiveAndEnabled && v.entry.source.Record.id==11001);
                 int packed=bag.UsedCount;

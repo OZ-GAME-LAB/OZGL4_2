@@ -6,6 +6,6 @@ namespace GameLab.UI
     public sealed class UITypography : ScriptableObject
     {
         public TMPro.TMP_FontAsset body, title;
-        public int labelSize = 20, secondarySize = 16, headingSize = 36;
+        public int labelSize = 24, secondarySize = 19, headingSize = 43;
     }
 }

@@ -29,7 +29,7 @@ namespace GameLab.UI
             streak.localRotation=Quaternion.Euler(0,0,minimal?0:90*p);
             float k=minimal?1:Mathf.Sin(Mathf.PI*t);
             halo.localScale=Vector3.one*(.62f+k*.46f);
-            amount.rectTransform.anchoredPosition=to+Vector2.up*(minimal?0:28*t);
+            amount.rectTransform.anchoredPosition=to+Vector2.up*(minimal?0:33.6f*t);
         }
         void OnDisable()=>Stop();
     }

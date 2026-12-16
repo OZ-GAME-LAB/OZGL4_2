@@ -80,7 +80,7 @@ namespace GameLab.UI
             if(readout==null)return;
             if(tooltip&&tooltip.panel.gameObject.activeSelf)tooltip.Hide();
             var a=readout.anchor;
-            a.anchoredPosition=new Vector2(a.anchoredPosition.x,-(BagOffset()+586+a.rect.height*.5f-shift));
+            a.anchoredPosition=new Vector2(a.anchoredPosition.x,-(BagOffset()+703.2f+a.rect.height*.5f-shift));
         }
         float BagOffset()=>-currentPanel.bagSlot.anchoredPosition.y;
         public void LookAt(int i){
@@ -117,17 +117,17 @@ namespace GameLab.UI
                 var t=texts[i];t.gameObject.SetActive(i<2);if(i>=2)continue;
                 t.text=i==0?title:detail;
                 t.enableAutoSizing=false;
-                t.fontSize=i==0?19:16;
+                t.fontSize=i==0?22.8f:19.2f;
                 t.fontStyle=i==0?TMPro.FontStyles.Bold:TMPro.FontStyles.Normal;
                 t.alignment=TMPro.TextAlignmentOptions.MidlineLeft;
                 t.color=i==0?root.style.theme.text:Color.white;
-                UiWidget.Place(t.rectTransform,new Rect(26,12+i*30,w-46,24));
+                UiWidget.Place(t.rectTransform,new Rect(31.2f,14.4f+i*36f,w-55.2f,28.8f));
             }
         }
         void RestoreReadout(){
             if(readout==null)return;
             var data=System.Array.Find(active.layout,w=>w.key==readout.key);
-            if(data!=null){readout.Apply(data,root.style);RefreshForecast();MoveReadout(Bag.Folded?283:0);}
+            if(data!=null){readout.Apply(data,root.style);RefreshForecast();MoveReadout(Bag.Folded?TalkingBag.FoldTravel:0);}
         }
         public void Pick(string id){
             if(resultAt>=0||root.IsBlocked||Current=="battle/menu")return;
@@ -146,7 +146,7 @@ namespace GameLab.UI
             var current=Bag.grid.Items[System.Array.IndexOf(active.items,item)];
             Vector2 end=root.screens.InverseTransformPoint(current.transform.position);
             Vector2 source=root.screens.InverseTransformPoint(Bag.mana.transform.position);
-            var center=new Vector2(800,-450);
+            var center=new Vector2(960f,-540f);
             currentPanel.feedback.Play(source+center,end+center,root.style.theme.mana,root.reduceMotion);
             selection=id;Bag.grid.Highlight(id);Bag.mana.Display(Bag.mana.Value,Bag.mana.Limit,item.cost);
             root.SetTarget(CancelSelection);root.Play(root.style.sounds.select);Bag.SetAction("선택 취소","Esc");
@@ -157,8 +157,8 @@ namespace GameLab.UI
         }
         public void Say(string line){
             if(!Bag)return;
-            Bag.speechAnchor.sizeDelta=new Vector2(Mathf.Clamp(line.Length*16+44,174,288),line.Length>15?76:50);
-            Bag.speechAnchor.anchoredPosition=new Vector2(410+Bag.speechAnchor.sizeDelta.x*.5f,-101-Bag.speechAnchor.sizeDelta.y*.5f);
+            Bag.speechAnchor.sizeDelta=new Vector2(Mathf.Clamp(line.Length*19.2f+52.8f,208.8f,345.6f),line.Length>15?91.2f:60f);
+            Bag.speechAnchor.anchoredPosition=new Vector2(492f+Bag.speechAnchor.sizeDelta.x*.5f,-121.2f-Bag.speechAnchor.sizeDelta.y*.5f);
             Bag.Say(line);
         }
         public void CancelSelection(){
@@ -251,8 +251,8 @@ namespace GameLab.UI
         // The test hero has no world-space head marker. The arena projects its centre in HUD units.
         Vector2 HeroValueOrigin(){
             if(arena && arena.hero && currentPanel.battle.Project(arena.hero.position,out var p))
-                return new Vector2(p.x,p.y+177);
-            return new Vector2(635,-501);
+                return new Vector2(p.x,p.y+212.4f);
+            return new Vector2(762f,-601.2f);
         }
         void PresentResult(BagEntry item,int target){
             var hud=currentPanel.battle;
@@ -263,7 +263,7 @@ namespace GameLab.UI
             switch(key){
                 case "PhysicalDamage":case "Pierce":
                     var plate=hud.plates[Mathf.Clamp(target,0,hud.plates.Length-1)];
-                    hud.ShowValue(BattleValue.Damage,item.magnitude,plate.anchoredPosition+Vector2.up*(plate.rect.height*.5f+32),root.reduceMotion);
+                    hud.ShowValue(BattleValue.Damage,item.magnitude,plate.anchoredPosition+Vector2.up*(plate.rect.height*.5f+38.4f),root.reduceMotion);
                     break;
                 case "Block":hud.ShowValue(BattleValue.Block,item.magnitude,origin,root.reduceMotion);break;
                 case "Heal":hud.ShowValue(BattleValue.Heal,item.magnitude,origin,root.reduceMotion);break;

@@ -74,11 +74,11 @@ namespace GameLab.UI
         {
             if(bookmark){
                 var close=panel.Find("control_j-btn_5");
-                UiWidget.Place(close.anchor,new Rect(1336,141,51,101));
+                UiWidget.Place(close.anchor,new Rect(1603.2f,169.2f,61.2f,121.2f));
                 close.graphic.sprite=bookmark;
                 close.graphic.type=Image.Type.Simple;
                 close.graphic.preserveAspect=true;
-                UiWidget.Place(close.graphic.rectTransform,new Rect(-15,-11,81.67f,122.5f));
+                UiWidget.Place(close.graphic.rectTransform,new Rect(-18f,-13.2f,98.004f,147f));
                 close.texts[0].gameObject.SetActive(false);
             }
             if(previous){

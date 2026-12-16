@@ -27,7 +27,7 @@ namespace GameLab.UI
             var rim=preview?(valid?new Color32(124,228,201,234):new Color32(247,128,103,236)):
                 view.Linked?new Color32(99,206,194,194):view.Hovering?new Color32(246,211,151,154):new Color32(255,220,147,235);
             var wash=preview?(valid?new Color32(96,194,165,12):new Color32(224,76,48,14)):new Color32(0,0,0,0);
-            float length=preview?12:view.Hovering?7:10;
+            float length=preview?14.4f:view.Hovering?8.4f:12f;
             void Quad(float x,float y,float w,float h,Color32 color){
                 int i=mesh.currentVertCount;
                 mesh.AddVert(new Vector3(x,y),color,Vector2.zero);
@@ -47,23 +47,24 @@ namespace GameLab.UI
                     // Short tapered brass inlays leave the original slot border visible.
                     float d=Mathf.Min(length,Mathf.Min(w,h)*.35f);
                     float side=inset?-1:1;
-                    float line=side*(preview?1.55f:1.25f);
+                    float line=side*(preview?1.86f:1.5f);
                     int index=mesh.currentVertCount;
                     Color32 fade=rim;fade.a=0;
                     void Point(float a,float b,Color32 c)=>mesh.AddVert(new Vector3(cx+dx*a,cy+dy*b),c,Vector2.zero);
                     Point(0,0,rim);Point(d,0,fade);Point(line,line,rim);Point(0,d,fade);
                     mesh.AddTriangle(index,index+1,index+2);mesh.AddTriangle(index,index+2,index+3);
-                    Quad(cx+dx*side*2.5f-.9f,cy+dy*side*2.5f-.9f,1.8f,1.8f,rim);
+                    Quad(cx+dx*side*3f-1.08f,cy+dy*side*3f-1.08f,2.16f,2.16f,rim);
                 }
-                if(left && bottom)Corner(x+1,y+1,1,1);
-                if(right && bottom)Corner(x+w-1,y+1,-1,1);
-                if(left && top)Corner(x+1,y+h-1,1,-1);
-                if(right && top)Corner(x+w-1,y+h-1,-1,-1);
+                const float pad=BagGrid.CellInset;
+                if(left && bottom)Corner(x+pad,y+pad,1,1);
+                if(right && bottom)Corner(x+w-pad,y+pad,-1,1);
+                if(left && top)Corner(x+pad,y+h-pad,1,-1);
+                if(right && top)Corner(x+w-pad,y+h-pad,-1,-1);
                 // At a re-entrant corner the dot belongs on the occupied side of the joint.
-                if(!left && !bottom && !Has(pos+new Vector2Int(-1,1)))Corner(x+3,y+3,-1,-1,true);
-                if(!right && !bottom && !Has(pos+new Vector2Int(1,1)))Corner(x+w-3,y+3,1,-1,true);
-                if(!left && !top && !Has(pos+new Vector2Int(-1,-1)))Corner(x+3,y+h-3,-1,1,true);
-                if(!right && !top && !Has(pos+new Vector2Int(1,-1)))Corner(x+w-3,y+h-3,1,1,true);
+                if(!left && !bottom && !Has(pos+new Vector2Int(-1,1)))Corner(x+3.6f,y+3.6f,-1,-1,true);
+                if(!right && !bottom && !Has(pos+new Vector2Int(1,1)))Corner(x+w-3.6f,y+3.6f,1,-1,true);
+                if(!left && !top && !Has(pos+new Vector2Int(-1,-1)))Corner(x+3.6f,y+h-3.6f,-1,1,true);
+                if(!right && !top && !Has(pos+new Vector2Int(1,-1)))Corner(x+w-3.6f,y+h-3.6f,1,1,true);
             }
             if(preview){
                 for(int y=0;y<shape.height;y++)
@@ -72,12 +73,12 @@ namespace GameLab.UI
             }else if(cells==null)Draw(box.xMin,box.yMin,box.width,box.height,Vector2Int.zero);
             else foreach(var p in cells)Cell(p);
             void Cell(Vector2Int p){
-                float left=Has(p+Vector2Int.left)?2:0;
-                float right=Has(p+Vector2Int.right)?2:0;
-                float bottom=Has(p+Vector2Int.up)?2:0;
-                float top=Has(p+Vector2Int.down)?2:0;
-                Draw(box.xMin+p.x*pitch-left,box.yMax-(p.y+1)*pitch+4-bottom,
-                    pitch-4+left+right,pitch-4+top+bottom,p);
+                float left=Has(p+Vector2Int.left)?BagGrid.ItemInset:0;
+                float right=Has(p+Vector2Int.right)?BagGrid.ItemInset:0;
+                float bottom=Has(p+Vector2Int.up)?BagGrid.ItemInset:0;
+                float top=Has(p+Vector2Int.down)?BagGrid.ItemInset:0;
+                Draw(box.xMin+p.x*pitch-left,box.yMax-(p.y+1)*pitch+BagGrid.ItemGap-bottom,
+                    pitch-BagGrid.ItemGap+left+right,pitch-BagGrid.ItemGap+top+bottom,p);
             }
         }
     }

@@ -178,10 +178,7 @@ namespace GameLab.UI
         }
         internal void RenderScreen(UiPanel panel,UiExample data)
         {
-            var tr=(RectTransform)panel.transform;
-            tr.SetParent(root.screens,false);
-            tr.anchorMin=tr.anchorMax=tr.pivot=Vector2.one*.5f;
-            tr.localScale=Vector3.one;tr.anchoredPosition=Vector2.zero;
+            panel.transform.SetParent(root.screens,false);
             panel.Render(data.layout);
             if(panel.screenId=="expand"){
                 // The gallery shows the live card. Standalone examples have their own authored controls.

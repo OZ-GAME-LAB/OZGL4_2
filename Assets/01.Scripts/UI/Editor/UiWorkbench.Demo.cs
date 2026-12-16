@@ -74,7 +74,7 @@ namespace GameLab.UI
             if(effect==BagReaction.Death)show.Say("다음엔 누가 날 메고 갈까?");
             if(!show.currentPanel.battle)return;
             var hud=show.currentPanel.battle;
-            var origin=effect==BagReaction.Attack?hud.plates[0].anchoredPosition+Vector2.up*72:new Vector2(635,-501);
+            var origin=effect==BagReaction.Attack?hud.plates[0].anchoredPosition+Vector2.up*86.4f:new Vector2(762f,-601.2f);
             if(effect==BagReaction.Death)hud.Impact("0",origin,show.root.style.theme.text,show.root.reduceMotion);
             else hud.ShowValue(effect==BagReaction.Guard?BattleValue.Block:effect==BagReaction.Hurt?BattleValue.Hurt:BattleValue.Damage,
                 effect==BagReaction.Guard?5:effect==BagReaction.Hurt?8:14,origin,show.root.reduceMotion);

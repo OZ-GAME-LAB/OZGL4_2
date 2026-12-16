@@ -39,8 +39,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 182.5, y: -51}
-  m_SizeDelta: {x: 365, y: 102}
+  m_AnchoredPosition: {x: 219, y: -61.2}
+  m_SizeDelta: {x: 438, y: 122.4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &4569717673672782243
 MonoBehaviour:
@@ -143,8 +143,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: 34, y: -15}
-  m_SizeDelta: {x: -124, y: 28}
+  m_AnchoredPosition: {x: 40.8, y: -18}
+  m_SizeDelta: {x: -148.8, y: 33.6}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4417642428666859535
 CanvasRenderer:
@@ -201,12 +201,12 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 17
-  m_fontSizeBase: 17
+  m_fontSize: 20.400002
+  m_fontSizeBase: 20.4
   m_fontWeight: 400
   m_enableAutoSizing: 1
-  m_fontSizeMin: 14
-  m_fontSizeMax: 17
+  m_fontSizeMin: 16.8
+  m_fontSizeMax: 20.4
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 4096
@@ -280,8 +280,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 54, y: 0}
-  m_SizeDelta: {x: 56, y: 56}
+  m_AnchoredPosition: {x: 64.8, y: 0}
+  m_SizeDelta: {x: 67.2, y: 67.2}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6277436731232622067
 CanvasRenderer:
@@ -355,8 +355,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: 34, y: 16}
-  m_SizeDelta: {x: -124, y: 31}
+  m_AnchoredPosition: {x: 40.8, y: 19.2}
+  m_SizeDelta: {x: -148.8, y: 37.2}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2396415277358021346
 CanvasRenderer:
@@ -413,12 +413,12 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 22
-  m_fontSizeBase: 22
+  m_fontSize: 26.400002
+  m_fontSizeBase: 26.4
   m_fontWeight: 400
   m_enableAutoSizing: 1
-  m_fontSizeMin: 16
-  m_fontSizeMax: 22
+  m_fontSizeMin: 19.2
+  m_fontSizeMax: 26.4
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 4096

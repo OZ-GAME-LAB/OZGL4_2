@@ -375,14 +375,14 @@ namespace GameLab.UI
             }
             var best=point;
             float free=Room(best);
-            if(free>=5)return best;
-            for(int radius=12;radius<=180;radius+=12){
+            if(free>=6f)return best;
+            for(float radius=14.4f;radius<=216f;radius+=14.4f){
                 for(int i=0;i<16;i++){
                     float angle=i*Mathf.PI/8;
                     var attempt=point+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*radius;
                     if(!area.Contains(attempt-half) || !area.Contains(attempt+half))continue;
                     float score=Room(attempt);
-                    if(score>=9)return attempt;
+                    if(score>=10.8f)return attempt;
                     if(score>free){best=attempt;free=score;}
                 }
             }
@@ -413,7 +413,7 @@ namespace GameLab.UI
             var layer=Show.root.tooltipLayer;
             var box=Show.tooltip.panel;
             var point=layer.InverseTransformPoint(pick.transform.TransformPoint(Vector3.up*pick.Extent.y*.5f));
-            var pad=box.rect.size*.5f+Vector2.one*12;
+            var pad=box.rect.size*.5f+Vector2.one*14.4f;
             float x=point.x, y=point.y+pad.y;
             // Near the header, use the side with the most space instead of covering the page controls.
             float top=layer.InverseTransformPoint(floor.TransformPoint(new Vector2(0,floor.rect.yMax))).y;
@@ -430,7 +430,7 @@ namespace GameLab.UI
                 float best=float.PositiveInfinity;
                 void Evaluate(float candidate){
                     candidate=Mathf.Clamp(candidate,left,right);
-                    if(Mathf.Abs(candidate-point.x)>box.rect.width*.5f-8)return;
+                    if(Mathf.Abs(candidate-point.x)>box.rect.width*.5f-9.6f)return;
                     float cost=Mathf.Abs(candidate-origin);
                     foreach(var other in picks){
                         if(other==pick || !other.isActiveAndEnabled || !other.icon.enabled)continue;

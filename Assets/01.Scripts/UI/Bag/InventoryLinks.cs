@@ -35,7 +35,7 @@ namespace GameLab.UI
             if (focus != null)
             {
                 float pitch = grid.Pitch;
-                scale = Mathf.Min(1, pitch / 68);
+                scale = Mathf.Min(1, pitch / BagGrid.MaxPitch);
                 BagItemView current = null;
                 foreach (var v in grid.Items)
                     if (v.gameObject.activeSelf && v.entry.source == focus) { current = v; break; }
@@ -54,7 +54,7 @@ namespace GameLab.UI
                             var shape=gear.entry.source.Record;
                             int column=shape.width-1;
                             while(column>0 && !shape.IsOccupied(column,0)) column--;
-                            Vector2 point=box.rect.max-new Vector2((shape.width-1-column)*pitch+11*scale,13*scale);
+                            Vector2 point=box.rect.max-new Vector2((shape.width-1-column)*pitch+13.2f*scale,15.6f*scale);
                             rises.Add(rectTransform.InverseTransformPoint(box.TransformPoint(point)));
                         }
                     }
@@ -93,7 +93,7 @@ namespace GameLab.UI
             var deltaUI = new Vector2(offset.x, -offset.y);
             var dir = deltaUI.normalized;
             bool far = offset.sqrMagnitude > 1;
-            float inset = pitch * .5f - (far ? 4.75f * scale : 0);
+            float inset = pitch * .5f - (far ? 5.7f * scale : 0);
             var start = center + dir * inset;
             var end = far ? center + deltaUI * pitch - dir * inset : start;
             bool first = marks.Count == 0;
@@ -133,7 +133,7 @@ namespace GameLab.UI
             }
             var box = view.frame.rectTransform;
             var origin = (Vector2)rectTransform.InverseTransformPoint(box.TransformPoint(
-                new Vector2(box.rect.xMin - 2, box.rect.yMax + 2)));
+                new Vector2(box.rect.xMin - BagGrid.ItemInset, box.rect.yMax + BagGrid.ItemInset)));
             var p = first;
             int nearest = 0;
             float best = float.MaxValue;
@@ -156,7 +156,7 @@ namespace GameLab.UI
                 var normal = new Vector2(Mathf.Sign(tangent.y), -Mathf.Sign(tangent.x));
                 if (Mathf.Abs(tangent.y) < .5f) normal.x = 0;
                 if (Mathf.Abs(tangent.x) < .5f) normal.y = 0;
-                return path[i] + normal * (2 + 1.4f * scale);
+                return path[i] + normal * (BagGrid.ItemInset + 1.68f * scale);
             }
             // Round each turn and use the same cross-section on both sides of a seam.
             ribbon.Clear();
@@ -164,9 +164,9 @@ namespace GameLab.UI
             void Add(Vector2 center, Vector2 normal)
             {
                 if (ribbon.Count > 0) length += Vector2.Distance(ribbon[ribbon.Count-1].center, center);
-                ribbon.Add((center, normal * (3.25f * scale), length));
+                ribbon.Add((center, normal * (3.9f * scale), length));
             }
-            float radius = 4.8f * scale;
+            float radius = 5.76f * scale;
             for (int i = 0; i < n; i++)
             {
                 Vector2 vertex = Inset(i);
@@ -254,15 +254,15 @@ namespace GameLab.UI
                     Quad(e.from, e.to, e.sideA, e.sideB, e.start, e.end, e.linked ? 2 : 3);
                 foreach(var point in rises)
                 {
-                    var center=point+Vector2.up*((Mathf.SmoothStep(0,1,progress)*9-4)*scale);
-                    var half=Vector2.right*(16*scale);
+                    var center=point+Vector2.up*((Mathf.SmoothStep(0,1,progress)*10.8f-4.8f)*scale);
+                    var half=Vector2.right*(19.2f*scale);
                     var side=Vector2.Perpendicular(half);
                     Quad(center-half,center+half,side,side,-1,1,4);
                 }
             }
             foreach (var m in marks)
             {
-                var reach = m.dir * (32*scale);
+                var reach = m.dir * (38.4f*scale);
                 var side = Vector2.Perpendicular(reach);
                 Quad(m.center-reach, m.center+reach, side, side, -1, 1, m.distant ? 1 : 0);
             }

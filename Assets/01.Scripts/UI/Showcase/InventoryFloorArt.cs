@@ -19,7 +19,7 @@ namespace GameLab.UI
             var art=sampleLibrary.Find(sampleItem);
             if(art==null || !art.model)return;
             var size=((RectTransform)transform).rect.size;
-            Pose(Quaternion.Euler(sampleAngles),Mathf.Clamp(size.magnitude*.04f,5,10),size,art,2);
+            Pose(Quaternion.Euler(sampleAngles),Mathf.Clamp(size.magnitude*.04f,6f,12f),size,art,2.4f);
         }
         protected override void OnDisable()
         {
@@ -89,7 +89,7 @@ namespace GameLab.UI
                 for(int i=0;i<4;i++){
                     var v=quad[i];
                     if(top){
-                        float amount=Mathf.Clamp01(.48f+(v.position.x*.58f-v.position.y)/340);
+                        float amount=Mathf.Clamp01(.48f+(v.position.x*.58f-v.position.y)/408f);
                         v.color=(Color)v.color*Color.Lerp(Color.white,new Color(.83f,.76f,.69f),amount);
                     }
                     else v.color=tint;
@@ -111,10 +111,10 @@ namespace GameLab.UI
             }
             var foot=new Vector2(.12f,-1)*depth+new Vector2(.14f,-.59f)*air;
             var shadow=foot+new Vector2(1.2f,-.53f)*depth;
-            float contact=1/(1+air*.035f);
+            float contact=1/(1+air*.029166667f);
             Ring(shadow,depth*1.22f+air*.16f,10,.041f*contact);
             Ring(shadow,depth*.62f+air*.12f,8,.078f*contact);
-            Ring(foot,2.1f+air*.14f,8,.115f*contact*contact);
+            Ring(foot,2.52f+air*.14f,8,.115f*contact*contact);
             if(model && model.Visible)return;
             foot=new Vector2(.12f,-1)*depth;
             for(int n=Mathf.CeilToInt(depth);n>0;n--){
@@ -124,7 +124,7 @@ namespace GameLab.UI
             if(focused){
                 for(int i=0;i<6;i++){
                     float a=Mathf.PI*i/3;
-                    Face(new Vector2(Mathf.Cos(a),Mathf.Sin(a))*1.35f,new Color(1,.83f,.46f,.73f));
+                    Face(new Vector2(Mathf.Cos(a),Mathf.Sin(a))*1.62f,new Color(1,.83f,.46f,.73f));
                 }
             }
             Face(Vector2.zero,Color.white,true);

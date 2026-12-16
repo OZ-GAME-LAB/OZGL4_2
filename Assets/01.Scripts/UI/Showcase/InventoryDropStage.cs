@@ -23,7 +23,7 @@ namespace GameLab.UI
             if(world)environment.Bind(target,Units);
             else environment.Hide();
         }
-        const float Units=186, Step=1f/100f;
+        const float Units=223.2f, Step=1f/100f;
         static readonly Quaternion CameraSpace=Quaternion.Euler(-54,0,0);
         static readonly float Foreshortening=Mathf.Sin(54*Mathf.Deg2Rad);
         readonly System.Random random=new();
@@ -134,13 +134,13 @@ namespace GameLab.UI
             float scale=1;
             var used=new Rect[count];
             // Leave room to inspect a resting item above its silhouette without covering navigation.
-            const float headroom=82;
+            const float headroom=98.4f;
             for(int attempt=0;attempt<30;attempt++){
                 bool fits=true;
                 for(int i=0;i<count;i++){
                     Vector2 size=picks[i].Bounds*scale;
                     float radius=size.magnitude*.5f;
-                    float hx=radius+18,hy=radius*Foreshortening+23;
+                    float hx=radius+21.6f,hy=radius*Foreshortening+27.6f;
                     bool placed=false;
                     for(int trial=0;trial<90;trial++){
                         var point=new Vector2(Range(hx,area.x-hx),Range(hy+headroom,area.y-hy));

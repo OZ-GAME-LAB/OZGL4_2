@@ -50,7 +50,7 @@ namespace GameLab.UI
             counter.gameObject.SetActive(true);
             bag.transform.parent.SetAsLastSibling();
             counter.SetAsLastSibling();
-            bag.Configure(false,new Rect(410,101,280,74),"","가방 정리","",true);
+            bag.Configure(false,new Rect(492f,121.2f,336f,88.8f),"","가방 정리","",true);
             bag.ask.interactable=bag.fold.interactable=false;
             bag.Requested+=BagAction;
             bag.mana.Display(show.inventory.Target.Mana,PracticeTarget.MaxMana);
@@ -63,8 +63,8 @@ namespace GameLab.UI
             bag.grid.CellClicked+=ClearAt;
             stock.CellClicked+=ClearAt;
             submit=panel.Find("control_j-btn_5");
-            PlaceButton(submit,new Rect(1153,623,268,61));
-            PlaceButton(panel.Find("control_j-btn_4"),new Rect(190,769,198,56));
+            PlaceButton(submit,new Rect(1383.6f,747.6f,321.6f,73.2f));
+            PlaceButton(panel.Find("control_j-btn_4"),new Rect(228f,922.8f,237.6f,67.2f));
             Draw();
             Idle();
             if(saleExample && player.Items.Count>0)Choose(player.Items[0],true);
@@ -85,8 +85,8 @@ namespace GameLab.UI
             UiWidget.Place(w.anchor,box);
             UiWidget.Place(w.graphic.rectTransform,new Rect(Vector2.zero,box.size));
             ButtonSurface.Fit(w.graphic);
-            UiWidget.Place(w.texts[0].rectTransform,new Rect(8,0,box.width-16,box.height));
-            w.texts[0].fontSize=19;
+            UiWidget.Place(w.texts[0].rectTransform,new Rect(9.6f,0,box.width-19.2f,box.height));
+            w.texts[0].fontSize=22.8f;
         }
         public void Close()
         {
@@ -166,7 +166,7 @@ namespace GameLab.UI
             var description=Effect(obj)+"   ·   "+(sell?"판매 ":"구매 ")+shelf.Price(obj)+" G";
             tooltip.Inspect((RectTransform)v.transform,show.root.tooltipLayer,v.entry.icon,NameOf(obj),description);
             // Leave both the map button and the transaction action unobstructed.
-            tooltip.panel.anchoredPosition=new Vector2(sell?-224:100,-346);
+            tooltip.panel.anchoredPosition=new Vector2(sell?-268.8f:120f,-415.2f);
         }
         void Sell(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(player.Find(uid),true);}
         void Buy(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(Stock.Find(uid),false);}
@@ -211,7 +211,7 @@ namespace GameLab.UI
             var origin=grid.CellCenter(item.Position);
             var end=grid.CellCenter(item.Position+item.Size-Vector2Int.one);
             var rt=(RectTransform)outline.transform;
-            rt.sizeDelta=(Vector2)item.Size*grid.Pitch-Vector2.one*4;
+            rt.sizeDelta=(Vector2)item.Size*grid.Pitch-Vector2.one*BagGrid.ItemGap;
             rt.position=(origin+end)*.5f;
             outline.gameObject.SetActive(true);
             outline.Preview(item.Record,grid.Pitch,true);

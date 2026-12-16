@@ -30,7 +30,7 @@ namespace GameLab.UI
                 Vector2 dir=new(Mathf.Cos(a),Mathf.Sin(a));
                 Vector2 arc=new(corner==0||corner==3?1:-1,corner<2?1:-1);
                 var edge=Vector2.Scale(half-Vector2.one*radius,arc)+dir*radius;
-                Vertex(edge-dir*2,.16f);
+                Vertex(edge-dir*2.4f,.16f);
                 Vertex(edge-dir,.51f);
                 Vertex(edge,0);
             }

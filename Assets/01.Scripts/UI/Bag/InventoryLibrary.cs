@@ -12,7 +12,7 @@ namespace GameLab.UI
         public Sprite groundSprite;
         public Mesh model;
         public Material modelMaterial;
-        [Tooltip("바닥에서 가장 긴 변의 길이입니다. 1600×900 기준이며 0이면 종류별 기본값을 씁니다.")]
+        [Tooltip("바닥에서 가장 긴 변의 길이입니다. 1920×1080 기준이며 0이면 종류별 기본값을 씁니다.")]
         [Min(0)] public float floorLength;
         [Range(0.3f,1.2f)] public float scale = 0.9f;
         [Tooltip("칸 기준 중심 이동. 오른쪽, 위쪽이 양수입니다.")]

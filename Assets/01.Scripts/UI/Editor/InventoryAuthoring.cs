@@ -38,7 +38,7 @@ namespace GameLab.UI
         public static void ConfigureMat(Image mat)
         {
             mat.type=Image.Type.Sliced;
-            mat.pixelsPerUnitMultiplier=mat.sprite.rect.height/mat.rectTransform.rect.height;
+            ButtonSurface.Fit(mat);
             // Keep the fasteners on all four sides round when the sorting area changes size.
             var trim=mat.GetComponent<OrnamentedFrame>();
             if(!trim)trim=mat.gameObject.AddComponent<OrnamentedFrame>();
@@ -140,7 +140,7 @@ namespace GameLab.UI
                 throw new InvalidOperationException("Incomplete inventory prefab: " + PanelPath);
             if(!show.inventory){
                 var view=(GameObject)PrefabUtility.InstantiatePrefab(prefab.gameObject,show.panels.First(p=>p.screenId=="bag").transform);
-                UiWidget.Place((RectTransform)view.transform,new Rect(644,110,868,700));
+                UiWidget.Place((RectTransform)view.transform,new Rect(772.8f,132f,1041.6f,840f));
                 view.SetActive(false);
                 show.inventory=view.GetComponent<InventoryDesk>();
                 var player=new GameObject("Inventory Test Player");

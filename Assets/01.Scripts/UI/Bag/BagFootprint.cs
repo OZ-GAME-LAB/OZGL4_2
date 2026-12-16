@@ -8,9 +8,16 @@ namespace GameLab.UI
 #if UNITY_EDITOR
         // A scene sample has no live inventory or grid after a domain reload.
         [SerializeField, HideInInspector] Vector2Int[] sampleCells;
-        [SerializeField, HideInInspector] float samplePitch;
         Vector2Int[] Cells=>Application.isPlaying?item.entry?.cells:sampleCells;
-        float Pitch=>Application.isPlaying?item.owner.Pitch:samplePitch;
+        float Pitch {
+            get {
+                if(Application.isPlaying)return item.owner.Pitch;
+                // Gallery frames span the occupied columns minus the two outer insets.
+                int columns=1;
+                foreach(var cell in sampleCells)columns=Mathf.Max(columns,cell.x+1);
+                return (graphic.rectTransform.rect.width+BagGrid.ItemGap)/columns;
+            }
+        }
 #else
         Vector2Int[] Cells=>item.entry?.cells;
         float Pitch=>item.owner.Pitch;
@@ -26,7 +33,7 @@ namespace GameLab.UI
             var t=(RectTransform)transform;
             if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(t,screenPoint,camera,out var q))return false;
             float pitch=Pitch;
-            return Occupied(new Vector2Int(Mathf.FloorToInt((q.x-t.rect.xMin+2)/pitch),Mathf.FloorToInt((t.rect.yMax-q.y+2)/pitch)));
+            return Occupied(new Vector2Int(Mathf.FloorToInt((q.x-t.rect.xMin+BagGrid.ItemInset)/pitch),Mathf.FloorToInt((t.rect.yMax-q.y+BagGrid.ItemInset)/pitch)));
         }
         public override void ModifyMesh(VertexHelper mesh){
             if(!IsActive()||!HasShape)return;
@@ -40,7 +47,7 @@ namespace GameLab.UI
             }
             foreach(var xy in Cells){
                 int i=mesh.currentVertCount;
-                var x=rect.xMin+xy.x*pitch;var y=rect.yMax-xy.y*pitch;float d=pitch-4;
+                var x=rect.xMin+xy.x*pitch;var y=rect.yMax-xy.y*pitch;float d=pitch-BagGrid.ItemGap;
                 var c=item.frame.color;
                 mesh.AddVert(new Vector3(x,y-d),c,new Vector2(box.x,box.y));
                 mesh.AddVert(new Vector3(x,y),c,new Vector2(box.x,box.w));
@@ -64,8 +71,8 @@ namespace GameLab.UI
                 bool tl=l && t && !Occupied(cell+new Vector2Int(-1,-1));
                 bool tr=r && t && !Occupied(cell+new Vector2Int(1,-1));
                 float x=rect.xMin+cell.x*pitch, y=rect.yMax-cell.y*pitch;
-                float x0=x-(l?2:0), x1=x+pitch-4+(r?2:0);
-                float y0=y-pitch+4-(b?2:0), y1=y+(t?2:0);
+                float x0=x-(l?BagGrid.ItemInset:0), x1=x+pitch-BagGrid.ItemGap+(r?BagGrid.ItemInset:0);
+                float y0=y-pitch+BagGrid.ItemGap-(b?BagGrid.ItemInset:0), y1=y+(t?BagGrid.ItemInset:0);
                 var xs=new Vector4(x0,l?x0:x0+border.x,r?x1:x1-border.z,x1);
                 var ys=new Vector4(y0,b?y0:y0+border.y,t?y1:y1-border.w,y1);
                 var us=new Vector4(outer.x,inner.x,inner.z,outer.z);
@@ -83,12 +90,12 @@ namespace GameLab.UI
                         uv.w=b;uv.z=Mathf.Lerp(a,b,Mathf.InverseLerp(lo,hi,axis.z));
                     }
                 }
-                Split(ref xs,ref us,bl||tl?border.x+2:0,br||tr?border.z+2:0);
-                Split(ref ys,ref vs,bl||br?border.y+2:0,tl||tr?border.w+2:0);
+                Split(ref xs,ref us,bl||tl?border.x+BagGrid.ItemInset:0,br||tr?border.z+BagGrid.ItemInset:0);
+                Split(ref ys,ref vs,bl||br?border.y+BagGrid.ItemInset:0,tl||tr?border.w+BagGrid.ItemInset:0);
                 // Pass the same neighbour flags used by the trim to the lining.
                 int neighbours=(l?1:0)|(r?2:0)|(b?4:0)|(t?8:0);
                 void Vertex(float px,float py,float u,float v){
-                    float sx=(px-x+2)/pitch,sy=(py-y+pitch-2)/pitch;
+                    float sx=(px-x+BagGrid.ItemInset)/pitch,sy=(py-y+pitch-BagGrid.ItemInset)/pitch;
                     mesh.AddVert(new Vector3(px,py),frame.color,new Vector4(u,v,2*(neighbours+1)+sy,sx));
                 }
                 int first=mesh.currentVertCount;
@@ -106,7 +113,7 @@ namespace GameLab.UI
                 // Mitre the two adjacent strips on one shared diagonal, leaving the gutter open.
                 void Join(bool left,bool bottom){
                     float cx=left?x0:x1,cy=bottom?y0:y1;
-                    float ex=cx+(left?2:-2),ey=cy+(bottom?2:-2);
+                    float ex=cx+(left?BagGrid.ItemInset:-BagGrid.ItemInset),ey=cy+(bottom?BagGrid.ItemInset:-BagGrid.ItemInset);
                     float ix=left?xs.y:xs.z,iy=bottom?ys.y:ys.z;
                     float u=left?outer.x:outer.z,v=bottom?outer.y:outer.w;
                     float ui=left?inner.x:inner.z,vi=bottom?inner.y:inner.w;
