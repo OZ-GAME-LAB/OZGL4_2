@@ -46,9 +46,13 @@ namespace GameLab.UI
                 var art=data.artRect;
                 art.position-=rect.position;
                 Place(graphic.rectTransform,art);
-                bool cut=!string.IsNullOrEmpty(data.skin);
+                bool cut=graphic.sprite && graphic.sprite.border!=Vector4.zero;
                 graphic.type=cut?Image.Type.Sliced:Image.Type.Simple;
-                if(cut)graphic.pixelsPerUnitMultiplier=graphic.sprite.rect.height/Mathf.Max(1,art.height);
+                if(cut){
+                    if(!string.IsNullOrEmpty(data.skin) || key=="hud_readout_0" || control && key.StartsWith("control_j-btn_"))
+                        ButtonSurface.Fit(graphic);
+                    else graphic.pixelsPerUnitMultiplier=1;
+                }
                 graphic.preserveAspect=data.role=="logo";
                 graphic.material=data.role=="logo"?style.theme.wordmark:null;
             }
@@ -59,17 +63,28 @@ namespace GameLab.UI
                 var value=data.labels[i];
                 label.color=value.color;label.text=value.text;
                 label.font=value.heading?style.typography.title:style.typography.body;
-                label.fontSize=Mathf.Clamp(value.size,9,100);
                 label.fontStyle=value.bold&&!value.heading?FontStyles.Bold:FontStyles.Normal;
                 var box=value.rect;box.position-=rect.position;
-                bool multiline=box.height>value.size*1.9f;
+                // Controls and HUD values use authored point sizes. Changing a number must
+                // not re-fit the type. Prose and variable item details may still wrap.
+                bool fixedLabel=data.role is "control" or "enemy" or "hud" ||
+                    key is "panel_j-header_0" or "panel_j-hud_0";
+                bool multiline=!fixedLabel && box.height>value.size*1.9f;
                 label.textWrappingMode=multiline?TextWrappingModes.Normal:TextWrappingModes.NoWrap;
-                label.alignment=multiline||value.tag=="item-search"||value.tag=="tier"?TextAlignmentOptions.MidlineLeft:TextAlignmentOptions.Midline;
+                // The title and location share a fixed left edge and baseline across routes.
+                bool section=key is "panel_vellum_0" or "panel_talk-card_0" && data.labels[0].tag=="j-over" && value.tag!="b";
+                bool left=multiline || section || value.tag is "item-search" or "tier";
+                bool heading=key is "panel_j-header_0" or "hud_place_0";
+                label.alignment=heading ? TextAlignmentOptions.Left :
+                    left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Midline;
                 label.characterSpacing=-1;
-                label.enableAutoSizing=true;label.fontSizeMax=Mathf.Clamp(value.size,9,100);label.fontSizeMin=label.fontSizeMax*.85f;
+                label.enableAutoSizing=!fixedLabel;
+                label.fontSize=label.fontSizeMax=Mathf.Clamp(value.size,9,100);
+                label.fontSizeMin=label.fontSizeMax*.85f;
                 if(multiline)box.width+=5;
                 Place(label.rectTransform,box);
             }
+            if(control && control.TryGetComponent<ButtonFinish>(out var finish))finish.Present(data);
         }
         public static void Place(RectTransform r,Rect box){
             r.anchorMin=r.anchorMax=Vector2.up;

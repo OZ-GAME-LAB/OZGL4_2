@@ -279,6 +279,7 @@ MonoBehaviour:
   command: 
   style: {fileID: 11400000, guid: b1c625fb314be574e9196026c539092f, type: 2}
   selected: 0
+  normal: {r: 1, g: 1, b: 1, a: 1}
 --- !u!1 &7649644716768729472
 GameObject:
   m_ObjectHideFlags: 0
@@ -483,7 +484,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: a0191a8a261d7f546bf072c5b47b58ef, type: 2}
+  m_Sprite: {fileID: 21300000, guid: 49b2d4865e67e1f44a8dd31dae25cf34, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -492,4 +493,4 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 2.72
+  m_PixelsPerUnitMultiplier: 1.05
