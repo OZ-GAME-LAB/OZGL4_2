@@ -24,9 +24,10 @@ namespace OZGL4.MonsterTest
         public static MonsterTurnPlanner[] Load(MonsterUnit[] units, MonsterGrade grade, bool managed,
             out string label)
         {
-            if (units == null || units.Length != 3 || units.Any(u => !u) ||
+            bool boss = grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
+            if (units == null || units.Length != (boss ? 1 : 3) || units.Any(u => !u) ||
                 units.Select(u => u.Type).Distinct().Count() != units.Length)
-                throw new InvalidDataException("씬에 서로 다른 몬스터 3종이 필요합니다.");
+                throw new InvalidDataException(boss ? "보스 1종이 필요합니다." : "씬에 서로 다른 몬스터 3종이 필요합니다.");
 
             var db = AssetDatabase.LoadAssetAtPath<MonsterDatabase>(DatabasePath);
             if (!db && (managed || File.Exists(DatabasePath) || AssetDatabase.LoadMainAssetAtPath(DatabasePath)))

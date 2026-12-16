@@ -41,7 +41,7 @@ namespace OZGL4.Monsters
                 source = monster;
             }
 
-            if (!source || source.Data.grade != (unit.IsElite ? MonsterGrade.Elite : MonsterGrade.Normal) ||
+            if (!source || source.Data.grade != unit.Grade ||
                 !Enum.IsDefined(typeof(MonsterType), unit.Type) ||
                 source.Data.type != MonsterActionSource.DbType(unit.Type)) return false;
 

@@ -12,7 +12,7 @@ namespace OZGL4.MonsterTest.Editor
 {
     internal static class MonsterSceneVerification
     {
-        private const string ScenePath = "Assets/00.Scenes/Test/etc/TestScene/MonsterTestScene/MonsterQuarterViewTest.unity";
+        private const string ScenePath = "Assets/00.Scenes/Test/CHA/MonsterTestScene/MonsterQuarterViewTest.unity";
         private const string PrefabFolder = "Assets/02.Prefabs/Monster/";
         private const string RunningKey = "OZGL4.MonsterSceneVerification.Running";
         private const string ResultKey = "OZGL4.MonsterSceneVerification.Result";

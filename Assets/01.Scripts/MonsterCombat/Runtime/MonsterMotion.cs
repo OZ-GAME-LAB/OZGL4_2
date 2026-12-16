@@ -21,18 +21,27 @@ namespace OZGL4.Monsters
 
         public IEnumerator PlayTurn(MonsterEncounter encounter, Collider target, Action refresh = null)
         {
-            if (Busy || !isActiveAndEnabled || !target || encounter == null)
+            if (encounter == null) throw new ArgumentNullException(nameof(encounter));
+            return Animate(encounter.Next, target, () => encounter.Finished, step =>
+            {
+                encounter.Impact(step);
+                refresh?.Invoke();
+            });
+        }
+
+        internal IEnumerator Animate(Func<Step> next, Collider target, Func<bool> finished, Action<Step> impact)
+        {
+            if (Busy || !isActiveAndEnabled || !target || next == null)
                 throw new InvalidOperationException("적 턴 모션을 시작할 수 없습니다.");
             int token = ++generation;
             Busy = true;
             try
             {
-                while (token == generation && target && encounter.Next() is { } step)
+                while (token == generation && target && next() is { } step)
                 {
-                    yield return Play(step, target, encounter, token);
+                    yield return Play(step, target, finished, token);
                     if (token != generation || !target) yield break;
-                    encounter.Impact(step);
-                    refresh?.Invoke();
+                    impact(step);
                     yield return new WaitForSeconds(contactSeconds);
                     if (token != generation) yield break;
                     if (projectile) projectile.SetActive(false);
@@ -54,7 +63,7 @@ namespace OZGL4.Monsters
             }
         }
 
-        IEnumerator Play(Step step, Collider target, MonsterEncounter encounter, int token)
+        IEnumerator Play(Step step, Collider target, Func<bool> finished, int token)
         {
             var unit = step.Actor.Unit;
             if (!unit || unit.IsDead) yield break;
@@ -78,7 +87,7 @@ namespace OZGL4.Monsters
             }
             for (float t = 0; ; t += Time.deltaTime / travelSeconds)
             {
-                if (token != generation || !unit || unit.IsDead || !target || encounter.Finished) yield break;
+                if (token != generation || !unit || unit.IsDead || !target || finished()) yield break;
                 if (cast) projectile.transform.position = Vector3.Lerp(start, target.bounds.center, t);
                 else visual.localPosition = home + offset * Mathf.SmoothStep(0, 1, t);
                 if (t >= 1) yield break;

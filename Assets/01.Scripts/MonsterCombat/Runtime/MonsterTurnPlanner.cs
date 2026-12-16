@@ -15,6 +15,36 @@ namespace OZGL4.Monsters
         public int Guard { get; internal set; }
         internal int GuardUntil, TauntUntil;
         int plannedRound, chargedRound;
+        int selfPower, powerEnd, reflect, reflectEnd;
+        public int SelfPower => plannedRound <= powerEnd ? selfPower : 0;
+        public int Reflect => plannedRound <= reflectEnd ? reflect : 0;
+        public int PowerTurns => Math.Max(0, powerEnd - plannedRound + 1);
+        public int ReflectTurns => Math.Max(0, reflectEnd - plannedRound + 1);
+        public int ItemUses { get; private set; }
+        public int HideIn => Source.Record.specialKey == MonsterSpecialKey.HideIntent
+            ? (Source.Record.specialValue - plannedRound % Source.Record.specialValue) % Source.Record.specialValue : -1;
+
+        // 성공한 아이템 사용 한 건마다 호출한다. 다단 공격의 피격 횟수와 구분한다.
+        internal bool CountUse()
+        {
+            if (Unit.IsDead || Source.Record.specialKey != MonsterSpecialKey.ForceEndTurn) return false;
+            ItemUses = (ItemUses + 1) % Source.Record.specialValue;
+            return ItemUses == 0;
+        }
+
+        internal void Buff(MonsterActionRecord action)
+        {
+            if (action.key == Key.SelfBuff)
+            {
+                selfPower = action.value;
+                powerEnd = plannedRound + action.turns;
+            }
+            else
+            {
+                reflect = action.value;
+                reflectEnd = plannedRound + action.turns;
+            }
+        }
 
         public MonsterTurnPlanner(MonsterUnit unit, DataManager data, int id) : this(unit, data, id, false) { }
 
@@ -42,6 +72,7 @@ namespace OZGL4.Monsters
         internal void Reset()
         {
             plannedRound = chargedRound = GuardUntil = TauntUntil = Stolen = Guard = 0;
+            ItemUses = selfPower = powerEnd = reflect = reflectEnd = 0;
             Intent = default;
         }
 

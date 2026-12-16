@@ -1,13 +1,30 @@
+using System;
+using System.Collections.Generic;
+using OZGL4.BattleCore;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+/// <summary>
+/// 전투 연결 담당 (씬에 붙는 유일한 전투 컴포넌트).
+/// 직접 규칙을 계산하거나 화면을 그리지 않고, 세 부분을 만들어 이어 주기만 한다.
+///
+/// - BattleStage      : 몬스터 생성·체력바 (MonsterSpawner)
+/// - BattleController : 전투 순서와 승패 (씬 오브젝트 참조 없음, 이벤트로 알림)
+/// - 적 쪽 (IEnemySide): 몬스터 담당의 MonsterEncounter. 몬스터 데이터가 부족하면 단순 규칙(SimpleEnemySide)
+/// - BattleScreen     : 버튼·체력바 글자 갱신
+///
+/// 흐름: Begin(칸) → Stage 가 몬스터 생성 → BattleSetup → 적 쪽 선택 → Controller 시작 → Stage·Screen 이 이벤트 구독
+///       → 버튼 입력은 Controller 명령으로 → 결과 버튼(Finish) → won / lost 이벤트 (RunFlow 가 받음)
+/// </summary>
 public sealed class BattleDemo : MonoBehaviour
 {
     [SerializeField] private PlayerStatus _playerStatus;
+    [Tooltip("몬스터가 하나도 생성되지 않았을 때 쓰는 가상의 적 HP / 플레이어 공격 피해")]
     [SerializeField, Min(1)] private int enemyHP = 40, attack = 5;
+    [Tooltip("방어 버튼 방어도 / 가상의 적 공격력")]
     [SerializeField, Min(0)] private int blockAmount = 5, enemyAttack = 16;
     [SerializeField] private OverheadHealthBar playerBar, enemyBar;
     [SerializeField] private Button attackButton, blockButton, turnEndButton, restartButton;
@@ -15,115 +32,179 @@ public sealed class BattleDemo : MonoBehaviour
     [SerializeField] private UnityEvent won, lost;
     [Tooltip("전투 시작 시 스폰 지점에 몬스터를 생성할 스포너 (선택)")]
     [SerializeField] private MonsterSpawner monsterSpawner;
+    [Tooltip("켜면 몬스터 담당의 MonsterEncounter(시트 행동·특수 패턴)로 싸운다. 데이터가 부족하면 자동으로 단순 규칙을 쓴다")]
+    [SerializeField] private bool useMonsterEncounter = true;
+    [Tooltip("이번 판 시작 골드 (몬스터 골드 훔치기용)")]
+    [SerializeField, Min(0)] private int startGold = 0;
 
-    public TurnBattle Battle { get; private set; }
-    private int maxMana;
+    /// <summary>지금 전투의 진행. 다른 코드는 여기 이벤트를 구독해서 전투 상황을 받는다.</summary>
+    public BattleController Battle { get; private set; }
+
+    /// <summary>지금 전투의 몬스터 무대 (몬스터 오브젝트가 필요한 연출용)</summary>
+    public BattleStage Stage => stage;
+
+    /// <summary>이번 판 골드 지갑</summary>
+    public RunGold Gold { get; private set; }
+
+    /// <summary>지금 전투가 MonsterEncounter 로 돌아가는지 (false 면 단순 규칙)</summary>
+    public bool UsingEncounter { get; private set; }
+
+    /// <summary>새 전투가 시작됨. 연출·플레이어 쪽은 여기서 새 Battle 의 이벤트를 구독한다.</summary>
+    public event Action<BattleController> BattleStarted;
+
+    /// <summary>결과 버튼을 눌러 전투를 마침 (true = 승리). UnityEvent won / lost 와 같은 순간에 불린다.</summary>
+    public event Action<bool> Finished;
+
+    private BattleStage stage;
+    private BattleScreen screen;
+    private IBattlePlayer battlePlayer;
 
     private void Awake()
     {
         if (!_playerStatus)
         {
             Debug.LogError("Assign Player Status on BattleDemo.", this);
-            attackButton.interactable = turnEndButton.interactable = false;
+            if (attackButton) attackButton.interactable = false;
+            if (turnEndButton) turnEndButton.interactable = false;
             if (blockButton) blockButton.interactable = false;
             enabled = false;
             return;
         }
 
-        _playerStatus.HpChanged += playerBar.SetHealth;
-        _playerStatus.MpChanged += OnManaChanged;
-        _playerStatus.BlockChanged += OnBlockChanged;
-        _playerStatus.Died += Refresh;
+        battlePlayer = new PlayerStatusBattleAdapter(_playerStatus);
+        Gold = new RunGold(startGold);
+        stage = new BattleStage(monsterSpawner);
+        screen = new BattleScreen(_playerStatus, playerBar, enemyBar,
+            attackButton, blockButton, turnEndButton, restartButton, restartText);
+        screen.ListenPlayer();
     }
 
     private void OnDestroy()
     {
-        if (!_playerStatus) return;
-        _playerStatus.HpChanged -= playerBar.SetHealth;
-        _playerStatus.MpChanged -= OnManaChanged;
-        _playerStatus.BlockChanged -= OnBlockChanged;
-        _playerStatus.Died -= Refresh;
+        EndCurrentBattle();
+        screen?.StopListeningPlayer();
     }
 
+    // 전투 단독 씬(BattleTest)에서는 시작하자마자 전투를 연다.
+    // GameFlow 가 있는 씬(MapBattleTest)에서는 GameFlow.ShowBattle() 이 Begin() 을 부르므로 여기서는 열지 않는다.
+    // (둘 다 부르면 타이틀 화면에서 몬스터가 한 번 더 생성된다)
     private void Start()
     {
+        if (Battle != null) return;
+        if (FindAnyObjectByType<GameFlow>() != null) return;
         Begin();
     }
 
+    // ───────────── 전투 시작 ─────────────
+
+    // 칸 정보 없이 전투를 시작한다. 스포너 Inspector 에 지정된 무리(Group Id / Monster Ids)가 나온다.
     public void Begin()
     {
-        // 스포너가 연결되어 있으면 스폰 지점에 몬스터를 새로 생성하고 그 몬스터들과 싸운다.
-        // MonsterUnit 이 있는 몬스터가 하나도 없으면 Inspector 의 enemyHP 로 된 가상의 적과 싸운다.
-        var units = monsterSpawner ? SpawnUnits() : null;
-        Battle = units != null && units.Count > 0
-            ? new TurnBattle(_playerStatus, units, attack, blockAmount)
-            : new TurnBattle(_playerStatus, enemyHP, attack, blockAmount, enemyAttack);
-        Refresh();
+        if (!enabled) return;
+        EndCurrentBattle();
+        StartBattle(0, MonsterGrade.Normal, stage.BuildDefault());
     }
 
-    // 스포너로 몬스터를 생성하고 전투에 쓸 MonsterUnit 목록을 돌려준다.
-    private System.Collections.Generic.List<OZGL4.Monsters.MonsterUnit> SpawnUnits()
+    // 지도 칸 정보로 전투를 시작한다.
+    // 칸의 층(Floor) = 몬스터 시트 라운드, 칸 종류(Type) = 몬스터 등급 (전투·랜덤 = 일반, 7층 = 중간보스, 15층 = 최종보스).
+    public void Begin(Dungeon.MapNode node)
     {
-        monsterSpawner.Spawn();
-        return monsterSpawner.GetUnits();
-    }
-
-    public void Attack()
-    {
-        Battle?.Attack();
-        Refresh();
-    }
-
-    public void Defend()
-    {
-        Battle?.Defend();
-    }
-
-    public void EndTurn()
-    {
-        Battle?.EndTurn();
-        Refresh();
-    }
-
-    private void OnManaChanged(int current, int max)
-    {
-        maxMana = max;
-        Refresh();
-    }
-
-    private void OnBlockChanged(int block)
-    {
-        Refresh();
-    }
-
-    private void Refresh()
-    {
-        if (Battle == null) return;
-
-        // 생성된 몬스터 머리 위 체력바를 현재 HP로 갱신한다.
-        if (monsterSpawner) monsterSpawner.RefreshHealthBars();
-
-        attackButton.interactable = Battle.CanAct;
-        if (blockButton) blockButton.interactable = Battle.CanAct;
-        playerBar.SetStatus($"MP {_playerStatus.CurrentMp}/{maxMana}   Block {_playerStatus.CurrentBlock}");
-        turnEndButton.interactable = !Battle.Finished;
-        // 씬에 공용 적 체력바가 연결되어 있을 때만 전투 전체 HP를 보여 준다.
-        if (enemyBar)
+        if (node == null)
         {
-            enemyBar.SetHealth(Battle.EnemyHP, Battle.EnemyMaxHP);
-            enemyBar.SetStatus(Battle.Finished ? "Battle over" : $"Next: Attack  {Battle.PendingDamage}");
+            Begin();
+            return;
         }
-        restartButton.gameObject.SetActive(Battle.Finished);
-        if (Battle.Finished)
-            restartText.text = _playerStatus.IsDead ? "Defeat / Title" : "Victory / Continue";
+        if (!enabled) return;
+
+        EndCurrentBattle();
+        MonsterGrade grade = GradeOf(node.Type);
+        StartBattle(node.Floor, grade, stage.BuildFor(node.Floor, grade));
     }
 
+    // 적 목록으로 진행을 만들고 무대·화면을 연결한 뒤 시작한다.
+    // 몬스터가 하나도 없으면 Inspector 의 enemyHP / enemyAttack 으로 된 가상의 적 하나와 싸운다.
+    private void StartBattle(int round, MonsterGrade grade, List<EnemySpec> enemies)
+    {
+        bool hasMonsters = enemies.Count > 0;
+        if (!hasMonsters)
+            enemies.Add(new EnemySpec(0, 0, "Enemy", enemyHP, enemyAttack));
+
+        var setup = new BattleSetup(round, grade, enemies, attack, blockAmount);
+        IEnemySide enemySide = CreateEnemySide(setup, hasMonsters);
+
+        Battle = new BattleController(setup, battlePlayer, enemySide);
+        Battle.Log += OnBattleLog;
+        stage.Bind(Battle, mirrorDamage: !UsingEncounter);
+        screen.Bind(Battle);
+        BattleStarted?.Invoke(Battle);
+
+        Battle.Start();
+    }
+
+    // 적 쪽 규칙을 고른다. MonsterEncounter 를 먼저 시도하고, 안 되면 단순 규칙.
+    private IEnemySide CreateEnemySide(BattleSetup setup, bool hasMonsters)
+    {
+        UsingEncounter = false;
+        if (useMonsterEncounter && hasMonsters)
+        {
+            if (EncounterEnemySide.TryCreate(stage.Spawned, DataManager.Instance, _playerStatus, Gold,
+                    out EncounterEnemySide encounter, out string error))
+            {
+                UsingEncounter = true;
+                return encounter;
+            }
+            Debug.LogWarning($"[BattleDemo] MonsterEncounter 를 쓸 수 없어 단순 규칙으로 싸웁니다: {error}", this);
+        }
+        return new SimpleEnemySide(setup, battlePlayer);
+    }
+
+    // 이전 전투의 무대·화면 구독을 풀고, 적 쪽 등록(MonsterEncounter)을 해제한다.
+    private void EndCurrentBattle()
+    {
+        stage?.Unbind();
+        screen?.Unbind();
+        if (Battle == null) return;
+        Battle.Log -= OnBattleLog;
+        Battle.Dispose();
+    }
+
+    // 전투 기록을 콘솔에 남긴다 (전투 로그 UI가 생기면 그쪽에서 Battle.Log 를 구독)
+    private void OnBattleLog(string message) => Debug.Log($"[Battle] {message}", this);
+
+    // 지도 칸 종류 → 몬스터 등급
+    private static MonsterGrade GradeOf(Dungeon.NodeType type) => type switch
+    {
+        Dungeon.NodeType.MidBoss => MonsterGrade.MidBoss,
+        Dungeon.NodeType.FinalBoss => MonsterGrade.FinalBoss,
+        _ => MonsterGrade.Normal,
+    };
+
+    // ───────────── 버튼 입력 → 진행 명령 ─────────────
+
+    // 공격 버튼: 살아 있는 첫 몬스터를 공격
+    public void Attack() => Battle?.Attack();
+
+    // 대상 몬스터 slot 을 골라 공격 (UI에서 대상 선택을 붙일 때 사용)
+    public void AttackSlot(int slot) => Battle?.Attack(slot);
+
+    // 방어 버튼
+    public void Defend() => Battle?.Defend();
+
+    // 턴 종료 버튼
+    public void EndTurn() => Battle?.EndTurn();
+
+    // 결과 버튼: 승리면 won, 패배면 lost 를 알린다 (RunFlow.OnBattleWon / OnBattleLost 에 연결됨)
     public void Finish()
     {
-        if (_playerStatus.IsDead) lost.Invoke();
-        else won.Invoke();
+        if (Battle == null || !Battle.Finished) return;
+
+        bool victory = Battle.Phase == BattlePhase.Won;
+        Finished?.Invoke(victory);
+        if (victory) won.Invoke();
+        else lost.Invoke();
     }
 
+    // 지금 씬을 다시 불러온다 (전투 단독 테스트용)
     public void Restart()
     {
         var scene = gameObject.scene;

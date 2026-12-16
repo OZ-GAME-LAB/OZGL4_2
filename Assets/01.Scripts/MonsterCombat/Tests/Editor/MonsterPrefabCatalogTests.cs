@@ -26,7 +26,6 @@ namespace OZGL4.MonsterTest.Editor
                 foreach (var data in db.Monsters)
                 {
                     var record = data.Data;
-                    if (record.grade != MonsterGrade.Normal && record.grade != MonsterGrade.Elite) continue;
                     Check(catalog.TryGetPrefab(record.id, out var prefab), $"Missing ID {record.id}");
                     Check(PrefabUtility.IsPartOfPrefabAsset(prefab) && unique.Add(prefab), prefab.name);
                     Check(catalog.TryGetPrefab(record.id, out var again) && again == prefab, "Repeated ID");
@@ -43,7 +42,7 @@ namespace OZGL4.MonsterTest.Editor
                           second.CurrentHp == record.hp, "Shared health");
                     Debug.Log($"[Catalog] {record.id} {prefab.name} HP {first.CurrentHp}/{second.CurrentHp}");
                 }
-                Check(unique.Count >= 6, "Expected all six monsters");
+                Check(unique.Count >= 8, "Expected all eight monsters");
                 Reject(catalog, int.MaxValue);
                 CheckInvalidEntries(catalog);
                 Debug.Log($"[Catalog] PASS {unique.Count} prefabs, repeated spawns and invalid entries");
@@ -69,7 +68,7 @@ namespace OZGL4.MonsterTest.Editor
                     var other = (GameObject)entries.GetArrayElementAtIndex(i).FindPropertyRelative("prefab").objectReferenceValue;
                     var candidate = other.GetComponent<MonsterUnit>();
                     bool type = candidate.Type != unit.Type;
-                    bool grade = candidate.IsElite != unit.IsElite;
+                    bool grade = candidate.Grade != unit.Grade;
                     if (type == grade) continue;
                     wrongType |= type;
                     wrongGrade |= grade;

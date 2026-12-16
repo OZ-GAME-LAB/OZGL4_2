@@ -45,6 +45,8 @@ public sealed class MonsterSpawner : MonoBehaviour
     [Tooltip("테스트용 몬스터 프리팹 목록 (02.Prefabs/Monster, 02.Prefabs/MonsterTest)")]
     [SerializeField] private List<GameObject> prefabs = new List<GameObject>();
     [SerializeField] private PickOrder pickOrder = PickOrder.InOrder;
+    [Tooltip("몬스터 ID → 프리팹 표 (04.Material/Monster/MonsterPrefabCatalog). 몬스터 ID 가 있으면 이 표의 프리팹을 먼저 쓰고, 표에 없을 때만 위 목록에서 고른다")]
+    [SerializeField] private MonsterPrefabCatalog prefabCatalog;
 
     [Header("데이터 연결 (선택)")]
     [Tooltip("생성할 몬스터 무리 ID (시트 MonsterGroup 탭). 0 이 아니면 아래 Monster Ids 대신 이 무리를 쓰고, 무리에 있는 수만큼만 생성한다")]
@@ -163,9 +165,9 @@ public sealed class MonsterSpawner : MonoBehaviour
     {
         Clear();
 
-        if (prefabs.Count == 0)
+        if (prefabs.Count == 0 && prefabCatalog == null)
         {
-            Debug.LogWarning("[MonsterSpawner] 생성할 프리팹이 없습니다. Prefabs 목록을 채워 주세요.", this);
+            Debug.LogWarning("[MonsterSpawner] 생성할 프리팹이 없습니다. Prefabs 목록이나 Prefab Catalog 를 채워 주세요.", this);
             return;
         }
 
@@ -181,7 +183,8 @@ public sealed class MonsterSpawner : MonoBehaviour
 
         for (int i = 0; i < count; i++)
         {
-            GameObject prefab = PickPrefab();
+            int monsterId = ids != null && i < ids.Length ? ids[i] : 0;
+            GameObject prefab = PrefabFor(monsterId);
             if (prefab == null) continue;
 
             // 지점의 자식으로 생성해서 지점을 옮기거나 회전하면 몬스터도 같이 따라가게 한다.
@@ -189,7 +192,6 @@ public sealed class MonsterSpawner : MonoBehaviour
             GameObject instance = Instantiate(prefab, point.position, point.rotation, point);
             instance.name = $"{prefab.name} ({point.name})";
 
-            int monsterId = ids != null && i < ids.Length ? ids[i] : 0;
             // MonsterUnit 이 없는 테스트 프리팹(MonsterCube 등)은 기본 HP/공격력으로 하나 붙여서
             // 다른 몬스터와 똑같이 공격받고 체력바에 HP가 표시되게 한다.
             MonsterUnit unit = instance.GetComponent<MonsterUnit>();
@@ -249,9 +251,23 @@ public sealed class MonsterSpawner : MonoBehaviour
         return children;
     }
 
-    // 고르는 방식에 따라 프리팹 하나를 꺼낸다.
+    // 몬스터 ID 에 맞는 프리팹을 표(Prefab Catalog)에서 찾는다. 표에 없으면 목록에서 고른다.
+    // 데이터의 타입·등급과 프리팹이 맞아야 MonsterEncounter 가 몬스터 행동을 쓸 수 있다.
+    private GameObject PrefabFor(int monsterId)
+    {
+        if (monsterId > 0 && prefabCatalog != null)
+        {
+            if (prefabCatalog.TryGetPrefab(monsterId, out GameObject prefab)) return prefab;
+            Debug.LogWarning($"[MonsterSpawner] Prefab Catalog 에 몬스터 {monsterId} 프리팹이 없어 Prefabs 목록에서 고릅니다.", this);
+        }
+        return PickPrefab();
+    }
+
+    // 고르는 방식에 따라 목록에서 프리팹 하나를 꺼낸다. 목록이 비어 있으면 null.
     private GameObject PickPrefab()
     {
+        if (prefabs.Count == 0) return null;
+
         if (pickOrder == PickOrder.Random)
             return prefabs[UnityEngine.Random.Range(0, prefabs.Count)];
 

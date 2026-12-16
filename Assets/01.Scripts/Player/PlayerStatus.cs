@@ -6,10 +6,11 @@ public class PlayerStatus : MonoBehaviour, IDamageable
     [SerializeField] private int _maxHp = 100;
     [SerializeField] private int _maxMp = 3;
 
-    public event Action<int, int> HpChanged;
+    public event Action<int, int> HpChanged; 
     public event Action<int, int> MpChanged;
     public event Action<int> BlockChanged;
     public event Action Died;
+    public event Action<int, int> Damaged;
 
     private int _currentHp;
     private int _currentMp;
@@ -83,6 +84,8 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         {
             OnBlockChanged();
         }
+
+        OnDamaged(blockedAmount, remainingDamage);
 
         if (remainingDamage <= 0)
         {
@@ -188,6 +191,14 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         if (BlockChanged != null)
         {
             BlockChanged.Invoke(_currentBlock);
+        }
+    }
+
+    private void OnDamaged(int blockedAmount, int hpDamage)
+    {
+        if (Damaged != null)
+        {
+            Damaged.Invoke(blockedAmount, hpDamage);
         }
     }
 }

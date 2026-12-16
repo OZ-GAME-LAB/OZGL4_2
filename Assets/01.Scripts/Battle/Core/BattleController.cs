@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+
+namespace OZGL4.BattleCore
+{
+    /// <summary>전투 단계</summary>
+    public enum BattlePhase
+    {
+        NotStarted, // Start() 전
+        PlayerTurn, // 플레이어 입력을 받는 중
+        EnemyTurn,  // 적이 행동하는 중
+        Won,        // 적 전멸
+        Lost        // 플레이어 사망
+    }
+
+    /// <summary>
+    /// 전투 진행 (순서와 승패만). GameObject·UI·MonsterUnit 을 참조하지 않는다.
+    ///
+    /// - 입력: Attack(slot), Defend(), EndTurn() 명령
+    /// - 요청: 플레이어(IBattlePlayer)와 적 쪽(IEnemySide)에 계산을 맡기고 결과를 받는다
+    /// - 상태: Enemies(EnemyState 목록), Phase, Turn
+    /// - 출력: 이벤트. 무대(BattleStage)와 화면(BattleScreen)이 구독해서 각자 보여 준다.
+    ///
+    /// 한 턴 순서
+    /// 1. 플레이어 턴 시작: MP 채우기, 방어도 0 → 적 쪽에 알림 (마나 감소 등)
+    /// 2. 공격(MP 1) / 방어(MP 1) 를 원하는 만큼
+    /// 3. 턴 종료 → 적 쪽이 몬스터 행동을 하나씩 실행 → 승패 확인 → 1로
+    /// </summary>
+    public sealed class BattleController
+    {
+        private readonly IBattlePlayer player;
+        private readonly IEnemySide enemySide;
+        private readonly List<EnemyState> enemies = new List<EnemyState>();
+        private bool guardedThisTurn; // 이번 턴에 방어를 썼는지 (골드 탈취 방어 판정용)
+
+        public BattleSetup Setup { get; }
+        public IReadOnlyList<EnemyState> Enemies => enemies;
+        public BattlePhase Phase { get; private set; } = BattlePhase.NotStarted;
+
+        /// <summary>몇 번째 플레이어 턴인지 (1부터)</summary>
+        public int Turn { get; private set; }
+
+        public bool Finished => Phase == BattlePhase.Won || Phase == BattlePhase.Lost;
+        public bool CanAct => Phase == BattlePhase.PlayerTurn && player.CanUseMp(1);
+
+        /// <summary>적 전체의 남은 HP 합</summary>
+        public int EnemyHp
+        {
+            get
+            {
+                int sum = 0;
+                foreach (var enemy in enemies) sum += enemy.Hp;
+                return sum;
+            }
+        }
+
+        /// <summary>적 전체의 최대 HP 합</summary>
+        public int EnemyMaxHp
+        {
+            get
+            {
+                int sum = 0;
+                foreach (var enemy in enemies) sum += enemy.MaxHp;
+                return sum;
+            }
+        }
+
+        /// <summary>이번 턴을 끝내면 플레이어가 받을 예상 피해 (방어도 반영)</summary>
+        public int PendingDamage => Finished ? 0 : enemySide.PendingDamage;
+
+        /// <summary>대상을 고르지 않고 공격할 때 맞는 적의 slot. 도발 중이면 도발한 적. 모두 쓰러졌으면 -1</summary>
+        public int DefaultTargetSlot
+        {
+            get
+            {
+                int forced = enemySide.ForcedTarget;
+                if (forced >= 0 && GetEnemy(forced) is EnemyState f && !f.IsDead) return forced;
+                foreach (var enemy in enemies)
+                    if (!enemy.IsDead) return enemy.Slot;
+                return -1;
+            }
+        }
+
+        /// <summary>slot 몬스터의 다음 행동 예고 글자</summary>
+        public string GetIntent(int slot) => Finished ? "" : enemySide.GetIntent(slot);
+
+        // ───────────── 이벤트 (진행 → 무대·화면·플레이어) ─────────────
+
+        /// <summary>플레이어 턴 시작 (턴 번호)</summary>
+        public event Action<int> TurnStarted;
+
+        /// <summary>적이 피해를 받음 (slot, 깎인 양, 남은 HP)</summary>
+        public event Action<int, int, int> EnemyDamaged;
+
+        /// <summary>적이 쓰러짐 (slot)</summary>
+        public event Action<int> EnemyDied;
+
+        /// <summary>적이 행동함 (행동 결과 하나)</summary>
+        public event Action<EnemyTurnStep> EnemyActed;
+
+        /// <summary>플레이어가 방어도를 얻음 (얻은 양)</summary>
+        public event Action<int> PlayerGuarded;
+
+        /// <summary>전투 기록 문장 (몬스터 쪽에서 오는 사망·회복·반사 등)</summary>
+        public event Action<string> Log;
+
+        /// <summary>전투 끝 (true = 승리, false = 패배). 한 번만 불린다</summary>
+        public event Action<bool> BattleEnded;
+
+        /// <summary>플레이어가 HP를 회복함 (회복량)</summary>
+        public event Action<int> PlayerHealed;
+
+        /// <summary>상태가 바뀜. 화면 갱신용 (버튼 활성화, 예고 피해, 적 HP 등)</summary>
+        public event Action Changed;
+
+        public BattleController(BattleSetup setup, IBattlePlayer player, IEnemySide enemySide)
+        {
+            Setup = setup ?? throw new ArgumentNullException(nameof(setup));
+            this.player = player ?? throw new ArgumentNullException(nameof(player));
+            this.enemySide = enemySide ?? throw new ArgumentNullException(nameof(enemySide));
+            foreach (var spec in setup.Enemies)
+                enemies.Add(new EnemyState(spec));
+            this.enemySide.Log += RelayLog;
+        }
+
+        /// <summary>전투를 시작한다. 구독을 마친 뒤에 부른다.</summary>
+        public void Start()
+        {
+            if (Phase != BattlePhase.NotStarted) return;
+            SyncEnemies();
+            if (CheckEnd()) return;
+            StartPlayerTurn();
+        }
+
+        /// <summary>전투를 정리한다 (적 쪽 구독·등록 해제). 새 전투를 만들기 전에 부른다.</summary>
+        public void Dispose()
+        {
+            enemySide.Log -= RelayLog;
+            enemySide.Dispose();
+        }
+
+        /// <summary>slot 의 적 상태. 없으면 null</summary>
+        public EnemyState GetEnemy(int slot) => enemies.Find(e => e.Slot == slot);
+
+        // ───────────── 명령 (UI → 진행) ─────────────
+
+        /// <summary>
+        /// MP 1을 써서 적을 공격한다.
+        /// slot 이 -1 이거나 쓰러진 적이면 기본 대상을, 도발 중이면 도발한 적을 때린다.
+        /// </summary>
+        public void Attack(int slot = -1)
+        {
+            if (!CanAct) return;
+
+            int forced = enemySide.ForcedTarget;
+            EnemyState target = forced >= 0 ? GetEnemy(forced) : GetEnemy(slot);
+            if (target == null || target.IsDead) target = GetEnemy(DefaultTargetSlot);
+            if (target == null) return;
+
+            player.UseMp(1);
+            int applied = enemySide.Hit(target.Slot, Setup.PlayerAttack);
+            bool wasAlive = !target.IsDead;
+            target.SetHp(enemySide.GetHp(target.Slot));
+            EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
+            if (wasAlive && target.IsDead) EnemyDied?.Invoke(target.Slot);
+
+            AfterPlayerAction();
+        }
+
+        /// <summary>MP 1을 써서 방어도를 얻는다.</summary>
+        public void Defend()
+        {
+            if (!CanAct) return;
+
+            player.UseMp(1);
+            player.AddBlock(Setup.PlayerGuard);
+            guardedThisTurn = true;
+            PlayerGuarded?.Invoke(Setup.PlayerGuard);
+
+            AfterPlayerAction();
+        }
+
+        /// <summary>
+        /// 아이템 하나를 쓴다. effect.ManaCost 만큼 MP를 쓰고 피해·방어도·회복·MP 회복을 차례로 적용한다.
+        /// 피해는 slot 적에게 (도발 중이면 도발한 적, 쓰러진 적이면 기본 대상).
+        /// 쓸 수 없으면 false 와 이유를 돌려주고 아무것도 바꾸지 않는다.
+        /// </summary>
+        public bool UseItem(BattleItemEffect effect, int slot, out string reason)
+        {
+            if (Phase != BattlePhase.PlayerTurn) { reason = "지금은 아이템을 쓸 수 없습니다."; return false; }
+            if (!player.CanUseMp(effect.ManaCost)) { reason = "마나가 부족합니다."; return false; }
+
+            EnemyState target = null;
+            if (effect.Damage > 0)
+            {
+                int forced = enemySide.ForcedTarget;
+                target = forced >= 0 ? GetEnemy(forced) : GetEnemy(slot);
+                if (target == null || target.IsDead) target = GetEnemy(DefaultTargetSlot);
+                if (target == null) { reason = "공격할 대상이 없습니다."; return false; }
+            }
+
+            if (effect.ManaCost > 0) player.UseMp(effect.ManaCost);
+
+            // 피해
+            if (target != null)
+            {
+                int applied = enemySide.Hit(target.Slot, effect.Damage);
+                bool wasAlive = !target.IsDead;
+                target.SetHp(enemySide.GetHp(target.Slot));
+                EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
+                if (wasAlive && target.IsDead) EnemyDied?.Invoke(target.Slot);
+            }
+
+            // 방어도
+            if (effect.Block > 0)
+            {
+                player.AddBlock(effect.Block);
+                guardedThisTurn = true;
+                PlayerGuarded?.Invoke(effect.Block);
+            }
+
+            // 회복
+            if (effect.Heal > 0)
+            {
+                player.Heal(effect.Heal);
+                PlayerHealed?.Invoke(effect.Heal);
+            }
+
+            // MP 회복
+            if (effect.Mana > 0) player.RestoreMp(effect.Mana);
+
+            reason = "";
+            AfterPlayerAction();
+            return true;
+        }
+
+        /// <summary>턴을 끝낸다. 적 쪽이 몬스터 행동을 하나씩 실행한 뒤 다음 플레이어 턴을 시작한다.</summary>
+        public void EndTurn()
+        {
+            if (Phase != BattlePhase.PlayerTurn) return;
+
+            Phase = BattlePhase.EnemyTurn;
+            enemySide.BeginEnemyTurn(guardedThisTurn);
+            while (!player.IsDead && enemySide.TryPlayNext(out EnemyTurnStep step))
+                EnemyActed?.Invoke(step);
+
+            // 회복·반사 등으로 바뀐 적 HP를 옮겨 적는다
+            SyncEnemies();
+            if (CheckEnd()) return;
+
+            StartPlayerTurn();
+        }
+
+        // ───────────── 내부 ─────────────
+
+        // 공격·방어 한 번이 끝난 뒤: 승패 확인 → 적 쪽 패턴(강제 턴 종료) 확인 → 화면 갱신
+        private void AfterPlayerAction()
+        {
+            if (CheckEnd()) return;
+
+            if (enemySide.NotifyPlayerAction())
+            {
+                Log?.Invoke("적의 패턴으로 턴이 강제로 끝납니다");
+                EndTurn();
+                return;
+            }
+            Changed?.Invoke();
+        }
+
+        private void StartPlayerTurn()
+        {
+            Turn++;
+            Phase = BattlePhase.PlayerTurn;
+            guardedThisTurn = false;
+            player.RefillMp();
+            player.ResetBlock();
+            enemySide.OnPlayerTurnStarted();
+            TurnStarted?.Invoke(Turn);
+            Changed?.Invoke();
+        }
+
+        // 적 쪽 HP를 EnemyState 에 옮겨 적고, 그사이 쓰러진 적이 있으면 알린다
+        private void SyncEnemies()
+        {
+            foreach (var enemy in enemies)
+            {
+                bool wasAlive = !enemy.IsDead;
+                enemy.SetHp(enemySide.GetHp(enemy.Slot));
+                if (wasAlive && enemy.IsDead) EnemyDied?.Invoke(enemy.Slot);
+            }
+        }
+
+        // 승패가 났으면 단계를 바꾸고 BattleEnded 를 알린 뒤 true
+        private bool CheckEnd()
+        {
+            if (Finished) return true;
+
+            if (player.IsDead) Phase = BattlePhase.Lost;
+            else if (EnemyHp == 0) Phase = BattlePhase.Won;
+            else return false;
+
+            BattleEnded?.Invoke(Phase == BattlePhase.Won);
+            Changed?.Invoke();
+            return true;
+        }
+
+        private void RelayLog(string message) => Log?.Invoke(message);
+    }
+}

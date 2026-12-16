@@ -28,10 +28,18 @@ public sealed class GameFlow : MonoBehaviour
         Show(title: false, map: true, inBattle: false);
     }
 
+    // 칸 정보 없이 전투 화면을 켠다. (버튼 등에서 바로 전투를 열 때)
     public void ShowBattle()
     {
         Show(title: false, map: false, inBattle: true);
         battle.Begin();
+    }
+
+    // 지도 칸 정보로 전투 화면을 켠다. 칸의 층·종류에 맞는 몬스터가 나온다.
+    public void ShowBattle(Dungeon.MapNode node)
+    {
+        Show(title: false, map: false, inBattle: true);
+        battle.Begin(node);
     }
 
     public void Quit()
