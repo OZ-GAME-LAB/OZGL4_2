@@ -24153,28 +24153,28 @@ MonoBehaviour:
       skin: secondary
       rect:
         serializedVersion: 2
-        x: 896.4
-        y: 750.6
-        width: 364.8
+        x: 844.8
+        y: 751.2
+        width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 896.4
-        y: 750.6
-        width: 364.8
+        x: 844.8
+        y: 751.2
+        width: 415.2
         height: 74.4
       sprite: {fileID: 21300000, guid: 6ac6a2ade2d622d4f997d5938e6df7bd, type: 3}
       disabled: 0
       labels:
-      - text: "\uC9C0\uB3C4\uB85C"
+      - text: "\uC9C0\uB3C4\uB85C \uB3CC\uC544\uAC00\uAE30"
         tag: 'j-btn '
         rect:
           serializedVersion: 2
-          x: 906.4
-          y: 750.6
-          width: 344.8
+          x: 859.2
+          y: 751.2
+          width: 386.4
           height: 74.4
-        size: 22.8
+        size: 26.4
         heading: 0
         bold: 1
         color: {r: 1, g: 0.92156863, b: 0.7764706, a: 1}
@@ -24184,15 +24184,15 @@ MonoBehaviour:
       skin: action
       rect:
         serializedVersion: 2
-        x: 1362.6
-        y: 750.6
-        width: 364.8
+        x: 1284
+        y: 751.2
+        width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 1362.6
-        y: 750.6
-        width: 364.8
+        x: 1284
+        y: 751.2
+        width: 415.2
         height: 74.4
       sprite: {fileID: 21300000, guid: 6a915750d0fb19e498edd9fa05959004, type: 3}
       disabled: 0
@@ -24201,11 +24201,11 @@ MonoBehaviour:
         tag: j-btn gold
         rect:
           serializedVersion: 2
-          x: 1372.6
-          y: 750.6
-          width: 344.8
+          x: 1298.4
+          y: 751.2
+          width: 386.4
           height: 74.4
-        size: 22.8
+        size: 26.4
         heading: 0
         bold: 1
         color: {r: 1, g: 0.95686275, b: 0.80784315, a: 1}
@@ -24498,28 +24498,28 @@ MonoBehaviour:
       skin: secondary
       rect:
         serializedVersion: 2
-        x: 896.4
-        y: 750.6
-        width: 364.8
+        x: 844.8
+        y: 751.2
+        width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 896.4
-        y: 750.6
-        width: 364.8
+        x: 844.8
+        y: 751.2
+        width: 415.2
         height: 74.4
       sprite: {fileID: 21300000, guid: 6ac6a2ade2d622d4f997d5938e6df7bd, type: 3}
       disabled: 0
       labels:
-      - text: "\uC9C0\uB3C4\uB85C"
+      - text: "\uC9C0\uB3C4\uB85C \uB3CC\uC544\uAC00\uAE30"
         tag: 'j-btn '
         rect:
           serializedVersion: 2
-          x: 906.4
-          y: 750.6
-          width: 344.8
+          x: 859.2
+          y: 751.2
+          width: 386.4
           height: 74.4
-        size: 22.8
+        size: 26.4
         heading: 0
         bold: 1
         color: {r: 1, g: 0.92156863, b: 0.7764706, a: 1}
@@ -24529,15 +24529,15 @@ MonoBehaviour:
       skin: action
       rect:
         serializedVersion: 2
-        x: 1362.6
-        y: 750.6
-        width: 364.8
+        x: 1284
+        y: 751.2
+        width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 1362.6
-        y: 750.6
-        width: 364.8
+        x: 1284
+        y: 751.2
+        width: 415.2
         height: 74.4
       sprite: {fileID: 21300000, guid: 6a915750d0fb19e498edd9fa05959004, type: 3}
       disabled: 0
@@ -24546,11 +24546,11 @@ MonoBehaviour:
         tag: j-btn gold
         rect:
           serializedVersion: 2
-          x: 1372.6
-          y: 750.6
-          width: 344.8
+          x: 1298.4
+          y: 751.2
+          width: 386.4
           height: 74.4
-        size: 22.8
+        size: 26.4
         heading: 0
         bold: 1
         color: {r: 1, g: 0.95686275, b: 0.80784315, a: 1}
@@ -24844,28 +24844,28 @@ MonoBehaviour:
       skin: secondary
       rect:
         serializedVersion: 2
-        x: 896.4
-        y: 750.6
-        width: 364.8
+        x: 844.8
+        y: 751.2
+        width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 896.4
-        y: 750.6
-        width: 364.8
+        x: 844.8
+        y: 751.2
+        width: 415.2
         height: 74.4
       sprite: {fileID: 21300000, guid: 6ac6a2ade2d622d4f997d5938e6df7bd, type: 3}
       disabled: 0
       labels:
-      - text: "\uC9C0\uB3C4\uB85C"
+      - text: "\uC9C0\uB3C4\uB85C \uB3CC\uC544\uAC00\uAE30"
         tag: 'j-btn '
         rect:
           serializedVersion: 2
-          x: 906.4
-          y: 750.6
-          width: 344.8
+          x: 859.2
+          y: 751.2
+          width: 386.4
           height: 74.4
-        size: 22.8
+        size: 26.4
         heading: 0
         bold: 1
         color: {r: 1, g: 0.92156863, b: 0.7764706, a: 1}
@@ -24875,15 +24875,15 @@ MonoBehaviour:
       skin: action
       rect:
         serializedVersion: 2
-        x: 1362.6
-        y: 750.6
-        width: 364.8
+        x: 1284
+        y: 751.2
+        width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 1362.6
-        y: 750.6
-        width: 364.8
+        x: 1284
+        y: 751.2
+        width: 415.2
         height: 74.4
       sprite: {fileID: 21300000, guid: 6a915750d0fb19e498edd9fa05959004, type: 3}
       disabled: 1
@@ -24892,11 +24892,11 @@ MonoBehaviour:
         tag: j-btn gold
         rect:
           serializedVersion: 2
-          x: 1372.6
-          y: 750.6
-          width: 344.8
+          x: 1298.4
+          y: 751.2
+          width: 386.4
           height: 74.4
-        size: 22.8
+        size: 26.4
         heading: 0
         bold: 1
         color: {r: 1, g: 0.95686275, b: 0.80784315, a: 1}
@@ -25180,13 +25180,13 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9764706, g: 0.8980392, b: 0.77254903, a: 1}
-      - text: "\uC9C0\uB3C4\uB85C"
+      - text: "\uC9C0\uB3C4\uB85C \uB3CC\uC544\uAC00\uAE30"
         tag: small
         rect:
           serializedVersion: 2
-          x: 1699.632
+          x: 1605.6
           y: 815.832
-          width: 65.568
+          width: 159.6
           height: 31.536
         size: 21.6
         heading: 0
@@ -25918,7 +25918,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 347b7aca143a3a648a6501e7c2187d1d, type: 3}
       disabled: 0
       labels:
-      - text: "\uC9C0\uB3C4\uB85C"
+      - text: "\uC9C0\uB3C4\uB85C \uB3CC\uC544\uAC00\uAE30"
         tag: j-btn gold
         rect:
           serializedVersion: 2
@@ -26232,7 +26232,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 6ac6a2ade2d622d4f997d5938e6df7bd, type: 3}
       disabled: 0
       labels:
-      - text: "\uC9C0\uB3C4\uB85C"
+      - text: "\uC9C0\uB3C4\uB85C \uB3CC\uC544\uAC00\uAE30"
         tag: 'j-btn '
         rect:
           serializedVersion: 2
@@ -26577,7 +26577,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 6ac6a2ade2d622d4f997d5938e6df7bd, type: 3}
       disabled: 0
       labels:
-      - text: "\uC9C0\uB3C4\uB85C"
+      - text: "\uC9C0\uB3C4\uB85C \uB3CC\uC544\uAC00\uAE30"
         tag: 'j-btn '
         rect:
           serializedVersion: 2

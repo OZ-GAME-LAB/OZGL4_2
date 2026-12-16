@@ -309,7 +309,7 @@ namespace GameLab.UI
                         deltaHp>0?"잠깐의 휴식":deltaHp<0?"숨어 있던 함정":"무사히 통과",
                         deltaHp>0?$"체력을 {deltaHp} 회복했습니다.":deltaHp<0?$"체력을 {-deltaHp} 잃었습니다.":"체력 변화가 없습니다.",
                         $"현재 체력   {player.CurrentHp} / {player.MaxHp}");
-                    Button(0,"지도로","leave");
+                    Button(0,UiShowcase.MapReturnCaption,"leave");
                     break;
                 case "result":
                     SetLabels("panel_j-stats_0","도달 구간",Floor+"층","전투 승리",won+"회","소지 골드",Wallet.Gold+" G");

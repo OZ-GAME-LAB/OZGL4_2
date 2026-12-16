@@ -55,13 +55,15 @@ namespace GameLab.UI
             Switch(samples.Resolve(route!=null && route.StartsWith("enemy",StringComparison.Ordinal)?route:"battle"));
         }
 
+        internal const string MapReturnCaption="지도로 돌아가기";
+
         internal string ReturnCaption(string fallback)
         {
             if(!Run)return fallback;
             if(Run.InBattleMenu)return "전투 계속";
             if(!CanReturn)return fallback;
             return samples.Resolve(history.Peek().route)?.screen switch{
-                "shop"=>"상점으로", "forge"=>"마력 부여로", "map"=>"지도로",
+                "shop"=>"상점으로", "forge"=>"마력 부여로", "map"=>MapReturnCaption,
                 "village"=>"마을로", "title"=>"타이틀로", _=>fallback
             };
         }
