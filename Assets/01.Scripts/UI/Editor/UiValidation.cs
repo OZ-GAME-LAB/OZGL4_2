@@ -6,7 +6,7 @@ namespace GameLab.UI
 {
     public static class UiValidation
     {
-        public const string Path="Assets/00.Scenes/Test/etc/DEV_UIManagement.unity";
+        public const string Path="Assets/00.Scenes/Test/jeonchanwoo/DEV_UIManagement.unity";
         public static int Inspect(List<string> errors)
         {
             var guids=AssetDatabase.FindAssets("t:Prefab",new[]{"Assets/02.Prefabs/UI"});
@@ -15,6 +15,13 @@ namespace GameLab.UI
                 var path=AssetDatabase.GUIDToAssetPath(guid);
                 var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if(!prefab){errors.Add(path);continue;}
+                if(prefab.TryGetComponent<UiRoot>(out var root)){
+                    var scaler=root.GetComponent<UnityEngine.UI.CanvasScaler>();
+                    if(!scaler || scaler.uiScaleMode!=UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize ||
+                       scaler.screenMatchMode!=UnityEngine.UI.CanvasScaler.ScreenMatchMode.Expand ||
+                       scaler.referenceResolution!=root.screens.rect.size)
+                        errors.Add(path+" 캔버스와 기준 화면 크기 불일치");
+                }
                 foreach(var t in prefab.GetComponentsInChildren<Transform>(true)){
                     if(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject)>0)errors.Add(path+" / "+t.name);
                     if(!PrefabUtility.IsAnyPrefabInstanceRoot(t.gameObject)||prefab==t.gameObject)continue;
@@ -27,6 +34,15 @@ namespace GameLab.UI
                         if(t.name=="PF_TalkingBag"&&m.target.name!=t.name)errors.Add(path+" 가방 내부 덮어쓰기 "+m.propertyPath);
                     }
                 }
+                foreach (var finish in prefab.GetComponentsInChildren<ButtonFinish>(true))
+                {
+                    if (!finish.palette || (!finish.frame && !finish.trim) ||
+                        (finish.trim && finish.trim.raycastTarget))
+                        errors.Add(path + " 버튼 연결 " + finish.name);
+                }
+                if (root && (!root.TryGetComponent<KeyboardFocus>(out var focus) || !focus.marker ||
+                    focus.marker.GetComponentsInChildren<UnityEngine.UI.Graphic>(true).Any(g => g.raycastTarget)))
+                    errors.Add(path + " 키보드 포커스");
                 foreach(var c in prefab.GetComponentsInChildren<UiControl>(true))
                     if(!c.frame||!c.visual||!c.button||!c.label||!c.style)errors.Add(path+" 버튼 "+c.name);
                 foreach(var panel in prefab.GetComponentsInChildren<UiPanel>(true))
