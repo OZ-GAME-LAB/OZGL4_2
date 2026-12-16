@@ -21,6 +21,14 @@ namespace GameLab.UI
             rectTransform.SetAsLastSibling();
             SetVerticesDirty();
         }
+        // 퇴장 중에는 마지막 수치 유지
+        internal void Unbind() => Bind(null,health,experience);
+        internal void Follow(RectTransform hud, RectTransform screens)
+        {
+            header=hud;
+            rectTransform.SetParent(hud ? hud : screens,false);
+            SetVerticesDirty();
+        }
         public void Play(Cue kind,RectTransform anchor,RectTransform start=null)
         {
             cue=kind;focus=anchor;source=start;

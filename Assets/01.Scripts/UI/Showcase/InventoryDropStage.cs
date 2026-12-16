@@ -34,6 +34,37 @@ namespace GameLab.UI
         float elapsed,accumulator,lastRelease;
         readonly float[] releaseTime=new float[MaxVisible], releaseLength=new float[MaxVisible];
         Vector2 area;
+        internal float RevealTime {get;set;}=-1;
+        Vector2[] origins;
+        float[] departures;
+        internal RunLootView Loot {get;set;}
+        System.Action reveal;
+        int drawn;
+        internal void PrepareLanding(InventoryPickButton[] picks)
+        {
+            // 낙하 전에 실제 착지 영역부터 확보
+            Advance(1.6f);
+            RevealTime=0;
+            departures=new float[count];
+            origins=new Vector2[count];
+            Project(picks);
+        }
+
+        internal void BeginReveal(Vector2[] from,float[] at,System.Action draw)
+        {
+            reveal=draw;
+            origins=from;
+            departures=at;
+            RevealTime=0;
+        }
+        internal void EndReveal(InventoryPickButton[] picks)
+        {
+            reveal=null;
+            origins=null;
+            departures=null;
+            RevealTime=-1;
+            Project(picks);
+        }
         public bool Falling {get;private set;}
         public int Contacts {get;private set;}
         public bool Isolated => physics.IsValid() && physics!=Physics.defaultPhysicsScene;
@@ -115,6 +146,11 @@ namespace GameLab.UI
         public void Close()
         {
             resting.Clear();
+            Loot=null;
+            RevealTime=-1;
+            reveal=null;
+            origins=null;
+            departures=null;
             System.Array.Clear(shown,0,shown.Length);
             Falling=false;
             count=0;
@@ -226,6 +262,10 @@ namespace GameLab.UI
         }
         public void Tick(InventoryPickButton[] picks,float delta=0)
         {
+            if(RevealTime>=0){
+                Project(picks);
+                return;
+            }
             bool moving=Falling;
             for(int i=0;i<count;i++){
                 if(turnOffset[i]==0)continue;
@@ -233,7 +273,10 @@ namespace GameLab.UI
                 if(Mathf.Abs(turnOffset[i])<.08f)turnOffset[i]=turnSpeed[i]=0;
                 moving=true;
             }
-            if(!moving)return;
+            if(!moving){
+                if(Loot!=null && drawn!=ArtState(picks))Project(picks);
+                return;
+            }
             if(Falling)Advance(Mathf.Min(.08f,delta));
             Project(picks);
         }
@@ -284,14 +327,33 @@ namespace GameLab.UI
             p.z=Mathf.Clamp(p.z,-z,z);
             rb.position=transform.position+p;
         }
+        int ArtState(InventoryPickButton[] picks)
+        {
+            int state=0;
+            for(int i=0;i<count;i++){
+                var p=picks[i];
+                if(p.isActiveAndEnabled && p.icon.enabled)state|=(p.surface.Focused?2:1)<<(2*i);
+            }
+            return state;
+        }
+
         public void Project(InventoryPickButton[] picks)
         {
+            if(Loot!=null){
+                drawn=ArtState(picks);
+                Loot.Begin();
+                reveal?.Invoke();
+            }
             for(int i=0;i<count;i++){
                 var rb=bodies[i];
                 var pick=picks[i];
                 var model=pick.Appearance?.model;
                 var space=InWorld?Quaternion.Inverse(environment.view.transform.rotation):CameraSpace;
                 float age=impact[i]==-2?2:impact[i]<0?-1:elapsed-impact[i];
+                bool launching=RevealTime>=0 && i<departures.Length;
+                bool staged=Loot!=null && model && pick.Appearance.modelMaterial;
+                bool airborne=launching && RevealTime<departures[i]+RunLootView.Flight;
+                if(launching)age=RevealTime-departures[i]-RunLootView.Flight;
                 if(age>=0 && !contacted[i]){
                     contacted[i]=true;
                     if(pick.isActiveAndEnabled && pick.icon.enabled)glow.Contact(pick.Item.Record.category,returned[i]);
@@ -304,19 +366,33 @@ namespace GameLab.UI
                     lift+=Mathf.Max(0,halfDepth-boxes[i].size.z*.5f);
                 }
                 pick.WorldCenter=rb.position+Vector3.up*lift;
-                pick.surface.InWorld=InWorld && model;
+                pick.surface.InWorld=staged || InWorld && model;
                 var p=space*(pick.WorldCenter-transform.position);
                 var center=new Vector2(area.x*.5f+p.x*Units,-area.y*.5f+p.y*Units);
                 float height=(Mathf.Max(0,boxes[i].bounds.min.y)+lift)*Units;
+                if(staged)height=(pick.WorldCenter.y-transform.position.y)*Units;
                 var rot=space*rb.rotation*Quaternion.Euler(0,0,-90*pick.Item.QuarterTurns+turnOffset[i]);
                 float scale=sizeScale;
                 if(returned[i] && releaseLength[i]>0 && elapsed-releaseTime[i]<.22f){
                     float initialScale=releaseLength[i]/Mathf.Max(pick.Bounds.x,pick.Bounds.y);
                     scale=Mathf.SmoothStep(initialScale,sizeScale,(elapsed-releaseTime[i])/.22f);
                 }
+                if(airborne && !staged){
+                    float t=Mathf.Clamp01((RevealTime-departures[i])/RunLootView.Flight);
+                    var from=new Vector2(area.x*.5f,-area.y*.5f)+origins[i];
+                    center=Vector2.Lerp(from,center,1-(1-t)*(1-t))+Vector2.up*(Mathf.Sin(Mathf.PI*t)*102);
+                    scale*=Mathf.SmoothStep(0,1,t);
+                    rot=Quaternion.AngleAxis((1-t)*(i%2==0?42:-45),Vector3.forward)*rot;
+                    height+=Mathf.Sin(Mathf.PI*t)*85;
+                }
                 pick.Project(center,rot,scale,height);
+                if(staged && pick.isActiveAndEnabled && pick.icon.enabled){
+                    Loot.Item(pick,center-new Vector2(area.x*.5f,-area.y*.5f),height,i,
+                        launching?origins[i]:Vector2.zero,launching?RevealTime-departures[i]:RunLootView.Flight);
+                }
                 glow.Set(i,center+new Vector2(0,-height*.58f),reducedMotion || !pick.isActiveAndEnabled || !pick.icon.enabled?-1:age,pick.Extent);
             }
+            Loot?.Present();
             glow.Refresh(count);
             if(InWorld)environment.Draw(picks,count,Units,true);
         }

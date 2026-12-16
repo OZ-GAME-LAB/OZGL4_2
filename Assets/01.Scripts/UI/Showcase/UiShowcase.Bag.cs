@@ -274,7 +274,7 @@ namespace GameLab.UI
             if(LiveBag)return;
             TickScene();
             currentPanel.feedback.Tick(Time.unscaledDeltaTime*speed);
-            if(!Bag||Current=="battle/menu")return;
+            if(Run || !Bag||Current=="battle/menu")return;
             Bag.Speed=speed;
             if(repeat&&clock>=repeatAt){repeatAt=clock+3.5f;Bag.Say(active.line);Bag.React(BagReaction.Attack);}
             if(resultAt>=0&&clock>=resultAt){

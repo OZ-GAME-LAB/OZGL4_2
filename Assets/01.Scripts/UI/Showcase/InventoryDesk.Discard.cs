@@ -42,12 +42,38 @@ namespace GameLab.UI
             trayDiscard.GetComponentInChildren<TMP_Text>().text = active ? "버리기 취소" : "버리기";
         }
 
+        System.Action<bool> answer;
+        internal void AskTrade(BagItem item,bool sale,int price,System.Action<bool> respond)
+        {
+            if(Show.root.CapturesGameInput || answer!=null)return;
+            leavingLoot=false;
+            discardTarget=null;
+            answer=respond;
+            Show.tooltip.Hide();
+            string action=sale?"판매":"구매";
+            promptQuestion.text=$"{price} G에 {action}하시겠습니까?";
+            cancelLabel.text="취소";
+            acceptLabel.text=action;
+            discardName.text=item.Record.displayName+(item.Enhancement>0?"  +"+item.Enhancement:"");
+            discardHint.text=sale?"판매한 물건은 이 상점에서 다시 살 수 있습니다.":"선택한 가방 칸에 넣습니다.";
+            PreviewItems(item,1);
+            Show.root.OpenModal(discardPrompt,discardCancel.gameObject);
+        }
+        internal bool CancelTrade(){
+            if(answer==null)return false;
+            CloseDiscard();
+            return true;
+        }
+
         void CloseDiscard()
         {
             if (discardPrompt.activeSelf && Show.root.HasModal) Show.root.CloseModal();
             leavingLoot=false;
             discardTarget = null;
             SetDiscardMode(false);
+            var pending=answer;
+            answer=null;
+            pending?.Invoke(false);
         }
 
         void PreviewItems(BagItem single, int total)
@@ -95,8 +121,8 @@ namespace GameLab.UI
             Show.tooltip.Hide();
             discardName.text=unpacked.Count>0?$"내 물건 {unpacked.Count}개    ·    전리품 {left}개":$"남은 전리품 {left}개";
             PreviewItems(null, unpacked.Count + left);
-            promptQuestion.text="바닥에 있는 아이템은 모두 사라집니다.";
-            discardHint.text="가방에 담은 물건만 챙겨서 이동할까요?";
+            promptQuestion.text=Show.Run?"바닥에 남은 아이템은 모두 사라집니다.":"바닥에 있는 아이템은 모두 사라집니다.";
+            discardHint.text=Show.Run?"금화는 모두 챙깁니다. 이대로 이동할까요?":"가방에 담은 물건만 챙겨서 이동할까요?";
             cancelLabel.text="다시 살펴보기";
             acceptLabel.text="이대로 이동";
             Show.root.OpenModal(discardPrompt,discardCancel.gameObject);
@@ -126,6 +152,13 @@ namespace GameLab.UI
         void ConfirmDiscard()
         {
             if (!discardPrompt.activeSelf || !Show.root.HasModal) return;
+            if(answer!=null){
+                var pending=answer;
+                answer=null;
+                CloseDiscard();
+                pending(true);
+                return;
+            }
             if(LeavingLoot){
                 CloseDiscard();
                 CommitTray();

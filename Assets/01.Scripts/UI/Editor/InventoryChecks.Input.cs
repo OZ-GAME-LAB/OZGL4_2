@@ -249,7 +249,11 @@ namespace GameLab.UI
                 int afterImpact=d.landing.SoundCount;
                 Record("LANDING clips="+new[]{d.landing.weapons,d.landing.armor,d.landing.gems,d.landing.consumables}.Sum(a=>a?.Length??0)+
                     " cues="+(afterImpact-beforeImpact)+" playing="+audible+" muted="+root.muted+" volume="+root.volume);
-                Check(afterImpact-beforeImpact<=3 && (root.muted || root.volume<=0 || afterImpact>beforeImpact),"first contact audio only");
+                var landed=d.picks.Where(p=>p.isActiveAndEnabled && p.icon.enabled).ToArray();
+                int materials=landed.Select(p=>p.Item.Record.category).Distinct().Count();
+                int landingCues=afterImpact-beforeImpact;
+                bool quiet=root.muted || root.volume<=0 || !root.voice || root.style.sounds.volume<=0;
+                Check(quiet?landingCues==0:landingCues>=materials && landingCues<=landed.Length,"first contact by material");
                 IEnumerable<int> Press(UnityEngine.InputSystem.Key key){
                     yield return KeyInput(key);
                     yield return KeyInput(UnityEngine.InputSystem.Key.None);
@@ -309,7 +313,7 @@ namespace GameLab.UI
                 foreach(var step in Press(UnityEngine.InputSystem.Key.F8))yield return step;
                 Check(d.Model.Items.Count==5 && d.Model.ItemAt(Vector2Int.one)==pilot.Item,"hotkey protects pending selection");
                 int priorCues=d.landing.SoundCount;
-                bool soundsOn=!root.muted && root.volume>0 && root.voice;
+                bool soundsOn=!quiet;
                 void CheckReturnSound(string path){
                     if(!soundsOn || d.landing.weapons==null || d.landing.weapons.Length==0)return;
                     Check(d.landing.weapons.Contains(d.landing.LastSound),"floor uses its existing weapon clip on "+path);

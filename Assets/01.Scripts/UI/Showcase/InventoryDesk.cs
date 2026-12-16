@@ -51,6 +51,14 @@ namespace GameLab.UI
         internal static string Type(ItemRecord d) => d.category == ItemCategory.Consumable ? "소모품" :
             Items[(int)d.category]+"   ·   "+((int)d.tier+1)+"티어";
 
+        internal void BindRun(UiShowcase owner)
+        {
+            Show=owner;
+            if(!initialized)BindControls();
+            discardPrompt.transform.SetParent(Show.root.popupLayer,false);
+            Actions=new InventoryActions(Live,null);
+        }
+
         public void Attach(UiShowcase show)
         {
             Show = show;
@@ -109,6 +117,12 @@ namespace GameLab.UI
                 if(gem!=null)Select(gem);
                 Note("미리보기에서 바꾼 배치는 실제 가방에 반영되지 않습니다.");
             }
+            else if(Show.Run){
+                Selected=null;
+                Actions=new InventoryActions(Live,null);
+                Refresh();
+                Page(0);
+            }
             else if(Target==null)ResetBag();
             else {Refresh();Page(page);}
             RefreshTools();
@@ -121,7 +135,7 @@ namespace GameLab.UI
             afterGrowth=null;
             afterExpansion=false;
             CloseDiscard();
-            discardPrompt.transform.SetParent(transform,false);
+            if(!Show.Run)discardPrompt.transform.SetParent(transform,false);
             if(Sorting)CloseTray();
             FinishRewardFade();
             ResetFeedback();
@@ -179,7 +193,7 @@ namespace GameLab.UI
 
         public void ResetBag()
         {
-            if(example!=null)return;
+            if(example!=null || Show.Run)return;
             FinishRewardFade();
             if(Sorting)CloseTray();
             Show.tooltip.Hide();
@@ -249,6 +263,13 @@ namespace GameLab.UI
             if(item==null)return;
             if(Selected==item){ClearSelection();return;}
             Select(item);
+            if(Show.Run){
+                Note(item.Record.effectKey is "Burn" or "Weaken" or "Boost"?"전투 효과를 준비 중이라 아직 쓸 수 없습니다.":
+                    item.Record.category==ItemCategory.Gem?"보석을 옮기면 효과를 받는 장비가 달라져요.":
+                    item.Record.category==ItemCategory.Consumable?"소모품은 전투 중에 사용할 수 있어요.":
+                    "끌어서 옮기고 휠이나 R로 돌리세요. 휴식처에서 장비에 마력을 부여할 수 있어요.");
+                return;
+            }
             if(!Show.PracticeTools){
                 Note(item.Record.category switch {
                     ItemCategory.Consumable=>"소모품은 강화할 수 없어요.",
@@ -295,11 +316,12 @@ namespace GameLab.UI
             LastBagSound=clip;
             BagSoundCount++;
         }
-        void LiftSound()
+        internal void LiftSound()
         {
             var clips=sounds?sounds.lift:null;
             PlayBag(clips!=null && clips.Length>0?clips[liftIndex++%clips.Length]:null,Show.root.style.sounds.select);
         }
+        internal void PutSound(BagItem item)=>PlayBag(sounds?sounds.bag.For(item.Record.category):null,Show.root.style.sounds.hit);
         void PlaceSound(BagItem item,bool newLink)
         {
             Settle(item);
@@ -308,7 +330,7 @@ namespace GameLab.UI
                     if(view.isActiveAndEnabled && view.entry.source==item)
                         Show.Bag.Attend(view.icon.transform.position,.08f+Mathf.Min(4,Count(item))*.022f);
             }
-            PlayBag(sounds?sounds.bag.For(item.Record.category):null,Show.root.style.sounds.hit);
+            PutSound(item);
             if(newLink)ActivateLinks(item);
         }
         static bool Linked(BagItem a,BagItem b)=>InventoryActions.Affects(a,b) || InventoryActions.Affects(b,a);
@@ -483,6 +505,7 @@ namespace GameLab.UI
         public void Enhance()
         {
             if(Sorting || Expanding || Selected==null)return;
+            if(Show.Run)return;
             if(!Show.PracticeTools){Show.InspectAtForge(Selected);return;}
             if(!Model.TryEnhance(Selected,InventoryActions.MaxEnhancement))return;
             Note(Selected.Record.displayName+"   +"+Selected.Enhancement+" 강화");
@@ -499,6 +522,7 @@ namespace GameLab.UI
             if(!sounds)sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);
             PlayBag(sounds?sounds.confirm:null,Show.root.style.sounds.select);
         }
+        internal void PlayService(AudioClip clip)=>PlayBag(clip,Show.root.style.sounds.jingle);
         internal void PlayEnhancement(int level)
         {
             if(!sounds)sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);
@@ -520,6 +544,7 @@ namespace GameLab.UI
         }
         public void Expand()
         {
+            if(Show.Run && !Expanding)return;
             if(Sorting || example!=null)return;
             if(Expanding){Model.ClearExpansionSelection();return;}
             ClearSelection();
@@ -595,7 +620,8 @@ namespace GameLab.UI
             foreach(var cell in Model.ExpansionSelection)Grid.MarkExpansion(cell,order++,!Show.PracticeTools);
             HighlightLinks(Selected);
             var bag=Show.Bag;
-            bag.mana.Display(Target.Mana,PracticeTarget.MaxMana);
+            if(Show.Run)bag.mana.Display(Show.Run.player.CurrentMp,Show.Run.player.MaxMp);
+            else bag.mana.Display(Target.Mana,PracticeTarget.MaxMana);
             if(!Expanding || Show.PracticeTools)CloseGrowth();
             if(Sorting){DisplayTray();return;}
             bag.SetAction(Expanding?$"확장 확정  {Model.ExpansionSelection.Count}/{Model.SelectionTarget}":"정비 마치기","");
@@ -604,10 +630,20 @@ namespace GameLab.UI
             var header=Show.currentPanel.Find("panel_j-header_0");
             if(header!=null)header.texts[0].text="모험가　 /　 Lv. "+Show.testLevel.Level;
             expandText.text=Expanding?"선택 해제":AtLimit?"확장 완료":"가방 확장";
-            ButtonFinish.SetAvailable(expand, example==null && (Expanding || !AtLimit));
+            ButtonFinish.SetAvailable(expand, !Show.Run && example==null && (Expanding || !AtLimit));
             ButtonFinish.SetAvailable(reset, example==null);
             ButtonFinish.SetAvailable(turn, !Expanding);
             ButtonFinish.SetAvailable(lootButton, !Expanding);
+            if(Show.Run){
+                if(Expanding){PresentGrowth();return;}
+                PresentDesk();
+                expand.gameObject.SetActive(false);
+                enhance.gameObject.SetActive(false);
+                remove.gameObject.SetActive(false);
+                UiWidget.Place((RectTransform)discard.transform,new Rect(403.2f,WorkshopCard.ActionY-WorkshopCard.ActionHeight*.5f,273.6f,WorkshopCard.ActionHeight));
+                Detail();
+                return;
+            }
             turnText.text=Target.Health==0 || Target.Enemy==0?"다시 연습":"다음 턴";
             foreach(var s in samples)s.button.interactable=!Expanding;
             stats.text=$"{Target.Turn}턴     체력 {Target.Health} / {PracticeTarget.MaxHealth}     방어 {Target.Block}     적 체력 {Target.Enemy} / {PracticeTarget.MaxEnemy}";
@@ -632,7 +668,7 @@ namespace GameLab.UI
             var item=Selected;
             bool active=item!=null && !Expanding;
             SetAction(use,Show.PracticeTools && active && item.Record.category!=ItemCategory.Gem);
-            SetAction(enhance,active && item.Record.category!=ItemCategory.Consumable && item.Enhancement<InventoryActions.MaxEnhancement);
+            SetAction(enhance,!Show.Run && active && item.Record.category!=ItemCategory.Consumable && item.Enhancement<InventoryActions.MaxEnhancement);
             SetAction(remove,active);
             SetAction(discard,active);
             if(!ledgerVisible){

@@ -13,12 +13,10 @@ namespace GameLab.UI
         Image portrait=>card.portrait;
         [SerializeField, Min(0)] int previewFee = 8;
         public Sprite emptyIcon;
-        public Shader tempering;
-        Material lightPass;
-        Image surface;
-        static readonly int Strike=Shader.PropertyToID("_Strike");
-        float duration,beat;
-        bool seated,resultSample;
+        public ForgeArrival arrival;
+        float duration,peak,seal;
+        bool struck,seated,resultSample;
+        bool Spent=>show.Run && show.Run.Attempts==0;
         // The result route previews the next rank without spending gold or changing the bag.
         int DisplayRank=>(Selected?.Enhancement??0)+(resultSample?1:0);
         public BagItem Selected {get;private set;}
@@ -31,7 +29,8 @@ namespace GameLab.UI
         InventoryLibrary Library=>show.inventory.library;
         const int Limit=InventoryActions.MaxEnhancement;
 
-        public int Price => previewFee;
+        public int Price => show && show.Run ? 0 : previewFee;
+        internal bool Busy=>remaining>0;
         static bool Eligible(BagItem item)=>item!=null && item.Record.category!=ItemCategory.Consumable && item.Enhancement<Limit;
 
         public void Open(UiShowcase owner,BagItem preferred,int gold,bool fromBag)
@@ -50,6 +49,7 @@ namespace GameLab.UI
             }
             submit=panel.Find("control_j-btn_3");
             card.PlaceActions(back,submit);
+            if(arrival && arrival.Ready)arrival.Prepare(show);
             bag.Configure(false,new Rect(492f,121.2f,336f,88.8f),"","가방 정리","",true);
             bag.fold.interactable=false;
             bag.ask.interactable=false;
@@ -58,9 +58,10 @@ namespace GameLab.UI
             bag.grid.FitAllCells=true;
             bag.grid.Chosen+=Choose;
             bag.grid.Inspected+=Inspect;
-            bag.mana.Display(show.inventory.Target.Mana,PracticeTarget.MaxMana);
-            Selected=preferred!=null && Model.Find(preferred.Uid)==preferred && Eligible(preferred)?preferred:null;
-            if(Selected==null)foreach(var item in Model.Items)if(Eligible(item)){Selected=item;break;}
+            if(show.Run)bag.mana.Display(show.Run.player.CurrentMp,show.Run.player.MaxMp);
+            else bag.mana.Display(show.inventory.Target.Mana,PracticeTarget.MaxMana);
+            Selected=preferred!=null && Model.Find(preferred.Uid)==preferred && (Spent || Eligible(preferred))?preferred:null;
+            if(Selected==null && !Spent)foreach(var item in Model.Items)if(Eligible(item)){Selected=item;break;}
             resultSample=owner.Current=="forge/done" && Selected!=null;
             if(resultSample){Complete(gold);return;}
             RefreshGrid();
@@ -74,11 +75,11 @@ namespace GameLab.UI
             bag.grid.Inspected-=Inspect;
             remaining=0;
             resultSample=false;
-            FinishLight();
+            if(arrival)arrival.EndInfusion();
             show=null;
         }
 
-        void BagAction(string command){if(command=="action")show.Handle("go:bag");}
+        void BagAction(string command){if(!Busy && command=="action")show.Handle("go:bag");}
 
         void RefreshGrid()
         {
@@ -100,18 +101,18 @@ namespace GameLab.UI
             foreach(var view in bag.grid.Items){
                 if(!view.isActiveAndEnabled)continue;
                 var item=view.entry.source;
-                bool available=Eligible(item);
+                bool available=!Spent && Eligible(item);
                 bool selected=item==Selected;
-                view.GetComponent<CanvasGroup>().alpha=available || selected && remaining>0?1f:.35f;
+                view.GetComponent<CanvasGroup>().alpha=available || selected && (remaining>0 || Spent)?1f:.35f;
                 view.button.interactable=available && remaining<=0 && !resultSample;
                 bool hot=view==hover && view.button.interactable && !selected;
-                view.Select(selected && (available || remaining>0) || hot,false,hot);
+                view.Select(selected && (available || remaining>0 || Spent) || hot,false,hot);
             }
         }
 
         void Choose(string id)
         {
-            if(resultSample || remaining>0 || show.root.IsBlocked || !int.TryParse(id,out int uid))return;
+            if(Spent || resultSample || remaining>0 || show.root.IsBlocked || !int.TryParse(id,out int uid))return;
             var item=Model.Find(uid);
             if(!Eligible(item) || item==Selected)return;
             Selected=item;
@@ -125,7 +126,7 @@ namespace GameLab.UI
         void Inspect(BagItemView view)
         {
             Highlight(view);
-            if(!view || remaining>0 || Eligible(view.entry.source)){show.tooltip.Hide();return;}
+            if(!view || Spent || remaining>0 || Eligible(view.entry.source)){show.tooltip.Hide();return;}
             var entry=view.entry;
             string reason=entry.source.Record.category==ItemCategory.Consumable?"소모품은 강화할 수 없어요.":"최대 단계까지 강화했어요.";
             var layer=show.root.tooltipLayer;
@@ -148,7 +149,7 @@ namespace GameLab.UI
             card.Progress(rank,has?Limit:0,show.root.reduceMotion || remaining<=0);
             bool max=has && rank>=Limit;
             bool busy=remaining>0 || resultSample;
-            bool result=busy || max;
+            bool result=busy || max || Spent;
             int bonus=has?show.inventory.Actions.Bonus(item):0;
             bool compare=has && !result;
             card.title.fontSize=has?48f:37.2f;
@@ -164,26 +165,33 @@ namespace GameLab.UI
                 float size=data.category switch { ItemCategory.Gem=>122.4f,ItemCategory.Armor=>163.2f,_=>192f };
                 portrait.rectTransform.sizeDelta=Vector2.one*size;
                 InventoryRadiance.Apply(portrait,Library.Effect(rank,show.root.reduceMotion));
-                card.category.text="장비 강화　 /　 "+InventoryDesk.Type(data);
+                card.category.text=InventoryDesk.Type(data);
                 card.title.text=data.displayName+(rank>0?"  <color=#F4C57C>+"+rank+"</color>":"");
                 int amount=data.value+rank+bonus;
-                card.current.text=result?"강화 전":rank==0?"현재":"현재   +"+rank;
-                card.next.text=result?"강화 완료   +"+rank:"강화 후   +"+(rank+1);
+                card.current.text=result?"부여 전":rank==0?"현재":"현재   +"+rank;
+                card.next.text=result?"부여 완료   +"+rank:"부여 후   +"+(rank+1);
                 card.before.text=InventoryDesk.Describe(data,result?amount-1:amount);
                 card.after.text=InventoryDesk.Describe(data,result?amount:amount+1);
             }else{
                 portrait.sprite=emptyIcon;
                 portrait.rectTransform.sizeDelta=Vector2.one*153.6f;
                 InventoryRadiance.Apply(portrait,null);
-                card.category.text="장비 강화";
+                card.category.text="마력 부여";
                 card.title.text=capped?"모든 장비가 최대 단계예요":"강화할 장비가 없어요";
             }
             bool poor=compare && balance<Price;
             card.note.text=!has?(capped?"새 장비나 보석을 골라 주세요.":Model.Items.Count>0?"소모품은 강화할 수 없어요.":"가방에 장비나 보석을 넣어 주세요."):poor?$"골드가 {Price-balance} G 부족해요.":
-                resultSample?"강화 완료   ·   미리보기":busy?$"강화 성공    ·    잔액  {balance} G":max?"다른 장비를 골라 보세요.":
-                (bonus>0?$"보석 연계 +{bonus} 포함    ·    ":"")+$"강화 후 잔액   <color=#FFDD98>{balance-Price} G</color>";
-            submit.texts[0].text=!has?"강화 불가":max?"최대 강화":busy?"강화 완료":$"{Price} G　강화";
+                resultSample?"부여 완료   ·   미리보기":busy?$"부여 성공    ·    잔액  {balance} G":max?"다른 장비를 골라 보세요.":
+                (bonus>0?$"보석 연계 +{bonus} 포함    ·    ":"")+$"부여 후 잔액   <color=#FFDD98>{balance-Price} G</color>";
+            submit.texts[0].text=!has?"부여 불가":max?"최대 단계":busy?"부여 완료":$"{Price} G　마력 부여";
             submit.control.button.interactable=compare && !poor;
+            if(show.Run){
+                int left=show.Run.Attempts;
+                submit.control.button.interactable=compare && left>0;
+                submit.texts[0].text=busy?"부여 완료":left==0?"횟수 소진":max?"최대 단계":has?"마력 부여":"부여 불가";
+                if(left==0 && !has){card.title.text="마력 부여를 마쳤어요.";card.note.text="지도로 돌아가세요.";}
+                if(has)card.note.text=busy?"장비에 마력을 부여했어요.":left==0?"이곳에서 마력 부여를 마쳤어요.":max?"다른 장비를 골라 보세요.":left==1?"마력을 부여하면 이곳에서 체력을 회복할 수 없어요.":$"남은 횟수 {left}회  ·  마력을 부여하면 회복할 수 없어요.";
+            }
             submit.control.Refresh();
         }
 
@@ -197,58 +205,57 @@ namespace GameLab.UI
             show.tooltip.Hide();
             balance=gold;
             int rank=DisplayRank;
-            // The first hammer contact is at zero. The resonant second attack varies by clip.
-            beat=rank switch {1=>.18f,2=>.26f,_=>.32f};
-            duration=rank switch {1=>.84f,2=>.98f,_=>1.16f};
-            remaining=duration;
-            RefreshGrid();
-            Detail();
-            seated=show.root.reduceMotion;
-            if(seated)return;
-            card.Progress(rank-1,Limit,true);
-            if(tempering && tempering.isSupported){
-                if(!lightPass)lightPass=new Material(tempering){hideFlags=HideFlags.HideAndDontSave};
-                surface=ledger.GetComponent<Image>();
-                surface.material=lightPass;
-                lightPass.SetVector(Strike,new Vector4(0,duration,rank,beat));
+            bool ready=arrival && arrival.Ready;
+            if(!resultSample){
+                if(ready)arrival.Infuse(rank,show);
+                else show.inventory.PlayEnhancement(rank);
             }
-            portrait.GetComponentInChildren<InventoryRadiance>()?.Ignite();
-            foreach(var view in bag.grid.Items)
-                if(view.isActiveAndEnabled && view.entry.source==Selected){
-                    view.icon.GetComponentInChildren<InventoryRadiance>()?.Ignite();
-                    bag.Attend(view.icon.transform.position,.18f+.04f*rank,true);
-                }
+            if(resultSample || show.root.reduceMotion || !ready){
+                RefreshGrid();
+                Detail();
+                return;
+            }
+            peak=rank switch {1=>.99f,2=>1.09f,_=>1.20f};
+            seal=peak+.65f+.055f*(rank-1);
+            remaining=duration=seal+.86f;
+            struck=seated=false;
+            submit.control.button.interactable=false;
+            submit.control.Refresh();
+            submit.texts[0].text="부여 중";
+            Highlight(null);
+            arrival.Illuminate(0,rank,peak,seal);
         }
 
         void Update()=>Advance(Time.unscaledDeltaTime);
 
         public void Advance(float dt)
         {
-            if(!show || remaining<=0)return;
-            remaining=Mathf.Max(0,remaining-dt);
+            if(!show || !Busy)return;
+            remaining=show.root.reduceMotion?0:Mathf.Max(0,remaining-dt);
             float elapsed=duration-remaining;
-            if(!seated && (elapsed>=beat+.1f || show.root.reduceMotion)){
-                card.Progress(DisplayRank,Limit,show.root.reduceMotion);
+            int rank=DisplayRank;
+            if(!struck && elapsed>=peak){
+                struck=true;
+                RefreshGrid();
+                if(remaining>0)foreach(var view in bag.grid.Items){
+                    if(!view.isActiveAndEnabled || view.entry.source!=Selected)continue;
+                    view.icon.GetComponentInChildren<InventoryRadiance>()?.Ignite();
+                    bag.Attend(view.icon.transform.position,.18f+.04f*rank,true);
+                }
+            }
+            if(remaining<=0){
+                arrival.EndInfusion();
+                Highlight(null);
+                Detail();
+                return;
+            }
+            if(!seated && elapsed>=seal){
                 seated=true;
+                Detail();
+                card.Progress(rank-1,Limit,true);
+                card.Progress(rank,Limit,false);
             }
-            if(surface){
-                if(show.root.reduceMotion || remaining<=0)FinishLight();
-                else lightPass.SetVector(Strike,new Vector4(elapsed,duration,DisplayRank,beat));
-            }
-            if(remaining>0)return;
-            Highlight(null);
-            Detail();
-        }
-
-        void FinishLight()
-        {
-            if(surface)surface.material=null;
-            surface=null;
-        }
-
-        void OnDestroy()
-        {
-            if(lightPass)Destroy(lightPass);
+            arrival.Illuminate(elapsed,rank,peak,seal);
         }
     }
 }

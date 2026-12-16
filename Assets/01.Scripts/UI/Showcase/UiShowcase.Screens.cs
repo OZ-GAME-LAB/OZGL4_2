@@ -56,7 +56,7 @@ namespace GameLab.UI
             }
             if(Current=="battle/menu"||Current=="title/exit")LockBehind();
             if(active.screen=="reward")BeginVictory();
-            if(Current=="event/done")PresentChoice();
+            if(!Run && Current=="event/done")PresentChoice();
             if(active.screen=="dialogue")Bag.Say(active.line);
             forge=currentPanel.GetComponent<ForgeStation>();
             merchant=currentPanel.GetComponent<MerchantCounter>();
@@ -110,6 +110,10 @@ namespace GameLab.UI
             if(command.StartsWith("route:")){
                 SelectRoad(command);
                 return;
+            }
+            if(active.screen=="map" && rehearsal){
+                if(command=="center"){Routes.Center();return;}
+                if(command=="travel"){Routes.Travel();return;}
             }
             if(command=="travel"){VisitRoad();return;}
             if(command.StartsWith("event:")){

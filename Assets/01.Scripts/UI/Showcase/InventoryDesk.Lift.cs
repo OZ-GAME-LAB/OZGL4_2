@@ -48,9 +48,11 @@ namespace GameLab.UI
         float liftTime,angle,angularSpeed,startAngle;
         Vector2 lastPointer,sway;
         float gridBlend;
-        const float Rise=.19f, Flight=.44f, SetDown=.14f;
+        internal const float Rise=.19f;
+        const float Flight=.44f, SetDown=.14f;
         // Keep the grip 40 pixels from the pointer at Full HD, including both axes.
         static readonly Vector2 BagGripOffset=Vector2.one.normalized*40f;
+        internal static Vector2 GripOffset(float blend)=>Vector2.Lerp(new Vector2(0,55.2f),BagGripOffset,blend);
         public bool Lifting=>targetIcon && (InFlight || liftTime<Rise);
         public InventoryFloorArt Lifted=>lifted;
 
@@ -162,7 +164,7 @@ namespace GameLab.UI
                 height=up;
                 // Above the bag, move the grip aside so the cursor and the destination stay readable.
                 float follow=1-Mathf.Pow(1-Mathf.Min(1,t*1.6f),3);
-                var offset=Vector2.Lerp(new Vector2(0,55.2f),BagGripOffset,gridBlend);
+                var offset=GripOffset(gridBlend);
                 center=Vector2.Lerp(start,pointer,follow)+offset*up;
                 size=Vector2.Lerp(initial.size,heldSize,up);
                 var tilt=reduced?Quaternion.identity:Quaternion.Euler(-sway.y*10,sway.x*13,-sway.x*4);
