@@ -11,10 +11,12 @@ namespace Dungeon
     /// </summary>
     public class RunFlow : MonoBehaviour
     {
+        private enum RandomOutcome { Heal, Damage, Battle }
+
         [Header("지도")]
         [SerializeField] private MapController map;
 
-        [Tooltip("지도 화면 루트 (MapView가 붙은 쪽). 랜덤·상점 임시 화면을 띄울 때만 숨긴다")]
+        [Tooltip("지도 화면 루트 (MapView가 붙은 쪽). 임시 화면을 띄울 때만 숨긴다")]
         [SerializeField] private GameObject mapRoot;
 
         [Header("팀 연동")]
@@ -22,21 +24,49 @@ namespace Dungeon
         [SerializeField] private PlayerStatus player;
 
         [Header("휴식")]
-        [SerializeField, Min(0)] private int restHeal = 30;
+        [Tooltip("최대 체력 대비 회복 비율 (0.3 = 30%)")]
+        [SerializeField, Range(0f, 1f)] private float restHealRatio = 0.3f;
 
-        [Header("아직 없는 화면 (랜덤·상점)")]
+        [Header("랜덤 칸 - 결과")]
+        [SerializeField, Min(0)] private int randomHealAmount = 15;
+        [SerializeField, Min(0)] private int randomDamageAmount = 15;
+
+        [Tooltip("랜덤 칸 전투의 보상 배율 (1.3 = 30% 추가)")]
+        [SerializeField, Min(1f)] private float randomBattleRewardMultiplier = 1.3f;
+
+        [Header("랜덤 칸 - 비율 (회복 : 피해 : 전투)")]
+        [SerializeField, Min(0f)] private float healWeight = 1f;
+        [SerializeField, Min(0f)] private float damageWeight = 1f;
+        [SerializeField, Min(0f)] private float battleWeight = 1f;
+
+        [Header("화면")]
+        [Tooltip("회복·피해 결과를 보여 줄 화면")]
+        [SerializeField] private RandomEventScreen eventScreen;
+
+        [Tooltip("아직 없는 화면 (상점)")]
         [SerializeField] private PlaceholderScreen placeholder;
+
+        /// <summary>
+        /// 지금 전투의 보상 배율. 일반 전투 = 1, 랜덤 칸에서 나온 전투 = 1.3.
+        /// 다음 전투가 시작될 때까지 유지되므로, 보상을 주는 쪽이 전투 후에 읽어서 곱하면 된다.
+        /// </summary>
+        public float RewardMultiplier { get; private set; } = 1f;
+
+        /// <summary>지금 전투가 랜덤 칸에서 나온 전투인지</summary>
+        public bool IsRandomBattle { get; private set; }
 
         private void OnEnable()
         {
             map.NodeEntered += OnNodeEntered;
             if (placeholder != null) placeholder.Finished += OnPlaceholderFinished;
+            if (eventScreen != null) eventScreen.Closed += OnEventClosed;
         }
 
         private void OnDisable()
         {
             map.NodeEntered -= OnNodeEntered;
             if (placeholder != null) placeholder.Finished -= OnPlaceholderFinished;
+            if (eventScreen != null) eventScreen.Closed -= OnEventClosed;
         }
 
         // ───────────── 칸에 들어갔을 때 ─────────────
@@ -48,18 +78,15 @@ namespace Dungeon
                 case NodeType.Fight:
                 case NodeType.MidBoss:
                 case NodeType.FinalBoss:
-                    // 지도 끄기·전투 켜기·BattleDemo.Begin()은 GameFlow가 한다
-                    gameFlow.ShowBattle();
+                    StartBattle(isRandom: false);
                     break;
 
                 case NodeType.Rest:
-                    player.Heal(restHeal);
-                    Debug.Log($"{node.Floor}층 휴식: HP +{restHeal}");
-                    map.CompleteCurrent();
+                    Rest(node);
                     break;
 
                 case NodeType.Random:
-                    OpenPlaceholder($"{node.Floor}층 랜덤 이벤트");
+                    ResolveRandom(node);
                     break;
 
                 case NodeType.Shop:
@@ -68,11 +95,103 @@ namespace Dungeon
             }
         }
 
+        private void StartBattle(bool isRandom)
+        {
+            IsRandomBattle = isRandom;
+            RewardMultiplier = isRandom ? randomBattleRewardMultiplier : 1f;
+
+            // 지도 끄기·전투 켜기·BattleDemo.Begin()은 GameFlow가 한다
+            gameFlow.ShowBattle();
+        }
+
+        private void Rest(MapNode node)
+        {
+            int amount = Mathf.RoundToInt(player.MaxHp * restHealRatio);
+            player.Heal(amount);
+            Debug.Log($"{node.Floor}층 휴식: HP +{amount} (최대 체력의 {restHealRatio:P0})");
+            map.CompleteCurrent();
+        }
+
+        // ───────────── 랜덤 칸 ─────────────
+
+
+        //이하 코드에서, 간단하게 글자로 넣어놓음 
+       
+        private void ResolveRandom(MapNode node)
+        {
+            // 들어가는 순간 정한다 → 같은 지도라도 들어가 봐야 무엇인지 안다
+            RandomOutcome outcome = RollRandomOutcome();
+            Debug.Log($"{node.Floor}층 랜덤: {outcome}");
+
+            string title = $"{node.Floor}층 랜덤 이벤트";
+            int before = player.CurrentHp;
+
+            switch (outcome)
+            {
+                case RandomOutcome.Battle:
+                    // 화면 없이 바로 전투
+                    StartBattle(isRandom: true);
+                    return;
+
+                case RandomOutcome.Heal:
+                    player.Heal(randomHealAmount);
+                    int healed = player.CurrentHp - before;
+                    ShowRandomResult(title, healed > 0
+                        ? $" Health {healed} Up."  //임시로 해당 코드에서 설명 및 기획 변경
+                        : "already Health Full.");
+                    return;
+
+                case RandomOutcome.Damage:
+                    // 랜덤 칸으로는 죽지 않게 최소 1은 남긴다
+                    int damage = Mathf.Min(randomDamageAmount, player.CurrentHp - 1);
+                    if (damage > 0) player.TakeDamage(damage);
+                    int lost = before - player.CurrentHp;
+                    ShowRandomResult(title, lost > 0
+                        ? $"Health {lost} Down." //임시로 해당 코드에서 설명 및 기획 변경
+                        : "Nothnig.");
+                    return;
+            }
+        }
+
+        /// <summary>회복 : 피해 : 전투 비율대로 하나를 뽑는다 (기본 1:1:1)</summary>
+        private RandomOutcome RollRandomOutcome()
+        {
+            float total = healWeight + damageWeight + battleWeight;
+            if (total <= 0f) return RandomOutcome.Battle;
+
+            float roll = Random.value * total;
+            if (roll < healWeight) return RandomOutcome.Heal;
+            roll -= healWeight;
+            if (roll < damageWeight) return RandomOutcome.Damage;
+            return RandomOutcome.Battle;
+        }
+
+        private void ShowRandomResult(string title, string message)
+        {
+            if (eventScreen == null)
+            {
+                // 화면이 아직 없으면 콘솔에만 찍고 넘어간다
+                Debug.Log($"{title}: {message}");
+                map.CompleteCurrent();
+                return;
+            }
+
+            // 지도는 켜 둔 채 위에 화면을 띄운다 (Select에서 칸이 잠겨 있어 지도는 눌리지 않음)
+            eventScreen.Open(title, message);
+        }
+
+        private void OnEventClosed()
+        {
+            map.CompleteCurrent();
+        }
+
         // ───────────── 전투가 끝났을 때 (BattleDemo의 UnityEvent에 연결) ─────────────
 
         /// <summary>BattleDemo의 Won 이벤트에 연결</summary>
         public void OnBattleWon()
         {
+            // RewardMultiplier는 다음 전투가 시작될 때까지 유지된다 → 보상 화면에서 읽어 쓰면 된다
+
             if (map.IsFinalBossCleared)
             {
                 Debug.Log("최종 보스 클리어 → 새 지도 만들고 타이틀로");
