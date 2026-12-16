@@ -90,16 +90,20 @@ namespace GameLab.UI
             badge.gameObject.SetActive(data.rank>0 || data.cost>=0);
             if(data.rank>0 || data.cost>=0){
                 var start=data.cells==null?Vector2Int.zero:data.cells[0];
-                float badgeWidth=Mathf.Min(27.6f,pitch*.49f);
+                float badgeWidth=data.cost>=0?Mathf.Min(38f,pitch*.66f):Mathf.Min(27.6f,pitch*.49f);
+                cost.rectTransform.anchorMin=Vector2.zero;
+                cost.rectTransform.anchorMax=Vector2.one;
+                cost.rectTransform.offsetMin=cost.rectTransform.offsetMax=Vector2.zero;
                 badge.sprite=data.trim;
                 badge.type=Image.Type.Sliced;
                 badge.pixelsPerUnitMultiplier=Mathf.Max(1,data.trim.border.x/badge.pixelsPerUnit/(badgeWidth*.20f));
-                UiWidget.Place(badge.rectTransform,new Rect(start.x*owner.CellStep.x+BagGrid.CellInset,start.y*owner.CellStep.y+BagGrid.CellInset,badgeWidth,badgeWidth*.81f));
+                UiWidget.Place(badge.rectTransform,new Rect(start.x*owner.CellStep.x+BagGrid.CellInset,start.y*owner.CellStep.y+BagGrid.CellInset,badgeWidth,badgeWidth*(data.cost>=0?.67f:.81f)));
                 cost.text="+"+data.rank;cost.fontSize=Mathf.Min(13.2f,badgeWidth*.61f);
                 cost.color=data.rank==1?new Color32(242,208,154,255):
                     data.rank==2?new Color32(156,223,255,255):new Color32(255,220,106,255);
                 if(data.cost>=0){
-                    cost.text=data.cost.ToString();
+                    cost.fontSize=Mathf.Min(16.8f,badgeWidth*.43f);
+                    cost.text="◆"+data.cost;
                     cost.color=new Color32(151,230,238,255);
                 }
             }

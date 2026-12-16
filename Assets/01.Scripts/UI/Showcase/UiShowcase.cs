@@ -107,6 +107,7 @@ namespace GameLab.UI
             float elapsed=Mathf.Min(Time.unscaledDeltaTime,.1f)*speed;
             clock+=elapsed;
             var keys=Keyboard.current;
+            if(active.screen=="settings")SettingsReturn();
             if(Run){
                 if(currentPanel.film && currentPanel.film.Busy)return;
                 if(!root.IsBlocked && !root.HasModal && !victory)Playback();

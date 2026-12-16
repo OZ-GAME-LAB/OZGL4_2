@@ -622,7 +622,7 @@ namespace GameLab.UI
             else bag.mana.Display(Target.Mana,PracticeTarget.MaxMana);
             if(!Expanding || Show.PracticeTools)CloseGrowth();
             if(Sorting){DisplayTray();return;}
-            bag.SetAction(Expanding?$"확장 확정  {Model.ExpansionSelection.Count}/{Model.SelectionTarget}":"정비 마치기","");
+            bag.SetAction(Expanding?$"확장 확정  {Model.ExpansionSelection.Count}/{Model.SelectionTarget}":Show.ReturnCaption("정비 마치기"),"");
             bag.action.button.interactable=!Expanding || Model.CanConfirmExpansion;
             bag.action.Refresh();
             var header=Show.currentPanel.Find("panel_j-header_0");

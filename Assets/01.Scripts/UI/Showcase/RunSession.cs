@@ -42,6 +42,9 @@ namespace GameLab.UI
             rooms.RandomResultRequested += ShowEvent;
             combat.BattleStarted += EnterBattle;
             battlePanel.ActionRequested += BattleButton;
+            battlePanel.battle.OpenSettings=BattleSettings;
+            battlePanel.battle.InspectCost=InspectCost;
+            battlePanel.battle.CostChanged=UpdateCost;
         }
 
         void OnDisable()
@@ -52,6 +55,9 @@ namespace GameLab.UI
             rooms.RandomResultRequested -= ShowEvent;
             combat.BattleStarted -= EnterBattle;
             battlePanel.ActionRequested -= BattleButton;
+            battlePanel.battle.OpenSettings=null;
+            battlePanel.battle.InspectCost=null;
+            battlePanel.battle.CostChanged=null;
             if(battle!=null)battle.BattleEnded-=BattleEnded;
         }
 
@@ -97,6 +103,7 @@ namespace GameLab.UI
             ui.Park();
             if (meters) meters.Unbind();
             BattleLabels();
+            ShowCommands();
         }
 
         void BattleLabels()
@@ -119,28 +126,94 @@ namespace GameLab.UI
             battlePanel.Find("hud_traveller_0").texts[1].text="Lv. "+Level.Level;
         }
 
+        internal bool InBattleMenu=>inMenu;
+        int menuFrame=-1;
+        BagEntry inspectedGear;
+        void BattleSettings()
+        {
+            if(menuFrame!=Time.frameCount)BattleButton("pause");
+        }
+
+        void ShowCommands()
+        {
+            foreach(var data in ui.samples.Resolve("battle").layout)
+                if(data.command is "sound" or "pause")battlePanel.Find(data.key).Apply(data,battlePanel.style);
+            SoundState();
+            var w=battlePanel.Find("hud_readout_0");
+            UiWidget.Place(w.anchor,new Rect(118.8f,891.6f,458.4f,130.8f));
+            UiWidget.Place(w.graphic.rectTransform,new Rect(0,0,458.4f,130.8f));
+            ButtonSurface.Fit(w.graphic);
+            UiWidget.Place(w.texts[4].rectTransform,new Rect(32.4f,48,393.6f,30));
+            w.texts[4].alignment=TMPro.TextAlignmentOptions.MidlineLeft;
+            var line=w.texts[5];
+            line.gameObject.SetActive(true);
+            line.font=w.texts[4].font;
+            line.fontStyle=TMPro.FontStyles.Normal;
+            line.alignment=TMPro.TextAlignmentOptions.MidlineLeft;
+            line.enableAutoSizing=true;
+            line.fontSizeMin=16;line.fontSizeMax=19.2f;
+            line.textWrappingMode=TMPro.TextWrappingModes.NoWrap;
+            UiWidget.Place(line.rectTransform,new Rect(32.4f,80,393.6f,32));
+            InspectCost(null);
+        }
+
+        void SoundState()
+        {
+            var sound=battlePanel.Find("control_sound_0").control;
+            sound.normal=Root.muted?Color.gray:Root.style.theme.brass;
+            sound.Refresh();
+        }
+
+        void InspectCost(BagEntry entry)
+        {
+            inspectedGear=entry;
+            UpdateCost();
+        }
+
+        void UpdateCost()
+        {
+            if(!fighting || !battlePanel.gameObject.activeInHierarchy)return;
+            var line=battlePanel.Find("hud_readout_0").texts[5];
+            var entry=inspectedGear;
+            bool shortfall=player.CurrentMp<(entry?.cost??1);
+            line.color=shortfall?new Color32(255,164,130,255):Root.style.theme.brass;
+            if(entry==null){
+                line.text=battlePanel.bag.action.shortcut.text=="Esc"?"대상을 고르세요    ·    Esc  취소":
+                    shortfall?"마나 부족    ·    기본 공격에 마나 1 필요":"적 명패 클릭    ·    기본 공격    마나 1";
+                return;
+            }
+            string cost=entry.cost<0?"":shortfall?$"마나 {entry.cost} 필요":$"마나 {entry.cost}";
+            line.text=$"{entry.title}   {cost}   {entry.detail}";
+        }
+
         void BattleButton(string key)
         {
             if(!fighting || resolving || Root.IsBlocked)return;
-            if(key=="sound")Root.muted=!Root.muted;
+            if(key=="sound"){Root.muted=!Root.muted;SoundState();}
             if(key!="pause")return;
+            if(battle==null || battle.Phase!=BattlePhase.PlayerTurn)return;
+            menuFrame=Time.frameCount;
             inMenu=true;
             fighting=false;
-            battlePanel.gameObject.SetActive(false);
+            battlePanel.battle.HideForSettings();
             ui.tooltip.Hide();
             ui.Show("settings");
         }
 
         void Resume()
         {
+            menuFrame=Time.frameCount;
             ui.Park();
             battlePanel.gameObject.SetActive(true);
             inMenu=false;
+            SoundState();
             fighting=true;
+            InspectCost(null);
         }
 
         void BattleEnded(bool victory)
         {
+            if(inMenu)Resume();
             if(resolving || !fighting)return;
             resolving=true;
             fighting=false;
@@ -259,7 +332,6 @@ namespace GameLab.UI
                     break;
                 case "settings":
                     if(ui.active.mode=="display")SetLabels("panel_vellum_0",null,null,null,Aspect());
-                    if(inMenu)Button(3,"전투 계속","go:title");
                     break;
                 case "map":case "shop":case "forge":
                     SetLabels("panel_j-header_0",Floor==0?"던전 입구":$"제{Floor}층   /   {map.Data.FloorCount}층");
@@ -327,7 +399,7 @@ namespace GameLab.UI
                 else ui.Loot.AdvanceOpening(Mathf.Min(.09f,Time.unscaledDeltaTime));
                 return;
             }
-            if(fighting || Root.IsBlocked || ui.active==null)return;
+            if(fighting || Root.IsBlocked || ui.active==null || menuFrame==Time.frameCount)return;
             if(ui.Current=="reward"){AdvanceReward();return;}
             if(ui.currentPanel.film && ui.currentPanel.film.Busy){
                 ui.currentPanel.film.Input(Keyboard.current);

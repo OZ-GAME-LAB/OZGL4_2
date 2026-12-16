@@ -14,6 +14,8 @@ namespace GameLab.UI
         public CanvasGroup value;
         public UiPanel panel;
         public event System.Action<int> TargetChosen;
+        internal System.Action OpenSettings,CostChanged;
+        internal System.Action<BagEntry> InspectCost;
         public int VisibleCount{get;private set;}
         [System.Serializable] public struct Anchor{
             public int id;
@@ -152,10 +154,19 @@ namespace GameLab.UI
             }
         }
         void OnDestroy()=>numbers?.Release();
+        bool hidingForSettings;
+        internal void HideForSettings()
+        {
+            // 설정 복귀 시 적 명패와 월드 카메라 연결 유지
+            hidingForSettings=true;
+            try{panel.gameObject.SetActive(false);}
+            finally{hidingForSettings=false;}
+        }
         void OnDisable(){
             numbers?.Clear();
             target=-1;targetRing.gameObject.SetActive(false);value.alpha=0;pulse=-1;
             lifeTrail.gameObject.SetActive(false);
+            if(hidingForSettings)return;
             actors=null;world=null;canvas=null;
         }
     }

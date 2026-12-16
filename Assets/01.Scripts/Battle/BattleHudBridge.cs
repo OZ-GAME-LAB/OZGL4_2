@@ -490,6 +490,9 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             if (item != null) Use(item, slot);
             return;
         }
+        // 12/17 전찬우 | 기본 공격 마나 부족 안내
+        if (hud != null && hud.InspectCost != null && !bound.CanAct && bag != null)
+            bag.Say("마나가 부족해.");
         battleDemo.AttackSlot(slot);
     }
 
@@ -502,7 +505,13 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         if (uiRoot != null && (uiRoot.HasModal || uiRoot.IsBlocked)) return;
         var keys = Keyboard.current;
         if (keys == null) return;
-        if (keys.escapeKey.wasPressedThisFrame) CancelSelection();
+        // 12/17 전찬우 | 선택 취소 후에만 설정 진입
+        // if (keys.escapeKey.wasPressedThisFrame) CancelSelection();
+        if (keys.escapeKey.wasPressedThisFrame)
+        {
+            if (selectedId != null) CancelSelection();
+            else if (hud != null) hud.OpenSettings?.Invoke();
+        }
         else if (keys.spaceKey.wasPressedThisFrame && bag.action.button.IsInteractable()) OnBagRequested("action");
     }
 
@@ -563,6 +572,8 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         if (bag == null || playerStatus == null) return;
         BagItem selected = selectedId != null ? FindItem(selectedId) : null;
         bag.mana.Display(playerStatus.CurrentMp, playerStatus.MaxMp, selected != null ? selected.Record.manaCost : 0);
+        // 12/17 전찬우 | 선택·마나 변경 시 비용 갱신
+        if(hud != null) hud.CostChanged?.Invoke();
     }
 
     // 가방 아래 버튼: 고른 아이템이 있으면 선택 취소, 없으면 턴 종료. ("talk" 는 말 걸기 버튼)
@@ -633,6 +644,12 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     // 아이템 위에 마우스: 피격 후 체력 칸에 아이템 설명을 보여 준다 (벗어나면 원래 예고로)
     private void OnItemInspected(BagItemView view)
     {
+        // 12/17 전찬우 | 통합 HUD의 피해 예고와 비용 분리
+        if (hud != null && hud.InspectCost != null)
+        {
+            hud.InspectCost(view != null ? view.entry : null);
+            return;
+        }
         UiWidget readout = panel != null ? panel.Find("hud_readout_0") : null;
         if (readout == null) return;
         if (view == null || view.entry == null)
