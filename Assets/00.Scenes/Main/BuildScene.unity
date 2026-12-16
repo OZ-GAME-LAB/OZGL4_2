@@ -206,6 +206,8 @@ MonoBehaviour:
           m_BoolArgument: 0
         m_CallState: 2
   monsterSpawner: {fileID: 921572947}
+  useMonsterEncounter: 1
+  startGold: 0
 --- !u!1 &910000
 GameObject:
   m_ObjectHideFlags: 0
@@ -1424,6 +1426,103 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 273570172}
   m_CullTransparentMesh: 1
+--- !u!1001 &328810669
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1556653391214360866, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_Name
+      value: EventCanvas
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2353906283605148869, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -2930,6 +3029,7 @@ MonoBehaviour:
   - {fileID: 1404185611463290628, guid: 298e2af883ba4694a53d38aa7a4f2729, type: 3}
   - {fileID: 2292818972328909938, guid: 43034a0faa794042ab9d0448c93f979c, type: 3}
   pickOrder: 0
+  prefabCatalog: {fileID: 11400000, guid: d22eb592ac354f6a83db30b8a26be654, type: 2}
   groupId: 0
   monsterIds: 
   healthBarPrefab: {fileID: 624901183522167497, guid: 0a11b8abf5e8cec47a045574764f2418, type: 3}
@@ -3231,11 +3331,13 @@ MonoBehaviour:
   gameFlow: {fileID: 1565148296}
   player: {fileID: 112368091}
   restHealRatio: 0.3
-  randomBattleChance: 0.5
+  randomHealAmount: 15
+  randomDamageAmount: 15
   randomBattleRewardMultiplier: 1.3
-  eventScreen: {fileID: 0}
-  ambushEvent: {fileID: 0}
-  events: []
+  healWeight: 1
+  damageWeight: 1
+  battleWeight: 1
+  eventScreen: {fileID: 1952141634}
   placeholder: {fileID: 0}
 --- !u!4 &1389749416
 Transform:
@@ -3894,6 +3996,17 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1944685496}
   m_CullTransparentMesh: 1
+--- !u!114 &1952141634 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5566602161818438651, guid: 068c10fe860a4d148ac27f74bc3b3341, type: 3}
+  m_PrefabInstance: {fileID: 328810669}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 76c055d5e71f31247acbb02ccca8f565, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Dungeon.RandomEventScreen
 --- !u!1001 &2092815227
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4215,6 +4328,7 @@ SceneRoots:
   - {fileID: 1582707073}
   - {fileID: 145111676}
   - {fileID: 461052648}
+  - {fileID: 328810669}
   - {fileID: 2092815227}
   - {fileID: 596243705}
   - {fileID: 382256906}

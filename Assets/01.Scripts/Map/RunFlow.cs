@@ -78,7 +78,7 @@ namespace Dungeon
                 case NodeType.Fight:
                 case NodeType.MidBoss:
                 case NodeType.FinalBoss:
-                    StartBattle(isRandom: false);
+                    StartBattle(node, isRandom: false);
                     break;
 
                 case NodeType.Rest:
@@ -95,13 +95,14 @@ namespace Dungeon
             }
         }
 
-        private void StartBattle(bool isRandom)
+        // 칸 정보를 넘겨 전투를 시작한다. 층·칸 종류에 맞는 몬스터는 BattleDemo 가 고른다.
+        private void StartBattle(MapNode node, bool isRandom)
         {
             IsRandomBattle = isRandom;
             RewardMultiplier = isRandom ? randomBattleRewardMultiplier : 1f;
 
-            // 지도 끄기·전투 켜기·BattleDemo.Begin()은 GameFlow가 한다
-            gameFlow.ShowBattle();
+            // 지도 끄기·전투 켜기·BattleDemo.Begin(node)은 GameFlow가 한다
+            gameFlow.ShowBattle(node);
         }
 
         private void Rest(MapNode node)
@@ -130,7 +131,7 @@ namespace Dungeon
             {
                 case RandomOutcome.Battle:
                     // 화면 없이 바로 전투
-                    StartBattle(isRandom: true);
+                    StartBattle(node, isRandom: true);
                     return;
 
                 case RandomOutcome.Heal:
