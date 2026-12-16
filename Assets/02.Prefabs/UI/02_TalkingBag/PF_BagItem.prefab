@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 8853913976030344289}
   - component: {fileID: 3293414585611653685}
   - component: {fileID: 7002635115616555103}
+  - component: {fileID: 7320639064424433746}
   m_Layer: 5
   m_Name: PF_BagItem
   m_TagString: Untagged
@@ -99,7 +100,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: 28c25c02083889341b2a391c6eec2190, type: 3}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -165,6 +166,18 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!225 &7320639064424433746
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 202710959452230589}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &204510900799370982
 GameObject:
   m_ObjectHideFlags: 0
@@ -594,7 +607,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: 4abdd6a67e16bc64bb20129bf6bceacf, type: 3}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
