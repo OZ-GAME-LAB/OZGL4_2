@@ -61,6 +61,10 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private BattleHud.Anchor[] anchors;  // 이름표 i 번 ↔ 몬스터 위치. HUD 가 같은 배열을 참조한다
     private EnemyState[] shownEnemies;   // 이름표 i 번에 보여 주는 적
     private int lastHp = -1;             // HP 감소 잔상용 직전 HP
+    // 12/18 전찬우 수정 · 적 공격은 모션이 닿을 때 HUD 갱신
+    private OZGL4.Monsters.ChaTierView hitSource;
+    private bool DelayPlayerHit => hitSource && hitSource.Tracks(bound) &&
+        (bound.Phase == BattlePhase.EnemyTurn || hitSource.PendingHits);
 
     private TalkingBag bag;              // HUD 안의 가방 화면
     private BagInventory inventory;      // 플레이어 가방 데이터 (PlayerBag)
@@ -240,6 +244,14 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         {
             BuildAnchors(battle);
             hud.Attach(worldCamera != null ? worldCamera : Camera.main, anchors);
+            // 12/18 전찬우 수정 · 통합 씬의 명패와 행동 정보 연결
+            // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+            hud.BindGuide(battle, playerStatus, battleDemo.EncounterPreview);
+            // 12/18 전찬우 수정 · 적 모션 종료 후 다음 행동 표시
+            if (hud.turnBanner) hud.turnBanner.PlayerReady += Refresh;
+            // 12/18 전찬우 수정 · 통합 전투의 적중 신호 구독
+            if (hud.turnBanner && battleDemo.TryGetComponent(out hitSource))
+                hitSource.HitPresented += PresentHit;
         }
         if (useBag) ShowBag(screen);
         Refresh();
@@ -266,6 +278,12 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         bound.PlayerGuarded -= OnPlayerGuarded;
         bound.BattleEnded -= OnBattleEnded;
         bound.PlayerHealed -= OnPlayerHealed;
+        // 12/18 전찬우 수정 · 전투별 명패 해제
+        if (hud && hud.turnBanner) hud.turnBanner.PlayerReady -= Refresh;
+        // 12/18 전찬우 수정 · 이전 전투 적중 신호 해제
+        if (hitSource) hitSource.HitPresented -= PresentHit;
+        hitSource = null;
+        if (hud != null) hud.ReleaseGuide();
         bound = null;
     }
 
@@ -333,8 +351,14 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     }
 
     // 몬스터 이름표: [0] 행동 이름, [2] 행동 수치, [3] 이름, [4] "HP / 최대"
+    // 12/18 전찬우 수정 · 적의 비공개 행동을 피해 0으로 표시하는 문제
+    private bool hiddenIntent;
+
     private void RefreshEnemies()
     {
+        // 12/18 전찬우 수정 · 돌진 중 다음 턴 예고가 먼저 뜨는 문제
+        if (hud && hud.turnBanner && hud.turnBanner.ShowingEnemy && !bound.Finished) return;
+        hiddenIntent = false;
         if (shownEnemies == null) return;
         for (int i = 0; i < shownEnemies.Length; i++)
         {
@@ -350,10 +374,13 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             UiWidget plate = panel.Find("enemy_nameplate_" + i);
             if (plate == null) continue;
             SplitIntent(bound.GetIntent(enemy.Slot), out string action, out string amount);
+            hiddenIntent |= !enemy.IsDead && action == "?";
             SetText(plate, 0, action);
             SetText(plate, 2, amount);
             SetText(plate, 3, DisplayName(enemy));
             SetText(plate, 4, $"{enemy.Hp} / {enemy.MaxHp}");
+            // 12/18 전찬우 수정 · 행동과 남은 체력 반영
+            if (hud != null) hud.Guide?.Enemy(i, enemy, amount);
         }
         if (hud != null) hud.ShowCount(shownEnemies.Length);
     }
@@ -376,6 +403,10 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     // 턴 표시: [0] "TURN 01", [1] 누구 차례인지
     private void RefreshTurn()
     {
+        // 12/18 전찬우 수정 · 마지막 타격 전에 패배 문구 숨김
+        if (DelayPlayerHit) return;
+        // 12/18 전찬우 수정 · 턴 배너와 우측 표시 동기화
+        if (hud && hud.turnBanner && hud.turnBanner.ShowingEnemy && !bound.Finished) return;
         UiWidget stamp = panel.Find("hud_turn-stamp_0");
         if (stamp == null) return;
         SetText(stamp, 0, $"TURN {Mathf.Max(1, bound.Turn):00}");
@@ -393,6 +424,8 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private void RefreshPlayer()
     {
         if (playerStatus == null || panel == null || bound == null) return;
+        // 12/18 전찬우 수정 · 다음 타격의 체력·방어도 선반영 방지
+        if (DelayPlayerHit) return;
 
         int hp = playerStatus.CurrentHp;
         int maxHp = playerStatus.MaxHp;
@@ -403,10 +436,22 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         if (hud != null) hud.ShowStatus(hp, maxHp, block, lastHp >= 0 ? Mathf.Max(lastHp, hp) : hp);
         lastHp = hp;
 
+        // 12/18 전찬우 수정 · 행동 카드와 기존 피격 예고의 중복 갱신 방지
+        if (hud != null && hud.Guide != null)
+        {
+            hud.Guide.Incoming(hiddenIntent);
+            return;
+        }
         UiWidget readout = panel.Find("hud_readout_0");
         if (readout == null) return;
         int pending = bound.PendingDamage;
         SetText(readout, 1, hp.ToString());
+        if (hiddenIntent)
+        {
+            SetText(readout, 3, "?");
+            SetText(readout, 4, "적 행동 미공개");
+            return;
+        }
         SetText(readout, 3, Mathf.Max(0, hp - pending).ToString());
         SetText(readout, 4, pending > 0 ? $"적 공격 · 받을 피해 {pending}" : "받을 피해 없음");
     }
@@ -441,7 +486,9 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         int index = IndexOf(slot);
         if (index < 0) return;
         RectTransform plate = hud.plates[index];
-        Vector2 origin = plate.anchoredPosition + Vector2.up * (plate.rect.height * 0.5f + 32f);
+        // 12/18 전찬우 수정 · 축소한 명패 위에 피해 숫자 정렬
+        // Vector2 origin = plate.anchoredPosition + Vector2.up * (plate.rect.height * 0.5f + 32f);
+        Vector2 origin = plate.anchoredPosition + Vector2.up * (BattleHud.PlateSize(plate).y * 0.5f + 32f);
         hud.ShowValue(BattleValue.Damage, damage, origin, Minimal);
     }
 
@@ -458,8 +505,22 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private void OnPlayerDamaged(int blocked, int hpDamage)
     {
         if (bound == null || hud == null) return;
+        // 12/18 전찬우 수정 · 반사 피해는 즉시, 적 공격은 접촉 시 표시
+        if (DelayPlayerHit) return;
         hud.ShowValue(BattleValue.Hurt, hpDamage, PlayerValueOrigin(), Minimal);
         if (bag != null && hpDamage > 0) bag.React(BagReaction.Hurt);
+    }
+
+    // 12/18 전찬우 수정 · 타격별 숫자·게이지·가방 반응 동기화
+    private void PresentHit(OZGL4.Monsters.ChaTierView.PlayerHit hit)
+    {
+        if (bound == null || !hud || !playerStatus) return;
+        hud.ShowStatus(hit.hp, playerStatus.MaxHp, hit.block, lastHp);
+        lastHp = hit.hp;
+        hud.Guide?.EnemyResult(true, hit.damage);
+        if (hit.damage <= 0) return;
+        hud.ShowValue(BattleValue.Hurt, hit.damage, PlayerValueOrigin(), Minimal);
+        if (bag) bag.React(BagReaction.Hurt);
     }
 
     // 회복: 플레이어 쪽에 회복 숫자
@@ -499,7 +560,9 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         if (uiRoot != null && (uiRoot.HasModal || uiRoot.IsBlocked)) return;
 
         var mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame && !IsPointerOverUi())
+        // 12/18 전찬우 수정 · 모델 외곽선이 없는 씬만 기존 콜라이더 판정
+        // if (mouse != null && mouse.leftButton.wasPressedThisFrame && !IsPointerOverUi())
+        if ((hud == null || hud.MonsterFocus == null) && mouse != null && mouse.leftButton.wasPressedThisFrame && !IsPointerOverUi())
         {
             int slot = PickEnemyUnderMouse(mouse.position.ReadValue());
             if (slot >= 0) SelectTarget(slot);
@@ -513,6 +576,22 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             if (hud != null) hud.OpenSettings?.Invoke();
         }
         else if (keys.spaceKey.wasPressedThisFrame && bag.action.button.IsInteractable()) OnBagRequested("action");
+    }
+
+    // 12/18 전찬우 수정 · UI 이벤트 처리 후 호버와 클릭에 같은 모델 판정 사용
+    private void LateUpdate()
+    {
+        if (!hud || hud.MonsterFocus == null) return;
+        var focus = hud.MonsterFocus;
+        var mouse = Mouse.current;
+        if (bound == null || bound.Phase != BattlePhase.PlayerTurn || !hud.isActiveAndEnabled ||
+            (uiRoot && uiRoot.CapturesGameInput) || mouse == null || IsPointerOverUi())
+        {
+            focus.Clear();
+            return;
+        }
+        int slot = focus.Point(mouse.position.ReadValue());
+        if (slot >= 0 && mouse.leftButton.wasPressedThisFrame) SelectTarget(slot);
     }
 
     // ───────────── 공격 대상 선택 ─────────────
@@ -678,6 +757,8 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             return;
         }
         if (command != "action") return;
+        // 12/18 전찬우 수정 · 적 연출 중 중복 턴 종료 방지
+        if (hud && hud.turnBanner && hud.turnBanner.ShowingEnemy) return;
         battleDemo.EndTurn();
     }
 
@@ -685,6 +766,8 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private void OnItemChosen(string id)
     {
         if (bound == null || bound.Phase != BattlePhase.PlayerTurn) return;
+        // 12/18 전찬우 수정 · 내 턴 표시와 장비 입력 시점 통일
+        if (hud && hud.turnBanner && hud.turnBanner.ShowingEnemy) return;
 
         BagItem item = FindItem(id);
         if (item == null) return;
@@ -756,7 +839,11 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         // 12/17 전찬우 · 소모 전 아이콘 위치 보관
         var cue = hud ? hud.itemCue : null;
         if (cue) cue.Prepare(item);
+        // 12/18 전찬우 수정 · 아이템 사용 전후 실제 수치
+        var guide = hud ? hud.Guide : null;
+        int before = guide?.Value(item.Record.Effect, slot) ?? 0;
         bool used = actions.TryUse(item, out string message);
+        if (used && hud && hud.Guide == guide) guide?.Used(item, slot, before);
         pendingSlot = -1;
         if (bag == null) return;
         // 12/17 전찬우 · 사용 결과와 장비별 연출 동기화

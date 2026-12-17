@@ -274,7 +274,8 @@ namespace GameLab.UI
             switch(key){
                 case "PhysicalDamage":case "Pierce":
                     var plate=hud.plates[Mathf.Clamp(target,0,hud.plates.Length-1)];
-                    hud.ShowValue(BattleValue.Damage,item.magnitude,plate.anchoredPosition+Vector2.up*(plate.rect.height*.5f+38.4f),root.reduceMotion);
+                    // hud.ShowValue(BattleValue.Damage,item.magnitude,plate.anchoredPosition+Vector2.up*(plate.rect.height*.5f+38.4f),root.reduceMotion);
+                    hud.ShowValue(BattleValue.Damage,item.magnitude,plate.anchoredPosition+Vector2.up*(BattleHud.PlateSize(plate).y*.5f+38.4f),root.reduceMotion);
                     break;
                 case "Block":hud.ShowValue(BattleValue.Block,item.magnitude,origin,root.reduceMotion);break;
                 case "Heal":hud.ShowValue(BattleValue.Heal,item.magnitude,origin,root.reduceMotion);break;

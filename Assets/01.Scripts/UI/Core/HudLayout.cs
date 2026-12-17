@@ -8,7 +8,9 @@ namespace GameLab.UI
     {
         // FHD 원화 기준. 수치가 바뀌어도 아이콘과 테두리 여백 유지
         const float Inset = 46.8f;
-        static void Line(TMP_Text text, float x, float centerY, float width, float size,
+        const float EnemyScale = .8f;
+        // static void Line(TMP_Text text, float x, float centerY, float width, float size,
+        internal static void Line(TMP_Text text, float x, float centerY, float width, float size,
             TextAlignmentOptions align = TextAlignmentOptions.MidlineLeft, float min = 0)
         {
             UiWidget.Place(text.rectTransform, new Rect(x, centerY - 18, width, 36));
@@ -43,6 +45,8 @@ namespace GameLab.UI
         {
             var data = plate?.EnemyLayout;
             if(data == null) return;
+            // 명패의 배경과 글자, 클릭 영역을 한 비율로 유지
+            plate.anchor.localScale = new Vector3(EnemyScale, EnemyScale, 1);
 
             // 상태와 행동 순서가 없는 명패도 같은 태그로 배치
             var labels = data.labels;

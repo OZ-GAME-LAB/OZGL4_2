@@ -44,8 +44,8 @@ namespace GameLab.UI
             combat.BattleStarted += EnterBattle;
             battlePanel.ActionRequested += BattleButton;
             battlePanel.battle.OpenSettings=BattleSettings;
-            battlePanel.battle.InspectCost=InspectCost;
-            battlePanel.battle.CostChanged=UpdateCost;
+            // battlePanel.battle.InspectCost=InspectCost;
+            // battlePanel.battle.CostChanged=UpdateCost;
         }
 
         void OnDisable()
@@ -57,8 +57,9 @@ namespace GameLab.UI
             combat.BattleStarted -= EnterBattle;
             battlePanel.ActionRequested -= BattleButton;
             battlePanel.battle.OpenSettings=null;
-            battlePanel.battle.InspectCost=null;
-            battlePanel.battle.CostChanged=null;
+            // battlePanel.battle.InspectCost=null;
+            // battlePanel.battle.CostChanged=null;
+            if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
             if(battle!=null)battle.BattleEnded-=BattleEnded;
         }
 
@@ -105,11 +106,13 @@ namespace GameLab.UI
             if (meters) meters.Unbind();
             BattleLabels();
             ShowCommands();
+            if(battlePanel.battle.turnBanner)
+                battlePanel.battle.turnBanner.Bind(battle,combat.GetComponent<OZGL4.Monsters.ChaTierView>(),battlePanel,Root);
         }
 
         void BattleLabels()
         {
-            battlePanel.battle.BossEncounter=map.Current?.Type is NodeType.MidBoss or NodeType.FinalBoss;
+            // battlePanel.battle.BossEncounter=map.Current?.Type is NodeType.MidBoss or NodeType.FinalBoss;
             var place=battlePanel.Find("hud_place_0").texts;
             place[1].text=map.Data.FloorCount+"층";
             place[2].gameObject.SetActive(false);
@@ -125,7 +128,7 @@ namespace GameLab.UI
 
         internal bool InBattleMenu=>inMenu;
         int menuFrame=-1;
-        BagEntry inspectedGear;
+        // BagEntry inspectedGear;
         void BattleSettings()
         {
             if(menuFrame!=Time.frameCount)BattleButton("pause");
@@ -136,17 +139,17 @@ namespace GameLab.UI
             foreach(var data in ui.samples.Resolve("battle").layout)
                 if(data.command is "sound" or "pause")battlePanel.Find(data.key).Apply(data,battlePanel.style);
             SoundState();
-            var w=battlePanel.Find("hud_readout_0");
-            // 실전 전용 마나 안내 한 줄
-            w.anchor.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,130.8f);
-            UiWidget.Place(w.graphic.rectTransform,new Rect(Vector2.zero,w.anchor.rect.size));
-            ButtonSurface.Fit(w.graphic);
-            var line=w.texts[5];
-            line.gameObject.SetActive(true);
-            line.font=w.texts[4].font;
-            line.fontStyle=TMPro.FontStyles.Normal;
-            HudLayout.Forecast(w,battlePanel.battle.forecastIcon,true);
-            InspectCost(null);
+            // var w=battlePanel.Find("hud_readout_0");
+            // // 실전 전용 마나 안내 한 줄
+            // w.anchor.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,130.8f);
+            // UiWidget.Place(w.graphic.rectTransform,new Rect(Vector2.zero,w.anchor.rect.size));
+            // ButtonSurface.Fit(w.graphic);
+            // var line=w.texts[5];
+            // line.gameObject.SetActive(true);
+            // line.font=w.texts[4].font;
+            // line.fontStyle=TMPro.FontStyles.Normal;
+            // HudLayout.Forecast(w,battlePanel.battle.forecastIcon,true);
+            // InspectCost(null);
         }
 
         void SoundState()
@@ -156,26 +159,25 @@ namespace GameLab.UI
             sound.Refresh();
         }
 
-        void InspectCost(BagEntry entry)
-        {
-            inspectedGear=entry;
-            UpdateCost();
-        }
-
-        void UpdateCost()
-        {
-            if(!fighting || !battlePanel.gameObject.activeInHierarchy)return;
-            var line=battlePanel.Find("hud_readout_0").texts[5];
-            var entry=inspectedGear;
-            bool shortfall=entry!=null && player.CurrentMp<entry.cost;
-            line.color=shortfall?new Color32(255,164,130,255):Root.style.theme.brass;
-            if(entry==null){
-                line.text="적 클릭으로 대상 변경    ·    아이템 클릭으로 사용";
-                return;
-            }
-            string cost=entry.cost<0?"":shortfall?$"마나 {entry.cost} 필요":$"마나 {entry.cost}";
-            line.text=$"{entry.title}   {cost}   {entry.detail}";
-        }
+        // void InspectCost(BagEntry entry)
+        // {
+            // inspectedGear=entry;
+            // UpdateCost();
+        // }
+        // void UpdateCost()
+        // {
+            // if(!fighting || !battlePanel.gameObject.activeInHierarchy)return;
+            // var line=battlePanel.Find("hud_readout_0").texts[5];
+            // var entry=inspectedGear;
+            // bool shortfall=entry!=null && player.CurrentMp<entry.cost;
+            // line.color=shortfall?new Color32(255,164,130,255):Root.style.theme.brass;
+            // if(entry==null){
+                // line.text="적 클릭으로 대상 변경    ·    아이템 클릭으로 사용";
+                // return;
+            // }
+            // string cost=entry.cost<0?"":shortfall?$"마나 {entry.cost} 필요":$"마나 {entry.cost}";
+            // line.text=$"{entry.title}   {cost}   {entry.detail}";
+        // }
 
         void BattleButton(string key)
         {
@@ -199,7 +201,8 @@ namespace GameLab.UI
             inMenu=false;
             SoundState();
             fighting=true;
-            InspectCost(null);
+            // InspectCost(null);
+            battlePanel.battle.Guide?.Inspect(null);
         }
 
         void BattleEnded(bool victory)
@@ -209,13 +212,17 @@ namespace GameLab.UI
             resolving=true;
             fighting=false;
             battle.BattleEnded-=BattleEnded;
+            // if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
             // 마지막 피격 연출 대기
             StartCoroutine(Settle(victory));
         }
 
         System.Collections.IEnumerator Settle(bool victory)
         {
+            var banner=battlePanel.battle.turnBanner;
+            while(!victory && banner && banner.WaitingForImpact)yield return null;
             yield return new WaitForSecondsRealtime(Root.reduceMotion?.06f:.56f);
+            if(banner)banner.Unbind();
             battlePanel.gameObject.SetActive(false);
             ui.tooltip.Hide();
             if(!victory){Result(false);yield break;}
