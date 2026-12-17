@@ -81,6 +81,16 @@ namespace OZGL4.BattleCore
             }
         }
 
+        /// <summary>도발 중인 살아 있는 적의 slot. 도발이 없으면 -1 (대상 고르기 UI 가 도발 대상을 강제할 때 사용)</summary>
+        public int ForcedTargetSlot
+        {
+            get
+            {
+                int forced = enemySide.ForcedTarget;
+                return forced >= 0 && GetEnemy(forced) is EnemyState f && !f.IsDead ? forced : -1;
+            }
+        }
+
         /// <summary>slot 몬스터의 다음 행동 예고 글자</summary>
         public string GetIntent(int slot) => Finished ? "" : enemySide.GetIntent(slot);
 
