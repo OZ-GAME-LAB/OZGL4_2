@@ -2684,7 +2684,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 1, g: 0.8980392, b: 0.69803923, a: 1}
-      - text: "\uAE30\uBCF8 \uACF5\uACA9   \xB7   \uB9C8\uB098 1"
+      - text: "\uC804\uD22C \uC911 \uB300\uC0C1 \uBCC0\uACBD"
         tag: key-action
         rect:
           serializedVersion: 2
@@ -2696,7 +2696,7 @@ MonoBehaviour:
         heading: 0
         bold: 0
         color: {r: 1, g: 0.9490196, b: 0.85490197, a: 1}
-      - text: "\uC801 \uBA85\uD328 \uD074\uB9AD"
+      - text: "\uC801 \uD074\uB9AD"
         tag: kbd
         rect:
           serializedVersion: 2
@@ -2708,7 +2708,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 1, g: 0.8980392, b: 0.69803923, a: 1}
-      - text: "\uC120\uD0DD \uCDE8\uC18C / \uC124\uC815"
+      - text: "\uC124\uC815 \uC5F4\uAE30 / \uB2EB\uAE30"
         tag: key-action
         rect:
           serializedVersion: 2
@@ -2732,7 +2732,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 1, g: 0.8980392, b: 0.69803923, a: 1}
-      - text: "\uC120\uD0DD \uCDE8\uC18C / \uD134 \uC885\uB8CC"
+      - text: "\uD134 \uC885\uB8CC"
         tag: key-action
         rect:
           serializedVersion: 2
