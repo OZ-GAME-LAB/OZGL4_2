@@ -129,6 +129,7 @@ GameObject:
   m_Component:
   - component: {fileID: 173002}
   - component: {fileID: 173003}
+  - component: {fileID: 173004}
   m_Layer: 0
   m_Name: BattleDemo
   m_TagString: Untagged
@@ -208,6 +209,20 @@ MonoBehaviour:
   monsterSpawner: {fileID: 921572947}
   useMonsterEncounter: 1
   startGold: 0
+--- !u!114 &173004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 173001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d3544ed251562f439628cf5be6ae721, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.ChaTierView
+  player: {fileID: 112368090}
+  ground: {fileID: 860119823}
 --- !u!1 &910000
 GameObject:
   m_ObjectHideFlags: 0
@@ -5156,14 +5171,10 @@ MonoBehaviour:
   - {fileID: 34398756}
   - {fileID: 144204960}
   prefabs:
-  - {fileID: 2439326743369389240, guid: e8383861b91aad44aa0953c05abd01da, type: 3}
-  - {fileID: 1404185611463290628, guid: 6ba518dc6f31425459ed80ddd1dc9f2a, type: 3}
-  - {fileID: 2292818972328909938, guid: 25b43feae43edd6448301df0383dba41, type: 3}
-  - {fileID: 2439326743369389240, guid: f42f2c9b8ed746d696a1bb6f90fc6e7d, type: 3}
-  - {fileID: 1404185611463290628, guid: 298e2af883ba4694a53d38aa7a4f2729, type: 3}
-  - {fileID: 2292818972328909938, guid: 43034a0faa794042ab9d0448c93f979c, type: 3}
+  - {fileID: 1836106768588698227, guid: f2aa9093ff399b04186c1b1367de20e6, type: 3}
+  - {fileID: 8113825464070938930, guid: b8e4ea3cc9eb58a45817d6f4940b8c0f, type: 3}
   pickOrder: 0
-  prefabCatalog: {fileID: 11400000, guid: d22eb592ac354f6a83db30b8a26be654, type: 2}
+  prefabCatalog: {fileID: 1111462736}
   groupId: 0
   monsterIds: 
   healthBarPrefab: {fileID: 624901183522167497, guid: 0a11b8abf5e8cec47a045574764f2418, type: 3}
@@ -5781,6 +5792,27 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1111462736
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef796123be497744183849db0c497190, type: 3}
+  m_Name: CHA Group Catalog
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.ChaGroupCatalog
+  database: {fileID: 0}
+  entries: []
+  source: {fileID: 921572947}
+  first: {fileID: 11400000, guid: 339d3f3b49e66584799fc73b747fc998, type: 2}
+  second: {fileID: 11400000, guid: 964afb5edd251d54faefbbe94890f3f3, type: 2}
+  third: {fileID: 11400000, guid: 252d08c6285a41340bb23942ca5a4ecb, type: 2}
+  bosses: {fileID: 11400000, guid: 54dea315027d48e429ad1e3929c42d16, type: 2}
+  tierTwoStart: 5
+  tierThreeStart: 11
 --- !u!1001 &1139756893
 PrefabInstance:
   m_ObjectHideFlags: 0
