@@ -254,11 +254,6 @@ namespace GameLab.UI
             if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
         }
 
-        internal void StartVictory(string caption,string coins,string xp)
-        {
-            victory.Bind(caption,coins,xp);
-            victory.Sample(0,root.reduceMotion);
-        }
         internal void SampleVictory(){if(victory)victory.Sample(clock,root.reduceMotion);}
         internal void SyncDisplay(){fullscreen=Screen.fullScreen;}
         internal void ApplyDisplay(){if(!Application.isEditor)Screen.fullScreen=fullscreen;}

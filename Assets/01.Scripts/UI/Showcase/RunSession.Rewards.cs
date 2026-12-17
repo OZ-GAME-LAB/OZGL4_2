@@ -104,9 +104,19 @@ namespace GameLab.UI
             rewards??=Array.Empty<Chest>();
             offered=rewards.SelectMany(c=>c.items).ToArray();
             ui.Show("reward");
-            int xp=rewards.Sum(c=>c.experience);
-            ui.StartVictory(map.Current.Type switch{NodeType.FinalBoss=>"최종 보스 격파",NodeType.MidBoss=>"중간 보스 격파",_=>"전투 승리"},
-                rewards.Length>0?$"상자 {rewards.Length}개":"", xp>0?$"경험치 +{xp}":"");
+        }
+
+        internal void PresentVictory(VictoryView view)
+        {
+            var counts=Vector3Int.zero;
+            int xp=0;
+            foreach(var chest in rewards){
+                counts[chest.grade-1]++;
+                xp+=chest.experience;
+            }
+            string caption=map.Current.Type switch{
+                NodeType.FinalBoss=>"최종 보스 격파", NodeType.MidBoss=>"중간 보스 격파", _=>"전투 승리"};
+            view.Bind(caption,counts,xp>0?$"경험치 +{xp}":"");
         }
 
         void AdvanceReward()
