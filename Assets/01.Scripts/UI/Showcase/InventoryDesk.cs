@@ -325,6 +325,7 @@ namespace GameLab.UI
         void PlaceSound(BagItem item,bool newLink)
         {
             Settle(item);
+            Show.Bag.Received(item);
             if(!Show.PracticeTools && !newLink){
                 foreach(var view in Grid.Items)
                     if(view.isActiveAndEnabled && view.entry.source==item)

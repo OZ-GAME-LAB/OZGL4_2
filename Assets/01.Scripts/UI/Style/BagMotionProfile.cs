@@ -7,6 +7,7 @@ namespace GameLab.UI
     {
         [Min(.01f)] public float blinkSeconds=.145f, syllableTime=.068f, foldSeconds=.36f, lookSmoothing=.055f;
         public float lunge=5, hurt=8, guard=2;
+        public AudioClip idleVoice,emptyVoice,hurtVoice,strapVoice;
         [System.Serializable] public struct Track {
             public string part;
             public float degrees, delay, seconds;

@@ -68,6 +68,7 @@ namespace GameLab.UI
         List<RunCoin> piles => ui.coinPool;
         readonly List<Vector2> destinations = new();
         public bool Opening { get; private set; }
+        internal float Elapsed=>openingTime;
         float openingTime, openDuration;
         float[] offsets;
         Vector2[] origins;

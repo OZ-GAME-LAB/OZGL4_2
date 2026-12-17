@@ -249,6 +249,7 @@ namespace GameLab.UI
             Clear();
             Draw();
             Highlight(null,received);
+            if(!sold)bag.Received(received);
             status.text=sold?"상인 보관함에 넣었어요.":"가방에 넣었어요.";
             balance.text="소지 골드    "+wallet+" G";
             Submit(sold?"판매 완료":"구매 완료",false);

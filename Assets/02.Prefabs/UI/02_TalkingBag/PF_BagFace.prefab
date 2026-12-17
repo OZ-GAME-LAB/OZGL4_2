@@ -317,6 +317,7 @@ GameObject:
   - component: {fileID: 945999596938793901}
   - component: {fileID: 6727851759121413425}
   - component: {fileID: 8119097283461978165}
+  - component: {fileID: 2366416334762687601}
   m_Layer: 5
   m_Name: Lid
   m_TagString: Untagged
@@ -381,6 +382,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &2366416334762687601
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1785992273586488465}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1d54c9ab138dfa40b28c270211321e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagExpressionMesh
+  face: {fileID: 2209569409470258544}
 --- !u!1 &2402692354230017403
 GameObject:
   m_ObjectHideFlags: 0
@@ -558,6 +572,7 @@ GameObject:
   - component: {fileID: 5074765900827440399}
   - component: {fileID: 195563369652533739}
   - component: {fileID: 1472956999094607066}
+  - component: {fileID: 3147571489342714446}
   m_Layer: 5
   m_Name: Iris
   m_TagString: Untagged
@@ -622,6 +637,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &3147571489342714446
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4113409549254903346}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1d54c9ab138dfa40b28c270211321e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagExpressionMesh
+  face: {fileID: 2209569409470258544}
 --- !u!1 &5289863802245462456
 GameObject:
   m_ObjectHideFlags: 0
@@ -633,6 +661,7 @@ GameObject:
   - component: {fileID: 9055881560676834684}
   - component: {fileID: 2536951516566632017}
   - component: {fileID: 2252710359755857482}
+  - component: {fileID: 4079154276133367148}
   m_Layer: 5
   m_Name: Mouth
   m_TagString: Untagged
@@ -697,6 +726,19 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &4079154276133367148
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5289863802245462456}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1d54c9ab138dfa40b28c270211321e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagExpressionMesh
+  face: {fileID: 2209569409470258544}
 --- !u!1 &6109344266640279886
 GameObject:
   m_ObjectHideFlags: 0

@@ -12,13 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a9e140a7c307f8d498f2de53bde819c4, type: 3}
   m_Name: BagMotionProfile
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagMotionProfile
-  blinkSeconds: 0.145
-  syllableTime: 0.068
+  blinkSeconds: 0.17
+  syllableTime: 0.106
   foldSeconds: 0.36
-  lookSmoothing: 0.055
+  lookSmoothing: 0.071
   lunge: 5
   hurt: 8
   guard: 2
+  idleVoice: {fileID: 8300000, guid: e3e3ec50a0ad6704bb161e8c907d55ec, type: 3}
+  emptyVoice: {fileID: 8300000, guid: e645471ed80b0974f8562777c0ad9e10, type: 3}
+  hurtVoice: {fileID: 8300000, guid: 3807c7fbaf146c8499ee1b7845e2417b, type: 3}
+  strapVoice: {fileID: 8300000, guid: cdf3d319360d6244cb34707b72a599c9, type: 3}
   tracks:
   - part: pack-flap
     degrees: 2.8

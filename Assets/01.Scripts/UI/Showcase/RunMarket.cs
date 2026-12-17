@@ -91,6 +91,7 @@ namespace GameLab.UI
             if(bag.grid.PreviewGrid==stock){Ask(item,pose,true);return;}
             if(!player.TryMoveAs(item,pose))return;
             Draw();
+            bag.Received(item);
             Idle();
             show.inventory.PutSound(item);
         }

@@ -75,13 +75,13 @@ namespace GameLab.UI
             motionTime=10;strength=0;time=0;
             if(rig)rig.anchoredPosition=rest;
             leather?.Reset();
-            face.target=null;
+            ResetPerformance();
         }
         public void Configure(bool closed,Rect bubble,string words,string button,string key,bool instant){
             EndArrival();
             landing=1;
             EndReflection();settleTime=1;
-            face.ResetPose();motionTime=10;time=0;strength=0;
+            ResetPerformance();motionTime=10;time=0;strength=0;
             SetFolded(closed,false);
             UiWidget.Place(speechAnchor,bubble);
             Say(words,instant);
@@ -113,6 +113,7 @@ namespace GameLab.UI
             arrow.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));arrow.text=cancel?"×":"→";
         }
         public void Say(string line,bool instant=false){
+            if(aside)EndExpression();
             speechAnchor.gameObject.SetActive(!string.IsNullOrEmpty(line));
             speech.textWrappingMode=speechAnchor.sizeDelta.y<72f?TMPro.TextWrappingModes.NoWrap:TMPro.TextWrappingModes.Normal;
             speech.enableAutoSizing=true;speech.fontSizeMin=16.8f;speech.fontSizeMax=20.4f;
@@ -163,14 +164,14 @@ namespace GameLab.UI
             if(!reduce && previous>0 && folded==0)landing=0;
             else if(landing<1)landing=reduce?1:Mathf.Min(1,landing+dt);
             if(previous!=folded)FoldPose();
-            face.Tick(dt,reduce);mana.Tick(time,dt,reduce);
+            Perform(dt,reduce);mana.Tick(time,dt,reduce);
             ApplyPose(reduce);
         }
         void ApplyPose(bool reduce){
             float spring=reduce?0:style.motion.swing.Evaluate(Mathf.Clamp01(motionTime/style.motion.recoil))*strength;
             var recoil=new Vector2(spring*7.2f,spring*2.4f);
             rig.anchoredPosition=rest+recoil;
-            leather.Sample(time,recoil,reduce,motionTime,strength,settleTime,placementImpulse,face.aperture,landing);
+            leather.Sample(time,recoil,reduce,motionTime,strength,settleTime,placementImpulse,face.aperture,landing,face.Pose);
             actionSlot.anchoredPosition=new Vector2(238.2f,-630f+leather.Fold-leather.HemOffset);
         }
         void Update(){

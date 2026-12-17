@@ -82,10 +82,13 @@ namespace GameLab.UI
         void Awake()
         {
             Run=GetComponent<RunSession>();
+            if(Run && Run.battlePanel && Run.battlePanel.bag)Run.battlePanel.bag.Owner=this;
             if(!Run)arena=FindFirstObjectByType<PreviewArena>();
             if(inventory)inventory.gameObject.SetActive(false);
             if(display)display.gameObject.SetActive(false);
             foreach(var panel in panels){
+                var actor=panel.GetComponentInChildren<TalkingBag>(true);
+                if(actor)actor.Owner=this;
                 panel.gameObject.SetActive(false);
                 panel.ActionRequested+=Handle;
             }
@@ -180,7 +183,10 @@ namespace GameLab.UI
             }
             Switch(next);
         }
-        TalkingBag VisibleBag => merchant ? merchant.bag : forge ? forge.bag : Bag;
+        public TalkingBag VisibleBag => merchant ? merchant.bag : forge ? forge.bag : Bag;
+        internal bool LowHealth => Run ? Run.player && Run.player.CurrentHp>0 && Run.player.CurrentHp*10<=Run.player.MaxHp*3 :
+            active?.mode=="danger" || previewHP>0 && previewHP<=14;
+        internal bool FirstLoot => Run ? Run.FirstVictory : wins<=1;
 
         void Switch(UiExample next,BagItem item=null,bool selling=false)
         {
