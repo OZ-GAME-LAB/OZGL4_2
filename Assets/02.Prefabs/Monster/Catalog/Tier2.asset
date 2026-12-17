@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f2c3c178cc74a79b5812414a8f995da, type: 3}
+  m_Name: Tier2
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterPrefabCatalog
+  database: {fileID: 11400000, guid: 6660a5f12e95038499e1f962d67d0a3b, type: 2}
+  entries:
+  - monsterId: 21001
+    prefab: {fileID: 148106682599044525, guid: ee52ebe5e17f4ab46b90ff030c6abb13, type: 3}
+  - monsterId: 21002
+    prefab: {fileID: 4008292819631045389, guid: 0bdd176bab6c96e4e9b01a8dba23cc9f, type: 3}
+  - monsterId: 21003
+    prefab: {fileID: 5206689996198968878, guid: c5a84f18c1a30c14ca3f3d0058513ae8, type: 3}
+  - monsterId: 22001
+    prefab: {fileID: 6781771946390276215, guid: c007773d907f8ec44b49a9065fd1e8a2, type: 3}
+  - monsterId: 22002
+    prefab: {fileID: 4934580492918472466, guid: b0b6b4dcdfff45c44a5b366f0e6c69bb, type: 3}

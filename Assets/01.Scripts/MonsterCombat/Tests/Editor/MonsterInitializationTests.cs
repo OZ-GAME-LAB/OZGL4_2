@@ -37,7 +37,7 @@ namespace OZGL4.MonsterTest.Editor
             for (int i = 0; i < names.Length; i++)
             {
                 string name = (elite ? "Elite" : "") + names[i] + "Monster";
-                var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/02.Prefabs/Monster/{name}.prefab");
+                var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/02.Prefabs/MonsterTest/Legacy/{name}.prefab");
                 Require(asset && asset.GetComponent<MonsterUnit>(), name + " missing MonsterUnit");
                 MonsterUnit Spawn() => Object.Instantiate(asset, root).GetComponent<MonsterUnit>();
                 var type = (UnitType)i;

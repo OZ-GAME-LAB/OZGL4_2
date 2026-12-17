@@ -12,7 +12,7 @@ namespace OZGL4.Monsters
     }
 
     [DisallowMultipleComponent]
-    public sealed class MonsterUnit : MonoBehaviour
+    public sealed class MonsterUnit : MonoBehaviour, IDamageable
     {
         [SerializeField] private MonsterType type;
         [SerializeField] private bool isElite;
@@ -49,14 +49,37 @@ namespace OZGL4.Monsters
         /// <summary>개체의 생존 → 사망 전환만 알린다. 전투 결과는 전투 담당이 결정한다.</summary>
         public event System.Action<MonsterUnit> Defeated;
 
+        // 피해량만으로 구분할 수 없는 행동을 알린다. 단일 대상이 없으면 null이다.
+        internal event System.Action<MonsterUnit, MonsterActionKey, MonsterUnit> PresentationRequested;
+
+        internal void NotifyPresentation(MonsterActionKey action, MonsterUnit recipient) =>
+            PresentationRequested?.Invoke(this, action, recipient);
+
         internal MonsterHealth Health => health ??= CreateHealth(Mathf.Max(1, maxHp));
 
         // 스폰 및 체력바 생성이 끝난 뒤 화면 표시만 연결한다.
         private void Start() => MonsterNameplate.Bind(this);
 
+        internal void ResetAppearance()
+        {
+            gameObject.SetActive(true);
+            if (TryGetComponent<MonsterAppearance>(out var appearance)) appearance.ResetPose();
+        }
+
+        internal void HideDefeated()
+        {
+            if (TryGetComponent<MonsterAppearance>(out var appearance)) appearance.HideAfterDeath();
+            else gameObject.SetActive(false);
+        }
+
         private MonsterHealth CreateHealth(int hp)
         {
             var state = new MonsterHealth(hp);
+            state.Damaged += changed =>
+            {
+                if (this && TryGetComponent<MonsterAppearance>(out var appearance))
+                    appearance.React(changed.CurrentHp == 0);
+            };
             state.Defeated += () => Defeated?.Invoke(this);
             return state;
         }
@@ -113,6 +136,12 @@ namespace OZGL4.Monsters
             return sourceType == type && sourceIsElite == isElite &&
                    maxHp.HasValue && attackDamage.HasValue &&
                    TryInitialize(maxHp.Value, attackDamage.Value);
+        }
+
+        // 전투에 등록된 동안에는 MonsterEncounter의 대상 검증과 피해 계산을 거친다.
+        void IDamageable.TakeDamage(int amount)
+        {
+            if (!BattleAttached) TakeDamage(amount);
         }
 
         public int TakeDamage(int amount) => Health.TakeDamage(amount);
