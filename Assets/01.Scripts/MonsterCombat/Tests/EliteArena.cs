@@ -25,7 +25,7 @@ namespace OZGL4.MonsterTest
         private Color hitColor;
         private int stolen;
         private int lastWidth, lastHeight;
-        private float scale, width, height;
+        private float scale, width, height, stageSize;
         private Rect field;
         private const int Hero = 3;
         private static readonly string[] Specials = { "황금 갈고리", "취약의 낙인", "공명 연결" };
@@ -56,13 +56,14 @@ namespace OZGL4.MonsterTest
             }
             homes[Hero] = player.position;
             hitboxes[Hero] = player.GetComponentInChildren<BoxCollider>();
+            stageSize = view.orthographicSize;
             view.transform.position += view.transform.up * .55f;
         }
 
         private void RefreshUnits()
         {
             foreach (var unit in units)
-                if (unit.IsDead) unit.gameObject.SetActive(false);
+                if (unit.IsDead) unit.HideDefeated();
         }
 
         private Collider Hitbox(MonsterUnit unit) =>
@@ -84,7 +85,7 @@ namespace OZGL4.MonsterTest
             field = new Rect(0, 62, width, height - 258);
             view.rect = new Rect(0, 196 / height, 1, field.height / height);
             view.aspect = width / field.height;
-            view.orthographicSize = Mathf.Max(4.15f, 7.4f / view.aspect);
+            view.orthographicSize = stageSize * Mathf.Max(1f, (16f / 9f) / view.aspect);
         }
 
         private void Update()
@@ -108,7 +109,7 @@ namespace OZGL4.MonsterTest
         {
             if (Battle.IsBusy) return;
             Battle.Restart(focus, weighted);
-            foreach (var unit in units) unit.gameObject.SetActive(true);
+            foreach (var unit in units) unit.ResetAppearance();
             popup = null;
             logOffset = 0;
         }
@@ -148,17 +149,37 @@ namespace OZGL4.MonsterTest
                 visual = null;
             Vector3 scaleBefore = visual ? visual.localScale : Vector3.one;
             bool melee = next.Action == EliteAction.PhysicalAttack || next.Action == EliteAction.Steal;
+            bool ranged = next.Action == EliteAction.MagicAttack || next.Action == EliteAction.ManaBurn;
+            var look = next.Actor && (melee || ranged) ? next.Actor.GetComponent<MonsterAppearance>() : null;
             float duration = next.Action == EliteAction.Steal ? 1.4f : melee ? .96f : .76f;
             float contact = melee ? .5f : 1f;
             Vector3 offset = melee ? MonsterContact.Offset(body.bounds, Hitbox(next.Target).bounds) : Vector3.zero;
+            if (look && melee) offset = look.LimitApproach(body.bounds, Hitbox(next.Target).bounds, offset);
+            float travel = look && melee ? look.TravelTime(offset.magnitude) : 0;
+            const float flight = .38f;
+            float launch = look ? travel + look.Windup : 0;
+            if (look)
+            {
+                duration = launch + (ranged ? Mathf.Max(flight, look.FollowThrough) : look.FollowThrough + travel);
+                contact = (launch + (ranged ? flight : 0)) / duration;
+            }
             bool applied = false;
             progress = 0;
-            while (progress < 1)
+            float clock = 0;
+            while (clock < 1)
             {
                 if (!applied && next.IsInvalid)
                     break;
-                float t = progress;
-                if (melee)
+                float t = progress = clock;
+                if (look)
+                {
+                    float time = duration * t;
+                    float fraction = time <= launch ? look.Advance(time, travel) : 1 - look.Return(time - launch, travel);
+                    source.position = start + offset * fraction;
+                    progress = ranged ? Mathf.Clamp01((time - launch) / flight)
+                        : t < contact ? .5f * t / contact : .5f + .5f * (t - contact) / (1 - contact);
+                }
+                else if (melee)
                 {
                     float lunge = Mathf.Pow(Mathf.Sin(Mathf.PI * t), 3);
                     source.position = start + offset * lunge
@@ -175,8 +196,9 @@ namespace OZGL4.MonsterTest
                 }
                 yield return null;
                 float tick = Mathf.Min(1, t + frameSeconds / duration);
-                progress = !applied && t < contact ? Mathf.Min(contact, tick) : tick;
+                clock = !applied && t < contact ? Mathf.Min(contact, tick) : tick;
             }
+            if (look) look.FinishAction();
             source.position = start;
             if (visual) visual.localScale = scaleBefore;
             if (!applied && !next.IsInvalid) ApplyImpact(next, Aim(next.Target));
