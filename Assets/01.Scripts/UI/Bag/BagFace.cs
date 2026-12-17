@@ -25,13 +25,21 @@ namespace GameLab.UI
         string line;
         TMP_Text speech;
         int index;
-        float elapsed,blinkIn,pain,lookHold;
+        // float elapsed,blinkIn,pain,lookHold;
+        float elapsed,blinkIn,pain,lookHold,letterSeconds;
         Vector2 manual;
         public void Say(string value,TMP_Text text,bool instant=false){
             speech=text;
             speech.text=value??"";
-            speech.maxVisibleCharacters=instant?int.MaxValue:0;
+            // speech.maxVisibleCharacters=instant?int.MaxValue:0;
+            speech.maxVisibleCharacters=int.MaxValue;
             line=instant||string.IsNullOrEmpty(value)?null:value;
+            if(line!=null){
+                // 폰트와 말풍선 폭을 반영한 최종 줄 수로 한 번만 결정
+                speech.ForceMeshUpdate(true);
+                letterSeconds=timing.LetterSeconds(speech.textInfo.lineCount);
+                speech.maxVisibleCharacters=0;
+            }
             index=0;elapsed=aperture=0;jaw.sprite=mouth[0];
         }
         public void ResetPose(){
@@ -96,7 +104,8 @@ namespace GameLab.UI
             var art=lids[Mathf.RoundToInt(Mathf.Clamp01(shut)*(lids.Length-1))];
             if(lid.sprite!=art)lid.sprite=art;
         }
-        float Duration(char c)=>timing.syllableTime*(char.IsWhiteSpace(c)?.45f:char.IsPunctuation(c)?2.7f:1.15f);
+        // float Duration(char c)=>timing.syllableTime*(char.IsWhiteSpace(c)?.45f:char.IsPunctuation(c)?2.7f:1.15f);
+        float Duration(char c)=>letterSeconds*(char.IsWhiteSpace(c)?.45f:char.IsPunctuation(c)?1.8f:1f);
         static float Weight(char c){
             if(char.IsWhiteSpace(c)||char.IsPunctuation(c))return 0;
             if(c<'가'||c>'힣')return .58f;

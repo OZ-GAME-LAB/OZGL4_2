@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: BagMotionProfile
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BagMotionProfile
   blinkSeconds: 0.17
-  syllableTime: 0.106
+  syllableTime: 0.05
   foldSeconds: 0.36
   lookSmoothing: 0.071
   lunge: 5

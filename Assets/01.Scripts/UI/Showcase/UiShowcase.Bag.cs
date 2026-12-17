@@ -167,8 +167,9 @@ namespace GameLab.UI
         }
         public void Say(string line){
             if(!Bag)return;
-            Bag.speechAnchor.sizeDelta=new Vector2(Mathf.Clamp(line.Length*19.2f+52.8f,208.8f,345.6f),line.Length>15?91.2f:60f);
-            Bag.speechAnchor.anchoredPosition=new Vector2(492f+Bag.speechAnchor.sizeDelta.x*.5f,-121.2f-Bag.speechAnchor.sizeDelta.y*.5f);
+            // Bag.speechAnchor.sizeDelta=new Vector2(Mathf.Clamp(line.Length*19.2f+52.8f,208.8f,345.6f),line.Length>15?91.2f:60f);
+            // Bag.speechAnchor.anchoredPosition=new Vector2(492f+Bag.speechAnchor.sizeDelta.x*.5f,-121.2f-Bag.speechAnchor.sizeDelta.y*.5f);
+            UiWidget.Place(Bag.speechAnchor,new Rect(492f,121.2f,0,0));
             Bag.Say(line);
         }
         public void CancelSelection(){

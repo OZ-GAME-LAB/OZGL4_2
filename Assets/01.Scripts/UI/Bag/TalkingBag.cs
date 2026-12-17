@@ -114,11 +114,66 @@ namespace GameLab.UI
         }
         public void Say(string line,bool instant=false){
             if(aside || Poked && !spoken)EndExpression();
-            battleSpeech=Owner && Owner.Run && Owner.Run.battlePanel.bag==this && !string.IsNullOrEmpty(line)?1.35f:0;
-            speechAnchor.gameObject.SetActive(!string.IsNullOrEmpty(line));
-            speech.textWrappingMode=speechAnchor.sizeDelta.y<72f?TMPro.TextWrappingModes.NoWrap:TMPro.TextWrappingModes.Normal;
-            speech.enableAutoSizing=true;speech.fontSizeMin=16.8f;speech.fontSizeMax=20.4f;
+            // battleSpeech=Owner && Owner.Run && Owner.Run.battlePanel.bag==this && !string.IsNullOrEmpty(line)?1.35f:0;
+            // speechAnchor.gameObject.SetActive(!string.IsNullOrEmpty(line));
+            // speech.textWrappingMode=speechAnchor.sizeDelta.y<72f?TMPro.TextWrappingModes.NoWrap:TMPro.TextWrappingModes.Normal;
+            // speech.enableAutoSizing=true;speech.fontSizeMin=16.8f;speech.fontSizeMax=20.4f;
+            bool visible=!string.IsNullOrWhiteSpace(line);
+            speechAnchor.gameObject.SetActive(visible);
+            speech.enableAutoSizing=false;
+            speech.textWrappingMode=TextWrappingModes.Normal;
+            battleSpeech=0;
+            if(!visible){
+                face.Say("",speech,true);
+                return;
+            }
+            line=FitSpeech(line);
             face.Say(line,speech,instant||root&&root.reduceMotion);
+            if(Owner && Owner.Run && Owner.Run.battlePanel.bag==this)
+                battleSpeech=Mathf.Clamp(line.Length*.06f,1.35f,3.6f);
+        }
+
+        // 첫 글자 전에 전체 문장 실측. 말풍선 꼬리 쪽 기준점 유지
+        string FitSpeech(string line){
+            var topLeft=speechAnchor.anchoredPosition+new Vector2(speechAnchor.rect.xMin,speechAnchor.rect.yMax);
+            float inset=speech.margin.x+speech.margin.z;
+            float limit=topLeft.y>0?264f:352f;
+            float natural=speech.GetPreferredValues(line).x;
+            if(natural>limit-4){
+                var paragraphs=line.Split('\n');
+                for(int i=0;i<paragraphs.Length;i++)
+                    paragraphs[i]=WrapWords(paragraphs[i],limit-4,inset);
+                line=string.Join("\n",paragraphs);
+                natural=speech.GetPreferredValues(line).x;
+            }
+            float width=Mathf.Clamp(Mathf.Ceil(natural)+4f,116f,limit);
+            float height=speech.GetPreferredValues(line,width-inset,float.PositiveInfinity).y;
+            UiWidget.Place(speechAnchor,new Rect(topLeft.x,-topLeft.y,width,Mathf.Max(56f,Mathf.Ceil(height+26))));
+            return line;
+        }
+
+        // 공백만 줄바꿈으로 교체해 입 모양과 글자 표시 시점 유지
+        string WrapWords(string text,float limit,float inset){
+            int start=0;
+            while(start<text.Length){
+                float full=speech.GetPreferredValues(text.Substring(start)).x;
+                if(full<=limit)break;
+                float goal=(full-inset)/Mathf.Ceil((full-inset)/(limit-inset));
+                int split=-1;
+                float best=float.MaxValue;
+                for(int i=text.IndexOf(' ',start+1);i>=0;i=text.IndexOf(' ',i+1)){
+                    float width=speech.GetPreferredValues(text.Substring(start,i-start)).x;
+                    if(width>limit)break;
+                    float error=Mathf.Abs(width-inset-goal);
+                    if(error>best)break;
+                    split=i;
+                    best=error;
+                }
+                if(split<0)break;
+                text=text.Substring(0,split)+"\n"+text.Substring(split+1);
+                start=split+1;
+            }
+            return text;
         }
         public void SetFolded(bool state,bool animate)=>SetFolded(state,animate,true);
         internal void SetFolded(bool state,bool animate,bool sound){
