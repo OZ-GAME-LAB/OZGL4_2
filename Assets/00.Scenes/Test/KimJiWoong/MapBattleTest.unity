@@ -7363,7 +7363,6 @@ GameObject:
   - component: {fileID: 1725630213}
   - component: {fileID: 1725630212}
   - component: {fileID: 1725630211}
-  - component: {fileID: 1725630214}
   m_Layer: 0
   m_Name: Run UI
   m_TagString: Untagged
@@ -7392,7 +7391,7 @@ MonoBehaviour:
   consumablePrice: 8
   lootStage: {fileID: 1945910172}
   lootMaterial: {fileID: 2100000, guid: 722d8a011832e174d831cc30d88200a9, type: 2}
-  useTestRewards: 0
+  useTestRewards: 1
   randomizeTestChests: 1
   normal:
     grade: 1
@@ -7522,39 +7521,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1725630214
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1725630210}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d110f56d2f8a71d4dbb1d5b340d928c2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BattleLootDropper
-  combat: {fileID: 173003}
-  session: {fileID: 1725630211}
-  bands:
-  - lastRound: 5
-    tierWeights: {x: 75, y: 20, z: 5}
-  - lastRound: 10
-    tierWeights: {x: 20, y: 65, z: 15}
-  - lastRound: 15
-    tierWeights: {x: 5, y: 25, z: 70}
-  normalCount: 3
-  eliteMinCount: 3
-  eliteMaxCount: 4
-  midBossCount: 5
-  finalBossCount: 0
-  normalExperience: 6
-  eliteExperience: 10
-  midBossExperience: 15
-  excludedEffectKeys:
-  - Burn
-  - Boost
-  - Weaken
 --- !u!224 &1785519707 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7719228752154846453, guid: c320587f1ae54404cbed24373da1cbe2, type: 3}
