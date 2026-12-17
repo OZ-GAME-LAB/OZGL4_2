@@ -19,7 +19,9 @@ namespace GameLab.UI
             public ItemData[] items=Array.Empty<ItemData>();
         }
 
-        [Header("드롭 연동 전 검수용 보상")]
+        public const int MaxChests=5;
+
+        [Header("임시 상자 지급 · 전투 드롭 연결 전까지")]
         public bool useTestRewards;
         public bool randomizeTestChests=true;
         readonly System.Random rewardRoll=new();
@@ -31,7 +33,6 @@ namespace GameLab.UI
         public RunCoin coin;
         public RunLootAudio lootAudio=new();
         Chest[] rewards;
-        ItemData[] offered;
         bool paid;
         int fightNumber;
         public int FightNumber => fightNumber;
@@ -39,57 +40,73 @@ namespace GameLab.UI
 
         public bool SupplyChest(BattleController owner,Chest value)=>SupplyChests(owner,new[]{value});
 
-        // 전투별 확정 목록 한 번 수신
+        // 전투마다 한 번 수신. 빈 목록은 보상 없음, 내용물 생략 시 개봉 때 추첨
         public bool SupplyChests(BattleController owner,IReadOnlyList<Chest> list)
         {
             if(owner==null || owner!=battle || rewards!=null || paid || (!fighting && !resolving)
-                || list==null || list.Count==0)return false;
+                || list==null || list.Count>MaxChests)return false;
             var snapshot=new Chest[list.Count];
             long coins=0,xp=0;
             for(int i=0;i<list.Count;i++){
                 var value=list[i];
-                if(value==null || value.gold<0 || value.experience<0 || value.items==null
-                    || value.items.Any(x=>!x || (!ui.inventory.library.Find(x)?.sprite && !x.Icon)
+                if(value==null || value.grade is <1 or >3 || value.gold<0 || value.experience<0)return false;
+                var items=value.items??Array.Empty<ItemData>();
+                if(items.Any(x=>!x || (!ui.inventory.library.Find(x)?.sprite && !x.Icon)
                         || x.Data.width<1 || x.Data.height<1))return false;
-                int grade=Mathf.Clamp(value.grade,1,3);
+                int grade=value.grade;
                 int amount=value.gold>0?value.gold:Mathf.Max(1,defaultGold[grade-1]);
                 coins+=amount;
                 xp+=value.experience;
                 if(coins>int.MaxValue-Wallet.Gold || xp>int.MaxValue)return false;
-                snapshot[i]=new Chest{grade=grade,title=value.title,gold=amount,
-                    experience=value.experience,items=value.items.ToArray()};
+                snapshot[i]=new Chest{grade=grade,title=string.IsNullOrEmpty(value.title)?ChestTitle(grade):value.title,
+                    gold=amount,experience=value.experience,items=items.ToArray()};
             }
             rewards=snapshot;
             return true;
         }
 
-        // 복사 씬용 가상 드롭. 경험치는 전투별 고정
-        Chest[] RollTestChests(System.Random rng,int xp)
+        string ChestTitle(int grade)=>(grade==1?normal:grade==2?midBoss:finalBoss).title;
+
+        // 임시 · 전투에서 상자 목록을 넘기기 전까지 수량과 등급만 무작위 지급
+        Chest[] TemporaryChests(int xp)
         {
-            int count=rng.Next(1,5);
-            int total=rng.Next(Math.Max(3,count),6);
-            var result=new Chest[count];
-            var templates=new[]{normal,midBoss,finalBoss};
-            var pool=ui.inventory.library.entries
-                .Where(e=>e.item && e.model && e.sprite)
-                .Select(e=>e.item)
-                .Where(d=>!PendingEffect(d.Data)).ToList();
-            for(int i=0;i<count;i++){
-                int tier=rng.Next(3);
-                var sample=templates[tier];
-                result[i]=new Chest{grade=tier+1,title=sample.title,experience=i==0?xp:0};
-            }
-            int first=rng.Next(count);
-            for(int j=0;j<total;j++){
-                var chest=result[(j+first)%count];
-                var choices=pool.Where(d=>(int)d.Data.tier==chest.grade-1).ToArray();
-                if(choices.Length==0)choices=templates[chest.grade-1].items;
-                if(choices.Length==0)continue;
-                var item=choices[rng.Next(choices.Length)];
-                pool.Remove(item);
-                chest.items=chest.items.Append(item).ToArray();
-            }
+            var result=new Chest[rewardRoll.Next(1,MaxChests+1)];
+            for(int i=0;i<result.Length;i++)
+                result[i]=new Chest{grade=rewardRoll.Next(1,4),experience=i==0?xp:0};
             return result;
+        }
+
+        // 지정된 아이템은 유지하고 나머지만 상자 등급에 맞춰 전투당 총 3~5개
+        void FillChests()
+        {
+            var empty=rewards.Where(c=>c.items.Length==0).ToArray();
+            if(empty.Length==0)return;
+            var database=DataManager.Instance;
+            if(!database){
+                Debug.LogError("전리품을 뽑을 DataManager가 없습니다.",this);
+                return;
+            }
+            var taken=rewards.SelectMany(c=>c.items).Select(d=>d.Data.id).ToHashSet();
+            var pools=new[]{new List<ItemData>(),new List<ItemData>(),new List<ItemData>()};
+            foreach(var item in database.AllItems){
+                if(!item || taken.Contains(item.Data.id))continue;
+                var data=item.Data;
+                int tier=(int)data.tier;
+                if(tier<0 || tier>=pools.Length || data.width<1 || data.height<1 ||
+                   data.Effect==EffectKey.Unknown || PendingEffect(data))continue;
+                var art=ui.inventory.library.Find(item);
+                if(art?.model && art.sprite)pools[tier].Add(item);
+            }
+            int count=Math.Max(empty.Length,rewardRoll.Next(3,6)-rewards.Sum(c=>c.items.Length));
+            int start=rewardRoll.Next(empty.Length);
+            for(int i=0;i<count;i++){
+                var chest=empty[(i+start)%empty.Length];
+                var pool=pools[chest.grade-1];
+                if(pool.Count==0)continue;
+                int pick=rewardRoll.Next(pool.Count);
+                chest.items=chest.items.Append(pool[pick]).ToArray();
+                pool.RemoveAt(pick);
+            }
         }
 
         void StartReward()
@@ -99,10 +116,9 @@ namespace GameLab.UI
                 var main=type switch{NodeType.FinalBoss=>finalBoss,NodeType.MidBoss=>midBoss,_=>normal};
                 var extra=type switch{NodeType.FinalBoss=>extraFinal,NodeType.MidBoss=>extraMid,_=>null};
                 var preview=new[]{main}.Concat(extra??Array.Empty<Chest>()).ToArray();
-                SupplyChests(battle,randomizeTestChests?RollTestChests(rewardRoll,preview.Sum(c=>c.experience)):preview);
+                SupplyChests(battle,randomizeTestChests?TemporaryChests(preview.Sum(c=>c.experience)):preview);
             }
             rewards??=Array.Empty<Chest>();
-            offered=rewards.SelectMany(c=>c.items).ToArray();
             ui.Show("reward");
         }
 
@@ -134,6 +150,8 @@ namespace GameLab.UI
         void OpenChest()
         {
             if(rewards.Length==0){FinishLoot(Array.Empty<int>());return;}
+            FillChests();
+            var offered=rewards.SelectMany(c=>c.items).ToArray();
             if(!ui.inventory.OpenRewards(offered,Math.Max(1,offered.Length),FinishLoot))
                 throw new InvalidOperationException("보상 데이터와 아이콘 연결을 확인하세요.");
             new LootOpening(ui,lootStage,lootMaterial,coffer,coin,lootAudio,rewards,
@@ -147,7 +165,6 @@ namespace GameLab.UI
             ui.Loot?.EndOpening();
             int left=rewards.Sum(c=>c.gold);
             rewards=null;
-            offered=null;
             Wallet.Deposit(left);
             LootConfirmed?.Invoke(fightNumber,picked);
             if(map.IsFinalBossCleared)Result(true);
