@@ -9,7 +9,7 @@ namespace OZGL4.MonsterTest
 {
     public static class EliteBattleTests
     {
-        private const string PrefabFolder = "Assets/02.Prefabs/MonsterTest/Legacy/";
+        private const string PrefabFolder = "Assets/02.Prefabs/Monster/";
 
         [MenuItem("Tools/Monster/Verify Elite Battle Logic")]
         public static void Run()

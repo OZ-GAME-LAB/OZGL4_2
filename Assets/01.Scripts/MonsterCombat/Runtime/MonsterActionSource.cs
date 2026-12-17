@@ -38,9 +38,7 @@ namespace OZGL4.Monsters
             int id = record.id;
             if (id <= 0 || !unit || record.type != DbType(unit.Type) ||
                 record.grade != unit.Grade ||
-                record.hp <= 0 || record.attack < 0 || record.defense < 0 ||
-                record.physicalTaken < 0 || record.magicTaken < 0 || record.chaosTaken < 0 ||
-                record.TotalWeight != 100)
+                record.hp <= 0 || record.attack < 0 || record.TotalWeight != 100)
                 throw new InvalidOperationException($"몬스터 {id} 등급, 타입, 능력치 또는 가중치 오류");
             var expected = record.grade switch
             {

@@ -13,9 +13,7 @@ namespace OZGL4.Monsters
         [SerializeField, Min(0)] float contactSeconds = .15f;
         [SerializeField, Min(.01f)] float returnSeconds = .55f;
         Transform visual;
-        MonsterAppearance look;
         Vector3 home;
-        float travel;
         GameObject projectile;
         Material material;
         int generation;
@@ -41,11 +39,21 @@ namespace OZGL4.Monsters
             {
                 while (token == generation && target && next() is { } step)
                 {
-                    bool reach = step.Strike || step.Action.key == MonsterActionKey.StealGold;
-                    yield return Play(step.Actor.Unit, step.Action.key, reach, target, finished, token);
+                    yield return Play(step, target, finished, token);
                     if (token != generation || !target) yield break;
                     impact(step);
-                    yield return Recover(token, false);
+                    yield return new WaitForSeconds(contactSeconds);
+                    if (token != generation) yield break;
+                    if (projectile) projectile.SetActive(false);
+                    if (visual)
+                    {
+                        var end = visual.localPosition;
+                        for (float t = 0; token == generation && visual && t < 1; t += Time.deltaTime / returnSeconds)
+                        {
+                            visual.localPosition = Vector3.Lerp(end, home, Mathf.SmoothStep(0, 1, t));
+                            yield return null;
+                        }
+                    }
                     if (token == generation) Restore();
                 }
             }
@@ -55,97 +63,18 @@ namespace OZGL4.Monsters
             }
         }
 
-        // 복제 씬의 코어가 처리한 공격을 재생한다. 이 경로는 전투 상태를 변경하지 않는다.
-        internal IEnumerator ShowStrike(MonsterUnit unit, Collider target)
+        IEnumerator Play(Step step, Collider target, Func<bool> finished, int token)
         {
-            if (Busy || !target || !unit || unit.IsDead) yield break;
-            int token = ++generation;
-            Busy = true;
-            try
-            {
-                yield return Play(unit, MonsterActionKey.Attack, true, target, () => false, token, true);
-                if (token == generation) yield return Recover(token, true);
-            }
-            finally
-            {
-                if (token == generation) Cancel();
-            }
-        }
-
-        IEnumerator Recover(int token, bool presentation)
-        {
-            if (!presentation) yield return new WaitForSeconds(contactSeconds);
-            if (token != generation) yield break;
-            if (projectile && projectile.activeSelf)
-            {
-                if (presentation) yield return null;
-                if (token != generation) yield break;
-                projectile.SetActive(false);
-            }
-            if (look && !visual)
-            {
-                float start = travel + (presentation ? Time.deltaTime : contactSeconds);
-                for (float t = start; token == generation && look && t < look.FollowThrough; t += Time.deltaTime)
-                {
-                    if (presentation && look.Reacting) yield break;
-                    look.Return(t, 0);
-                    yield return null;
-                }
-            }
-            if (!visual) yield break;
-            var end = visual.localPosition;
-            float duration = look ? travel + look.FollowThrough : returnSeconds;
-            for (float t = presentation ? Time.deltaTime : 0; token == generation && visual && t < duration; t += Time.deltaTime)
-            {
-                if (presentation && (!look || look.Dying)) yield break;
-                float fraction = look
-                    ? look.Return(t, travel) : Mathf.SmoothStep(0, 1, t / duration);
-                visual.localPosition = Vector3.Lerp(end, home, fraction);
-                yield return null;
-            }
-        }
-
-        IEnumerator Play(MonsterUnit unit, MonsterActionKey action, bool reach, Collider target,
-            Func<bool> finished, int token, bool presentation = false)
-        {
+            var unit = step.Actor.Unit;
             if (!unit || unit.IsDead) yield break;
             var body = unit.GetComponentInChildren<Collider>();
             if (!body) throw new InvalidOperationException($"{unit.name} 공격 콜라이더 누락");
-            bool cast = (reach && unit.Type == MonsterType.Magic) || action == MonsterActionKey.ManaBurn;
+            bool reach = step.Strike || step.Action.key == MonsterActionKey.StealGold;
+            bool cast = (reach && unit.Type == MonsterType.Magic) || step.Action.key == MonsterActionKey.ManaBurn;
             // 루트와 HPPoint는 제자리에 두고 모델과 모델의 콜라이더만 움직인다.
-            if (reach || cast)
-            {
-                look = unit.GetComponent<MonsterAppearance>();
-                if (look)
-                {
-                    look.SetCharging(false);
-                    look.Face(target.transform.position);
-                }
-            }
-            if (action == MonsterActionKey.ChargeHeavyAttack && !reach)
-            {
-                unit.GetComponent<MonsterAppearance>()?.SetCharging(true);
-                yield return new WaitForSeconds(MonsterAppearance.ChargePoseTime);
-                yield break;
-            }
             var start = unit.ProjectileOrigin(body.bounds.center);
             var offset = Vector3.zero;
-            travel = 0;
-            if (cast)
-            {
-                if (look)
-                {
-                    for (float t = 0; t < look.Windup; t += Time.deltaTime)
-                    {
-                        if (token != generation || !unit || unit.IsDead || !target || finished()) yield break;
-                        look.AttackAt(t);
-                        yield return null;
-                    }
-                    start = unit.ProjectileOrigin(body.bounds.center);
-                }
-                ShowProjectile(start);
-                travel = travelSeconds * .5f;
-            }
+            if (cast) ShowProjectile(start);
             else
             {
                 var model = unit.VisualRoot ? unit.VisualRoot : body.transform;
@@ -154,34 +83,14 @@ namespace OZGL4.Monsters
                 visual = model;
                 home = model.localPosition;
                 offset = reach ? ContactOffset(body, target) : Vector3.up * .36f;
-                if (look)
-                {
-                    offset = look.LimitApproach(body.bounds, target.bounds, offset);
-                    travel = look.TravelTime(offset.magnitude);
-                }
                 offset = model.parent.InverseTransformVector(offset);
             }
-            var destination = target.bounds.center;
-            if (presentation && cast)
-            {
-                var surface = target.ClosestPoint(start);
-                destination = surface + (start - surface).normalized * (projectile.transform.lossyScale.x * .5f);
-            }
-            float duration = !look ? travelSeconds : cast ? travel : travel + look.Windup;
-            for (float t = 0; ; t += Time.deltaTime)
+            for (float t = 0; ; t += Time.deltaTime / travelSeconds)
             {
                 if (token != generation || !unit || unit.IsDead || !target || finished()) yield break;
-                if (cast)
-                {
-                    if (look) look.Return(t, 0);
-                    projectile.transform.position = Vector3.Lerp(start, presentation ? destination : target.bounds.center, t / duration);
-                }
-                else
-                {
-                    float fraction = look ? look.Advance(t, travel) : Mathf.SmoothStep(0, 1, t / duration);
-                    visual.localPosition = home + offset * fraction;
-                }
-                if (t >= duration) yield break;
+                if (cast) projectile.transform.position = Vector3.Lerp(start, target.bounds.center, t);
+                else visual.localPosition = home + offset * Mathf.SmoothStep(0, 1, t);
+                if (t >= 1) yield break;
                 yield return null;
             }
         }
@@ -221,8 +130,6 @@ namespace OZGL4.Monsters
 
         void Restore()
         {
-            if (look) look.FinishAction();
-            look = null;
             if (visual) visual.localPosition = home;
             visual = null;
             if (projectile) projectile.SetActive(false);
