@@ -155,5 +155,46 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 100156, guid: 46495000424140c4998bcada76823e59, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8988399245923993750}
   m_SourcePrefab: {fileID: 100100000, guid: 46495000424140c4998bcada76823e59, type: 3}
+--- !u!137 &3241074383454024998 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 13700006, guid: 46495000424140c4998bcada76823e59, type: 3}
+  m_PrefabInstance: {fileID: 3241074383459204736}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3241074383459066894 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 400014, guid: 46495000424140c4998bcada76823e59, type: 3}
+  m_PrefabInstance: {fileID: 3241074383459204736}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3241074383459066958 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 400078, guid: 46495000424140c4998bcada76823e59, type: 3}
+  m_PrefabInstance: {fileID: 3241074383459204736}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &3241074383459301820 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 100156, guid: 46495000424140c4998bcada76823e59, type: 3}
+  m_PrefabInstance: {fileID: 3241074383459204736}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &8988399245923993750
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3241074383459301820}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 02ed5ff09df71c5478bb58c71c5ade75, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterFooting
+  body: {fileID: 3241074383454024998}
+  joints:
+  - {fileID: 3241074383459066894}
+  - {fileID: 3241074383459066958}
+  soleOffset: -0.09955057
+  releaseDistance: 0.12

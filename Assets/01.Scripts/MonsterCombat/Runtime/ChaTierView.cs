@@ -13,6 +13,7 @@ namespace OZGL4.Monsters
         public Transform player, ground;
         readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient)> attacks = new();
         readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role)> models = new();
+        readonly List<GameObject> defeats = new();
         ChaSpellView spells;
         MonsterMotion motion;
         Collider target;
@@ -38,7 +39,14 @@ namespace OZGL4.Monsters
 
         void Unbind()
         {
-            if (current != null) current.EnemyActed -= ShowAttack;
+            if (current != null)
+            {
+                current.EnemyActed -= ShowAttack;
+                current.EnemyDied -= ShowDefeat;
+            }
+            foreach (var visual in defeats)
+                if (visual) Destroy(visual);
+            defeats.Clear();
             current = null;
             foreach (var unit in models.Keys)
                 if (unit) unit.PresentationRequested -= QueueAction;
@@ -67,6 +75,15 @@ namespace OZGL4.Monsters
                 if (player) view.Face(player.position);
             }
             battle.EnemyActed += ShowAttack;
+            battle.EnemyDied += ShowDefeat;
+        }
+
+        void ShowDefeat(int slot)
+        {
+            var unit = demo.Stage.GetUnit(slot);
+            if (!unit || !models.ContainsKey(unit) || !unit.TryGetComponent<MonsterAppearance>(out var view)) return;
+            var visual = view.PlayDefeatVisual(transform, ground.position.y);
+            if (visual) defeats.Add(visual);
         }
 
         // 코어가 피해 계산을 끝낸 뒤 발생하는 이벤트다. 연출에서 피해를 호출하지 않는다.

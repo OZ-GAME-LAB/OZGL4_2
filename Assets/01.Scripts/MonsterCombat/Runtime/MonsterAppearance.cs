@@ -28,6 +28,7 @@ namespace OZGL4.Monsters
         SkinnedMeshRenderer[] skins;
         SkinnedMeshRenderer lightMesh;
         MaterialPropertyBlock lightColor;
+        MonsterFooting footing;
         Mesh sampleMesh;
         float floorOffset;
         Vector3 originalPosition;
@@ -101,7 +102,7 @@ namespace OZGL4.Monsters
             }
             facing.localPosition = originalPosition;
             graph.Evaluate(0);
-            GroundModel();
+            GroundModel(travelWeight > 0 && travel == flight, rest * (1 - travelWeight));
             facing.position += offset;
         }
 
@@ -128,6 +129,7 @@ namespace OZGL4.Monsters
             originalPosition = facing.localPosition;
             if (skins == null)
             {
+                if (directModel) footing = animator.GetComponent<MonsterFooting>();
                 skins = facing.GetComponentsInChildren<SkinnedMeshRenderer>();
                 sampleMesh = new Mesh { name = "Ground sample" };
                 var body = GetComponentInChildren<BoxCollider>();
@@ -208,6 +210,34 @@ namespace OZGL4.Monsters
             if (graph.IsValid()) Set(dead ? Pose.Death : Pose.Hit);
         }
 
+        // 스포너가 즉시 비활성화한 경우에만 외형을 분리해 기존 사망 그래프로 재생한다.
+        internal GameObject PlayDefeatVisual(Transform parent, float floor)
+        {
+            if (!directModel || !facing || !death || gameObject.activeInHierarchy) return null;
+
+            var visual = new GameObject("Defeat Visual");
+            visual.SetActive(false);
+            visual.transform.SetParent(parent, false);
+            visual.transform.SetPositionAndRotation(facing.position, facing.rotation);
+            var copy = visual.AddComponent<MonsterAppearance>();
+            copy.facing = Instantiate(facing, visual.transform, true);
+            copy.animator = copy.facing.GetComponentInChildren<Animator>(true);
+            copy.directModel = true;
+            copy.idle = idle;
+            copy.move = move;
+            copy.attack = attack;
+            copy.hit = hit;
+            copy.death = death;
+            copy.blendSeconds = blendSeconds;
+
+            visual.SetActive(true);
+            copy.SetGround(floor);
+            copy.React(true);
+            copy.HideAfterDeath();
+            Destroy(visual, death.length + .1f);
+            return visual;
+        }
+
         public void HideAfterDeath()
         {
             if (Dying && elapsed < death.length) hideAfterDeath = true;
@@ -229,16 +259,21 @@ namespace OZGL4.Monsters
             tracks[(int)pose].SetTime(time);
             facing.localPosition = originalPosition;
             graph.Evaluate(0);
-            GroundModel();
+            GroundModel(false, mixer.GetInputWeight((int)Pose.Idle));
         }
 
         // 보간된 자세의 최저점을 맞춘다. 루트, 피격 판정과 HP 위치는 그대로 둔다.
-        void GroundModel()
+        void GroundModel(bool airborne, float idleWeight)
         {
+            bool planted = footing && footing.Body && footing.Body.enabled && footing.Body.gameObject.activeInHierarchy &&
+                           pose != Pose.Death && !airborne;
+            if (planted) footing.Plant(facing, idleWeight);
+
             float lowest = float.PositiveInfinity;
             foreach (var skin in skins)
             {
                 if (!skin || !skin.enabled || !skin.gameObject.activeInHierarchy) continue;
+                if (planted && skin != footing.Body) continue;
                 // localToWorldMatrix에서 모델 배율을 한 번만 적용한다.
                 skin.BakeMesh(sampleMesh, useScale: !directModel);
                 sampleMesh.RecalculateBounds();
@@ -249,6 +284,8 @@ namespace OZGL4.Monsters
                            + Mathf.Abs(matrix.m12) * size.z;
                 lowest = Mathf.Min(lowest, matrix.MultiplyPoint3x4(bounds.center).y - half);
             }
+            if (planted) lowest += footing.SoleOffset;
+            if (planted && pose == Pose.Hit && idleWeight > 0) lowest = footing.SupportHeight(facing, lowest);
             if (float.IsFinite(lowest))
                 facing.position += Vector3.up * (facing.position.y + floorOffset - lowest);
         }

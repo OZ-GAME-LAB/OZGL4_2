@@ -87,5 +87,46 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9a073b32d5dfb3c48835fa9cd30cf9aa, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3164055808349848934}
   m_SourcePrefab: {fileID: 100100000, guid: 9a073b32d5dfb3c48835fa9cd30cf9aa, type: 3}
+--- !u!1 &1137479343827222174 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 9a073b32d5dfb3c48835fa9cd30cf9aa, type: 3}
+  m_PrefabInstance: {fileID: 218506762371154895}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3164055808349848934
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1137479343827222174}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 02ed5ff09df71c5478bb58c71c5ade75, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterFooting
+  body: {fileID: 9159685516598766945}
+  joints:
+  - {fileID: 2412459302970189685}
+  - {fileID: 1491272678206383776}
+  soleOffset: -0.091578946
+  releaseDistance: 0.12
+--- !u!4 &1491272678206383776 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1709778134902760815, guid: 9a073b32d5dfb3c48835fa9cd30cf9aa, type: 3}
+  m_PrefabInstance: {fileID: 218506762371154895}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2412459302970189685 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2482200595914073274, guid: 9a073b32d5dfb3c48835fa9cd30cf9aa, type: 3}
+  m_PrefabInstance: {fileID: 218506762371154895}
+  m_PrefabAsset: {fileID: 0}
+--- !u!137 &9159685516598766945 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -282046944500535634, guid: 9a073b32d5dfb3c48835fa9cd30cf9aa, type: 3}
+  m_PrefabInstance: {fileID: 218506762371154895}
+  m_PrefabAsset: {fileID: 0}
