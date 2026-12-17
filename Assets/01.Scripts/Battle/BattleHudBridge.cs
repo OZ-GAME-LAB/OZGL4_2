@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using GameLab.UI;
 using OZGL4.BattleCore;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 /// <summary>
@@ -9,12 +10,14 @@ using UnityEngine.InputSystem;
 /// HUD 코드는 건드리지 않고, 전투 이벤트를 듣고 HUD 의 공개 함수만 부른다.
 ///
 /// 보여 주는 것
-/// - 몬스터 이름표 (이름, HP, 다음 행동 예고). 이름표를 누르면 그 몬스터를 공격
+/// - 몬스터 이름표 (이름, HP, 다음 행동 예고)
+/// - 공격 대상: 이름표나 몬스터 몸을 누르면 그 몬스터가 대상으로 선택된다 (발밑 표시 + 효과음).
+///   전투 시작·대상 사망 시에는 살아 있는 첫 몬스터(도발 중이면 도발한 몬스터)가 자동으로 선택된다
 /// - 플레이어 상태 (HP, 방어도, HP 감소 잔상)
 /// - 층 표시, 턴 표시, 피격 후 체력 예고
 /// - 피해·방어·회복 숫자 연출
-/// - 가방 (PlayerBag 의 아이템). 아이템을 누르면 사용, 공격 아이템은 대상 이름표를 눌러 사용
-///   가방 아래 버튼(Space) = 턴 종료, 아이템을 고른 중에는 선택 취소(Esc)
+/// - 가방 (PlayerBag 의 아이템). 아이템을 누르면 바로 사용, 공격 아이템은 선택된 대상을 공격
+///   가방 아래 버튼(Space) = 턴 종료
 ///
 /// 아직 연결하지 않은 것: 사운드·일시정지 버튼 (전투 레이아웃에서 빼고 그린다), 가방 안 아이템 옮기기
 /// </summary>
@@ -62,8 +65,8 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private TalkingBag bag;              // HUD 안의 가방 화면
     private BagInventory inventory;      // 플레이어 가방 데이터 (PlayerBag)
     private InventoryActions actions;    // 아이템 사용 판정 (보석 보너스, 소모품 제거)
-    private string selectedId;           // 대상을 고르는 중인 공격 아이템 (없으면 null)
-    private int pendingSlot = -1;        // 아이템을 쓸 대상 slot
+    private int targetSlot = -1;         // 지금 선택된 공격 대상 적 slot (없으면 -1)
+    private int pendingSlot = -1;        // 아이템을 쓸 대상 slot (TryApply 로 넘길 값)
 
     // ───────────── 연결 / 해제 ─────────────
 
@@ -232,6 +235,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         bound.PlayerHealed += OnPlayerHealed;
 
         lastHp = playerStatus != null ? playerStatus.CurrentHp : -1;
+        targetSlot = -1; // 새 전투는 대상 없음에서 시작 → Refresh 에서 기본 대상 자동 선택
         if (hud != null)
         {
             BuildAnchors(battle);
@@ -321,6 +325,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         if (bound == null || panel == null) return;
 
         RefreshEnemies();
+        RefreshTarget();
         RefreshPlace();
         RefreshTurn();
         RefreshPlayer();
@@ -471,7 +476,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     // 승패가 나면 턴 표시를 승리/패배로 바꾸고 가방 입력을 막는다. HUD 는 결과 버튼을 누를 때까지 남긴다.
     private void OnBattleEnded(bool victory)
     {
-        CancelSelection();
+        ClearTarget();
         if (bag != null)
         {
             bag.action.button.interactable = false;
@@ -480,39 +485,129 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         Refresh();
     }
 
-    // 이름표를 누름: 공격 아이템을 고른 중이면 그 대상에게 아이템 사용, 아니면 기본 공격
-    private void OnTargetChosen(int slot)
-    {
-        if (bound == null || bound.Phase != BattlePhase.PlayerTurn) return;
-        if (selectedId != null)
-        {
-            BagItem item = FindItem(selectedId);
-            if (item != null) Use(item, slot);
-            return;
-        }
-        // 12/17 전찬우 | 기본 공격 마나 부족 안내
-        if (hud != null && hud.InspectCost != null && !bound.CanAct && bag != null)
-            bag.Say("마나가 부족해.");
-        battleDemo.AttackSlot(slot);
-    }
+    // 이름표를 누름: 그 몬스터를 공격 대상으로 선택 (공격은 하지 않는다)
+    private void OnTargetChosen(int slot) => SelectTarget(slot);
 
-    // 키보드: Space = 가방 아래 버튼 (턴 종료 / 선택 취소), Esc = 선택 취소
+    // 입력 처리
+    // - 마우스 왼쪽 클릭: UI 위가 아니면 몬스터 몸을 눌렀는지 확인해 대상으로 선택
+    // - Space: 가방 아래 버튼 (턴 종료)
     private void Update()
     {
-        if (bag == null || bound == null) return;
-        // 2026-12-16 전찬우 | 메뉴·전투 입력 중복 방지
+        if (bound == null) return;
+        // 메뉴·전투 입력 중복 방지: HUD 가 꺼져 있거나 팝업·입력 차단 중이면 전투 입력을 받지 않는다
         if (panel != null && !panel.gameObject.activeInHierarchy) return;
         if (uiRoot != null && (uiRoot.HasModal || uiRoot.IsBlocked)) return;
+
+        var mouse = Mouse.current;
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame && !IsPointerOverUi())
+        {
+            int slot = PickEnemyUnderMouse(mouse.position.ReadValue());
+            if (slot >= 0) SelectTarget(slot);
+        }
+
         var keys = Keyboard.current;
-        if (keys == null) return;
-        // 12/17 전찬우 | 선택 취소 후에만 설정 진입
-        // if (keys.escapeKey.wasPressedThisFrame) CancelSelection();
+        if (keys == null || bag == null) return;
+        // Esc: 통합 HUD 의 설정 화면 열기
         if (keys.escapeKey.wasPressedThisFrame)
         {
-            if (selectedId != null) CancelSelection();
-            else if (hud != null) hud.OpenSettings?.Invoke();
+            if (hud != null) hud.OpenSettings?.Invoke();
         }
         else if (keys.spaceKey.wasPressedThisFrame && bag.action.button.IsInteractable()) OnBagRequested("action");
+    }
+
+    // ───────────── 공격 대상 선택 ─────────────
+
+    // 적 하나를 공격 대상으로 고른다. 효과음을 내고 발밑 표시를 옮긴다.
+    // 도발 중인 적이 있으면 다른 적은 고를 수 없고, 가방이 그 이유를 말한다.
+    private void SelectTarget(int slot)
+    {
+        if (bound == null || bound.Phase != BattlePhase.PlayerTurn) return;
+        EnemyState enemy = bound.GetEnemy(slot);
+        if (enemy == null || enemy.IsDead) return;
+
+        int forced = bound.ForcedTargetSlot;
+        if (forced >= 0 && forced != slot)
+        {
+            targetSlot = forced;
+            ApplyTargetFocus();
+            if (bag != null) bag.Say($"{DisplayName(bound.GetEnemy(forced))}이 도발 중이라 그쪽만 노릴 수 있어.");
+            return;
+        }
+
+        targetSlot = slot;
+        ApplyTargetFocus();
+        PlaySelectSound();
+        if (bag != null) bag.Say($"{DisplayName(enemy)}을 노린다!");
+    }
+
+    // 대상이 없거나 쓰러졌으면 기본 대상(도발한 적 → 살아 있는 첫 적)으로 바꾸고 표시를 갱신한다
+    private void RefreshTarget()
+    {
+        if (bound == null) return;
+        if (bound.Finished)
+        {
+            ClearTarget();
+            return;
+        }
+
+        int forced = bound.ForcedTargetSlot;
+        EnemyState current = targetSlot >= 0 ? bound.GetEnemy(targetSlot) : null;
+        if (forced >= 0) targetSlot = forced;
+        else if (current == null || current.IsDead) targetSlot = bound.DefaultTargetSlot;
+        ApplyTargetFocus();
+    }
+
+    // 선택된 대상의 이름표 번호로 HUD 의 대상 표시(발밑 링)를 켜고, 가방 얼굴이 그 이름표를 보게 한다
+    private void ApplyTargetFocus()
+    {
+        int index = IndexOf(targetSlot);
+        if (hud != null) hud.Focus(index, index >= 0);
+        if (bag != null) bag.face.target = hud != null && index >= 0 ? hud.plates[index] : null;
+    }
+
+    // 대상 선택을 비우고 표시를 끈다 (전투 끝·HUD 내릴 때)
+    private void ClearTarget()
+    {
+        targetSlot = -1;
+        if (hud != null) hud.Focus(0, false);
+        if (bag != null) bag.face.target = null;
+    }
+
+    // 대상 선택 효과음 (UI 담당 사운드 설정의 select 소리)
+    private void PlaySelectSound()
+    {
+        if (uiRoot == null || uiRoot.style == null || uiRoot.style.sounds == null) return;
+        uiRoot.Play(uiRoot.style.sounds.select);
+    }
+
+    // 마우스가 UI(가방·이름표·버튼 등) 위에 있는지. UI 위 클릭은 몬스터 선택으로 보지 않는다
+    private static bool IsPointerOverUi() =>
+        EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+
+    // 화면 좌표 아래에 있는 살아 있는 몬스터의 slot. 몬스터 몸의 Collider 로 판정하고, 여럿이면 가장 가까운 것. 없으면 -1
+    private int PickEnemyUnderMouse(Vector2 screenPoint)
+    {
+        if (shownEnemies == null || battleDemo.Stage == null) return -1;
+        Camera cam = worldCamera != null ? worldCamera : Camera.main;
+        if (cam == null) return -1;
+
+        Ray ray = cam.ScreenPointToRay(screenPoint);
+        int best = -1;
+        float bestDistance = float.MaxValue;
+        foreach (EnemyState enemy in shownEnemies)
+        {
+            if (enemy.IsDead) continue;
+            OZGL4.Monsters.MonsterUnit unit = battleDemo.Stage.GetUnit(enemy.Slot);
+            if (unit == null) continue;
+            foreach (Collider body in unit.GetComponentsInChildren<Collider>())
+            {
+                if (!body.enabled || !body.Raycast(ray, out RaycastHit hit, 500f)) continue;
+                if (hit.distance >= bestDistance) continue;
+                bestDistance = hit.distance;
+                best = enemy.Slot;
+            }
+        }
+        return best;
     }
 
     // ───────────── 가방 ─────────────
@@ -543,7 +638,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private void HideBag()
     {
         if (bag == null) return;
-        CancelSelection();
+        ClearTarget();
         bag.Requested -= OnBagRequested;
         bag.grid.Chosen -= OnItemChosen;
         bag.grid.Inspected -= OnItemInspected;
@@ -562,21 +657,18 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         var entries = new List<BagEntry>(inventory.Items.Count);
         foreach (var item in inventory.Items) entries.Add(MakeEntry(item));
         bag.grid.Present(inventory.OpenCells, null, entries, inventory.UsedCount);
-        if (selectedId != null && FindItem(selectedId) == null) CancelSelection();
-        else bag.grid.Highlight(selectedId);
     }
 
-    // 마나 표시. 공격 아이템을 고른 중이면 쓸 마나를 미리 표시
+    // 마나 표시 (현재 / 최대)
     private void RefreshMana()
     {
         if (bag == null || playerStatus == null) return;
-        BagItem selected = selectedId != null ? FindItem(selectedId) : null;
-        bag.mana.Display(playerStatus.CurrentMp, playerStatus.MaxMp, selected != null ? selected.Record.manaCost : 0);
-        // 12/17 전찬우 | 선택·마나 변경 시 비용 갱신
-        if(hud != null) hud.CostChanged?.Invoke();
+        bag.mana.Display(playerStatus.CurrentMp, playerStatus.MaxMp, 0);
+        // 마나가 바뀌면 통합 HUD 의 비용 표시도 갱신
+        if (hud != null) hud.CostChanged?.Invoke();
     }
 
-    // 가방 아래 버튼: 고른 아이템이 있으면 선택 취소, 없으면 턴 종료. ("talk" 는 말 걸기 버튼)
+    // 가방 아래 버튼: 턴 종료. ("talk" 는 말 걸기 버튼)
     private void OnBagRequested(string command)
     {
         if (bag == null) return;
@@ -586,19 +678,13 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             return;
         }
         if (command != "action") return;
-        if (selectedId != null) CancelSelection();
-        else battleDemo.EndTurn();
+        battleDemo.EndTurn();
     }
 
-    // 아이템을 누름: 공격 아이템은 대상 고르기로, 나머지는 바로 사용
+    // 아이템을 누름: 공격 아이템은 선택된 대상에게, 나머지는 플레이어에게 바로 사용
     private void OnItemChosen(string id)
     {
         if (bound == null || bound.Phase != BattlePhase.PlayerTurn) return;
-        if (id == selectedId)
-        {
-            CancelSelection();
-            return;
-        }
 
         BagItem item = FindItem(id);
         if (item == null) return;
@@ -609,7 +695,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             bag.Say("보석은 놓아 두기만 하면 효과가 나.");
             return;
         }
-        if (!IsSupported(data.effectKey))
+        if (!IsSupported(data.Effect))
         {
             bag.Say("이건 아직 전투에서 못 써.");
             return;
@@ -620,21 +706,16 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             return;
         }
 
-        if (IsAttack(data.effectKey))
+        if (IsAttack(data.Effect))
         {
-            // 대상 고르기: 기본 대상 이름표에 표시, 이름표를 누르면 사용
-            CancelSelection();
-            selectedId = id;
-            bag.grid.Highlight(id);
-            bag.SetAction("선택 취소", "Esc");
-            int index = IndexOf(bound.DefaultTargetSlot);
-            if (hud != null && index >= 0)
+            // 선택된 대상이 없거나 쓰러졌으면 기본 대상으로 맞춘 뒤 공격
+            RefreshTarget();
+            if (targetSlot < 0)
             {
-                hud.Focus(index, true);
-                bag.face.target = hud.plates[index];
+                bag.Say("공격할 대상이 없어.");
+                return;
             }
-            RefreshMana();
-            bag.Say("누굴 칠까?");
+            Use(item, targetSlot);
             return;
         }
 
@@ -644,7 +725,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     // 아이템 위에 마우스: 피격 후 체력 칸에 아이템 설명을 보여 준다 (벗어나면 원래 예고로)
     private void OnItemInspected(BagItemView view)
     {
-        // 12/17 전찬우 | 통합 HUD의 피해 예고와 비용 분리
+        // 통합 HUD 가 있으면 피해 예고와 마나 비용 표시를 HUD 에 맡긴다
         if (hud != null && hud.InspectCost != null)
         {
             hud.InspectCost(view != null ? view.entry : null);
@@ -669,24 +750,9 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         pendingSlot = slot;
         bool used = actions.TryUse(item, out string message);
         pendingSlot = -1;
-        CancelSelection();
         if (bag == null) return;
-        if (used) bag.React(item.Record.effectKey == "Block" ? BagReaction.Guard : BagReaction.Attack);
+        if (used) bag.React(item.Record.Effect == EffectKey.Block ? BagReaction.Guard : BagReaction.Attack);
         else if (!string.IsNullOrEmpty(message)) bag.Say(message);
-    }
-
-    // 대상 고르기를 취소하고 가방 버튼·마나 표시를 되돌린다
-    private void CancelSelection()
-    {
-        if (selectedId == null) return;
-        selectedId = null;
-        if (hud != null) hud.Focus(0, false);
-        if (bag == null) return;
-        bag.face.target = null;
-        bag.grid.Highlight(null);
-        bag.SetAction(EndTurnLabel, "Space");
-        bag.Say("");
-        RefreshMana();
     }
 
     // IItemTarget: 아이템 효과(effectKey, 수치)를 전투 효과로 바꿔 전투에 적용한다
@@ -699,34 +765,45 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         }
         int cost = data.manaCost;
         BattleItemEffect effect;
-        switch (data.effectKey)
+        EffectKey key = data.Effect;
+        switch (key)
         {
-            case "PhysicalDamage":
-            case "Pierce":
+            case EffectKey.PhysicalDamage:
+            case EffectKey.Pierce:
                 effect = new BattleItemEffect(cost, damage: amount);
                 break;
-            case "Block":
+            case EffectKey.Block:
                 effect = new BattleItemEffect(cost, block: amount);
                 break;
-            case "Heal":
+            case EffectKey.Heal:
                 effect = new BattleItemEffect(cost, heal: amount);
                 break;
-            case "Mana":
+            case EffectKey.Mana:
                 effect = new BattleItemEffect(cost, mana: amount);
                 break;
             default:
+                // 상태 효과 아이템: EffectKey 에 [Status] 가 붙어 있으면 그 받는 쪽에 상태를 건다
+                // (수치 = value, 지속 턴 = duration). 새 상태는 enum 한 줄 + 받는 쪽 구현만 있으면 된다
+                if (BattleStatus.TryCreate(key, amount, data.duration, out BattleStatus status))
+                {
+                    effect = new BattleItemEffect(cost, statuses: new[] { status });
+                    break;
+                }
                 result = "아직 전투에서 쓸 수 없는 효과입니다.";
                 return false;
         }
         return bound.UseItem(effect, pendingSlot, out result);
     }
 
-    // 전투에서 처리하는 아이템 효과
-    private static bool IsSupported(string effectKey) =>
-        effectKey is "PhysicalDamage" or "Pierce" or "Block" or "Heal" or "Mana";
+    // 전투에서 처리하는 아이템 효과 (즉시 효과 + [Status] 가 붙은 상태 효과)
+    private static bool IsSupported(EffectKey key) =>
+        key is EffectKey.PhysicalDamage or EffectKey.Pierce or EffectKey.Block or EffectKey.Heal or EffectKey.Mana
+        || key.IsStatus(out _);
 
-    // 대상을 골라야 하는 효과 (피해)
-    private static bool IsAttack(string effectKey) => effectKey is "PhysicalDamage" or "Pierce";
+    // 대상을 골라야 하는 효과 (피해, 몬스터에게 거는 상태)
+    private static bool IsAttack(EffectKey key) =>
+        key is EffectKey.PhysicalDamage or EffectKey.Pierce
+        || key.IsStatus(out StatusTarget target) && target == StatusTarget.Enemy;
 
     // 가방 아이템 → 가방 화면에 그릴 정보 (그림, 마나, 수치, 설명)
     private BagEntry MakeEntry(BagItem item)
@@ -766,23 +843,29 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private static string KindOf(ItemRecord data) => data.category switch
     {
         ItemCategory.Gem => "gem",
-        ItemCategory.Armor when data.effectKey == "Block" => "shield",
-        ItemCategory.Consumable when data.effectKey == "Mana" => "tonic",
-        ItemCategory.Consumable when data.effectKey != "Pierce" && data.effectKey != "Weaken" => "potion",
+        ItemCategory.Armor when data.Effect == EffectKey.Block => "shield",
+        ItemCategory.Consumable when data.Effect == EffectKey.Mana => "tonic",
+        ItemCategory.Consumable when data.Effect != EffectKey.Pierce && data.Effect != EffectKey.Weaken => "potion",
         ItemCategory.Weapon => "blade",
         _ => "focus",
     };
 
     // 아이템 효과 한 줄 설명
-    private static string Describe(ItemRecord data, int amount) => data.effectKey switch
+    private static string Describe(ItemRecord data, int amount) => data.Effect switch
     {
-        "PhysicalDamage" => $"피해 {amount}",
-        "Pierce" => $"관통 피해 {amount}",
-        "Block" => $"방어도 {amount}",
-        "Heal" => $"체력 {amount} 회복",
-        "Mana" => $"마나 {amount} 회복",
+        EffectKey.PhysicalDamage => $"피해 {amount}",
+        EffectKey.Pierce => $"관통 피해 {amount}",
+        EffectKey.Block => $"방어도 {amount}",
+        EffectKey.Heal => $"체력 {amount} 회복",
+        EffectKey.Mana => $"마나 {amount} 회복",
+        EffectKey.Burn => $"화상 {amount}{TurnsText(data.duration)}",
+        EffectKey.Weaken => $"적 공격력 -{amount}{TurnsText(data.duration)}",
+        EffectKey.Boost => $"공격 피해 +{amount}{TurnsText(data.duration)}",
         _ => data.description,
     };
+
+    // 지속 턴 설명 (0 이하면 전투 끝까지)
+    private static string TurnsText(int turns) => turns > 0 ? $" ({turns}턴)" : " (전투 끝까지)";
 
     // 가방 아이템 id(Uid 글자) → 가방 아이템
     private BagItem FindItem(string id)
