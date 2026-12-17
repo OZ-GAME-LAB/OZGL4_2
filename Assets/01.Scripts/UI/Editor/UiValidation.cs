@@ -20,6 +20,15 @@ namespace GameLab.UI
                 var path=AssetDatabase.GUIDToAssetPath(guid);
                 var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if(!prefab){errors.Add(path);continue;}
+                foreach(var face in prefab.GetComponentsInChildren<BagFace>(true)){
+                    var motion=face.timing;
+                    if(!motion || !motion.idleVoice || !motion.emptyVoice || !motion.hurtVoice || !motion.strapVoice)
+                        errors.Add(path+" 가방 반응음 누락");
+                    foreach(var part in new[]{face.lid,face.iris,face.jaw}){
+                        if(!part || !part.TryGetComponent<BagExpressionMesh>(out var mesh) || !mesh.enabled || mesh.Face!=face)
+                            errors.Add(path+" 눈·지퍼 표정 연결 누락");
+                    }
+                }
                 if(prefab.TryGetComponent<UiRoot>(out var root)){
                     var scaler=root.GetComponent<UnityEngine.UI.CanvasScaler>();
                     if(!scaler || scaler.uiScaleMode!=UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize ||

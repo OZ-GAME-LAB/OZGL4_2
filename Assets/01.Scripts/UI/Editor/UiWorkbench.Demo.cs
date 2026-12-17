@@ -42,7 +42,18 @@ namespace GameLab.UI
                     GUILayout.Label(show.responseDelay.ToString("0.00")+"초",GUILayout.Width(52));
                 }
             }
-            var bag=show.Bag;if(!bag||show.Current=="battle/menu")return;
+            var bag=show.VisibleBag;if(!bag||show.Current=="battle/menu")return;
+            if(!show.Run){
+                using(new EditorGUI.DisabledScope(show.root.reduceMotion || show.root.CapturesGameInput || bag.Arriving || bag.Folded))
+                using(new EditorGUILayout.HorizontalScope()){
+                    GUILayout.Label("가방 표정",GUILayout.Width(64));
+                    if(GUILayout.Button("눈 맞춤"))bag.PreviewExpression(BagExpression.Idle);
+                    if(GUILayout.Button("마나 소진"))bag.PreviewExpression(BagExpression.Empty);
+                    if(GUILayout.Button("체력 부족"))bag.PreviewExpression(BagExpression.Hurt);
+                    if(GUILayout.Button("어깨끈"))bag.PreviewExpression(BagExpression.Strap);
+                }
+            }
+            if(bag!=show.Bag)return;
             if(lastRoute!=show.Current){lastRoute=show.Current;cap=bag.mana.Limit;slotChoice=Mathf.Clamp((bag.grid.Count-12)/3,0,sizesBag.Length-1);}
             using(new EditorGUILayout.HorizontalScope()){
                 if(GUILayout.Button("말하기"))bag.Say(show.active.line);
