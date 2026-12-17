@@ -211,7 +211,8 @@ namespace OZGL4.Monsters
             if (step.Strike)
             {
                 int amount = player.TakeHit(effects.Damage(s.Unit.AttackDamage, a.value, s.SelfPower));
-                if (amount == 0 && s.Unit.Type == MonsterType.Magic)
+                // EnemyActed supplies positive HP damage only. Preserve fully absorbed strikes.
+                if (amount == 0)
                     s.Unit.NotifyPresentation(Key.Attack, null);
                 result = (s.Intent.key == Key.Heal ? "회복 대상 없음 → " : s.Released || a.key == Key.HeavyAttack ? "강" : "") + $"공격 피해 {amount}";
             }

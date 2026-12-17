@@ -182,7 +182,7 @@ namespace OZGL4.Monsters
                     }
             }
             glow.EndFrame();
-            frame += Time.deltaTime * SampleRate;
+            frame += Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
         }
     }
 }

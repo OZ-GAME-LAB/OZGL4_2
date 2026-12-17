@@ -33,9 +33,10 @@ namespace OZGL4.Monsters
         Vector3 originalPosition;
         static readonly int ChargePulse = Shader.PropertyToID("_Pulse");
         public bool Charging => charging;
-        public float Windup => attackSeconds * contact;
-        public float FollowThrough => attackSeconds - Windup;
-        public float TravelTime(float distance) => distance / speed;
+        public float Windup => attackSeconds * contact / PlaybackRate;
+        public float FollowThrough => attackSeconds / PlaybackRate - Windup;
+        float PlaybackRate => directModel ? RoleTempo : 1f;
+        public float TravelTime(float distance) => distance / (speed * PlaybackRate);
 
         Pose pose;
         AnimationClipPlayable[] tracks;
@@ -49,6 +50,10 @@ namespace OZGL4.Monsters
         [SerializeField] bool directModel, twoHandCast, roleMotion;
         [SerializeField] AnimationClip magic, heal, buff, flight;
         [SerializeField, Min(0)] float hoverHeight;
+        [SerializeField, Range(.75f, 1.6f)] float roleTempo = 1.32f;
+        [SerializeField, Min(.1f)] float strideLength = 3.2f;
+        internal float RoleTempo => Mathf.Clamp(roleTempo, .75f, 1.6f);
+        internal float StrideLength => Mathf.Max(.1f, strideLength);
 
         internal bool TwoHandCast => twoHandCast;
         internal bool HasRoleMotion => roleMotion;
@@ -259,7 +264,7 @@ namespace OZGL4.Monsters
         {
             if (!graph.IsValid() || Dying || (directModel && pose == Pose.Hit)) return;
             if (pose != Pose.Attack) Set(Pose.Attack);
-            attackTime = Mathf.Min(attack.length - .0001f, attack.length * Mathf.Clamp01(seconds / attackSeconds));
+            attackTime = Mathf.Min(attack.length - .0001f, attack.length * Mathf.Clamp01(seconds * PlaybackRate / attackSeconds));
         }
 
         // 타격 자세에서 몸이 앞으로 뻗는 거리만큼 일찍 멈춘다.
@@ -327,7 +332,7 @@ namespace OZGL4.Monsters
             if (pose == Pose.Hit && elapsed >= hit.length) Set(charging ? Pose.Charge : Pose.Idle);
             transition += Time.deltaTime;
             float length = tracks[(int)pose].GetAnimationClip().length;
-            float stride = elapsed * Mathf.Clamp(speed / 4, .8f, 1.8f) % length;
+            float stride = elapsed * PlaybackRate * Mathf.Clamp(speed / 4, .8f, 1.8f) % length;
             Sample(pose switch
             {
                 Pose.Attack => attackTime,

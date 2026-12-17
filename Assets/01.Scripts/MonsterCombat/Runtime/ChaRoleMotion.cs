@@ -31,6 +31,17 @@ namespace OZGL4.Monsters
                     if (part.name is "Sword" or "Shield") part.enabled = false;
         }
 
+        // Keep anticipation and contact at the authored phase. Retime travel using world distance.
+        public float Rate(Key key, Vector3 destination, float frame)
+        {
+            if (!Melee(key)) return look.RoleTempo;
+            float Ease(float lo, float hi) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(lo,hi,frame));
+            float flight = Flying ? 1f - Ease(55,85) + Ease(120,155) : 1f - Ease(49,76) + Ease(150,181);
+            float meters = Vector3.ProjectOnPlane(destination - look.transform.position, Vector3.up).magnitude - look.Reach;
+            float movement = Mathf.Clamp((Flying ? 73f : 72f) / 60f / Mathf.Max(.01f,look.TravelTime(meters)), .95f, 1.55f);
+            return Mathf.Lerp(look.RoleTempo, movement, flight);
+        }
+
         public float ReleaseAt(Key key)
         {
             if (Melee(key)) return Flying ? 95 : 112;
@@ -67,7 +78,12 @@ namespace OZGL4.Monsters
                 else
                 {
                     gait = Ease(0,17) - Ease(58,82) + Ease(151,180) - Ease(224,239);
-                    stride = Mathf.Min(frame,240-frame)*.036f % travel.length;
+                    // A forward cycle on both legs of the trip. Turn only the visible rig at the ends.
+                    float distance = Mathf.Max(0, delta.magnitude - look.Reach);
+                    float travelled = distance * (frame < 120 ? approach : 2 - approach);
+                    stride = Mathf.Repeat(travelled / look.StrideLength, 1f) * travel.length;
+                    float turn = Ease(138,174) - Ease(217,239);
+                    view.Facing.rotation *= Quaternion.Euler(0, 180 * turn, 0);
                     weight = Ease(55,77) - Ease(149,177);
                 }
             }
