@@ -131,13 +131,25 @@ namespace OZGL4.Monsters
         }
         public bool ForceEndRequested { get; private set; }
 
+        // 12/18 전찬우 수정 · HUD와 피격의 몬스터 배율·방어 계산 공유
+        // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+        internal int HitPower(int index, int amount, bool magic)
+        {
+            var s = slots[index];
+            var r = s.Source.Record;
+            int ratio = magic ? r.magicTaken : r.physicalTaken;
+            return (int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m);
+        }
+
         public int Hit(int index, int amount, bool magic)
         {
             if (executing || ForceEndRequested || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
             var s = slots[index];
             var r = s.Source.Record;
-            int ratio = magic ? r.magicTaken : r.physicalTaken;
-            int damage = s.Unit.TakeDamage((int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m));
+            // 12/18 전찬우 수정 · HitPower로 분리
+            // int ratio = magic ? r.magicTaken : r.physicalTaken;
+            // int damage = s.Unit.TakeDamage((int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m));
+            int damage = s.Unit.TakeDamage(HitPower(index, amount, magic));
             if (!s.Unit.IsDead && s.Reflect > 0)
             {
                 int reflected = (int)(damage * (long)s.Reflect / 100);

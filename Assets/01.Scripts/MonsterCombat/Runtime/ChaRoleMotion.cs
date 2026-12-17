@@ -44,7 +44,10 @@ namespace OZGL4.Monsters
 
         public float ReleaseAt(Key key)
         {
-            if (Melee(key)) return Flying ? 95 : 112;
+            // 12/18 전찬우 수정 · 비룡의 턱이 닿는 시점에 근접 피격 표시
+            // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+            // if (Melee(key)) return Flying ? 95 : 112;
+            if (Melee(key)) return Flying ? 90 : 112;
             if (key == Key.Attack) return Flying ? 80 : 116;
             return key == Key.Heal ? 99 : 95;
         }

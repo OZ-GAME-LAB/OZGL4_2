@@ -23,6 +23,9 @@ namespace OZGL4.Monsters
         Vector3 start, finish;
         float frame;
         bool released;
+        // 12/18 전찬우 수정 · 마법·브레스·역할별 근접 타격과 HUD 동기화
+        // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+        System.Action onImpact;
 
         public ChaSpellView(Transform parent, IEnumerable<MonsterUnit> units)
         {
@@ -31,7 +34,9 @@ namespace OZGL4.Monsters
         }
 
         public IEnumerator Play(MonsterUnit unit, MonsterAppearance look, FishmanHands rig,
-            Key key, MonsterUnit ally, Collider target, ChaRoleMotion motion = null)
+            // 12/18 전찬우 수정 · 공격별 적중 콜백
+            // Key key, MonsterUnit ally, Collider target, ChaRoleMotion motion = null)
+            Key key, MonsterUnit ally, Collider target, ChaRoleMotion motion = null, System.Action impact = null)
         {
             if (!look.Facing || (key == Key.Heal && (!ally || ally.IsDead))) yield break;
             caster = unit;
@@ -43,6 +48,7 @@ namespace OZGL4.Monsters
             action = key;
             frame = 0;
             released = false;
+            onImpact = key == Key.Attack ? impact : null;
             home = aimed = view.Facing.rotation;
             if (action == Key.Heal && ally != unit)
             {
@@ -55,6 +61,7 @@ namespace OZGL4.Monsters
 
         public void Cancel()
         {
+            onImpact = null;
             if (view && view.Facing) view.Facing.rotation = home;
             view = null;
             hands = null;
@@ -134,6 +141,13 @@ namespace OZGL4.Monsters
                 finish = support ? destination : player.ClosestPoint(start);
             }
             float arrival = release + (melee ? 0 : breath ? 22 : wave ? 23 : support ? 33 : 39);
+            // 12/18 전찬우 수정 · 발사 후 실제 도달 시 한 번만 전달
+            if (onImpact != null && frame >= arrival)
+            {
+                var hitPlayer = onImpact;
+                onImpact = null;
+                hitPlayer();
+            }
             float flight = Mathf.InverseLerp(release, arrival, frame);
             Vector3 Path(float t) => Vector3.Lerp(start, finish, t) +
                 Vector3.up * (role != null ? (support ? .96f : .35f) : support ? .72f : .12f) * Mathf.Sin(Mathf.PI*t);

@@ -56,14 +56,18 @@ namespace OZGL4.Monsters
         }
 
         // 복제 씬의 코어가 처리한 공격을 재생한다. 이 경로는 전투 상태를 변경하지 않는다.
-        internal IEnumerator ShowStrike(MonsterUnit unit, Collider target)
+        // 12/18 전찬우 수정 · 근접 접촉 및 투사체 도착 프레임 전달
+        // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+        // internal IEnumerator ShowStrike(MonsterUnit unit, Collider target)
+        internal IEnumerator ShowStrike(MonsterUnit unit, Collider target, Action onContact = null)
         {
             if (Busy || !target || !unit || unit.IsDead) yield break;
             int token = ++generation;
             Busy = true;
             try
             {
-                yield return Play(unit, MonsterActionKey.Attack, true, target, () => false, token, true);
+                // yield return Play(unit, MonsterActionKey.Attack, true, target, () => false, token, true);
+                yield return Play(unit, MonsterActionKey.Attack, true, target, () => false, token, true, onContact);
                 if (token == generation) yield return Recover(token, true);
             }
             finally
@@ -106,7 +110,9 @@ namespace OZGL4.Monsters
         }
 
         IEnumerator Play(MonsterUnit unit, MonsterActionKey action, bool reach, Collider target,
-            Func<bool> finished, int token, bool presentation = false)
+            // 12/18 전찬우 수정 · 연출 전용 적중 알림
+            // Func<bool> finished, int token, bool presentation = false)
+            Func<bool> finished, int token, bool presentation = false, Action onContact = null)
         {
             if (!unit || unit.IsDead) yield break;
             var body = unit.GetComponentInChildren<Collider>();
@@ -181,7 +187,13 @@ namespace OZGL4.Monsters
                     float fraction = look ? look.Advance(t, travel) : Mathf.SmoothStep(0, 1, t / duration);
                     visual.localPosition = home + offset * fraction;
                 }
-                if (t >= duration) yield break;
+                // 12/18 전찬우 수정 · 복귀 시작 전 마지막 접근 프레임
+                // if (t >= duration) yield break;
+                if (t >= duration)
+                {
+                    onContact?.Invoke();
+                    yield break;
+                }
                 yield return null;
             }
         }

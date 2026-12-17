@@ -152,20 +152,20 @@ PrefabInstance:
       value: 
       objectReference: {fileID: -6650700376483382791, guid: 095c429787212a24ca7d75ff17542d45, type: 3}
     - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: contact
+      value: 0.353
+      objectReference: {fileID: 0}
+    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: animator
       value: 
       objectReference: {fileID: 1712864897840953224}
     - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
-      propertyPath: attackSeconds
-      value: 3.0000005
-      objectReference: {fileID: 0}
-    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
-      propertyPath: contact
-      value: 0.6
-      objectReference: {fileID: 0}
-    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: strikeReach
       value: 2.04
+      objectReference: {fileID: 0}
+    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: attackSeconds
+      value: 3.0000005
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

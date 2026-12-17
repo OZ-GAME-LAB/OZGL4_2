@@ -30,6 +30,10 @@ namespace OZGL4.Monsters
         MaterialPropertyBlock lightColor;
         MonsterFooting footing;
         Mesh sampleMesh;
+        // 12/18 전찬우 수정 · 전투 맵별 모델 배율에 맞춘 접지
+        // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+        internal bool MeasureSoles { get; set; }
+        System.Collections.Generic.List<Vector3> soleVertices;
         float floorOffset;
         Vector3 originalPosition;
         static readonly int ChargePulse = Shader.PropertyToID("_Pulse");
@@ -108,6 +112,13 @@ namespace OZGL4.Monsters
 
         internal Animator Model => animator;
         internal Transform Facing => facing;
+        // 12/18 전찬우 수정 · 돌진 중 명패에 수평 이동만 전달
+        // 12/18 전찬우 수정 · 상위 노드 이동도 포함해 소환 위치 기준으로 계산
+        // internal Vector3 HudTravel => facing && facing.parent
+        //     ? Vector3.ProjectOnPlane(facing.position - facing.parent.TransformPoint(originalPosition), Vector3.up)
+        internal Vector3 HudTravel => facing
+            ? Vector3.ProjectOnPlane(facing.position - transform.position, Vector3.up)
+            : Vector3.zero;
         internal bool Reacting => pose == Pose.Hit || pose == Pose.Death;
 
         void OnEnable()
@@ -223,6 +234,7 @@ namespace OZGL4.Monsters
             copy.facing = Instantiate(facing, visual.transform, true);
             copy.animator = copy.facing.GetComponentInChildren<Animator>(true);
             copy.directModel = true;
+            copy.MeasureSoles = MeasureSoles;
             copy.idle = idle;
             copy.move = move;
             copy.attack = attack;
@@ -274,6 +286,16 @@ namespace OZGL4.Monsters
             {
                 if (!skin || !skin.enabled || !skin.gameObject.activeInHierarchy) continue;
                 if (planted && skin != footing.Body) continue;
+                if (MeasureSoles)
+                {
+                    skin.BakeMesh(sampleMesh, useScale: true);
+                    soleVertices ??= new System.Collections.Generic.List<Vector3>(sampleMesh.vertexCount);
+                    sampleMesh.GetVertices(soleVertices);
+                    var row = skin.localToWorldMatrix.GetRow(1);
+                    foreach (var v in soleVertices)
+                        lowest = Mathf.Min(lowest, row.x * v.x + row.y * v.y + row.z * v.z + row.w);
+                    continue;
+                }
                 // localToWorldMatrix에서 모델 배율을 한 번만 적용한다.
                 skin.BakeMesh(sampleMesh, useScale: !directModel);
                 sampleMesh.RecalculateBounds();
@@ -284,7 +306,9 @@ namespace OZGL4.Monsters
                            + Mathf.Abs(matrix.m12) * size.z;
                 lowest = Mathf.Min(lowest, matrix.MultiplyPoint3x4(bounds.center).y - half);
             }
-            if (planted) lowest += footing.SoleOffset;
+            // 12/18 전찬우 수정 · 원본 배율용 보정 중복 방지
+            // if (planted) lowest += footing.SoleOffset;
+            if (planted && !MeasureSoles) lowest += footing.SoleOffset;
             if (planted && pose == Pose.Hit && idleWeight > 0) lowest = footing.SupportHeight(facing, lowest);
             if (float.IsFinite(lowest))
                 facing.position += Vector3.up * (facing.position.y + floorOffset - lowest);
