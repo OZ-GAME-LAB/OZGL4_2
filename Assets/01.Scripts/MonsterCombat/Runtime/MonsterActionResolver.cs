@@ -211,6 +211,9 @@ namespace OZGL4.Monsters
             if (step.Strike)
             {
                 int amount = player.TakeHit(effects.Damage(s.Unit.AttackDamage, a.value, s.SelfPower));
+                // EnemyActed supplies positive HP damage only. Preserve fully absorbed strikes.
+                if (amount == 0)
+                    s.Unit.NotifyPresentation(Key.Attack, null);
                 result = (s.Intent.key == Key.Heal ? "회복 대상 없음 → " : s.Released || a.key == Key.HeavyAttack ? "강" : "") + $"공격 피해 {amount}";
             }
             else switch (a.key)
@@ -236,6 +239,7 @@ namespace OZGL4.Monsters
                 case Key.Heal:
                     var ally = slots[step.Target];
                     int healed = ally.Unit.Health.Heal(a.value);
+                    if (healed > 0) s.Unit.NotifyPresentation(a.key, ally.Unit);
                     result = (step.Retargeted ? "대상 변경 " : "") + $"{ally.Source.Record.displayName} 회복 +{healed}";
                     break;
                 case Key.ChargeHeavyAttack:
@@ -250,6 +254,7 @@ namespace OZGL4.Monsters
                 case Key.DamageTakenUp:
                 case Key.AllyDamageUp:
                     effects.Apply(s.Unit, a, Round);
+                    if (a.key == Key.AllyDamageUp) s.Unit.NotifyPresentation(a.key, null);
                     result = (a.key == Key.AllyDamageUp ? "강화" : "취약") + $" +{a.value}% / {a.turns}턴";
                     break;
                 default: throw new InvalidOperationException(a.key.ToString());

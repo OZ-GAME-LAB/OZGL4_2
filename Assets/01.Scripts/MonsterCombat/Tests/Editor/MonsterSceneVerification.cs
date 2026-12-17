@@ -13,7 +13,7 @@ namespace OZGL4.MonsterTest.Editor
     internal static class MonsterSceneVerification
     {
         private const string ScenePath = "Assets/00.Scenes/Test/CHA/MonsterTestScene/MonsterQuarterViewTest.unity";
-        private const string PrefabFolder = "Assets/02.Prefabs/Monster/";
+        private const string PrefabFolder = "Assets/02.Prefabs/MonsterTest/Legacy/";
         private const string RunningKey = "OZGL4.MonsterSceneVerification.Running";
         private const string ResultKey = "OZGL4.MonsterSceneVerification.Result";
         private const BindingFlags InstancePrivate = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -205,8 +205,8 @@ namespace OZGL4.MonsterTest.Editor
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             Require(prefab != null && PrefabUtility.GetPrefabAssetType(prefab) == PrefabAssetType.Regular,
                 $"Expected an independent prefab at {path}.");
-            Require(!AssetDatabase.GetDependencies(path).Any(asset => asset.Contains("/MonsterTest/")),
-                $"The team prefab depends on test files: {path}.");
+            Require(!AssetDatabase.GetDependencies(path).Any(asset => asset != path && (asset.Contains("/MonsterTest/") || asset.Contains("/MonsterCombat/Tests/"))),
+                $"Unexpected test dependency in legacy prefab: {path}.");
             var clone = UnityEngine.Object.Instantiate(prefab);
             try
             {
