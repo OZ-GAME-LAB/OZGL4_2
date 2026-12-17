@@ -384,10 +384,15 @@ namespace GameLab.UI
             if(Show.Run || Show.Loot!=null || unpacked.Contains(pick.Item))point=ClearLanding(pick,point);
             bool carried=pointer!=null && pick.Appearance?.model && lifted;
             var grip=carried?lifted.Rotation:Quaternion.Euler(0,0,-90*pick.Item.QuarterTurns);
-            floorMoved=true;
-            if(Reward && !sampleTray)ButtonFinish.SetAvailable(cancel,true);
+            MarkFloorMoved();
             Stage.DropAt(picks,Array.IndexOf(picks,pick),point-floor.rect.center,grip,
                 carried?sway:Vector2.zero,carried?lifted.Length:0,carried?angularSpeed:0);
+        }
+
+        void MarkFloorMoved()
+        {
+            floorMoved=true;
+            if(Reward && !sampleTray)ButtonFinish.SetAvailable(cancel,true);
         }
         // Keep the requested position whenever possible. Search outwards only for an occluded drop.
         Vector2 ClearLanding(InventoryPickButton picked,Vector2 point)
@@ -426,6 +431,23 @@ namespace GameLab.UI
         }
 
         InventoryPickButton hovered;
+        Vector2 tooltipExtent;
+        internal InventoryPickButton PickAt(Vector2 screen,Camera camera)
+        {
+            if(!Sorting || committing || Show.root.CapturesGameInput)return null;
+            InventoryPickButton best=null;
+            float nearest=float.PositiveInfinity, front=float.PositiveInfinity;
+            // 실제 표면 우선, 같은 거리에서는 앞쪽 모델 우선
+            foreach(var pick in picks){
+                if(!pick.Hit(screen,camera,out float gap,out float depth))continue;
+                if(gap>nearest || gap==nearest && depth>front)continue;
+                best=pick;
+                nearest=gap;
+                front=depth;
+            }
+            return best;
+        }
+
         public void InspectOffer(InventoryPickButton pick)
         {
             hovered=pick;
@@ -441,6 +463,7 @@ namespace GameLab.UI
         }
         void PositionTooltip(InventoryPickButton pick)
         {
+            tooltipExtent=pick.Extent;
             var layer=Show.root.tooltipLayer;
             var box=Show.tooltip.panel;
             var pad=box.rect.size*.5f+Vector2.one*12;
@@ -472,11 +495,11 @@ namespace GameLab.UI
         public void TurnOffer(BagItem item,int dir)
         {
             if(!Sorting || Show.root.CapturesGameInput || !arrangement.Rotate(item,dir))return;
-            floorMoved=true;
+            MarkFloorMoved();
             TurnSound(item);
             int index=Array.FindIndex(picks,p=>p.Item==item);
             if(index>=0)Stage.Turn(index,dir);
-            DisplayTray();
+            Stage.Project(picks);
             Note("90도 회전했습니다.");
         }
 
