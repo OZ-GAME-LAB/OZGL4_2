@@ -217,6 +217,9 @@ namespace GameLab.UI
             var origin=grid.CellCenter(item.Position);
             var end=grid.CellCenter(item.Position+item.Size-Vector2Int.one);
             var rt=(RectTransform)outline.transform;
+            // 상인 칸과 가방 칸의 캔버스 배율 차이
+            var unit=rt.parent.InverseTransformVector(grid.content.TransformVector(Vector3.right)).magnitude;
+            rt.localScale=new Vector3(unit,unit,1);
             rt.sizeDelta=(Vector2)item.Size*grid.CellStep-Vector2.one*BagGrid.ItemGap;
             rt.position=(origin+end)*.5f;
             outline.gameObject.SetActive(true);
@@ -225,6 +228,7 @@ namespace GameLab.UI
             preview.gameObject.SetActive(true);
             preview.sprite=appearance.sprite;
             var pose=preview.rectTransform;
+            pose.localScale=rt.localScale;
             pose.sizeDelta=new Vector2(item.Data.Data.width,item.Data.Data.height)*grid.Pitch*appearance.scale;
             pose.localRotation=Quaternion.Euler(0,0,-90*item.QuarterTurns);
             pose.position=rt.position+grid.content.TransformVector(pose.localRotation*(Vector3)(appearance.offset*grid.Pitch));

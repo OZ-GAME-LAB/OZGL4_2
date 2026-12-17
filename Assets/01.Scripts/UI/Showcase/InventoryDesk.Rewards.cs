@@ -338,9 +338,9 @@ namespace GameLab.UI
             }
             var home=(RectTransform)cancel.transform;
             float center=((RectTransform)guidance.transform).anchoredPosition.x;
-            home.anchoredPosition=new Vector2(center-142,home.anchoredPosition.y);
+            home.anchoredPosition=new Vector2(center-150,home.anchoredPosition.y);
             var primary=(RectTransform)(skip.gameObject.activeSelf?skip:confirm).transform;
-            primary.anchoredPosition=new Vector2(center+(loot?142:0),home.anchoredPosition.y);
+            primary.anchoredPosition=new Vector2(center+(loot?150:0),home.anchoredPosition.y);
             trayNote.gameObject.SetActive(!opening);
             if(opening)guidance.text="클릭 또는 Esc로 건너뛰기";
             else if(Show.Loot!=null)guidance.text=unpacked.Count>0?

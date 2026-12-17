@@ -14,40 +14,12 @@ namespace GameLab.UI
         int lit;
         float age;
 
-        // Both the bag (nested in the desk) and the two full-screen pages use this frame.
-        static readonly Rect Page=new Rect(732f,186f,1080f,720f);
-        internal const float ActionY=602.4f,ActionHeight=74.4f;
-        internal static void PlacePage(RectTransform page,RectTransform desk=null)
-        {
-            var rect=Page;
-            if(desk){
-                var corner=desk.anchoredPosition+new Vector2(desk.rect.xMin,desk.rect.yMax);
-                rect.position-=new Vector2(corner.x,-corner.y);
-            }
-            UiWidget.Place(page,rect);
-        }
-
-        public void PlaceActions(UiWidget cancel,UiWidget accept)
-        {
-            transform.SetAsLastSibling();
-            PlacePage((RectTransform)transform);
-            Place(cancel,112.8f);
-            Place(accept,552f);
-
-            void Place(UiWidget button,float left)
-            {
-                UiWidget.Place(button.anchor,new Rect(Page.x+left,Page.y+ActionY-ActionHeight*.5f,415.2f,ActionHeight));
-                UiWidget.Place(button.control.visual,new Rect(0,0,415.2f,ActionHeight));
-                UiWidget.Place(button.texts[0].rectTransform,new Rect(14.4f,0,386.4f,ActionHeight));
-                button.anchor.SetAsLastSibling();
-            }
-        }
-
         internal void FinishActions(UiWidget back,UiWidget submit)
         {
             submit.anchor.gameObject.SetActive(false);
             var pos=back.anchor.anchoredPosition;
-            back.anchor.anchoredPosition=new Vector2(Page.center.x,pos.y);
+            var panel=(RectTransform)transform;
+            back.anchor.anchoredPosition=new Vector2(panel.anchoredPosition.x,pos.y);
             if(back.control.TryGetComponent<ButtonFinish>(out var finish))
                 finish.Present(new UiWidgetState{skin="action"});
         }

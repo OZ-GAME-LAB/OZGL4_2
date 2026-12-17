@@ -135,8 +135,9 @@ namespace GameLab.UI
                 if(data.command is "sound" or "pause")battlePanel.Find(data.key).Apply(data,battlePanel.style);
             SoundState();
             var w=battlePanel.Find("hud_readout_0");
-            UiWidget.Place(w.anchor,new Rect(118.8f,891.6f,458.4f,130.8f));
-            UiWidget.Place(w.graphic.rectTransform,new Rect(0,0,458.4f,130.8f));
+            // 실전 전용 마나 안내 한 줄
+            w.anchor.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,130.8f);
+            UiWidget.Place(w.graphic.rectTransform,new Rect(Vector2.zero,w.anchor.rect.size));
             ButtonSurface.Fit(w.graphic);
             var line=w.texts[5];
             line.gameObject.SetActive(true);

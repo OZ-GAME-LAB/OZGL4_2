@@ -6,13 +6,12 @@ namespace GameLab.UI
     // 공용 HUD 아래의 정보 열. FHD 상단 기준
     internal static class RunMapLayout
     {
-        public const float Axis = 1608;
+        public const float Axis = 1570;
         public const float InfoWidth = 492;
-        public const float ArtCenter = 414;
+        public const float ArtCenter = 410;
         public const float ArtWidth = 618;
-        public const float InfoTop = 589;
+        public const float InfoTop = 567;
         public const float Divider = InfoTop + 120;
-        public const float ButtonY = 891;
     }
 
     // 장소 삽화와 실제 방으로 열리는 원의 중심

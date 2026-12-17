@@ -267,7 +267,7 @@ namespace GameLab.UI
                 Note(item.Record.effectKey is "Burn" or "Weaken" or "Boost"?"전투 효과를 준비 중이라 아직 쓸 수 없습니다.":
                     item.Record.category==ItemCategory.Gem?"보석을 옮기면 효과를 받는 장비가 달라져요.":
                     item.Record.category==ItemCategory.Consumable?"소모품은 전투 중에 사용할 수 있어요.":
-                    "끌어서 옮기고 휠이나 R로 돌리세요. 휴식처에서 장비에 마력을 부여할 수 있어요.");
+                    "휴식처에서 이 장비에 마력을 부여할 수 있어요.");
                 return;
             }
             if(!Show.PracticeTools){

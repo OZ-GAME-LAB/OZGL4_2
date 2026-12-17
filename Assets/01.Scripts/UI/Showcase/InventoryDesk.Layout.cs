@@ -18,6 +18,7 @@ namespace GameLab.UI
         }
 
         public Sprite bagLedger,bagEmblem;
+        [SerializeField] GameObject shortcuts;
         bool layoutReady,ledgerVisible;
 
         void SetDeskLayout(bool tools)
@@ -61,7 +62,8 @@ namespace GameLab.UI
                 Label(hint,520.8f,761.4f,940.8f,39.6f,19.2f);
                 return;
             }
-            WorkshopCard.PlacePage(area,(RectTransform)transform);
+            // 연습판에서 장비 상세로 돌아올 때의 배치
+            Place(area,487.2f,450,1080,720);
             Place(portrait.rectTransform,328.8f,206.4f,168f,168f);
             Label(category,736.8f,108f,468f,43.2f,24f);
             Label(title,736.8f,175.2f,542.4f,80.4f,48f);
@@ -70,11 +72,11 @@ namespace GameLab.UI
             Label(area.Find("Combat").GetComponent<TMP_Text>(),189.6f,438f,146.4f,43.2f,25.2f,true);
             Label(stats,480f,438f,444f,43.2f,22.8f,true);
             Place((RectTransform)expand.transform,858f,438f,218.4f,60f);
-            Label(feedback,540f,Show.Run?548.4f:511.2f,916.8f,40.8f,21.6f);
-            Place((RectTransform)enhance.transform,252f,WorkshopCard.ActionY,273.6f,WorkshopCard.ActionHeight);
-            Place((RectTransform)remove.transform,540f,WorkshopCard.ActionY,273.6f,WorkshopCard.ActionHeight);
+            Label(feedback,540f,Show.Run?536f:511.2f,916.8f,40.8f,21.6f);
+            Place((RectTransform)enhance.transform,252f,617,273.6f,74.4f);
+            Place((RectTransform)remove.transform,540f,617,273.6f,74.4f);
             if(Show.Run)Place((RectTransform)discard.transform,830.4f,438f,225.6f,62.4f);
-            else Place((RectTransform)discard.transform,828f,WorkshopCard.ActionY,273.6f,WorkshopCard.ActionHeight);
+            else Place((RectTransform)discard.transform,828f,617,273.6f,74.4f);
             Label(hint,540f,663.6f,940.8f,38.4f,19.2f);
         }
 
@@ -93,6 +95,9 @@ namespace GameLab.UI
             lootButton.gameObject.SetActive(tools);
             area.Find("Combat").GetComponent<TMP_Text>().text=tools?"연습 전투":"수납 현황";
             if(!tools)stats.text=$"{Model.UsedCount} / {Model.OpenCount}칸 사용      ·      빈칸 {Model.OpenCount-Model.UsedCount}개";
+            bool guide=Show.Run && !Expanding;
+            shortcuts.SetActive(guide);
+            hint.gameObject.SetActive(!guide);
             hint.text=Expanding?"클릭  칸 선택 및 해제      ·      Esc  선택 초기화":ControlsHint;
         }
     }

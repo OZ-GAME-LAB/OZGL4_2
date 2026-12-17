@@ -40,6 +40,7 @@ namespace GameLab.UI
             if(currentPanel.bagSlot&&currentPanel.bagSlot.gameObject.activeSelf){
                 Bag=currentPanel.bag;
                 readout=currentPanel.Find("hud_readout_0");
+                if(readout!=null)readoutY=readout.anchor.anchoredPosition.y;
                 RefreshForecast();
                 Bag.Requested+=Handle;Bag.FoldOffset+=MoveReadout;
                 Bag.grid.Chosen+=Pick;Bag.grid.Inspected+=Inspect;Bag.grid.Dropped+=Move;Bag.grid.CellClicked+=Cell;
@@ -80,9 +81,10 @@ namespace GameLab.UI
             if(readout==null)return;
             if(tooltip&&tooltip.panel.gameObject.activeSelf)tooltip.Hide();
             var a=readout.anchor;
-            a.anchoredPosition=new Vector2(a.anchoredPosition.x,-(BagOffset()+703.2f+a.rect.height*.5f-shift));
+            float travel=shift-(active.folded?TalkingBag.FoldTravel:0);
+            a.anchoredPosition=new Vector2(a.anchoredPosition.x,readoutY+travel*currentPanel.bagSlot.localScale.y);
         }
-        float BagOffset()=>-currentPanel.bagSlot.anchoredPosition.y;
+        float readoutY;
         public void LookAt(int i){
             if(!Bag)return;
             if(i<0||i>=EnemyCount)return;

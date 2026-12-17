@@ -454,9 +454,6 @@ namespace GameLab.UI
             {
                 var widget = Widget("control_j-btn_" + i);
                 widget.control.ClickSound = i == 2 ? gate.waypoint : gate.depart;
-                var button = widget.anchor;
-                float side = (width - button.rect.width) * .5f;
-                button.anchoredPosition = new Vector2(axis + (i == 2 ? -side : side), -RunMapLayout.ButtonY);
             }
             Display(source, SelectNode, still);
             Button(2, "선택 위치", "center", Selected != null);

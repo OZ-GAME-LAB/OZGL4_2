@@ -8,6 +8,7 @@ namespace GameLab.UI
     {
         public RectTransform page;
         public Sprite room;
+        [SerializeField] UiWidgetState clearAction,expandAction;
         public TMP_Text before,after,hint;
         public StitchLine thread,progress;
         public void Present(UiPanel panel,TalkingBag bag,BagInventory model,bool minimal)
@@ -33,15 +34,13 @@ namespace GameLab.UI
             thread.Display(grid,model,minimal);
             progress.Display(null,model,minimal);
             bag.SetStatus($"{count} / {total}칸 선택");
-            Place(1,"growth:clear","다시 고르기",count>0,914.4f);
-            Place(0,"action",total+"칸 확장",remaining==0,1262.4f);
-            void Place(int index,string command,string text,bool active,float left){
-                var w=panel.Find("control_j-btn_"+index);
-                UiWidget.Place(w.anchor,new Rect(left,789.6f,324f,74.4f));
-                UiWidget.Place(w.control.visual,new Rect(0,0,324f,74.4f));
-                UiWidget.Place(w.texts[0].rectTransform,new Rect(9.6f,0,304.8f,74.4f));
-                w.texts[0].fontSize=22.8f;
-                w.control.command=command;w.texts[0].text=text;
+            UpdateAction(clearAction,clearAction.labels[0].text,count>0);
+            UpdateAction(expandAction,total+"칸 확장",remaining==0);
+
+            void UpdateAction(UiWidgetState action,string text,bool active){
+                var w=panel.Find(action.key);
+                if(w.control.command!=action.command)w.Apply(action,panel.style);
+                w.texts[0].text=text;
                 w.control.button.interactable=active;
                 w.control.Refresh();
                 w.texts[0].alpha=active?1:.62f;

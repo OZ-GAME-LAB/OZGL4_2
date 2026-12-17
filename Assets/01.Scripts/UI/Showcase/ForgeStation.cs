@@ -48,7 +48,8 @@ namespace GameLab.UI
                 back.texts[0].text="가방으로";
             }
             submit=panel.Find("control_j-btn_3");
-            card.PlaceActions(back,submit);
+            back.anchor.SetAsLastSibling();
+            submit.anchor.SetAsLastSibling();
             if(arrival && arrival.Ready)arrival.Prepare(show);
             bag.Configure(false,new Rect(492f,121.2f,336f,88.8f),"","가방 정리","",true);
             bag.fold.interactable=false;
