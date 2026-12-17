@@ -109,6 +109,7 @@ namespace GameLab.UI
 
         void BattleLabels()
         {
+            battlePanel.battle.BossEncounter=map.Current?.Type is NodeType.MidBoss or NodeType.FinalBoss;
             var place=battlePanel.Find("hud_place_0").texts;
             place[1].text=map.Data.FloorCount+"층";
             place[2].gameObject.SetActive(false);

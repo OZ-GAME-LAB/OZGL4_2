@@ -18,6 +18,7 @@ namespace GameLab.UI
         public event System.Action<int> TargetChosen;
         internal System.Action OpenSettings,CostChanged;
         internal System.Action<BagEntry> InspectCost;
+        internal bool BossEncounter { get; set; }
         public int VisibleCount{get;private set;}
         [System.Serializable] public struct Anchor{
             public int id;
@@ -122,6 +123,15 @@ namespace GameLab.UI
             if(panel && panel.bagSlot && panel.bagSlot.gameObject.activeInHierarchy)
                 left=panel.bagSlot.anchoredPosition.x+panel.bagSlot.rect.width*panel.bagSlot.localScale.x+14.4f;
             float x=Mathf.Clamp(head.x,left+size.x*.5f,area.x-size.x*.5f-12f);
+            // 단독 보스는 제목과 턴 표시 사이에 명패 배치
+            if(BossEncounter && expected==1){
+                var title=panel.Find("hud_place_0").anchor;
+                var turn=panel.Find("hud_turn-stamp_0").anchor;
+                const float gap=16.8f;
+                float min=Mathf.Max(left,title.anchoredPosition.x+title.rect.xMax)+gap+size.x*.5f;
+                float max=turn.anchoredPosition.x+turn.rect.xMin-gap-size.x*.5f;
+                if(min<=max)return new Vector2(Mathf.Clamp(x,min,max),-gap-half);
+            }
             float top=-127.2f-half, bottom=-area.y+189.6f+half;
             float y=Mathf.Clamp(head.y+half+9.6f,bottom,top);
             // Keep clustered plates above the actors. At the top edge try the adjacent columns.
