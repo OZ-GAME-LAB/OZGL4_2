@@ -13,6 +13,8 @@ namespace GameLab.UI
         public Button[] targets;
         public CanvasGroup value;
         public UiPanel panel;
+        public BattleItemCue itemCue;
+        public Transform ground;
         public event System.Action<int> TargetChosen;
         internal System.Action OpenSettings,CostChanged;
         internal System.Action<BagEntry> InspectCost;
@@ -152,10 +154,18 @@ namespace GameLab.UI
                 if(on)tr.anchoredPosition=PlacePlate(i,p);
                 if(i==target){
                     Vector2 pos=default;
-                    bool visible=on&&a.feet&&Project(a.feet.position,out pos);
+                    bool visible=on&&a.feet;
+                    if(visible){
+                        var point=a.feet.position;
+                        if(ground)point=ground.position+Vector3.ProjectOnPlane(point-ground.position,ground.up);
+                        visible=Project(point,out pos);
+                    }
                     targetRing.gameObject.SetActive(visible);if(visible)targetRing.anchoredPosition=pos;
                 }
             }
+        }
+        void OnEnable(){
+            if(target>=0 && target<plates.Length && panel.bag)panel.bag.face.target=plates[target];
         }
         void OnDestroy()=>numbers?.Release();
         bool hidingForSettings;
@@ -168,9 +178,10 @@ namespace GameLab.UI
         }
         void OnDisable(){
             numbers?.Clear();
-            target=-1;targetRing.gameObject.SetActive(false);value.alpha=0;pulse=-1;
+            targetRing.gameObject.SetActive(false);value.alpha=0;pulse=-1;
             lifeTrail.gameObject.SetActive(false);
             if(hidingForSettings)return;
+            target=-1;
             actors=null;world=null;canvas=null;
         }
     }

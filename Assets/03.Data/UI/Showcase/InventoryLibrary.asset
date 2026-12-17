@@ -3606,6 +3606,8 @@ MonoBehaviour:
     floorLength: 297.6
     scale: 0.9
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0.355}
+    edge: {x: 0, y: -0.46}
     catalogScale: 0.9919355
     preview: 0
   - item: {fileID: 5800151876884896245, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3616,6 +3618,8 @@ MonoBehaviour:
     floorLength: 324
     scale: 0.875
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 1
     preview: 0
   - item: {fileID: 4952400353173068729, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3626,6 +3630,8 @@ MonoBehaviour:
     floorLength: 104.4
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.7016129
     preview: 0
   - item: {fileID: -1919825499013715672, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3636,6 +3642,8 @@ MonoBehaviour:
     floorLength: 220.8
     scale: 0.9
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.7580645
     preview: 0
   - item: {fileID: -1348249708684089657, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3646,6 +3654,8 @@ MonoBehaviour:
     floorLength: 142.8
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.7016129
     preview: 0
   - item: {fileID: 8416819072622248506, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3656,6 +3666,8 @@ MonoBehaviour:
     floorLength: 60
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.62903225
     preview: 0
   - item: {fileID: -6841780698512511216, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3666,6 +3678,8 @@ MonoBehaviour:
     floorLength: 61.2
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.57258064
     preview: 0
   - item: {fileID: 4298736732888782560, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3676,6 +3690,8 @@ MonoBehaviour:
     floorLength: 63.6
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.6048387
     preview: 0
   - item: {fileID: 8184365820656554221, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3686,6 +3702,8 @@ MonoBehaviour:
     floorLength: 355.2
     scale: 0.9
     offset: {x: 0, y: 0}
+    grip: {x: 0.02, y: 0.35}
+    edge: {x: 0.28, y: -0.457}
     catalogScale: 0.9919355
     preview: 0
   - item: {fileID: -6737508463795787153, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3696,6 +3714,8 @@ MonoBehaviour:
     floorLength: 184.8
     scale: 0.88
     offset: {x: 0, y: -0.025}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.7741935
     preview: 0
   - item: {fileID: -7283582539885707126, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3706,6 +3726,8 @@ MonoBehaviour:
     floorLength: 284.4
     scale: 0.9
     offset: {x: 0, y: 0}
+    grip: {x: 0.03, y: 0.275}
+    edge: {x: 0.16, y: -0.46}
     catalogScale: 0.9516129
     preview: 0
   - item: {fileID: -2107831599170470305, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3716,6 +3738,8 @@ MonoBehaviour:
     floorLength: 254.4
     scale: 0.9
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.8064516
     preview: 0
   - item: {fileID: -5411884563507746940, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3726,6 +3750,8 @@ MonoBehaviour:
     floorLength: 148.8
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.75
     preview: 0
   - item: {fileID: -6073755774214153661, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3736,6 +3762,8 @@ MonoBehaviour:
     floorLength: 63.6
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.67741936
     preview: 0
   - item: {fileID: 6903065684209148536, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3746,6 +3774,8 @@ MonoBehaviour:
     floorLength: 67.2
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.61290324
     preview: 0
   - item: {fileID: -2734690061177855178, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3756,6 +3786,8 @@ MonoBehaviour:
     floorLength: 68.4
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.63709676
     preview: 0
   - item: {fileID: 2721721023521102768, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3766,6 +3798,8 @@ MonoBehaviour:
     floorLength: 339.6
     scale: 0.9
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: -0.34}
+    edge: {x: 0.427, y: 0.253}
     catalogScale: 0.9516129
     preview: 0
   - item: {fileID: 587271876529310024, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3776,6 +3810,8 @@ MonoBehaviour:
     floorLength: 361.2
     scale: 0.9
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.9919355
     preview: 0
   - item: {fileID: 3303216154417982135, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3786,6 +3822,8 @@ MonoBehaviour:
     floorLength: 332.4
     scale: 0.8645
     offset: {x: -0.075, y: 0.05}
+    grip: {x: -0.23, y: -0.305}
+    edge: {x: 0.459, y: 0.255}
     catalogScale: 0.9516129
     preview: 0
   - item: {fileID: -2130086398058246315, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3796,6 +3834,8 @@ MonoBehaviour:
     floorLength: 270
     scale: 0.9
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.83870965
     preview: 0
   - item: {fileID: -152238873820441814, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3806,6 +3846,8 @@ MonoBehaviour:
     floorLength: 154.8
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.7258065
     preview: 0
   - item: {fileID: 4520602700754034811, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3816,6 +3858,8 @@ MonoBehaviour:
     floorLength: 73.2
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.7096774
     preview: 0
   - item: {fileID: 6874636134040342036, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3826,6 +3870,8 @@ MonoBehaviour:
     floorLength: 75.6
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.66935486
     preview: 0
   - item: {fileID: -565450350188636504, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3836,6 +3882,8 @@ MonoBehaviour:
     floorLength: 76.8
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.6935484
     preview: 0
   - item: {fileID: 5518147606159947278, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3846,6 +3894,8 @@ MonoBehaviour:
     floorLength: 99.6
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.67741936
     preview: 0
   - item: {fileID: 1308594623426450869, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3856,6 +3906,8 @@ MonoBehaviour:
     floorLength: 103.2
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.62903225
     preview: 0
   - item: {fileID: 5170078354862429772, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3866,6 +3918,8 @@ MonoBehaviour:
     floorLength: 112.8
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.6854839
     preview: 0
   - item: {fileID: -4141574373662735830, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3876,6 +3930,8 @@ MonoBehaviour:
     floorLength: 108
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.6854839
     preview: 0
   - item: {fileID: -803305766912201475, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
@@ -3886,6 +3942,8 @@ MonoBehaviour:
     floorLength: 110.4
     scale: 0.82
     offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
     catalogScale: 0.66129035
     preview: 0
   backgrounds:

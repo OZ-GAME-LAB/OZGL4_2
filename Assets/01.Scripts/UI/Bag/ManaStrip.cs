@@ -15,6 +15,10 @@ namespace GameLab.UI
         public int Limit{get;private set;}
         public int Reserved{get;private set;}
         float pulse;
+        float shortage;
+        Color normal;
+        public void Denied(){if(shortage<=0)normal=count.color;shortage=.48f;}
+        void OnDisable(){if(shortage>0)count.color=normal;shortage=0;}
         public void Display(int value,int limit,int reserve=0){
             pulse=Value==value&&Reserved==reserve?0:1;
             Limit=Mathf.Max(1,limit);Value=Mathf.Clamp(value,0,Limit);Reserved=Mathf.Clamp(reserve,0,Value);
@@ -37,6 +41,10 @@ namespace GameLab.UI
             }
         }
         public void Tick(float time,float dt,bool reduce){
+            if(shortage>0){
+                shortage=Mathf.Max(0,shortage-dt);
+                count.color=Color.Lerp(normal,new Color32(255,126,83,255),Mathf.SmoothStep(0,1,shortage*4));
+            }
             pulse=Mathf.Max(0,pulse-dt/style.feedback.glintDuration);
             if(large.activeSelf)return;
             for(int i=0;i<Value;i++){

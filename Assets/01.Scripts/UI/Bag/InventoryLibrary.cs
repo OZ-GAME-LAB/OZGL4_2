@@ -17,6 +17,8 @@ namespace GameLab.UI
         [Range(0.3f,1.2f)] public float scale = 0.9f;
         [Tooltip("칸 기준 중심 이동. 오른쪽, 위쪽이 양수입니다.")]
         public Vector2 offset;
+        [Tooltip("베기 동작의 손잡이와 날 끝. 정면 이미지 중심은 (0, 0), 오른쪽 위는 (0.5, 0.5)")]
+        public Vector2 grip, edge;
         [Tooltip("도감과 상점에서만 적용하는 아이콘 배율입니다.")]
         [Range(.5f,1.1f)] public float catalogScale = 1f;
         public bool preview;
