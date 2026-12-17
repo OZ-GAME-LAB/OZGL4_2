@@ -50,7 +50,8 @@ namespace GameLab.UI
             bag.transform.parent.SetAsLastSibling();
             counter.SetAsLastSibling();
             bag.Configure(false,new Rect(492f,121.2f,336f,88.8f),"","가방 정리","",true);
-            bag.ask.interactable=bag.fold.interactable=false;
+            bag.fold.interactable=false;
+            bag.ask.interactable=true;
             bag.Requested+=BagAction;
             if(show.Run)bag.mana.Display(show.Run.player.CurrentMp,show.Run.player.MaxMp);
             else bag.mana.Display(show.inventory.Target.Mana,PracticeTarget.MaxMana);

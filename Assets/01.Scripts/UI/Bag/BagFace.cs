@@ -47,13 +47,13 @@ namespace GameLab.UI
             float extent=Mathf.Max(1,delta<0?-min:max);
             return Mathf.Sin(Mathf.Clamp(delta/extent,-1,1)*1.5707963f);
         }
-        internal Vector2 Aim(){
-            if(lookHold>0)return manual;
+        internal Vector2 Aim(bool cursorOnly=false){
+            if(!cursorOnly && lookHold>0)return manual;
             if(!canvas)canvas=GetComponentInParent<Canvas>()?.rootCanvas;
             if(!canvas)return Vector2.zero;
             var screen=(RectTransform)canvas.transform;
             Vector2 center=screen.InverseTransformPoint(bed.rectTransform.position),p;
-            if(target)p=screen.InverseTransformPoint(target.position);
+            if(!cursorOnly && target)p=screen.InverseTransformPoint(target.position);
             else{
                 var cursor=Pointer.current;
                 if(cursor==null)return Vector2.zero;
@@ -70,11 +70,26 @@ namespace GameLab.UI
             var delta=screen.InverseTransformPoint(world)-screen.InverseTransformPoint(bed.rectTransform.position);
             return new Vector2((float)System.Math.Tanh(delta.x/330f),-(float)System.Math.Tanh(delta.y/330f));
         }
-        void DrawEye(float shut){
-            float t=.5f+.315f*Mathf.Clamp(pose.gaze.x,-1,1);
+        void EyeLimits(float t,out float top,out float bottom){
             float f=t*(eye.top.Length-1);
             int a=(int)f,b=Mathf.Min(a+1,eye.top.Length-1);
-            float top=Mathf.Lerp(eye.top[a],eye.top[b],f-a),bottom=Mathf.Lerp(eye.bottom[a],eye.bottom[b],f-a);
+            top=Mathf.Lerp(eye.top[a],eye.top[b],f-a);
+            bottom=Mathf.Lerp(eye.bottom[a],eye.bottom[b],f-a);
+        }
+        internal bool HitsEye(Vector2 screenPoint){
+            var box=bed.rectTransform;
+            var cam=bed.canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:bed.canvas.worldCamera;
+            if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(box,screenPoint,cam,out var p))return false;
+            var uv=Rect.PointToNormalized(box.rect,p);
+            float t=(uv.x-eye.left)/eye.span;
+            if(t<0 || t>1 || !box.rect.Contains(p))return false;
+            EyeLimits(t,out float top,out float bottom);
+            float y=1-uv.y;
+            return y>=top && y<=bottom;
+        }
+        void DrawEye(float shut){
+            float t=.5f+.315f*Mathf.Clamp(pose.gaze.x,-1,1);
+            EyeLimits(t,out float top,out float bottom);
             float x=eye.left+eye.span*t, y=Mathf.Lerp(top,bottom,.49f+.37f*pose.gaze.y);
             var size=bed.rectTransform.sizeDelta;
             iris.rectTransform.anchoredPosition=new Vector2((x-eye.width*.5f)*size.x,-(y-eye.height*.5f)*size.y);

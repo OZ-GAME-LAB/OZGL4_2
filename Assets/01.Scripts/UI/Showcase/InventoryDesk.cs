@@ -311,8 +311,7 @@ namespace GameLab.UI
         {
             var root=Show.root;
             if(!clip)clip=fallback;
-            if(!clip || !root.voice || root.muted || root.volume<=0 || root.style.sounds.volume<=0)return;
-            root.voice.PlayOneShot(clip,root.style.sounds.volume*Mathf.Clamp01(root.volume));
+            if(!root.PlayContact(clip))return;
             LastBagSound=clip;
             BagSoundCount++;
         }

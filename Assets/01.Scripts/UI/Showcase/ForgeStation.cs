@@ -53,7 +53,7 @@ namespace GameLab.UI
             if(arrival && arrival.Ready)arrival.Prepare(show);
             bag.Configure(false,new Rect(492f,121.2f,336f,88.8f),"","가방 정리","",true);
             bag.fold.interactable=false;
-            bag.ask.interactable=false;
+            bag.ask.interactable=true;
             bag.Requested+=BagAction;
             bag.grid.CanDrag=false;
             bag.grid.FitAllCells=true;

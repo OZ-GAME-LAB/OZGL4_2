@@ -23,6 +23,7 @@ MonoBehaviour:
   emptyVoice: {fileID: 8300000, guid: e645471ed80b0974f8562777c0ad9e10, type: 3}
   hurtVoice: {fileID: 8300000, guid: 3807c7fbaf146c8499ee1b7845e2417b, type: 3}
   strapVoice: {fileID: 8300000, guid: cdf3d319360d6244cb34707b72a599c9, type: 3}
+  blink: {fileID: 8300000, guid: b95a4b253d3231147b1ff6100c2a99dc, type: 3}
   tracks:
   - part: pack-flap
     degrees: 2.8

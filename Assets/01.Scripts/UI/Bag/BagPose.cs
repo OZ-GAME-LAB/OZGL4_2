@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 namespace GameLab.UI
 {
-    public enum BagExpression { None, Idle, Empty, Hurt, Strap }
+    public enum BagExpression { None, Idle, Empty, Hurt, Strap, Flinch, Protest, Sulk }
 
     internal struct BagPose
     {
@@ -28,6 +28,11 @@ namespace GameLab.UI
         {
             switch (reaction)
             {
+                case BagExpression.Flinch:
+                case BagExpression.Protest:
+                case BagExpression.Sulk:
+                    Poke(reaction,t);
+                    break;
                 case BagExpression.Idle:
                     gaze=Vector2.Lerp(new Vector2(.76f,.45f),new Vector2(-.55f,.22f),Ease((t-.56f)*8));
                     gaze=Vector2.Lerp(gaze,new Vector2(.035f,-.06f),Ease((t-1.28f)*8));
@@ -75,6 +80,51 @@ namespace GameLab.UI
                     pupil=.13f*Pulse(t,2.92f,.36f);
                     break;
             }
+        }
+
+        void Poke(BagExpression reaction,float t)
+        {
+            float duck=Pulse(t,.083f,.08f);
+            float bounce=Pulse(t,.26f,.13f);
+            float close=Ease(t/.046f);
+            lean=-2.65f*duck+1.05f*bounce;
+            rise=-10.5f*duck+4.1f*bounce;
+            mouth=.24f*bounce;
+            if(reaction==BagExpression.Flinch){
+                blink=Max(close*(1-Ease((t-.108f)/.105f)),.98f*Blink(t,.246f,.164f));
+                float surprise=Pulse(t,.49f,.17f);
+                wide=1.18f*surprise;
+                pupil=-.31f*surprise;
+                smile=-.48f*surprise;
+                gaze=Vector2.Lerp(new Vector2(-.68f,.51f),gaze,Ease((t-.24f)/.14f));
+                return;
+            }
+            if(reaction==BagExpression.Protest){
+                // 피했다가 포인터를 다시 노려보는 시차
+                float turn=Ease((t-.18f)/.24f)*(1-Ease((t-2.08f)/.53f));
+                blink=Max(close*(1-Ease((t-.19f)/.14f)),Blink(t,1.76f,.13f));
+                gaze=Vector2.Lerp(new Vector2(.89f,-.32f),gaze,Ease((t-.38f)/.09f));
+                gaze.x-=.12f*Pulse(t,.57f,.072f);
+                lean+=2.16f*turn-1.4f*Pulse(t,.67f,.11f);
+                rise+=3.6f*turn-4.1f*Pulse(t,.73f,.1f);
+                wide=Pulse(t,.38f,.1f);
+                pupil=-.21f*turn;
+                squint=1.04f*turn;
+                brow=-.88f*turn;
+                smile=-1.04f*turn;
+                return;
+            }
+            // 움츠리고 실눈으로 살핀 뒤 한 번 더 감았다 복귀
+            float hide=close*(1-Ease((t-1.03f)/.38f));
+            float peek=Ease((t-.92f)/.32f)*(1-Ease((t-1.91f)/.27f));
+            blink=Max(hide+.56f*peek*(1-hide),Blink(t,1.844f,.245f));
+            gaze=Vector2.Lerp(new Vector2(-.86f,.25f),gaze,Ease((t-1.38f)/.145f));
+            lean+=-2.2f*hide+1.8f*peek+1.5f*Pulse(t,.46f,.12f)-.94f*Pulse(t,.69f,.1f);
+            rise+=-8.2f*hide+2.7f*peek-2.6f*Pulse(t,1.92f,.083f);
+            smile=-1.08f*(hide+peek*.42f);
+            pupil=-.18f*peek;
+            squint=.63f*peek;
+            wide=.76f*Pulse(t,2.13f,.14f);
         }
 
         internal void Chest(float t)
