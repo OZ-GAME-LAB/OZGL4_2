@@ -12,6 +12,13 @@ namespace GameLab.UI
         public Vector2Int minimumSide=new(5,7);
         [Min(2)] public int basePrice=12, tierStep=8, consumablePrice=8;
 
+        // 현재 전투 수신기 기준. 첫 전투 전에는 미연결 몬스터 효과만 제외
+        internal bool PendingEffect(ItemRecord item)
+        {
+            if(!OZGL4.BattleCore.BattleStatus.TryCreate(item.Effect,item.value,item.duration,out var status))return false;
+            return battle!=null?!battle.Statuses.CanApply(status,out _):item.Effect is EffectKey.Burn or EffectKey.Weaken;
+        }
+
         internal MerchantStock OpenStock()
         {
             bool later=Floor>=largerShopFloor;
@@ -31,7 +38,7 @@ namespace GameLab.UI
 
     public sealed partial class MerchantCounter
     {
-        bool Unavailable(BagItem item,bool sale)=>show.Run && !sale && item.Record.effectKey is "Burn" or "Boost" or "Weaken";
+        bool Unavailable(BagItem item,bool sale)=>show.Run && !sale && show.Run.PendingEffect(item.Record);
         void ConnectGrids(bool active)
         {
             if(!active)show.inventory.CancelTrade();

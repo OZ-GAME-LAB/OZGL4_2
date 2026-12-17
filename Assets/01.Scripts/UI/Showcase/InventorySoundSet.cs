@@ -9,6 +9,15 @@ namespace GameLab.UI
         public const string ResourcePath = "GameLab/InventorySounds";
 
         [System.Serializable]
+        public struct Feedback
+        {
+            public AudioClip button, choose, blink;
+            public AudioClip steel, brace, magic, rift, arcane, elixir, hex, relay;
+        }
+
+        public Feedback feedback;
+
+        [System.Serializable]
         public struct Surface
         {
             public AudioClip weapon, armor, gem, consumable;

@@ -166,11 +166,10 @@ namespace GameLab.UI
             if(!fighting || !battlePanel.gameObject.activeInHierarchy)return;
             var line=battlePanel.Find("hud_readout_0").texts[5];
             var entry=inspectedGear;
-            bool shortfall=player.CurrentMp<(entry?.cost??1);
+            bool shortfall=entry!=null && player.CurrentMp<entry.cost;
             line.color=shortfall?new Color32(255,164,130,255):Root.style.theme.brass;
             if(entry==null){
-                line.text=battlePanel.bag.action.shortcut.text=="Esc"?"대상을 고르세요    ·    Esc  취소":
-                    shortfall?"마나 부족    ·    기본 공격에 마나 1 필요":"적 명패 클릭    ·    기본 공격    마나 1";
+                line.text="적 클릭으로 대상 변경    ·    아이템 클릭으로 사용";
                 return;
             }
             string cost=entry.cost<0?"":shortfall?$"마나 {entry.cost} 필요":$"마나 {entry.cost}";

@@ -28,9 +28,44 @@ namespace GameLab.UI
         Action dragCancel,targetingCancel;
         float lastSound=-1;
         Coroutine fade;
-        // A screen change stops its own effects while the button that opened it finishes.
-        public void PlayButton(AudioClip clip) => Play(clip,buttonVoice);
-        public void Play(AudioClip clip) => Play(clip,voice);
+        internal InventorySoundSet.Feedback Feedback { get; private set; }
+
+        void Awake()
+        {
+            var sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);
+            if(sounds)Feedback=sounds.feedback;
+        }
+
+        // 같은 입력으로 전용 효과음이 난 경우 공용 클릭 생략
+        int clickFrame=-1,contactFrame=-1;
+        public void PlayButton(AudioClip custom=null)
+        {
+            if(custom)Play(custom,buttonVoice);
+            else clickFrame=Time.frameCount;
+        }
+        void LateUpdate()
+        {
+            if(clickFrame==Time.frameCount && clickFrame!=contactFrame && style && style.sounds)
+                Play(Feedback.button ? Feedback.button : style.sounds.ButtonClick,buttonVoice);
+        }
+        internal bool PlayContact(AudioClip clip)
+        {
+            if(!PlayAccent(clip,1f))return false;
+            contactFrame=Time.frameCount;
+            return true;
+        }
+        internal bool PlayAccent(AudioClip clip,float gain)
+        {
+            if(!clip || !voice || muted || !style || !style.sounds || volume<=0 || style.sounds.volume<=0)return false;
+            voice.PlayOneShot(clip,style.sounds.volume*Mathf.Clamp01(volume)*gain);
+            return true;
+        }
+        public void Play(AudioClip clip)
+        {
+            if(clip && Feedback.choose && style && style.sounds && clip==style.sounds.select)
+                clip=Feedback.choose;
+            Play(clip,voice);
+        }
         void Play(AudioClip clip,AudioSource channel)
         {
             if (!clip || !channel || muted || !style || !style.sounds) return;

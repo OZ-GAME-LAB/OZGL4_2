@@ -689,6 +689,8 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         BagItem item = FindItem(id);
         if (item == null) return;
         ItemRecord data = item.Record;
+        // 12/17 전찬우 · 전투 가방 거절 연출 연결
+        var cue = hud ? hud.itemCue : null;
 
         if (data.category == ItemCategory.Gem)
         {
@@ -697,11 +699,13 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         }
         if (!IsSupported(data.Effect))
         {
+            if (cue) cue.Deny(item);
             bag.Say("이건 아직 전투에서 못 써.");
             return;
         }
         if (playerStatus != null && !playerStatus.CanUseMp(data.manaCost))
         {
+            if (cue) cue.Deny(item, true);
             bag.Say("마나가 부족해.");
             return;
         }
@@ -712,6 +716,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             RefreshTarget();
             if (targetSlot < 0)
             {
+                if (cue) cue.Deny(item);
                 bag.Say("공격할 대상이 없어.");
                 return;
             }
@@ -748,11 +753,24 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         if (actions == null || item == null) return;
         pendingSlot = slot;
+        // 12/17 전찬우 · 소모 전 아이콘 위치 보관
+        var cue = hud ? hud.itemCue : null;
+        if (cue) cue.Prepare(item);
         bool used = actions.TryUse(item, out string message);
         pendingSlot = -1;
         if (bag == null) return;
-        if (used) bag.React(item.Record.Effect == EffectKey.Block ? BagReaction.Guard : BagReaction.Attack);
-        else if (!string.IsNullOrEmpty(message)) bag.Say(message);
+        // 12/17 전찬우 · 사용 결과와 장비별 연출 동기화
+        // if (used) bag.React(item.Record.Effect == EffectKey.Block ? BagReaction.Guard : BagReaction.Attack);
+        // else if (!string.IsNullOrEmpty(message)) bag.Say(message);
+        if (cue) cue.Resolve(used);
+        else if (used) bag.React(item.Record.Effect == EffectKey.Block ? BagReaction.Guard : BagReaction.Attack);
+        if (!used && !string.IsNullOrEmpty(message))
+        {
+            // 12/17 전찬우 · 미연결 상태 키 대신 전투용 안내
+            bool pending = BattleStatus.TryCreate(item.Record.Effect, item.Record.value, item.Record.duration, out var status)
+                && bound != null && !bound.Statuses.CanApply(status, out _);
+            bag.Say(pending ? "이 효과는 아직 쓸 수 없어." : message);
+        }
     }
 
     // IItemTarget: 아이템 효과(effectKey, 수치)를 전투 효과로 바꿔 전투에 적용한다

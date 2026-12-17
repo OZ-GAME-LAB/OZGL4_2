@@ -62,8 +62,13 @@ namespace GameLab.UI
                 Bag.mana.Display(active.mana,active.limit,aimed?.cost??0);
                 Bag.action.button.interactable=Current!="expand";Bag.action.Refresh();
                 if(aimed!=null){selection=aimed.id;Bag.grid.Highlight(selection);root.SetTarget(CancelSelection);LookAt(0);DescribeGear(aimed);}
-                if(active.mode=="motion")Bag.React(BagReaction.Attack);
-                if(active.mode=="guard")Bag.React(BagReaction.Guard);
+                if(active.mode=="motion" || active.mode=="guard"){
+                    bool guard=active.mode=="guard";
+                    var gear=System.Array.Find(active.items,it=>guard?it.kind=="shield":it.kind=="blade");
+                    if(currentPanel.battle && currentPanel.battle.itemCue && gear?.source!=null)
+                        currentPanel.battle.itemCue.ShowExample(gear);
+                    else Bag.React(guard?BagReaction.Guard:BagReaction.Attack);
+                }
                 PreviewAction();
             }
             EnterScene();
@@ -144,7 +149,10 @@ namespace GameLab.UI
             if(id==selection){CancelSelection();return;}
             if(item.cost<0){Inspect(Bag.grid.Items[System.Array.IndexOf(active.items,item)]);return;}
             if(tooltip)tooltip.Hide();
-            if(item.cost>Bag.mana.Value){Describe("마나가 부족합니다.","다른 장비를 고르세요.");return;}
+            if(item.cost>Bag.mana.Value){
+                currentPanel.battle.itemCue?.ShowExample(item,true);
+                Describe("마나가 부족합니다.","다른 장비를 고르세요.");return;
+            }
             var current=Bag.grid.Items[System.Array.IndexOf(active.items,item)];
             Vector2 end=root.screens.InverseTransformPoint(current.transform.position);
             Vector2 source=root.screens.InverseTransformPoint(Bag.mana.transform.position);
@@ -291,8 +299,9 @@ namespace GameLab.UI
                     int i=Target;
                     bool hit=item.definition && item.definition.Data.effectKey is "PhysicalDamage" or "Pierce";
                     if(active.screen=="enemy"||active.mode=="expanded"||i>0||(!hit && item.kind!="shield")){
-                        Bag.React(item.kind=="shield"?BagReaction.Guard:BagReaction.Attack);
                         CancelSelection();
+                        if(currentPanel.battle.itemCue && item.source!=null)currentPanel.battle.itemCue.ShowExample(item);
+                        else Bag.React(item.kind=="shield"?BagReaction.Guard:BagReaction.Attack);
                     }else {Show(mode,true);PreviewAction(item);}
                     if(arena)arena.React(-1,true);
                     PresentResult(item,i);

@@ -51,6 +51,7 @@ namespace GameLab.UI
                     if(GUILayout.Button("마나 소진"))bag.PreviewExpression(BagExpression.Empty);
                     if(GUILayout.Button("체력 부족"))bag.PreviewExpression(BagExpression.Hurt);
                     if(GUILayout.Button("어깨끈"))bag.PreviewExpression(BagExpression.Strap);
+                    if(GUILayout.Button("눈 찌르기"))bag.PreviewExpression(BagExpression.Protest);
                 }
             }
             if(bag!=show.Bag)return;

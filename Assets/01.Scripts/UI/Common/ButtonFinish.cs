@@ -17,6 +17,19 @@ namespace GameLab.UI
         ButtonArt Current => pageArt ?? art;
         bool allowed;
 
+        protected override void Awake()
+        {
+            base.Awake();
+            if(!TryGetComponent<UiControl>(out _))
+                GetComponent<Button>().onClick.AddListener(PlayClick);
+        }
+
+        void PlayClick()
+        {
+            var root=GetComponentInParent<UiRoot>(true);
+            if(root)root.PlayButton();
+        }
+
         protected override void OnEnable()
         {
             button = GetComponent<Button>();

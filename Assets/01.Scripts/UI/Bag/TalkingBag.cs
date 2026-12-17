@@ -63,7 +63,7 @@ namespace GameLab.UI
             rest=rig.anchoredPosition;
             leather=new BagDeformation(this);
             fold.onClick.AddListener(()=>SetFolded(!Folded,true));
-            ask.onClick.AddListener(()=>Requested?.Invoke("talk"));
+            ask.onClick.AddListener(TouchFace);
             action.Clicked+=b=>Requested?.Invoke("action");
         }
         void OnEnable(){root=GetComponentInParent<UiRoot>();}
@@ -113,7 +113,8 @@ namespace GameLab.UI
             arrow.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));arrow.text=cancel?"×":"→";
         }
         public void Say(string line,bool instant=false){
-            if(aside)EndExpression();
+            if(aside || Poked && !spoken)EndExpression();
+            battleSpeech=Owner && Owner.Run && Owner.Run.battlePanel.bag==this && !string.IsNullOrEmpty(line)?1.35f:0;
             speechAnchor.gameObject.SetActive(!string.IsNullOrEmpty(line));
             speech.textWrappingMode=speechAnchor.sizeDelta.y<72f?TMPro.TextWrappingModes.NoWrap:TMPro.TextWrappingModes.Normal;
             speech.enableAutoSizing=true;speech.fontSizeMin=16.8f;speech.fontSizeMax=20.4f;
@@ -144,7 +145,7 @@ namespace GameLab.UI
             FoldOffset?.Invoke(shift);
         }
         public void React(BagReaction kind)=>React(kind,true);
-        void React(BagReaction kind,bool sound){
+        internal void React(BagReaction kind,bool sound){
             motionTime=0;
             var m=style.bag;
             strength=kind switch {BagReaction.Close=>-.82f,BagReaction.Open=>.98f,BagReaction.Attack=>m.lunge/6,
@@ -165,6 +166,10 @@ namespace GameLab.UI
             else if(landing<1)landing=reduce?1:Mathf.Min(1,landing+dt);
             if(previous!=folded)FoldPose();
             Perform(dt,reduce);mana.Tick(time,dt,reduce);
+            if(battleSpeech>0 && !aside && !face.Speaking){
+                battleSpeech-=dt;
+                if(battleSpeech<=0)speechAnchor.gameObject.SetActive(false);
+            }
             ApplyPose(reduce);
         }
         void ApplyPose(bool reduce){

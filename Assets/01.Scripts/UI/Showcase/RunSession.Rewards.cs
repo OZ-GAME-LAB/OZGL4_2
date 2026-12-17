@@ -73,7 +73,7 @@ namespace GameLab.UI
             var pool=ui.inventory.library.entries
                 .Where(e=>e.item && e.model && e.sprite)
                 .Select(e=>e.item)
-                .Where(d=>d.Data.effectKey is not ("Burn" or "Boost" or "Weaken")).ToList();
+                .Where(d=>!PendingEffect(d.Data)).ToList();
             for(int i=0;i<count;i++){
                 int tier=rng.Next(3);
                 var sample=templates[tier];

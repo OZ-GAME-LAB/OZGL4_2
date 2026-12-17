@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 44c16c748627dee49bc5fa4a9e748bbe, type: 3}
   m_Name: UISoundProfile
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UISoundProfile
-  select: {fileID: 8300000, guid: d26e384942dd81940a2391e657387eaa, type: 3}
+  select: {fileID: 8300000, guid: 7a585deb24e78a644bc6ab87d2189793, type: 3}
   expand: {fileID: 8300000, guid: 5c1b415907c099e41a0f43125861a58c, type: 3}
   hit: {fileID: 8300000, guid: 40ecbb18f7c81634d8c3b5a56fea3db0, type: 3}
   jingle: {fileID: 8300000, guid: 93ce381f118b28940a68eae7887bcbcd, type: 3}
-  button: {fileID: 8300000, guid: 866fac9e7aac71646a1025b9576a3b65, type: 3}
+  button: {fileID: 8300000, guid: fd427864d3adea747bf4b642a88b2d78, type: 3}
   volume: 0.35
   cooldown: 0.12
