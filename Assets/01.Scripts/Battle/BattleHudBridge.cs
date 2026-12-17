@@ -688,7 +688,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             bag.Say("보석은 놓아 두기만 하면 효과가 나.");
             return;
         }
-        if (!IsSupported(data.effectKey))
+        if (!IsSupported(data.Effect))
         {
             bag.Say("이건 아직 전투에서 못 써.");
             return;
@@ -699,7 +699,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             return;
         }
 
-        if (IsAttack(data.effectKey))
+        if (IsAttack(data.Effect))
         {
             // 선택된 대상이 없거나 쓰러졌으면 기본 대상으로 맞춘 뒤 공격
             RefreshTarget();
@@ -738,7 +738,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         bool used = actions.TryUse(item, out string message);
         pendingSlot = -1;
         if (bag == null) return;
-        if (used) bag.React(item.Record.effectKey == "Block" ? BagReaction.Guard : BagReaction.Attack);
+        if (used) bag.React(item.Record.Effect == EffectKey.Block ? BagReaction.Guard : BagReaction.Attack);
         else if (!string.IsNullOrEmpty(message)) bag.Say(message);
     }
 
@@ -752,34 +752,45 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         }
         int cost = data.manaCost;
         BattleItemEffect effect;
-        switch (data.effectKey)
+        EffectKey key = data.Effect;
+        switch (key)
         {
-            case "PhysicalDamage":
-            case "Pierce":
+            case EffectKey.PhysicalDamage:
+            case EffectKey.Pierce:
                 effect = new BattleItemEffect(cost, damage: amount);
                 break;
-            case "Block":
+            case EffectKey.Block:
                 effect = new BattleItemEffect(cost, block: amount);
                 break;
-            case "Heal":
+            case EffectKey.Heal:
                 effect = new BattleItemEffect(cost, heal: amount);
                 break;
-            case "Mana":
+            case EffectKey.Mana:
                 effect = new BattleItemEffect(cost, mana: amount);
                 break;
             default:
+                // 상태 효과 아이템: EffectKey 에 [Status] 가 붙어 있으면 그 받는 쪽에 상태를 건다
+                // (수치 = value, 지속 턴 = duration). 새 상태는 enum 한 줄 + 받는 쪽 구현만 있으면 된다
+                if (BattleStatus.TryCreate(key, amount, data.duration, out BattleStatus status))
+                {
+                    effect = new BattleItemEffect(cost, statuses: new[] { status });
+                    break;
+                }
                 result = "아직 전투에서 쓸 수 없는 효과입니다.";
                 return false;
         }
         return bound.UseItem(effect, pendingSlot, out result);
     }
 
-    // 전투에서 처리하는 아이템 효과
-    private static bool IsSupported(string effectKey) =>
-        effectKey is "PhysicalDamage" or "Pierce" or "Block" or "Heal" or "Mana";
+    // 전투에서 처리하는 아이템 효과 (즉시 효과 + [Status] 가 붙은 상태 효과)
+    private static bool IsSupported(EffectKey key) =>
+        key is EffectKey.PhysicalDamage or EffectKey.Pierce or EffectKey.Block or EffectKey.Heal or EffectKey.Mana
+        || key.IsStatus(out _);
 
-    // 대상을 골라야 하는 효과 (피해)
-    private static bool IsAttack(string effectKey) => effectKey is "PhysicalDamage" or "Pierce";
+    // 대상을 골라야 하는 효과 (피해, 몬스터에게 거는 상태)
+    private static bool IsAttack(EffectKey key) =>
+        key is EffectKey.PhysicalDamage or EffectKey.Pierce
+        || key.IsStatus(out StatusTarget target) && target == StatusTarget.Enemy;
 
     // 가방 아이템 → 가방 화면에 그릴 정보 (그림, 마나, 수치, 설명)
     private BagEntry MakeEntry(BagItem item)
@@ -819,23 +830,29 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private static string KindOf(ItemRecord data) => data.category switch
     {
         ItemCategory.Gem => "gem",
-        ItemCategory.Armor when data.effectKey == "Block" => "shield",
-        ItemCategory.Consumable when data.effectKey == "Mana" => "tonic",
-        ItemCategory.Consumable when data.effectKey != "Pierce" && data.effectKey != "Weaken" => "potion",
+        ItemCategory.Armor when data.Effect == EffectKey.Block => "shield",
+        ItemCategory.Consumable when data.Effect == EffectKey.Mana => "tonic",
+        ItemCategory.Consumable when data.Effect != EffectKey.Pierce && data.Effect != EffectKey.Weaken => "potion",
         ItemCategory.Weapon => "blade",
         _ => "focus",
     };
 
     // 아이템 효과 한 줄 설명
-    private static string Describe(ItemRecord data, int amount) => data.effectKey switch
+    private static string Describe(ItemRecord data, int amount) => data.Effect switch
     {
-        "PhysicalDamage" => $"피해 {amount}",
-        "Pierce" => $"관통 피해 {amount}",
-        "Block" => $"방어도 {amount}",
-        "Heal" => $"체력 {amount} 회복",
-        "Mana" => $"마나 {amount} 회복",
+        EffectKey.PhysicalDamage => $"피해 {amount}",
+        EffectKey.Pierce => $"관통 피해 {amount}",
+        EffectKey.Block => $"방어도 {amount}",
+        EffectKey.Heal => $"체력 {amount} 회복",
+        EffectKey.Mana => $"마나 {amount} 회복",
+        EffectKey.Burn => $"화상 {amount}{TurnsText(data.duration)}",
+        EffectKey.Weaken => $"적 공격력 -{amount}{TurnsText(data.duration)}",
+        EffectKey.Boost => $"공격 피해 +{amount}{TurnsText(data.duration)}",
         _ => data.description,
     };
+
+    // 지속 턴 설명 (0 이하면 전투 끝까지)
+    private static string TurnsText(int turns) => turns > 0 ? $" ({turns}턴)" : " (전투 끝까지)";
 
     // 가방 아이템 id(Uid 글자) → 가방 아이템
     private BagItem FindItem(string id)

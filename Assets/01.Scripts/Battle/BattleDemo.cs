@@ -194,6 +194,8 @@ public sealed class BattleDemo : MonoBehaviour
     public void EndTurn() => Battle?.EndTurn();
 
     // 결과 버튼: 승리면 won, 패배면 lost 를 알린다 (RunFlow.OnBattleWon / OnBattleLost 에 연결됨)
+    // 알린 뒤에는 무대의 몬스터를 지운다. 몬스터 스폰 지점은 전투 화면 오브젝트 밖에 있어서,
+    // 지우지 않으면 패배로 끝났을 때 살아 있던 몬스터가 지도·타이틀 화면에도 남는다.
     public void Finish()
     {
         if (Battle == null || !Battle.Finished) return;
@@ -202,6 +204,7 @@ public sealed class BattleDemo : MonoBehaviour
         Finished?.Invoke(victory);
         if (victory) won.Invoke();
         else lost.Invoke();
+        stage.Clear();
     }
 
     // 지금 씬을 다시 불러온다 (전투 단독 테스트용)

@@ -75,6 +75,13 @@ public sealed class BattleStage
         bound = null;
     }
 
+    /// <summary>무대의 몬스터 오브젝트와 체력바를 모두 지운다 (전투를 마치고 다른 화면으로 넘어갈 때).</summary>
+    public void Clear()
+    {
+        unitsBySlot.Clear();
+        if (spawner != null) spawner.Clear();
+    }
+
     // 생성된 몬스터를 slot 순서대로 EnemySpec 으로 바꾼다. HP·공격력은 스포너가 데이터로 초기화한 값.
     private List<EnemySpec> CollectSpecs()
     {

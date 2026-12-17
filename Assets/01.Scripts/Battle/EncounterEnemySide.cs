@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using OZGL4.BattleCore;
 using OZGL4.Monsters;
@@ -12,8 +12,13 @@ using OZGL4.Monsters;
 ///
 /// HP의 주인은 MonsterUnit(몬스터 쪽)이다. 그래서 이 모드에서는 BattleStage 가 피해를 따로 복사하지 않는다.
 /// 몬스터 데이터(ID, 행동 시트)가 완전하지 않으면 TryCreate 가 false 를 돌려주고, 호출자는 SimpleEnemySide 를 쓴다.
+///
+/// 상태 효과 (화상, 약화 ...): MonsterEncounter 가 IEnemyStatusReceiver 를 구현하면 그대로 넘긴다.
+/// 구현하지 않았으면 어떤 상태도 받지 않는다고 답해서, 그런 아이템은 쓰기 전에 거절된다.
+/// MonsterEncounter 가 IStatusTurnListener / IStatusReset 도 구현하면 턴 시작 알림·전투 끝 정리도 넘긴다.
+/// MonsterEncounter 가 IStatusSource 를 구현하면 몬스터 행동의 상태 요청(플레이어 디버프 등)을 전투 진행으로 올려 보낸다.
 /// </summary>
-public sealed class EncounterEnemySide : IEnemySide
+public sealed class EncounterEnemySide : IEnemySide, IEnemyStatusReceiver, IStatusTurnListener, IStatusReset, IStatusSource
 {
     private readonly MonsterEncounter encounter;
     private readonly List<MonsterUnit> units;   // slot 순서 = MonsterEncounter 안의 순서
@@ -22,12 +27,16 @@ public sealed class EncounterEnemySide : IEnemySide
 
     public event Action<string> Log;
 
+    /// <summary>몬스터 쪽의 상태 요청 (BattleController 가 구독해서 중계기로 넘긴다)</summary>
+    public event Action<BattleStatus, int> StatusRequested;
+
     private EncounterEnemySide(MonsterEncounter encounter, List<MonsterUnit> units, PlayerStatus player)
     {
         this.encounter = encounter;
         this.units = units;
         this.player = player;
         encounter.Log += RelayLog;
+        if ((object)encounter is IStatusSource source) source.StatusRequested += RelayStatus;
     }
 
     /// <summary>
@@ -121,7 +130,38 @@ public sealed class EncounterEnemySide : IEnemySide
     public void Dispose()
     {
         encounter.Log -= RelayLog;
+        if ((object)encounter is IStatusSource source) source.StatusRequested -= RelayStatus;
         encounter.Dispose();
+    }
+
+    // 몬스터 쪽 상태 요청을 그대로 위로 전달한다
+    private void RelayStatus(BattleStatus status, int slot) => StatusRequested?.Invoke(status, slot);
+
+    // ───────────── 상태 효과 → 몬스터 쪽 ─────────────
+
+    // 몬스터 쪽 상태 수신기 (MonsterEncounter 가 구현했을 때만). slot 번호 = MonsterEncounter 안의 순서
+    private IEnemyStatusReceiver MonsterStatuses => (object)encounter as IEnemyStatusReceiver;
+
+    public bool Accepts(EffectKey key) => MonsterStatuses != null && MonsterStatuses.Accepts(key);
+
+    public bool Apply(int slot, BattleStatus status, out string result)
+    {
+        if (MonsterStatuses == null)
+        {
+            result = "몬스터 쪽에서 아직 상태 효과를 받을 수 없습니다.";
+            return false;
+        }
+        return MonsterStatuses.Apply(slot, status, out result);
+    }
+
+    public void OnPlayerTurnStarted(int turn)
+    {
+        if ((object)encounter is IStatusTurnListener listener) listener.OnPlayerTurnStarted(turn);
+    }
+
+    public void ClearStatuses()
+    {
+        if ((object)encounter is IStatusReset reset) reset.ClearStatuses();
     }
 
     private void RelayLog(string message) => Log?.Invoke(message);

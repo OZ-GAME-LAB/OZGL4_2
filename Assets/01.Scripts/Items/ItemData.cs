@@ -13,12 +13,15 @@ public struct ItemRecord
     public ItemCategory category;
     public ItemTier tier;
     [Min(0)] public int manaCost;
-    public string effectKey;
+    [EffectKeyPopup] public string effectKey; // 시트·에셋에는 글자로 저장. 코드에서는 Effect(enum)로 읽는다
     public int value;
     [Min(0)] public int duration;
     [Min(1)] public int width, height;
     [TextArea] public string description;
     public string shape;
+
+    /// <summary>effectKey 글자를 enum 으로 읽은 값. 알아볼 수 없는 글자면 EffectKey.Unknown</summary>
+    public EffectKey Effect => EffectKeys.Parse(effectKey);
 
     public string ShapeText => string.IsNullOrEmpty(shape) && (long)width * height <= 1024
         ? string.Join("/", Enumerable.Repeat(new string('1', width), height))

@@ -20,6 +20,7 @@ namespace OZGL4.BattleCore
     /// - 요청: 플레이어(IBattlePlayer)와 적 쪽(IEnemySide)에 계산을 맡기고 결과를 받는다
     /// - 상태: Enemies(EnemyState 목록), Phase, Turn
     /// - 출력: 이벤트. 무대(BattleStage)와 화면(BattleScreen)이 구독해서 각자 보여 준다.
+    /// - 상태 효과: Statuses(BattleStatusRelay)가 아이템·외부에서 건 상태를 플레이어·몬스터 쪽 수신기에 넘긴다.
     ///
     /// 한 턴 순서
     /// 1. 플레이어 턴 시작: MP 채우기, 방어도 0 → 적 쪽에 알림 (마나 감소 등)
@@ -35,6 +36,12 @@ namespace OZGL4.BattleCore
 
         public BattleSetup Setup { get; }
         public IReadOnlyList<EnemyState> Enemies => enemies;
+
+        /// <summary>상태 효과 중계기. 플레이어·몬스터 쪽 상태 수신기를 여기에 등록한다</summary>
+        public BattleStatusRelay Statuses { get; } = new BattleStatusRelay();
+
+        /// <summary>기본 플레이어 상태 수신기 (강화 등 전투 안에서만 유지되는 효과)</summary>
+        public PlayerBattleBuffs PlayerBuffs { get; } = new PlayerBattleBuffs();
         public BattlePhase Phase { get; private set; } = BattlePhase.NotStarted;
 
         /// <summary>몇 번째 플레이어 턴인지 (1부터)</summary>
@@ -131,6 +138,15 @@ namespace OZGL4.BattleCore
             foreach (var spec in setup.Enemies)
                 enemies.Add(new EnemyState(spec));
             this.enemySide.Log += RelayLog;
+
+            // 상태 수신기 자동 등록: 기본 플레이어 버프, 그리고 플레이어·적 쪽이 수신기 인터페이스를 구현했으면 그것도
+            Statuses.AddPlayerReceiver(PlayerBuffs);
+            if ((object)player is IPlayerStatusReceiver playerReceiver) Statuses.AddPlayerReceiver(playerReceiver);
+            if ((object)enemySide is IEnemyStatusReceiver enemyReceiver) Statuses.AddEnemyReceiver(enemyReceiver);
+            Statuses.StatusApplied += OnStatusApplied;
+
+            // 적 쪽이 상태 요청을 보낼 수 있으면 (몬스터 행동 → 플레이어 디버프 등) 받아서 중계기로 넘긴다
+            if ((object)enemySide is IStatusSource source) source.StatusRequested += OnStatusRequested;
         }
 
         /// <summary>전투를 시작한다. 구독을 마친 뒤에 부른다.</summary>
@@ -145,6 +161,8 @@ namespace OZGL4.BattleCore
         /// <summary>전투를 정리한다 (적 쪽 구독·등록 해제). 새 전투를 만들기 전에 부른다.</summary>
         public void Dispose()
         {
+            Statuses.StatusApplied -= OnStatusApplied;
+            if ((object)enemySide is IStatusSource source) source.StatusRequested -= OnStatusRequested;
             enemySide.Log -= RelayLog;
             enemySide.Dispose();
         }
@@ -168,7 +186,7 @@ namespace OZGL4.BattleCore
             if (target == null) return;
 
             player.UseMp(1);
-            int applied = enemySide.Hit(target.Slot, Setup.PlayerAttack);
+            int applied = enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
             bool wasAlive = !target.IsDead;
             target.SetHp(enemySide.GetHp(target.Slot));
             EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
@@ -200,8 +218,9 @@ namespace OZGL4.BattleCore
             if (Phase != BattlePhase.PlayerTurn) { reason = "지금은 아이템을 쓸 수 없습니다."; return false; }
             if (!player.CanUseMp(effect.ManaCost)) { reason = "마나가 부족합니다."; return false; }
 
+            // 대상 고르기: 피해나 몬스터 대상 상태가 있으면 필요하다
             EnemyState target = null;
-            if (effect.Damage > 0)
+            if (effect.Damage > 0 || effect.HasEnemyStatus)
             {
                 int forced = enemySide.ForcedTarget;
                 target = forced >= 0 ? GetEnemy(forced) : GetEnemy(slot);
@@ -209,16 +228,27 @@ namespace OZGL4.BattleCore
                 if (target == null) { reason = "공격할 대상이 없습니다."; return false; }
             }
 
+            // 상태를 받을 쪽이 없으면 MP를 쓰기 전에 거절한다 (아이템도 소모되지 않는다)
+            foreach (var status in effect.Statuses)
+                if (!Statuses.CanApply(status, out reason)) return false;
+
             if (effect.ManaCost > 0) player.UseMp(effect.ManaCost);
 
-            // 피해
-            if (target != null)
+            // 피해 (강화 등 피해 보정 반영)
+            if (target != null && effect.Damage > 0)
             {
-                int applied = enemySide.Hit(target.Slot, effect.Damage);
+                int applied = enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(effect.Damage));
                 bool wasAlive = !target.IsDead;
                 target.SetHp(enemySide.GetHp(target.Slot));
                 EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
                 if (wasAlive && target.IsDead) EnemyDied?.Invoke(target.Slot);
+            }
+
+            // 상태 효과: 몬스터 대상은 피해를 준 대상에게 (그 사이 쓰러졌으면 건너뜀), 플레이어 대상은 플레이어에게
+            foreach (var status in effect.Statuses)
+            {
+                if (status.Target == StatusTarget.Enemy && (target == null || target.IsDead)) continue;
+                Statuses.Apply(status, target != null ? target.Slot : -1, out _);
             }
 
             // 방어도
@@ -241,6 +271,23 @@ namespace OZGL4.BattleCore
 
             reason = "";
             AfterPlayerAction();
+            return true;
+        }
+
+        /// <summary>
+        /// 아이템 밖에서 상태를 건다 (몬스터 행동이 플레이어에게 거는 디버프, 이벤트 칸 효과 등).
+        /// 몬스터 대상이면 slot 몬스터에게 (쓰러졌거나 없으면 실패). 적용되면 화면 갱신을 알린다.
+        /// </summary>
+        public bool ApplyStatus(BattleStatus status, int slot, out string result)
+        {
+            if (Finished) { result = "전투가 끝났습니다."; return false; }
+            if (status.Target == StatusTarget.Enemy && (GetEnemy(slot) is not EnemyState enemy || enemy.IsDead))
+            {
+                result = "상태를 걸 몬스터가 없습니다.";
+                return false;
+            }
+            if (!Statuses.Apply(status, slot, out result)) return false;
+            Changed?.Invoke();
             return true;
         }
 
@@ -285,6 +332,7 @@ namespace OZGL4.BattleCore
             player.RefillMp();
             player.ResetBlock();
             enemySide.OnPlayerTurnStarted();
+            Statuses.NotifyPlayerTurnStarted(Turn);
             TurnStarted?.Invoke(Turn);
             Changed?.Invoke();
         }
@@ -309,11 +357,26 @@ namespace OZGL4.BattleCore
             else if (EnemyHp == 0) Phase = BattlePhase.Won;
             else return false;
 
+            Statuses.ClearAll();
             BattleEnded?.Invoke(Phase == BattlePhase.Won);
             Changed?.Invoke();
             return true;
         }
 
         private void RelayLog(string message) => Log?.Invoke(message);
+
+        // 적 쪽의 상태 요청: 중계기로 걸고, 받을 쪽이 없어 실패하면 이유를 기록에 남긴다
+        private void OnStatusRequested(BattleStatus status, int slot)
+        {
+            if (!ApplyStatus(status, slot, out string result))
+                Log?.Invoke($"상태 {status.Key} 적용 실패: {result}");
+        }
+
+        // 상태가 걸리면 전투 기록에 남긴다
+        private void OnStatusApplied(StatusTarget target, int slot, BattleStatus status, string result)
+        {
+            string who = target == StatusTarget.Player ? "플레이어" : GetEnemy(slot)?.Name ?? $"slot {slot}";
+            Log?.Invoke($"{who} ← {status.Key}: {result}");
+        }
     }
 }
