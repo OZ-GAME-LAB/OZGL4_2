@@ -60,7 +60,7 @@ namespace GameLab.UI
         void OnGUI()
         {
             if(!show)show=FindFirstObjectByType<UiShowcase>();
-            if(!show){
+            if(!show || !show.display){
                 EditorGUILayout.HelpBox("UI 관리 씬을 열면 19개 화면과 세부 상태를 확인할 수 있습니다.",MessageType.Info);
                 using(new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode)){
                     if(GUILayout.Button("DEV_UIManagement 열기")&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -161,7 +161,7 @@ namespace GameLab.UI
         }
         double nextRefresh;
         void Update(){
-            if(!show||!Application.isPlaying){Finish();return;}
+            if(!show||!show.display||!Application.isPlaying){Finish();return;}
             if(index>=0&&EditorApplication.timeSinceStartup>ready&&!show.root.IsBlocked){
                 Capture(true);
                 if(++index>=show.samples.entries.Length)Finish();else Next();

@@ -19,19 +19,19 @@ namespace GameLab.UI
             pulse=Value==value&&Reserved==reserve?0:1;
             Limit=Mathf.Max(1,limit);Value=Mathf.Clamp(value,0,Limit);Reserved=Mathf.Clamp(reserve,0,Value);
             count.text=(Reserved>0?Value+" → "+(Value-Reserved):Value.ToString())+" / "+Limit;
-            count.rectTransform.sizeDelta=new Vector2(90,19);
-            count.rectTransform.anchoredPosition=new Vector2(219,-9.5f);
-            count.fontSize=Reserved>0?13:15;
+            count.rectTransform.sizeDelta=new Vector2(108f,22.8f);
+            count.rectTransform.anchoredPosition=new Vector2(262.8f,-11.4f);
+            count.fontSize=Reserved>0?15.6f:18f;
             bool bar=Limit>pips.Length;
             large.SetActive(bar);
-            gauge.rectTransform.sizeDelta=new Vector2(118f*(Value-Reserved)/Limit,7);
-            heldGauge.rectTransform.sizeDelta=new Vector2(118f*Value/Limit,7);
-            float gap=Mathf.Min(19,148f/Limit);
+            gauge.rectTransform.sizeDelta=new Vector2(141.6f*(Value-Reserved)/Limit,8.4f);
+            heldGauge.rectTransform.sizeDelta=new Vector2(141.6f*Value/Limit,8.4f);
+            float gap=Mathf.Min(22.8f,177.6f/Limit);
             for(int i=0;i<pips.Length;i++){
                 var pip=pips[i];bool active=!bar&&i<Limit;
                 pip.gameObject.SetActive(active);if(!active)continue;
-                pip.rectTransform.anchoredPosition=new Vector2((i-(Limit-1)*.5f)*gap-(Reserved>0?17:0),0);
-                pip.rectTransform.sizeDelta=i>=Value-Reserved?new Vector2(18,17):new Vector2(30,29);
+                pip.rectTransform.anchoredPosition=new Vector2((i-(Limit-1)*.5f)*gap-(Reserved>0?20.4f:0),0);
+                pip.rectTransform.sizeDelta=i>=Value-Reserved?new Vector2(21.6f,20.4f):new Vector2(36f,34.8f);
                 pip.sprite=i>=Value?empty:i>=Value-Reserved?held:full;
                 halos[i].enabled=i<Value;
             }

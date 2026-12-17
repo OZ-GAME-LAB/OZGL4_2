@@ -9,7 +9,6 @@ namespace GameLab.UI
     sealed class BattleNumbers
     {
         const int Capacity=8;
-        const float Reference=1.2f;
         readonly CanvasGroup layer;
         readonly Material ink;
         readonly Entry[] entries=new Entry[Capacity];
@@ -78,17 +77,17 @@ namespace GameLab.UI
         // Fan successive hits away from the same target without moving any existing numbers.
         Vector2 Offset(Entry next)
         {
-            float half=next.label.preferredWidth*.55f+5;
+            float half=next.label.preferredWidth*.55f+6f;
             var bounds=((RectTransform)layer.transform).rect;
             for(int i=0;i<Capacity;i++){
-                float x=((i+1)/2)*(i%2==0?1:-1)*Mathf.Max(46,half*2);
+                float x=((i+1)/2)*(i%2==0?1:-1)*Mathf.Max(55.2f,half*2);
                 var pos=next.origin+new Vector2(x,0);
                 if(pos.x<half || pos.x>bounds.width-half)continue;
                 bool free=true;
                 foreach(var other in entries){
                     if(other==next || !other.Active)continue;
                     var delta=other.origin+other.offset-pos;
-                    if(Mathf.Abs(delta.y)<52 && Mathf.Abs(delta.x)<half+other.label.preferredWidth*.55f){free=false;break;}
+                    if(Mathf.Abs(delta.y)<62.4f && Mathf.Abs(delta.x)<half+other.label.preferredWidth*.55f){free=false;break;}
                 }
                 if(free)return pos-next.origin;
             }
@@ -109,7 +108,7 @@ namespace GameLab.UI
                 BattleValue.Damage=>new Color32(242,205,140,255), BattleValue.Hurt=>new Color32(246,108,83,255),
                 BattleValue.Heal=>new Color32(102,221,165,255),BattleValue.Block=>new Color32(114,184,234,255),_=>tint};
             var label=e.label;
-            label.fontSize=(kind==BattleValue.Damage?40:kind==BattleValue.Status?27:36)/Reference;
+            label.fontSize=(kind==BattleValue.Damage?40:kind==BattleValue.Status?27:36);
             label.colorGradient=new VertexGradient(high,high,low,low);
             label.text=text;
             label.gameObject.SetActive(true);
@@ -129,7 +128,7 @@ namespace GameLab.UI
             float x=hit?13*direction*Mathf.Sin(r*Mathf.PI*.5f):0;
             float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(hit?.48f:heal?.64f:.57f,1,r));
             var t=e.label.rectTransform;
-            t.anchoredPosition=e.origin+e.offset+(e.minimal?Vector2.zero:new Vector2(x,(hit?48:heal?40:28)*y)/Reference);
+            t.anchoredPosition=e.origin+e.offset+(e.minimal?Vector2.zero:new Vector2(x,(hit?48:heal?40:28)*y));
             t.localScale=Vector3.one*(e.minimal?1:(hit?Strike:hurt?Hurt:Gain).Evaluate(r));
             t.localRotation=hit&&!e.minimal?Quaternion.Euler(0,0,direction*5*(1-Mathf.SmoothStep(0,1,r*2))):Quaternion.identity;
             e.label.color=new Color(1,1,1,alpha);

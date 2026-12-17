@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEditor;
 using System.Collections.Generic;
+using System.Linq;
 namespace GameLab.UI
 {
     public sealed partial class UiWorkbench
@@ -9,7 +10,8 @@ namespace GameLab.UI
         int slotChoice=0,cap=5;
         string lastRoute;
         readonly string[] modes={"3D 예시","HUD만"};
-        readonly string[] sizesBag={"12","15","18","21","24","27","30","33","36"};
+        static readonly string[] sizesBag=Enumerable.Range(0,(InventoryDesk.MaxSlots-12)/3+1)
+            .Select(n=>(12+3*n).ToString()).ToArray();
         partial void DemoControls(){
             controls=EditorGUILayout.Foldout(controls,"조작과 연출",true);
             if(!controls)return;
@@ -41,7 +43,7 @@ namespace GameLab.UI
                 }
             }
             var bag=show.Bag;if(!bag||show.Current=="battle/menu")return;
-            if(lastRoute!=show.Current){lastRoute=show.Current;cap=bag.mana.Limit;slotChoice=Mathf.Clamp((bag.grid.Count-12)/3,0,8);}
+            if(lastRoute!=show.Current){lastRoute=show.Current;cap=bag.mana.Limit;slotChoice=Mathf.Clamp((bag.grid.Count-12)/3,0,sizesBag.Length-1);}
             using(new EditorGUILayout.HorizontalScope()){
                 if(GUILayout.Button("말하기"))bag.Say(show.active.line);
                 if(show.active.screen!="dialogue"&&GUILayout.Button(bag.Folded?"펼치기":"접기"))bag.SetFolded(!bag.Folded,true);
@@ -58,7 +60,10 @@ namespace GameLab.UI
                 var sample=show.samples.Resolve(n==4?"battle/expanded":n==1?"bag/range":"battle");
                 var cells=new List<Vector2Int>(sample.cells);
                 if(n==2||n==3||n>=5){
-                    cells.Clear();for(int i=0;i<12+3*n;i++)cells.Add(new Vector2Int(i%6,i/6));
+                    cells.Clear();
+                    int count=12+3*n;
+                    int columns=count>6*InventoryDesk.MaxRows?InventoryDesk.MaxColumns:6;
+                    for(int i=0;i<count;i++)cells.Add(new Vector2Int(i%columns,i/columns));
                 }
                 show.PreviewGrid(sample,cells);
                 bag.SetFolded(false,true);
@@ -74,7 +79,7 @@ namespace GameLab.UI
             if(effect==BagReaction.Death)show.Say("다음엔 누가 날 메고 갈까?");
             if(!show.currentPanel.battle)return;
             var hud=show.currentPanel.battle;
-            var origin=effect==BagReaction.Attack?hud.plates[0].anchoredPosition+Vector2.up*72:new Vector2(635,-501);
+            var origin=effect==BagReaction.Attack?hud.plates[0].anchoredPosition+Vector2.up*86.4f:new Vector2(762f,-601.2f);
             if(effect==BagReaction.Death)hud.Impact("0",origin,show.root.style.theme.text,show.root.reduceMotion);
             else hud.ShowValue(effect==BagReaction.Guard?BattleValue.Block:effect==BagReaction.Hurt?BattleValue.Hurt:BattleValue.Damage,
                 effect==BagReaction.Guard?5:effect==BagReaction.Hurt?8:14,origin,show.root.reduceMotion);

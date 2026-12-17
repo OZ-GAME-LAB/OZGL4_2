@@ -72,7 +72,7 @@ namespace GameLab.UI
             Vector2 Point(Component c,float x=0,float y=0){
                 var t=(RectTransform)c.transform;
                 return RectTransformUtility.WorldToScreenPoint(canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.worldCamera,
-                    t.TransformPoint(t.rect.center+new Vector2(x,y)*grid.Pitch));
+                    t.TransformPoint(t.rect.center+new Vector2(x,y)*grid.CellStep));
             }
             int Pointer(Vector2 p,bool pressed=false,float scroll=0){
                 var state=new MouseState {position=p,scroll=Vector2.up*scroll}.WithButton(MouseButton.Left,pressed);
@@ -179,7 +179,7 @@ namespace GameLab.UI
                 Check(SourceVisible(shield,false) && d.Lifted.model.Visible &&
                     grid.PreviewImage.color.a>0 && grid.PreviewImage.color.a<.5f,"drag clears source and shows separate preview");
                 while(d.Lifting)yield return 1;
-                float expectedGrip=40f*canvas.scaleFactor/1.2f;
+                float expectedGrip=40f*canvas.scaleFactor;
                 float shieldGap=Vector2.Distance((Vector2)d.Lifted.transform.position,corner);
                 Record($"GRIP shield={shieldGap:F2}px");
                 Check(Mathf.Abs(shieldGap-expectedGrip)<.5f,"shield grip is 40 px at FHD");
@@ -249,7 +249,11 @@ namespace GameLab.UI
                 int afterImpact=d.landing.SoundCount;
                 Record("LANDING clips="+new[]{d.landing.weapons,d.landing.armor,d.landing.gems,d.landing.consumables}.Sum(a=>a?.Length??0)+
                     " cues="+(afterImpact-beforeImpact)+" playing="+audible+" muted="+root.muted+" volume="+root.volume);
-                Check(afterImpact-beforeImpact<=3 && (root.muted || root.volume<=0 || afterImpact>beforeImpact),"first contact audio only");
+                var landed=d.picks.Where(p=>p.isActiveAndEnabled && p.icon.enabled).ToArray();
+                int materials=landed.Select(p=>p.Item.Record.category).Distinct().Count();
+                int landingCues=afterImpact-beforeImpact;
+                bool quiet=root.muted || root.volume<=0 || !root.voice || root.style.sounds.volume<=0;
+                Check(quiet?landingCues==0:landingCues>=materials && landingCues<=landed.Length,"first contact by material");
                 IEnumerable<int> Press(UnityEngine.InputSystem.Key key){
                     yield return KeyInput(key);
                     yield return KeyInput(UnityEngine.InputSystem.Key.None);
@@ -309,7 +313,7 @@ namespace GameLab.UI
                 foreach(var step in Press(UnityEngine.InputSystem.Key.F8))yield return step;
                 Check(d.Model.Items.Count==5 && d.Model.ItemAt(Vector2Int.one)==pilot.Item,"hotkey protects pending selection");
                 int priorCues=d.landing.SoundCount;
-                bool soundsOn=!root.muted && root.volume>0 && root.voice;
+                bool soundsOn=!quiet;
                 void CheckReturnSound(string path){
                     if(!soundsOn || d.landing.weapons==null || d.landing.weapons.Length==0)return;
                     Check(d.landing.weapons.Contains(d.landing.LastSound),"floor uses its existing weapon clip on "+path);
@@ -639,6 +643,8 @@ namespace GameLab.UI
                 ui.Show("shop");
                 while(root.IsBlocked || ui.currentPanel.GetComponent<UiEntrance>()?.Running==true)yield return 1;
                 var store=ui.currentPanel.GetComponent<MerchantCounter>();
+                CheckSlotArt(store.bag.grid.content);
+                CheckSlotArt(store.stock.content);
                 var submit=ui.currentPanel.Find("control_j-btn_5").control.button;
                 var swordView=store.bag.grid.Items.First(v=>v.isActiveAndEnabled && v.entry.source.Record.id==11001);
                 int packed=bag.UsedCount;

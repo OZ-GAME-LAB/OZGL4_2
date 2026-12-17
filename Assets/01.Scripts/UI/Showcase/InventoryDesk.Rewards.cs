@@ -46,7 +46,8 @@ namespace GameLab.UI
         public bool Sorting => arrangement != null;
         public InventoryDropStage Stage {get;private set;}
         public bool OnGround => Sorting;
-        bool Reward => Sorting && arrangement.Offers.Count > 0;
+        internal int Taken=>arrangement?.Taken??0;
+        bool Reward => Sorting && (arrangement.Offers.Count>0 || Show.Run && resolved!=null);
         readonly List<BagItem> unpacked = new();
         // Floor indices are visual only. The arrangement keeps the original reward order.
         readonly List<BagItem> groundItems = new();
@@ -75,7 +76,7 @@ namespace GameLab.UI
         void BindTray()
         {
             regular=picks;
-            landing.Root=Show.root;
+            landing.Bind(Show.root,sounds);
             lootButton.onClick.AddListener(OpenModels);
             randomDrop.onClick.AddListener(RandomizeRewards);
             previous.onClick.AddListener(()=>{trayPage--;DisplayTray();});
@@ -135,7 +136,7 @@ namespace GameLab.UI
         bool ShowRewards(IReadOnlyList<ItemData> drops,int limit,Action<int[]> onResolved,bool sample)
         {
             if(sample && limit==0 && drops!=null)limit=drops.Count;
-            if(!bound || drops==null || drops.Count==0 || limit<=0 || Sorting)return false;
+            if(!bound || drops==null || drops.Count==0 && !(Show.Run && onResolved!=null) || limit<=0 || Sorting)return false;
             foreach(var data in drops){
                 if(!data || (!library.Find(data)?.sprite && !data.Icon) || data.Data.width<1 || data.Data.height<1){
                     Note("아이템 정보나 아이콘이 빠져 있어 전리품을 열 수 없습니다.");
@@ -212,13 +213,13 @@ namespace GameLab.UI
 
         void ResetTray()
         {
-            if(!Sorting || committing || Show.root.HasModal)return;
+            if(!Sorting || committing || Show.root.CapturesGameInput)return;
             var items=new List<ItemData>();
             foreach(var it in arrangement.Offers)items.Add(it.Data);
             var done=resolved;
             int cap=arrangement.Limit;
             CloseTray();
-            OpenTray(items,cap,done,sampleTray);
+            if(OpenTray(items,cap,done,sampleTray))Show.Loot?.RestorePiles();
         }
         internal void BackFromTray()
         {
@@ -252,7 +253,7 @@ namespace GameLab.UI
             committing=true;
             int[] picked;
             try {
-                bool ok=Reward?arrangement.CommitLoot(out picked):arrangement.Commit(out picked);
+                bool ok=Reward?arrangement.CommitLoot(out picked,Show.Run && arrangement.Offers.Count==0):arrangement.Commit(out picked);
                 if(!ok){Note("배치를 다시 확인해 주세요.");return;}
             } finally {committing=false;}
             CloseTray(picked.Length);
@@ -292,12 +293,12 @@ namespace GameLab.UI
             Stage.SetView(viewport,landing,false);
             Stage.Present(picks,count,floor.rect.size,Show.root.reduceMotion);
             counter.text=!Reward?$"꺼낸 물건   {unpacked.Count}개":
-                sampleTray && sampleLimit==0?$"전리품    {taken}개 선택":$"선택    {taken}  /  {arrangement.Limit}";
+                Show.Run?$"챙긴 전리품   {taken}개":sampleTray && sampleLimit==0?$"전리품    {taken}개 선택":$"선택    {taken}  /  {arrangement.Limit}";
             switchTray.gameObject.SetActive(false);
             bool empty=Reward && taken==0;
             trayDiscard.gameObject.SetActive(!Reward);
             ButtonFinish.SetAvailable(trayDiscard, !Reward && Model.Items.Count>0);
-            skip.GetComponentInChildren<TMP_Text>(true).text=unpacked.Count>0?"이대로 이동":"모두 두고 가기";
+            skip.GetComponentInChildren<TMP_Text>(true).text=Show.Run && Reward?"다음으로":unpacked.Count>0?"이대로 이동":"모두 두고 가기";
             randomDrop.gameObject.SetActive(sampleTray && Reward);
             ButtonFinish.SetAvailable(randomDrop, empty && !arrangement.HasUnpacked);
             skip.gameObject.SetActive(empty);
@@ -314,7 +315,12 @@ namespace GameLab.UI
                 guidance.text=mode+(unpacked.Count>0?$"바닥에 내 물건 {unpacked.Count}개가 있어요.":
                     taken>0 && left>0?$"바닥에 남은 {left}개는 두고 갑니다.":"드래그 중 휠 또는 R 회전   ·   Esc 취소");
             }
-            Show.Bag.SetAction("선택 취소","");
+            if((Show.Run || Show.Loot!=null) && Reward){
+                Show.Loot?.LootHeader();
+                guidance.text=unpacked.Count>0?$"바닥에 내 물건 {unpacked.Count}개가 있어요.   ·   남은 금화는 자동으로 챙깁니다.":
+                    "금화는 클릭하거나 가방에 놓으세요. 남은 금화는 이동할 때 챙깁니다.";
+            }
+            Show.Bag.SetAction(Show.Run?"배치 초기화":"선택 취소","");
             Show.Bag.action.button.interactable=true;
             Show.Bag.action.Refresh();
         }
@@ -352,7 +358,7 @@ namespace GameLab.UI
             Vector2 point=floor.InverseTransformPoint(pick.transform.position);
             if(pointer!=null)
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(floor,pointer.position,pointer.pressEventCamera,out point);
-            if(unpacked.Contains(pick.Item))point=ClearLanding(pick,point);
+            if(Show.Run || Show.Loot!=null || unpacked.Contains(pick.Item))point=ClearLanding(pick,point);
             bool carried=pointer!=null && pick.Appearance?.model && lifted;
             var grip=carried?lifted.Rotation:Quaternion.Euler(0,0,-90*pick.Item.QuarterTurns);
             Stage.DropAt(picks,Array.IndexOf(picks,pick),point-floor.rect.center,grip,
@@ -364,7 +370,7 @@ namespace GameLab.UI
             var half=picked.Bounds*.47f;
             var area=floor.rect;
             float Room(Vector2 at){
-                float room=float.PositiveInfinity;
+                float room=Show.Loot?.CoinRoom(at,half)??float.PositiveInfinity;
                 foreach(var other in picks){
                     if(other==picked || !other.isActiveAndEnabled || !other.icon.enabled)continue;
                     Vector2 delta=at-(Vector2)floor.InverseTransformPoint(other.transform.position);
@@ -375,14 +381,14 @@ namespace GameLab.UI
             }
             var best=point;
             float free=Room(best);
-            if(free>=5)return best;
-            for(int radius=12;radius<=180;radius+=12){
+            if(free>=6f)return best;
+            for(float radius=14.4f;radius<=216f;radius+=14.4f){
                 for(int i=0;i<16;i++){
                     float angle=i*Mathf.PI/8;
                     var attempt=point+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*radius;
                     if(!area.Contains(attempt-half) || !area.Contains(attempt+half))continue;
                     float score=Room(attempt);
-                    if(score>=9)return attempt;
+                    if(score>=10.8f)return attempt;
                     if(score>free){best=attempt;free=score;}
                 }
             }
@@ -413,7 +419,7 @@ namespace GameLab.UI
             var layer=Show.root.tooltipLayer;
             var box=Show.tooltip.panel;
             var point=layer.InverseTransformPoint(pick.transform.TransformPoint(Vector3.up*pick.Extent.y*.5f));
-            var pad=box.rect.size*.5f+Vector2.one*12;
+            var pad=box.rect.size*.5f+Vector2.one*14.4f;
             float x=point.x, y=point.y+pad.y;
             // Near the header, use the side with the most space instead of covering the page controls.
             float top=layer.InverseTransformPoint(floor.TransformPoint(new Vector2(0,floor.rect.yMax))).y;
@@ -430,7 +436,7 @@ namespace GameLab.UI
                 float best=float.PositiveInfinity;
                 void Evaluate(float candidate){
                     candidate=Mathf.Clamp(candidate,left,right);
-                    if(Mathf.Abs(candidate-point.x)>box.rect.width*.5f-8)return;
+                    if(Mathf.Abs(candidate-point.x)>box.rect.width*.5f-9.6f)return;
                     float cost=Mathf.Abs(candidate-origin);
                     foreach(var other in picks){
                         if(other==pick || !other.isActiveAndEnabled || !other.icon.enabled)continue;
@@ -455,7 +461,7 @@ namespace GameLab.UI
         }
         public void TurnOffer(BagItem item,int dir)
         {
-            if(!Sorting || Show.root.Dragging || !arrangement.Rotate(item,dir))return;
+            if(!Sorting || Show.root.CapturesGameInput || !arrangement.Rotate(item,dir))return;
             TurnSound(item);
             int index=Array.FindIndex(picks,p=>p.Item==item);
             if(index>=0)Stage.Turn(index,dir);
@@ -466,7 +472,7 @@ namespace GameLab.UI
         public void Take(InventoryPickButton pick)
         {
             var item=pick.Item;
-            if(!Sorting || Show.root.Dragging || item==null || arrangement.Contains(item))return;
+            if(!Sorting || Show.root.CapturesGameInput || item==null || arrangement.Contains(item))return;
             int before=item.QuarterTurns;
             var start=new LiftStart(pick);
             bool ok=arrangement.Pack(item);

@@ -11,6 +11,7 @@ namespace GameLab.UI
         public RectTransform visual;
         public Image frame;
         public TMP_Text label, shortcut;
+        public AudioClip ClickSound { get; set; }
         public string command;
         public UiStyle style;
         public bool selected;
@@ -29,7 +30,7 @@ namespace GameLab.UI
         }
         void Click(){
             if(root&&root.IsBlocked)return;
-            if(root)root.PlayButton(style.sounds.ButtonClick);
+            if(root)root.PlayButton(ClickSound ? ClickSound : style.sounds.ButtonClick);
             Clicked?.Invoke(this);
         }
         public void OnPointerEnter(PointerEventData d){hovered=true;Refresh();Pointed?.Invoke(this);}

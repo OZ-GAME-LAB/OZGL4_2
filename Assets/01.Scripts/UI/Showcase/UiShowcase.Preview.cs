@@ -27,6 +27,7 @@ namespace GameLab.UI
         {
             foreach(var panel in panels)
                 if(panel.TryGetComponent<MerchantCounter>(out var m))m.ResetStock();
+            if(rehearsal)rehearsal.ResetMap();
             previewHP=38;gold=68;previewXP=32;wins=0;smithItem=null;forgeFromBag=false;
             eventChoice=null;pauseState=null;rewardExit="map/camp";
             finalApproach=fromMarketRoad=false;
@@ -114,7 +115,8 @@ namespace GameLab.UI
         void PresentPreview()
         {
             PresentOptions();
-            if(Current=="map/boss" && finalApproach){
+            if(active.screen=="map" && rehearsal)rehearsal.ShowMap(this);
+            else if(Current=="map/boss" && finalApproach){
                 currentPanel.Find("control_pin_5").texts[0].text="◇ 최종 보스";
                 currentPanel.Find("panel_j-header_0").texts[0].text="제1층　 /　 15구간";
                 var labels=currentPanel.Find("panel_vellum_0").texts;
@@ -167,10 +169,10 @@ namespace GameLab.UI
             hud.texts[5].text=(Current=="shop/poor"?3:gold)+" G";
         }
 
-        void ApplyRewardPreview(UiExample result)
+        void ApplyRewardPreview(UiExample result,bool collected)
         {
             // Reward labels are example data supplied by the showcase. Never roll drops here.
-            if(int.TryParse(result.gold?.Trim('+',' ','G'),out int amount))gold+=amount;
+            if(!collected && int.TryParse(result.gold?.Trim('+',' ','G'),out int amount))gold+=amount;
             if(int.TryParse(result.experience?.Split('+')[^1],out int xp))
                 previewXP=Mathf.Min(100,(result.mode=="level"?0:previewXP)+xp);
         }

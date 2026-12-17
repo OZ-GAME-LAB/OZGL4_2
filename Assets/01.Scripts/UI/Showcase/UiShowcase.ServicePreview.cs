@@ -43,7 +43,6 @@ namespace GameLab.UI
             gold-=price;
             PresentWallet();
             forge.Complete(gold);
-            inventory.PlayEnhancement(item.Enhancement);
         }
 
         void RestPreview()

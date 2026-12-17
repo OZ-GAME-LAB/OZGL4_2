@@ -56,7 +56,7 @@ namespace GameLab.UI
             }
             if(Current=="battle/menu"||Current=="title/exit")LockBehind();
             if(active.screen=="reward")BeginVictory();
-            if(Current=="event/done")PresentChoice();
+            if(!Run && Current=="event/done")PresentChoice();
             if(active.screen=="dialogue")Bag.Say(active.line);
             forge=currentPanel.GetComponent<ForgeStation>();
             merchant=currentPanel.GetComponent<MerchantCounter>();
@@ -97,7 +97,7 @@ namespace GameLab.UI
             }
             if(command=="dialogue"&&beat++==0){
                 string line=active.mode=="guide"?"이제 적을 골라. 맞는 건 네 몫이야.":active.mode=="after"?"저기요! 혹시 던전에 들어가시나요?":"내 주인이 저 안에 있거든. 네가 앞장서.";
-                Bag.speechAnchor.sizeDelta=new Vector2(300,83);Bag.speechAnchor.anchoredPosition=new Vector2(560,-87.5f);
+                Bag.speechAnchor.sizeDelta=new Vector2(360f,99.6f);Bag.speechAnchor.anchoredPosition=new Vector2(672f,-105f);
                 Bag.Say(line);currentPanel.Find("panel_talk-card_0").texts[0].text="말하는 가방　 /　 2 · 2";
                 foreach(var w in currentPanel.widgets)if(w.control&&w.control.command=="dialogue")w.texts[0].text=active.mode=="guide"?"적 고르기":active.mode=="after"?"다음 모험가":"마을로";
                 return;
@@ -110,6 +110,10 @@ namespace GameLab.UI
             if(command.StartsWith("route:")){
                 SelectRoad(command);
                 return;
+            }
+            if(active.screen=="map" && rehearsal){
+                if(command=="center"){Routes.Center();return;}
+                if(command=="travel"){Routes.Travel();return;}
             }
             if(command=="travel"){VisitRoad();return;}
             if(command.StartsWith("event:")){

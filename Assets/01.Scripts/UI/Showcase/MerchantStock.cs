@@ -4,24 +4,26 @@ using UnityEngine;
 
 namespace GameLab.UI
 {
-    // A run-local display model for DEV_UIManagement. Never writes to the item database.
+    // 방문 단위 재고와 매입가
     internal sealed class MerchantStock
     {
         readonly Dictionary<BagItem,int> quotes=new();
         public BagInventory Grid {get;}
         public Vector2Int Extent {get;}
 
-        public MerchantStock(ItemData[] goods,int[] prices,BagInventory player)
+        readonly System.Func<ItemData,int> retail;
+        public MerchantStock(ItemData[] goods,int[] prices,BagInventory player,int minSide=3,System.Func<ItemData,int> retail=null)
         {
+            this.retail=retail;
             var layout=goods.OrderByDescending(x=>x.Data.height)
                 .ThenBy(x=>x.Data.height==1?(int)x.Data.category:0)
                 .ThenBy(x=>x.Data.height==1?x.Data.id:0).ToList();
             int area=layout.Sum(x=>x.Data.ShapeText.Count(c=>c=='1'));
             float best=float.NegativeInfinity;
             // Leave enough room for a sale. Keep stock positions stable throughout a visit.
-            int limit=Mathf.Max(10,Mathf.CeilToInt(Mathf.Sqrt(area+4))+3);
-            for(int w=3;w<=limit;w++)
-            for(int h=Mathf.Max(3,w-2);h<=Mathf.Min(w+1,limit);h++){
+            int limit=Mathf.Max(10,minSide,Mathf.CeilToInt(Mathf.Sqrt(area+4))+3);
+            for(int w=minSide;w<=limit;w++)
+            for(int h=Mathf.Max(minSide,w-2);h<=Mathf.Min(w+1,limit);h++){
                 if(w*h-area<4)continue;
                 var candidate=new BagInventory{MaxWidth=w,MaxHeight=h};
                 candidate.ResetGrid(w,h);
@@ -50,7 +52,7 @@ namespace GameLab.UI
 
         // Retain the exact quote for a buyback, including duplicate stacks with different ranks.
         public int Price(BagItem item)=>quotes.TryGetValue(item,out int price)?price:
-            item.Record.id==11001?7:4;
+            retail!=null?Mathf.Max(1,retail(item.Data)/2):item.Record.id==11001?7:4;
 
         public sealed class Offer : System.IDisposable
         {
@@ -65,7 +67,7 @@ namespace GameLab.UI
                 && !from.IsExpanding && draft!=null && draft.CanFinish;
             public int Delta=>Selling?Amount:-Amount;
 
-            public Offer(MerchantStock shop,BagInventory player,BagItem item,bool selling)
+            public Offer(MerchantStock shop,BagInventory player,BagItem item,bool selling,BagItem pose=null)
             {
                 this.shop=shop;
                 Item=item;
@@ -79,8 +81,9 @@ namespace GameLab.UI
                     || (rank>0 && item.Record.category==ItemCategory.Consumable))return;
                 draft=new BagInventory.Arrangement(to,new[]{item.Data},1);
                 var copy=draft.Offers[0];
-                for(int i=0;i<item.QuarterTurns;i++)draft.Rotate(copy,1);
-                if(draft.Pack(copy))Placement=copy;
+                int turns=(pose??item).QuarterTurns;
+                for(int i=0;i<turns;i++)draft.Rotate(copy,1);
+                if(pose==null?draft.Pack(copy):draft.Pack(copy,pose.Position))Placement=copy;
             }
 
             public bool Commit(int gold,out BagItem received)
@@ -98,7 +101,7 @@ namespace GameLab.UI
                     return false;
                 }
                 shop.quotes.Remove(Item);
-                shop.quotes[added]=Amount;
+                if(Selling || shop.retail==null)shop.quotes[added]=Amount;
                 received=added;
                 return true;
             }

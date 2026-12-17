@@ -11,7 +11,7 @@ namespace GameLab.UI
         [SerializeField, HideInInspector] ItemData sampleItem;
 #endif
         ItemRecord shape;
-        const float Step=10.8f, Gap=10;
+        const float Step=12.96f, Gap=12f;
         public void Display(ItemRecord value,TMP_Text number)
         {
             shape=value;
@@ -34,8 +34,8 @@ namespace GameLab.UI
             for(int x=0;x<shape.width;x++){
                 float px=r.xMin+x*Step, py=r.yMax-(y+1)*Step;
                 bool on=shape.IsOccupied(x,y);
-                Square(px,py,.85f,on?new Color32(153,99,59,255):new Color32(145,92,53,68));
-                Square(px,py,1.7f,on?new Color32(237,194,123,255):new Color32(19,14,16,189));
+                Square(px,py,1.02f,on?new Color32(153,99,59,255):new Color32(145,92,53,68));
+                Square(px,py,2.04f,on?new Color32(237,194,123,255):new Color32(19,14,16,189));
             }
             void Square(float x,float y,float m,Color32 tint)
             {

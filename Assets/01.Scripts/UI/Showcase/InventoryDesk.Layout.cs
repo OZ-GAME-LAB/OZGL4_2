@@ -44,37 +44,37 @@ namespace GameLab.UI
                 text.enableAutoSizing=tools || text==description || text==feedback || text==stats || text==title;
             }
             if(tools){
-                Place(area,434,350,868,700);
-                Place(portrait.rectTransform,126,128,116,116);
-                Label(category,410.5f,69,377,28,17,true);
-                Label(title,421,108,400,46,31,true);
-                Label(description,417,152,390,32,20,true);
-                Label(status,420.5f,187,397,26,16,true);
-                Label(area.Find("Combat").GetComponent<TMP_Text>(),122.5f,469,135,40,21,true);
-                Label(stats,501,469,622,40,18,true);
-                Place((RectTransform)expand.transform,335.5f,577.5f,179,55);
-                Label(feedback,432.5f,514,755,32,19,true);
-                Place((RectTransform)use.transform,718,76,184,48);
-                Place((RectTransform)enhance.transform,718,129,184,48);
-                Place((RectTransform)remove.transform,670,182,88,48);
-                Place((RectTransform)discard.transform,766,182,88,48);
-                Label(hint,434,634.5f,784,33,16);
+                Place(area,520.8f,420f,1041.6f,840f);
+                Place(portrait.rectTransform,151.2f,153.6f,139.2f,139.2f);
+                Label(category,492.6f,82.8f,452.4f,33.6f,20.4f,true);
+                Label(title,505.2f,129.6f,480f,55.2f,37.2f,true);
+                Label(description,500.4f,182.4f,468f,38.4f,24f,true);
+                Label(status,504.6f,224.4f,476.4f,31.2f,19.2f,true);
+                Label(area.Find("Combat").GetComponent<TMP_Text>(),147f,562.8f,162f,48f,25.2f,true);
+                Label(stats,601.2f,562.8f,746.4f,48f,21.6f,true);
+                Place((RectTransform)expand.transform,402.6f,693f,214.8f,66f);
+                Label(feedback,519f,616.8f,906f,38.4f,22.8f,true);
+                Place((RectTransform)use.transform,861.6f,91.2f,220.8f,57.6f);
+                Place((RectTransform)enhance.transform,861.6f,154.8f,220.8f,57.6f);
+                Place((RectTransform)remove.transform,804f,218.4f,105.6f,57.6f);
+                Place((RectTransform)discard.transform,919.2f,218.4f,105.6f,57.6f);
+                Label(hint,520.8f,761.4f,940.8f,39.6f,19.2f);
                 return;
             }
             WorkshopCard.PlacePage(area,(RectTransform)transform);
-            Place(portrait.rectTransform,274,172,140,140);
-            Label(category,614,90,390,36,20);
-            Label(title,614,146,452,67,40);
-            Label(description,614,211,426,45,21);
-            Label(status,614,261,430,34,17);
-            Label(area.Find("Combat").GetComponent<TMP_Text>(),158,365,122,36,21,true);
-            Label(stats,400,365,370,36,19,true);
-            Place((RectTransform)expand.transform,715,365,182,50);
-            Label(feedback,450,426,764,34,18);
-            Place((RectTransform)enhance.transform,210,WorkshopCard.ActionY,228,WorkshopCard.ActionHeight);
-            Place((RectTransform)remove.transform,450,WorkshopCard.ActionY,228,WorkshopCard.ActionHeight);
-            Place((RectTransform)discard.transform,690,WorkshopCard.ActionY,228,WorkshopCard.ActionHeight);
-            Label(hint,450,553,784,32,16);
+            Place(portrait.rectTransform,328.8f,206.4f,168f,168f);
+            Label(category,736.8f,108f,468f,43.2f,24f);
+            Label(title,736.8f,175.2f,542.4f,80.4f,48f);
+            Label(description,736.8f,253.2f,511.2f,54f,25.2f);
+            Label(status,736.8f,313.2f,516f,40.8f,20.4f);
+            Label(area.Find("Combat").GetComponent<TMP_Text>(),189.6f,438f,146.4f,43.2f,25.2f,true);
+            Label(stats,480f,438f,444f,43.2f,22.8f,true);
+            Place((RectTransform)expand.transform,858f,438f,218.4f,60f);
+            Label(feedback,540f,511.2f,916.8f,40.8f,21.6f);
+            Place((RectTransform)enhance.transform,252f,WorkshopCard.ActionY,273.6f,WorkshopCard.ActionHeight);
+            Place((RectTransform)remove.transform,540f,WorkshopCard.ActionY,273.6f,WorkshopCard.ActionHeight);
+            Place((RectTransform)discard.transform,828f,WorkshopCard.ActionY,273.6f,WorkshopCard.ActionHeight);
+            Label(hint,540f,663.6f,940.8f,38.4f,19.2f);
         }
 
         void PresentDesk()

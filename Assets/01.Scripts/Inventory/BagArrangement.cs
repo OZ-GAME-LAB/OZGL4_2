@@ -138,12 +138,12 @@ public sealed partial class BagInventory
         public bool Commit(out int[] picked) => Commit(out picked, false);
 
         // Only after the loot warning is accepted. Failed validation leaves the draft recoverable.
-        public bool CommitLoot(out int[] picked) => Commit(out picked, true);
+        public bool CommitLoot(out int[] picked, bool goldOnly = false) => Commit(out picked, true, goldOnly);
 
-        bool Commit(out int[] picked, bool leaveOnFloor)
+        bool Commit(out int[] picked, bool leaveOnFloor, bool goldOnly = false)
         {
             picked = Array.Empty<int>();
-            if (closed || (leaveOnFloor ? offers.Count == 0 : !CanFinish)) return false;
+            if (closed || (leaveOnFloor ? offers.Count == 0 && !goldOnly : !CanFinish)) return false;
             int onFloor = leaveOnFloor ? originals.FindAll(it => !Contains(it)).Count : 0;
             if (Taken > Limit || Grid.items.Count != originals.Count - onFloor + Taken) return false;
             // 배치 규칙 자체가 바뀌었거나 제삼자가 임시 가방을 수정한 경우도 확인한다.

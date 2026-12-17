@@ -48,8 +48,10 @@ namespace GameLab.UI
             var result=active;
             string destination=rewardExit;
             rewardExit="map/camp";
+            bool collected=false;
             void Complete(){
-                ApplyRewardPreview(result);
+                Loot?.EndOpening();
+                ApplyRewardPreview(result,collected);
                 if(destination=="enemy/final")finalApproach=true;
                 Show(finalApproach?"map/boss":destination);
             }
@@ -63,10 +65,13 @@ namespace GameLab.UI
             void Offer()
             {
                 if(result.drops==null || result.drops.Length==0){Complete();return;}
-                inventory.OpenRewards(result.drops,result.drops.Length,picked=>{
+                bool opened=inventory.OpenRewards(result.drops,result.drops.Length,picked=>{
                     Record(UiIntent.Reward,string.Join(",",picked));
                     Complete();
                 });
+                if(opened && rehearsal){
+                    rehearsal.PreviewLoot(this,result,amount=>{collected=true;gold+=amount;},()=>gold);
+                }
             }
             inventory.OpenEncounter(result.mode=="level",Offer);
         }

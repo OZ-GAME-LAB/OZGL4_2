@@ -82,7 +82,7 @@ namespace GameLab.UI
                 var tile=Grid.TileAt(opened[i]);
                 if(!tile)continue;
                 // Let the gleam lead the material as each new cell settles.
-                links.Pulse(tile.rectTransform,Grid.Pitch,i*Beat,true);
+                links.Pulse(tile.rectTransform,Grid.CellStep,i*Beat,true);
                 Accent(tile.rectTransform,i*Beat+.035f,.085f);
             }
         }
@@ -123,7 +123,7 @@ namespace GameLab.UI
                 Accent(Grid.Items[i].icon.rectTransform,delay,.05f);
                 foreach(var cell in Live.Items[i].OccupiedCells()){
                     var tile=Grid.TileAt(cell);
-                    if(tile)links.Pulse(tile.rectTransform,Grid.Pitch,delay,false);
+                    if(tile)links.Pulse(tile.rectTransform,Grid.CellStep,delay,false);
                 }
             }
         }

@@ -36,8 +36,7 @@ namespace GameLab.UI
             vh.Clear();
             float t=1-(1-phase)*(1-phase);
             if(grid){
-                float pitch=grid.Pitch,half=pitch*.5f;
-                int steps=Mathf.Max(3,Mathf.RoundToInt(pitch/6.5f));
+                var size=grid.CellStep;
                 for(int k=0;k<cells.Count;k++){
                     var cell=cells[k];
                     Vector2 c=rectTransform.InverseTransformPoint(grid.CellCenter(cell));
@@ -45,15 +44,19 @@ namespace GameLab.UI
                         Vector2Int edge=side switch{0=>Vector2Int.down,1=>Vector2Int.right,2=>Vector2Int.up,_=>Vector2Int.left};
                         if(cells.Contains(cell+edge))continue;
                         var along=new Vector2Int(-edge.y,edge.x);
-                        float start=-half+(cells.Contains(cell-along)?0:4);
-                        float end=half-(cells.Contains(cell+along)?0:4);
+                        float length=edge.x==0?size.x:size.y;
+                        float half=length*.5f;
+                        float normal=(edge.x==0?size.y:size.x)*.5f;
+                        int steps=Mathf.Max(3,Mathf.RoundToInt(length/7.8f));
+                        float start=-half+(cells.Contains(cell-along)?0:4.8f);
+                        float end=half-(cells.Contains(cell+along)?0:4.8f);
                         float step=(end-start)/steps;
                         for(int i=0;i<steps;i++){
                             float u=(side+(i+.5f)/steps)*.25f;
                             if(k==cells.Count-1 && u>t)continue;
-                            Vector2 a=c+new Vector2(edge.x,-edge.y)*(half-4)+new Vector2(along.x,-along.y)*(start+(i+.5f)*step);
+                            Vector2 a=c+new Vector2(edge.x,-edge.y)*(normal-4.8f)+new Vector2(along.x,-along.y)*(start+(i+.5f)*step);
                             var tint=k==cells.Count-1&&phase<1&&t-u<.14f?new Color32(255,239,187,255):Thread;
-                            Box(vh,a,side%2==0?step*.69f:1.15f,side%2==0?1.15f:step*.69f,tint);
+                            Box(vh,a,side%2==0?step*.69f:1.38f,side%2==0?1.38f:step*.69f,tint);
                         }
                     }
                 }
@@ -64,17 +67,17 @@ namespace GameLab.UI
             if(!Application.isPlaying && sampleCount>0)count=sampleCount;
 #endif
             for(int i=0;i<count;i++){
-                var c=Vector2.right*((i-(count-1)*.5f)*93.33f);
+                var c=Vector2.right*((i-(count-1)*.5f)*112f);
                 if(i>0)for(int k=0;k<8;k++){
                     bool lit=i<cells.Count && (i+1<cells.Count || k<t*8);
-                    Box(vh,c-Vector2.right*(76-k*8.4f),5.2f,1.25f,lit?Thread:Dim);
+                    Box(vh,c-Vector2.right*(91.2f-k*10.08f),6.24f,1.5f,lit?Thread:Dim);
                 }
-                Diamond(vh,c,11.7f,new Color32(167,111,57,245));
-                Diamond(vh,c,9.7f,new Color32(43,23,13,255));
+                Diamond(vh,c,14.04f,new Color32(167,111,57,245));
+                Diamond(vh,c,11.64f,new Color32(43,23,13,255));
                 if(i>=cells.Count)continue;
                 float amount=i==cells.Count-1?t:1;
-                Diamond(vh,c,7.4f*amount,new Color32(232,159,65,255));
-                Diamond(vh,c,3.5f*amount,new Color32(255,239,189,255));
+                Diamond(vh,c,8.88f*amount,new Color32(232,159,65,255));
+                Diamond(vh,c,4.2f*amount,new Color32(255,239,189,255));
             }
         }
         static void Box(VertexHelper v,Vector2 c,float w,float h,Color32 col){

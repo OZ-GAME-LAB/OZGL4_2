@@ -30,10 +30,10 @@ namespace GameLab.UI
             iconBox.anchorMin=Vector2.zero;iconBox.anchorMax=Vector2.one;
             var labelBox=label.rectTransform;
             labelBox.anchorMin=Vector2.zero;labelBox.anchorMax=Vector2.right;
-            labelBox.sizeDelta=new Vector2(-2,20);
-            label.text=data.title;label.fontSize=pitch<52?11:14;
+            labelBox.sizeDelta=new Vector2(-2.4f,24f);
+            label.text=data.title;label.fontSize=pitch<62.4f?13.2f:16.8f;
             badge.gameObject.SetActive(data.cost>=0);
-            cost.text=data.cost.ToString();cost.fontSize=pitch<52?10:12;
+            cost.text=data.cost.ToString();cost.fontSize=pitch<62.4f?12f:14.4f;
             icon.sprite=data.icon;
             if(data.appearance!=null){
                 InventoryLining.Bind(frame,data.trim,data.appearance.item.Data);
@@ -49,34 +49,34 @@ namespace GameLab.UI
             icon.preserveAspect=true;
             frame.type=data.cells==null && data.trim && data.trim.border!=Vector4.zero?Image.Type.Sliced:Image.Type.Simple;
             frame.pixelsPerUnitMultiplier=1;
-            bool small=pitch<52, tiny=data.size==Vector2Int.one;
-            float edge=small?15:18, offset=small?2:3;
+            bool small=pitch<62.4f, tiny=data.size==Vector2Int.one;
+            float edge=small?18f:21.6f, offset=small?2.4f:3.6f;
             badge.rectTransform.sizeDelta=Vector2.one*edge;
             badge.rectTransform.anchoredPosition=new Vector2(-edge*.5f-offset,-edge*.5f-offset);
-            float margin=tiny?(small?7:9):data.kind=="shield"?9:4;
-            icon.rectTransform.offsetMin=new Vector2(margin+(tiny?0:1),small?15:20);
-            icon.rectTransform.offsetMax=new Vector2(-margin-(small&&tiny?5:0),-margin);
-            label.rectTransform.anchoredPosition=new Vector2(0,small?9:11);
+            float margin=tiny?(small?8.4f:10.8f):data.kind=="shield"?10.8f:4.8f;
+            icon.rectTransform.offsetMin=new Vector2(margin+(tiny?0:1.2f),small?18f:24f);
+            icon.rectTransform.offsetMax=new Vector2(-margin-(small&&tiny?6f:0),-margin);
+            label.rectTransform.anchoredPosition=new Vector2(0,small?10.8f:13.2f);
             label.characterSpacing=small?-2:0;
             icon.rectTransform.localEulerAngles=new Vector3(0,0,data.tilt);
             star.gameObject.SetActive(data.kind=="blade"&&data.cells==null);
-            if(data.kind=="blade")icon.rectTransform.offsetMax=new Vector2(-4,small?-15:-19);
+            if(data.kind=="blade")icon.rectTransform.offsetMax=new Vector2(-4.8f,small?-18f:-22.8f);
             if(data.kind=="focus"){
                 var t=icon.rectTransform;
-                t.offsetMin=new Vector2(-3,9);t.offsetMax=new Vector2(-12,7);
+                t.offsetMin=new Vector2(-3.6f,10.8f);t.offsetMax=new Vector2(-14.4f,8.4f);
                 t.localEulerAngles=new Vector3(0,0,-47);
             }
             if(data.cells!=null&&data.cells.Length>0){
-                Vector2Int c=data.cells[0];var cell=new Vector2(c.x,c.y)*pitch;
-                UiWidget.Place(iconBox,new Rect(cell+new Vector2(5,3),new Vector2(pitch-14,pitch-20)));
-                UiWidget.Place(labelBox,new Rect(cell+new Vector2(0,pitch-19),new Vector2(pitch-4,14)));
-                label.fontSize=10;badge.gameObject.SetActive(false);
+                Vector2Int c=data.cells[0];var cell=(Vector2)c*grid.CellStep;
+                UiWidget.Place(iconBox,new Rect(cell+new Vector2(6f,3.6f),grid.CellStep-new Vector2(16.8f,24f)));
+                UiWidget.Place(labelBox,new Rect(cell+new Vector2(0,pitch-22.8f),new Vector2(grid.CellStep.x-4.8f,16.8f)));
+                label.fontSize=12f;badge.gameObject.SetActive(false);
             }
             Select(false);
         }
         void BindIcon(BagEntry data,float pitch){
             frame.type=data.cells==null && data.trim.border!=Vector4.zero?Image.Type.Sliced:Image.Type.Simple;
-            frame.pixelsPerUnitMultiplier=Mathf.Max(1, data.trim.border.x/Mathf.Min(12,pitch*.18f));
+            frame.pixelsPerUnitMultiplier=Mathf.Max(1, data.trim.border.x/frame.pixelsPerUnit/Mathf.Min(14.4f,pitch*.18f));
             InventoryRadiance.Apply(icon,data.effect);
             icon.preserveAspect=true;
             label.gameObject.SetActive(false);
@@ -90,12 +90,12 @@ namespace GameLab.UI
             badge.gameObject.SetActive(data.rank>0 || data.cost>=0);
             if(data.rank>0 || data.cost>=0){
                 var start=data.cells==null?Vector2Int.zero:data.cells[0];
-                float badgeWidth=Mathf.Min(23,pitch*.49f);
+                float badgeWidth=Mathf.Min(27.6f,pitch*.49f);
                 badge.sprite=data.trim;
                 badge.type=Image.Type.Sliced;
-                badge.pixelsPerUnitMultiplier=Mathf.Max(1,data.trim.border.x/(badgeWidth*.20f));
-                UiWidget.Place(badge.rectTransform,new Rect(start.x*pitch+1,start.y*pitch+1,badgeWidth,badgeWidth*.81f));
-                cost.text="+"+data.rank;cost.fontSize=Mathf.Min(11,badgeWidth*.61f);
+                badge.pixelsPerUnitMultiplier=Mathf.Max(1,data.trim.border.x/badge.pixelsPerUnit/(badgeWidth*.20f));
+                UiWidget.Place(badge.rectTransform,new Rect(start.x*owner.CellStep.x+BagGrid.CellInset,start.y*owner.CellStep.y+BagGrid.CellInset,badgeWidth,badgeWidth*.81f));
+                cost.text="+"+data.rank;cost.fontSize=Mathf.Min(13.2f,badgeWidth*.61f);
                 cost.color=data.rank==1?new Color32(242,208,154,255):
                     data.rank==2?new Color32(156,223,255,255):new Color32(255,220,106,255);
                 if(data.cost>=0){

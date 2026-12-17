@@ -23,6 +23,7 @@ namespace GameLab.UI
         public AudioClip select, confirm, discard, link;
         public AudioClip[] lift, enhance;
         public Surface bag, turn;
+        public AudioClip[] floorWeapons, floorArmor, floorGems, floorConsumables;
         public AudioClip expand;
     }
 }

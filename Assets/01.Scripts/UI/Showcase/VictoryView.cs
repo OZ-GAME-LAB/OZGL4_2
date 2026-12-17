@@ -32,8 +32,8 @@ namespace GameLab.UI
             heading.alpha=appear*(1-curtain);
             earnings.alpha=Mathf.SmoothStep(0,1,(t-.28f)/.33f)*(1-curtain);
             heading.transform.localScale=Vector3.one*(.89f+.11f*appear);
-            ((RectTransform)heading.transform).anchoredPosition=Vector2.down*(1-appear)*14;
-            ((RectTransform)earnings.transform).anchoredPosition=Vector2.down*(1-earnings.alpha)*7;
+            ((RectTransform)heading.transform).anchoredPosition=Vector2.down*(1-appear)*16.8f;
+            ((RectTransform)earnings.transform).anchoredPosition=Vector2.down*(1-earnings.alpha)*8.4f;
             SetVerticesDirty();
         }
 
@@ -56,9 +56,9 @@ namespace GameLab.UI
             for(int sign=-1;sign<=1;sign+=2){
                 void Band(float y,float h,float a,float b)=>Quad(new Vector2(-width,y*sign),new Vector2(width,y*sign),
                     new Vector2(width,h*sign),new Vector2(-width,h*sign),Ink(a),Ink(b));
-                Band(0,145,.96f,.89f);
-                Band(145,355,.89f,.67f);
-                Band(355,height,.67f,.95f);
+                Band(0,174f,.96f,.89f);
+                Band(174f,426f,.89f,.67f);
+                Band(426f,height,.67f,.95f);
             }
             float intensity=(1-curtain)*reveal;
             Color brass=new Color(.96f,.74f,.39f,.89f*intensity);
@@ -81,9 +81,9 @@ namespace GameLab.UI
                     float life=(time-.18f-(i*17%31)*.023f)/1.21f;
                     if(life<=0 || life>=1)continue;
                     float alpha=Mathf.Sin(life*Mathf.PI)*intensity;
-                    float x=(i%2==0?1:-1)*(84+(i*97%338)+life*41);
-                    float y=72+(i*47%76)+life*(32+i%6*8);
-                    float r=.78f+(i%5)*.28f;
+                    float x=(i%2==0?1:-1)*(100.8f+(i*97%338)*1.2f+life*49.2f);
+                    float y=86.4f+(i*47%76)*1.2f+life*(38.4f+i%6*9.6f);
+                    float r=.936f+(i%5)*.336f;
                     var p=new Vector2(x,y);
                     Glow(p,Vector2.one*(r*4),new Color(1,.51f,.11f,.16f*alpha),8);
                     Glow(p,new Vector2(r,r*1.35f),new Color(1,.84f,.53f,.92f*alpha),6);
@@ -99,13 +99,13 @@ namespace GameLab.UI
                 void Rule(float from,float to,float y)
                 {
                     float x=Mathf.Lerp(from,to,reveal)*s;
-                    Quad(new Vector2(from*s,y-.65f),new Vector2(from*s,y+.65f),
-                        new Vector2(x,y+.45f),new Vector2(x,y-.45f),brass,faded);
+                    Quad(new Vector2(from*s,y-.78f),new Vector2(from*s,y+.78f),
+                         new Vector2(x,y+.54f),new Vector2(x,y-.54f),brass,faded);
                 }
-                Rule(189,363,-124);
-                Diamond(179*s,-124,2);
+                Rule(226.8f,435.6f,-148.8f);
+                Diamond(214.8f*s,-148.8f,2.4f);
             }
-            Diamond(0,-124,3);
+            Diamond(0,-148.8f,3.6f);
         }
     }
 }

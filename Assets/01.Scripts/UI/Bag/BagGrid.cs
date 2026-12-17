@@ -29,6 +29,8 @@ namespace GameLab.UI
         public Button slotPrefab;
         public BagItemView itemPrefab;
         public TMP_Text capacity;
+        [SerializeField] TMP_Text storageTitle;
+        [SerializeField] RectTransform storageRule;
         public UiStyle style;
         public event Action<string> Chosen;
         public event Action<BagItemView> Inspected;
@@ -50,7 +52,9 @@ namespace GameLab.UI
             foreach(var cell in cells)cell.interactable=enabled;
         }
         public int Count{get;private set;}
-        public float Pitch{get;private set;}
+        // Placement uses both axes. Icons and lettering use one scale to preserve their proportions.
+        public Vector2 CellStep{get;private set;}
+        public float Pitch=>Mathf.Min(CellStep.x,CellStep.y);
         public bool CanDrag;
         public bool FitAllCells { get; set; }
         readonly List<BagItemView> items=new();
@@ -60,7 +64,9 @@ namespace GameLab.UI
         readonly List<Vector2Int> coords=new();
         BagItemView held;
         UiRoot root;
-        Image ghost;
+        Image ghost,carried;
+        internal BagGrid TradePartner {get;set;}
+        internal BagGrid PreviewGrid {get;private set;}
         Vector2 origin;
         public BagItem Preview {get;private set;}
         public Image PreviewImage=>dragIcon;
@@ -76,10 +82,14 @@ namespace GameLab.UI
         Vector2 cursor;
         Camera dragCamera;
         int wheelFrame = -1;
+        internal const float MaxPitch=81.6f;
+        internal const float CellInset=1.2f;
+        internal const float ItemInset=2*CellInset;
+        internal const float ItemGap=2*ItemInset;
         Vector2Int LocalCell(BagItemView view, Vector2 screen, Camera camera){
             var rect=(RectTransform)view.transform;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(rect,screen,camera,out var p);
-            return Vector2Int.FloorToInt(new Vector2(p.x-rect.rect.xMin+2,rect.rect.yMax-p.y+2)/Pitch);
+            return Vector2Int.FloorToInt(new Vector2(p.x-rect.rect.xMin+ItemInset,rect.rect.yMax-p.y+ItemInset)/CellStep);
         }
         public void Scroll(BagItemView view, PointerEventData e){
             if(Preview!=null){e.Use();return;}
@@ -94,6 +104,38 @@ namespace GameLab.UI
             Wheel.Invoke(view,e.scrollDelta.y>0?1:-1,LocalCell(view,e.position,e.enterEventCamera));
             e.Use();
         }
+        // Only the talking bag owns this header. The merchant's grid has its own authored viewport.
+        public Vector2 LayoutStorage(Vector2Int span)
+        {
+            var window=scroll.viewport;
+            var area=((RectTransform)transform).rect.size;
+            bool square=span.x==span.y;
+            float bottom=10.8f;
+            float top=square?37.2f:39.6f;
+            float available=area.y-top-bottom;
+            float width=area.x-(square?18f:0f);
+            var fit=new Vector2(width/span.x,available/span.y);
+            float unit=Mathf.Min(MaxPitch,Mathf.Min(fit.x,fit.y));
+            var step=square?new Vector2(Mathf.Min(MaxPitch,fit.x),unit):Vector2.one*unit;
+            // Share spare vertical space between the heading and the two grid margins.
+            float extra=Mathf.Clamp((available-step.y*span.y)/3f,0,14.4f);
+            top+=extra;
+            float labelY=(square?18f:19.8f)+extra*.5f;
+            float ruleWidth=square?width-7.2f:Mathf.Clamp(step.x*span.x-9.6f,235.2f,area.x-14.4f);
+            float center=area.x*.5f;
+            float textWidth=ruleWidth*.475f;
+            float inset=(ruleWidth-textWidth)*.5f;
+            storageTitle.fontSize=capacity.fontSize=square?15f:16f;
+            storageTitle.rectTransform.sizeDelta=capacity.rectTransform.sizeDelta=new Vector2(textWidth,square?20.4f:22.8f);
+            storageTitle.rectTransform.anchoredPosition=new Vector2(center-inset,-labelY);
+            capacity.rectTransform.anchoredPosition=new Vector2(center+inset,-labelY);
+            storageRule.sizeDelta=new Vector2(ruleWidth,storageRule.sizeDelta.y);
+            storageRule.anchoredPosition=new Vector2(center,-top+(square?7.2f:4.8f));
+            window.sizeDelta=new Vector2(area.x,area.y-top-bottom);
+            window.anchoredPosition=new Vector2(center,-top-window.sizeDelta.y*.5f);
+            return step;
+        }
+
         public void Present(IReadOnlyList<Vector2Int> open,IReadOnlyList<Vector2Int> choices,IReadOnlyList<BagEntry> contents,int used){
             CancelDrag();
             Count=open.Count;
@@ -105,14 +147,18 @@ namespace GameLab.UI
             foreach(var xy in coords){lo=Vector2Int.Min(lo,xy);hi=Vector2Int.Max(hi,xy);}
             // Fit the visible cells, including selectable neighbours, in the actual viewport.
             var span=hi-lo+Vector2Int.one;
+            if(storageTitle && storageRule && FitAllCells)CellStep=LayoutStorage(span);
+            else{
+                var area=scroll.viewport.rect.size;
+                float fit=Mathf.Min(area.x/span.x,area.y/span.y);
+                CellStep=Vector2.one*(FitAllCells?Mathf.Min(fit,MaxPitch):Mathf.Clamp(fit,50.4f,MaxPitch));
+            }
             var viewport=scroll.viewport.rect.size;
-            float fit=Mathf.Min(viewport.x/span.x,viewport.y/span.y);
-            Pitch=FitAllCells?Mathf.Min(fit,68):Mathf.Clamp(Mathf.Floor(fit),42,68);
-            var bounds=new Vector2(span.x,span.y)*Pitch;
+            var bounds=(Vector2)span*CellStep;
             var size=Vector2.Max(viewport,bounds);
             content.sizeDelta=size;content.anchoredPosition=Vector2.zero;
             scroll.horizontal=bounds.x>viewport.x+.01f;scroll.vertical=bounds.y>viewport.y+.01f;
-            origin=(size-bounds)*.5f-(Vector2)lo*Pitch;
+            origin=(size-bounds)*.5f-(Vector2)lo*CellStep;
             while(cells.Count<coords.Count){
                 var cell=Instantiate(slotPrefab,content);int index=cells.Count;
                 var symbol=cell.transform.GetChild(0).GetComponent<TMP_Text>();
@@ -128,14 +174,14 @@ namespace GameLab.UI
                 navigation.mode=i<open.Count?Navigation.Mode.None:slotPrefab.navigation.mode;
                 cell.navigation=navigation;
                 cell.transform.SetSiblingIndex(i);
-                var pos=origin+(Vector2)coords[i]*Pitch;
-                UiWidget.Place((RectTransform)cell.transform,new Rect(pos+Vector2.one,Vector2.one*(Pitch-2)));
+                var pos=origin+(Vector2)coords[i]*CellStep;
+                UiWidget.Place((RectTransform)cell.transform,new Rect(pos+Vector2.one*CellInset,CellStep-Vector2.one*(2*CellInset)));
                 var symbol=symbols[i];
                 symbol.gameObject.SetActive(i>=open.Count);
                 if(i>=open.Count){
                     symbol.text="+";
                     symbol.color=new Color(1,.82f,.5f);
-                    symbol.fontSize=Mathf.Min(26,Pitch*.65f);
+                    symbol.fontSize=Mathf.Min(31.2f,Pitch*.65f);
                 }
                 tiles[i].color=i>=open.Count?new Color(1,.75f,.38f,.84f):Color.white;
                 cell.targetGraphic.color=i<open.Count?Color.white:new Color(1,.82f,.41f,.94f);
@@ -145,7 +191,7 @@ namespace GameLab.UI
                 var view=items[i];view.gameObject.SetActive(i<contents.Count);if(i>=contents.Count)continue;
                 var item=contents[i];
                 view.Bind(this,item,Pitch);
-                var box=new Rect(origin+(Vector2)item.position*Pitch+Vector2.one*2,(Vector2)item.size*Pitch-Vector2.one*4);
+                var box=new Rect(origin+(Vector2)item.position*CellStep+Vector2.one*ItemInset,(Vector2)item.size*CellStep-Vector2.one*ItemGap);
                 UiWidget.Place((RectTransform)view.transform,box);view.transform.SetAsLastSibling();
             }
         }
@@ -156,7 +202,7 @@ namespace GameLab.UI
             return i>=0 && i<Count?tiles[i]:null;
         }
         public Vector3 CellCenter(Vector2Int xy){
-            var p=origin+((Vector2)xy+Vector2.one*.5f)*Pitch;
+            var p=origin+((Vector2)xy+Vector2.one*.5f)*CellStep;
             return content.TransformPoint(new Vector2(content.rect.xMin+p.x,content.rect.yMax-p.y));
         }
         public void Mark(Vector2Int xy,bool on){
@@ -170,7 +216,7 @@ namespace GameLab.UI
             symbol.text=order.ToString();
             if(stitched){
                 symbol.color=new Color32(255,224,161,255);
-                symbol.fontSize=Mathf.Min(18,Pitch*.48f);
+                symbol.fontSize=Mathf.Min(21.6f,Pitch*.48f);
                 tiles[i].color=new Color32(200,124,57,206);
                 cells[i].targetGraphic.color=new Color32(255,198,128,255);
                 return;
@@ -251,7 +297,13 @@ namespace GameLab.UI
         }
         void LateUpdate()
         {
-            if(Preview!=null)ReadTurn();
+            if(Preview==null)return;
+            ReadTurn();
+            if(carried && carried.gameObject.activeSelf){
+                var t=carried.rectTransform;
+                t.localRotation=Quaternion.Slerp(t.localRotation,Quaternion.Euler(0,0,PreviewDegrees),
+                    root.reduceMotion?1:1-Mathf.Exp(-23*Time.unscaledDeltaTime));
+            }
         }
         public void UpdatePreview(PointerEventData e)
         {
@@ -264,19 +316,25 @@ namespace GameLab.UI
             var layer=root.dragLayer;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(layer,cursor,dragCamera,out var center);
             PointerCenter=center;
+            var grid=this;
             OverGrid=GridPoint(cursor,dragCamera,out var point);
+            if(!OverGrid && TradePartner && TradePartner.GridPoint(cursor,dragCamera,out point)){
+                grid=TradePartner;
+                OverGrid=true;
+            }
+            PreviewGrid=OverGrid?grid:null;
             PreviewValid=OverGrid && Snap(point);
             var size=(Vector2)Preview.Size;
-            float scale=layer.InverseTransformVector(content.TransformVector(Vector3.right)).magnitude;
-            float pitch=Pitch*scale;
+            float scale=layer.InverseTransformVector(grid.content.TransformVector(Vector3.right)).magnitude;
+            float pitch=grid.Pitch*scale;
             outline.gameObject.SetActive(OverGrid);
             if(OverGrid){
-                var p=origin+((Vector2)Preview.Position+size*.5f)*Pitch;
-                center=layer.InverseTransformPoint(content.TransformPoint(
-                    new Vector2(content.rect.xMin+p.x,content.rect.yMax-p.y)));
+                var p=grid.origin+((Vector2)Preview.Position+size*.5f)*grid.CellStep;
+                center=layer.InverseTransformPoint(grid.content.TransformPoint(
+                    new Vector2(grid.content.rect.xMin+p.x,grid.content.rect.yMax-p.y)));
                 outline.rectTransform.anchoredPosition=center;
-                outline.rectTransform.sizeDelta=size*pitch-Vector2.one*4;
-                contour.Preview(Preview.Record,pitch,PreviewValid);
+                outline.rectTransform.sizeDelta=size*grid.CellStep*scale-Vector2.one*ItemGap;
+                contour.Preview(Preview.Record,grid.CellStep*scale,PreviewValid);
             }
             var rect=dragIcon.rectTransform;
             var data=original.Data.Data;
@@ -284,7 +342,11 @@ namespace GameLab.UI
             rect.localRotation=Quaternion.Euler(0,0,-90*Preview.QuarterTurns);
             rect.anchoredPosition=center+(Vector2)(rect.localRotation*(Vector3)((art?.offset??Vector2.zero)*pitch));
             // The mesh follows the hand. This image only previews the proposed grid placement.
-            bool mesh=art?.model && art.modelMaterial;
+            if(TradePartner && carried){
+                carried.rectTransform.anchoredPosition=PointerCenter+Vector2.up*40;
+                carried.rectTransform.sizeDelta=new Vector2(data.width,data.height)*(Pitch*(art?.scale??.9f));
+            }
+            bool mesh=TradePartner || art?.model && art.modelMaterial;
             float alpha=mesh?(OverGrid?(PreviewValid?.42f:.25f):0):.96f;
             dragIcon.color=OverGrid && !PreviewValid?new Color(1,.43f,.32f,alpha):new Color(1,1,1,alpha);
         }
@@ -312,6 +374,14 @@ namespace GameLab.UI
             ghost.material=item.entry.appearance!=null?null:item.icon.material;
             if(CanDrop!=null && item.entry.source!=null){
                 BeginPreview(item.entry.source,ghost,item.entry.appearance,CanDrop);
+                if(TradePartner){
+                    if(!carried)carried=Instantiate(ghost,root.dragLayer);
+                    carried.transform.SetAsLastSibling();
+                    carried.sprite=ghost.sprite;
+                    carried.color=Color.white;
+                    carried.rectTransform.localRotation=item.icon.rectTransform.localRotation;
+                    carried.gameObject.SetActive(true);
+                }
             }else{
                 t.sizeDelta=((RectTransform)item.transform).sizeDelta;
                 t.localRotation=item.icon.rectTransform.localRotation;
@@ -335,7 +405,7 @@ namespace GameLab.UI
             point=default;
             if(!RectTransformUtility.RectangleContainsScreenPoint(scroll.viewport,screen,camera))return false;
             if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(content,screen,camera,out var p))return false;
-            point=(new Vector2(p.x-content.rect.xMin,content.rect.yMax-p.y)-origin)/Pitch;
+            point=(new Vector2(p.x-content.rect.xMin,content.rect.yMax-p.y)-origin)/CellStep;
             return true;
         }
         public void EndDrag(BagItemView item,PointerEventData e){
@@ -356,6 +426,7 @@ namespace GameLab.UI
                 bool valid=PreviewValid;
                 FinishDrag(valid);
                 if(valid)Placed?.Invoke(source,pose);
+                PreviewGrid=null;
                 return;
             }
             bool hit=GridPoint(e.position,e.pressEventCamera,out var point);
@@ -370,10 +441,12 @@ namespace GameLab.UI
             var item=held;
             item.SetCarried(false);
             if(Preview!=null)ClearPreview();
+            if(carried)carried.gameObject.SetActive(false);
+            if(!valid)PreviewGrid=null;
             held=null;if(ghost)ghost.gameObject.SetActive(false);if(root)root.SetDrag(null);
             DragFinished?.Invoke(item,valid);
         }
         void OnDisable()=>CancelDrag();
-        void OnDestroy(){if(ghost)Destroy(ghost.gameObject);if(outline)Destroy(outline.gameObject);}
+        void OnDestroy(){if(carried)Destroy(carried.gameObject);if(ghost)Destroy(ghost.gameObject);if(outline)Destroy(outline.gameObject);}
     }
 }

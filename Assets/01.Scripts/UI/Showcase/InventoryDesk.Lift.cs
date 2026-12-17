@@ -48,9 +48,11 @@ namespace GameLab.UI
         float liftTime,angle,angularSpeed,startAngle;
         Vector2 lastPointer,sway;
         float gridBlend;
-        const float Rise=.19f, Flight=.44f, SetDown=.14f;
-        // The canvas uses 1600x900 units. Measure the 40 px FHD grip along the diagonal.
-        static readonly Vector2 BagGripOffset=Vector2.one.normalized*(40f*1600/1920);
+        internal const float Rise=.19f;
+        const float Flight=.44f, SetDown=.14f;
+        // Keep the grip 40 pixels from the pointer at Full HD, including both axes.
+        static readonly Vector2 BagGripOffset=Vector2.one.normalized*40f;
+        internal static Vector2 GripOffset(float blend)=>Vector2.Lerp(new Vector2(0,55.2f),BagGripOffset,blend);
         public bool Lifting=>targetIcon && (InFlight || liftTime<Rise);
         public InventoryFloorArt Lifted=>lifted;
 
@@ -139,7 +141,7 @@ namespace GameLab.UI
                 // Keep clearance until the last third of the arc, then tighten the shadow on contact.
                 height=(placing?1:up)*(1-fly*fly);
                 center=Vector2.Lerp(start,end,fly);
-                if(!placing)center+=Vector2.up*(height*39+Mathf.Sin(fly*Mathf.PI)*29);
+                if(!placing)center+=Vector2.up*(height*46.8f+Mathf.Sin(fly*Mathf.PI)*34.8f);
                 size=Vector2.Lerp(initial.size,Fit(goal.rect.size,targetIcon.sprite),fly);
                 if(!placing)size*=1+.1f*height;
                 var front=placing?initial.rotation:Quaternion.Slerp(initial.rotation,Quaternion.identity,turn);
@@ -149,20 +151,20 @@ namespace GameLab.UI
                 var pointer=Grid.PointerCenter;
                 var speed=(pointer-lastPointer)/Mathf.Max(.008f,dt);
                 lastPointer=pointer;
-                sway=Vector2.Lerp(sway,Vector2.ClampMagnitude(speed/1150,1),1-Mathf.Exp(-17*dt));
+                sway=Vector2.Lerp(sway,Vector2.ClampMagnitude(speed/1380f,1),1-Mathf.Exp(-17*dt));
                 angle=reduced?Grid.PreviewDegrees:Mathf.SmoothDamp(angle,Grid.PreviewDegrees,ref angularSpeed,.061f,Mathf.Infinity,dt);
                 if(Mathf.Abs(angle-Grid.PreviewDegrees)<.08f){angle=Grid.PreviewDegrees;angularSpeed=0;}
                 var bounds=liftArt.model.bounds.size;
                 gridBlend=Mathf.Lerp(gridBlend,Grid.OverGrid?1:0,reduced?1:1-Mathf.Exp(-24*dt));
-                float natural=Mathf.Max(82,liftArt.floorLength*1.08f);
+                float natural=Mathf.Max(98.4f,liftArt.floorLength*1.08f);
                 var footprint=targetIcon.rectTransform.sizeDelta;
                 float bagSize=Mathf.Max(footprint.x,footprint.y)*1.06f;
-                float length=Mathf.Lerp(natural,Mathf.Clamp(Mathf.Min(natural,bagSize),55,158),gridBlend);
+                float length=Mathf.Lerp(natural,Mathf.Clamp(Mathf.Min(natural,bagSize),66f,189.6f),gridBlend);
                 var heldSize=new Vector2(bounds.x,bounds.y)*(length/Mathf.Max(bounds.x,bounds.y));
                 height=up;
                 // Above the bag, move the grip aside so the cursor and the destination stay readable.
                 float follow=1-Mathf.Pow(1-Mathf.Min(1,t*1.6f),3);
-                var offset=Vector2.Lerp(new Vector2(0,46),BagGripOffset,gridBlend);
+                var offset=GripOffset(gridBlend);
                 center=Vector2.Lerp(start,pointer,follow)+offset*up;
                 size=Vector2.Lerp(initial.size,heldSize,up);
                 var tilt=reduced?Quaternion.identity:Quaternion.Euler(-sway.y*10,sway.x*13,-sway.x*4);
@@ -170,12 +172,12 @@ namespace GameLab.UI
                 rotation=tilt*front*Quaternion.Euler(0,0,angle-startAngle);
                 Vector2 x=rotation*Vector3.right,y=rotation*Vector3.up;
                 var half=(new Vector2(Mathf.Abs(x.x),Mathf.Abs(x.y))*size.x+
-                    new Vector2(Mathf.Abs(y.x),Mathf.Abs(y.y))*size.y)*.5f+Vector2.one*5;
+                    new Vector2(Mathf.Abs(y.x),Mathf.Abs(y.y))*size.y)*.5f+Vector2.one*6f;
                 center=Vector2.Max(layer.rect.min+half,Vector2.Min(layer.rect.max-half,center));
             }
             liftIcon.rectTransform.anchoredPosition=center;
             liftIcon.rectTransform.sizeDelta=size;
-            lifted.Pose(rotation,Mathf.Clamp(size.magnitude*.042f,4,10),size,liftArt,height*(InFlight?72:Mathf.Lerp(72,42,gridBlend)));
+            lifted.Pose(rotation,Mathf.Clamp(size.magnitude*.042f,4.8f,12f),size,liftArt,height*(InFlight?86.4f:Mathf.Lerp(86.4f,50.4f,gridBlend)));
             if(InFlight && liftTime>=duration){
                 PlaceSound(initial.item,linkOnArrival);
                 FinishLift();

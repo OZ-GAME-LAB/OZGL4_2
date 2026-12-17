@@ -79,9 +79,9 @@ namespace GameLab.UI
                     left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Midline;
                 label.characterSpacing=-1;
                 label.enableAutoSizing=!fixedLabel;
-                label.fontSize=label.fontSizeMax=Mathf.Clamp(value.size,9,100);
+                label.fontSize=label.fontSizeMax=Mathf.Clamp(value.size,10.8f,120f);
                 label.fontSizeMin=label.fontSizeMax*.85f;
-                if(multiline)box.width+=5;
+                if(multiline)box.width+=6f;
                 Place(label.rectTransform,box);
             }
             if(control && control.TryGetComponent<ButtonFinish>(out var finish))finish.Present(data);
@@ -117,8 +117,23 @@ namespace GameLab.UI
         }
         void Handle(UiControl control)=>ActionRequested?.Invoke(control.command);
         public UiWidget Find(string key){ Index();return byKey.TryGetValue(key,out var w)?w:null; }
+        // The screen layer owns the design area. Gallery instances keep their authored placement.
+        void FitScreenLayer()
+        {
+            var view=GetComponentInParent<UiRoot>(true);
+            if(!view || transform.parent!=view.screens)return;
+            var rect=(RectTransform)transform;
+            rect.anchorMin=Vector2.zero;
+            rect.anchorMax=Vector2.one;
+            rect.pivot=Vector2.one*.5f;
+            rect.sizeDelta=Vector2.zero;
+            rect.anchoredPosition3D=Vector3.zero;
+            rect.localScale=Vector3.one;
+        }
+
         public void Render(UiWidgetState[] layout)
         {
+            FitScreenLayer();
             Index();
             foreach(var w in widgets)w.anchor.gameObject.SetActive(false);
             if(bagSlot)bagSlot.gameObject.SetActive(false);
@@ -127,7 +142,7 @@ namespace GameLab.UI
                     bagSlot.gameObject.SetActive(true);
                     bagSlot.SetAsLastSibling();
                     var r=bagSlot;
-                    float scale=data.rect.width/400f;
+                    float scale=data.rect.width/TalkingBag.OpenWidth;
                     r.localScale=new Vector3(scale,scale,1);
                     r.pivot=Vector2.up;r.anchorMin=r.anchorMax=Vector2.up;
                     r.anchoredPosition=new Vector2(data.rect.x,-data.rect.y);

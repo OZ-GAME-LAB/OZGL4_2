@@ -1,0 +1,196 @@
+using Dungeon;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GameLab.UI
+{
+    // 바깥에는 직전 지도, 원 안에는 실제로 입장한 방
+    [RequireComponent(typeof(CanvasRenderer), typeof(Mask))]
+    public sealed class RunMapGate : MaskableGraphic
+    {
+        public RunSession session;
+        public UiShowcase preview;
+        public AudioClip unroll, breach, threshold, swoop, unfold;
+        public AudioClip waypoint, depart;
+        public MerchantLid merchantLid;
+        bool audioReady;
+        public bool Running { get; private set; }
+        RunMap route;
+        UiRoot root;
+        RectTransform page;
+        MerchantLid lid;
+        TalkingBag bag;
+        Vector2 pageHome;
+        Vector3 pageScale;
+        float clock, duration;
+        static float Smooth(float value)
+        {
+            float t = Mathf.Clamp01(value);
+            return t * t * t * (t * (6 * t - 15) + 10);
+        }
+
+        internal void PrepareAudio()
+        {
+            if (audioReady) return;
+            audioReady = true;
+            // 권한 있는 로컬 팩 우선, 팀 기본음 유지
+            AudioClip Resolve(AudioClip clip)
+            {
+                if (!clip) return null;
+                var sound = Resources.Load<AudioClip>("GameLab/Route/" + clip.name) ?? clip;
+                if (sound.loadState == AudioDataLoadState.Unloaded) sound.LoadAudioData();
+                return sound;
+            }
+            unroll = Resolve(unroll);
+            breach = Resolve(breach);
+            threshold = Resolve(threshold);
+            swoop = Resolve(swoop);
+            unfold = Resolve(unfold);
+            waypoint = Resolve(waypoint);
+            depart = Resolve(depart);
+            if (merchantLid) merchantLid.release = Resolve(merchantLid.release);
+        }
+
+        internal void Welcome(TalkingBag target, float delay)
+        {
+            PrepareAudio();
+            target.Arrive(delay, swoop, unfold);
+        }
+
+        internal void Enter(RunMap map, MapController controller, MapNode node, float elapsed, float length)
+        {
+            if (Running) return;
+            route = map;
+            var ui = session ? session.ui : preview;
+            root = ui.root;
+            page = (RectTransform)map.transform.parent.parent;
+            if (!controller.Select(node) || page.gameObject.activeSelf) return;
+
+            // 방 전환에서 시작한 공용 페이드 대신 지도 마스크 사용
+            root.ResetView();
+            Running = true;
+            clock = elapsed;
+            duration = length;
+            transform.SetAsLastSibling();
+            gameObject.SetActive(true);
+            pageHome = page.anchoredPosition;
+            pageScale = page.localScale;
+            page.SetParent(transform, false);
+            page.gameObject.SetActive(true);
+            route.accent.transform.SetParent(transform.parent, false);
+            route.accent.transform.SetAsLastSibling();
+            root.inputBlocker.gameObject.SetActive(true);
+            bool battle = session ? session.Route == "battle" : ui.currentPanel.battle;
+            var combat = session ? session.battlePanel : ui.currentPanel;
+            if (battle && combat.bagSlot && combat.bagSlot.gameObject.activeInHierarchy)
+                bag = combat.bag;
+            if (ui.Current == "shop" && merchantLid && merchantLid.isActiveAndEnabled)
+            {
+                lid = merchantLid;
+                bag = lid.counter.bag;
+                lid.Begin(root);
+            }
+            // 보관함 이동음에 입장 소리 포함
+            if (!lid || !lid.Playing || !lid.release)
+                root.Play(battle ? breach : threshold);
+            if (bag)
+            {
+                float start = Mathf.Lerp(.59f, .705f, Mathf.InverseLerp(-690, 230, route.vista.Focus.x));
+                bag.DrivenByTransition = true;
+                Welcome(bag, Mathf.Max(0, duration * start - elapsed));
+            }
+            Advance(0);
+        }
+
+        void Update()
+        {
+            if (Running) Advance(Mathf.Min(.07f, Time.unscaledDeltaTime));
+        }
+
+        void Advance(float dt)
+        {
+            clock += dt;
+            if (root.reduceMotion || (bag && !bag.isActiveAndEnabled))
+            {
+                Finish();
+                return;
+            }
+            if (page)
+            {
+                float phase = Mathf.Clamp01(clock / duration);
+                route.vista.SetPhase(1, phase);
+                float push = .116f * Smooth(Mathf.InverseLerp(.18f, .8f, phase));
+                page.localScale = pageScale * (1 + push);
+                page.anchoredPosition = pageHome - route.vista.Focus * push;
+                route.accent.Sample(clock, 1, 0, false);
+                SetVerticesDirty();
+                if (phase >= 1) ReleasePage();
+            }
+            if (lid && lid.Playing) lid.Sample(clock - duration);
+            // 프레임 지연 시에도 가방과 덮개에 같은 시간 간격 적용
+            if (bag && dt > 0) bag.Animate(dt, false);
+            if (!page && (!lid || !lid.Playing) && (!bag || !bag.Arriving)) Finish();
+        }
+
+        void ReleasePage()
+        {
+            if (!page) return;
+            page.gameObject.SetActive(false);
+            route.accent.transform.SetParent(page, false);
+            page.SetParent(root.screens, false);
+            page.localScale = pageScale;
+            page.anchoredPosition = pageHome;
+            page = null;
+            SetVerticesDirty();
+        }
+
+        void Release()
+        {
+            if (!Running) return;
+            Running = false;
+            ReleasePage();
+            if (lid) lid.Finish();
+            lid = null;
+            if (bag)
+            {
+                bag.DrivenByTransition = false;
+                bag.FinishArrival();
+            }
+            bag = null;
+            if (root) root.inputBlocker.gameObject.SetActive(false);
+        }
+
+        void Finish()
+        {
+            Release();
+            gameObject.SetActive(false);
+        }
+
+        protected override void OnDisable()
+        {
+            Release();
+            base.OnDisable();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            if (!Running || !page) return;
+            Vector2 center = route.vista.Focus;
+            float radius = route.vista.WindowRadius;
+            float outside = rectTransform.rect.size.magnitude + center.magnitude;
+            const int count = 192;
+            for (int i = 0; i <= count; i++)
+            {
+                float angle = 2 * Mathf.PI * i / count;
+                Vector2 d = new(Mathf.Cos(angle), Mathf.Sin(angle));
+                int j = mesh.currentVertCount;
+                mesh.AddVert(center + d * radius, Color.white, Vector2.zero);
+                mesh.AddVert(center + d * outside, Color.white, Vector2.zero);
+                if (i == 0) continue;
+                mesh.AddTriangle(j - 2, j, j + 1);
+                mesh.AddTriangle(j + 1, j - 1, j - 2);
+            }
+        }
+    }
+}

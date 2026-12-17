@@ -12,28 +12,37 @@ namespace GameLab.UI
         public UiRoot Root {get;set;}
         public int SoundCount {get;private set;}
         public AudioClip LastSound {get;private set;}
-        float nextCue;
+        readonly float[] nextCue=new float[4];
+        readonly int[] variation=new int[4];
+
+        internal void Bind(UiRoot root,InventorySoundSet sounds)
+        {
+            Root=root;
+            if(!sounds)return;
+            if(weapons is not {Length:>0})weapons=sounds.floorWeapons;
+            if(armor is not {Length:>0})armor=sounds.floorArmor;
+            if(gems is not {Length:>0})gems=sounds.floorGems;
+            if(consumables is not {Length:>0})consumables=sounds.floorConsumables;
+        }
+
         public void Contact(ItemCategory category,bool returned=false)
         {
             if(!Root || !Root.style || !Root.style.sounds || Root.muted || !Root.voice || Root.volume<=0)return;
-            if(!returned && Time.unscaledTime<nextCue)return;
             var sounds=Root.style.sounds;
-            var clips=category switch {
-                ItemCategory.Weapon=>weapons,
-                ItemCategory.Armor=>armor,
-                ItemCategory.Gem=>gems,
-                _=>consumables
+            if(sounds.volume<=0)return;
+            var (channel,clips,fallback)=category switch {
+                ItemCategory.Weapon=>(0,weapons,sounds.hit),
+                ItemCategory.Armor=>(1,armor,sounds.select),
+                ItemCategory.Gem=>(2,gems,sounds.jingle),
+                _=>(3,consumables,sounds.expand)
             };
-            var fallback=category switch {
-                ItemCategory.Weapon=>sounds.hit,
-                ItemCategory.Armor=>sounds.select,
-                ItemCategory.Gem=>sounds.jingle,
-                _=>sounds.expand
-            };
-            var clip=clips!=null && clips.Length>0?clips[SoundCount%clips.Length]:null;
+            // 같은 재질의 동시 착지만 묶기
+            if(!returned && Time.unscaledTime<nextCue[channel])return;
+            var clip=clips is {Length:>0}?clips[variation[channel]%clips.Length]:null;
             if(!clip)clip=fallback;
             if(!clip)return;
-            nextCue=Time.unscaledTime+.06f;
+            variation[channel]++;
+            nextCue[channel]=Time.unscaledTime+.06f;
             LastSound=clip;
             SoundCount++;
             // A deliberate return must still be audible immediately after a selection click.
@@ -42,7 +51,7 @@ namespace GameLab.UI
         int count;
         public void Set(int i,Vector2 origin,float age,Vector2 size)
         {
-            impacts[i]=new Impact{position=origin,age=age,radius=Mathf.Clamp(size.magnitude*.42f,32,94)};
+            impacts[i]=new Impact{position=origin,age=age,radius=Mathf.Clamp(size.magnitude*.42f,38.4f,112.8f)};
         }
         public void Refresh(int visible){count=visible;SetVerticesDirty();}
         protected override void OnPopulateMesh(VertexHelper mesh)
@@ -69,9 +78,9 @@ namespace GameLab.UI
                 for(int j=0;j<9;j++){
                     float a=j*2.4f+i*4.1f;
                     float f=.55f+.45f*Mathf.Abs(Mathf.Sin(19*a));
-                    Vector2 p=center+new Vector2(Mathf.Cos(a)*r*f,Mathf.Sin(a)*r*.54f*f+26*t*f);
-                    Spot(p,4,4,new Color(1,.59f,.12f,.31f*fade),8);
-                    Spot(p,1.6f,2.5f,new Color(1,.87f,.57f,.95f*fade),5);
+                    Vector2 p=center+new Vector2(Mathf.Cos(a)*r*f,Mathf.Sin(a)*r*.54f*f+31.2f*t*f);
+                    Spot(p,4.8f,4.8f,new Color(1,.59f,.12f,.31f*fade),8);
+                    Spot(p,1.92f,3f,new Color(1,.87f,.57f,.95f*fade),5);
                 }
             }
         }

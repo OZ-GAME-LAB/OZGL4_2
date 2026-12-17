@@ -20,7 +20,7 @@ namespace GameLab.UI
             }
             indicator.sprite=state?on:off;
             indicator.preserveAspect=true;
-            indicator.rectTransform.sizeDelta=new Vector2(72,45);
+            indicator.rectTransform.sizeDelta=new Vector2(86.4f,54f);
         }
     }
 }

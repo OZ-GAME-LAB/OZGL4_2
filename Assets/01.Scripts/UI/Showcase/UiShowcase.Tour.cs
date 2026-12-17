@@ -105,8 +105,9 @@ namespace GameLab.UI
                 Show("shop");yield return 2.65f;
                 if(merchant && merchant.Stock.Items.Count>0)merchant.stock.Select(merchant.Stock.Items[0].Uid.ToString());
                 yield return 1.55f;
-                Show("forge");yield return 2.1f;
-                Handle("forge");yield return 1.6f;
+                Show("rest");yield return 1.35f;
+                Show("forge");yield return 2.35f;
+                Handle("forge");yield return 3.4f;
                 Show("map/boss");yield return 2;
                 Show("enemy/final");yield return 2.8f;
                 FinishBattle();yield return 3.1f;

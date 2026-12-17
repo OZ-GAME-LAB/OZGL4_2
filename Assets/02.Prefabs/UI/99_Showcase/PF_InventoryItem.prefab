@@ -107,11 +107,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 964819596516723611, guid: d556f5862813bbd40aa66da40a625984, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 64
+      value: 76.8
       objectReference: {fileID: 0}
     - target: {fileID: 964819596516723611, guid: d556f5862813bbd40aa66da40a625984, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 64
+      value: 76.8
       objectReference: {fileID: 0}
     - target: {fileID: 964819596516723611, guid: d556f5862813bbd40aa66da40a625984, type: 3}
       propertyPath: m_LocalPosition.x
@@ -143,11 +143,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 964819596516723611, guid: d556f5862813bbd40aa66da40a625984, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 32
+      value: 38.4
       objectReference: {fileID: 0}
     - target: {fileID: 964819596516723611, guid: d556f5862813bbd40aa66da40a625984, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -32
+      value: -38.4
       objectReference: {fileID: 0}
     - target: {fileID: 964819596516723611, guid: d556f5862813bbd40aa66da40a625984, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -215,6 +215,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 524bb5ff1df36424197312a80db8a4bc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.InventoryLining
+  tier: 0
 --- !u!224 &4479438842689450738 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 2895944032618029503, guid: d556f5862813bbd40aa66da40a625984, type: 3}
@@ -267,5 +268,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Shadow
   m_EffectColor: {r: 0.035, g: 0.015, b: 0.009, a: 0.53}
-  m_EffectDistance: {x: 1.25, y: -2.6}
+  m_EffectDistance: {x: 1.5, y: -3.12}
   m_UseGraphicAlpha: 1

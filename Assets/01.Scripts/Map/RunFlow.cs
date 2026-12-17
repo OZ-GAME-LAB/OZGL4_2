@@ -55,6 +55,11 @@ namespace Dungeon
         /// <summary>지금 전투가 랜덤 칸에서 나온 전투인지</summary>
         public bool IsRandomBattle { get; private set; }
 
+        // 2026-12-16 전찬우 | UI 종료 후 칸 완료
+        public event System.Action<MapNode, System.Action> ShopRequested;
+        public event System.Action<MapNode, int, System.Action, System.Action> RestRequested;
+        public event System.Action<int, System.Action> RandomResultRequested;
+
         private void OnEnable()
         {
             map.NodeEntered += OnNodeEntered;
@@ -82,6 +87,13 @@ namespace Dungeon
                     break;
 
                 case NodeType.Rest:
+                    // 2026-12-16 전찬우 | 휴식·재련 선택 분기
+                    if (RestRequested != null)
+                    {
+                        RestRequested(node, Mathf.RoundToInt(player.MaxHp * restHealRatio),
+                            () => Rest(node), map.CompleteCurrent);
+                        break;
+                    }
                     Rest(node);
                     break;
 
@@ -90,6 +102,12 @@ namespace Dungeon
                     break;
 
                 case NodeType.Shop:
+                    // 2026-12-16 전찬우 | 상점 퇴장 시 진행
+                    if (ShopRequested != null)
+                    {
+                        ShopRequested(node, map.CompleteCurrent);
+                        break;
+                    }
                     OpenPlaceholder($"{node.Floor}층 상점");
                     break;
             }
@@ -137,6 +155,12 @@ namespace Dungeon
                 case RandomOutcome.Heal:
                     player.Heal(randomHealAmount);
                     int healed = player.CurrentHp - before;
+                    // 2026-12-16 전찬우 | 실제 회복량 표시
+                    if (RandomResultRequested != null)
+                    {
+                        RandomResultRequested(healed, map.CompleteCurrent);
+                        return;
+                    }
                     ShowRandomResult(title, healed > 0
                         ? $" Health {healed} Up."  //임시로 해당 코드에서 설명 및 기획 변경
                         : "already Health Full.");
@@ -147,6 +171,12 @@ namespace Dungeon
                     int damage = Mathf.Min(randomDamageAmount, player.CurrentHp - 1);
                     if (damage > 0) player.TakeDamage(damage);
                     int lost = before - player.CurrentHp;
+                    // 2026-12-16 전찬우 | 실제 피해량 표시
+                    if (RandomResultRequested != null)
+                    {
+                        RandomResultRequested(-lost, map.CompleteCurrent);
+                        return;
+                    }
                     ShowRandomResult(title, lost > 0
                         ? $"Health {lost} Down." //임시로 해당 코드에서 설명 및 기획 변경
                         : "Nothnig.");

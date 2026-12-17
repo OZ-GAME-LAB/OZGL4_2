@@ -14,7 +14,7 @@ namespace GameLab.UI
         public TMPro.TMP_Text spinLabel;
         [Range(0,30)] public float degreesPerSecond=10;
         bool paused, reduced;
-        float idle,shadowY=164;
+        float idle,shadowY=196.8f;
         public bool Spinning=>!paused && !reduced;
         public GameObject instructions;
         public int CurrentId => art!=null && art.item ? art.item.Data.id : 0;
@@ -71,9 +71,9 @@ namespace GameLab.UI
             if(art==null || !isActiveAndEnabled)return;
             var size=art.model.bounds.size;
             float longest=Mathf.Max(size.x,size.y);
-            float front=Mathf.Min(313,310*art.catalogScale*1.13f);
-            float length=Mathf.Min(front,350*longest/(size.magnitude*1.02f));
-            shadowY=length*.5f*size.y/longest+9;
+            float front=Mathf.Min(375.6f,372f*art.catalogScale*1.13f);
+            float length=Mathf.Min(front,420f*longest/(size.magnitude*1.02f));
+            shadowY=length*.5f*size.y/longest+10.8f;
             renderer3D.Show(art,Pose,length,false,Color.white);
         }
         public void Front()

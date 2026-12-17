@@ -7,6 +7,13 @@ namespace GameLab.UI
     public sealed partial class UiShowcase : MonoBehaviour
     {
         public UiRoot root;
+        public RunSession Run { get; private set; }
+        RunHeaders headers;
+        internal UiRehearsal rehearsal;
+        internal RunMap Routes=>Run?Run.routes:rehearsal?rehearsal.routes:null;
+        internal readonly List<RunChest> chestPool=new();
+        internal readonly List<RunCoin> coinPool=new();
+        internal LootOpening Loot {get;set;}
         public Canvas display;
         public UiPanel[] panels;
         public PreviewArena arena{get;private set;}
@@ -74,27 +81,43 @@ namespace GameLab.UI
         partial void BagCommand(string command, ref bool handled);
         void Awake()
         {
-            arena=FindFirstObjectByType<PreviewArena>();
+            Run=GetComponent<RunSession>();
+            if(!Run)arena=FindFirstObjectByType<PreviewArena>();
             if(inventory)inventory.gameObject.SetActive(false);
-            display.gameObject.SetActive(false);
+            if(display)display.gameObject.SetActive(false);
             foreach(var panel in panels){
                 panel.gameObject.SetActive(false);
                 panel.ActionRequested+=Handle;
             }
+            rehearsal=GetComponent<UiRehearsal>();
+            headers=new RunHeaders(this);
+            if(Run)return;
             if(!inventory || !startInInventory && !loopOnPlay)Show(StartRoute);
         }
         void Start(){
+            if(Run)return;
             if(loopOnPlay && inventory)StartTour();
             else if(inventory && startInInventory)Show("bag");
         }
-        void OnDisable()=>StopTour();
+        void LateUpdate()=>headers?.Advance(Time.unscaledDeltaTime);
+        void OnDisable(){headers?.Finish();StopTour();}
         void Update()
         {
             if(active==null)return;
             float elapsed=Mathf.Min(Time.unscaledDeltaTime,.1f)*speed;
             clock+=elapsed;
             var keys=Keyboard.current;
+            if(Run){
+                if(currentPanel.film && currentPanel.film.Busy){currentPanel.film.Input(keys);return;}
+                if(!root.IsBlocked && !root.HasModal && !victory)Playback();
+                return;
+            }
             if(TourInput(keys))return;
+            if(Loot?.Opening==true){
+                if(keys?.escapeKey.wasPressedThisFrame==true)Loot.SkipOpening();
+                else Loot.AdvanceOpening(Mathf.Min(.09f,Time.unscaledDeltaTime));
+                return;
+            }
             if(victory){
                 presenting=Touring;
                 try{UpdateRewards(keys);}finally{presenting=false;}
@@ -141,7 +164,7 @@ namespace GameLab.UI
             if(next==null)return;
             // Opening a raw sample in the workbench keeps its test controls.
             if(next.screen=="bag"){
-                if(active?.screen!="reward")PracticeTools=!remember;
+                if(active?.screen!="reward")PracticeTools=!Run && !remember;
             }else if(next.screen!="reward")PracticeTools=false;
             if(!remember){history.Clear();returnPick=null;pauseState=null;}
             else if(active!=null&&active.screen=="reward"&&next.screen=="bag")returnPick=chosen;
@@ -152,8 +175,13 @@ namespace GameLab.UI
             }
             Switch(next);
         }
+        TalkingBag VisibleBag => merchant ? merchant.bag : forge ? forge.bag : Bag;
+
         void Switch(UiExample next)
         {
+            headers?.Finish();
+            if(rehearsal)rehearsal.Exit();
+            bool hadBag=VisibleBag && VisibleBag.gameObject.activeInHierarchy;
             bool first=active==null;
             bool navigate=!first && next.screen!=active.screen;
             bool filterTab=!first && !navigate && next.screen=="codex";
@@ -161,27 +189,35 @@ namespace GameLab.UI
             if(!filterTab)tier=0;
             if(next.screen=="settings" && (first || navigate))settingsSnapshot=(root.muted,root.volume,fullscreen);
             if(next.screen=="forge" && (history.Count==0 || active?.screen is not ("bag" or "settings")))forgeFromBag=false;
+            var panel=System.Array.Find(panels,p=>p.screenId==next.screen);
+            var fire=!root.reduceMotion && active?.screen=="rest" && next.screen=="forge"
+                ?panel.GetComponentInChildren<ForgeArrival>(true):null;
+            var camp=fire && fire.Ready?currentPanel.GetComponent<CanvasGroup>():null;
             BeforeChange();root.ResetView();
             if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
-            if(currentPanel)currentPanel.gameObject.SetActive(false);
+            if(currentPanel && !camp)currentPanel.gameObject.SetActive(false);
             active=next;clock=0;
-            currentPanel=System.Array.Find(panels,p=>p.screenId==active.screen);
+            currentPanel=panel;
             RenderScreen(currentPanel,active);
             var binding=navigate && active.screen=="codex"?currentPanel.GetComponent<CodexBinding>():null;
-            if(navigate && active.screen!="reward" && !binding)root.ShowTransition();
+            bool openingShop=rehearsal && !hadBag && !root.reduceMotion && next.screen=="shop";
+            if(navigate && active.screen!="reward" && !binding && !camp && !openingShop)root.ShowTransition();
             searchQuery=query;
             AfterChange();
-            PresentPreview();
+            if(Run){PresentOptions();Run.Present();}
+            else PresentPreview();
+            if(camp){fire.Begin(this,camp);return;}
             if(binding)binding.Open(root);
             else if((navigate || first) && currentPanel.TryGetComponent<UiEntrance>(out var entrance))
                 entrance.Play(root);
+            // 상점 첫 진입은 지도와 동기화. 정리·거래·성장 전환 시 재등장 방지
+            if(!Routes || root.reduceMotion || hadBag)return;
+            if(rehearsal && rehearsal.PresentArrival(this,merchant,VisibleBag))return;
+            if(!merchant && VisibleBag && !VisibleBag.Folded)Routes.gate.Welcome(VisibleBag,.085f);
         }
         internal void RenderScreen(UiPanel panel,UiExample data)
         {
-            var tr=(RectTransform)panel.transform;
-            tr.SetParent(root.screens,false);
-            tr.anchorMin=tr.anchorMax=tr.pivot=Vector2.one*.5f;
-            tr.localScale=Vector3.one;tr.anchoredPosition=Vector2.zero;
+            panel.transform.SetParent(root.screens,false);
             panel.Render(data.layout);
             if(panel.screenId=="expand"){
                 // The gallery shows the live card. Standalone examples have their own authored controls.
@@ -196,8 +232,32 @@ namespace GameLab.UI
             if(history.Count>0)Switch(samples.Resolve(history.Pop()));
             else Show("village");
         }
+        internal void Park()
+        {
+            headers?.Finish();
+            BeforeChange();
+            if(currentPanel)currentPanel.gameObject.SetActive(false);
+            currentPanel=null;
+            active=null;
+            history.Clear();
+            root.ResetView();
+            if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
+        }
+
+        internal void StartVictory(string caption,string coins,string xp)
+        {
+            victory.Bind(caption,coins,xp);
+            victory.Sample(0,root.reduceMotion);
+        }
+        internal void SampleVictory(){if(victory)victory.Sample(clock,root.reduceMotion);}
+        internal void SyncDisplay(){fullscreen=Screen.fullScreen;}
+        internal void ApplyDisplay(){if(!Application.isEditor)Screen.fullScreen=fullscreen;}
+
         public void Back()
         {
+            if(!Run && forge && forge.Busy)return;
+            if(Run && active?.screen=="settings")(root.muted,root.volume,fullscreen)=settingsSnapshot;
+            if(Run && Run.Back())return;
             if(active.screen=="codex" && currentPanel.TryGetComponent<CodexBinding>(out var binding)){
                 binding.Close(LeaveJournal);
                 return;
@@ -221,6 +281,8 @@ namespace GameLab.UI
         }
         public void Handle(string command)
         {
+            if(!Run && (forge && forge.Busy || Loot?.Opening==true))return;
+            if(Run && (root.IsBlocked || string.IsNullOrEmpty(command) || Run.Command(command)))return;
             if(Touring && !presenting)StopTour();
             if(victory){if(command=="claim")ContinueVictory();return;}
             if(root.IsBlocked||string.IsNullOrWhiteSpace(command))return;

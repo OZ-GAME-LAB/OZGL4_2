@@ -25,8 +25,8 @@ namespace GameLab.UI
             for(int i=0;i<actors.Length;i++){
                 actors[i].gameObject.SetActive(i<Count);
                 actors[i].localScale=Vector3.one*(boss?1.63f:1);
-                actors[i].localPosition=Ground(Count==1?1110:Count==2?1010+245*i:new[]{907,1130,1364}[i],
-                    Count==1?675:Count==2?532+132*i:new[]{600,485,659}[i]);
+                actors[i].localPosition=Ground(Count==1?1332f:Count==2?1212f+294f*i:new[]{1088.4f,1356f,1636.8f}[i],
+                    Count==1?810f:Count==2?638.4f+158.4f*i:new[]{720f,582f,790.8f}[i]);
             }
             var bindings=new BattleHud.Anchor[Count];
             for(int i=0;i<Count;i++)bindings[i]=new BattleHud.Anchor{id=i,head=heads[i],feet=feet[i],isTargetable=true};
@@ -40,7 +40,7 @@ namespace GameLab.UI
             hero.gameObject.SetActive(false);
         }
         public Vector3 Ground(float x,float y){
-            float dx=(x-800)/900*11.8f,dy=(450-y)/900*11.8f;
+            float dx=(x-960f)/1080f*11.8f,dy=(540f-y)/1080f*11.8f;
             var p=sceneCamera.transform.TransformPoint(new Vector3(dx,dy,0));
             Vector3 direction=sceneCamera.transform.forward;
             return p+direction*(-p.y/direction.y);

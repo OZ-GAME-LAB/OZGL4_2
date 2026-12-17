@@ -15,7 +15,7 @@ namespace GameLab.UI
         readonly Dictionary<Vector2Int, Vector2Int> boundary = new();
         readonly List<Vector2> path = new();
         readonly List<Vector2> rises = new();
-        readonly List<(Vector2 center,float halfSize,float delay,bool opening)> pulses = new();
+        readonly List<(Vector2 center,Vector2 halfSize,float delay,bool opening)> pulses = new();
         float pulseTime;
         const float PulseDuration=.48f;
         public int PulseCount => pulses.Count;
@@ -34,8 +34,8 @@ namespace GameLab.UI
             rises.Clear();
             if (focus != null)
             {
-                float pitch = grid.Pitch;
-                scale = Mathf.Min(1, pitch / 68);
+                var pitch = grid.CellStep;
+                scale = Mathf.Min(1, grid.Pitch / BagGrid.MaxPitch);
                 BagItemView current = null;
                 foreach (var v in grid.Items)
                     if (v.gameObject.activeSelf && v.entry.source == focus) { current = v; break; }
@@ -54,7 +54,7 @@ namespace GameLab.UI
                             var shape=gear.entry.source.Record;
                             int column=shape.width-1;
                             while(column>0 && !shape.IsOccupied(column,0)) column--;
-                            Vector2 point=box.rect.max-new Vector2((shape.width-1-column)*pitch+11*scale,13*scale);
+                            Vector2 point=box.rect.max-new Vector2((shape.width-1-column)*pitch.x+13.2f*scale,15.6f*scale);
                             rises.Add(rectTransform.InverseTransformPoint(box.TransformPoint(point)));
                         }
                     }
@@ -69,7 +69,7 @@ namespace GameLab.UI
             SetVerticesDirty();
         }
 
-        void Connect(BagItemView gem, BagItemView gear, float pitch)
+        void Connect(BagItemView gem, BagItemView gear, Vector2 pitch)
         {
             var source = gem.entry.source;
             var target = gear.entry.source;
@@ -93,7 +93,7 @@ namespace GameLab.UI
             var deltaUI = new Vector2(offset.x, -offset.y);
             var dir = deltaUI.normalized;
             bool far = offset.sqrMagnitude > 1;
-            float inset = pitch * .5f - (far ? 4.75f * scale : 0);
+            float inset = (offset.x==0?pitch.y:pitch.x) * .5f - (far ? 5.7f * scale : 0);
             var start = center + dir * inset;
             var end = far ? center + deltaUI * pitch - dir * inset : start;
             bool first = marks.Count == 0;
@@ -110,7 +110,7 @@ namespace GameLab.UI
         }
 
         // Walk exposed edges clockwise. Internal seams are never part of the path.
-        void Trace(BagItemView view, Vector2 contact, float pitch)
+        void Trace(BagItemView view, Vector2 contact, Vector2 pitch)
         {
             boundary.Clear();
             path.Clear();
@@ -133,7 +133,7 @@ namespace GameLab.UI
             }
             var box = view.frame.rectTransform;
             var origin = (Vector2)rectTransform.InverseTransformPoint(box.TransformPoint(
-                new Vector2(box.rect.xMin - 2, box.rect.yMax + 2)));
+                new Vector2(box.rect.xMin - BagGrid.ItemInset, box.rect.yMax + BagGrid.ItemInset)));
             var p = first;
             int nearest = 0;
             float best = float.MaxValue;
@@ -156,7 +156,7 @@ namespace GameLab.UI
                 var normal = new Vector2(Mathf.Sign(tangent.y), -Mathf.Sign(tangent.x));
                 if (Mathf.Abs(tangent.y) < .5f) normal.x = 0;
                 if (Mathf.Abs(tangent.x) < .5f) normal.y = 0;
-                return path[i] + normal * (2 + 1.4f * scale);
+                return path[i] + normal * (BagGrid.ItemInset + 1.68f * scale);
             }
             // Round each turn and use the same cross-section on both sides of a seam.
             ribbon.Clear();
@@ -164,9 +164,9 @@ namespace GameLab.UI
             void Add(Vector2 center, Vector2 normal)
             {
                 if (ribbon.Count > 0) length += Vector2.Distance(ribbon[ribbon.Count-1].center, center);
-                ribbon.Add((center, normal * (3.25f * scale), length));
+                ribbon.Add((center, normal * (3.9f * scale), length));
             }
-            float radius = 4.8f * scale;
+            float radius = 5.76f * scale;
             for (int i = 0; i < n; i++)
             {
                 Vector2 vertex = Inset(i);
@@ -199,7 +199,7 @@ namespace GameLab.UI
             }
         }
 
-        public void Pulse(RectTransform tile,float pitch,float delay,bool opening)
+        public void Pulse(RectTransform tile,Vector2 pitch,float delay,bool opening)
         {
             Vector2 center=rectTransform.InverseTransformPoint(tile.TransformPoint(tile.rect.center));
             pulses.Add((center,pitch*.5f,delay,opening));
@@ -245,8 +245,8 @@ namespace GameLab.UI
             foreach(var p in pulses){
                 float t=(pulseTime-p.delay)/PulseDuration;
                 if(t<0 || t>=1)continue;
-                var half=Vector2.right*p.halfSize;
-                var side=Vector2.up*p.halfSize;
+                var half=Vector2.right*p.halfSize.x;
+                var side=Vector2.up*p.halfSize.y;
                 Quad(p.center-half,p.center+half,side,side,-1,1,p.opening?5:6,t);
             }
             if (Sweeping){
@@ -254,15 +254,15 @@ namespace GameLab.UI
                     Quad(e.from, e.to, e.sideA, e.sideB, e.start, e.end, e.linked ? 2 : 3);
                 foreach(var point in rises)
                 {
-                    var center=point+Vector2.up*((Mathf.SmoothStep(0,1,progress)*9-4)*scale);
-                    var half=Vector2.right*(16*scale);
+                    var center=point+Vector2.up*((Mathf.SmoothStep(0,1,progress)*10.8f-4.8f)*scale);
+                    var half=Vector2.right*(19.2f*scale);
                     var side=Vector2.Perpendicular(half);
                     Quad(center-half,center+half,side,side,-1,1,4);
                 }
             }
             foreach (var m in marks)
             {
-                var reach = m.dir * (32*scale);
+                var reach = m.dir * (38.4f*scale);
                 var side = Vector2.Perpendicular(reach);
                 Quad(m.center-reach, m.center+reach, side, side, -1, 1, m.distant ? 1 : 0);
             }

@@ -15,8 +15,8 @@ namespace GameLab.UI
         float age;
 
         // Both the bag (nested in the desk) and the two full-screen pages use this frame.
-        static readonly Rect Page=new Rect(610,155,900,600);
-        internal const float ActionY=502,ActionHeight=62;
+        static readonly Rect Page=new Rect(732f,186f,1080f,720f);
+        internal const float ActionY=602.4f,ActionHeight=74.4f;
         internal static void PlacePage(RectTransform page,RectTransform desk=null)
         {
             var rect=Page;
@@ -31,14 +31,14 @@ namespace GameLab.UI
         {
             transform.SetAsLastSibling();
             PlacePage((RectTransform)transform);
-            Place(cancel,94);
-            Place(accept,460);
+            Place(cancel,112.8f);
+            Place(accept,552f);
 
-            void Place(UiWidget button,int left)
+            void Place(UiWidget button,float left)
             {
-                UiWidget.Place(button.anchor,new Rect(Page.x+left,Page.y+ActionY-ActionHeight*.5f,346,ActionHeight));
-                UiWidget.Place(button.control.visual,new Rect(0,0,346,ActionHeight));
-                UiWidget.Place(button.texts[0].rectTransform,new Rect(12,0,322,ActionHeight));
+                UiWidget.Place(button.anchor,new Rect(Page.x+left,Page.y+ActionY-ActionHeight*.5f,415.2f,ActionHeight));
+                UiWidget.Place(button.control.visual,new Rect(0,0,415.2f,ActionHeight));
+                UiWidget.Place(button.texts[0].rectTransform,new Rect(14.4f,0,386.4f,ActionHeight));
                 button.anchor.SetAsLastSibling();
             }
         }
@@ -50,7 +50,7 @@ namespace GameLab.UI
             for(int i=0;i<marks.Length;i++){
                 var mark=marks[i];
                 mark.gameObject.SetActive(i<total);
-                mark.rectTransform.anchoredPosition=new Vector2(614+(i-(total-1)*.5f)*35,-208);
+                mark.rectTransform.anchoredPosition=new Vector2(736.8f+(i-(total-1)*.5f)*42f,-249.6f);
                 mark.color=i<value?Color.white:new Color(.63f,.56f,.50f,.82f);
                 mark.rectTransform.localScale=Vector3.one;
             }

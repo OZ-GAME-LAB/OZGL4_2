@@ -38,7 +38,7 @@ namespace GameLab.UI
         public static void ConfigureMat(Image mat)
         {
             mat.type=Image.Type.Sliced;
-            mat.pixelsPerUnitMultiplier=mat.sprite.rect.height/mat.rectTransform.rect.height;
+            ButtonSurface.Fit(mat);
             // Keep the fasteners on all four sides round when the sorting area changes size.
             var trim=mat.GetComponent<OrnamentedFrame>();
             if(!trim)trim=mat.gameObject.AddComponent<OrnamentedFrame>();
@@ -114,14 +114,14 @@ namespace GameLab.UI
         {
             if(show.gameObject.scene.path!=UiValidation.Path)throw new InvalidOperationException();
             var bag=new SerializedObject(show.testBag);
-            bag.FindProperty("maxWidth").intValue=InventoryDesk.MaxSide;
-            bag.FindProperty("maxHeight").intValue=InventoryDesk.MaxSide;
+            bag.FindProperty("maxWidth").intValue=InventoryDesk.MaxColumns;
+            bag.FindProperty("maxHeight").intValue=InventoryDesk.MaxRows;
             int start=bag.FindProperty("startWidth").intValue*bag.FindProperty("startHeight").intValue;
             int step=bag.FindProperty("cellsPerLevel").intValue;
             bag.ApplyModifiedProperties();
             var level=new SerializedObject(show.testLevel);
             level.FindProperty("maxLevel").intValue=level.FindProperty("startLevel").intValue+
-                (InventoryDesk.MaxSide*InventoryDesk.MaxSide-start)/step;
+                (InventoryDesk.MaxSlots-start)/step;
             level.ApplyModifiedProperties();
         }
 
@@ -140,7 +140,7 @@ namespace GameLab.UI
                 throw new InvalidOperationException("Incomplete inventory prefab: " + PanelPath);
             if(!show.inventory){
                 var view=(GameObject)PrefabUtility.InstantiatePrefab(prefab.gameObject,show.panels.First(p=>p.screenId=="bag").transform);
-                UiWidget.Place((RectTransform)view.transform,new Rect(644,110,868,700));
+                UiWidget.Place((RectTransform)view.transform,new Rect(772.8f,132f,1041.6f,840f));
                 view.SetActive(false);
                 show.inventory=view.GetComponent<InventoryDesk>();
                 var player=new GameObject("Inventory Test Player");

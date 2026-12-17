@@ -5,8 +5,8 @@ using UnityEngine.UI;
 
 namespace GameLab.UI
 {
-    // UI test scene only. One pending quote, shared bag controls on both sides.
-    public sealed class MerchantCounter : MonoBehaviour
+    // 상점 양쪽 그리드에 견적 하나만 유지
+    public sealed partial class MerchantCounter : MonoBehaviour
     {
         public TalkingBag bag;
         public BagGrid stock;
@@ -42,7 +42,7 @@ namespace GameLab.UI
             wallet=money;
             interactive=!poor;
             player=owner.testBag.Inventory;
-            shelf??=new MerchantStock(products,prices,player);
+            shelf??=owner.Run?owner.Run.OpenStock():new MerchantStock(products,prices,player);
             var panel=owner.currentPanel;
             var scenery=panel.Find("room_journey_0");
             scenery.graphic.sprite=room;
@@ -50,11 +50,13 @@ namespace GameLab.UI
             counter.gameObject.SetActive(true);
             bag.transform.parent.SetAsLastSibling();
             counter.SetAsLastSibling();
-            bag.Configure(false,new Rect(410,101,280,74),"","가방 정리","",true);
+            bag.Configure(false,new Rect(492f,121.2f,336f,88.8f),"","가방 정리","",true);
             bag.ask.interactable=bag.fold.interactable=false;
             bag.Requested+=BagAction;
-            bag.mana.Display(show.inventory.Target.Mana,PracticeTarget.MaxMana);
-            bag.grid.CanDrag=stock.CanDrag=false;
+            if(show.Run)bag.mana.Display(show.Run.player.CurrentMp,show.Run.player.MaxMp);
+            else bag.mana.Display(show.inventory.Target.Mana,PracticeTarget.MaxMana);
+            bag.grid.CanDrag=stock.CanDrag=show.Run;
+            if(show.Run)ConnectGrids(true);
             bag.grid.FitAllCells=stock.FitAllCells=true;
             bag.grid.Chosen+=Sell;
             stock.Chosen+=Buy;
@@ -63,8 +65,8 @@ namespace GameLab.UI
             bag.grid.CellClicked+=ClearAt;
             stock.CellClicked+=ClearAt;
             submit=panel.Find("control_j-btn_5");
-            PlaceButton(submit,new Rect(1153,623,268,61));
-            PlaceButton(panel.Find("control_j-btn_4"),new Rect(190,769,198,56));
+            PlaceButton(submit,new Rect(1383.6f,747.6f,321.6f,73.2f));
+            PlaceButton(panel.Find("control_j-btn_4"),new Rect(228f,922.8f,237.6f,67.2f));
             Draw();
             Idle();
             if(saleExample && player.Items.Count>0)Choose(player.Items[0],true);
@@ -85,13 +87,14 @@ namespace GameLab.UI
             UiWidget.Place(w.anchor,box);
             UiWidget.Place(w.graphic.rectTransform,new Rect(Vector2.zero,box.size));
             ButtonSurface.Fit(w.graphic);
-            UiWidget.Place(w.texts[0].rectTransform,new Rect(8,0,box.width-16,box.height));
-            w.texts[0].fontSize=19;
+            UiWidget.Place(w.texts[0].rectTransform,new Rect(9.6f,0,box.width-19.2f,box.height));
+            w.texts[0].fontSize=22.8f;
         }
         public void Close()
         {
             Clear();
             if(!show)return;
+            if(show.Run)ConnectGrids(false);
             bag.Requested-=BagAction;
             bag.grid.Chosen-=Sell;
             stock.Chosen-=Buy;
@@ -124,7 +127,7 @@ namespace GameLab.UI
             title.text="물건 고르기";
             body.text=player.Items.Count==0?"가방이 비었어요.":"물건을 누르면 가격이 보여요.";
             status.text="";balance.text="소지 골드    "+wallet+" G";
-            note.text=Help;
+            note.text=Instructions;
             Submit("선택 대기",false);
         }
         void Draw()
@@ -163,10 +166,10 @@ namespace GameLab.UI
             if(!v){tooltip.Hide();return;}
             var obj=v.entry.source;
             bool sell=v.owner==bag.grid;
-            var description=Effect(obj)+"   ·   "+(sell?"판매 ":"구매 ")+shelf.Price(obj)+" G";
+            var description=(Unavailable(obj,sell)?"전투 효과 준비 중":Effect(obj))+"   ·   "+(sell?"판매 ":"구매 ")+shelf.Price(obj)+" G";
             tooltip.Inspect((RectTransform)v.transform,show.root.tooltipLayer,v.entry.icon,NameOf(obj),description);
             // Leave both the map button and the transaction action unobstructed.
-            tooltip.panel.anchoredPosition=new Vector2(sell?-224:100,-346);
+            tooltip.panel.anchoredPosition=new Vector2(sell?-268.8f:120f,-415.2f);
         }
         void Sell(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(player.Find(uid),true);}
         void Buy(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(Stock.Find(uid),false);}
@@ -177,12 +180,12 @@ namespace GameLab.UI
             submit.control.Refresh();
             submit.texts[0].alpha=enabled?1:.67f;
         }
-        void Choose(BagItem item,bool sell)
+        void Choose(BagItem item,bool sell,BagItem pose=null)
         {
             if(item==null)return;
-            if(item==Selected){Idle();return;}
+            if(pose==null && item==Selected){Idle();return;}
             Clear();
-            offer=new MerchantStock.Offer(shelf,player,item,sell);
+            offer=new MerchantStock.Offer(shelf,player,item,sell,pose);
             var data=item.Record;
             string category=data.category switch{
                 ItemCategory.Weapon=>"무기", ItemCategory.Armor=>"방어", ItemCategory.Gem=>"보석", _=>"소모품"
@@ -193,6 +196,13 @@ namespace GameLab.UI
             title.text=NameOf(item);
             body.text=Effect(item);
             Highlight(null);
+            if(Unavailable(item,sell)){
+                status.text="전투 효과가 준비되면 구매할 수 있어요.";
+                status.color=Blocked;
+                balance.text="판매가    "+offer.Amount+" G";
+                Submit("구매 불가",false);
+                return;
+            }
             bool fit=offer.Available;
             if(fit)Preview(sell?stock:bag.grid,offer.Placement);
             int after=wallet+offer.Delta;
@@ -203,7 +213,7 @@ namespace GameLab.UI
             status.color=allowed?Ready:Blocked;
             balance.text=allowed?mode+" 후    "+after+" G":mode+"가    "+offer.Amount+" G";
             Submit(!fit?"공간 부족":after<0?"골드 부족":!interactive?"미리보기":offer.Amount+" G    "+mode,allowed);
-            note.text=Help;
+            note.text=Instructions;
         }
         void Preview(BagGrid grid,BagItem item)
         {
@@ -211,10 +221,11 @@ namespace GameLab.UI
             var origin=grid.CellCenter(item.Position);
             var end=grid.CellCenter(item.Position+item.Size-Vector2Int.one);
             var rt=(RectTransform)outline.transform;
-            rt.sizeDelta=(Vector2)item.Size*grid.Pitch-Vector2.one*4;
+            rt.sizeDelta=(Vector2)item.Size*grid.CellStep-Vector2.one*BagGrid.ItemGap;
             rt.position=(origin+end)*.5f;
             outline.gameObject.SetActive(true);
-            outline.Preview(item.Record,grid.Pitch,true);
+            outline.Preview(item.Record,grid.CellStep,true);
+            rt.localRotation=Quaternion.identity;
             preview.gameObject.SetActive(true);
             preview.sprite=appearance.sprite;
             var pose=preview.rectTransform;
