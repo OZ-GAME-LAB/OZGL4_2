@@ -55,6 +55,29 @@ namespace GameLab.UI
             Switch(samples.Resolve(route!=null && route.StartsWith("enemy",StringComparison.Ordinal)?route:"battle"));
         }
 
+        internal const string MapReturnCaption="지도로 돌아가기";
+
+        internal string ReturnCaption(string fallback)
+        {
+            if(!Run)return fallback;
+            if(Run.InBattleMenu)return "전투 계속";
+            if(!CanReturn)return fallback;
+            return samples.Resolve(history.Peek().route)?.screen switch{
+                "shop"=>"상점으로", "forge"=>"마력 부여로", "map"=>MapReturnCaption,
+                "village"=>"마을로", "title"=>"타이틀로", _=>fallback
+            };
+        }
+
+        bool settingsPending;
+        void SettingsReturn(bool refresh=false)
+        {
+            var pending=settingsSnapshot!=(root.muted,root.volume,fullscreen);
+            if(!refresh && pending==settingsPending)return;
+            settingsPending=pending;
+            var button=currentPanel.Find("control_j-btn_3");
+            button.texts[0].text=pending?"변경 취소":ReturnCaption("뒤로");
+        }
+
         void PresentOptions()
         {
             void Set(string key,bool state){
@@ -63,6 +86,7 @@ namespace GameLab.UI
                     option.graphic.GetComponent<OptionIndicator>()?.Display(state);
             }
             if(active.screen=="settings"){
+                SettingsReturn(true);
                 Set("control_enable-fx_0",!root.muted);
                 Set("control_screen-switch_0",fullscreen);
                 if(active.mode=="audio"){
@@ -129,6 +153,14 @@ namespace GameLab.UI
                 inventory.SeedPreview(this);
             if(active.screen=="rest" && previewHP==48 && active.mode!="full"){
                 currentPanel.Render(samples.Resolve("rest/full").layout);
+            }
+            if(active.screen=="rest"){
+                var hp=active.mode=="full"?48:previewHP;
+                var stats=currentPanel.Find("panel_j-stats_0").texts;
+                stats[1].text=hp+" / 48";
+                stats[3].text="+"+(48-hp);
+                stats[5].text="48";
+                currentPanel.GetComponentInChildren<RestGauge>(true).Display(hp,48-hp,48);
             }
             if(active.screen=="village"){
                 var stats=currentPanel.Find("panel_j-stats_0").texts;

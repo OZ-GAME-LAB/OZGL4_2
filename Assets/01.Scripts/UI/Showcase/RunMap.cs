@@ -184,7 +184,7 @@ namespace GameLab.UI
 
             bool keep = map.CanSelect(selected);
             if (!keep) selected = map.Available.Count == 0 ? null : map.Available[0];
-            goalY = Target(selected?.Floor ?? map.Current?.Floor ?? 1);
+            goalY = keep ? Mathf.Clamp(topY, 0, Limit) : Target(selected?.Floor ?? map.Current?.Floor ?? 1);
             topY = reduce || keep ? goalY : map.Current != null ? Target(map.Current.Floor) : -62;
             originCaption.text = map.Current == null ? "현재 위치" : "던전 입구";
             hint.text = "드래그 또는 휠로 지도 이동";
@@ -454,9 +454,6 @@ namespace GameLab.UI
             {
                 var widget = Widget("control_j-btn_" + i);
                 widget.control.ClickSound = i == 2 ? gate.waypoint : gate.depart;
-                var button = widget.anchor;
-                float side = (width - button.rect.width) * .5f;
-                button.anchoredPosition = new Vector2(axis + (i == 2 ? -side : side), -RunMapLayout.ButtonY);
             }
             Display(source, SelectNode, still);
             Button(2, "선택 위치", "center", Selected != null);
@@ -465,7 +462,7 @@ namespace GameLab.UI
 
         void SelectNode(MapNode node)
         {
-            Button(3, "입장", "travel", map.CanSelect(node));
+            Button(3, node==null?"입장":$"{node.Floor}층 입장", "travel", map.CanSelect(node));
             if (node == null)
             {
                 SetLabels("panel_vellum_0", "", "탐험 완료", "");

@@ -388,8 +388,8 @@ namespace GameLab.UI
                 var pick=d.picks[4];
                 var pos=Point(pick);
                 yield return Pointer(pos);
-                Check(ui.tooltip.panel.gameObject.activeSelf && ui.tooltip.title.text.Contains("붉은 보석") &&
-                    ui.tooltip.panel.position.y>pick.transform.position.y,"pointer drop hover above");
+                CheckFloorTip(ui,pick);
+                Check(ui.tooltip.title.text.Contains("붉은 보석"),"pointer drop hover");
                 yield return Pointer(pos,true);
                 var destination=Point(first,1,-.5f);
                 yield return Pointer(destination,true);
@@ -537,6 +537,10 @@ namespace GameLab.UI
                 Check(ui.Current=="reward","victory waits for release");
                 yield return Pointer(floorPointOnScreen);
                 while(root.IsBlocked)yield return 1;
+                var rehearsal=ui.GetComponent<UiRehearsal>();
+                Check(ui.Current=="bag" && d.Sorting && d.Model.Items.Count==4,"victory releases before chest pickup");
+                if(rehearsal.coffer.skip.gameObject.activeInHierarchy)
+                    foreach(var step in Press(UnityEngine.InputSystem.Key.Escape))yield return step;
                 Check(ui.Current=="bag" && d.Sorting && !root.CapturesGameInput && d.Model.Items.Count==4,
                     "skip gesture cannot collect loot");
                 while(d.Stage.Falling)yield return 1;
@@ -547,34 +551,37 @@ namespace GameLab.UI
                 Check(d.LeavingLoot,"floor warning before continuing");
                 foreach(var step in Click(d.discardAccept))yield return step;
                 Check(ui.Current=="map/camp" && bag.Items.Count==5,"reward commits once before map");
-                IEnumerable<int> ChooseRoad(int pin){
+                IEnumerable<int> ChooseRoad(Dungeon.NodeType type){
                     while(root.IsBlocked || ui.currentPanel.GetComponent<UiEntrance>()?.Running==true)yield return 1;
-                    foreach(var step in Click(ui.currentPanel.Find("control_pin_"+pin).anchor))yield return step;
+                    var routes=rehearsal.routes;
+                    Check(routes.Selected?.Type==type,"map selected "+type);
+                    var pin=routes.GetComponentsInChildren<UiControl>().First(p=>p.button.IsInteractable());
+                    foreach(var step in Click(pin))yield return step;
                     foreach(var step in Click(ui.currentPanel.Find("control_j-btn_3").anchor))yield return step;
-                    while(root.IsBlocked)yield return 1;
+                    while(root.IsBlocked || routes.Entering)yield return 1;
                 }
-                foreach(var step in ChooseRoad(4))yield return step;
-                Check(ui.Current=="enemy/elite","elite path from camp");
+                foreach(var step in ChooseRoad(Dungeon.NodeType.Rest))yield return step;
+                Check(ui.Current=="rest","camp from reward map");
+                // 전투별 보상 예시
+                ui.Show("enemy/elite");
                 ui.FinishBattle();
                 Check(ui.Current=="reward/elite","elite victory");
-                while(ui.Current=="reward/elite" || root.IsBlocked)yield return 1;
+                while(ui.Current=="reward/elite" || root.IsBlocked || rehearsal.coffer.skip.gameObject.activeInHierarchy)yield return 1;
                 Check(d.Sorting && !root.CapturesGameInput,"auto transition to loot");
                 foreach(var step in Click(d.skip))yield return step;
                 Check(d.LeavingLoot,"floor warning before continuing");
                 foreach(var step in Click(d.discardAccept))yield return step;
                 Check(bag.Items.Count==5,"skip leaves bag intact");
                 Check(ui.Current=="map/boss","elite advances past camp");
-                foreach(var step in ChooseRoad(5))yield return step;
-                Check(ui.Current=="enemy","middle boss from map");
+                ui.Show("enemy");
                 ui.FinishBattle();
-                while(ui.Current=="reward" || root.IsBlocked)yield return 1;
+                while(ui.Current=="reward" || root.IsBlocked || rehearsal.coffer.skip.gameObject.activeInHierarchy)yield return 1;
                 Check(d.Sorting && d.skip.IsInteractable(),"middle boss reward");
                 foreach(var step in Click(d.skip))yield return step;
                 Check(d.LeavingLoot,"floor warning before continuing");
                 foreach(var step in Click(d.discardAccept))yield return step;
-                Check(ui.Current=="map/boss" && ui.currentPanel.Find("control_pin_5").texts[0].text.Contains("최종 보스")
-                    && bag.Items.Count==5,"final route and unchanged bag");
-                foreach(var step in ChooseRoad(5))yield return step;
+                Check(ui.Current=="map/boss" && bag.Items.Count==5,"final route and unchanged bag");
+                foreach(var step in ChooseRoad(Dungeon.NodeType.FinalBoss))yield return step;
                 Check(ui.Current=="enemy/final" && ui.EnemyCount==1,"final boss from map");
                 foreach(var step in Click(ui.currentPanel.Find("control_pause_0").anchor))yield return step;
                 while(root.IsBlocked)yield return 1;

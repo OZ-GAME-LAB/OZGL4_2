@@ -48,7 +48,8 @@ namespace GameLab.UI
                 back.texts[0].text="가방으로";
             }
             submit=panel.Find("control_j-btn_3");
-            card.PlaceActions(back,submit);
+            back.anchor.SetAsLastSibling();
+            submit.anchor.SetAsLastSibling();
             if(arrival && arrival.Ready)arrival.Prepare(show);
             bag.Configure(false,new Rect(492f,121.2f,336f,88.8f),"","가방 정리","",true);
             bag.fold.interactable=false;
@@ -61,7 +62,7 @@ namespace GameLab.UI
             if(show.Run)bag.mana.Display(show.Run.player.CurrentMp,show.Run.player.MaxMp);
             else bag.mana.Display(show.inventory.Target.Mana,PracticeTarget.MaxMana);
             Selected=preferred!=null && Model.Find(preferred.Uid)==preferred && (Spent || Eligible(preferred))?preferred:null;
-            if(Selected==null && !Spent)foreach(var item in Model.Items)if(Eligible(item)){Selected=item;break;}
+            if(Selected==null && !Spent && (!show.Run || preferred==null))foreach(var item in Model.Items)if(Eligible(item)){Selected=item;break;}
             resultSample=owner.Current=="forge/done" && Selected!=null;
             if(resultSample){Complete(gold);return;}
             RefreshGrid();
@@ -126,24 +127,25 @@ namespace GameLab.UI
         void Inspect(BagItemView view)
         {
             Highlight(view);
-            if(!view || Spent || remaining>0 || Eligible(view.entry.source)){show.tooltip.Hide();return;}
+            if(!view || Spent || remaining>0 || show.root.CapturesGameInput){show.tooltip.Hide();return;}
             var entry=view.entry;
-            string reason=entry.source.Record.category==ItemCategory.Consumable?"소모품은 강화할 수 없어요.":"최대 단계까지 강화했어요.";
+            var item=entry.source;
+            string reason=Eligible(item)?InventoryDesk.Describe(item.Record,item.Record.value+item.Enhancement):
+                item.Record.category==ItemCategory.Consumable?"소모품에는 마력을 부여할 수 없어요.":"이미 최대 단계입니다.";
             var layer=show.root.tooltipLayer;
             show.tooltip.Inspect((RectTransform)view.transform,layer,entry.icon,entry.title,reason);
-            var slot=(RectTransform)bag.transform.parent;
-            var tip=show.tooltip.panel;
-            Vector2 below=layer.InverseTransformPoint(slot.TransformPoint(new Vector2(slot.rect.center.x,slot.rect.yMin)));
-            tip.anchoredPosition=new Vector2(below.x,Mathf.Max(layer.rect.yMin+tip.rect.height*.5f+14.4f,below.y-tip.rect.height*.5f-18f));
+            show.inventory.PlaceBagTip();
         }
 
         void Detail()
         {
             var item=Selected;
             bool has=item!=null;
-            bool capped=false;
-            if(!has)foreach(var entry in Model.Items)
-                if(entry.Record.category!=ItemCategory.Consumable){capped=true;break;}
+            bool capped=false,canChoose=false;
+            if(!has)foreach(var entry in Model.Items){
+                if(Eligible(entry)){canChoose=true;break;}
+                if(entry.Record.category!=ItemCategory.Consumable)capped=true;
+            }
             card.caption.text="";
             int rank=DisplayRank;
             card.Progress(rank,has?Limit:0,show.root.reduceMotion || remaining<=0);
@@ -177,10 +179,10 @@ namespace GameLab.UI
                 portrait.rectTransform.sizeDelta=Vector2.one*153.6f;
                 InventoryRadiance.Apply(portrait,null);
                 card.category.text="마력 부여";
-                card.title.text=capped?"모든 장비가 최대 단계예요":"강화할 장비가 없어요";
+                card.title.text=canChoose?"장비 선택":capped?"모든 장비가 최대 단계예요":"강화할 장비가 없어요";
             }
             bool poor=compare && balance<Price;
-            card.note.text=!has?(capped?"새 장비나 보석을 골라 주세요.":Model.Items.Count>0?"소모품은 강화할 수 없어요.":"가방에 장비나 보석을 넣어 주세요."):poor?$"골드가 {Price-balance} G 부족해요.":
+            card.note.text=!has?(canChoose?"마력을 부여할 장비를 골라 주세요.":capped?"새 장비나 보석을 골라 주세요.":Model.Items.Count>0?"소모품은 강화할 수 없어요.":"가방에 장비나 보석을 넣어 주세요."):poor?$"골드가 {Price-balance} G 부족해요.":
                 resultSample?"부여 완료   ·   미리보기":busy?$"부여 성공    ·    잔액  {balance} G":max?"다른 장비를 골라 보세요.":
                 (bonus>0?$"보석 연계 +{bonus} 포함    ·    ":"")+$"부여 후 잔액   <color=#FFDD98>{balance-Price} G</color>";
             submit.texts[0].text=!has?"부여 불가":max?"최대 단계":busy?"부여 완료":$"{Price} G　마력 부여";
@@ -193,6 +195,8 @@ namespace GameLab.UI
                 if(has)card.note.text=busy?"장비에 마력을 부여했어요.":left==0?"이곳에서 마력 부여를 마쳤어요.":max?"다른 장비를 골라 보세요.":left==1?"마력을 부여하면 이곳에서 체력을 회복할 수 없어요.":$"남은 횟수 {left}회  ·  마력을 부여하면 회복할 수 없어요.";
             }
             submit.control.Refresh();
+            if(!Busy && (Spent || resultSample))
+                card.FinishActions(show.currentPanel.Find("control_j-btn_2"),submit);
         }
 
         public bool CanSubmit(int gold)=>!resultSample && remaining<=0 && Eligible(Selected) &&

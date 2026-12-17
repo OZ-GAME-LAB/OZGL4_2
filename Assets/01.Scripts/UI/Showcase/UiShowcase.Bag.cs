@@ -40,6 +40,7 @@ namespace GameLab.UI
             if(currentPanel.bagSlot&&currentPanel.bagSlot.gameObject.activeSelf){
                 Bag=currentPanel.bag;
                 readout=currentPanel.Find("hud_readout_0");
+                if(readout!=null)readoutY=readout.anchor.anchoredPosition.y;
                 RefreshForecast();
                 Bag.Requested+=Handle;Bag.FoldOffset+=MoveReadout;
                 Bag.grid.Chosen+=Pick;Bag.grid.Inspected+=Inspect;Bag.grid.Dropped+=Move;Bag.grid.CellClicked+=Cell;
@@ -80,9 +81,10 @@ namespace GameLab.UI
             if(readout==null)return;
             if(tooltip&&tooltip.panel.gameObject.activeSelf)tooltip.Hide();
             var a=readout.anchor;
-            a.anchoredPosition=new Vector2(a.anchoredPosition.x,-(BagOffset()+703.2f+a.rect.height*.5f-shift));
+            float travel=shift-(active.folded?TalkingBag.FoldTravel:0);
+            a.anchoredPosition=new Vector2(a.anchoredPosition.x,readoutY+travel*currentPanel.bagSlot.localScale.y);
         }
-        float BagOffset()=>-currentPanel.bagSlot.anchoredPosition.y;
+        float readoutY;
         public void LookAt(int i){
             if(!Bag)return;
             if(i<0||i>=EnemyCount)return;
@@ -106,8 +108,11 @@ namespace GameLab.UI
         }
         void RefreshForecast(){
             var hud=currentPanel.battle;
-            if(hud && hud.forecastIcon)
-                hud.forecastIcon.enabled=readout!=null && readout.texts.Length>=5 && readout.texts[4].gameObject.activeSelf;
+            if(!hud || !hud.forecastIcon)return;
+            bool forecast=readout!=null && readout.texts.Length>=5 && readout.texts[4].gameObject.activeSelf
+                && (readout.texts.Length==5 || !readout.texts[5].gameObject.activeSelf);
+            hud.forecastIcon.enabled=forecast;
+            if(forecast)HudLayout.Forecast(readout,hud.forecastIcon,false);
         }
         void Describe(string title,string detail){
             if(currentPanel.battle && currentPanel.battle.forecastIcon)currentPanel.battle.forecastIcon.enabled=false;
@@ -116,12 +121,9 @@ namespace GameLab.UI
             for(int i=0;i<texts.Length;i++){
                 var t=texts[i];t.gameObject.SetActive(i<2);if(i>=2)continue;
                 t.text=i==0?title:detail;
-                t.enableAutoSizing=false;
-                t.fontSize=i==0?22.8f:19.2f;
                 t.fontStyle=i==0?TMPro.FontStyles.Bold:TMPro.FontStyles.Normal;
-                t.alignment=TMPro.TextAlignmentOptions.MidlineLeft;
                 t.color=i==0?root.style.theme.text:Color.white;
-                UiWidget.Place(t.rectTransform,new Rect(31.2f,14.4f+i*36f,w-55.2f,28.8f));
+                HudLayout.Description(t,w,i==0);
             }
         }
         void RestoreReadout(){

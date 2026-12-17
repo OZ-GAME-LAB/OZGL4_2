@@ -22,6 +22,7 @@ namespace GameLab.UI
         int page, selected;
         int PageSize=>icons.Length;
         public int Total=>results.Count;
+        internal bool ViewerButton(Button button)=>inspection && (button==inspection.reset || button==inspection.spin);
         public int Page=>page;
         public int CurrentId => selected < Total ? results[selected].item.Data.id : 0;
         void Awake()
@@ -74,7 +75,8 @@ namespace GameLab.UI
         {
             if(bookmark){
                 var close=panel.Find("control_j-btn_5");
-                UiWidget.Place(close.anchor,new Rect(1603.2f,169.2f,61.2f,121.2f));
+                close.control.normal=Color.white;
+                close.control.Refresh();
                 close.graphic.sprite=bookmark;
                 close.graphic.type=Image.Type.Simple;
                 close.graphic.preserveAspect=true;

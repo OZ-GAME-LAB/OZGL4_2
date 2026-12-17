@@ -91,11 +91,13 @@ namespace GameLab.UI
             if (!lid.Playing || ui.root.reduceMotion) Exit();
         }
 
+        internal static int ChestGrade(UiExample result)=>result.mode=="elite"?2:1;
+
         internal void PreviewLoot(UiShowcase owner, UiExample result, System.Action<int> add, System.Func<int> wallet)
         {
             ui = owner;
             int.TryParse(result.gold?.Trim('+', ' ', 'G'), out int gold);
-            var chest = new RunSession.Chest { grade = result.mode == "elite" ? 2 : 1, title = "전투 보상", gold = gold, items = result.drops };
+            var chest = new RunSession.Chest { grade = ChestGrade(result), title = "전투 보상", gold = gold, items = result.drops };
             new LootOpening(owner, stage, material, coffer, coin, sounds, new[] { chest }, "", add, wallet).BeginOpening();
         }
 

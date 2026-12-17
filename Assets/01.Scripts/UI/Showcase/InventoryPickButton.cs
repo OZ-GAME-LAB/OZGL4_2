@@ -8,6 +8,9 @@ namespace GameLab.UI
     {
         public Image icon;
         public InventoryFloorArt surface;
+        internal const float Padding=18f;
+        readonly LootSilhouette silhouette=new();
+        bool projected;
         public Vector2 Bounds {get;private set;}
         float thickness;
         ItemAppearance appearance;
@@ -58,7 +61,20 @@ namespace GameLab.UI
             if(!isActiveAndEnabled || !icon.enabled)return;
             icon.rectTransform.sizeDelta=Bounds*scale;
             Extent=surface.Pose(pose,thickness*scale,Bounds*scale,appearance,height);
-            t.sizeDelta=Extent+Vector2.one*36f;
+            t.sizeDelta=Extent+Vector2.one*(Padding*2);
+            projected=false;
+            if(!surface.InWorld && surface.model && appearance?.model && appearance.modelMaterial){
+                var mesh=appearance.model;
+                var size=mesh.bounds.size;
+                float length=surface.Length/Mathf.Max(size.x,size.y);
+                SetProjection(mesh,Matrix4x4.TRS(Vector3.zero,pose,Vector3.one*length)*
+                    Matrix4x4.Translate(-mesh.bounds.center),Vector2.zero,0);
+            }
+        }
+        internal void SetProjection(Mesh mesh,Matrix4x4 pose,Vector2 center,float lens)
+        {
+            projected=mesh.isReadable;
+            if(projected)silhouette.Set(mesh,pose,center,lens);
         }
         public void ShowArt(bool visible)
         {
@@ -84,12 +100,26 @@ namespace GameLab.UI
             }
             transform.localScale=Vector3.one*Mathf.Max(.1f,scale);
         }
-        public bool IsRaycastLocationValid(Vector2 screen,Camera camera)
+        public bool IsRaycastLocationValid(Vector2 screen,Camera camera)=>desk && desk.PickAt(screen,camera)==this;
+
+        internal bool Hit(Vector2 screen,Camera camera,out float gap,out float depth)
         {
-            if(!icon || !icon.enabled || Item==null)return false;
-            var art=icon.rectTransform;
-            return RectTransformUtility.ScreenPointToLocalPointInRectangle(art,screen,camera,out var local) &&
-                surface.Contains(local,art.rect.size,18f);
+            gap=depth=0;
+            if(!isActiveAndEnabled || !IsInteractable() || !icon || !icon.enabled || Item==null)return false;
+            var rect=(RectTransform)transform;
+            if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect,screen,camera,out var local) ||
+               !rect.rect.Contains(local))return false;
+            if(projected){
+                silhouette.Measure(local,out gap,out depth);
+                if(gap>Padding*Padding)return false;
+            }
+            else{
+                var size=icon.rectTransform.rect.size;
+                if(!surface.Contains(local,size,Padding))return false;
+                if(!surface.Contains(local,size,0))gap=Padding*Padding;
+            }
+            if(!surface.InWorld)depth=-transform.GetSiblingIndex();
+            return true;
         }
         void SetFocus(bool focused){if(surface)surface.Focus(focused);}
         InventoryDesk desk;
@@ -102,14 +132,17 @@ namespace GameLab.UI
         public override void OnPointerEnter(PointerEventData e)
         {
             base.OnPointerEnter(e);
-            SetFocus(true);
-            if(desk)desk.InspectOffer(this);
+            KeyboardFocus.Point(this,true);
         }
         public override void OnPointerExit(PointerEventData e)
         {
             base.OnPointerExit(e);
-            SetFocus(false);
-            if(desk)desk.InspectOffer(null);
+            KeyboardFocus.Point(this,false);
+        }
+        internal void Inspect(bool active)
+        {
+            SetFocus(active);
+            if(desk)desk.InspectOffer(active?this:null);
         }
         public void OnScroll(PointerEventData e)
         {

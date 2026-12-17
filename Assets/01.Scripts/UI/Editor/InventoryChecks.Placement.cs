@@ -8,6 +8,53 @@ namespace GameLab.UI
 {
     public static partial class InventoryChecks
     {
+        static void CheckFloorPicking(UiShowcase ui)
+        {
+            var desk=ui.inventory;
+            desk.Stage.Settle(desk.picks);
+            var potion=desk.picks[0];
+            var hook=desk.picks[1];
+            var center=Vector2.Scale(desk.floor.rect.size,new Vector2(.5f,-.5f));
+            hook.Project(center,Quaternion.Euler(0,0,-90),1,0);
+            var inside=center-Vector2.Scale(hook.Extent,new Vector2(.2f,.22f));
+            potion.Project(inside,Quaternion.identity,1,0);
+            Canvas.ForceUpdateCanvases();
+            var e=new PointerEventData(EventSystem.current){
+                position=RectTransformUtility.WorldToScreenPoint(null,potion.transform.position),
+                scrollDelta=Vector2.up
+            };
+            var hits=new List<RaycastResult>();
+            EventSystem.current.RaycastAll(e,hits);
+            Check(potion.IsRaycastLocationValid(e.position,null) && !hook.IsRaycastLocationValid(e.position,null),
+                "through empty space inside scythe");
+            Check(hits.Count>0 && hits[0].gameObject.GetComponentInParent<InventoryPickButton>()==potion,
+                "potion is first pointer target in scythe bounds");
+            potion.ShowArt(false);
+            Check(!potion.IsRaycastLocationValid(e.position,null),"hidden pickup cannot intercept drag");
+            potion.ShowArt(true);
+            potion.OnPointerEnter(e);
+            potion.OnScroll(e);
+            Check(potion.Item.QuarterTurns==1 && ui.tooltip.panel.gameObject.activeInHierarchy &&
+                ui.tooltip.title.text.Contains(potion.Item.Record.displayName),"wheel keeps pickup tooltip");
+            for(int frame=0;frame<24;frame++){
+                desk.AdvancePresentation(1f/60);
+                CheckFloorTip(ui,potion);
+            }
+            potion.OnPointerExit(e);
+            desk.CancelTray();
+        }
+
+        static void ConfirmReset(UiShowcase ui)
+        {
+            var d=ui.inventory;
+            int count=d.Model.Items.Count;
+            d.cancel.onClick.Invoke();
+            Check(ui.root.HasModal && !d.LeavingLoot && d.discardPrompt.activeInHierarchy &&
+                d.Model.Items.Count==count,"reset waits for confirmation");
+            d.discardAccept.onClick.Invoke();
+            Check(!ui.root.HasModal,"reset closes confirmation");
+        }
+
         static void CheckPlacement(UiShowcase ui)
         {
             var d=ui.inventory;
@@ -124,7 +171,7 @@ namespace GameLab.UI
                 Capture("LeaveWarning");
                 d.discardCancel.onClick.Invoke();
                 Check(back.transform.position==point && d.OnGround,"review keeps the drop in place");
-                d.cancel.onClick.Invoke();
+                ConfirmReset(ui);
                 Check(removed==0 && d.Model.Items.Count==4 && d.Model.Find(owned.Uid)!=null,"restart restores original");
                 first.button.onClick.Invoke();
                 d.CancelTray();

@@ -169,6 +169,7 @@ namespace GameLab.UI
             float land=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.54f,.90f,t));
             scale*=Mathf.Lerp(Magnification(p)*raised,Magnification(end),land);
             var pose=Matrix4x4.TRS(p,rot,Vector3.one*scale)*Matrix4x4.Translate(-mesh.bounds.center);
+            pick.SetProjection(mesh,pose,xy,Lens);
             Submit(mesh,0,art.modelMaterial,pose,new Vector4(0,pick.surface.Focused?1:0,0,0));
         }
         internal const float Flight=1.04f;

@@ -28,6 +28,7 @@ namespace GameLab.UI
         public Image graphic;
         public TMP_Text[] texts;
         public UiControl control;
+        internal UiWidgetState EnemyLayout {get;private set;}
         public void Apply(UiWidgetState data,UiStyle style)
         {
             var rect=data.rect;
@@ -73,7 +74,7 @@ namespace GameLab.UI
                 label.textWrappingMode=multiline?TextWrappingModes.Normal:TextWrappingModes.NoWrap;
                 // The title and location share a fixed left edge and baseline across routes.
                 bool section=key is "panel_vellum_0" or "panel_talk-card_0" && data.labels[0].tag=="j-over" && value.tag!="b";
-                bool left=multiline || section || value.tag is "item-search" or "tier";
+                bool left=multiline || section || value.tag is "item-search" or "tier" or "key-action";
                 bool heading=key is "panel_j-header_0" or "hud_place_0";
                 label.alignment=heading ? TextAlignmentOptions.Left :
                     left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Midline;
@@ -84,6 +85,10 @@ namespace GameLab.UI
                 if(multiline)box.width+=6f;
                 Place(label.rectTransform,box);
             }
+            EnemyLayout=data.role=="enemy"?data:null;
+            if(EnemyLayout!=null)HudLayout.Enemy(this);
+            if(key=="panel_j-hud_0" && data.labels.Length>=6)HudLayout.Header(texts);
+            if(key=="hud_traveller_0" && data.labels.Length>=5)HudLayout.Traveller(texts);
             if(control && control.TryGetComponent<ButtonFinish>(out var finish))finish.Present(data);
         }
         public static void Place(RectTransform r,Rect box){

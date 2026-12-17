@@ -61,6 +61,7 @@ namespace GameLab.UI
             if(restingFrom>0){
                 int value=Mathf.RoundToInt(Mathf.SmoothStep(restingFrom,previewHP,t));
                 currentPanel.Find("panel_j-stats_0").texts[1].text=value+" / 48";
+                currentPanel.GetComponentInChildren<RestGauge>(true).Display(value,previewHP-value,48);
             }
             if(t>=1)EndCue();
         }

@@ -14,6 +14,8 @@ namespace GameLab.UI
         public CanvasGroup value;
         public UiPanel panel;
         public event System.Action<int> TargetChosen;
+        internal System.Action OpenSettings,CostChanged;
+        internal System.Action<BagEntry> InspectCost;
         public int VisibleCount{get;private set;}
         [System.Serializable] public struct Anchor{
             public int id;
@@ -27,6 +29,7 @@ namespace GameLab.UI
         int target=-1;
         int expected;
         BattleNumbers numbers;
+        UiWidget[] enemyLabels;
         public Image forecastIcon;
         public void Attach(Camera sceneCamera,Anchor[] bindings){
             world=sceneCamera;actors=bindings;
@@ -34,6 +37,8 @@ namespace GameLab.UI
             ShowCount(bindings==null?0:bindings.Length);
         }
         void Awake(){
+            enemyLabels=new UiWidget[plates.Length];
+            for(int i=0;i<plates.Length;i++)enemyLabels[i]=panel.Find("enemy_nameplate_"+i);
             numbers=new BattleNumbers(value,damage,panel.style.typography.title);
             for(int i=0;i<targets.Length;i++){
                 int index=i;
@@ -48,6 +53,7 @@ namespace GameLab.UI
             expected=VisibleCount=Mathf.Clamp(n,0,actors==null?plates.Length:Mathf.Min(plates.Length,actors.Length));
             for(int i=0;i<plates.Length;i++){
                 plates[i].gameObject.SetActive(i<VisibleCount);
+                if(i<VisibleCount && actors!=null && enemyLabels!=null)HudLayout.Enemy(enemyLabels[i]);
                 targets[i].interactable=i<VisibleCount&&(actors==null||actors[i].isTargetable);
             }
             if(target>=n)Focus(0,false);
@@ -152,10 +158,19 @@ namespace GameLab.UI
             }
         }
         void OnDestroy()=>numbers?.Release();
+        bool hidingForSettings;
+        internal void HideForSettings()
+        {
+            // 설정 복귀 시 적 명패와 월드 카메라 연결 유지
+            hidingForSettings=true;
+            try{panel.gameObject.SetActive(false);}
+            finally{hidingForSettings=false;}
+        }
         void OnDisable(){
             numbers?.Clear();
             target=-1;targetRing.gameObject.SetActive(false);value.alpha=0;pulse=-1;
             lifeTrail.gameObject.SetActive(false);
+            if(hidingForSettings)return;
             actors=null;world=null;canvas=null;
         }
     }

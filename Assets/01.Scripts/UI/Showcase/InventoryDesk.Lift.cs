@@ -199,8 +199,10 @@ namespace GameLab.UI
             AdvanceFeedback(delta);
             UpdateLinks(delta);
             if(Sorting && Stage){
+                bool falling=Stage.Falling;
                 Stage.Tick(picks,delta);
-                if(Stage.Falling && hovered && hovered.isActiveAndEnabled && Show.tooltip.panel.gameObject.activeSelf)
+                if(hovered && hovered.isActiveAndEnabled && Show.tooltip.panel.gameObject.activeSelf &&
+                   (falling || hovered.Extent!=tooltipExtent))
                     PositionTooltip(hovered);
             }
             if(targetIcon)AnimateLift(delta);

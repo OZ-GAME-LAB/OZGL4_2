@@ -522,10 +522,15 @@ namespace GameLab.UI
                         ui.Show("bag/range");ui.Show("bag");
                         Check(d.gameObject.activeInHierarchy && bag.OpenCount==42,"restore after sample route");
                         d.ResetBag();
+                        var scytheData=d.library.entries.Single(a=>a.item.Data.id==11009).item;
+                        Check(d.OpenRewards(new[]{d.library.entries[24].item,scytheData},2,null),"open potion and scythe");
+                        break;
+                    case 5:
+                        CheckFloorPicking(ui);
                         CheckPlacement(ui);
                         d.OpenSample();
                         break;
-                    case 5:
+                    case 6:
                         var source=ui.testBag.Inventory;
                         Check(d.Sorting && source!=bag && source.Items.Count==4 && bag.Items.Count==4,"independent arrangement");
                         Check(d.Stage && d.Stage.Isolated && d.Stage.Falling && d.Stage.Height(5)>.2f,"live isolated rigidbody drop");
@@ -548,18 +553,7 @@ namespace GameLab.UI
                         d.Stage.Settle(d.picks);
                         pick.OnPointerEnter(evt);
                         Check(ui.tooltip.panel.gameObject.activeSelf && ui.tooltip.title.text.Contains("붉은 보석"),"floor tooltip");
-                        void CheckTip(InventoryPickButton current)
-                        {
-                            var tip=ui.tooltip.panel;
-                            Vector2 at=d.floor.InverseTransformPoint(tip.position);
-                            Vector2 center=d.floor.InverseTransformPoint(current.transform.position);
-                            var delta=at-center;
-                            var clearance=(tip.rect.size+current.Extent)*.5f;
-                            if(at.y+tip.rect.height*.5f>d.floor.rect.yMax+1 ||
-                                (delta.y<clearance.y && Mathf.Abs(delta.x)<clearance.x))
-                                throw new Exception("Tooltip obstructs item or header");
-                        }
-                        CheckTip(pick);
+                        CheckFloorTip(ui,pick);
                         Check(true,"floor tooltip keeps active item and header clear");
                         Capture("LootHover");
                         pick.OnPointerExit(evt);
@@ -598,7 +592,7 @@ namespace GameLab.UI
                         d.enhance.onClick.Invoke();
                         d.remove.onClick.Invoke();
                         break;
-                    case 6:
+                    case 7:
                         var actual=ui.testBag.Inventory;
                         var kept=actual.Items[0];
                         Check(d.Sorting && !d.confirm.interactable && kept.Enhancement==1 && bag.Items.Count==3,"owned item protected");
@@ -647,7 +641,10 @@ namespace GameLab.UI
                         CheckExpansionFit(ui.Bag.grid);
                         d.ConfirmExpansion();
                         Check(d.Sorting && actual.OpenCount==15,"loot after expansion");
+                        if(!ui.root.reduceMotion)Check(ui.root.Cancel() && !ui.root.CapturesGameInput,
+                            "skip chest opening releases floor input");
                         d.CancelTray();
+                        ui.Show("bag");
                         d.OpenSample();
                         Capture("LootWide",1920,810);
                         Capture("LootSmall",1280,720);
@@ -656,7 +653,7 @@ namespace GameLab.UI
                         for(int n=0;n<5;n++){
                             foreach(var button in d.picks.Where(p=>p.gameObject.activeSelf)){
                                 button.OnPointerEnter(evt);
-                                CheckTip(button);
+                                CheckFloorTip(ui,button);
                                 CheckTooltipSizes(ui,button,n==0 && button==d.picks[1]);
                                 button.OnPointerExit(evt);
                             }
@@ -747,7 +744,9 @@ namespace GameLab.UI
                             prop.OnDrag(evt);
                             d.AdvancePresentation(.04f);
                             if(f==12){
-                                Check(d.Lifted.model.Visible && !prop.icon.enabled && d.heldIcon.color.a==0,"persistent hand mesh off grid");
+                                Check(ui.root.Dragging && !prop.icon.enabled,"floor item stays in hand");
+                                Check(d.Lifted.model.Visible,"persistent hand mesh off grid");
+                                Check(!grid.OverGrid && d.heldIcon.color.a==0,$"no slot preview on stone {evt.position} {grid.OverGrid} {d.heldIcon.color.a}");
                                 Capture("Held");
                             }
                             if(frames)Capture("Carry"+f.ToString("D2"));
@@ -822,7 +821,7 @@ namespace GameLab.UI
                             var pos=d.floor.InverseTransformPoint(edge.transform.position);
                             Check(d.floor.rect.Contains(pos),"edge drop remains on stone "+k);
                             edge.OnPointerEnter(evt);
-                            CheckTip(edge);
+                            CheckFloorTip(ui,edge);
                             edge.OnPointerExit(evt);
                         }
                         d.CancelTray();
@@ -853,7 +852,7 @@ namespace GameLab.UI
                         d.picks.Single(p=>p.isActiveAndEnabled && p.Item.Uid==ui.testBag.Inventory.Items[0].Uid).onClick.Invoke();
                         Check(d.OnGround && d.Model.Items.Count==4,"repack owned item");
                         d.picks[4].onClick.Invoke();
-                        d.cancel.onClick.Invoke();
+                        ConfirmReset(ui);
                         Check(d.Sorting && !d.confirm.interactable && d.Model.Items.Count==4,"reset selection");
                         d.CancelTray();
                         BeginInputs(ui);
@@ -959,6 +958,25 @@ namespace GameLab.UI
                 Verify(x,x+stride);
                 Verify(x+last-stride,x+last);
                 if(band.y>0)Verify(x+2*stride,x+3*stride);
+            }
+        }
+
+        static void CheckFloorTip(UiShowcase ui,InventoryPickButton current)
+        {
+            var tip=ui.tooltip.panel;
+            var desk=ui.inventory;
+            var name=current.Item.Record.displayName;
+            if(!tip.gameObject.activeInHierarchy || !ui.tooltip.title.text.Contains(name))
+                throw new Exception("Missing floor tooltip for "+name);
+            Vector2 at=desk.floor.InverseTransformPoint(tip.position);
+            if(at.y+tip.rect.height*.5f>desk.floor.rect.yMax+1)
+                throw new Exception("Tooltip obstructs header for "+name);
+            foreach(var pick in desk.picks){
+                if(!pick.isActiveAndEnabled || !pick.icon.enabled)continue;
+                Vector2 delta=at-(Vector2)desk.floor.InverseTransformPoint(pick.transform.position);
+                var clearance=(tip.rect.size+pick.Extent)*.5f;
+                if(Mathf.Abs(delta.y)<clearance.y && Mathf.Abs(delta.x)<clearance.x)
+                    throw new Exception($"Tooltip for {name} obstructs {pick.Item.Record.displayName} at {delta}");
             }
         }
 

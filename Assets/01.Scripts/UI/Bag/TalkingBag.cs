@@ -75,32 +75,45 @@ namespace GameLab.UI
             motionTime=10;strength=0;time=0;
             if(rig)rig.anchoredPosition=rest;
             leather?.Reset();
-            face.target=null;
+            ResetPerformance();
         }
         public void Configure(bool closed,Rect bubble,string words,string button,string key,bool instant){
             EndArrival();
             landing=1;
             EndReflection();settleTime=1;
-            face.ResetPose();motionTime=10;time=0;strength=0;
+            ResetPerformance();motionTime=10;time=0;strength=0;
             SetFolded(closed,false);
             UiWidget.Place(speechAnchor,bubble);
             Say(words,instant);
             SetAction(button,key);
         }
+        internal void SetStatus(string text)
+        {
+            SetAction(text,"");
+            action.button.interactable=false;
+            action.Refresh();
+            action.label.fontSize=19.2f;
+            action.label.color=new Color32(227,201,158,255);
+            action.frame.raycastTarget=false;
+        }
         public void SetAction(string text,string shortcut){
+            action.frame.raycastTarget=true;
             action.gameObject.SetActive(!string.IsNullOrEmpty(text));
             action.label.text=text;action.label.fontSize=text!=null&&text.Length>7?19.2f:22.8f;
             action.shortcut.text=shortcut;
             bool cancel=shortcut=="Esc";
             var slot=actionSlot.rect.size;
-            float keyWidth=cancel?31.2f:45.6f;
-            var keyRect=new Rect(slot.x-36f-keyWidth*.5f,(slot.y-21.6f)*.5f,keyWidth,21.6f);
-            UiWidget.Place(arrow.rectTransform,new Rect(21.6f,(slot.y-28.8f)*.5f,28.8f,28.8f));
+            action.shortcut.fontSize=15.6f;
+            float keyWidth=cancel?36f:54f;
+            float side=18f+keyWidth;
+            var keyRect=new Rect(slot.x-side,(slot.y-24)*.5f,keyWidth,24);
+            UiWidget.Place(arrow.rectTransform,new Rect(side-25.2f,(slot.y-28.8f)*.5f,28.8f,28.8f));
             UiWidget.Place(action.shortcut.rectTransform,keyRect);UiWidget.Place(keycap.rectTransform,keyRect);
             keycap.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));
             arrow.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));arrow.text=cancel?"×":"→";
         }
         public void Say(string line,bool instant=false){
+            if(aside)EndExpression();
             speechAnchor.gameObject.SetActive(!string.IsNullOrEmpty(line));
             speech.textWrappingMode=speechAnchor.sizeDelta.y<72f?TMPro.TextWrappingModes.NoWrap:TMPro.TextWrappingModes.Normal;
             speech.enableAutoSizing=true;speech.fontSizeMin=16.8f;speech.fontSizeMax=20.4f;
@@ -151,14 +164,14 @@ namespace GameLab.UI
             if(!reduce && previous>0 && folded==0)landing=0;
             else if(landing<1)landing=reduce?1:Mathf.Min(1,landing+dt);
             if(previous!=folded)FoldPose();
-            face.Tick(dt,reduce);mana.Tick(time,dt,reduce);
+            Perform(dt,reduce);mana.Tick(time,dt,reduce);
             ApplyPose(reduce);
         }
         void ApplyPose(bool reduce){
             float spring=reduce?0:style.motion.swing.Evaluate(Mathf.Clamp01(motionTime/style.motion.recoil))*strength;
             var recoil=new Vector2(spring*7.2f,spring*2.4f);
             rig.anchoredPosition=rest+recoil;
-            leather.Sample(time,recoil,reduce,motionTime,strength,settleTime,placementImpulse,face.aperture,landing);
+            leather.Sample(time,recoil,reduce,motionTime,strength,settleTime,placementImpulse,face.aperture,landing,face.Pose);
             actionSlot.anchoredPosition=new Vector2(238.2f,-630f+leather.Fold-leather.HemOffset);
         }
         void Update(){

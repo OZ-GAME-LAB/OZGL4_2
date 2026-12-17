@@ -68,6 +68,7 @@ namespace GameLab.UI
         List<RunCoin> piles => ui.coinPool;
         readonly List<Vector2> destinations = new();
         public bool Opening { get; private set; }
+        internal float Elapsed=>openingTime;
         float openingTime, openDuration;
         float[] offsets;
         Vector2[] origins;
@@ -123,6 +124,7 @@ namespace GameLab.UI
             openDuration = offsets[count - 1] + 2.02f;
             openingTime = 0;
             Opening = true;
+            desk.PresentTrayActions(true);
             if (Root.reduceMotion) { SkipOpening(); return; }
             desk.Stage.BeginReveal(from, at, DrawOpening);
             desk.Stage.Project(desk.picks);
@@ -262,6 +264,7 @@ namespace GameLab.UI
             foreach (var pile in piles) if (pile.gameObject.activeInHierarchy) pile.Land();
             var d = ui.inventory;
             if (d.Stage) d.Stage.EndReveal(d.picks);
+            d.PresentTrayActions(false);
         }
         internal void EndOpening()
         {
