@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using OZGL4.BattleCore;
 using TMPro;
@@ -62,6 +62,12 @@ public sealed class BattleDemo : MonoBehaviour
     private BattleScreen screen;
     private IBattlePlayer battlePlayer;
 
+    // 12/18 신영준 추가 · 생성하는 쪽(PlayerSpawner)이 Awake 전에 넘김
+    public void InitPlayer(PlayerStatus playerStatus)
+    {
+        _playerStatus = playerStatus;
+    }
+
     private void Awake()
     {
         if (!_playerStatus)
@@ -80,6 +86,12 @@ public sealed class BattleDemo : MonoBehaviour
         screen = new BattleScreen(_playerStatus, playerBar, enemyBar,
             attackButton, blockButton, turnEndButton, restartButton, restartText);
         screen.ListenPlayer();
+
+        // 12/18 신영준 추가 · 플레이어 연출(PlayerBattlePresenter)에 씬 참조(BattleDemo)를 넘김
+        if (_playerStatus.TryGetComponent(out PlayerBattlePresenter playerPresenter))
+        {
+            playerPresenter.Init(this);
+        }
     }
 
     private void OnDestroy()
