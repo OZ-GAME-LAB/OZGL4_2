@@ -244,6 +244,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  strikeLean: 14
+  performances:
+  - {fileID: 11400000, guid: ce742b6519dc92e47aa1b18e16453aee, type: 2}
   back: {fileID: 1827226128182048838, guid: e9555e395b472cd44b06d5c30435ced1, type: 3}
   backStride: 1.62
   stabilize: 1

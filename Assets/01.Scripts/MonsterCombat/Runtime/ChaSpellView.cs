@@ -24,6 +24,7 @@ namespace OZGL4.Monsters
         float frame;
         bool released;
         MonsterSpeedProfile profile;
+        MonsterPerformance performance;
         MonsterSpeedProfile.Motion variant;
         int speed;
         readonly Vector3[] trail = new Vector3[10];
@@ -48,6 +49,7 @@ namespace OZGL4.Monsters
         {
             if (!look.Facing || (key == Key.Heal && (!ally || ally.IsDead))) yield break;
             profile = preset;
+            performance = profile ? profile.Performance(key) : null;
             variant = selected;
             speed = speedIndex;
             trailCount = 0;
@@ -77,6 +79,8 @@ namespace OZGL4.Monsters
         {
             onImpact = null;
             if (view && view.Facing) view.Facing.rotation = home;
+            if (profile) profile.SetBlade(0);
+            performance = null;
             profile = null;
             variant = null;
             view = null;
@@ -205,10 +209,84 @@ namespace OZGL4.Monsters
             }
         }
 
+        // 클립과 검광은 같은 시각을 사용한다. 프레임이 건너뛰어도 접촉 자세를 한 번 평가한다.
+        void SamplePerformance()
+        {
+            var p = performance;
+            float next = Mathf.Min(p.Last, elapsed * p.clip.frameRate);
+            frame = frame < p.contact && next >= p.contact ? p.contact : next;
+            elapsed += Time.deltaTime;
+            float Ease(float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, frame));
+            bool heal = p.effect == MonsterPerformance.Effect.Heal;
+            bool charge = p.effect == MonsterPerformance.Effect.Charge;
+            float turn = Ease(0, p.release * .65f) * (1 - Ease(p.contact, p.Last));
+            view.Facing.rotation = Quaternion.Slerp(home, aimed, turn);
+            var delta = heal || charge ? Vector3.zero :
+                Vector3.ProjectOnPlane(player.bounds.center - view.transform.position, Vector3.up);
+            float radius = 0;
+            if (delta.sqrMagnitude > .001f)
+            {
+                var contactPoint = player.ClosestPoint(player.bounds.center - delta);
+                radius = Vector3.Dot(player.bounds.center - contactPoint, delta.normalized);
+            }
+            var offset = p.Offset(frame, delta, radius);
+            float weight = Ease(0, 6) * (1 - Ease(p.Last - 7, p.Last));
+            view.SamplePresentation(null, 0, 0, p.clip, frame / p.clip.frameRate, weight, offset,
+                airborne: p.Flying && offset.y > .001f);
+            if (action == Key.Attack)
+                profile.LeanIntoStrike(delta, Ease(p.contact - 17, p.contact) * (1 - Ease(p.contact + 2, p.contact + 18)));
+            int i = (int)frame;
+            float intensity = Mathf.Lerp(p.light[i], p.light[Mathf.Min(i + 1, p.Last)], frame - i);
+            float wave = frame < p.departure + 5 ? Ease(1, p.departure + 5) : Ease(p.release - 13, p.contact + 2);
+            profile.SetBlade(intensity, Mathf.Lerp(.07f, 1.65f, wave));
+            if (!released && frame >= p.release)
+            {
+                released = true;
+                start = profile.HasBlade ? profile.SwordTip : profile.Emitter;
+                finish = heal ? Chest(recipient) : charge ? start : player.ClosestPoint(start);
+            }
+            if (frame >= p.contact && onImpact != null)
+            {
+                var notify = onImpact;
+                onImpact = null;
+                notify();
+            }
+            glow.Begin();
+            if (released && !charge)
+            {
+                float front = (frame - p.release) / Mathf.Max(1, p.contact - p.release);
+                var color = new Color(1, .62f, .2f);
+                switch (p.effect)
+                {
+                    case MonsterPerformance.Effect.Wind:
+                    case MonsterPerformance.Effect.Breath:
+                        color = p.effect == MonsterPerformance.Effect.Wind ?
+                            new Color(.56f,.86f,1) : new Color(1,.31f,.04f);
+                        DrawBreath(profile.Emitter, finish, front, elapsed, color);
+                        break;
+                    case MonsterPerformance.Effect.Heal:
+                    case MonsterPerformance.Effect.Bolt:
+                        color = new Color(.25f,.97f,.66f);
+                        if (front < 1)
+                            glow.Ball(Vector3.Lerp(start, finish, front) + Vector3.up *
+                                (.17f * Mathf.Sin(Mathf.PI * front)), heal ? .094f : .22f, color);
+                        break;
+                }
+                float pulse = Ease(p.contact-1, p.contact+2) * (1-Ease(p.contact+3, p.contact+17));
+                if (pulse > 0)
+                {
+                    float rise = Ease(p.contact, p.contact+22);
+                    if (heal) glow.Heal(finish, color, pulse, rise);
+                    else glow.Burst(finish, view.Facing.forward, color, pulse*.66f, rise, false);
+                }
+            }
+            glow.EndFrame();
+        }
+
         public void Tick()
         {
             if (!view) return;
-            if (!view.isActiveAndEnabled || !caster || caster.IsDead || frame >= (variant != null ? VariantFrames : role != null ? 240 : End) || ((role != null || variant != null) && view.Reacting) ||
+            if (!view.isActiveAndEnabled || !caster || caster.IsDead || frame >= (performance ? performance.Last : variant != null ? VariantFrames : role != null ? 240 : End) || ((performance || role != null || variant != null) && view.Reacting) ||
                 (action == Key.Heal && (!recipient || recipient.IsDead)) ||
                 (action is Key.Attack or Key.HeavyAttack && !player))
             {
@@ -216,6 +294,7 @@ namespace OZGL4.Monsters
                 return;
             }
 
+            if (performance) { SamplePerformance(); return; }
             bool support = action is not (Key.Attack or Key.HeavyAttack);
             bool healing = action == Key.Heal;
             bool melee = variant != null ? !support && !variant.shot : role != null && role.Melee(action);

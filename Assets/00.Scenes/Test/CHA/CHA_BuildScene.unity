@@ -131,7 +131,6 @@ GameObject:
   - component: {fileID: 173003}
   - component: {fileID: 173004}
   - component: {fileID: 173005}
-  - component: {fileID: 173006}
   m_Layer: 0
   m_Name: BattleDemo
   m_TagString: Untagged
@@ -225,18 +224,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.ChaTierView
   player: {fileID: 112368090}
   ground: {fileID: 1376125121}
---- !u!114 &173006
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 173001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dd078622da0b4f3c9733d5d52e0a274b, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.ChaSpeedButton
 --- !u!114 &173005
 MonoBehaviour:
   m_ObjectHideFlags: 0

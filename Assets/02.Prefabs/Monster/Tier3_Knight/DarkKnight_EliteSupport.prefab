@@ -140,6 +140,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  strikeLean: 10
+  performances:
+  - {fileID: 11400000, guid: c82fbbb9ab3397e4db12862cf1f63f86, type: 2}
+  - {fileID: 11400000, guid: 72569d0e587310e478dd9edbff9feabc, type: 2}
+  - {fileID: 11400000, guid: 00dd965fd87b14c489b8e7d843acdeb8, type: 2}
+  - {fileID: 11400000, guid: 9d42809f0a49b5147b551ed9b85e4e80, type: 2}
+  bladeShader: {fileID: 4800000, guid: fe7f9a66515c27b4a9c8a7504b9e131f, type: 3}
   back: {fileID: 1827226128182048838, guid: e9555e395b472cd44b06d5c30435ced1, type: 3}
   backStride: 1.62
   stabilize: 1

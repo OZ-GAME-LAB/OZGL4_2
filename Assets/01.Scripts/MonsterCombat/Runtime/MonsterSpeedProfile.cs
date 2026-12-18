@@ -14,6 +14,53 @@ namespace OZGL4.Monsters
             public bool shot, breath, tail, hover, leap, hands;
         }
 
+        [SerializeField] MonsterPerformance[] performances;
+        [SerializeField] Shader bladeShader;
+        [SerializeField, Range(0, 20)] float strikeLean;
+        Transform spine;
+
+        internal void LeanIntoStrike(Vector3 direction, float weight)
+        {
+            if (!spine || weight <= 0 || direction.sqrMagnitude < .001f) return;
+            spine.rotation = Quaternion.AngleAxis(strikeLean * weight, Vector3.Cross(Vector3.up, direction.normalized)) * spine.rotation;
+        }
+        Material bladeMaterial;
+        static readonly int Charge = Shader.PropertyToID("_Charge");
+        static readonly int Grip = Shader.PropertyToID("_Grip");
+        static readonly int PhaseId = Shader.PropertyToID("_Phase");
+
+        internal MonsterPerformance Performance(MonsterActionKey key)
+        {
+            if (performances == null) return null;
+            foreach (var performance in performances)
+                if (performance && performance.clip && performance.action == key) return performance;
+            return null;
+        }
+
+        internal Vector3 Emitter => origin ? origin.position : transform.position + Vector3.up;
+
+        internal void SetBlade(float power, float wave = 0)
+        {
+            if (!bladeMaterial || !origin) return;
+            bladeMaterial.SetVector(Grip, origin.position);
+            bladeMaterial.SetFloat(Charge, power);
+            bladeMaterial.SetFloat(PhaseId, wave);
+        }
+
+        void OnDestroy()
+        {
+            if (bladeMaterial) Destroy(bladeMaterial);
+        }
+
+        void AttachBlade(SkinnedMeshRenderer skin)
+        {
+            if (!bladeShader || bladeMaterial) return;
+            bladeMaterial = new Material(bladeShader);
+            bladeMaterial.SetVector("_Hue", sword ? new Vector4(.037f,.285f,.59f,1) : new Vector4(.62f,.39f,.084f,1));
+            var materials = new List<Material>(skin.sharedMaterials) { bladeMaterial };
+            skin.SetSharedMaterials(materials);
+        }
+
         public AnimationClip back;
         public AnimationClip fastBite;
         public float backStride;
@@ -38,6 +85,9 @@ namespace OZGL4.Monsters
 
         internal IEnumerable<AnimationClip> Clips()
         {
+            if (performances != null)
+                foreach (var p in performances)
+                    if (p && p.clip) yield return p.clip;
             yield return back;
             if (fastBite) yield return fastBite;
             if (patterns != null)
@@ -77,18 +127,22 @@ namespace OZGL4.Monsters
         {
             if (bound) return;
             bound = true;
+            if (strikeLean > 0)
+                foreach (var bone in view.Model.GetComponentsInChildren<Transform>(true))
+                    if (bone.name is "Spine" or "spine") { spine = bone; break; }
             foreach (var bone in view.Model.GetComponentsInChildren<Transform>(true))
                 if (dragon ? bone.name == "Tongue2" : bone.name is "R_hand" or "RightHand" or "R_Hand")
                 {
                     origin = bone;
                     break;
                 }
-            if (sword && origin)
+            if ((sword || bladeShader) && origin)
             {
                 // 검은 한 손에 고정되어 있다. 첫 자세에서만 끝점을 측정한다.
                 foreach (var skin in view.Model.GetComponentsInChildren<SkinnedMeshRenderer>())
                 {
                     if (!skin.enabled || skin.name != "Sword" || !skin.sharedMesh) continue;
+                    AttachBlade(skin);
                     var mesh = new Mesh();
                     skin.BakeMesh(mesh);
                     foreach (var point in mesh.vertices)

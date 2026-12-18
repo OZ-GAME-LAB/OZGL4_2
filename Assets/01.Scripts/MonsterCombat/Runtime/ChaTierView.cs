@@ -12,10 +12,6 @@ namespace OZGL4.Monsters
     {
         public Transform player, ground;
 
-        public enum Speed { [InspectorName("1배")] Normal, [InspectorName("1.5배")] Fast, [InspectorName("2배")] Double }
-        [SerializeField] Speed playbackSpeed;
-        public void SetPlaybackSpeed(float value) =>
-            playbackSpeed = value >= 1.75f ? Speed.Double : value >= 1.25f ? Speed.Fast : Speed.Normal;
         // 12/18 전찬우 수정 · 개별 타격 직후 체력·방어도 보관
         // readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient)> attacks = new();
         readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, PlayerHit? hit)> attacks = new();
@@ -136,7 +132,7 @@ namespace OZGL4.Monsters
             {
                 var key = unit.ResolvedAction;
                 if (key is MonsterActionKey.Defend or MonsterActionKey.SelfBuff &&
-                    unit.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Select(key, (int)playbackSpeed) != null)
+                    unit.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Select(key, 0) != null)
                     Enqueue(unit, key, null, 0);
                 return;
             }
@@ -161,7 +157,7 @@ namespace OZGL4.Monsters
             }
             if (action == MonsterActionKey.Attack && unit.ResolvedAction == MonsterActionKey.HeavyAttack &&
                 unit.TryGetComponent<MonsterSpeedProfile>(out var profile) &&
-                profile.Select(MonsterActionKey.HeavyAttack, (int)playbackSpeed) != null)
+                (profile.Performance(MonsterActionKey.HeavyAttack) || profile.Select(MonsterActionKey.HeavyAttack, 0) != null))
                 action = MonsterActionKey.HeavyAttack;
             attacks.Enqueue((unit, action, recipient, hit));
             playback ??= StartCoroutine(PlayAttacks());
@@ -204,9 +200,10 @@ namespace OZGL4.Monsters
                     activeView = view;
                     feet?.Reset();
                     view.ActionFeet = feet;
-                    int speed = (int)playbackSpeed;
-                    if (view.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Select(action, speed) is { } variant)
-                        yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact, profile, variant, speed);
+                    if (view.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Performance(action))
+                        yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact, profile);
+                    else if (profile && profile.Select(action, 0) is { } variant)
+                        yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact, profile, variant);
                     else if (role == null && action == MonsterActionKey.Attack && (unit.Type != MonsterType.Magic || hands == null))
                         // yield return motion.ShowStrike(unit, target);
                         yield return motion.ShowStrike(unit, target, Contact);

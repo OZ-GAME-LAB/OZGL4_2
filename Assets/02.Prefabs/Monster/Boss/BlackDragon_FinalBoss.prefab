@@ -128,6 +128,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  performances:
+  - {fileID: 11400000, guid: 6381f87305f59ec4db76db885ed7fac4, type: 2}
   back: {fileID: 9178220356262974001, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
   fastBite: {fileID: -566917892213607882, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
   backStride: 3.5
