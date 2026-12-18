@@ -18,6 +18,7 @@ public class PlayerStatus : MonoBehaviour, IDamageable
     public event Action<int> BlockChanged;
     public event Action Died;
     public event Action<int, int> Damaged;
+    public event Action StatusReset;
 
     private int _currentHp;
     private int _currentMp;
@@ -95,6 +96,7 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         OnHpChanged();
         OnMpChanged();
         OnBlockChanged();
+        OnStatusReset();
     }
 
 
@@ -217,6 +219,14 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         if (MpChanged != null)
         {
             MpChanged.Invoke(_currentMp, _currentMaxMp);
+        }
+    }
+
+    private void OnStatusReset()
+    {
+        if (StatusReset != null)
+        {
+            StatusReset.Invoke();
         }
     }
 

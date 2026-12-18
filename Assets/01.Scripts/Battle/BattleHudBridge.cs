@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using GameLab.UI;
 using OZGL4.BattleCore;
 using UnityEngine;
@@ -65,12 +65,26 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private OZGL4.Monsters.ChaTierView hitSource;
     private bool DelayPlayerHit => hitSource && hitSource.Tracks(bound) &&
         (bound.Phase == BattlePhase.EnemyTurn || hitSource.PendingHits);
+    // 12/18 신영준 추가 · 내 공격 이동 연출 중에는 아이템·턴 종료 입력을 막음
+    private PlayerBattlePresenter playerPresenter;
+    private bool IsPlayerActing => playerPresenter && playerPresenter.IsPlayingAction;
+    // 12/18 신영준 추가 (대기열 테스트판) · 연출 중 누른 아이템·턴 종료를 순서대로 보관했다가 연출이 끝나면 실행
+    private const int MaxQueuedInputCount = 3;
+    private const string EndTurnInput = "@endturn";
+    private readonly Queue<string> queuedInputQueue = new Queue<string>();
 
     private TalkingBag bag;              // HUD 안의 가방 화면
     private BagInventory inventory;      // 플레이어 가방 데이터 (PlayerBag)
     private InventoryActions actions;    // 아이템 사용 판정 (보석 보너스, 소모품 제거)
     private int targetSlot = -1;         // 지금 선택된 공격 대상 적 slot (없으면 -1)
     private int pendingSlot = -1;        // 아이템을 쓸 대상 slot (TryApply 로 넘길 값)
+
+    // 12/18 신영준 추가 · 플레이어를 실행 중에 생성하므로 생성하는 쪽(PlayerSpawner)이 Awake 전에 넘김
+    public void InitPlayer(PlayerStatus status, Transform head)
+    {
+        playerStatus = status;
+        playerHead = head;
+    }
 
     // ───────────── 연결 / 해제 ─────────────
 
@@ -89,6 +103,8 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
             playerStatus.BlockChanged += OnPlayerBlockChanged;
             playerStatus.Damaged += OnPlayerDamaged;
             playerStatus.MpChanged += OnPlayerMpChanged;
+            // 12/18 신영준 추가 · 플레이어 연출 담당 찾기 (없으면 막지 않음)
+            playerStatus.TryGetComponent(out playerPresenter);
         }
 
         // 이미 시작된 전투가 있으면 바로 붙는다 (이 컴포넌트가 늦게 켜진 경우)
@@ -270,6 +286,8 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
 
     private void Unbind()
     {
+        // 12/18 신영준 추가 (대기열 테스트판) · 이전 전투의 입력은 버림
+        queuedInputQueue.Clear();
         if (bound == null) return;
         bound.Changed -= Refresh;
         bound.TurnStarted -= OnTurnStarted;
@@ -558,6 +576,8 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         // 메뉴·전투 입력 중복 방지: HUD 가 꺼져 있거나 팝업·입력 차단 중이면 전투 입력을 받지 않는다
         if (panel != null && !panel.gameObject.activeInHierarchy) return;
         if (uiRoot != null && (uiRoot.HasModal || uiRoot.IsBlocked)) return;
+        // 12/18 신영준 추가 (대기열 테스트판) · 연출이 끝났으면 기다리던 입력 하나 실행
+        RunQueuedInput();
 
         var mouse = Mouse.current;
         // 12/18 전찬우 수정 · 모델 외곽선이 없는 씬만 기존 콜라이더 판정
@@ -650,6 +670,45 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         targetSlot = -1;
         if (hud != null) hud.Focus(0, false);
         if (bag != null) bag.face.target = null;
+    }
+
+    // 12/18 신영준 추가 (대기열 테스트판) · 연출 중 입력 보관. 턴 종료가 들어온 뒤의 입력은 받지 않음
+    private void QueueInput(string input)
+    {
+        if (queuedInputQueue.Count >= MaxQueuedInputCount || queuedInputQueue.Contains(EndTurnInput))
+        {
+            return;
+        }
+
+        queuedInputQueue.Enqueue(input);
+    }
+
+    // 12/18 신영준 추가 (대기열 테스트판) · 플레이어 연출이 끝났으면 보관한 입력을 하나씩 실행
+    // 다음 입력은 그 입력의 연출이 끝난 뒤 프레임에 실행됨
+    private void RunQueuedInput()
+    {
+        if (queuedInputQueue.Count == 0 || IsPlayerActing)
+        {
+            return;
+        }
+
+        // 적 턴이나 전투 끝이면 남은 입력은 의미가 없으므로 버림
+        if (bound.Phase != BattlePhase.PlayerTurn)
+        {
+            queuedInputQueue.Clear();
+            return;
+        }
+
+        string input = queuedInputQueue.Dequeue();
+
+        if (input == EndTurnInput)
+        {
+            queuedInputQueue.Clear();
+            OnBagRequested("action");
+            return;
+        }
+
+        OnItemChosen(input);
     }
 
     // 대상 선택 효과음 (UI 담당 사운드 설정의 select 소리)
@@ -759,6 +818,14 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         if (command != "action") return;
         // 12/18 전찬우 수정 · 적 연출 중 중복 턴 종료 방지
         if (hud && hud.turnBanner && hud.turnBanner.ShowingEnemy) return;
+        // 12/18 신영준 추가 · 내 공격 연출 중 턴 종료 방지 (이동 중에 몬스터가 때리러 오는 것 방지)
+        if (IsPlayerActing)
+        {
+            // 12/18 신영준 수정 (대기열 테스트판) · 버리지 않고 대기열에 넣음
+            // return;
+            QueueInput(EndTurnInput);
+            return;
+        }
         battleDemo.EndTurn();
     }
 
@@ -768,6 +835,14 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         if (bound == null || bound.Phase != BattlePhase.PlayerTurn) return;
         // 12/18 전찬우 수정 · 내 턴 표시와 장비 입력 시점 통일
         if (hud && hud.turnBanner && hud.turnBanner.ShowingEnemy) return;
+        // 12/18 신영준 추가 · 내 공격 연출이 끝난 뒤에 다음 아이템 사용
+        if (IsPlayerActing)
+        {
+            // 12/18 신영준 수정 (대기열 테스트판) · 버리지 않고 대기열에 넣음. 검사(MP 등)는 실행할 때 다시 함
+            // return;
+            QueueInput(id);
+            return;
+        }
 
         BagItem item = FindItem(id);
         if (item == null) return;

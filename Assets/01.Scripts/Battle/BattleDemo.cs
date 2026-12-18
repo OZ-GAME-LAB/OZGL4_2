@@ -62,6 +62,12 @@ public sealed class BattleDemo : MonoBehaviour
     private BattleScreen screen;
     private IBattlePlayer battlePlayer;
 
+    // 12/18 신영준 추가 · 생성하는 쪽(PlayerSpawner)이 Awake 전에 넘김
+    public void InitPlayer(PlayerStatus playerStatus)
+    {
+        _playerStatus = playerStatus;
+    }
+
     private void Awake()
     {
         if (!_playerStatus)
@@ -82,7 +88,6 @@ public sealed class BattleDemo : MonoBehaviour
         screen.ListenPlayer();
 
         // 12/18 신영준 추가 · 플레이어 연출(PlayerBattlePresenter)에 씬 참조(BattleDemo)를 넘김
-        // 이유: 플레이어 프리팹에는 씬 참조를 저장하지 않는 규칙. 플레이어를 이미 아는 이 컴포넌트가 Init 으로 넘긴다
         if (_playerStatus.TryGetComponent(out PlayerBattlePresenter playerPresenter))
         {
             playerPresenter.Init(this);

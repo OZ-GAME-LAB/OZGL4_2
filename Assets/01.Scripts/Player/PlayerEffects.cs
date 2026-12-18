@@ -52,6 +52,7 @@ public class PlayerEffects : MonoBehaviour
 
         _playerStatus.Damaged += HandleDamaged;
         _playerStatus.MpChanged += HandleMpChanged;
+        _playerStatus.StatusReset += HandleStatusReset;
 
         _previousMp = _playerStatus.CurrentMp;
     }
@@ -65,6 +66,7 @@ public class PlayerEffects : MonoBehaviour
 
         _playerStatus.Damaged -= HandleDamaged;
         _playerStatus.MpChanged -= HandleMpChanged;
+        _playerStatus.StatusReset -= HandleStatusReset;
     }
 
     private void OnDestroy()
@@ -198,6 +200,12 @@ public class PlayerEffects : MonoBehaviour
         {
             Play(PlayerEffectType.Damaged);
         }
+    }
+
+    private void HandleStatusReset()
+    {
+        HideAllStatusEffects();
+        _previousMp = _playerStatus.CurrentMp;
     }
 
     private void HandleMpChanged(int currentMp, int maxMp)

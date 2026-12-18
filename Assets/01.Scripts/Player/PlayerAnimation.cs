@@ -42,6 +42,7 @@ public class PlayerAnimation : MonoBehaviour
 
         _playerStatus.Damaged += HandleDamaged;
         _playerStatus.Died += HandleDied;
+        _playerStatus.StatusReset += HandleStatusReset;
     }
 
     private void OnDisable()
@@ -53,6 +54,7 @@ public class PlayerAnimation : MonoBehaviour
 
         _playerStatus.Damaged -= HandleDamaged;
         _playerStatus.Died -= HandleDied;
+        _playerStatus.StatusReset -= HandleStatusReset;
     }
 
     public void PlayAttack()
@@ -126,6 +128,14 @@ public class PlayerAnimation : MonoBehaviour
         _animator.ResetTrigger(_hitHash);
         _animator.ResetTrigger(_guardHitHash);
         _animator.ResetTrigger(_guardBreakHash);
+    }
+
+    private void HandleStatusReset()
+    {
+        _isBattleOver = false;
+        ResetActionTriggers();
+        _animator.Rebind();
+        _animator.Update(0f);
     }
 
     private void HandleDied()

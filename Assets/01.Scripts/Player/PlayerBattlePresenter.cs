@@ -23,6 +23,7 @@ public class PlayerBattlePresenter : MonoBehaviour
     [SerializeField] private PlayerAnimation _playerAnimation;
     [SerializeField] private PlayerAttackMotion _attackMotion;
     [SerializeField] private PlayerEffects _playerEffects;
+    [SerializeField] private Transform _headPoint;
     [SerializeField] private bool _isAutoPlayingAttack = true;
 
     private BattleDemo _battleDemo;
@@ -33,6 +34,16 @@ public class PlayerBattlePresenter : MonoBehaviour
     private bool _isEnabled;
     private bool _isSubscribed;
     private CancellationToken _destroyToken;
+
+    public bool IsPlayingAction
+    {
+        get { return _attackMotion != null && _attackMotion.IsAttacking; }
+    }
+
+    public Transform HeadPoint
+    {
+        get { return _headPoint; }
+    }
 
     private bool IsHitDelayed
     {
