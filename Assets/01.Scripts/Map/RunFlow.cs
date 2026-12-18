@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Dungeon
@@ -11,8 +12,6 @@ namespace Dungeon
     /// </summary>
     public class RunFlow : MonoBehaviour
     {
-        private enum RandomOutcome { Heal, Damage, Battle }
-
         [Header("지도")]
         [SerializeField] private MapController map;
 
@@ -27,17 +26,16 @@ namespace Dungeon
         [Tooltip("최대 체력 대비 회복 비율 (0.3 = 30%)")]
         [SerializeField, Range(0f, 1f)] private float restHealRatio = 0.3f;
 
-        [Header("랜덤 칸 - 결과")]
-        [SerializeField, Min(0)] private int randomHealAmount = 15;
-        [SerializeField, Min(0)] private int randomDamageAmount = 15;
+        [Header("랜덤 칸")]
+        [Tooltip("랜덤 칸 이벤트 데이터 (Assets/03.Data/Events). 각 데이터의 Weight 비율로 하나를 뽑는다.\n" +
+                 "비어 있으면 기본 동작(회복 15 / 피해 15 / 전투, 1:1:1)으로 돌아간다")]
+        [SerializeField] private List<EventData> randomEvents = new List<EventData>();
+
+        // 에셋이 하나도 없을 때 쓰는 기본 이벤트 (처음 필요할 때 한 번만 만든다)
+        private List<EventData> defaultEvents;
 
         [Tooltip("랜덤 칸 전투의 보상 배율 (1.3 = 30% 추가)")]
         [SerializeField, Min(1f)] private float randomBattleRewardMultiplier = 1.3f;
-
-        [Header("랜덤 칸 - 비율 (회복 : 피해 : 전투)")]
-        [SerializeField, Min(0f)] private float healWeight = 1f;
-        [SerializeField, Min(0f)] private float damageWeight = 1f;
-        [SerializeField, Min(0f)] private float battleWeight = 1f;
 
         [Header("화면")]
         [Tooltip("회복·피해 결과를 보여 줄 화면")]
@@ -132,69 +130,96 @@ namespace Dungeon
         }
 
         // ───────────── 랜덤 칸 ─────────────
+        // 결과는 PlayerStatus.Heal / TakeDamage, StartBattle 로만 요청한다. 내용(수치·글)은 EventData 에셋에 있다.
 
-
-        //이하 코드에서, 간단하게 글자로 넣어놓음 
-       
         private void ResolveRandom(MapNode node)
         {
             // 들어가는 순간 정한다 → 같은 지도라도 들어가 봐야 무엇인지 안다
-            RandomOutcome outcome = RollRandomOutcome();
-            Debug.Log($"{node.Floor}층 랜덤: {outcome}");
+            EventData data = PickEvent(randomEvents);
+            if (data == null)
+            {
+                // 씬에 에셋이 아직 안 들어가 있어도 랜덤 칸이 멈추지 않게 기본 이벤트를 쓴다
+                if (defaultEvents == null)
+                {
+                    Debug.LogWarning("[RunFlow] Random Events 목록이 비어 있어 기본 이벤트(회복 15 / 피해 15 / 전투)를 씁니다. " +
+                                     "Assets/03.Data/Events 의 에셋을 넣어 주세요.", this);
+                    defaultEvents = CreateDefaultEvents();
+                }
+                data = PickEvent(defaultEvents);
+            }
 
-            string title = $"{node.Floor}층 랜덤 이벤트";
+            Debug.Log($"{node.Floor}층 랜덤: {data.name} ({data.Result})");
+
             int before = player.CurrentHp;
 
-            switch (outcome)
+            switch (data.Result)
             {
-                case RandomOutcome.Battle:
+                case EventResult.Battle:
                     // 화면 없이 바로 전투
                     StartBattle(node, isRandom: true);
                     return;
 
-                case RandomOutcome.Heal:
-                    player.Heal(randomHealAmount);
-                    int healed = player.CurrentHp - before;
-                    // 2026-12-16 전찬우 | 실제 회복량 표시
-                    if (RandomResultRequested != null)
-                    {
-                        RandomResultRequested(healed, map.CompleteCurrent);
-                        return;
-                    }
-                    ShowRandomResult(title, healed > 0
-                        ? $" Health {healed} Up."  //임시로 해당 코드에서 설명 및 기획 변경
-                        : "already Health Full.");
+                case EventResult.Heal:
+                    player.Heal(data.Amount);
+                    ShowEventResult(node, data, player.CurrentHp - before);   // +회복량
                     return;
 
-                case RandomOutcome.Damage:
+                case EventResult.Damage:
                     // 랜덤 칸으로는 죽지 않게 최소 1은 남긴다
-                    int damage = Mathf.Min(randomDamageAmount, player.CurrentHp - 1);
+                    int damage = Mathf.Min(data.Amount, player.CurrentHp - 1);
                     if (damage > 0) player.TakeDamage(damage);
-                    int lost = before - player.CurrentHp;
-                    // 2026-12-16 전찬우 | 실제 피해량 표시
-                    if (RandomResultRequested != null)
-                    {
-                        RandomResultRequested(-lost, map.CompleteCurrent);
-                        return;
-                    }
-                    ShowRandomResult(title, lost > 0
-                        ? $"Health {lost} Down." //임시로 해당 코드에서 설명 및 기획 변경
-                        : "Nothnig.");
+                    ShowEventResult(node, data, player.CurrentHp - before);   // -피해량
                     return;
             }
         }
 
-        /// <summary>회복 : 피해 : 전투 비율대로 하나를 뽑는다 (기본 1:1:1)</summary>
-        private RandomOutcome RollRandomOutcome()
+        /// <summary>목록에서 Weight 비율로 하나를 뽑는다 (비어 있거나 Weight 0 은 건너뜀)</summary>
+        private static EventData PickEvent(List<EventData> events)
         {
-            float total = healWeight + damageWeight + battleWeight;
-            if (total <= 0f) return RandomOutcome.Battle;
+            if (events == null) return null;
+
+            float total = 0f;
+            foreach (var e in events)
+                if (e != null && e.Weight > 0f) total += e.Weight;
+            if (total <= 0f) return null;
 
             float roll = Random.value * total;
-            if (roll < healWeight) return RandomOutcome.Heal;
-            roll -= healWeight;
-            if (roll < damageWeight) return RandomOutcome.Damage;
-            return RandomOutcome.Battle;
+            foreach (var e in events)
+            {
+                if (e == null || e.Weight <= 0f) continue;
+                if (roll < e.Weight) return e;
+                roll -= e.Weight;
+            }
+
+            // 부동소수 오차로 끝까지 온 경우: 마지막 유효 항목
+            for (int i = events.Count - 1; i >= 0; i--)
+                if (events[i] != null && events[i].Weight > 0f) return events[i];
+            return null;
+        }
+
+        /// <summary>에셋이 없을 때 쓰는 기본 이벤트 3종 (예전 코드와 같은 수치·문구)</summary>
+        private static List<EventData> CreateDefaultEvents()
+        {
+            return new List<EventData>
+            {
+                EventData.CreateRuntime(1001, EventResult.Heal, 15, "Health {amount} Up.", "already Health Full."),
+                EventData.CreateRuntime(1002, EventResult.Damage, 15, "Health {amount} Down.", "Nothing."),
+                EventData.CreateRuntime(1003, EventResult.Battle, 0),
+            };
+        }
+
+        /// <summary>HP 변화량을 UI(전찬우 RunSession) 또는 이벤트 창으로 보여 준다</summary>
+        private void ShowEventResult(MapNode node, EventData data, int change)
+        {
+            // 2026-12-16 전찬우 | 실제 회복·피해량 표시 (UI 화면이 연결돼 있으면 그쪽으로)
+            if (RandomResultRequested != null)
+            {
+                RandomResultRequested(change, map.CompleteCurrent);
+                return;
+            }
+
+            string title = string.IsNullOrEmpty(data.Title) ? $"{node.Floor}층 이벤트" : data.Title;
+            ShowRandomResult(title, data.BuildMessage(Mathf.Abs(change)));
         }
 
         private void ShowRandomResult(string title, string message)

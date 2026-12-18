@@ -10,14 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4a9c7cea13b5c3a408b73f9c8bc9e938, type: 3}
-  m_Name: Event_
+  m_Name: Event_Damage
   m_EditorClassIdentifier: Assembly-CSharp::Dungeon.EventData
+  id: 1002
   title: 
-  description: 
-  illustration: {fileID: 0}
-  bagLine: 
-  choices:
-  - label: 
-    effect: 0
-    amount: 0
-    resultText: 
+  body: 
+  result: 1
+  amount: 15
+  weight: 1
+  resultText: "\uCCB4\uB825 {amount} \uAC10\uC18C."
+  noChangeText: "\uC544\uBB34\uC77C\uB3C4 \uC77C\uC5B4\uB098\uC9C0 \uC54A\uC558\uB2E4."

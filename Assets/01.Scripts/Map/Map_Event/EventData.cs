@@ -1,63 +1,80 @@
-using System;
 using UnityEngine;
 
 namespace Dungeon
 {
-    /// <summary>랜덤 이벤트 선택지를 골랐을 때 일어나는 일</summary>
-    public enum EventEffect
+    /// <summary>랜덤 칸 이벤트의 결과 종류</summary>
+    public enum EventResult
     {
-        None,         // 아무 일도 없음 (글만 보여 줌)
-        Heal,         // 체력 Amount 회복
-        HealPercent,  // 최대 체력의 Amount% 회복
-        Damage,       // 체력 Amount 감소 (이벤트로는 죽지 않게 최소 1 남김)
-        Battle,       // 전투 시작 (랜덤 칸 전투 → 보상 배율 적용)
-    }
-
-    /// <summary>이벤트 선택지 하나</summary>
-    [Serializable]
-    public class EventChoice
-    {
-        [Tooltip("버튼에 보일 글. 예: 물을 마신다")]
-        [SerializeField] private string label;
-
-        [SerializeField] private EventEffect effect;
-
-        [Tooltip("Heal: 회복량 / HealPercent: % / Damage: 피해량. None·Battle은 쓰지 않음")]
-        [SerializeField, Min(0)] private int amount;
-
-        [Tooltip("고른 뒤 보일 글. {amount}는 실제 수치로 바뀐다. 비우면 기본 문구")]
-        [SerializeField, TextArea(2, 4)] private string resultText;
-
-        public string Label => label;
-        public EventEffect Effect => effect;
-        public int Amount => amount;
-        public string ResultText => resultText;
+        Heal,    // 체력 Amount 회복 (PlayerStatus.Heal)
+        Damage,  // 체력 Amount 감소 (PlayerStatus.TakeDamage, 최소 1은 남김)
+        Battle,  // 전투 시작 (RunFlow.StartBattle, 보상 배율 적용)
     }
 
     /// <summary>
     /// 랜덤 칸 이벤트 하나 (ScriptableObject).
-    /// Project 창 → Create → Dungeon → Event Data 로 만든다.
+    /// Project 창 → Create → Dungeon → Event Data 로 만들고, Assets/03.Data/Events/ 에 둔다.
+    /// 이 데이터는 "무엇을 할지"만 적는다. 실제 회복·피해·전투 요청은 RunFlow 가 한다.
     /// </summary>
     [CreateAssetMenu(menuName = "Dungeon/Event Data", fileName = "Event_")]
     public class EventData : ScriptableObject
     {
+        [Tooltip("이벤트 구분 번호 (예: 1001). 나중에 '본 이벤트 목록'에 쓴다")]
+        [SerializeField] private int id;
+
+        [Tooltip("창 제목. 비우면 'N층 이벤트'")]
         [SerializeField] private string title;
 
-        [SerializeField, TextArea(3, 6)] private string description;
+        [Tooltip("상황 설명 (선택). 결과 글 위에 보인다")]
+        [SerializeField, TextArea(2, 4)] private string body;
 
-        [Tooltip("이벤트 그림 ")]
-        [SerializeField] private Sprite illustration;
+        [SerializeField] private EventResult result;
 
-        [Tooltip("가방의 한마디 (있다면)")]
-        [SerializeField, TextArea(1, 3)] private string bagLine;
+        [Tooltip("Heal: 회복량 / Damage: 피해량. Battle 은 쓰지 않음")]
+        [SerializeField, Min(0)] private int amount;
 
-        [Tooltip("선택지 1~3개")]
-        [SerializeField] private EventChoice[] choices = new EventChoice[1];
+        [Tooltip("뽑힐 비율. 셋 다 1이면 각각 1/3")]
+        [SerializeField, Min(0f)] private float weight = 1f;
 
+        [Tooltip("결과 글. {amount} 는 실제로 바뀐 수치로 바뀐다")]
+        [SerializeField, TextArea(1, 3)] private string resultText;
+
+        [Tooltip("실제로 바뀐 게 없을 때 글 (예: 체력이 이미 가득 참). 비우면 결과 글을 그대로 씀")]
+        [SerializeField, TextArea(1, 3)] private string noChangeText;
+
+        public int Id => id;
         public string Title => title;
-        public string Description => description;
-        public Sprite Illustration => illustration;
-        public string BagLine => bagLine;
-        public EventChoice[] Choices => choices;
+        public string Body => body;
+        public EventResult Result => result;
+        public int Amount => amount;
+        public float Weight => weight;
+
+        /// <summary>
+        /// 코드에서 임시 이벤트를 만든다 (에셋이 없을 때의 기본 동작용).
+        /// 실제 이벤트는 에셋으로
+        /// </summary>
+        public static EventData CreateRuntime(int id, EventResult result, int amount,
+            string resultText = "", string noChangeText = "", string title = "")
+        {
+            var data = CreateInstance<EventData>();
+            data.name = $"Default_{result}";
+            data.id = id;
+            data.title = title;
+            data.result = result;
+            data.amount = amount;
+            data.weight = 1f;
+            data.resultText = resultText;
+            data.noChangeText = noChangeText;
+            return data;
+        }
+
+        /// <summary>창에 보여 줄 글 (설명 + 결과)</summary>
+        public string BuildMessage(int changed)
+        {
+            string text = changed == 0 && !string.IsNullOrEmpty(noChangeText)
+                ? noChangeText
+                : (resultText ?? string.Empty).Replace("{amount}", changed.ToString());
+
+            return string.IsNullOrEmpty(body) ? text : $"{body}\n{text}";
+        }
     }
 }
