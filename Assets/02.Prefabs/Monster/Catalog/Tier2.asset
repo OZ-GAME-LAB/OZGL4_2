@@ -24,3 +24,5 @@ MonoBehaviour:
     prefab: {fileID: 6781771946390276215, guid: c007773d907f8ec44b49a9065fd1e8a2, type: 3}
   - monsterId: 22002
     prefab: {fileID: 4934580492918472466, guid: b0b6b4dcdfff45c44a5b366f0e6c69bb, type: 3}
+  - monsterId: 22003
+    prefab: {fileID: 5206689996198968878, guid: 964299690ebdd2a4cad57e2cb4fa58f5, type: 3}

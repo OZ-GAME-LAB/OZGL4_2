@@ -110,13 +110,79 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7747910396680231547}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3630263943274025809}
   m_SourcePrefab: {fileID: 100100000, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
 --- !u!4 &198899097799507157 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
   m_PrefabInstance: {fileID: 5672710388669108910}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &8113825464070938930 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+  m_PrefabInstance: {fileID: 5672710388669108910}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3630263943274025809
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8113825464070938930}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  back: {fileID: 7400000, guid: 6257d9c5debbad74da247440f1dc8f96, type: 3}
+  backStride: 1.62
+  stabilize: 1
+  dragon: 0
+  sword: 0
+  attacks:
+  - clip: {fileID: 7400000, guid: 94c6106c393ff234db775e9bc4939bfa, type: 3}
+    travel: {fileID: 7400000, guid: 46bb4b4969a966c4cba07492d7c81bc5, type: 2}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.62
+    stride: 1.62
+    shot: 1
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 1
+  - clip: {fileID: 7400000, guid: 3bb20d3f8a63119468f3ad5edda45693, type: 3}
+    travel: {fileID: 7400000, guid: 46bb4b4969a966c4cba07492d7c81bc5, type: 2}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.62
+    stride: 1.62
+    shot: 1
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  - clip: {fileID: 7400000, guid: 508e060b326c0cd4d95cf5daff0b5cc7, type: 3}
+    travel: {fileID: 7400000, guid: 46bb4b4969a966c4cba07492d7c81bc5, type: 2}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.62
+    stride: 1.62
+    shot: 1
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  support: []
 --- !u!1001 &6718034948863696554
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -169,18 +235,66 @@ PrefabInstance:
       propertyPath: m_Name
       value: Fishman01
       objectReference: {fileID: 0}
+    - target: {fileID: 3944408103643469193, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944408103643469193, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 28d78e3176848408e8dae82e3a5da22b, type: 2}
     - target: {fileID: 3944408103643469195, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3944408103643469195, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a6c3981cfcd8f425fb074c182ff10ce6, type: 2}
+    - target: {fileID: 3944408103643469197, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 28d78e3176848408e8dae82e3a5da22b, type: 2}
+    - target: {fileID: 3944408103643469199, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 28d78e3176848408e8dae82e3a5da22b, type: 2}
     - target: {fileID: 3944408103643469201, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3944408103643469201, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 28d78e3176848408e8dae82e3a5da22b, type: 2}
+    - target: {fileID: 3944408103643469203, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 28d78e3176848408e8dae82e3a5da22b, type: 2}
+    - target: {fileID: 3944408103643469205, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 28d78e3176848408e8dae82e3a5da22b, type: 2}
     - target: {fileID: 3944408103643469207, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3944408103643469207, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a6c3981cfcd8f425fb074c182ff10ce6, type: 2}
+    - target: {fileID: 3944408103643469209, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 28d78e3176848408e8dae82e3a5da22b, type: 2}
+    - target: {fileID: 3944408103643469211, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 28d78e3176848408e8dae82e3a5da22b, type: 2}
+    - target: {fileID: 3944408103643469213, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 28d78e3176848408e8dae82e3a5da22b, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

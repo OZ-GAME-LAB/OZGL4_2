@@ -8,9 +8,77 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 3901135673892119285}
     m_Modifications:
+    - target: {fileID: 434725391479874418, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 434725391479874418, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 186a3f658042dca4ab37ee6045fe7bb9, type: 2}
+    - target: {fileID: 702304486514036713, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 702304486514036713, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: faf02ff4d25444d53a2cf05bc36f995a, type: 2}
+    - target: {fileID: 842975560441512352, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 842975560441512352, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0b638d26540450c41976468e413df453, type: 2}
+    - target: {fileID: 2638726303895046278, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2638726303895046278, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ccd0d8564b8fc044e85b230385b753fe, type: 2}
+    - target: {fileID: 4743218234810329972, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 409ebd6fba2664056b1d05e2a01f5263, type: 2}
+    - target: {fileID: 5133061745129180316, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5133061745129180316, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c50925e6d9bfd41c9b691f657b8a5768, type: 2}
+    - target: {fileID: 5631547537612186735, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5631547537612186735, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 3da3cbd0ff68441b781f9c586ae04446, type: 2}
     - target: {fileID: 7330892210731114795, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
       propertyPath: m_Name
       value: BlueDragon
+      objectReference: {fileID: 0}
+    - target: {fileID: 7958908762518828091, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 3da3cbd0ff68441b781f9c586ae04446, type: 2}
+    - target: {fileID: 7995964337711627153, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.64309996
+      objectReference: {fileID: 0}
+    - target: {fileID: 7995964337711627153, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.64309996
+      objectReference: {fileID: 0}
+    - target: {fileID: 7995964337711627153, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.64309996
       objectReference: {fileID: 0}
     - target: {fileID: 7995964337711627153, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
       propertyPath: m_LocalPosition.x
@@ -52,6 +120,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 9213336988335571240, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ccd0d8564b8fc044e85b230385b753fe, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -181,10 +253,76 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6999119400165215735}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 704302476341036816}
   m_SourcePrefab: {fileID: 100100000, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
 --- !u!4 &3901135673892119285 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
   m_PrefabInstance: {fileID: 8816002558239165582}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &4934580492918472466 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+  m_PrefabInstance: {fileID: 8816002558239165582}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &704302476341036816
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4934580492918472466}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  back: {fileID: 9178220356262974001, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+  backStride: 3.5
+  stabilize: 1
+  dragon: 1
+  sword: 0
+  attacks:
+  - clip: {fileID: 7302223974424884938, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    travel: {fileID: -4506558747437489242, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.62
+    stride: 3.5
+    shot: 1
+    breath: 1
+    tail: 0
+    hover: 1
+    leap: 0
+    hands: 0
+  - clip: {fileID: 7509046992556404299, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    travel: {fileID: -4506558747437489242, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.62
+    stride: 3.5
+    shot: 1
+    breath: 1
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  - clip: {fileID: -7842248624788811293, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    travel: {fileID: 6743712431686161842, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.62
+    stride: 3.5
+    shot: 1
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  support: []

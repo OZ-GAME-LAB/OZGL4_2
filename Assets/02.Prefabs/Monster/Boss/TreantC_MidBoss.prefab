@@ -173,10 +173,197 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4694296004276940274}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7706239303894938450}
   m_SourcePrefab: {fileID: 100100000, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
 --- !u!4 &2416243877887150728 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
   m_PrefabInstance: {fileID: 7922707671585350899}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &6039469937714960239 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+  m_PrefabInstance: {fileID: 7922707671585350899}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7706239303894938450
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6039469937714960239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  back: {fileID: 1827226128182048838, guid: e9e3b8e3533c94de8908fe3629c6f0af, type: 3}
+  backStride: 2.1
+  stabilize: 0
+  dragon: 0
+  sword: 0
+  attacks:
+  - clip: {fileID: -1374361438071842769, guid: 3d93abfccac92f44a9204a8f68a1c887, type: 3}
+    travel: {fileID: 1827226128182048838, guid: bd27c7331fae14c42b4518bffc443f42, type: 3}
+    peak: 0.46
+    reach: 2.116
+    lateral: -0.15
+    impact: 0.49
+    stride: 3
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  - clip: {fileID: -132921933107198669, guid: fe76b41d008a7d949b13bb241962ed51, type: 3}
+    travel: {fileID: 1827226128182048838, guid: bd27c7331fae14c42b4518bffc443f42, type: 3}
+    peak: 0.19
+    reach: 2.002
+    lateral: -0.006
+    impact: 0.49
+    stride: 3
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  - clip: {fileID: -6650700376483382791, guid: 095c429787212a24ca7d75ff17542d45, type: 3}
+    travel: {fileID: 1827226128182048838, guid: bd27c7331fae14c42b4518bffc443f42, type: 3}
+    peak: 0.4
+    reach: 2.584
+    lateral: 0.031
+    impact: 0.49
+    stride: 3
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  support: []
+  patterns:
+  - action: 0
+    frames: 144
+    normal:
+      clip: {fileID: -132921933107198669, guid: fe76b41d008a7d949b13bb241962ed51, type: 3}
+      travel: {fileID: 1827226128182048838, guid: b7e7d3e18d7424910af6238351712169, type: 3}
+      peak: 0.19
+      reach: 2.27
+      lateral: -0.09
+      impact: 0.49
+      stride: 3.4
+      shot: 0
+      breath: 0
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
+    fast:
+      clip: {fileID: -6778085563384000532, guid: 2f7a8312ed0335948bf37ee269f36d76, type: 3}
+      travel: {fileID: 1827226128182048838, guid: c0502499c4b804143a5fae8f4d4900de, type: 3}
+      peak: 0.44
+      reach: 2.49
+      lateral: 0.62
+      impact: 0.49
+      stride: 3.4
+      shot: 0
+      breath: 0
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
+  - action: 9
+    frames: 168
+    normal:
+      clip: {fileID: -1374361438071842769, guid: 3d93abfccac92f44a9204a8f68a1c887, type: 3}
+      travel: {fileID: 1827226128182048838, guid: b7e7d3e18d7424910af6238351712169, type: 3}
+      peak: 0.46
+      reach: 2.67
+      lateral: 0
+      impact: 0.57
+      stride: 3.4
+      shot: 0
+      breath: 0
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
+    fast:
+      clip: {fileID: -8211957855945095370, guid: 8b5ac254b41555048b976e7f420c7501, type: 3}
+      travel: {fileID: 1827226128182048838, guid: c0502499c4b804143a5fae8f4d4900de, type: 3}
+      peak: 0.35
+      reach: 2.87
+      lateral: 0
+      impact: 0.57
+      stride: 3.4
+      shot: 0
+      breath: 0
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
+  - action: 1
+    frames: 124
+    normal:
+      clip: {fileID: -3484539129786554561, guid: 4f90c11535491b34ca45bfad7a68448b, type: 3}
+      travel: {fileID: 1827226128182048838, guid: b7e7d3e18d7424910af6238351712169, type: 3}
+      peak: 0
+      reach: 0
+      lateral: 0
+      impact: 0.51
+      stride: 3.4
+      shot: 0
+      breath: 0
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
+    fast:
+      clip: {fileID: 8296674422574063833, guid: c4be336a9697483458078e51e5cfd358, type: 3}
+      travel: {fileID: 1827226128182048838, guid: c0502499c4b804143a5fae8f4d4900de, type: 3}
+      peak: 0
+      reach: 0
+      lateral: 0
+      impact: 0.51
+      stride: 3.4
+      shot: 0
+      breath: 0
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
+  - action: 10
+    frames: 138
+    normal:
+      clip: {fileID: -904478006472497138, guid: 10a8d24c2769db3418d85d5ae13ee36b, type: 3}
+      travel: {fileID: 1827226128182048838, guid: b7e7d3e18d7424910af6238351712169, type: 3}
+      peak: 0
+      reach: 0
+      lateral: 0
+      impact: 0.51
+      stride: 3.4
+      shot: 0
+      breath: 0
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
+    fast:
+      clip: {fileID: -8315363584165452680, guid: bc65b4a63ed1b9e46a8543dcb72c257c, type: 3}
+      travel: {fileID: 1827226128182048838, guid: c0502499c4b804143a5fae8f4d4900de, type: 3}
+      peak: 0
+      reach: 0
+      lateral: 0
+      impact: 0.51
+      stride: 3.4
+      shot: 0
+      breath: 0
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0

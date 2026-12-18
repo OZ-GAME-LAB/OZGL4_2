@@ -23,6 +23,13 @@ namespace OZGL4.Monsters
         Vector3 start, finish;
         float frame;
         bool released;
+        MonsterSpeedProfile profile;
+        MonsterSpeedProfile.Motion variant;
+        int speed;
+        readonly Vector3[] trail = new Vector3[10];
+        int trailCount;
+        float elapsed;
+        const float VariantFrames = 156;
         // 12/18 전찬우 수정 · 마법·브레스·역할별 근접 타격과 HUD 동기화
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         System.Action onImpact;
@@ -36,9 +43,16 @@ namespace OZGL4.Monsters
         public IEnumerator Play(MonsterUnit unit, MonsterAppearance look, FishmanHands rig,
             // 12/18 전찬우 수정 · 공격별 적중 콜백
             // Key key, MonsterUnit ally, Collider target, ChaRoleMotion motion = null)
-            Key key, MonsterUnit ally, Collider target, ChaRoleMotion motion = null, System.Action impact = null)
+            Key key, MonsterUnit ally, Collider target, ChaRoleMotion motion = null, System.Action impact = null,
+            MonsterSpeedProfile preset = null, MonsterSpeedProfile.Motion selected = null, int speedIndex = 0)
         {
             if (!look.Facing || (key == Key.Heal && (!ally || ally.IsDead))) yield break;
+            profile = preset;
+            variant = selected;
+            speed = speedIndex;
+            trailCount = 0;
+            elapsed = 0;
+            if (profile) profile.Bind(look);
             caster = unit;
             view = look;
             hands = rig;
@@ -48,7 +62,7 @@ namespace OZGL4.Monsters
             action = key;
             frame = 0;
             released = false;
-            onImpact = key == Key.Attack ? impact : null;
+            onImpact = key is Key.Attack or Key.HeavyAttack ? impact : null;
             home = aimed = view.Facing.rotation;
             if (action == Key.Heal && ally != unit)
             {
@@ -63,12 +77,51 @@ namespace OZGL4.Monsters
         {
             onImpact = null;
             if (view && view.Facing) view.Facing.rotation = home;
+            profile = null;
+            variant = null;
             view = null;
             hands = null;
             role = null;
             caster = recipient = null;
             player = null;
             glow.Clear();
+        }
+
+        void DrawStance(bool guard, float u)
+        {
+            var root = view.Facing;
+            var up = Vector3.up;
+            var side = root.right;
+            var forward = root.forward;
+            float power = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.11f,.42f,u)) *
+                Mathf.SmoothStep(1,0,Mathf.InverseLerp(.69f,.93f,u));
+            if (power <= 0) return;
+            if (guard)
+            {
+                var center = root.position + up*1.48f + forward*1.79f;
+                var axis = (forward*.61f-side*.79f).normalized;
+                var blue = new Color(.25f,.73f,1);
+                for (int i=0; i<144; i++)
+                {
+                    float angle = i*Mathf.PI/72, z = Mathf.Cos(angle);
+                    var edge = center + (axis*Mathf.Sin(angle)*(1+.24f*z)+up*z*1.29f)*power;
+                    glow.Dot(edge,.105f,blue,.65f*power);
+                    glow.Dot(Vector3.Lerp(edge,center,.1f),.07f,Color.white,.48f*power);
+                }
+                glow.Dot(center,2.38f,blue,.25f*power);
+                for (int i=-20; i<=20; i++)
+                {
+                    glow.Dot(center+up*i*.0345f*power,.078f,Color.white,.57f*power);
+                    glow.Dot(center+axis*i*.024f*power+up*.16f,.078f,Color.white,.57f*power);
+                }
+                return;
+            }
+            for (int i=0; i<48; i++)
+            {
+                float a = i*2.39996f+u*3, v = Mathf.Repeat(i*.37f+u*1.7f,1);
+                var point = root.position+up*(.13f+v*3.89f)+(side*Mathf.Cos(a)+forward*Mathf.Sin(a))*1.48f*(1-.54f*v);
+                glow.Dot(point,.21f*Mathf.Sin(v*Mathf.PI)*power,new Color(1,.69f,.16f),.82f);
+            }
         }
 
         public void Dispose() => glow.Dispose();
@@ -89,6 +142,49 @@ namespace OZGL4.Monsters
                 glow.Dot(center + new Vector3(Mathf.Sin(a),0,Mathf.Cos(a))*progress*5.5f,
                     .19f,color,1-progress*progress);
             }
+        }
+
+        void DrawFire(Vector3 mouth, Vector3 end, float release, float arrival)
+        {
+            var flame = new Color(1,.32f,.08f);
+            var side = view.Facing.right;
+            float u = frame / VariantFrames;
+            float front = (frame-release)/(arrival-release);
+            float Smooth(float a,float b,float x) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,x));
+            float charge = Smooth(.07f,release/VariantFrames-.02f,u)*(1-Smooth(0,.07f,u-release/VariantFrames));
+            if (charge > 0)
+            {
+                glow.Dot(mouth,.59f,flame,charge*.85f);
+                glow.Dot(mouth,.21f,Color.white,charge*.82f);
+                for (int i=0; i<28; i++)
+                {
+                    float angle = i*2.4f+u*3;
+                    var ray = side*Mathf.Cos(angle)+Vector3.up*Mathf.Sin(angle)+view.Facing.forward*.45f;
+                    glow.Dot(mouth+ray*(1-Mathf.Repeat(i*.137f+u*3,1))*1.22f,.135f*charge,flame,charge*.69f);
+                }
+            }
+            if (!released) return;
+            if (front <= 1.63f)
+                for (int i=0; i<=164; i++)
+                {
+                    float x = i/164f;
+                    float intensity = Smooth(x-.08f,x,front)*(1-Smooth(1.04f+x*.17f,1.32f+x*.31f,front));
+                    if (intensity <= 0) continue;
+                    var at = Vector3.Lerp(mouth,end,x);
+                    glow.Dot(at,(.52f+.73f*x)*intensity,flame,.63f);
+                    glow.Dot(at,(.22f+.23f*x)*intensity,new Color(1,.84f,.34f),.82f);
+                    if (i%5 == 0)
+                        glow.Dot(at+(side*Mathf.Cos(i+u*40)+Vector3.up*Mathf.Sin(i-u*32))*(.16f+.26f*x),
+                            .28f*intensity,flame,.56f);
+                }
+            float rise = Mathf.Clamp01((frame-arrival)/(.29f*VariantFrames));
+            if (rise > 0 && rise < 1)
+                for (int i=0; i<34; i++)
+                {
+                    float angle = i*2.4f;
+                    var spark = Vector3.up*(1+i%5)*.58f+side*Mathf.Cos(angle)*1.28f+view.Facing.forward*Mathf.Sin(angle);
+                    glow.Dot(end+spark*rise,.16f*(1-rise),flame,.75f);
+                }
         }
 
         void DrawBreath(Vector3 mouth, Vector3 end, float front, float time, Color color)
@@ -112,26 +208,40 @@ namespace OZGL4.Monsters
         public void Tick()
         {
             if (!view) return;
-            if (!view.isActiveAndEnabled || !caster || caster.IsDead || frame >= (role != null ? 240 : End) || (role != null && view.Reacting) ||
+            if (!view.isActiveAndEnabled || !caster || caster.IsDead || frame >= (variant != null ? VariantFrames : role != null ? 240 : End) || ((role != null || variant != null) && view.Reacting) ||
                 (action == Key.Heal && (!recipient || recipient.IsDead)) ||
-                (action == Key.Attack && !player))
+                (action is Key.Attack or Key.HeavyAttack && !player))
             {
                 Cancel();
                 return;
             }
 
-            bool support = action != Key.Attack;
+            bool support = action is not (Key.Attack or Key.HeavyAttack);
             bool healing = action == Key.Heal;
-            bool melee = role != null && role.Melee(action);
-            bool breath = role != null && role.Breath(action);
+            bool melee = variant != null ? !support && !variant.shot : role != null && role.Melee(action);
+            bool breath = variant?.breath ?? (role != null && role.Breath(action));
             bool wave = role != null && support && !healing;
             float release = role?.ReleaseAt(action) ?? Release;
+            if (variant != null)
+            {
+                float windup = variant.breath && action == Key.HeavyAttack ? (speed == 2 ? .14f : .225f)
+                    : speed == 0 ? .23f : speed == 1 ? .17f : .105f;
+                release = VariantFrames * (variant.impact - (variant.shot ? windup : 0));
+                float durationScale = profile.FindPattern(action) is { } pattern ? (float)VariantFrames / pattern.frames : 1f;
+                float next = MonsterSpeedProfile.Phase(elapsed * durationScale, variant.impact, speed) * VariantFrames;
+                float contact = variant.impact * VariantFrames;
+                frame = frame < contact && next >= contact ? contact : next;
+                elapsed += Time.deltaTime;
+            }
             float Ease(float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a,b,frame));
             float turn = role == null ? Ease(0,30)*(1-Ease(Release+40,End)) : Ease(2,41)-Ease(191,239);
+            if (variant != null) turn = Ease(0,30) * (1-Ease(124,VariantFrames));
             view.Facing.rotation = Quaternion.Slerp(home, aimed, turn);
             var dir = view.Facing.forward;
             var destination = support ? Chest(healing ? recipient : caster) : player.bounds.center;
-            var anchor = role != null ? role.Pose(view, action, frame, destination) :
+            var anchor = variant != null
+                ? profile.Sample(view, variant, speed, frame / VariantFrames, destination, action, hands)
+                : role != null ? role.Pose(view, action, frame, destination) :
                 hands != null && !view.Reacting ? hands.Pose(action, dir, frame)
                 : Chest(caster) + Vector3.up * .42f + dir * .3f;
             if (!released && frame >= release)
@@ -140,7 +250,7 @@ namespace OZGL4.Monsters
                 start = anchor;
                 finish = support ? destination : player.ClosestPoint(start);
             }
-            float arrival = release + (melee ? 0 : breath ? 22 : wave ? 23 : support ? 33 : 39);
+            float arrival = variant != null ? variant.impact * VariantFrames : release + (melee ? 0 : breath ? 22 : wave ? 23 : support ? 33 : 39);
             // 12/18 전찬우 수정 · 발사 후 실제 도달 시 한 번만 전달
             if (onImpact != null && frame >= arrival)
             {
@@ -148,7 +258,7 @@ namespace OZGL4.Monsters
                 onImpact = null;
                 hitPlayer();
             }
-            float flight = Mathf.InverseLerp(release, arrival, frame);
+            float flight = arrival == release && released ? 1 : Mathf.InverseLerp(release, arrival, frame);
             Vector3 Path(float t) => Vector3.Lerp(start, finish, t) +
                 Vector3.up * (role != null ? (support ? .96f : .35f) : support ? .72f : .12f) * Mathf.Sin(Mathf.PI*t);
             var orb = released ? Path(flight) : anchor;
@@ -159,9 +269,43 @@ namespace OZGL4.Monsters
                 Ease(36, Release-23) * (1 - .2f*Ease(77,91) + .24f*Ease(91,Release));
             power *= 1 - Ease(arrival, arrival+8);
             glow.Begin();
-            if (role != null) power = Ease(37,release)*(1-Ease(arrival,arrival+8));
+            if (action is Key.Defend or Key.SelfBuff)
+            {
+                DrawStance(action == Key.Defend, frame / VariantFrames);
+                glow.EndFrame();
+                return;
+            }
+            if (action == Key.HeavyAttack && breath)
+            {
+                DrawFire(anchor, finish, release, arrival);
+                glow.EndFrame();
+                return;
+            }
+            if (action == Key.HeavyAttack && frame >= arrival)
+            {
+                float spread = Ease(arrival,arrival+35);
+                if (spread < 1) glow.Ring(player.bounds.min + new Vector3(player.bounds.extents.x,.1f,player.bounds.extents.z),
+                    new Color(1,.57f,.18f),1-spread,spread,false);
+            }
+            if (variant != null || role != null) power = Ease(37,release)*(1-Ease(arrival,arrival+8));
+            if (variant != null && profile.sword && melee)
+            {
+                color = new Color(.27f,.68f,1);
+                float light = Ease(arrival-34,arrival-12) * (1-Ease(arrival+14,arrival+34));
+                if (profile.HasBlade && light > 0)
+                {
+                    var tip = profile.SwordTip;
+                    for (int i = 1; i <= 20; i++)
+                        glow.Dot(Vector3.Lerp(anchor,tip,i*.05f),.14f*light,color,.16f);
+                    trailCount = Mathf.Min(trailCount + 1, trail.Length);
+                    for (int i = trailCount-1; i > 0; i--) trail[i] = trail[i-1];
+                    trail[0] = tip;
+                    for (int i = 0; i < trailCount; i++)
+                        glow.Dot(trail[i],.038f*(trailCount-i)*light,color,.58f);
+                }
+            }
             if (breath && released)
-                DrawBreath(anchor, finish, (frame-release)/22, time, color);
+                DrawBreath(anchor, finish, (frame-release)/(arrival-release), time, color);
             else if (wave && released)
                 DrawWave(destination, Mathf.InverseLerp(release,arrival+9,frame), color);
             else if (!melee && power > 0)
@@ -196,7 +340,7 @@ namespace OZGL4.Monsters
                     }
             }
             glow.EndFrame();
-            frame += Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
+            if (variant == null) frame += Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
         }
     }
 }

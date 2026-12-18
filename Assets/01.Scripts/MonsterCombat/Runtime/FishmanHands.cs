@@ -14,8 +14,6 @@ namespace OZGL4.Monsters
             var rig = new FishmanHands(model);
             if (!rig.spine || !rig.chest || !rig.head || !rig.leftFinger || !rig.rightFinger ||
                 !rig.left || !rig.right || !rig.left.parent.parent || !rig.right.parent.parent) return null;
-            foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>())
-                if (skin.name is "Spear" or "Shield" or "Ropes") skin.enabled = false;
             return rig;
         }
 

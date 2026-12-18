@@ -11,6 +11,11 @@ namespace OZGL4.Monsters
     public sealed class ChaTierView : MonoBehaviour
     {
         public Transform player, ground;
+
+        public enum Speed { [InspectorName("1배")] Normal, [InspectorName("1.5배")] Fast, [InspectorName("2배")] Double }
+        [SerializeField] Speed playbackSpeed;
+        public void SetPlaybackSpeed(float value) =>
+            playbackSpeed = value >= 1.75f ? Speed.Double : value >= 1.25f ? Speed.Fast : Speed.Normal;
         // 12/18 전찬우 수정 · 개별 타격 직후 체력·방어도 보관
         // readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient)> attacks = new();
         readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, PlayerHit? hit)> attacks = new();
@@ -31,7 +36,8 @@ namespace OZGL4.Monsters
         internal bool PendingHits => pendingHits > 0;
         internal bool Tracks(BattleController battle) =>
             current != null && current == battle && vitals && target && isActiveAndEnabled && models.Count > 0;
-        readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role)> models = new();
+        readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role, MonsterFooting.ActionIK feet)> models = new();
+        MonsterAppearance activeView;
         readonly List<GameObject> defeats = new();
         ChaSpellView spells;
         MonsterMotion motion;
@@ -74,6 +80,7 @@ namespace OZGL4.Monsters
             foreach (var unit in models.Keys)
                 if (unit) unit.PresentationRequested -= QueueAction;
             spells?.Cancel();
+            ReleaseFeet();
             models.Clear();
             // 12/18 전찬우 수정 · 전투 해제 시 진행 중인 적중 알림 취소
             activeHit = null;
@@ -99,11 +106,13 @@ namespace OZGL4.Monsters
                 if (!unit || !unit.TryGetComponent<MonsterAppearance>(out var view)) continue;
                 // view.SetGround(ground.position.y);
                 view.SetGround(GroundAt(unit.transform.position));
-                var hands = view.TwoHandCast ? FishmanHands.Bind(view.Model) : null;
+                var hands = view.TwoHandCast || (view.TryGetComponent<MonsterSpeedProfile>(out var p) &&
+                    (p.Select(MonsterActionKey.Attack, 0)?.hands == true || p.Select(MonsterActionKey.Heal, 0)?.hands == true))
+                    ? FishmanHands.Bind(view.Model) : null;
                 var role = view.HasRoleMotion ? new ChaRoleMotion(view, unit.Type, view.Model) : null;
-                models[unit] = (hands, role);
                 unit.PresentationRequested += QueueAction;
                 if (player) view.Face(player.position);
+                models[unit] = (hands, role, MonsterFooting.ActionIK.Bind(view.Model));
             }
             battle.EnemyActed += ShowAttack;
             battle.EnemyDied += ShowDefeat;
@@ -122,7 +131,16 @@ namespace OZGL4.Monsters
         void ShowAttack(EnemyTurnStep step)
         {
             var unit = demo.Stage.GetUnit(step.Slot);
-            if (step.PlayerDamage <= 0 || !target || !unit || unit.IsDead) return;
+            if (!unit || unit.IsDead) return;
+            if (step.PlayerDamage <= 0)
+            {
+                var key = unit.ResolvedAction;
+                if (key is MonsterActionKey.Defend or MonsterActionKey.SelfBuff &&
+                    unit.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Select(key, (int)playbackSpeed) != null)
+                    Enqueue(unit, key, null, 0);
+                return;
+            }
+            if (!target) return;
             // 12/18 전찬우 수정 · 과잉 피해를 제외한 실제 감소량
             // QueueAction(unit, MonsterActionKey.Attack, null);
             Enqueue(unit, MonsterActionKey.Attack, null, step.PlayerDamage);
@@ -141,6 +159,10 @@ namespace OZGL4.Monsters
                 hit = new PlayerHit(vitals, damage);
                 pendingHits++;
             }
+            if (action == MonsterActionKey.Attack && unit.ResolvedAction == MonsterActionKey.HeavyAttack &&
+                unit.TryGetComponent<MonsterSpeedProfile>(out var profile) &&
+                profile.Select(MonsterActionKey.HeavyAttack, (int)playbackSpeed) != null)
+                action = MonsterActionKey.HeavyAttack;
             attacks.Enqueue((unit, action, recipient, hit));
             playback ??= StartCoroutine(PlayAttacks());
         }
@@ -155,6 +177,12 @@ namespace OZGL4.Monsters
 
         // 대기 모션이 평가된 뒤에만 시전 자세를 얹는다.
         void LateUpdate() => spells?.Tick();
+
+        void ReleaseFeet()
+        {
+            if (activeView) activeView.ActionFeet = null;
+            activeView = null;
+        }
         void OnDestroy() => spells?.Dispose();
 
         IEnumerator PlayAttacks()
@@ -172,15 +200,25 @@ namespace OZGL4.Monsters
                     while (unit && !unit.IsDead && view && view.Reacting) yield return null;
                     if (!unit || unit.IsDead || !view || !view.isActiveAndEnabled) continue;
                     if (!models.TryGetValue(unit, out var model)) continue;
-                    var (hands, role) = model;
-                    if (role == null && action == MonsterActionKey.Attack && (unit.Type != MonsterType.Magic || hands == null))
+                    var (hands, role, feet) = model;
+                    activeView = view;
+                    feet?.Reset();
+                    view.ActionFeet = feet;
+                    int speed = (int)playbackSpeed;
+                    if (view.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Select(action, speed) is { } variant)
+                        yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact, profile, variant, speed);
+                    else if (role == null && action == MonsterActionKey.Attack && (unit.Type != MonsterType.Magic || hands == null))
                         // yield return motion.ShowStrike(unit, target);
                         yield return motion.ShowStrike(unit, target, Contact);
                     else
                         // yield return spells.Play(unit, view, hands, action, recipient, target, role);
                         yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact);
                 }
-                finally { Contact(); }
+                finally
+                {
+                    ReleaseFeet();
+                    Contact();
+                }
             }
             playback = null;
         }

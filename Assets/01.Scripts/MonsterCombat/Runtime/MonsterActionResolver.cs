@@ -219,6 +219,7 @@ namespace OZGL4.Monsters
             var step = Resolve(s);
             if (step == null) return false;
             var a = step.Action;
+            s.Unit.ResolvedAction = a.key;
             string result;
             if (step.Strike)
             {

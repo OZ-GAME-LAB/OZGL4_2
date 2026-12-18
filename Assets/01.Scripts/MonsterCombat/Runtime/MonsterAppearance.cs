@@ -82,10 +82,27 @@ namespace OZGL4.Monsters
 
 
         // 기존 그래프에서 대기, 이동, 행동을 합성한다. 피해 판정과 루트 위치는 바꾸지 않는다.
+        // 다음 전체 자세 평가 전에 보조 클립의 관절 회전만 읽는다.
+        internal bool SampleRotations(AnimationClip clip, float phase, System.Collections.Generic.List<Transform> joints, Quaternion[] rotations)
+        {
+            if (!graph.IsValid() || Reacting) return false;
+            int index = -1;
+            for (int i = 0; i < tracks.Length; i++)
+                if (tracks[i].GetAnimationClip() == clip) { index = i; break; }
+            if (index < 0) return false;
+            for (int i = 0; i < tracks.Length; i++) mixer.SetInputWeight(i, i == index ? 1 : 0);
+            tracks[index].SetTime(clip.length * Mathf.Clamp01(phase));
+            graph.Evaluate(0);
+            for (int i = 0; i < joints.Count; i++) rotations[i] = joints[i].localRotation;
+            return true;
+        }
+
         internal void SamplePresentation(AnimationClip travel, float travelTime, float travelWeight,
-            AnimationClip action, float actionTime, float actionWeight, Vector3 offset)
+            AnimationClip action, float actionTime, float actionWeight, Vector3 offset,
+            MonsterSpeedProfile profile = null, bool airborne = false)
         {
             if (!graph.IsValid() || Reacting) return;
+            if (action == idle) actionWeight = 0;
             float rest = 1 - actionWeight;
             for (int i = 0; i < tracks.Length; i++)
             {
@@ -106,7 +123,8 @@ namespace OZGL4.Monsters
             }
             facing.localPosition = originalPosition;
             graph.Evaluate(0);
-            GroundModel(travelWeight > 0 && travel == flight, rest * (1 - travelWeight));
+            if (profile) offset += profile.Correction(facing);
+            GroundModel(airborne || (travelWeight > 0 && travel == flight), rest * (1 - travelWeight), offset);
             facing.position += offset;
         }
 
@@ -136,6 +154,13 @@ namespace OZGL4.Monsters
                     System.Array.Resize(ref clips, clips.Length + 1);
                     clips[clips.Length - 1] = clip;
                 }
+            if (directModel && TryGetComponent<MonsterSpeedProfile>(out var speedProfile))
+            {
+                var all = new System.Collections.Generic.List<AnimationClip>(clips);
+                foreach (var clip in speedProfile.Clips())
+                    if (clip && !all.Contains(clip)) all.Add(clip);
+                clips = all.ToArray();
+            }
             previous = new float[clips.Length];
             originalPosition = facing.localPosition;
             if (skins == null)
@@ -275,11 +300,16 @@ namespace OZGL4.Monsters
         }
 
         // 보간된 자세의 최저점을 맞춘다. 루트, 피격 판정과 HP 위치는 그대로 둔다.
-        void GroundModel(bool airborne, float idleWeight)
+        internal MonsterFooting.ActionIK ActionFeet { get; set; }
+
+        void GroundModel(bool airborne, float idleWeight, Vector3? travelOffset = null)
         {
             bool planted = footing && footing.Body && footing.Body.enabled && footing.Body.gameObject.activeInHierarchy &&
                            pose != Pose.Death && !airborne;
             if (planted) footing.Plant(facing, idleWeight);
+            // 역할 모션은 대기 샘플을 덮어쓴다. 최종 자세에서만 IK를 풀고 발바닥 높이는 아래에서 한 번 맞춘다.
+            if (!airborne && !Reacting && (travelOffset.HasValue || !HasRoleMotion))
+                ActionFeet?.Apply(Time.deltaTime, travelOffset.GetValueOrDefault());
 
             float lowest = float.PositiveInfinity;
             foreach (var skin in skins)
