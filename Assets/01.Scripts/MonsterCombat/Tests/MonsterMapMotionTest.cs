@@ -127,7 +127,7 @@ namespace OZGL4.MonsterTest
         {
             Spawner.RefreshHealthBars();
             foreach (var entry in Spawner.Spawned)
-                if (entry.Unit.IsDead) entry.Instance.SetActive(false);
+                if (entry.Unit.IsDead) entry.Unit.HideDefeated();
             if (Encounter.Finished) return;
             if (Encounter.ForcedTarget >= 0) Selected = Encounter.ForcedTarget;
             else if (Spawner.Spawned[Selected].Unit.IsDead)

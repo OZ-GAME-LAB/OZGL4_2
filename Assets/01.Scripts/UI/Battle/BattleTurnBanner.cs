@@ -1,0 +1,141 @@
+using OZGL4.BattleCore;
+using OZGL4.Monsters;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GameLab.UI
+{
+    // 전투 진행은 한 프레임에 끝나므로 다음 턴 표시는 마지막 적 모션에 맞춤
+    [DefaultExecutionOrder(170)]
+    public sealed class BattleTurnBanner : MonoBehaviour
+    {
+        public Image ribbon;
+        public Shader shader;
+        public TMP_Text title;
+        public CanvasGroup opacity;
+
+        Material foil;
+        TMP_Text[] stamp;
+        UiRoot root;
+        ChaTierView actors;
+        BattleController battle;
+        BattleHud hud;
+        UiControl endTurn;
+        int damage;
+        int enemyTurn;
+        internal bool ShowingEnemy => enemyTurn > 0;
+        internal bool WaitingForImpact => actors && actors.Tracks(battle) && actors.PendingHits;
+        internal event System.Action PlayerReady;
+        float elapsed;
+        bool reveal, announced;
+        static readonly int Phase=Shader.PropertyToID("_Phase");
+        static readonly int Enemy=Shader.PropertyToID("_Enemy");
+        const float Life=1.28f;
+
+        internal void Bind(BattleController next,ChaTierView presentation,UiPanel panel,UiRoot owner)
+        {
+            Unbind();
+            battle=next;
+            actors=presentation;
+            root=owner;
+            hud=panel.battle;
+            endTurn=panel.bag.action;
+            stamp=panel.Find("hud_turn-stamp_0").texts;
+            if(!foil){
+                foil=new Material(shader){name="Turn illumination"};
+                ribbon.material=foil;
+            }
+            transform.SetAsLastSibling();
+            battle.EnemyActed+=EnemyAction;
+            battle.TurnStarted+=PlayerTurn;
+        }
+
+        internal void Unbind()
+        {
+            if(battle!=null){
+                battle.EnemyActed-=EnemyAction;
+                battle.TurnStarted-=PlayerTurn;
+            }
+            battle=null;
+            // opacity.alpha=0;
+            if(opacity)opacity.alpha=0;
+            if(ShowingEnemy)ResetActions();
+            enemyTurn=0;
+            reveal=announced=false;
+        }
+
+        void OnDestroy()
+        {
+            Unbind();
+            if(foil)Destroy(foil);
+        }
+
+        void EnemyAction(EnemyTurnStep step)
+        {
+            // damage+=step.PlayerDamage;
+            if(!actors || !actors.Tracks(battle))damage+=step.PlayerDamage;
+            if(enemyTurn==battle.Turn)return;
+            enemyTurn=battle.Turn;
+            hud.Guide?.EnemyResult(true,0);
+            endTurn.button.interactable=false;
+            endTurn.Refresh();
+            Show(true);
+        }
+
+        void PlayerTurn(int turn)
+        {
+            if(enemyTurn==0)Show(false);
+            else hud.Guide?.EnemyResult(true,damage);
+        }
+
+        void ResetActions()
+        {
+            damage=0;
+            if(hud)hud.Guide?.EnemyResult(false,0);
+            // if(!endTurn)return;
+            if(!endTurn || battle==null || battle.Finished)return;
+            endTurn.button.interactable=true;
+            endTurn.Refresh();
+        }
+
+        void Show(bool enemy)
+        {
+            title.text=enemy?"적의 턴":"나의 턴";
+            title.color=enemy?new Color32(255,216,177,255):new Color32(255,239,199,255);
+            foil.SetFloat(Enemy,enemy?1:0);
+            elapsed=0;
+            reveal=true;
+            announced=false;
+            opacity.alpha=0;
+        }
+
+        void LateUpdate()
+        {
+            // if(battle==null || battle.Finished || root.IsBlocked || root.HasModal)return;
+            if(battle==null || (battle.Finished && !ShowingEnemy) || root.IsBlocked || root.HasModal)return;
+            if(enemyTurn>0 && battle.Phase==BattlePhase.PlayerTurn &&
+               elapsed>=Life && (!actors || !actors.PlayingActions)){
+                enemyTurn=0;
+                ResetActions();
+                PlayerReady?.Invoke();
+                Show(false);
+            }
+            if(!announced){
+                stamp[0].text=$"TURN {(enemyTurn>0?enemyTurn:battle.Turn):00}";
+                stamp[1].text=title.text;
+                announced=true;
+            }
+            if(!reveal)return;
+            elapsed+=Time.unscaledDeltaTime;
+            float x=Mathf.Clamp01(elapsed/Life);
+            float enter=Mathf.SmoothStep(0,1,x/.21f);
+            float exit=Mathf.SmoothStep(0,1,(x-.71f)/.29f);
+            bool reduced=root.reduceMotion;
+            opacity.alpha=enter*(1-exit);
+            title.rectTransform.anchoredPosition=Vector2.up*(reduced?0:8*(enter-1)+5*exit);
+            foil.SetFloat(Phase,reduced?.46f:x);
+            if(x>=1)reveal=false;
+        }
+    }
+}

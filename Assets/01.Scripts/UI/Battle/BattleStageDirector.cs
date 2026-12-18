@@ -1,0 +1,175 @@
+using GameLab.Tools.StageMapSlicer;
+using OZGL4.BattleCore;
+using OZGL4.Monsters;
+using UnityEngine;
+using UnityEngine.Pool;
+using GraphicsSettings = UnityEngine.Rendering.GraphicsSettings;
+using UnityEngine.Rendering.Universal;
+
+namespace GameLab.UI
+{
+    // 전투 시작 시 명패와 모델 바인딩보다 먼저 배치
+    [DefaultExecutionOrder(-150)]
+    [RequireComponent(typeof(BattleDemo), typeof(ChaTierView))]
+    public sealed class BattleStageDirector : MonoBehaviour
+    {
+        public BattleStageSet stages;
+        public ChaGroupCatalog catalog;
+        public StageLightingSettings initial;
+        public Camera view;
+        public BattleHud hud;
+        public Light fillLight, rimLight;
+        BattleDemo demo;
+        ChaTierView actors;
+        StageLightingSettings active;
+        BattleStageSet.Layout layout;
+        BattleStageSet.MonsterLook look;
+        MaterialPropertyBlock metal;
+        static readonly int Smoothness = Shader.PropertyToID("_Smoothness");
+        static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+#if UNITY_EDITOR
+        BattleStageTuner tuner;
+#endif
+
+        void Awake()
+        {
+            demo = GetComponent<BattleDemo>();
+            actors = GetComponent<ChaTierView>();
+            active = initial;
+            layout = stages.regular[0];
+        }
+
+        void OnEnable()
+        {
+            demo.BattleStarted += Begin;
+            demo.Finished += End;
+        }
+
+        void OnDisable()
+        {
+            demo.BattleStarted -= Begin;
+            demo.Finished -= End;
+            End(false);
+        }
+
+        void End(bool _)
+        {
+            if (fillLight) fillLight.enabled = false;
+            if (rimLight) rimLight.enabled = false;
+        }
+
+        void Begin(BattleController battle)
+        {
+            var setup = battle.Setup;
+            look = setup.Grade switch
+            {
+                MonsterGrade.MidBoss => stages.midBossLook,
+                MonsterGrade.FinalBoss => stages.finalBossLook,
+                _ => setup.Round >= catalog.tierThreeStart ? stages.tierThree :
+                    setup.Round >= catalog.tierTwoStart ? stages.tierTwo : stages.tierOne
+            };
+            // 배경·지형에 보조광이 번지지 않도록 렌더링 레이어 분리
+            uint layer = (uint)fillLight.renderingLayerMask;
+            bool isolated = GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp &&
+                            urp.useRenderingLayers && layer != 0 && (layer & 1u) == 0 &&
+                            layer == (uint)rimLight.renderingLayerMask;
+            fillLight.intensity = look.fill;
+            rimLight.intensity = look.rim;
+            fillLight.enabled = rimLight.enabled = isolated && demo.Stage.Spawned.Count > 0;
+            using var pool = ListPool<SkinnedMeshRenderer>.Get(out var skins);
+            foreach (var spawn in demo.Stage.Spawned)
+            {
+                if (!spawn.Instance || !spawn.Instance.TryGetComponent<MonsterAppearance>(out var model)) continue;
+                model.MeasureSoles = true;
+                spawn.Instance.transform.localScale *= look.scale;
+                if (!isolated) continue;
+                spawn.Instance.GetComponentsInChildren(true, skins);
+                foreach (var skin in skins)
+                {
+                    skin.renderingLayerMask |= layer;
+                    if (!stages.darkArmor || skin.sharedMaterial != stages.darkArmor) continue;
+                    // 흑기사 갑옷만 보정. 방패와 공용 원본은 유지
+                    metal ??= new MaterialPropertyBlock();
+                    skin.GetPropertyBlock(metal);
+                    float gain = stages.armorBrightness;
+                    var color = stages.darkArmor.GetColor(BaseColor).linear;
+                    metal.SetVector(BaseColor, new Vector4(color.r * gain, color.g * gain, color.b * gain, color.a));
+                    metal.SetFloat(Smoothness, stages.armorSmoothness);
+                    skin.SetPropertyBlock(metal);
+                }
+            }
+            Place(stages.For(setup.Round));
+        }
+
+        void Place(BattleStageSet.Layout next)
+        {
+#if UNITY_EDITOR
+            if (tuner) tuner.ResetLayout();
+#endif
+            if (next != layout)
+            {
+                active.gameObject.SetActive(false);
+                Destroy(active.gameObject);
+                active = Instantiate(next.prefab, next.origin, Quaternion.identity);
+                layout = next;
+            }
+            var terrain = active.GetComponentInChildren<Terrain>();
+            actors.ground = terrain.transform;
+            hud.SetGround(terrain, stages.groundMarker, look);
+            // layout.Frame(view);
+            // 발밑 반경에 비례해 전후 간격과 카메라 후퇴량 조절
+            float extra = Mathf.Clamp(look.radius - .85f, 0, 1.5f);
+            float distance = layout.range + extra * 1.64f;
+            layout.Frame(view, distance);
+
+            Vector3 Point(Vector2 at, float height)
+            {
+                var position = new Vector3(at.x, 0, at.y);
+                position.y = terrain.transform.position.y + terrain.SampleHeight(position) + height;
+                return position;
+            }
+
+            var player = actors.player;
+            // player.position = Point(layout.player, .85f);
+            player.position = Point(layout.player + layout.Offset(-.4f, -.44f) * extra, .85f);
+            var group = demo.Stage.Spawned;
+            var center = Vector3.zero;
+            for (int i = 0; i < group.Count; i++)
+            {
+                // var position = Point(layout.Slot(group.Count, i), .88f);
+                var spread = group.Count switch
+                {
+                    1 => layout.Offset(.57f, .48f),
+                    2 => layout.Offset((i - .5f) * .86f, .6f),
+                    _ => layout.Offset((i - 1) * .5f, .5f)
+                };
+                var position = Point(layout.Slot(group.Count, i) + spread * extra, .88f);
+                group[i].Instance.transform.parent.position = position;
+                center += position;
+            }
+            if (group.Count > 0)
+                player.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(center / group.Count - player.position, Vector3.up));
+#if UNITY_EDITOR
+            if (!tuner) tuner = gameObject.AddComponent<BattleStageTuner>();
+            // tuner.Bind(this, layout, terrain, player);
+            tuner.Bind(this, layout, terrain, player, distance);
+#endif
+        }
+#if UNITY_EDITOR
+        internal void Preview(int index)
+        {
+            if (demo.Battle == null || !demo.Battle.CanAct) return;
+            Place(stages.Preview(index));
+            var ground = actors.ground.GetComponent<Terrain>();
+            foreach (var spawn in demo.Stage.Spawned)
+            {
+                if (!spawn.Instance || !spawn.Instance.activeInHierarchy ||
+                    !spawn.Instance.TryGetComponent<MonsterAppearance>(out var model)) continue;
+                model.SetGround(ground.transform.position.y + ground.SampleHeight(spawn.Instance.transform.position));
+                model.Face(actors.player.position);
+            }
+            hud.InvalidateSilhouettes();
+        }
+#endif
+    }
+}

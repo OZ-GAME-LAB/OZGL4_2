@@ -1,0 +1,169 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7af4bda1172ae1a4e9ddcf79df737946, type: 3}
+  m_Name: BattleStages
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.BattleStageSet
+  regular:
+  - prefab: {fileID: 8535839360731414390, guid: 021c64321732d05408819bba90ce3cc0, type: 3}
+    origin: {x: -5.2611127, y: -29.99, z: 5.3949237}
+    pitch: 40
+    yaw: -49
+    range: 26.7
+    fov: 36.5
+    rise: -0.35
+    pan: -1.1
+    player: {x: 2.1052332, y: -5.473837}
+    solo: {x: 2.615854, y: 4.1523857}
+    pair:
+    - {x: 0.29212856, y: 3.3235917}
+    - {x: 4.6269894, y: 4.484403}
+    trio:
+    - {x: -0.19064392, y: 2.2194943}
+    - {x: 3.0269015, y: 4.457574}
+    - {x: 6.618001, y: 5.5096703}
+  - prefab: {fileID: 8140632709082547361, guid: ef263f1880f1e5644a5c3852a2ea5510, type: 3}
+    origin: {x: -11.057416, y: -29.99, z: 1.51817}
+    pitch: 40.5
+    yaw: -56
+    range: 27.3
+    fov: 37.5
+    rise: -0.35
+    pan: -1.1
+    player: {x: 2.756634, y: -5.176472}
+    solo: {x: 2.0903072, y: 4.4402266}
+    pair:
+    - {x: -0.11509278, y: 3.3344195}
+    - {x: 4.045989, y: 5.014865}
+    trio:
+    - {x: -0.45971113, y: 2.1797168}
+    - {x: 2.461098, y: 4.7932343}
+    - {x: 5.8972116, y: 6.275133}
+  - prefab: {fileID: 5756273678130413303, guid: baead79df1dd4904fb0baa0ae652cea9, type: 3}
+    origin: {x: 1.3426661, y: -29.99, z: 17.46214}
+    pitch: 39.5
+    yaw: 10
+    range: 26.7
+    fov: 36.5
+    rise: -0.35
+    pan: -1.1
+    player: {x: -3.6077187, y: -4.6237717}
+    solo: {x: 4.9065537, y: -0.10358776}
+    pair:
+    - {x: 2.9993315, y: 1.4613732}
+    - {x: 6.226959, y: -1.6564655}
+    trio:
+    - {x: 1.804289, y: 1.3065377}
+    - {x: 5.379856, y: -0.2987407}
+    - {x: 8.131231, y: -2.8350441}
+  - prefab: {fileID: 1796071670934802607, guid: fb8f94b86f53c004f9b3df8714236584, type: 3}
+    origin: {x: -2.8524632, y: -29.99, z: -13.86362}
+    pitch: 40.5
+    yaw: -152
+    range: 26.2
+    fov: 36.5
+    rise: -0.35
+    pan: -1.1
+    player: {x: 4.8599687, y: 3.2826214}
+    solo: {x: -4.6343994, y: 1.6147264}
+    pair:
+    - {x: -3.3041227, y: -0.463004}
+    - {x: -5.410314, y: 3.4996288}
+    trio:
+    - {x: -2.1197233, y: -0.6850352}
+    - {x: -5.024231, y: 1.9465865}
+    - {x: -6.8571835, y: 5.208976}
+  - prefab: {fileID: 8952287282822104228, guid: 48531b502595acb4eb12d0eb3f7c5a9f, type: 3}
+    origin: {x: -7.4426312, y: -29.99, z: 12.503978}
+    pitch: 40
+    yaw: 26
+    range: 26.5
+    fov: 36.5
+    rise: -0.35
+    pan: -1.1
+    player: {x: -4.742446, y: -3.4502325}
+    solo: {x: 4.6879296, y: -1.4520043}
+    pair:
+    - {x: 3.2859514, y: 0.57803434}
+    - {x: 5.529154, y: -3.3086793}
+    trio:
+    - {x: 2.0945246, y: 0.7585953}
+    - {x: 5.0891056, y: -1.7700573}
+    - {x: 7.034797, y: -4.9664903}
+  groundMarker: {fileID: 4800000, guid: d1604e7e6da5af34782f2cc29b05c6c3, type: 3}
+  tierOne:
+    scale: 1.43
+    fill: 1.65
+    rim: 1.48
+    radius: 0.79
+    offset: {x: 0.065, y: 0.27}
+  tierTwo:
+    scale: 1.53
+    fill: 2.85
+    rim: 2.25
+    radius: 1.33
+    offset: {x: 0.01, y: 0.49}
+  tierThree:
+    scale: 1.32
+    fill: 3.4
+    rim: 2.85
+    radius: 0.9
+    offset: {x: 0.025, y: -0.31}
+  midBossLook:
+    scale: 1.57
+    fill: 4.75
+    rim: 3.8
+    radius: 1.63
+    offset: {x: 0, y: -0.2}
+  finalBossLook:
+    scale: 1.5
+    fill: 2.35
+    rim: 1.95
+    radius: 2.36
+    offset: {x: 0.01, y: 1.04}
+  darkArmor: {fileID: 2100000, guid: 9481dd42cce6343a285b38fd7f50451c, type: 2}
+  armorSmoothness: 0.65
+  armorBrightness: 2.4
+  previewOnly:
+  - prefab: {fileID: 7821633913125303956, guid: a46a96083dd131d4084069eecc2c388e, type: 3}
+    origin: {x: -0.5853369, y: -29.99, z: -3.23572}
+    pitch: 40
+    yaw: -161
+    range: 27.3
+    fov: 37.5
+    rise: -0.35
+    pan: -1.1
+    player: {x: 3.9092999, y: 2.9825573}
+    solo: {x: -3.3723812, y: 3.8869972}
+    pair:
+    - {x: -2.0952063, y: 0.31329536}
+    - {x: -5.682068, y: 5.327656}
+    trio:
+    - {x: -1.0958929, y: 0.25660706}
+    - {x: -4.1419973, y: 3.4055748}
+    - {x: -6.500551, y: 6.478097}
+  - prefab: {fileID: 4233374933656147208, guid: f8e147eb6ef21124180fa57338119b97, type: 3}
+    origin: {x: 3.1049435, y: -29.99, z: -3.3777697}
+    pitch: 41
+    yaw: 27
+    range: 26.7
+    fov: 37
+    rise: -0.35
+    pan: -1.1
+    player: {x: -3.9278655, y: -2.7441263}
+    solo: {x: 3.3727312, y: -4.120021}
+    pair:
+    - {x: 1.9119844, y: -0.5758152}
+    - {x: 4.721015, y: -5.805377}
+    trio:
+    - {x: 0.9699011, y: -0.38332367}
+    - {x: 3.4838104, y: -3.7718096}
+    - {x: 5.365201, y: -7.0119467}

@@ -32,7 +32,6 @@ namespace GameLab.UI
         int wallet;
         bool interactive;
         static readonly Color Ready=new Color32(177,218,189,255),Blocked=new Color32(243,165,125,255);
-        const string Help="가방에서 팔 물건을, 상인 보관함에서 살 물건을 고르세요.";
 
         public void ResetStock(){Clear();shelf=null;}
 
@@ -51,7 +50,8 @@ namespace GameLab.UI
             bag.transform.parent.SetAsLastSibling();
             counter.SetAsLastSibling();
             bag.Configure(false,new Rect(492f,121.2f,336f,88.8f),"","가방 정리","",true);
-            bag.ask.interactable=bag.fold.interactable=false;
+            bag.fold.interactable=false;
+            bag.ask.interactable=true;
             bag.Requested+=BagAction;
             if(show.Run)bag.mana.Display(show.Run.player.CurrentMp,show.Run.player.MaxMp);
             else bag.mana.Display(show.inventory.Target.Mana,PracticeTarget.MaxMana);
@@ -65,8 +65,8 @@ namespace GameLab.UI
             bag.grid.CellClicked+=ClearAt;
             stock.CellClicked+=ClearAt;
             submit=panel.Find("control_j-btn_5");
-            PlaceButton(submit,new Rect(1383.6f,747.6f,321.6f,73.2f));
-            PlaceButton(panel.Find("control_j-btn_4"),new Rect(228f,922.8f,237.6f,67.2f));
+            panel.Find("control_j-btn_4").anchor.SetAsLastSibling();
+            submit.anchor.SetAsLastSibling();
             Draw();
             Idle();
             if(saleExample && player.Items.Count>0)Choose(player.Items[0],true);
@@ -80,15 +80,6 @@ namespace GameLab.UI
                 }
                 Choose(sample,false);
             }
-        }
-        static void PlaceButton(UiWidget w,Rect box)
-        {
-            w.anchor.SetAsLastSibling();
-            UiWidget.Place(w.anchor,box);
-            UiWidget.Place(w.graphic.rectTransform,new Rect(Vector2.zero,box.size));
-            ButtonSurface.Fit(w.graphic);
-            UiWidget.Place(w.texts[0].rectTransform,new Rect(9.6f,0,box.width-19.2f,box.height));
-            w.texts[0].fontSize=22.8f;
         }
         public void Close()
         {
@@ -107,6 +98,11 @@ namespace GameLab.UI
         }
         void BagAction(string cmd){if(cmd=="action")show.Handle("go:bag");}
         void ClearAt(Vector2Int pos)=>Idle();
+        internal void RestoreSelection(BagItem item,bool selling)
+        {
+            // 보유 여부 확인 후 현재 금액과 빈칸으로 재계산
+            if(item!=null && (selling?player:Stock).Find(item.Uid)==item)Choose(item,selling);
+        }
         public bool Deselect(){
             if(offer==null)return false;
             Idle();
@@ -127,7 +123,7 @@ namespace GameLab.UI
             title.text="물건 고르기";
             body.text=player.Items.Count==0?"가방이 비었어요.":"물건을 누르면 가격이 보여요.";
             status.text="";balance.text="소지 골드    "+wallet+" G";
-            note.text=Instructions;
+            note.text="";
             Submit("선택 대기",false);
         }
         void Draw()
@@ -162,14 +158,14 @@ namespace GameLab.UI
             if(!show)return;
             Highlight(v);
             var tooltip=show.tooltip;
-            note.enabled=!v;
+            note.enabled=!v || v.owner==bag.grid;
             if(!v){tooltip.Hide();return;}
             var obj=v.entry.source;
             bool sell=v.owner==bag.grid;
             var description=(Unavailable(obj,sell)?"전투 효과 준비 중":Effect(obj))+"   ·   "+(sell?"판매 ":"구매 ")+shelf.Price(obj)+" G";
             tooltip.Inspect((RectTransform)v.transform,show.root.tooltipLayer,v.entry.icon,NameOf(obj),description);
-            // Leave both the map button and the transaction action unobstructed.
-            tooltip.panel.anchoredPosition=new Vector2(sell?-268.8f:120f,-415.2f);
+            if(sell)show.inventory.PlaceBagTip();
+            else tooltip.PlaceAt(show.root.tooltipLayer,note.rectTransform);
         }
         void Sell(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(player.Find(uid),true);}
         void Buy(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(Stock.Find(uid),false);}
@@ -186,6 +182,7 @@ namespace GameLab.UI
             if(pose==null && item==Selected){Idle();return;}
             Clear();
             offer=new MerchantStock.Offer(shelf,player,item,sell,pose);
+            note.text="";
             var data=item.Record;
             string category=data.category switch{
                 ItemCategory.Weapon=>"무기", ItemCategory.Armor=>"방어", ItemCategory.Gem=>"보석", _=>"소모품"
@@ -199,7 +196,7 @@ namespace GameLab.UI
             if(Unavailable(item,sell)){
                 status.text="전투 효과가 준비되면 구매할 수 있어요.";
                 status.color=Blocked;
-                balance.text="판매가    "+offer.Amount+" G";
+                balance.text="구매가    "+offer.Amount+" G";
                 Submit("구매 불가",false);
                 return;
             }
@@ -212,8 +209,8 @@ namespace GameLab.UI
                 after<0?(-after)+" G 더 필요해요":sell?"상인 보관함에 들어갑니다":"가방에 들어갑니다";
             status.color=allowed?Ready:Blocked;
             balance.text=allowed?mode+" 후    "+after+" G":mode+"가    "+offer.Amount+" G";
-            Submit(!fit?"공간 부족":after<0?"골드 부족":!interactive?"미리보기":offer.Amount+" G    "+mode,allowed);
-            note.text=Instructions;
+            string action=$"{mode}　{offer.Amount} G";
+            Submit(!fit?"공간 부족":after<0?"골드 부족":!interactive?"미리보기":action,allowed);
         }
         void Preview(BagGrid grid,BagItem item)
         {
@@ -221,6 +218,9 @@ namespace GameLab.UI
             var origin=grid.CellCenter(item.Position);
             var end=grid.CellCenter(item.Position+item.Size-Vector2Int.one);
             var rt=(RectTransform)outline.transform;
+            // 상인 칸과 가방 칸의 캔버스 배율 차이
+            var unit=rt.parent.InverseTransformVector(grid.content.TransformVector(Vector3.right)).magnitude;
+            rt.localScale=new Vector3(unit,unit,1);
             rt.sizeDelta=(Vector2)item.Size*grid.CellStep-Vector2.one*BagGrid.ItemGap;
             rt.position=(origin+end)*.5f;
             outline.gameObject.SetActive(true);
@@ -229,6 +229,7 @@ namespace GameLab.UI
             preview.gameObject.SetActive(true);
             preview.sprite=appearance.sprite;
             var pose=preview.rectTransform;
+            pose.localScale=rt.localScale;
             pose.sizeDelta=new Vector2(item.Data.Data.width,item.Data.Data.height)*grid.Pitch*appearance.scale;
             pose.localRotation=Quaternion.Euler(0,0,-90*item.QuarterTurns);
             pose.position=rt.position+grid.content.TransformVector(pose.localRotation*(Vector3)(appearance.offset*grid.Pitch));
@@ -249,10 +250,10 @@ namespace GameLab.UI
             Clear();
             Draw();
             Highlight(null,received);
+            if(!sold)bag.Received(received);
             status.text=sold?"상인 보관함에 넣었어요.":"가방에 넣었어요.";
             balance.text="소지 골드    "+wallet+" G";
             Submit(sold?"판매 완료":"구매 완료",false);
-            note.text=sold?"판매한 물건은 상인 보관함에서 다시 살 수 있어요.":"다른 물건을 고르거나 가방을 정리하세요.";
             return true;
         }
     }

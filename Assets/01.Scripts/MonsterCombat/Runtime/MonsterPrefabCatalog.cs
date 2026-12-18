@@ -4,7 +4,7 @@ using UnityEngine;
 namespace OZGL4.Monsters
 {
     [CreateAssetMenu(menuName = "Monster/Prefab Catalog")]
-    public sealed class MonsterPrefabCatalog : ScriptableObject
+    public class MonsterPrefabCatalog : ScriptableObject
     {
         [Serializable]
         private struct Entry
@@ -17,7 +17,7 @@ namespace OZGL4.Monsters
         [SerializeField] private Entry[] entries = Array.Empty<Entry>();
 
         // 같은 ID를 여러 번 조회해도 원본만 반환한다. 생성과 스탯 초기화는 호출자가 맡는다.
-        public bool TryGetPrefab(int monsterId, out GameObject prefab)
+        public virtual bool TryGetPrefab(int monsterId, out GameObject prefab)
         {
             prefab = null;
             if (monsterId <= 0 || !database || entries == null) return false;

@@ -16,7 +16,7 @@ namespace GameLab.UI
         public ItemData[] modelRewards;
         public Button randomDrop;
         readonly System.Random sampleRandom=new();
-        bool sampleTray;
+        bool sampleTray, floorMoved;
         public void Shortcut(int key)
         {
             if(!bound || committing || Show.root.Dragging)return;
@@ -85,7 +85,7 @@ namespace GameLab.UI
             mat.gameObject.SetActive(false);
             mat.enabled=false;
             switchTray.gameObject.SetActive(false);
-            cancel.onClick.AddListener(ResetTray);
+            cancel.onClick.AddListener(AskToReset);
             skip.onClick.AddListener(SkipRewards);
             confirm.onClick.AddListener(ConfirmTray);
         }
@@ -159,6 +159,7 @@ namespace GameLab.UI
             originalActions=Actions;
             Actions=new InventoryActions(Model,Target);
             if(Selected!=null)Selected=Model.Find(Selected.Uid);
+            floorMoved=false;
             resolved=onResolved;
             groundItems.Clear();
             groundItems.AddRange(arrangement.Offers);
@@ -223,9 +224,8 @@ namespace GameLab.UI
         }
         internal void BackFromTray()
         {
-            // A pending encounter still needs a decision. Loose practice drops can be closed.
-            if(Reward && resolved!=null && !sampleTray)ResetTray();
-            else CancelTray();
+            if(Reward && resolved!=null && !sampleTray)return;
+            CancelTray();
         }
 
         public void CancelTray()
@@ -301,8 +301,6 @@ namespace GameLab.UI
             skip.GetComponentInChildren<TMP_Text>(true).text=Show.Run && Reward?"다음으로":unpacked.Count>0?"이대로 이동":"모두 두고 가기";
             randomDrop.gameObject.SetActive(sampleTray && Reward);
             ButtonFinish.SetAvailable(randomDrop, empty && !arrangement.HasUnpacked);
-            skip.gameObject.SetActive(empty);
-            confirm.gameObject.SetActive(!empty);
             ButtonFinish.SetAvailable(confirm, Reward?taken>0:arrangement.CanFinish);
             acceptText.text=arrangement.DiscardCount>0?"변경 확정":Reward?"획득 확정":"정리 완료";
             if(Reward)acceptText.text=taken+"개 획득 확정";
@@ -315,14 +313,39 @@ namespace GameLab.UI
                 guidance.text=mode+(unpacked.Count>0?$"바닥에 내 물건 {unpacked.Count}개가 있어요.":
                     taken>0 && left>0?$"바닥에 남은 {left}개는 두고 갑니다.":"드래그 중 휠 또는 R 회전   ·   Esc 취소");
             }
-            if((Show.Run || Show.Loot!=null) && Reward){
-                Show.Loot?.LootHeader();
-                guidance.text=unpacked.Count>0?$"바닥에 내 물건 {unpacked.Count}개가 있어요.   ·   남은 금화는 자동으로 챙깁니다.":
-                    "금화는 클릭하거나 가방에 놓으세요. 남은 금화는 이동할 때 챙깁니다.";
+            if(Reward)Show.Loot?.LootHeader();
+            PresentTrayActions(Show.Loot?.Opening==true);
+        }
+
+        internal void PresentTrayActions(bool opening)
+        {
+            if(!Sorting)return;
+            int taken=arrangement.Taken;
+            bool loot=Reward && !sampleTray;
+            var bag=Show.Bag;
+            if(loot)bag.SetStatus(opening?"상자 여는 중":$"담은 물건 {taken}개");
+            else{
+                bag.SetAction(opening?"상자 여는 중":"선택 취소","");
+                bag.action.button.interactable=true;
+                bag.action.Refresh();
             }
-            Show.Bag.SetAction(Show.Run?"배치 초기화":"선택 취소","");
-            Show.Bag.action.button.interactable=true;
-            Show.Bag.action.Refresh();
+            cancel.gameObject.SetActive(loot && !opening);
+            skip.gameObject.SetActive(!opening && Reward && taken==0);
+            confirm.gameObject.SetActive(!opening && (!Reward || taken>0));
+            if(loot){
+                cancel.GetComponentInChildren<TMP_Text>(true).text="배치 초기화";
+                ButtonFinish.SetAvailable(cancel, floorMoved || ChangedCount()>0);
+            }
+            var home=(RectTransform)cancel.transform;
+            float center=((RectTransform)guidance.transform).anchoredPosition.x;
+            home.anchoredPosition=new Vector2(center-150,home.anchoredPosition.y);
+            var primary=(RectTransform)(skip.gameObject.activeSelf?skip:confirm).transform;
+            primary.anchoredPosition=new Vector2(center+(loot?150:0),home.anchoredPosition.y);
+            trayNote.gameObject.SetActive(!opening);
+            if(opening)guidance.text="클릭 또는 Esc로 건너뛰기";
+            else if(Show.Loot!=null)guidance.text=unpacked.Count>0?
+                $"바닥에 내 물건 {unpacked.Count}개가 있어요. 남은 금화는 이동할 때 챙깁니다.":
+                "금화는 클릭하거나 가방에 놓으세요. 남은 금화는 이동할 때 챙깁니다.";
         }
         void PutBack(string id)=>PutBack(id,null);
         void PutBack(string id,PointerEventData pointer)
@@ -361,8 +384,15 @@ namespace GameLab.UI
             if(Show.Run || Show.Loot!=null || unpacked.Contains(pick.Item))point=ClearLanding(pick,point);
             bool carried=pointer!=null && pick.Appearance?.model && lifted;
             var grip=carried?lifted.Rotation:Quaternion.Euler(0,0,-90*pick.Item.QuarterTurns);
+            MarkFloorMoved();
             Stage.DropAt(picks,Array.IndexOf(picks,pick),point-floor.rect.center,grip,
                 carried?sway:Vector2.zero,carried?lifted.Length:0,carried?angularSpeed:0);
+        }
+
+        void MarkFloorMoved()
+        {
+            floorMoved=true;
+            if(Reward && !sampleTray)ButtonFinish.SetAvailable(cancel,true);
         }
         // Keep the requested position whenever possible. Search outwards only for an occluded drop.
         Vector2 ClearLanding(InventoryPickButton picked,Vector2 point)
@@ -401,6 +431,23 @@ namespace GameLab.UI
         }
 
         InventoryPickButton hovered;
+        Vector2 tooltipExtent;
+        internal InventoryPickButton PickAt(Vector2 screen,Camera camera)
+        {
+            if(!Sorting || committing || Show.root.CapturesGameInput)return null;
+            InventoryPickButton best=null;
+            float nearest=float.PositiveInfinity, front=float.PositiveInfinity;
+            // 실제 표면 우선, 같은 거리에서는 앞쪽 모델 우선
+            foreach(var pick in picks){
+                if(!pick.Hit(screen,camera,out float gap,out float depth))continue;
+                if(gap>nearest || gap==nearest && depth>front)continue;
+                best=pick;
+                nearest=gap;
+                front=depth;
+            }
+            return best;
+        }
+
         public void InspectOffer(InventoryPickButton pick)
         {
             hovered=pick;
@@ -416,56 +463,43 @@ namespace GameLab.UI
         }
         void PositionTooltip(InventoryPickButton pick)
         {
+            tooltipExtent=pick.Extent;
             var layer=Show.root.tooltipLayer;
             var box=Show.tooltip.panel;
-            var point=layer.InverseTransformPoint(pick.transform.TransformPoint(Vector3.up*pick.Extent.y*.5f));
-            var pad=box.rect.size*.5f+Vector2.one*14.4f;
-            float x=point.x, y=point.y+pad.y;
-            // Near the header, use the side with the most space instead of covering the page controls.
-            float top=layer.InverseTransformPoint(floor.TransformPoint(new Vector2(0,floor.rect.yMax))).y;
-            if(y+pad.y>top){
-                var center=layer.InverseTransformPoint(pick.transform.position);
-                float dx=pick.Extent.x*.5f+pad.x;
-                x=center.x+dx+pad.x<=layer.rect.xMax?center.x+dx:center.x-dx;
-                y=Mathf.Min(top-pad.y,point.y);
-            }else{
-                // Keep the hovered item under the tooltip. Slide only as far as necessary to clear neighbours.
-                float left=layer.rect.xMin+pad.x,right=layer.rect.xMax-pad.x;
-                float origin=Mathf.Clamp(point.x,left,right);
-                x=origin;
-                float best=float.PositiveInfinity;
-                void Evaluate(float candidate){
-                    candidate=Mathf.Clamp(candidate,left,right);
-                    if(Mathf.Abs(candidate-point.x)>box.rect.width*.5f-9.6f)return;
-                    float cost=Mathf.Abs(candidate-origin);
-                    foreach(var other in picks){
-                        if(other==pick || !other.isActiveAndEnabled || !other.icon.enabled)continue;
-                        Vector2 p=layer.InverseTransformPoint(other.transform.position);
-                        Vector2 gap=pad+other.Extent*.5f;
-                        float w=gap.x-Mathf.Abs(candidate-p.x),h=gap.y-Mathf.Abs(y-p.y);
-                        if(w>0 && h>0)cost+=w*h;
-                    }
-                    if(cost<best){best=cost;x=candidate;}
+            var pad=box.rect.size*.5f+Vector2.one*12;
+            Vector2 center=floor.InverseTransformPoint(pick.transform.position);
+            var offset=pad+pick.Extent*.5f;
+            var area=floor.rect;
+            if(area.width<pad.x*2 || area.height<pad.y*2){PlaceBagTip();return;}
+            bool TryPlace(Vector2 candidate)
+            {
+                candidate.x=Mathf.Clamp(candidate.x,area.xMin+pad.x,area.xMax-pad.x);
+                if(candidate.y-pad.y<area.yMin || candidate.y+pad.y>area.yMax)return false;
+                if(Show.Loot!=null && Show.Loot.CoinRoom(candidate,pad)<0)return false;
+                foreach(var other in picks){
+                    if(!other.isActiveAndEnabled || !other.icon.enabled)continue;
+                    Vector2 delta=candidate-(Vector2)floor.InverseTransformPoint(other.transform.position);
+                    var limit=pad+other.Extent*.5f;
+                    if(Mathf.Abs(delta.x)+.1f<limit.x && Mathf.Abs(delta.y)+.1f<limit.y)return false;
                 }
-                Evaluate(origin);
-                if(best>0)foreach(var other in picks){
-                    if(other==pick || !other.isActiveAndEnabled || !other.icon.enabled)continue;
-                    float middle=layer.InverseTransformPoint(other.transform.position).x;
-                    float span=pad.x+other.Extent.x*.5f;
-                    Evaluate(middle-span);
-                    Evaluate(middle+span);
-                }
+                box.anchoredPosition=layer.InverseTransformPoint(floor.TransformPoint(candidate));
+                return true;
             }
-            box.anchoredPosition=new Vector2(Mathf.Clamp(x,layer.rect.xMin+pad.x,layer.rect.xMax-pad.x),
-                Mathf.Clamp(y,layer.rect.yMin+pad.y,layer.rect.yMax-pad.y));
+            // 위·아래를 우선하고 빈자리가 없으면 가방 아래로
+            for(int step=0;step<=6;step++){
+                var shift=Vector2.right*((step+1)/2*52*(step%2==0?1:-1));
+                if(TryPlace(center+shift+Vector2.up*offset.y) || TryPlace(center+shift-Vector2.up*offset.y))return;
+            }
+            if(!TryPlace(center+Vector2.right*offset.x) && !TryPlace(center-Vector2.right*offset.x))PlaceBagTip();
         }
         public void TurnOffer(BagItem item,int dir)
         {
             if(!Sorting || Show.root.CapturesGameInput || !arrangement.Rotate(item,dir))return;
+            MarkFloorMoved();
             TurnSound(item);
             int index=Array.FindIndex(picks,p=>p.Item==item);
             if(index>=0)Stage.Turn(index,dir);
-            DisplayTray();
+            Stage.Project(picks);
             Note("90도 회전했습니다.");
         }
 

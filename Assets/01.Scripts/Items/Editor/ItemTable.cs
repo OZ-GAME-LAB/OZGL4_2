@@ -40,10 +40,13 @@ internal sealed class ItemTable
             string Required(int i) => string.IsNullOrWhiteSpace(Cell(i)) ? throw Invalid(i) : Cell(i);
             T Choice<T>(int i) where T : struct, Enum =>
                 Enum.GetNames(typeof(T)).Contains(Cell(i)) ? (T)Enum.Parse(typeof(T), Cell(i)) : throw Invalid(i);
+            // effectKey: EffectKey enum 에 있는 이름만 받는다 (대소문자 무시, 저장은 enum 의 정확한 이름으로)
+            string Effect(int i) => EffectKeys.TryParse(Cell(i), out EffectKey key) ? key.ToString()
+                : throw new InvalidDataException($"{n}행 effectKey 값 오류 [{Cell(i)}]. 쓸 수 있는 값: {string.Join(", ", EffectKeys.Names())}");
 
             var r = new ItemRecord {
                 id = Number(0, 1), displayName = Required(1), category = Choice<ItemCategory>(2),
-                tier = Choice<ItemTier>(3), manaCost = Number(4), effectKey = Required(5),
+                tier = Choice<ItemTier>(3), manaCost = Number(4), effectKey = Effect(5),
                 value = Number(6, int.MinValue), duration = Number(7), width = Number(8, 1),
                 height = Number(9, 1), description = Cell(10), shape = Cell(11)
             };

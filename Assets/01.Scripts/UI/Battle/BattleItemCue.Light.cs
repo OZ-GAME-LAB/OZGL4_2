@@ -1,0 +1,211 @@
+using UnityEngine;
+using UnityEngine.UI;
+using static UnityEngine.Mathf;
+
+namespace GameLab.UI
+{
+    public sealed partial class BattleItemCue
+    {
+        static readonly Color pearl=new Color32(255,247,217,255);
+        static readonly Color gold=new Color32(255,185,74,255);
+        Rect window;
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            if(entry==null || gesture==Gesture.None || !isActiveAndEnabled)return;
+            window=rectTransform.rect;
+            if(reduced || !accepted){
+                Glow(vh,center,pitch*.58f,tint,.35f*(1-elapsed/duration));
+                return;
+            }
+            float t=elapsed;
+            switch(gesture){
+                case Gesture.Blade:Slash(vh,t);break;
+                case Gesture.Guard:Block(vh,t);break;
+                case Gesture.Cast:Spell(vh,t);break;
+                case Gesture.Drink:Pour(vh,t);break;
+            }
+            if(gems.Count>0 && bound && t<.56f)DrawRelay(vh,t);
+        }
+
+        void Slash(VertexHelper vh,float t)
+        {
+            float power=Beat(t,.192f,.105f,.19f);
+            float sweep=Ease((t-.082f)/.116f);
+            float baseAngle=Atan2(edge.x,edge.y)*Rad2Deg;
+            float end=baseAngle-Lerp(windup,strike,sweep);
+            float start=baseAngle-Lerp(windup,strike,.72f*Ease((t-.2f)/.23f));
+            var icon=source.icon.rectTransform;
+            var pivot=(Vector2)rectTransform.InverseTransformPoint(icon.TransformPoint(localGrip));
+            var tip=(Vector2)rectTransform.InverseTransformPoint(icon.TransformPoint(localEdge));
+            float radius=Vector2.Distance(pivot,tip);
+            Glow(vh,center,pitch*.68f,tint,.27f*power);
+            var trail=family==Family.Chaos?tint:gold;
+            Arc(vh,pivot,radius*1.025f,start,end,1,pitch*.117f,trail,power);
+            Arc(vh,pivot,radius*.926f,start,Lerp(start,end,.91f),1,pitch*.037f,pearl,.7f*power);
+            Glint(vh,tip,pitch*.18f,tint,power);
+            float along=Lerp(.18f,.96f,Ease((t-.067f)/.234f));
+            Glint(vh,Vector2.Lerp(pivot,tip,along),.157f*pitch,tint,Beat(t,.225f,.145f,.19f));
+            Sparks(vh,pivot+Dir(baseAngle-strike*.51f)*radius*.82f,t-.151f,baseAngle-Sign(strike)*92,85,.83f);
+        }
+
+        void Block(VertexHelper vh,float t)
+        {
+            float flash=Beat(t,.129f,.06f,.193f);
+            float scale=Ease((t-.095f)/.33f);
+            float radius=pitch*Lerp(.43f,1.06f,scale);
+            var at=center+Vector2.up*(pitch*.055f);
+            Glow(vh,at,radius,tint,.48f*flash);
+            float rim=Beat(t,.216f,.11f,.288f);
+            for(int i=0;i<2;i++){
+                float end=180*i+172*Ease((t-.095f)/.255f);
+                Arc(vh,at,radius,end-171,end,1,pitch*.12f,tint,rim);
+                Arc(vh,at,radius*.91f,end-144,end-9,1,pitch*.045f,pearl,.63f*rim);
+                Glint(vh,at+Dir(end)*radius,pitch*.175f,tint,rim);
+            }
+            var point=at+new Vector2(.33f,.31f)*pitch;
+            Glint(vh,point,pitch*.38f,pearl,flash);
+            Sparks(vh,point,t-.108f,34,156,.82f);
+        }
+
+        // 긴 마법 무기는 머리, 책과 구슬은 중심. 회전과 위치 보정까지 적용한 좌표
+        Vector2 SpellFocus()
+        {
+            float head=family==Family.Magic && artSize.y>artSize.x*1.45f ? .32f*artSize.y : 0;
+            var icon=source.icon.rectTransform;
+            var point=(Vector2)rectTransform.InverseTransformPoint(icon.TransformPoint(Vector3.up*head));
+            var area=rectTransform.rect;
+            float inset=pitch*.31f;
+            return new Vector2(Clamp(point.x,area.xMin+inset,area.xMax-inset),
+                Clamp(point.y,area.yMin+inset,area.yMax-inset));
+        }
+
+        void Spell(VertexHelper vh,float t)
+        {
+            float charge=Ease(t/.206f);
+            float release=Ease((t-.194f)/.311f);
+            float power=Beat(t,.194f,.183f,.329f);
+            var at=SpellFocus();
+            bool curse=family==Family.Weaken;
+            Glow(vh,at,pitch*.72f,tint,.47f*power);
+            for(int i=0;i<3;i++){
+                float end=i*120+(curse?-1:1)*(190*charge+82*release);
+                float r=pitch*(.59f-.48f*charge+(curse?.28f:.63f)*release);
+                Arc(vh,at,r,end-102,end,.82f,pitch*.1f,tint,power);
+                Glint(vh,at+Dir(end,.82f)*r,pitch*.124f,tint,power);
+            }
+            Glint(vh,at,pitch*.44f,pearl,Beat(t,.205f,.05f,.177f));
+            if(curse)Sparks(vh,at,t-.185f,180,107,.73f);
+            else if(family==Family.Magic)Sparks(vh,at,t-.185f,0,183,1.06f);
+            else Sparks(vh,at,t-.185f,0,360,.94f);
+        }
+
+        void Pour(VertexHelper vh,float t)
+        {
+            var at=center+pitch*new Vector2(.07f,.26f);
+            float rise=Ease((t-.15f)/.48f);
+            float power=Beat(t,.313f,.207f,.394f);
+            Glow(vh,at,pitch*.64f,tint,.46f*power);
+            for(int j=0;j<2;j++){
+                float end=j*180+rise*262;
+                var p=at+Vector2.up*pitch*(rise*.69f-.22f);
+                float r=pitch*(.43f-.24f*rise);
+                Arc(vh,p,r,end-151,end,.48f,pitch*.09f,tint,.9f*power);
+                Glint(vh,p+Dir(end,.48f)*r,pitch*.116f,tint,power);
+            }
+            Sparks(vh,at,t-.214f,0,84,.92f);
+        }
+
+        void Sparks(VertexHelper vh,Vector2 at,float t,float direction,float spread,float length)
+        {
+            for(int i=0;i<14;i++){
+                float x=(t-.024f*(i%5))/(.27f+.067f*(i%4));
+                if(x<=0 || x>=1)continue;
+                float a=direction+spread*(Repeat(.618034f*i,1)-.5f);
+                var axis=Dir(a);
+                float reach=length*(.47f+.43f*Repeat(.382f*i+.37f,1));
+                var p=at+axis*(pitch*reach*(1-Pow(1-x,3)));
+                if(gesture!=Gesture.Drink)p.y-=pitch*.34f*x*x;
+                float fire=Sin(PI*Pow(x,.63f));
+                if(i%3==0)Glint(vh,p,pitch*.062f*fire,tint,fire);
+                else Ray(vh,p,p-axis*(pitch*(.17f-.135f*x)),pitch*.024f,tint,fire);
+            }
+        }
+
+        static Vector2 Dir(float angle,float aspect=1)
+            =>new(Sin(angle*Deg2Rad),Cos(angle*Deg2Rad)*aspect);
+
+        // 한 궤적에 밝은 중심선과 빛 번짐을 함께 배치
+        void Arc(VertexHelper vh,Vector2 center,float r,float start,float end,float aspect,float width,Color ink,float power)
+        {
+            if(power<.01f || Abs(end-start)<.01f)return;
+            int steps=Max(8,CeilToInt(Abs(end-start)/5));
+            for(int i=0;i<=steps;i++){
+                float u=(float)i/steps;
+                var n=Dir(Lerp(start,end,u),aspect);
+                var p=center+n*r;
+                float w=width*Sin(PI*u)*(.59f+.71f*u);
+                float f=power*Ease(u*1.51f)*(1-Ease((u-.82f)/.18f));
+                int k=vh.currentVertCount;
+                Vertex(vh,p-n*w,ink,0);
+                Vertex(vh,p-n*w*.19f,ink,f*.53f);
+                Vertex(vh,p,Color.Lerp(ink,pearl,.88f),f);
+                Vertex(vh,p+n*w*.12f,ink,f*.7f);
+                Vertex(vh,p+n*w*.54f,ink,0);
+                if(i==0)continue;
+                for(int j=k;j<k+4;j++){
+                    vh.AddTriangle(j-5,j-4,j);
+                    vh.AddTriangle(j-4,j+1,j);
+                }
+            }
+        }
+
+        void Glint(VertexHelper vh,Vector2 p,float r,Color ink,float power)
+        {
+            if(power<.015f)return;
+            Glow(vh,p,1.31f*r,ink,.39f*power);
+            r*=Sqrt(power);
+            var x=Vector2.right*r;var y=Vector2.up*r;
+            Ray(vh,p,p+x,r*.16f,pearl,power);
+            Ray(vh,p,p-x,r*.16f,pearl,power);
+            Ray(vh,p,p+y*.84f,r*.14f,pearl,power);
+            Ray(vh,p,p-y*.84f,r*.14f,pearl,power);
+        }
+
+        void Ray(VertexHelper vh,Vector2 p,Vector2 tail,float width,Color ink,float power)
+        {
+            int k=vh.currentVertCount;
+            var d=(p-tail).normalized;
+            var n=Vector2.Perpendicular(d)*width;
+            Vertex(vh,p+d*width,ink,0);
+            Vertex(vh,p+n,ink,0);
+            Vertex(vh,tail,ink,0);
+            Vertex(vh,p-n,ink,0);
+            Vertex(vh,p,pearl,power);
+            for(int i=0;i<4;i++)vh.AddTriangle(k+i,k+(i+1)%4,k+4);
+        }
+
+        void Glow(VertexHelper vh,Vector2 p,float radius,Color ink,float opacity,float mid=.27f)
+        {
+            if(opacity<.01f)return;
+            int first=vh.currentVertCount;
+            Vertex(vh,p,ink,opacity);
+            for(int j=1;j<=2;j++){
+                float r=radius*(j==1?.34f:1);
+                for(int i=0;i<24;i++){
+                    Vertex(vh,p+Dir(i*15)*r,ink,j==1?opacity*mid:0);
+                    int n=first+1+(j-1)*24+i,k=n+(i==23?-23:1);
+                    if(j==1)vh.AddTriangle(first,k,n);
+                    else{vh.AddTriangle(n-24,k,n);vh.AddTriangle(n-24,k-24,k);}
+                }
+            }
+        }
+        void Vertex(VertexHelper vh,Vector2 p,Color ink,float power)
+        {
+            float border=Min(Min(p.x-window.xMin,window.xMax-p.x),Min(p.y-window.yMin,window.yMax-p.y));
+            ink.a=Clamp01(power)*Clamp01(border/Max(1,pitch*.12f));
+            vh.AddVert(p,ink,Vector2.zero);
+        }
+    }
+}

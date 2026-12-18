@@ -1,0 +1,203 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace GameLab.UI
+{
+    public sealed partial class TalkingBag
+    {
+        internal UiShowcase Owner { get; set; }
+        public BagExpression Expression { get; private set; }
+        const float QuietSeconds=8f;
+        float expressionTime,quiet,dragTime,sincePlaced;
+        bool quietSpent,empty,hurt,rare,aside,spoken,wasOpening;
+        Vector2 placedAt,lastPointer,previousSize,previousPosition;
+        float emptyAgain,hurtAgain;
+        float lastTouch,battleSpeech;
+        int pokes;
+        bool Poked=>Expression is BagExpression.Flinch or BagExpression.Protest or BagExpression.Sulk;
+
+        void TouchFace()
+        {
+            if(!root || root.CapturesGameInput || Arriving || Owner && Owner.Loot?.Opening==true)return;
+            var cursor=Pointer.current;
+            if(!Owner || Owner.active?.screen=="dialogue" || Folded || cursor==null ||
+               !cursor.press.wasReleasedThisFrame || !face.HitsEye(cursor.position.ReadValue())){
+                Requested?.Invoke("talk");
+                return;
+            }
+            float now=Time.unscaledTime;
+            if(pokes>0 && (now-lastTouch<.14f || Expression==BagExpression.Sulk && expressionTime<1.55f))return;
+            pokes=now-lastTouch>3.6f?1:Mathf.Min(3,pokes+1);
+            lastTouch=now;
+            sincePlaced=10;
+            Say("",true);
+            BeginExpression(pokes==1?BagExpression.Flinch:pokes==2?BagExpression.Protest:BagExpression.Sulk);
+            root.Play(root.Feedback.blink ? root.Feedback.blink : face.timing.blink);
+        }
+
+#if UNITY_EDITOR
+        public void PreviewExpression(BagExpression value)
+        {
+            if (!Owner || Owner.Run || !isActiveAndEnabled || root.reduceMotion) return;
+            EndExpression();
+            Say("",true);
+            sincePlaced=10;
+            BeginExpression(value);
+            preview=true;
+        }
+#endif
+        bool preview;
+
+        void ResetPerformance()
+        {
+            EndExpression();
+            if(battleSpeech>0){Say("",true);battleSpeech=0;}
+            face.ResetPose();
+            quiet=dragTime=0;
+            sincePlaced=10;
+            quietSpent=empty=hurt=rare=wasOpening=false;
+            pokes=0;
+            lastPointer=Pointer.current?.position.ReadValue()??Vector2.zero;
+        }
+
+        // 확정된 배치만 반응. 미리보기 취소나 거래 거절 제외
+        internal void Received(BagItem item)
+        {
+            if(item==null || !isActiveAndEnabled || !root || root.reduceMotion)return;
+            foreach(var view in grid.Items){
+                if(!view.isActiveAndEnabled || view.entry.source!=item)continue;
+                placedAt=face.FollowItem(view.icon.transform.position);
+                sincePlaced=0;
+                rare=(int)item.Record.tier>=2;
+                break;
+            }
+        }
+
+        void BeginExpression(BagExpression value)
+        {
+            EndExpression();
+            quiet=expressionTime=0;
+            spoken=false;
+            Expression=value;
+        }
+
+        void EndExpression()
+        {
+            Expression=BagExpression.None;
+            preview=false;
+            if(!aside)return;
+            aside=false;
+            speechAnchor.sizeDelta=previousSize;
+            speechAnchor.anchoredPosition=previousPosition;
+            speechAnchor.gameObject.SetActive(false);
+            face.Say("",speech,true);
+        }
+
+        void Comment(string text,AudioClip voice)
+        {
+            spoken=true;
+            if(!Owner || !root || root.CapturesGameInput ||
+               speechAnchor.gameObject.activeSelf || face.Speaking || Folded || Arriving)return;
+            float now=Time.unscaledTime;
+            if(!preview){
+                if(Expression==BagExpression.Empty && now<emptyAgain ||
+                   Expression==BagExpression.Hurt && now<hurtAgain)return;
+                if(Expression==BagExpression.Empty)emptyAgain=now+12;
+                if(Expression==BagExpression.Hurt)hurtAgain=now+12;
+            }
+            previousSize=speechAnchor.sizeDelta;
+            previousPosition=speechAnchor.anchoredPosition;
+            bool battle=Owner.Run ? Owner.Run.battlePanel.bag==this : Owner.currentPanel && Owner.currentPanel.battle;
+            UiWidget.Place(speechAnchor,battle ? new Rect(492,121,260,56) : new Rect(348,-76,244,54));
+            Say(text);
+            aside=true;
+            battleSpeech=0;
+            root.Play(voice);
+        }
+
+        void Act(ref BagPose pose,float dt)
+        {
+            expressionTime+=dt;
+            var profile=face.timing;
+            var (delay,duration,line,clip)=Expression switch{
+                BagExpression.Idle=>(1.84f,3.92f,"왜 그렇게 봐?",profile.idleVoice),
+                BagExpression.Empty=>(1.21f,3.5f,"조금 더 빌려줄까?",profile.emptyVoice),
+                BagExpression.Hurt=>(1.35f,3.64f,"잠깐. 숨 좀 골라.",profile.hurtVoice),
+                BagExpression.Strap=>(.52f,4.2f,"오른쪽 끈 좀 당겨 줘.",profile.strapVoice),
+                BagExpression.Flinch=>(1f,.93f,"",null),
+                BagExpression.Protest=>(.32f,2.72f,"야, 눈 찌르지 마.",profile.hurtVoice),
+                BagExpression.Sulk=>(.29f,2.48f,"아, 진짜!",profile.emptyVoice),
+                _=>(0f,0f,"",null)
+            };
+            if(expressionTime>=duration){EndExpression();return;}
+            pose.Act(Expression,expressionTime);
+            if(!spoken && expressionTime>=delay)Comment(line,clip);
+        }
+
+        void Perform(float dt,bool reduced)
+        {
+            bool low=Owner && Owner.LowHealth;
+            bool drained=mana.Limit>0 && mana.Value==0;
+            bool lostHealth=low && !hurt;
+            bool exhausted=drained && !empty;
+            hurt=low;empty=drained;
+            if(reduced){
+                BagPose reducedPose=default;
+                if(Poked && !Folded && root && !root.CapturesGameInput)Act(ref reducedPose,dt);
+                else EndExpression();
+                quiet=dragTime=0;sincePlaced=10;wasOpening=false;
+                face.Tick(dt,true,default,false);
+                return;
+            }
+
+            var pose=new BagPose{gaze=face.Aim(Poked)};
+            var pointer=Pointer.current;
+            var point=pointer?.position.ReadValue()??lastPointer;
+            bool input=(point-lastPointer).sqrMagnitude>1f || pointer?.press.isPressed==true ||
+                       Keyboard.current?.anyKey.isPressed==true;
+            lastPointer=point;
+            bool paused=root && (root.HasModal || root.IsBlocked) || Arriving;
+            var from=grid.TradePartner && grid.TradePartner.Preview!=null ? grid.TradePartner : grid;
+            var held=from.Preview;
+            bool dragging=held!=null || grid.IsDragging || root && root.Dragging;
+            bool opening=Owner && Owner.Bag==this && Owner.Loot?.Opening==true;
+            bool free=!paused && !dragging && !opening && !face.Directed && !Folded;
+            sincePlaced+=dt;
+            quiet=free && !input && !Moving && !face.Speaking?quiet+dt:0;
+            if(paused || dragging || opening || Folded || !preview && (Expression==BagExpression.Idle && input ||
+                Expression==BagExpression.Empty && !empty || Expression==BagExpression.Hurt && !hurt))
+                EndExpression();
+
+            if(opening){
+                pose.Chest(Owner.Loot.Elapsed);
+            }else if(dragging){
+                dragTime+=dt;
+                sincePlaced=10;
+                if(held!=null && root){
+                    pose.gaze=face.FollowItem(root.dragLayer.TransformPoint(from.PointerCenter));
+                    pose.Carry(dragTime,(int)held.Record.tier>=2);
+                }
+            }else if(!paused && !Folded){
+                if(!preview && wasOpening && Owner && Owner.FirstLoot)BeginExpression(BagExpression.Strap);
+                else if(!preview && lostHealth)BeginExpression(BagExpression.Hurt);
+                else if(!preview && exhausted && !low)BeginExpression(BagExpression.Empty);
+                else if(!quietSpent && quiet>=QuietSeconds && Expression==BagExpression.None && !hurt && !empty){
+                    quietSpent=true;
+                    BeginExpression(BagExpression.Idle);
+                }
+                if(sincePlaced<1.66f){
+                    EndExpression();
+                    pose.Land(sincePlaced,rare,placedAt);
+                }else if(Expression!=BagExpression.None){
+                    Vector2 focus=pose.gaze;
+                    Act(ref pose,dt);
+                    if(face.Directed && !Poked)pose.gaze=focus;
+                }else if(hurt){pose.smile=-.38f;pose.wide=.32f;pose.brow=-.24f;}
+                else if(empty){pose.smile=.48f;pose.squint=.35f;}
+            }
+            if(!dragging)dragTime=0;
+            wasOpening=opening;
+            face.Tick(dt,false,pose,Expression!=BagExpression.None || opening || sincePlaced<.42f);
+        }
+    }
+}

@@ -267,7 +267,7 @@ namespace GameLab.UI
                 Note(item.Record.effectKey is "Burn" or "Weaken" or "Boost"?"전투 효과를 준비 중이라 아직 쓸 수 없습니다.":
                     item.Record.category==ItemCategory.Gem?"보석을 옮기면 효과를 받는 장비가 달라져요.":
                     item.Record.category==ItemCategory.Consumable?"소모품은 전투 중에 사용할 수 있어요.":
-                    "끌어서 옮기고 휠이나 R로 돌리세요. 휴식처에서 장비에 마력을 부여할 수 있어요.");
+                    "휴식처에서 이 장비에 마력을 부여할 수 있어요.");
                 return;
             }
             if(!Show.PracticeTools){
@@ -311,8 +311,7 @@ namespace GameLab.UI
         {
             var root=Show.root;
             if(!clip)clip=fallback;
-            if(!clip || !root.voice || root.muted || root.volume<=0 || root.style.sounds.volume<=0)return;
-            root.voice.PlayOneShot(clip,root.style.sounds.volume*Mathf.Clamp01(root.volume));
+            if(!root.PlayContact(clip))return;
             LastBagSound=clip;
             BagSoundCount++;
         }
@@ -325,6 +324,7 @@ namespace GameLab.UI
         void PlaceSound(BagItem item,bool newLink)
         {
             Settle(item);
+            Show.Bag.Received(item);
             if(!Show.PracticeTools && !newLink){
                 foreach(var view in Grid.Items)
                     if(view.isActiveAndEnabled && view.entry.source==item)
@@ -432,14 +432,12 @@ namespace GameLab.UI
             Show.tooltip.icon.preserveAspect=true;
             Show.tooltip.Inspect((RectTransform)view.transform, Show.root.tooltipLayer,view.entry.icon,
                 TipTitle(d,item.Enhancement,Count(item)),Effect(item),view.entry.effect);
-            // The same anchor exists in the desk prefab even when the loot controls are hidden.
-            var layer=Show.root.tooltipLayer;
-            var tip=Show.tooltip.panel;
-            var anchor=(RectTransform)randomDrop.transform;
-            Vector2 below=layer.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
-            var pad=tip.rect.size*.5f+Vector2.one*14.4f;
-            tip.anchoredPosition=new Vector2(Mathf.Clamp(below.x,layer.rect.xMin+pad.x,layer.rect.xMax-pad.x),
-                Mathf.Clamp(below.y,layer.rect.yMin+pad.y,layer.rect.yMax-pad.y));
+            PlaceBagTip();
+        }
+
+        internal void PlaceBagTip()
+        {
+            Show.tooltip.PlaceAt(Show.root.tooltipLayer,(RectTransform)randomDrop.transform);
         }
 
         void Begin(BagItemView view)
@@ -584,7 +582,7 @@ namespace GameLab.UI
             if(!Expanding){if(!Sorting)ClearSelection();return;}
             if(!Model.ToggleExpansionCell(p))return;
             if(!Show.PracticeTools && Model.IsSelectedForExpansion(p))Show.Bag.Attend(Grid.CellCenter(p),0);
-            Note(Model.CanConfirmExpansion?"아래의 확장 확정을 누르면 선택한 칸이 열립니다.":
+            Note(Model.CanConfirmExpansion?"확정하면 선택한 칸이 열립니다.":
                 $"가방을 넓힐 칸을 {Model.SelectionTarget-Model.ExpansionSelection.Count}개 더 고르세요.");
         }
         public void ConfirmExpansion()
@@ -624,7 +622,7 @@ namespace GameLab.UI
             else bag.mana.Display(Target.Mana,PracticeTarget.MaxMana);
             if(!Expanding || Show.PracticeTools)CloseGrowth();
             if(Sorting){DisplayTray();return;}
-            bag.SetAction(Expanding?$"확장 확정  {Model.ExpansionSelection.Count}/{Model.SelectionTarget}":"정비 마치기","");
+            bag.SetAction(Expanding?$"확장 확정  {Model.ExpansionSelection.Count}/{Model.SelectionTarget}":Show.ReturnCaption("정비 마치기"),"");
             bag.action.button.interactable=!Expanding || Model.CanConfirmExpansion;
             bag.action.Refresh();
             var header=Show.currentPanel.Find("panel_j-header_0");
@@ -640,7 +638,6 @@ namespace GameLab.UI
                 expand.gameObject.SetActive(false);
                 enhance.gameObject.SetActive(false);
                 remove.gameObject.SetActive(false);
-                UiWidget.Place((RectTransform)discard.transform,new Rect(403.2f,WorkshopCard.ActionY-WorkshopCard.ActionHeight*.5f,273.6f,WorkshopCard.ActionHeight));
                 Detail();
                 return;
             }
@@ -670,6 +667,7 @@ namespace GameLab.UI
             SetAction(use,Show.PracticeTools && active && item.Record.category!=ItemCategory.Gem);
             SetAction(enhance,!Show.Run && active && item.Record.category!=ItemCategory.Consumable && item.Enhancement<InventoryActions.MaxEnhancement);
             SetAction(remove,active);
+            discard.gameObject.SetActive(!Show.Run || active);
             SetAction(discard,active);
             if(!ledgerVisible){
                 var leading=item==null?backing.rectTransform:status.rectTransform;

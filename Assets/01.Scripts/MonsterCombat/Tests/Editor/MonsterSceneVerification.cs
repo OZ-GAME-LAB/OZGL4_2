@@ -13,7 +13,7 @@ namespace OZGL4.MonsterTest.Editor
     internal static class MonsterSceneVerification
     {
         private const string ScenePath = "Assets/00.Scenes/Test/CHA/MonsterTestScene/MonsterQuarterViewTest.unity";
-        private const string PrefabFolder = "Assets/02.Prefabs/Monster/";
+        private const string PrefabFolder = "Assets/02.Prefabs/MonsterTest/Legacy/";
         private const string RunningKey = "OZGL4.MonsterSceneVerification.Running";
         private const string ResultKey = "OZGL4.MonsterSceneVerification.Result";
         private const BindingFlags InstancePrivate = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -130,6 +130,7 @@ namespace OZGL4.MonsterTest.Editor
                     VerifyEvent(2, "charge", 0);
                     Require((int)ReadField("preparedSupport") == 2,
                         "The support monster did not hold its charge pose into the next turn.");
+                    VerifyCharge(true);
                     Require(battle.Taunter != null && battle.Target == battle.Taunter,
                         "The physical monster's taunt no longer locks the target.");
                     Require(battle.Guard(), "The player could not guard after the charge.");
@@ -142,7 +143,9 @@ namespace OZGL4.MonsterTest.Editor
                     VerifyEvent(3, "heavyAttack", 6);
                     Require((int)ReadField("preparedSupport") == -1 && ReadField("manaSiphon") == null,
                         "An effect stayed active after its action ended.");
+                    VerifyCharge(false);
                     InvokeArena("ResetBattle");
+                    VerifyCharge(false);
                     var reset = (MonsterBattle)ReadField("battle");
                     Require(reset.Round == 1 && reset.PlayerHp == 100 && reset.PlayerMana == 3,
                         "Reset did not restore the opening battle state.");
@@ -159,6 +162,20 @@ namespace OZGL4.MonsterTest.Editor
                 Debug.LogException(error);
                 Finish(1);
             }
+        }
+
+        private static void VerifyCharge(bool active)
+        {
+            var actors = (MonsterTestCube[])ReadField("monsters");
+            var look = actors[2].GetComponent<MonsterAppearance>();
+            Require(look && look.Charging == active, $"Support charge should be {active}.");
+            var skins = actors[2].GetComponentsInChildren<SkinnedMeshRenderer>();
+            Require(skins.Any(r => r.enabled && r.sharedMesh), "Support model is not visible.");
+            var horns = skins.SingleOrDefault(r => r.sharedMesh && r.sharedMesh.name == "ChargeHorns");
+            if (horns)
+                Require(horns.enabled == active, $"Charge horn visibility should be {active}.");
+            Require(actors[2].transform.localPosition == ((Vector3[])ReadField("homes"))[2],
+                "Charge changed the support monster's root position.");
         }
 
         private static void VerifyScene()
@@ -205,8 +222,8 @@ namespace OZGL4.MonsterTest.Editor
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             Require(prefab != null && PrefabUtility.GetPrefabAssetType(prefab) == PrefabAssetType.Regular,
                 $"Expected an independent prefab at {path}.");
-            Require(!AssetDatabase.GetDependencies(path).Any(asset => asset.Contains("/MonsterTest/")),
-                $"The team prefab depends on test files: {path}.");
+            Require(!AssetDatabase.GetDependencies(path).Any(asset => asset != path && (asset.Contains("/MonsterTest/") || asset.Contains("/MonsterCombat/Tests/"))),
+                $"Unexpected test dependency in legacy prefab: {path}.");
             var clone = UnityEngine.Object.Instantiate(prefab);
             try
             {

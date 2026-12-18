@@ -30,14 +30,17 @@ namespace GameLab.UI
             ui.Show("shop");
         }
 
-        void PresentService()
+        void PresentService(BagItem item,bool selling)
         {
             switch(ui.active.screen)
             {
-                case "shop":market.Open(ui,Wallet.Gold,false,false);break;
+                case "shop":
+                    market.Open(ui,Wallet.Gold,false,false);
+                    market.RestoreSelection(item,selling);
+                    break;
                 case "forge":
-                    forge.Open(ui,lastForged,Wallet.Gold,false);
-                    Button(2,forged?"지도로":"휴식처로","forge-back");
+                    forge.Open(ui,item??lastForged,Wallet.Gold,false);
+                    Button(2,forged?UiShowcase.MapReturnCaption:"휴식처로","forge-back");
                     break;
                 case "map":PresentMap();break;
             }
@@ -72,7 +75,7 @@ namespace GameLab.UI
                     if(!Bag.TryEnhance(chosen,InventoryActions.MaxEnhancement)){forge.Reject();return true;}
                     lastForged=chosen;
                     Attempts--;
-                    Button(2,"지도로","forge-back");
+                    Button(2,UiShowcase.MapReturnCaption,"forge-back");
                     forge.Complete(Wallet.Gold);
                     return true;
             }

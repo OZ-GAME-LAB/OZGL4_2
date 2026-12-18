@@ -92,7 +92,7 @@ namespace GameLab.UI
 
         static readonly Color ice = new Color(.41f, .8f, 1);
         static readonly Color cream = new Color(1, .69f, .25f);
-        static readonly Vector2 moon = new Vector2(-403.8f, 14.6f);
+        static readonly Vector2 moon = new Vector2(-391.8f, 50.6f);
         void Star(Vector2 p, float size1, Color c, float strength, float phase)
         {
             if (strength < .003f) return;

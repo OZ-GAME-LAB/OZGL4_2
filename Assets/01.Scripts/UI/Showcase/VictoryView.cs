@@ -9,20 +9,62 @@ namespace GameLab.UI
     public sealed class VictoryView : MaskableGraphic
     {
         public CanvasGroup heading, earnings;
-        public TMP_Text title, gold, experience;
+        public TMP_Text title, experience;
+        [SerializeField] TMP_Text[] counts;
+        float ruleStart=192;
         public AnimationCurve unfold=AnimationCurve.EaseInOut(0,0,1,1);
         public const float Duration=2.24f;
         float reveal=1, shade=1, curtain, time=-1;
 
-        public void Bind(string title,string coins,string xp)
+        RectTransform banner, awards;
+        Vector2 bannerHome, awardsHome;
+        Vector3 bannerScale;
+
+        public void Bind(string caption,Vector3Int chests,string xp)
         {
-            this.title.text=title;
-            gold.text=coins;
+            title.text=caption;
+            // 등급별 묶음과 경험치만 가운데 정렬
+            const float gap=28;
+            float width=0;
+            for(int i=0;i<counts.Length;i++){
+                var label=counts[i];
+                var icon=(RectTransform)label.transform.parent;
+                icon.gameObject.SetActive(chests[i]>0);
+                if(chests[i]==0)continue;
+                label.text="×"+chests[i];
+                label.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,label.preferredWidth+2);
+                width+=icon.rect.width+label.rectTransform.rect.width+gap;
+            }
+            bool hasXp=!string.IsNullOrEmpty(xp);
+            experience.gameObject.SetActive(hasXp);
             experience.text=xp;
+            if(hasXp){
+                experience.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,experience.preferredWidth+4);
+                width+=experience.rectTransform.rect.width+gap;
+            }
+            float half=Mathf.Max(0,width-gap)*.5f;
+            float left=-half;
+            foreach(var label in counts){
+                var icon=(RectTransform)label.transform.parent;
+                if(!icon.gameObject.activeSelf)continue;
+                icon.anchoredPosition=new Vector2(left+icon.rect.width*.5f,icon.anchoredPosition.y);
+                left+=icon.rect.width+label.rectTransform.rect.width+gap;
+            }
+            var line=experience.rectTransform;
+            line.anchoredPosition=new Vector2(half-line.rect.width*.5f,line.anchoredPosition.y);
+            ruleStart=width>0?half*earnings.transform.localScale.x+26:0;
+            SetVerticesDirty();
         }
 
         public void Sample(float seconds,bool reduced)
         {
+            if(!banner){
+                banner=(RectTransform)heading.transform;
+                awards=(RectTransform)earnings.transform;
+                bannerHome=banner.anchoredPosition;
+                awardsHome=awards.anchoredPosition;
+                bannerScale=banner.localScale;
+            }
             time=reduced?-1:seconds;
             float t=reduced?1:seconds;
             float appear=unfold.Evaluate(Mathf.Clamp01(t/.48f));
@@ -31,9 +73,9 @@ namespace GameLab.UI
             curtain=Mathf.SmoothStep(0,1,(t-1.94f)/.30f);
             heading.alpha=appear*(1-curtain);
             earnings.alpha=Mathf.SmoothStep(0,1,(t-.28f)/.33f)*(1-curtain);
-            heading.transform.localScale=Vector3.one*(.89f+.11f*appear);
-            ((RectTransform)heading.transform).anchoredPosition=Vector2.down*(1-appear)*16.8f;
-            ((RectTransform)earnings.transform).anchoredPosition=Vector2.down*(1-earnings.alpha)*8.4f;
+            banner.localScale=bannerScale*(.89f+.11f*appear);
+            banner.anchoredPosition=bannerHome+Vector2.down*(1-appear)*16.8f;
+            awards.anchoredPosition=awardsHome+Vector2.down*(1-earnings.alpha)*8.4f;
             SetVerticesDirty();
         }
 
@@ -102,10 +144,11 @@ namespace GameLab.UI
                     Quad(new Vector2(from*s,y-.78f),new Vector2(from*s,y+.78f),
                          new Vector2(x,y+.54f),new Vector2(x,y-.54f),brass,faded);
                 }
-                Rule(226.8f,435.6f,-148.8f);
-                Diamond(214.8f*s,-148.8f,2.4f);
+                if(ruleStart>0 && ruleStart<409){
+                    Rule(ruleStart+12,435.6f,-148.8f);
+                    Diamond(ruleStart*s,-148.8f,2.4f);
+                }
             }
-            Diamond(0,-148.8f,3.6f);
         }
     }
 }

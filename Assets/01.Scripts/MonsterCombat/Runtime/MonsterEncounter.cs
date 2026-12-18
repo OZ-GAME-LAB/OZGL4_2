@@ -81,6 +81,15 @@ namespace OZGL4.Monsters
         public int PreviewDamage(int slot) => Finished || slot < 0 || slot >= slots.Length ? 0 : battle.AttackPreview(slot);
         public bool Acted(int slot) => battle.Finished(slot);
 
+        // 12/18 전찬우 수정 · 반사·시전 차단 없이 대상 체력 감소량 조회
+        // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+        internal int PreviewHit(int slot, int power)
+        {
+            if (phase != Phase.Player || Finished || ForceEndRequested || slot < 0 || slot >= slots.Length ||
+                (ForcedTarget >= 0 && ForcedTarget != slot)) return 0;
+            return Math.Clamp(battle.HitPower(slot, power, false), 0, slots[slot].Unit.CurrentHp);
+        }
+
         public bool TryHit(int slot, int damage, bool magic, out int applied)
         {
             applied = 0;

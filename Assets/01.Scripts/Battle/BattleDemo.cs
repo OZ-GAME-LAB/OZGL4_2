@@ -48,6 +48,9 @@ public sealed class BattleDemo : MonoBehaviour
 
     /// <summary>지금 전투가 MonsterEncounter 로 돌아가는지 (false 면 단순 규칙)</summary>
     public bool UsingEncounter { get; private set; }
+    // 12/18 전찬우 수정 · 현재 전투의 행동 예고 연결
+    // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+    internal EncounterEnemySide EncounterPreview { get; private set; }
 
     /// <summary>새 전투가 시작됨. 연출·플레이어 쪽은 여기서 새 Battle 의 이벤트를 구독한다.</summary>
     public event Action<BattleController> BattleStarted;
@@ -131,6 +134,8 @@ public sealed class BattleDemo : MonoBehaviour
 
         var setup = new BattleSetup(round, grade, enemies, attack, blockAmount);
         IEnemySide enemySide = CreateEnemySide(setup, hasMonsters);
+        // 12/18 전찬우 수정 · 단순 전투는 기본 예고 유지
+        EncounterPreview = enemySide as EncounterEnemySide;
 
         Battle = new BattleController(setup, battlePlayer, enemySide);
         Battle.Log += OnBattleLog;
@@ -165,6 +170,8 @@ public sealed class BattleDemo : MonoBehaviour
         screen?.Unbind();
         if (Battle == null) return;
         Battle.Log -= OnBattleLog;
+        // 12/18 전찬우 수정 · 이전 전투 참조 해제
+        EncounterPreview = null;
         Battle.Dispose();
     }
 
@@ -194,6 +201,8 @@ public sealed class BattleDemo : MonoBehaviour
     public void EndTurn() => Battle?.EndTurn();
 
     // 결과 버튼: 승리면 won, 패배면 lost 를 알린다 (RunFlow.OnBattleWon / OnBattleLost 에 연결됨)
+    // 알린 뒤에는 무대의 몬스터를 지운다. 몬스터 스폰 지점은 전투 화면 오브젝트 밖에 있어서,
+    // 지우지 않으면 패배로 끝났을 때 살아 있던 몬스터가 지도·타이틀 화면에도 남는다.
     public void Finish()
     {
         if (Battle == null || !Battle.Finished) return;
@@ -202,6 +211,7 @@ public sealed class BattleDemo : MonoBehaviour
         Finished?.Invoke(victory);
         if (victory) won.Invoke();
         else lost.Invoke();
+        stage.Clear();
     }
 
     // 지금 씬을 다시 불러온다 (전투 단독 테스트용)

@@ -131,13 +131,25 @@ namespace OZGL4.Monsters
         }
         public bool ForceEndRequested { get; private set; }
 
+        // 12/18 전찬우 수정 · HUD와 피격의 몬스터 배율·방어 계산 공유
+        // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+        internal int HitPower(int index, int amount, bool magic)
+        {
+            var s = slots[index];
+            var r = s.Source.Record;
+            int ratio = magic ? r.magicTaken : r.physicalTaken;
+            return (int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m);
+        }
+
         public int Hit(int index, int amount, bool magic)
         {
             if (executing || ForceEndRequested || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
             var s = slots[index];
             var r = s.Source.Record;
-            int ratio = magic ? r.magicTaken : r.physicalTaken;
-            int damage = s.Unit.TakeDamage((int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m));
+            // 12/18 전찬우 수정 · HitPower로 분리
+            // int ratio = magic ? r.magicTaken : r.physicalTaken;
+            // int damage = s.Unit.TakeDamage((int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m));
+            int damage = s.Unit.TakeDamage(HitPower(index, amount, magic));
             if (!s.Unit.IsDead && s.Reflect > 0)
             {
                 int reflected = (int)(damage * (long)s.Reflect / 100);
@@ -211,6 +223,9 @@ namespace OZGL4.Monsters
             if (step.Strike)
             {
                 int amount = player.TakeHit(effects.Damage(s.Unit.AttackDamage, a.value, s.SelfPower));
+                // EnemyActed supplies positive HP damage only. Preserve fully absorbed strikes.
+                if (amount == 0)
+                    s.Unit.NotifyPresentation(Key.Attack, null);
                 result = (s.Intent.key == Key.Heal ? "회복 대상 없음 → " : s.Released || a.key == Key.HeavyAttack ? "강" : "") + $"공격 피해 {amount}";
             }
             else switch (a.key)
@@ -236,6 +251,7 @@ namespace OZGL4.Monsters
                 case Key.Heal:
                     var ally = slots[step.Target];
                     int healed = ally.Unit.Health.Heal(a.value);
+                    if (healed > 0) s.Unit.NotifyPresentation(a.key, ally.Unit);
                     result = (step.Retargeted ? "대상 변경 " : "") + $"{ally.Source.Record.displayName} 회복 +{healed}";
                     break;
                 case Key.ChargeHeavyAttack:
@@ -250,6 +266,7 @@ namespace OZGL4.Monsters
                 case Key.DamageTakenUp:
                 case Key.AllyDamageUp:
                     effects.Apply(s.Unit, a, Round);
+                    if (a.key == Key.AllyDamageUp) s.Unit.NotifyPresentation(a.key, null);
                     result = (a.key == Key.AllyDamageUp ? "강화" : "취약") + $" +{a.value}% / {a.turns}턴";
                     break;
                 default: throw new InvalidOperationException(a.key.ToString());

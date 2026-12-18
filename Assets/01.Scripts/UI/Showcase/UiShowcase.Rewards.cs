@@ -23,7 +23,12 @@ namespace GameLab.UI
             victory=currentPanel.GetComponentInChildren<VictoryView>(true);
             if(!victory)return;
             advanced=false;
-            victory.Bind(active.mode=="elite"?"엘리트 전투 승리":"전투 승리",active.gold,active.experience);
+            if(Run)Run.PresentVictory(victory);
+            else{
+                var counts=Vector3Int.zero;
+                counts[UiRehearsal.ChestGrade(active)-1]=1;
+                victory.Bind(active.mode=="elite"?"엘리트 전투 승리":"전투 승리",counts,active.experience);
+            }
             victory.gameObject.SetActive(true);
             victory.transform.SetAsLastSibling();
             victory.Sample(0,root.reduceMotion);

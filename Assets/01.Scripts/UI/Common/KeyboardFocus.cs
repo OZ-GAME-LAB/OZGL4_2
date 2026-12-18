@@ -16,6 +16,56 @@ namespace GameLab.UI
         readonly Vector3[] corners = new Vector3[4];
         UiRoot root;
         bool keyboard;
+        Component pointed, inspected;
+
+        internal static void Point(Component target,bool enter)
+        {
+            var focus=target.GetComponentInParent<KeyboardFocus>();
+            if(!focus){Inspect(target,enter);return;}
+            if(enter)focus.pointed=target;
+            else if(focus.pointed==target)focus.pointed=null;
+            if(!focus.keyboard)focus.Present(focus.pointed);
+        }
+
+        static void Inspect(Component target,bool active)
+        {
+            if(!target)return;
+            if(target is BagItemView item && item.owner)item.owner.Hover(active?item:null);
+            else if(target is InventoryPickButton drop)drop.Inspect(active);
+        }
+
+        void Present(Component target)
+        {
+            if(inspected==target)return;
+            Inspect(inspected,false);
+            inspected=target;
+            Inspect(inspected,true);
+        }
+
+        static int Order(Selectable option)
+        {
+            if(option is TMP_InputField)return 1;
+            if(!option.TryGetComponent<UiControl>(out var c)){
+                if(option is Button b && b.GetComponentInParent<ItemBrowser>() is ItemBrowser book && book.ViewerButton(b))return 5;
+                return 4;
+            }
+            var cmd=c.command;
+            if(cmd=="tier")return 2;
+            if(cmd!=null && cmd.StartsWith("item:"))return 3;
+            if(cmd=="go:village" || cmd=="travel")return 6;
+            return 0;
+        }
+
+        void SortPage()
+        {
+            // 같은 그룹은 화면에 놓인 순서 유지
+            for(int i=1;i<choices.Count;i++){
+                var item=choices[i];
+                int order=Order(item), j=i;
+                while(j>0 && Order(choices[j-1])>order){choices[j]=choices[j-1];j--;}
+                choices[j]=item;
+            }
+        }
 
         void Awake() => root = GetComponent<UiRoot>();
 
@@ -38,6 +88,8 @@ namespace GameLab.UI
             var scope = root.NavigationScope;
             if (!keyboard || !scope || !es)
             {
+                if(pointed && !pointed.gameObject.activeInHierarchy)pointed=null;
+                Present(scope && pointed && pointed.transform.IsChildOf(scope)?pointed:null);
                 Hide();
                 return;
             }
@@ -47,6 +99,9 @@ namespace GameLab.UI
             if (tab || arrow && !Eligible(current, scope))
             {
                 scope.GetComponentsInChildren(false, choices);
+                choices.RemoveAll(o=>!Eligible(o,scope));
+                if(choices.Exists(o=>o.TryGetComponent<UiControl>(out var c) && (c.command=="travel" || c.command=="tier")))
+                    SortPage();
                 int step = tab && keys.shiftKey.isPressed ? -1 : 1;
                 int start = choices.IndexOf(current);
                 if (start < 0 && step < 0) start = 0;
@@ -60,7 +115,8 @@ namespace GameLab.UI
                 }
                 choices.Clear();
             }
-            if (!Eligible(current, scope)) { Hide(); return; }
+            if (!Eligible(current, scope)) { Present(null); Hide(); return; }
+            Present(current is InventoryPickButton ? current : current.GetComponent<BagItemView>());
             var target = (RectTransform)current.transform;
             if (current.TryGetComponent<UiControl>(out var control) && control.visual &&
                 control.frame && control.frame.enabled && control.frame.sprite)
@@ -76,13 +132,14 @@ namespace GameLab.UI
 
         static bool Eligible(Selectable option, Transform scope) =>
             option && option.isActiveAndEnabled && option.IsInteractable() &&
-            option.navigation.mode != Navigation.Mode.None && option.transform.IsChildOf(scope);
+            option.navigation.mode != Navigation.Mode.None && option.transform.IsChildOf(scope) &&
+            (!option.TryGetComponent<UiControl>(out var c) || c.command!="item-search");
 
         void Hide()
         {
             if (marker && marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
         }
 
-        void OnDisable() { keyboard = false; Hide(); }
+        void OnDisable() { keyboard = false; pointed=inspected=null; Hide(); }
     }
 }

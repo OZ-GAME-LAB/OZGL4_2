@@ -38,6 +38,7 @@ namespace OZGL4.MonsterTest
         BossArena boss;
         int GuardValue => boss ? boss.Block : MonsterTestReceiver.BlockPerUse;
         Camera view;
+        float stageSize;
         Font font;
         int selected;
         string error;
@@ -68,6 +69,10 @@ namespace OZGL4.MonsterTest
                 arena.presentation = (IMonsterArenaView)owner;
                 arena.boss = owner as BossArena;
                 arena.presentation.Bind(arena);
+                foreach (var slot in arena.Slots)
+                    if (slot.Unit.TryGetComponent<MonsterAppearance>(out var appearance))
+                        appearance.Face(player.position);
+                arena.stageSize = camera.orthographicSize;
                 arena.Resize();
                 arena.Restart();
             }
@@ -86,7 +91,7 @@ namespace OZGL4.MonsterTest
             field = new Rect(0, Top, width / scale, height / scale - Top - Bottom);
             view.rect = new Rect(0, Bottom * scale / height, 1, field.height * scale / height);
             view.aspect = field.width / field.height;
-            view.orthographicSize = Mathf.Max(4.15f, 7.6f / view.aspect);
+            view.orthographicSize = stageSize * Mathf.Max(1f, (16f / 9f) / view.aspect);
         }
 
         void Update()
@@ -163,10 +168,11 @@ namespace OZGL4.MonsterTest
             Battle = new MonsterActionResolver(Slots, Hero);
             Battle.Log += Record;
             Battle.Restart();
+            foreach (var slot in Slots) slot.Unit.ResetAppearance();
             selected = 0;
             history.Clear();
             Refresh();
-            Record("카드 또는 큐브 선택 / 행동마다 마나 1 소모");
+            Record("카드 또는 몬스터 선택 / 행동마다 마나 1 소모");
         }
 
         void OnDestroy()
@@ -183,7 +189,8 @@ namespace OZGL4.MonsterTest
 
         void Refresh()
         {
-            foreach (var s in Slots) s.Unit.gameObject.SetActive(!s.Unit.IsDead);
+            foreach (var s in Slots)
+                if (s.Unit.IsDead) s.Unit.HideDefeated();
             if (Battle.Taunt >= 0) selected = Battle.Taunt;
             else if (Slots[selected].Unit.IsDead && !Done) selected = Array.FindIndex(Slots, s => !s.Unit.IsDead);
         }

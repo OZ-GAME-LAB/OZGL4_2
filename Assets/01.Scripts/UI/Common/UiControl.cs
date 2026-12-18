@@ -30,7 +30,7 @@ namespace GameLab.UI
         }
         void Click(){
             if(root&&root.IsBlocked)return;
-            if(root)root.PlayButton(ClickSound ? ClickSound : style.sounds.ButtonClick);
+            if(root)root.PlayButton(ClickSound);
             Clicked?.Invoke(this);
         }
         public void OnPointerEnter(PointerEventData d){hovered=true;Refresh();Pointed?.Invoke(this);}

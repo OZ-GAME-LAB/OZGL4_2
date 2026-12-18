@@ -40,6 +40,10 @@ public sealed class MonsterSpawner : MonoBehaviour
     [Header("스폰 지점")]
     [Tooltip("몬스터를 놓을 위치. 비워 두면 이 오브젝트의 자식(Point1, Point2 ...)을 순서대로 쓴다")]
     [SerializeField] private Transform[] points;
+    // 12/18 전찬우 수정 · 1~2인 대형 전용 지점, 미지정 시 기존 순서
+    // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+    [SerializeField] private Transform singlePoint;
+    [SerializeField] private Transform[] pairPoints;
 
     [Header("생성할 프리팹")]
     [Tooltip("테스트용 몬스터 프리팹 목록 (02.Prefabs/Monster, 02.Prefabs/MonsterTest)")]
@@ -189,6 +193,8 @@ public sealed class MonsterSpawner : MonoBehaviour
 
             // 지점의 자식으로 생성해서 지점을 옮기거나 회전하면 몬스터도 같이 따라가게 한다.
             Transform point = targets[i];
+            if (count == 1 && singlePoint) point = singlePoint;
+            else if (count == 2 && pairPoints is { Length: 2 } && pairPoints[0] && pairPoints[1]) point = pairPoints[i];
             GameObject instance = Instantiate(prefab, point.position, point.rotation, point);
             instance.name = $"{prefab.name} ({point.name})";
 

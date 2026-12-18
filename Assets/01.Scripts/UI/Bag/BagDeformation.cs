@@ -74,7 +74,7 @@ namespace GameLab.UI
         }
 
         public void Sample(float time, Vector2 recoil, bool reduce, float reactionTime, float strength,
-            float placementTime, float impulse, float aperture, float landing)
+            float placementTime, float impulse, float aperture, float landing, in BagPose expression)
         {
             bool active = !reduce && (reactionTime < 1.15f || placementTime < .8f || landing < 1);
             if (reduce && reduced && !moving) return;
@@ -106,23 +106,24 @@ namespace GameLab.UI
                 angles[i] = track.degrees*wave;
             }
 
-            float tilt = Angle(Joint.Face) + .28f * breath - .09f * HemOffset;
+            float tilt = Angle(Joint.Face) + .28f * breath - .09f * HemOffset + expression.lean;
             faceSin = Mathf.Sin(tilt*Mathf.Deg2Rad);
             faceCos = Mathf.Cos(tilt*Mathf.Deg2Rad)-1;
             medalSin = Mathf.Sin(Angle(Joint.Medal)*Mathf.Deg2Rad);
             medalCos = Mathf.Cos(Angle(Joint.Medal)*Mathf.Deg2Rad)-1;
             side = recoil.x*.16f;
-            heave = recoil.y*.1f - 2.48f*breath + .48f*HemOffset;
+            heave = recoil.y*.1f - 2.48f*breath + .48f*HemOffset - expression.rise;
             glide = reduce ? 0 : 1.16f*Mathf.Sin(time*1.87f)-1.14f*Angle(Joint.LeftWing);
             flutter = reduce ? 0 : 1.18f*Mathf.Sin(time*2.3f+.4f)+.50f*Angle(Joint.RightWing);
 
             Attach(eye, eyeHome, tilt);
             Attach(mouth, mouthHome, tilt);
-            Attach(Joint.Zip, Angle(Joint.Zip)+tilt-(reduce ? 0 : aperture*7));
+            Attach(Joint.Zip, Angle(Joint.Zip)+tilt+expression.zip-(reduce ? 0 : aperture*7));
+            joints[(int)Joint.Zip].anchoredPosition+=new Vector2(-.34f*expression.mouth,expression.smile*1.8f-.57f*expression.mouth);
             Attach(Joint.Buckle, tilt+Angle(Joint.RightWing)*.58f);
-            Attach(Joint.Key, Angle(Joint.Key)*SwingGain);
-            Attach(Joint.Star, Angle(Joint.Star)*SwingGain, Fold*Slide);
-            Attach(Joint.Tassel, Angle(Joint.Tassel)*SwingGain);
+            Attach(Joint.Key, Angle(Joint.Key)*SwingGain+expression.key);
+            Attach(Joint.Star, Angle(Joint.Star)*SwingGain+expression.star, Fold*Slide);
+            Attach(Joint.Tassel, Angle(Joint.Tassel)*SwingGain+expression.tassel);
 
             bool all = moving || active || reduced!=reduce;
             foreach (var panel in panels) panel.Refresh(all);

@@ -20,6 +20,22 @@ namespace GameLab.UI
                 var path=AssetDatabase.GUIDToAssetPath(guid);
                 var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if(!prefab){errors.Add(path);continue;}
+                foreach(var hud in prefab.GetComponentsInChildren<BattleHud>(true)){
+                    var cue=hud.itemCue;
+                    if(!cue || !cue.remnant || cue.bag!=hud.panel.bag || cue.raycastTarget || cue.remnant.raycastTarget)
+                        errors.Add(path+" 전투 아이템 연출 참조 또는 입력 차단");
+                    else if(!cue.steel || !cue.brace || !cue.arcane || !cue.elixir)
+                        errors.Add(path+" 전투 아이템 사용음 누락");
+                }
+                foreach(var face in prefab.GetComponentsInChildren<BagFace>(true)){
+                    var motion=face.timing;
+                    if(!motion || !motion.idleVoice || !motion.emptyVoice || !motion.hurtVoice || !motion.strapVoice || !motion.blink)
+                        errors.Add(path+" 가방 반응음 누락");
+                    foreach(var part in new[]{face.lid,face.iris,face.jaw}){
+                        if(!part || !part.TryGetComponent<BagExpressionMesh>(out var mesh) || !mesh.enabled || mesh.Face!=face)
+                            errors.Add(path+" 눈·지퍼 표정 연결 누락");
+                    }
+                }
                 if(prefab.TryGetComponent<UiRoot>(out var root)){
                     var scaler=root.GetComponent<UnityEngine.UI.CanvasScaler>();
                     if(!scaler || scaler.uiScaleMode!=UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize ||

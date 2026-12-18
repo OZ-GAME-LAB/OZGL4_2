@@ -50,8 +50,14 @@ namespace GameLab.UI
             commands=new CommandBuffer{name="Codex cover and leaves"};
             parameters??=new MaterialPropertyBlock();
             var rect=spread.rectTransform;
-            var center=stage.rectTransform.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
-            parameters.SetVector("_Page",new Vector4(rect.rect.width*.5f,rect.rect.height,center.x,center.y));
+            // 펼친 책과 같은 좌표계로 표지 투영
+            var space=stage.rectTransform;
+            var size=space.rect.size;
+            parameters.SetVector("_CanvasToClip",new Vector4(2/size.x,2/size.y,0,0));
+            Vector2 min=space.InverseTransformPoint(rect.TransformPoint(rect.rect.min));
+            Vector2 max=space.InverseTransformPoint(rect.TransformPoint(rect.rect.max));
+            var center=(min+max)*.5f;
+            parameters.SetVector("_Page",new Vector4((max.x-min.x)*.5f,max.y-min.y,center.x,center.y));
             stage.texture=buffer;
             stage.gameObject.SetActive(true);
             stage.transform.SetAsLastSibling();

@@ -18,6 +18,7 @@ Shader "GameLab/UI/CodexBinding"
             sampler2D _Spread, _Cover;
             float _Open;
             float4 _Page; // half width, height and centre in canvas units
+            float2 _CanvasToClip;
             float4 _Cover_TexelSize;
             struct V { float4 pos:POSITION; float4 info:TEXCOORD0; };
             struct P { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 info:TEXCOORD1; };
@@ -57,7 +58,7 @@ Shader "GameLab/UI/CodexBinding"
                 float k=1-z/5400;
                 P o;
                 xy+=_Page.zw*settle;
-                o.pos=float4(xy.x/800,xy.y/450,.62-z*.00056,k);
+                o.pos=float4(xy*_CanvasToClip,.62-z*.00056,k);
                 #if UNITY_UV_STARTS_AT_TOP
                     o.pos.y=-o.pos.y;
                 #endif

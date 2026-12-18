@@ -22,16 +22,14 @@ namespace OZGL4.MonsterTest
         private static readonly Color MeleeContactColor = new Color32(255, 219, 151, 255);
         private static readonly Color MagicOrbColor = new Color32(217, 179, 255, 255);
         private static readonly Color ManaSiphonColor = new Color32(153, 213, 255, 255);
-        private static readonly Color ChargeColor = new Color32(244, 174, 112, 230);
         private static readonly Color HealColor = new Color32(143, 233, 185, 255);
         private static readonly Color SelectionGold = new Color32(240, 198, 139, 255);
         private static readonly Color GuardColor = new Color32(169, 221, 197, 255);
         private static readonly Color GuardPanel = new Color32(36, 43, 42, 255);
         private const float MagicCastTime = 0.24f;
+        private const float MagicFlightTime = 0.42f;
         private const float MagicHitTime = 0.205f;
         private const float ManaSiphonTime = 0.46f;
-        private const float ChargePoseTime = 0.24f;
-        private const float ChargeSink = 0.075f;
 
         [SerializeField] private Camera battleCamera = null;
         [SerializeField] private Transform playerCube = null;
@@ -59,9 +57,7 @@ namespace OZGL4.MonsterTest
         private EnemyHeal heal;
         private ManaSiphon manaSiphon;
         private int preparedSupport = -1;
-        private Vector3 chargeGround;
         private double chargeStarted;
-        private float chargeProgress;
         private TaskCompletionSource<bool> chargeAnimation;
         private string damageText;
         private double damageUntil;
@@ -204,6 +200,8 @@ namespace OZGL4.MonsterTest
             ClearCharge();
             battle?.Dispose();
             states = monsters.Select(monster => monster.CreateState()).ToArray();
+            foreach (var monster in monsters)
+                if (monster.TryGetComponent<OZGL4.Monsters.MonsterUnit>(out var unit)) unit.ResetAppearance();
             battle = new MonsterBattle(states);
             battle.StateChanged += RefreshCubes;
             ResetStage();
@@ -230,7 +228,14 @@ namespace OZGL4.MonsterTest
             for (int i = 0; i < monsters.Length; i++)
             {
                 if (!states[i].IsAlive)
+                {
                     monsters[i].transform.localPosition = homes[i];
+                    if (monsters[i].TryGetComponent<OZGL4.Monsters.MonsterUnit>(out var unit))
+                    {
+                        unit.HideDefeated();
+                        continue;
+                    }
+                }
                 monsters[i].SetAlive(states[i].IsAlive);
             }
 
@@ -336,8 +341,6 @@ namespace OZGL4.MonsterTest
                 Vector3 extents = monster.HitBounds.extents;
                 float radius = Mathf.Max(extents.x, extents.z) * 1.58f;
                 selectionRing.position = monster.HitCenter + Vector3.up * (0.018f - extents.y);
-                if (selected == preparedSupport)
-                    selectionRing.position = new Vector3(selectionRing.position.x, chargeGround.y + 0.018f, selectionRing.position.z);
                 selectionRing.localScale = new Vector3(radius, 1f, radius);
             }
 
@@ -413,8 +416,13 @@ namespace OZGL4.MonsterTest
             return strike.Done.Task;
         }
 
-        private Vector3 GetMeleeContact(MonsterTestCube monster, Vector3 start) =>
-            start + MonsterContact.Offset(monster.HitBounds, playerHitbox.bounds);
+        private Vector3 GetMeleeContact(MonsterTestCube monster, Vector3 start)
+        {
+            var offset = MonsterContact.Offset(monster.HitBounds, playerHitbox.bounds);
+            if (monster.TryGetComponent<OZGL4.Monsters.MonsterAppearance>(out var look))
+                offset = look.LimitApproach(monster.HitBounds, playerHitbox.bounds, offset);
+            return start + offset;
+        }
 
         private void UpdateStrike()
         {
@@ -427,12 +435,13 @@ namespace OZGL4.MonsterTest
                 FinishStrike(current, false);
                 return;
             }
-            double now = Time.realtimeSinceStartupAsDouble;
+            double now = Time.timeAsDouble;
             float elapsed = (float)(now - current.PhaseStarted);
             switch (current.Phase)
             {
                 case StrikePhase.Casting:
-                    if (elapsed >= MagicCastTime)
+                    if (current.Look) current.Look.AttackAt(Mathf.Min(elapsed, current.Cast));
+                    if (elapsed >= current.Cast)
                     {
                         current.Phase = StrikePhase.Flight;
                         current.PhaseStarted = now;
@@ -440,7 +449,8 @@ namespace OZGL4.MonsterTest
                     break;
                 case StrikePhase.Flight:
                 {
-                    float progress = Mathf.Clamp01(elapsed / 0.42f);
+                    float progress = Mathf.Clamp01(elapsed / MagicFlightTime);
+                    if (current.Look) current.Look.Return(elapsed, 0);
                     current.ProjectilePosition = Vector3.LerpUnclamped(current.Start, current.Contact, progress);
                     if (progress >= 1f)
                         ApplyStrikeImpact(current, now);
@@ -448,14 +458,19 @@ namespace OZGL4.MonsterTest
                 }
                 case StrikePhase.Approach:
                 {
-                    float progress = Mathf.Clamp01(elapsed / (current.Heavy ? 0.62f : 0.56f));
-                    current.Attacker.position = Vector3.LerpUnclamped(current.Start, current.Contact, Mathf.SmoothStep(0f, 1f, progress));
-                    if (progress >= 1f)
+                    float duration = current.Look ? current.Travel + current.Cast : current.Heavy ? .62f : .56f;
+                    float progress = current.Look ? current.Look.Advance(elapsed, current.Travel)
+                        : Mathf.SmoothStep(0, 1, elapsed / duration);
+                    current.Attacker.position = Vector3.Lerp(current.Start, current.Contact, progress);
+                    if (elapsed >= duration)
                         ApplyStrikeImpact(current, now);
                     break;
                 }
                 case StrikePhase.Contact:
-                    if (elapsed >= (current.Ranged ? MagicHitTime : current.Heavy ? 0.23f : 0.19f))
+                    if (current.Ranged && current.Look) current.Look.Return(elapsed + MagicFlightTime, 0);
+                    float pause = current.Ranged && current.Look ? Mathf.Max(MagicHitTime, current.Look.FollowThrough - MagicFlightTime)
+                        : current.Ranged ? MagicHitTime : current.Heavy ? .23f : .19f;
+                    if (elapsed >= pause)
                     {
                         if (current.Ranged)
                             FinishStrike(current, false);
@@ -468,9 +483,11 @@ namespace OZGL4.MonsterTest
                     break;
                 case StrikePhase.Recovery:
                 {
-                    float progress = Mathf.Clamp01(elapsed / (current.Heavy ? 0.39f : 0.36f));
-                    current.Attacker.position = Vector3.LerpUnclamped(current.Contact, current.Start, Mathf.SmoothStep(0f, 1f, progress));
-                    if (progress >= 1f)
+                    float duration = current.Look ? current.Travel + current.Look.FollowThrough : current.Heavy ? .39f : .36f;
+                    float progress = current.Look ? current.Look.Return(elapsed, current.Travel)
+                        : Mathf.SmoothStep(0, 1, elapsed / duration);
+                    current.Attacker.position = Vector3.Lerp(current.Contact, current.Start, progress);
+                    if (elapsed >= duration)
                         FinishStrike(current, false);
                     break;
                 }
@@ -491,6 +508,7 @@ namespace OZGL4.MonsterTest
 
         private void FinishStrike(EnemyStrike current, bool canceled)
         {
+            if (current.Look) current.Look.FinishAction();
             if (!current.Ranged && current.Attacker != null)
                 current.Attacker.localPosition = homes[current.Index];
             strike = null;
@@ -523,7 +541,7 @@ namespace OZGL4.MonsterTest
                 return;
             }
 
-            double now = Time.realtimeSinceStartupAsDouble;
+            double now = Time.timeAsDouble;
             float elapsed = (float)(now - current.PhaseStarted);
             if (current.Restored.HasValue)
             {
@@ -566,7 +584,7 @@ namespace OZGL4.MonsterTest
             manaSiphon = new ManaSiphon(recipient, impact);
             damageText = null;
             if (battle != null && battle.PlayerMana == 0)
-                ApplyManaBurn(manaSiphon, Time.realtimeSinceStartupAsDouble);
+                ApplyManaBurn(manaSiphon, Time.timeAsDouble);
             return manaSiphon.Done.Task;
         }
 
@@ -576,7 +594,7 @@ namespace OZGL4.MonsterTest
             if (current == null)
                 return;
 
-            double now = Time.realtimeSinceStartupAsDouble;
+            double now = Time.timeAsDouble;
             float elapsed = (float)(now - current.PhaseStarted);
             if (current.Burned.HasValue)
             {
@@ -613,9 +631,8 @@ namespace OZGL4.MonsterTest
 
             preparedSupport = Array.IndexOf(states, actor);
             MonsterTestCube monster = monsters[preparedSupport];
-            chargeGround = new Vector3(monster.HitCenter.x, monster.HitBounds.min.y, monster.HitCenter.z);
-            chargeProgress = 0f;
-            chargeStarted = Time.realtimeSinceStartupAsDouble;
+            monster.GetComponent<OZGL4.Monsters.MonsterAppearance>()?.SetCharging(true);
+            chargeStarted = Time.timeAsDouble;
             chargeAnimation = new TaskCompletionSource<bool>();
             impact();
             return chargeAnimation.Task;
@@ -632,11 +649,8 @@ namespace OZGL4.MonsterTest
                 return;
             }
 
-            float elapsed = (float)(Time.realtimeSinceStartupAsDouble - chargeStarted);
-            chargeProgress = Mathf.Clamp01(elapsed / ChargePoseTime);
-            monsters[preparedSupport].transform.localPosition = homes[preparedSupport] -
-                Vector3.up * Mathf.SmoothStep(0f, ChargeSink, chargeProgress);
-            if (chargeProgress >= 1f)
+            float elapsed = (float)(Time.timeAsDouble - chargeStarted);
+            if (elapsed >= OZGL4.Monsters.MonsterAppearance.ChargePoseTime)
             {
                 TaskCompletionSource<bool> complete = chargeAnimation;
                 chargeAnimation = null;
@@ -649,8 +663,8 @@ namespace OZGL4.MonsterTest
             if (preparedSupport < 0)
                 return;
 
-            Transform actor = monsters[preparedSupport].transform;
-            actor.localPosition = homes[preparedSupport];
+            if (monsters[preparedSupport])
+                monsters[preparedSupport].GetComponent<OZGL4.Monsters.MonsterAppearance>()?.SetCharging(false);
             preparedSupport = -1;
             TaskCompletionSource<bool> complete = chargeAnimation;
             chargeAnimation = null;
@@ -711,7 +725,7 @@ namespace OZGL4.MonsterTest
         {
             Rect area = layout.Header;
             DrawPanel(area);
-            GUI.Label(new Rect(area.x + 14f, area.y + 13f, 238f, 31f), "큐브 전투 HUD", heading);
+            GUI.Label(new Rect(area.x + 14f, area.y + 13f, 238f, 31f), "몬스터 전투", heading);
             string phase = battle.HasWon ? "승리" : battle.HasLost ? "패배" : InputLocked ? "몬스터 턴" : "플레이어 턴";
             GUI.Label(new Rect(area.xMax - 450f, area.y + 14f, 215f, 28f), $"{battle.Round} 라운드  ·  {phase}", right);
             int alive = states.Count(monster => monster.IsAlive);
@@ -778,9 +792,6 @@ namespace OZGL4.MonsterTest
             DrawBorder(arena, Line);
             GUI.BeginGroup(arena);
 
-            if (preparedSupport >= 0)
-                DrawChargeCracks(arena);
-
             if (heal != null)
                 DrawHeal(arena);
             else if (manaSiphon != null)
@@ -812,7 +823,7 @@ namespace OZGL4.MonsterTest
             else if (chargeAnimation != null)
                 DrawStageStatus(arena, "버퍼형 · 강공격 준비", 230f);
 
-            if (damageText != null && Time.realtimeSinceStartupAsDouble < damageUntil)
+            if (damageText != null && Time.timeAsDouble < damageUntil)
             {
                 Vector2 anchor = StagePoint(arena, playerCube.position + Vector3.up * 0.9f);
                 DrawStageCallout(arena, anchor, damageText, HitColor, damage, 196f, 34f, 8f);
@@ -823,40 +834,6 @@ namespace OZGL4.MonsterTest
 
         private Vector2 StagePoint(Rect arena, Vector3 world) =>
             ToHudPoint(battleCamera.WorldToScreenPoint(world)) - arena.position;
-
-        private void DrawChargeCracks(Rect arena)
-        {
-            if (Event.current.type != EventType.Repaint)
-                return;
-
-            Bounds bounds = monsters[preparedSupport].HitBounds;
-            float extent = Mathf.Max(bounds.extents.x, bounds.extents.z);
-            float length = Mathf.Lerp(0.36f, 0.84f, chargeProgress) * extent;
-            for (int i = 0; i < 3; i++)
-            {
-                float angle = 0.35f + i * 2.1f;
-                Vector3 direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                Vector3 jag = Vector3.Cross(Vector3.up, direction) * (extent * 0.28f);
-                float edge = Mathf.Min(bounds.extents.x / Mathf.Abs(direction.x), bounds.extents.z / Mathf.Abs(direction.z));
-                Vector3 start = chargeGround + direction * (edge + extent * 0.06f);
-                Vector3 point = start + direction * length;
-                Vector3 bend = Vector3.Lerp(start, point, 0.55f) + jag;
-                Vector2 a = StagePoint(arena, start);
-                Vector2 b = StagePoint(arena, bend);
-                Vector2 c = StagePoint(arena, point);
-                DrawCrackSegment(a, b, 3f);
-                DrawCrackSegment(b, c, 2f);
-            }
-        }
-
-        private static void DrawCrackSegment(Vector2 start, Vector2 end, float width)
-        {
-            Vector2 direction = end - start;
-            Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg, start);
-            DrawRect(new Rect(start.x, start.y - width / 2f, direction.magnitude, width), ChargeColor);
-            GUI.matrix = matrix;
-        }
 
         private void DrawManaSiphon()
         {
@@ -983,11 +960,11 @@ namespace OZGL4.MonsterTest
                 return;
 
             Vector2 point = StagePoint(arena, strike.ProjectilePosition);
-            float elapsed = (float)(Time.realtimeSinceStartupAsDouble - strike.PhaseStarted);
+            float elapsed = (float)(Time.timeAsDouble - strike.PhaseStarted);
             switch (strike.Phase)
             {
                 case StrikePhase.Casting:
-                    DrawEffect(point, Mathf.Lerp(42f, 15f, elapsed / MagicCastTime), MagicOrbColor, true);
+                    DrawEffect(point, Mathf.Lerp(42f, 15f, elapsed / strike.Cast), MagicOrbColor, true);
                     DrawEffect(point, 11f, MagicOrbColor);
                     break;
                 case StrikePhase.Flight:
@@ -1115,7 +1092,7 @@ namespace OZGL4.MonsterTest
                 battle.IsOver ? "다시 시작을 누르면 새 전투가 열립니다." :
                 battle.Taunter != null ? "도발로 공격 대상이 고정됐습니다." :
                 battle.HasActed ? "턴 종료를 눌러 적 행동을 시작하세요." :
-                "큐브나 카드에서 공격 대상을 선택하세요.");
+                "몬스터나 카드에서 공격 대상을 선택하세요.");
             Rect arena = layout.Arena;
             GUI.Label(new Rect(arena.x + 3f, arena.yMax + 4f, arena.width - 6f, 22f), help, muted);
         }
@@ -1245,8 +1222,11 @@ namespace OZGL4.MonsterTest
         {
             public readonly int Index;
             public readonly Transform Attacker;
+            public readonly OZGL4.Monsters.MonsterAppearance Look;
             public readonly Vector3 Start;
             public readonly Vector3 Contact;
+            public readonly float Travel;
+            public float Cast => Look ? Look.Windup : MagicCastTime;
             public readonly float FootOffset;
             public readonly string Label;
             public readonly bool Heavy;
@@ -1262,6 +1242,8 @@ namespace OZGL4.MonsterTest
             {
                 Index = index;
                 Attacker = attacker;
+                Look = attacker.GetComponent<OZGL4.Monsters.MonsterAppearance>();
+                Travel = Look && !ranged ? Look.TravelTime(Vector3.Distance(start, contact)) : 0;
                 Start = start;
                 Contact = contact;
                 FootOffset = footOffset;
@@ -1271,7 +1253,7 @@ namespace OZGL4.MonsterTest
                 Impact = impact;
                 ProjectilePosition = start;
                 Phase = ranged ? StrikePhase.Casting : StrikePhase.Approach;
-                PhaseStarted = Time.realtimeSinceStartupAsDouble;
+                PhaseStarted = Time.timeAsDouble;
             }
         }
 
@@ -1284,7 +1266,7 @@ namespace OZGL4.MonsterTest
             public readonly float TargetTop;
             public readonly Func<int> Impact;
             public readonly TaskCompletionSource<bool> Done = new TaskCompletionSource<bool>();
-            public double PhaseStarted = Time.realtimeSinceStartupAsDouble;
+            public double PhaseStarted = Time.timeAsDouble;
             public float Progress;
             public int? Restored;
 
@@ -1304,7 +1286,7 @@ namespace OZGL4.MonsterTest
             public readonly MonsterTestCube Recipient;
             public readonly Func<int> Impact;
             public readonly TaskCompletionSource<bool> Done = new TaskCompletionSource<bool>();
-            public double PhaseStarted = Time.realtimeSinceStartupAsDouble;
+            public double PhaseStarted = Time.timeAsDouble;
             public float Progress;
             public int? Burned;
 
