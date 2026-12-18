@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using OZGL4.BattleCore;
 using TMPro;
@@ -80,6 +80,13 @@ public sealed class BattleDemo : MonoBehaviour
         screen = new BattleScreen(_playerStatus, playerBar, enemyBar,
             attackButton, blockButton, turnEndButton, restartButton, restartText);
         screen.ListenPlayer();
+
+        // 12/18 신영준 추가 · 플레이어 연출(PlayerBattlePresenter)에 씬 참조(BattleDemo)를 넘김
+        // 이유: 플레이어 프리팹에는 씬 참조를 저장하지 않는 규칙. 플레이어를 이미 아는 이 컴포넌트가 Init 으로 넘긴다
+        if (_playerStatus.TryGetComponent(out PlayerBattlePresenter playerPresenter))
+        {
+            playerPresenter.Init(this);
+        }
     }
 
     private void OnDestroy()
