@@ -43,7 +43,40 @@ namespace GameLab.UI
         public Image origin;
         public TMP_Text originCaption;
 
+        // ===== [한승범 2026-12-18] 추가 시작: 7열 지도 대응 (아래 mapHalfWidth ~ LayoutLanes 전체가 새 코드) =====
+        // 2026-12-18 한승범 |
+        [Tooltip("지도 중심에서 좌우로 칸을 놓을 수 있는 최대 거리.")]
+        public float mapHalfWidth = 500f;   // [한승범 2026-12-18] 추가: 인스펙터에서 좌우 폭 조절
+
         const float Step = 210, Lane = 322, Focus = 482;
+
+        // 열 수에 따른 배치 (지도 데이터가 바뀔 때 한 번 계산)
+        MapData laidOut;   // [한승범 2026-12-18] 추가: 계산해 둔 지도
+        float laneCenter = 1, laneGap = Lane, pinScale = 1;   // [한승범 2026-12-18] 추가: 가운데 열 / 열 간격 / 칸 크기 배율
+
+        void LayoutLanes()
+        {
+            var data = map?.Data;
+            if (data == null || data == laidOut) return;
+            laidOut = data;
+
+            int min = int.MaxValue, max = int.MinValue;
+            foreach (var floor in data.Floors)
+                foreach (var node in floor)
+                {
+                    if (node.Lane < min) min = node.Lane;
+                    if (node.Lane > max) max = node.Lane;
+                }
+            if (min > max) { laneCenter = 1; laneGap = Lane; pinScale = 1; return; }
+
+            laneCenter = (min + max) * .5f;
+            float half = (max - min) * .5f;
+            // 3열이면 예전과 같은 322, 7열이면 화면 폭에 맞게 좁힌다
+            laneGap = half > 0 ? Mathf.Min(Lane, mapHalfWidth / half) : Lane;
+            // 칸 사이가 좁아지면 아이콘·이름표도 같이 줄여 겹치지 않게 한다 (3열은 1 그대로)
+            pinScale = Mathf.Clamp(laneGap / 260f, .7f, 1f);
+        }
+        // ===== [한승범 2026-12-18] 추가 끝 =====
         float TravelTime => selected?.Type switch
         {
             NodeType.Fight => .89f,
@@ -93,9 +126,11 @@ namespace GameLab.UI
         float Row(int floor) => rectTransform.rect.height * .5f - Focus + (floor - 1) * Step - topY;
         Vector2 Point(MapNode n)
         {
+            LayoutLanes();   // [한승범 2026-12-18] 추가: 열 간격 계산 (지도가 바뀔 때만 실제로 계산)
             float shift = n.Type is NodeType.FinalBoss or NodeType.MidBoss ? 0 :
-                Mathf.Sin(n.Floor * 2.27f + n.Lane * .46f) * 35;
-            return new Vector2((n.Lane - 1) * Lane + shift, Row(n.Floor));
+                Mathf.Sin(n.Floor * 2.27f + n.Lane * .46f) * 35 * (laneGap / Lane);   // [한승범 2026-12-18] 변경: 전 "* 35" → 간격에 비례해 흔들림 축소
+            // [한승범 2026-12-18] 변경: 전 "(n.Lane - 1) * Lane" (가운데=Lane 1, 간격 322 고정) → 열 수에 맞춘 가운데·간격
+            return new Vector2((n.Lane - laneCenter) * laneGap + shift, Row(n.Floor));
         }
 
         Pin CreatePin()
@@ -184,7 +219,7 @@ namespace GameLab.UI
 
             bool keep = map.CanSelect(selected);
             if (!keep) selected = map.Available.Count == 0 ? null : map.Available[0];
-            goalY = Target(selected?.Floor ?? map.Current?.Floor ?? 1);
+            goalY = keep ? Mathf.Clamp(topY, 0, Limit) : Target(selected?.Floor ?? map.Current?.Floor ?? 1);
             topY = reduce || keep ? goalY : map.Current != null ? Target(map.Current.Floor) : -62;
             originCaption.text = map.Current == null ? "현재 위치" : "던전 입구";
             hint.text = "드래그 또는 휠로 지도 이동";
@@ -355,7 +390,7 @@ namespace GameLab.UI
                 float shown = ShowRow(p);
                 zoom *= 1 - .12f * (1 - shown);
                 float scale = pin.available ? .94f : pin.here ? .93f : .82f;
-                pin.rect.localScale = Vector3.one * scale;
+                pin.rect.localScale = Vector3.one * (scale * pinScale);   // [한승범 2026-12-18] 변경: 전 "Vector3.one * scale" → 칸이 좁으면 크기도 줄임
                 pin.badge.rectTransform.sizeDelta = Vector2.one * (104 * zoom / scale);
                 pin.label.color = focus ? new Color32(255, 218, 142, 255) :
                     pin.here ? new Color32(172, 255, 238, 255) : new Color32(255, 239, 208, 255);
@@ -454,9 +489,6 @@ namespace GameLab.UI
             {
                 var widget = Widget("control_j-btn_" + i);
                 widget.control.ClickSound = i == 2 ? gate.waypoint : gate.depart;
-                var button = widget.anchor;
-                float side = (width - button.rect.width) * .5f;
-                button.anchoredPosition = new Vector2(axis + (i == 2 ? -side : side), -RunMapLayout.ButtonY);
             }
             Display(source, SelectNode, still);
             Button(2, "선택 위치", "center", Selected != null);
@@ -465,7 +497,7 @@ namespace GameLab.UI
 
         void SelectNode(MapNode node)
         {
-            Button(3, "입장", "travel", map.CanSelect(node));
+            Button(3, node == null ? "입장" : $"{node.Floor}층 입장", "travel", map.CanSelect(node));
             if (node == null)
             {
                 SetLabels("panel_vellum_0", "", "탐험 완료", "");
@@ -480,7 +512,9 @@ namespace GameLab.UI
                 NodeType.FinalBoss => "마지막 전투입니다. 입장하기 전에\n가방과 남은 체력을 확인하세요.",
                 _ => "전투 중에는 가방 속 아이템을\n옮기거나 회전할 수 없습니다."
             };
-            string side = node.Lane == 0 ? "왼쪽 길" : node.Lane == 1 ? "가운데 길" : "오른쪽 길";
+            LayoutLanes();   // [한승범 2026-12-18] 추가
+            // [한승범 2026-12-18] 변경: 전 "node.Lane == 0 ? 왼쪽 : node.Lane == 1 ? 가운데 : 오른쪽" (3열 고정) → 가운데 열 기준
+            string side = node.Lane < laneCenter - .01f ? "왼쪽 길" : node.Lane > laneCenter + .01f ? "오른쪽 길" : "가운데 길";
             SetLabels("panel_vellum_0", $"제{node.Floor}층   /   {side}", RunMap.NameOf(node.Type), detail);
         }
 

@@ -4,177 +4,287 @@ using UnityEngine;
 
 namespace Dungeon
 {
-    /// <summary>지도 생성 규칙. 인스펙터에서 조정한다.</summary>
+    /// <summary>지도 생성 규칙 (슬레이 더 스파이어 방식). 인스펙터에서 조정한다.</summary>
     [Serializable]
     public class MapRules
     {
+        [Header("층")]
         [Tooltip("전체 층 수. 마지막 층은 최종 보스")]
-        public int floorCount = 15;
+        [Min(2)] public int floorCount = 15;
 
-        [Tooltip("중간 보스 층")]
-        public int midBossFloor = 7;
+        // 2026-12-18 한승범 | 예전 midBossFloor(7)와 이름을 다르게 해서 프리팹·씬에 남은 옛 값이 쓰이지 않게 함
+        [Tooltip("중간 보스 층 (우리 게임 고정 규칙)")]
+        [Min(2)] public int midBossFloorNumber = 5;
 
-        [Tooltip("휴식 · 상점 · 휴식으로 고정되는 층")]
-        public int[] restShopFloors = { 6, 14 };
+        [Header("격자 (슬더슬: 7열, 길 6개)")]
+        [Tooltip("가로 칸 수. 슬롯의 Lane 은 0 ~ (columns-1)")]
+        [Range(3, 9)] public int columns = 7;
 
-        // 2026-12-18 한승범 | 선이 적어 한 길로 쭉 가게 된다는 피드백 → 갈림길 보장 규칙 추가
-        // (예전 crossChance 0.3 은 이름을 바꿔서 프리팹·씬에 남은 옛 값이 쓰이지 않게 함)
-        [Tooltip("층 사이 이웃한 두 길마다 대각선(갈림길)이 생길 확률")]
-        [Range(0f, 1f)] public float branchChance = 0.5f;
+        [Tooltip("구간마다 아래에서 위로 그리는 길 수. 길끼리 겹치고 합쳐지면서 갈림길이 생긴다")]
+        [Range(1, 8)] public int pathCount = 6;
 
-        [Tooltip("층 사이마다 최소 대각선 수 (0~2). 1이면 어느 층 사이든 갈림길이 하나는 있다")]
-        [Range(0, 2)] public int minBranchesPerFloor = 1;
+        [Tooltip("보스 칸의 Lane (가운데). 보스 슬롯을 이 Lane 에 두어야 한다")]
+        [Min(0)] public int bossLane = 3;
 
-        [Tooltip("한 길이 갈림길 없이 직진만 할 수 있는 최대 층 수. 넘으면 그 길에서 갈라지는 선을 강제로 만든다. 0이면 끔")]
-        [Min(0)] public int maxStraightFloors = 2;
+        [Header("칸 종류 비율 (고정 층 제외)")]
+        [Tooltip("슬더슬 1막: 일반 전투 53% + 엘리트 8%. 엘리트가 생기기 전까지는 전투에 합쳐 둠")]
+        [Min(0)] public float fightWeight = 61f;
+        [Min(0)] public float randomWeight = 22f;
+        [Min(0)] public float restWeight = 12f;
+        [Min(0)] public float shopWeight = 5f;
+
+        [Header("슬더슬 배치 규칙")]
+        [Tooltip("휴식 칸이 나올 수 있는 가장 낮은 층 (슬더슬: 6층부터). 보스 직전 고정 휴식은 예외")]
+        [Min(1)] public int minRestFloor = 6;
     }
 
     /// <summary>
     /// 시드로 지도를 만든다. 같은 시드 + 같은 규칙이면 항상 같은 지도.
-    /// - 일반 층 규칙: 전투 2 + 랜덤 1, 순서는 섞음
-    /// - restShopFloors: 휴식 · 상점 · 휴식
-    /// - midBossFloor, 마지막 층: 보스 1칸 (모든 길이 합쳐짐)
+    ///
+    /// 구조 (슬레이 더 스파이어 방식)
+    /// - 중간 보스 층, 마지막 층: 보스 1칸. 아래층 모든 칸이 보스로, 보스에서 위층 모든 칸으로 이어진다
+    /// - 보스 사이 구간: columns 열 격자에 길 pathCount 개를 아래에서 위로 그린다.
+    ///   한 층 올라갈 때마다 왼쪽 위 / 위 / 오른쪽 위 중 하나로 가고, 이미 있는 선과 X자로 엇갈리지 않는다.
+    ///   길이 지나간 자리만 칸이 된다 (그래서 층마다 칸 수가 다르다)
+    ///
+    /// 칸 종류 규칙
+    /// - 1층, 중간 보스 바로 위층: 전부 전투 (슬더슬의 막 시작)
+    /// - 보스 바로 아래층: 전부 휴식 (슬더슬의 보스 직전 휴식)
+    /// - 나머지는 비율대로 뽑되
+    ///   · 휴식은 minRestFloor 층부터, 고정 휴식 층 바로 아래층에는 안 나옴
+    ///   · 휴식·상점은 선으로 이어진 앞뒤 칸에 연속으로 안 나옴
+    ///   · 한 칸에서 갈라지는 칸들끼리는 같은 특수 칸(랜덤·휴식·상점)이 겹치지 않음
     /// </summary>
     public static class MapGenerator
     {
-        public const int LaneCount = 3;
-        public const int BossLane = 1;
-
         public static MapData Generate(int seed, MapRules rules)
         {
             // UnityEngine.Random은 전역 상태라 다른 코드가 호출하면 결과가 바뀐다 → System.Random 사용
             var rng = new System.Random(seed);
             var map = new MapData { Seed = seed };
 
-            for (int floor = 1; floor <= rules.floorCount; floor++)
-                map.Floors.Add(CreateFloor(floor, rules, rng));
+            int floorCount = rules.floorCount;
+            int columns = Mathf.Max(1, rules.columns);
+            int bossLane = Mathf.Clamp(rules.bossLane, 0, columns - 1);
 
-            // 길마다 "갈림길 없이 직진한 층 수"를 센다 (보스 층에서 초기화)
-            var straightCount = new int[LaneCount];
-            for (int i = 0; i < map.FloorCount - 1; i++)
-                Connect(map.Floors[i], map.Floors[i + 1], rules, rng, straightCount);
+            // 층별 칸 (Lane → 칸)
+            var floors = new Dictionary<int, MapNode>[floorCount + 1];
+            for (int f = 1; f <= floorCount; f++) floors[f] = new Dictionary<int, MapNode>();
+
+            MapNode GetOrCreate(int floor, int lane)
+            {
+                if (!floors[floor].TryGetValue(lane, out var node))
+                {
+                    node = new MapNode { Floor = floor, Lane = lane, Type = NodeType.Fight };
+                    floors[floor][lane] = node;
+                }
+                return node;
+            }
+
+            // 1) 보스 층
+            var bossFloors = new List<int>();
+            if (rules.midBossFloorNumber > 1 && rules.midBossFloorNumber < floorCount)
+                bossFloors.Add(rules.midBossFloorNumber);
+            bossFloors.Add(floorCount);
+
+            foreach (int b in bossFloors)
+                GetOrCreate(b, bossLane).Type = b == floorCount ? NodeType.FinalBoss : NodeType.MidBoss;
+
+            // 2) 보스 사이 구간마다 길 그리기
+            int segmentStart = 1;
+            foreach (int b in bossFloors)
+            {
+                int segmentEnd = b - 1;
+                if (segmentEnd >= segmentStart)
+                    DrawPaths(segmentStart, segmentEnd, columns, rules.pathCount, rng, floors, GetOrCreate);
+                segmentStart = b + 1;
+            }
+
+            // 3) 보스 연결: 아래층 전부 → 보스 → 위층 전부
+            foreach (int b in bossFloors)
+            {
+                MapNode boss = floors[b][bossLane];
+                if (b - 1 >= 1)
+                    foreach (var node in floors[b - 1].Values) AddEdge(node, boss);
+                if (b + 1 <= floorCount)
+                    foreach (var node in floors[b + 1].Values) AddEdge(boss, node);
+            }
+
+            // 4) 칸 종류 정하기
+            AssignTypes(rules, bossFloors, floors, rng);
+
+            // 5) MapData 로 옮기기 (층마다 Lane 순서)
+            for (int f = 1; f <= floorCount; f++)
+            {
+                var list = new List<MapNode>(floors[f].Values);
+                list.Sort((a, b) => a.Lane.CompareTo(b.Lane));
+                map.Floors.Add(list);
+            }
 
             return map;
         }
 
-        private static List<MapNode> CreateFloor(int floor, MapRules rules, System.Random rng)
+        // ───────────── 길 그리기 ─────────────
+
+        private static void DrawPaths(int fromFloor, int toFloor, int columns, int pathCount, System.Random rng,
+            Dictionary<int, MapNode>[] floors, Func<int, int, MapNode> getOrCreate)
         {
-            var nodes = new List<MapNode>();
+            int firstStart = -1;
+            var steps = new List<int>(3);
 
-            if (floor == rules.floorCount)
+            for (int p = 0; p < pathCount; p++)
             {
-                nodes.Add(new MapNode { Floor = floor, Lane = BossLane, Type = NodeType.FinalBoss });
-                return nodes;
-            }
-            if (floor == rules.midBossFloor)
-            {
-                nodes.Add(new MapNode { Floor = floor, Lane = BossLane, Type = NodeType.MidBoss });
-                return nodes;
-            }
+                // 시작 열: 첫 두 길은 서로 다른 곳에서 출발 (슬더슬 규칙)
+                int lane = rng.Next(columns);
+                if (p == 1 && columns > 1)
+                    while (lane == firstStart) lane = rng.Next(columns);
+                if (p == 0) firstStart = lane;
 
-            NodeType[] types;
-            if (Array.IndexOf(rules.restShopFloors, floor) >= 0)
-            {
-                types = new[] { NodeType.Rest, NodeType.Shop, NodeType.Rest };
-            }
-            else
-            {
-                types = new[] { NodeType.Fight, NodeType.Fight, NodeType.Random };
-                Shuffle(types, rng);
-            }
+                MapNode current = getOrCreate(fromFloor, lane);
 
-            // 리스트 인덱스 = 길 번호 (Connect에서 이 순서에 의존)
-            for (int lane = 0; lane < LaneCount; lane++)
-                nodes.Add(new MapNode { Floor = floor, Lane = lane, Type = types[lane] });
+                for (int f = fromFloor; f < toFloor; f++)
+                {
+                    steps.Clear();
+                    for (int d = -1; d <= 1; d++)
+                        if (lane + d >= 0 && lane + d < columns) steps.Add(d);
+                    Shuffle(steps, rng);
 
-            return nodes;
+                    int nextLane = lane;   // 직진은 절대 엇갈리지 않으므로 마지막 대안
+                    foreach (int d in steps)
+                    {
+                        if (d != 0 && Crosses(floors, f, lane, lane + d)) continue;
+                        nextLane = lane + d;
+                        break;
+                    }
+
+                    MapNode next = getOrCreate(f + 1, nextLane);
+                    AddEdge(current, next);
+                    current = next;
+                    lane = nextLane;
+                }
+            }
         }
 
-        // 이웃한 두 길(gap) 사이의 대각선 방향
-        private enum Diagonal { None, Up, Down }   // Up: gap → gap+1, Down: gap+1 → gap
-
-        private static void Connect(List<MapNode> from, List<MapNode> to, MapRules rules,
-            System.Random rng, int[] straightCount)
+        /// <summary>(f, lane) → (f+1, nextLane) 대각선이 이미 있는 반대 방향 대각선과 X자로 엇갈리는지</summary>
+        private static bool Crosses(Dictionary<int, MapNode>[] floors, int f, int lane, int nextLane)
         {
-            // 보스 층으로 들어가거나 보스 층에서 나올 때는 전부 연결 (어느 길로든 갈 수 있으니 직진 횟수 초기화)
-            if (from.Count == 1 || to.Count == 1)
-            {
-                foreach (var a in from)
-                    foreach (var b in to)
-                        a.Next.Add(b);
-                Array.Clear(straightCount, 0, straightCount.Length);
-                return;
-            }
-
-            // 직진은 항상 → 모든 칸에 들어오는 길과 나가는 길이 최소 1개씩 보장
-            for (int lane = 0; lane < LaneCount; lane++)
-                from[lane].Next.Add(to[lane]);
-
-            // 이웃한 두 길 사이마다 대각선은 최대 1개 → 선이 X자로 엇갈리지 않음
-            var gaps = new Diagonal[LaneCount - 1];
-
-            // 1) 너무 오래 직진한 길은 갈라지는 선을 강제로 만든다
-            if (rules.maxStraightFloors > 0)
-            {
-                bool Needs(int lane) => straightCount[lane] >= rules.maxStraightFloors;
-
-                if (Needs(0)) gaps[0] = Diagonal.Up;                    // 왼쪽 길은 오른쪽으로만 갈라질 수 있다
-                if (Needs(LaneCount - 1)) gaps[LaneCount - 2] = Diagonal.Down; // 오른쪽 길은 왼쪽으로만
-
-                for (int lane = 1; lane < LaneCount - 1; lane++)       // 가운데 길: 비어 있는 쪽으로
-                {
-                    if (!Needs(lane)) continue;
-                    bool leftFree = gaps[lane - 1] == Diagonal.None;
-                    bool rightFree = gaps[lane] == Diagonal.None;
-                    if (leftFree && (!rightFree || rng.Next(2) == 0)) gaps[lane - 1] = Diagonal.Down;
-                    else if (rightFree) gaps[lane] = Diagonal.Up;
-                }
-            }
-
-            // 2) 나머지 빈 자리는 확률로
-            for (int gap = 0; gap < gaps.Length; gap++)
-            {
-                if (gaps[gap] != Diagonal.None) continue;
-                if (rng.NextDouble() >= rules.branchChance) continue;
-                gaps[gap] = rng.Next(2) == 0 ? Diagonal.Up : Diagonal.Down;
-            }
-
-            // 3) 최소 개수 보장
-            int count = 0;
-            foreach (var d in gaps) if (d != Diagonal.None) count++;
-            while (count < Mathf.Min(rules.minBranchesPerFloor, gaps.Length))
-            {
-                int gap = rng.Next(gaps.Length);
-                if (gaps[gap] != Diagonal.None) continue;
-                gaps[gap] = rng.Next(2) == 0 ? Diagonal.Up : Diagonal.Down;
-                count++;
-            }
-
-            // 4) 선 연결 + 길마다 직진 횟수 갱신
-            var branched = new bool[LaneCount];
-            for (int gap = 0; gap < gaps.Length; gap++)
-            {
-                if (gaps[gap] == Diagonal.Up)
-                {
-                    from[gap].Next.Add(to[gap + 1]);
-                    branched[gap] = true;
-                }
-                else if (gaps[gap] == Diagonal.Down)
-                {
-                    from[gap + 1].Next.Add(to[gap]);
-                    branched[gap + 1] = true;
-                }
-            }
-            for (int lane = 0; lane < LaneCount; lane++)
-                straightCount[lane] = branched[lane] ? 0 : straightCount[lane] + 1;
+            // 반대 대각선: (f, nextLane) → (f+1, lane)
+            if (!floors[f].TryGetValue(nextLane, out var other)) return false;
+            if (!floors[f + 1].TryGetValue(lane, out var target)) return false;
+            return other.Next.Contains(target);
         }
 
-        private static void Shuffle<T>(T[] array, System.Random rng)
+        // ───────────── 칸 종류 ─────────────
+
+        private static void AssignTypes(MapRules rules, List<int> bossFloors,
+            Dictionary<int, MapNode>[] floors, System.Random rng)
         {
-            for (int i = array.Length - 1; i > 0; i--)
+            int floorCount = rules.floorCount;
+
+            var fixedRest = new HashSet<int>();
+            var fixedFight = new HashSet<int> { 1 };
+            foreach (int b in bossFloors)
+            {
+                if (b - 1 >= 1) fixedRest.Add(b - 1);
+                if (b + 1 <= floorCount) fixedFight.Add(b + 1);
+            }
+
+            // 부모(나에게 들어오는 칸) 목록
+            var parents = new Dictionary<MapNode, List<MapNode>>();
+            for (int f = 1; f <= floorCount; f++)
+                foreach (var node in floors[f].Values)
+                    foreach (var child in node.Next)
+                    {
+                        if (!parents.TryGetValue(child, out var list))
+                            parents[child] = list = new List<MapNode>();
+                        list.Add(node);
+                    }
+
+            var assigned = new HashSet<MapNode>();
+            var candidates = new List<(NodeType type, float weight)>(4);
+
+            for (int f = 1; f <= floorCount; f++)
+            {
+                if (bossFloors.Contains(f)) continue;
+
+                var lanes = new List<int>(floors[f].Keys);
+                lanes.Sort();
+
+                foreach (int lane in lanes)
+                {
+                    MapNode node = floors[f][lane];
+
+                    if (fixedRest.Contains(f)) node.Type = NodeType.Rest;
+                    else if (fixedFight.Contains(f)) node.Type = NodeType.Fight;
+                    else
+                    {
+                        parents.TryGetValue(node, out var myParents);
+                        candidates.Clear();
+                        TryAdd(NodeType.Fight, rules.fightWeight);
+                        TryAdd(NodeType.Random, rules.randomWeight);
+                        TryAdd(NodeType.Rest, rules.restWeight);
+                        TryAdd(NodeType.Shop, rules.shopWeight);
+                        node.Type = candidates.Count > 0 ? PickWeighted(candidates, rng) : NodeType.Fight;
+
+                        void TryAdd(NodeType type, float weight)
+                        {
+                            if (weight <= 0f) return;
+                            if (type == NodeType.Rest && (f < rules.minRestFloor || fixedRest.Contains(f + 1))) return;
+                            if ((type == NodeType.Rest || type == NodeType.Shop) && ParentHas(myParents, type)) return;
+                            if (type != NodeType.Fight && SiblingHas(myParents, node, type, assigned)) return;
+                            candidates.Add((type, weight));
+                        }
+                    }
+
+                    assigned.Add(node);
+                }
+            }
+        }
+
+        private static bool ParentHas(List<MapNode> parents, NodeType type)
+        {
+            if (parents == null) return false;
+            foreach (var p in parents) if (p.Type == type) return true;
+            return false;
+        }
+
+        /// <summary>같은 부모에서 갈라진 다른 칸 중에 이미 같은 종류로 정해진 칸이 있는지</summary>
+        private static bool SiblingHas(List<MapNode> parents, MapNode self, NodeType type, HashSet<MapNode> assigned)
+        {
+            if (parents == null) return false;
+            foreach (var p in parents)
+                foreach (var sibling in p.Next)
+                    if (sibling != self && assigned.Contains(sibling) && sibling.Type == type) return true;
+            return false;
+        }
+
+        private static NodeType PickWeighted(List<(NodeType type, float weight)> candidates, System.Random rng)
+        {
+            float total = 0f;
+            foreach (var c in candidates) total += c.weight;
+
+            double roll = rng.NextDouble() * total;
+            foreach (var c in candidates)
+            {
+                if (roll < c.weight) return c.type;
+                roll -= c.weight;
+            }
+            return candidates[candidates.Count - 1].type;
+        }
+
+        // ───────────── 도우미 ─────────────
+
+        private static void AddEdge(MapNode from, MapNode to)
+        {
+            if (!from.Next.Contains(to)) from.Next.Add(to);
+        }
+
+        private static void Shuffle<T>(IList<T> list, System.Random rng)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
             {
                 int j = rng.Next(i + 1);
-                (array[i], array[j]) = (array[j], array[i]);
+                (list[i], list[j]) = (list[j], list[i]);
             }
         }
     }
