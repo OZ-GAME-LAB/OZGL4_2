@@ -20,6 +20,7 @@ public class PlayerAnimation : MonoBehaviour
 
     private Animator _animator;
     private bool _isBattleOver;
+    private bool _isStatusReactionEnabled = true;
 
     private void Awake()
     {
@@ -41,6 +42,7 @@ public class PlayerAnimation : MonoBehaviour
 
         _playerStatus.Damaged += HandleDamaged;
         _playerStatus.Died += HandleDied;
+        _playerStatus.StatusReset += HandleStatusReset;
     }
 
     private void OnDisable()
@@ -52,6 +54,7 @@ public class PlayerAnimation : MonoBehaviour
 
         _playerStatus.Damaged -= HandleDamaged;
         _playerStatus.Died -= HandleDied;
+        _playerStatus.StatusReset -= HandleStatusReset;
     }
 
     public void PlayAttack()
@@ -63,7 +66,23 @@ public class PlayerAnimation : MonoBehaviour
 
         _animator.SetTrigger(_attackHash);
     }
+
+    public void SetStatusReactionEnabled(bool isEnabled)
+    {
+        _isStatusReactionEnabled = isEnabled;
+    }
+
     private void HandleDamaged(int blockedAmount, int hpDamage)
+    {
+        if (_isStatusReactionEnabled == false)
+        {
+            return;
+        }
+
+        PlayHit(blockedAmount, hpDamage);
+    }
+
+    public void PlayHit(int blockedAmount, int hpDamage)
     {
         if (_isBattleOver)
         {
@@ -110,7 +129,26 @@ public class PlayerAnimation : MonoBehaviour
         _animator.ResetTrigger(_guardHitHash);
         _animator.ResetTrigger(_guardBreakHash);
     }
+
+    private void HandleStatusReset()
+    {
+        _isBattleOver = false;
+        ResetActionTriggers();
+        _animator.Rebind();
+        _animator.Update(0f);
+    }
+
     private void HandleDied()
+    {
+        if (_isStatusReactionEnabled == false)
+        {
+            return;
+        }
+
+        PlayDeath();
+    }
+
+    public void PlayDeath()
     {
         if (_isBattleOver)
         {

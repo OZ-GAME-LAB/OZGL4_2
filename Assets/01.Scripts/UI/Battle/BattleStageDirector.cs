@@ -1,4 +1,4 @@
-using GameLab.Tools.StageMapSlicer;
+﻿using GameLab.Tools.StageMapSlicer;
 using OZGL4.BattleCore;
 using OZGL4.Monsters;
 using UnityEngine;
@@ -131,7 +131,8 @@ namespace GameLab.UI
 
             var player = actors.player;
             // player.position = Point(layout.player, .85f);
-            player.position = Point(layout.player + layout.Offset(-.4f, -.44f) * extra, .85f);
+            // 12/18 신영준 수정 플레이어 공중에 뜸 버그 수정
+            // player.position = Point(layout.player + layout.Offset(-.4f, -.44f) * extra, .85f);
             var group = demo.Stage.Spawned;
             var center = Vector3.zero;
             for (int i = 0; i < group.Count; i++)
