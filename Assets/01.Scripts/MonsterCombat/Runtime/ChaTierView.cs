@@ -33,6 +33,7 @@ namespace OZGL4.Monsters
         internal bool Tracks(BattleController battle) =>
             current != null && current == battle && vitals && target && isActiveAndEnabled && models.Count > 0;
         readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role, MonsterFooting.ActionIK feet)> models = new();
+        readonly List<MonsterEntrancePlayer> entrances = new();
         MonsterAppearance activeView;
         readonly List<GameObject> defeats = new();
         ChaSpellView spells;
@@ -64,6 +65,7 @@ namespace OZGL4.Monsters
 
         void Unbind()
         {
+            EndEntrances();
             if (current != null)
             {
                 current.EnemyActed -= ShowAttack;
@@ -101,7 +103,8 @@ namespace OZGL4.Monsters
                 var unit = demo.Stage.GetUnit(enemy.Slot);
                 if (!unit || !unit.TryGetComponent<MonsterAppearance>(out var view)) continue;
                 // view.SetGround(ground.position.y);
-                view.SetGround(GroundAt(unit.transform.position));
+                float height = GroundAt(unit.transform.position);
+                view.SetGround(height);
                 var hands = view.TwoHandCast || (view.TryGetComponent<MonsterSpeedProfile>(out var p) &&
                     (p.Select(MonsterActionKey.Attack, 0)?.hands == true || p.Select(MonsterActionKey.Heal, 0)?.hands == true))
                     ? FishmanHands.Bind(view.Model) : null;
@@ -109,6 +112,8 @@ namespace OZGL4.Monsters
                 unit.PresentationRequested += QueueAction;
                 if (player) view.Face(player.position);
                 models[unit] = (hands, role, MonsterFooting.ActionIK.Bind(view.Model));
+                var entry = MonsterEntrancePlayer.Begin(view, height, enemy.Slot);
+                if (entry != null) entrances.Add(entry);
             }
             battle.EnemyActed += ShowAttack;
             battle.EnemyDied += ShowDefeat;
@@ -119,6 +124,7 @@ namespace OZGL4.Monsters
             var unit = demo.Stage.GetUnit(slot);
             if (!unit || !models.ContainsKey(unit) || !unit.TryGetComponent<MonsterAppearance>(out var view)) return;
             // var visual = view.PlayDefeatVisual(transform, ground.position.y);
+            EndEntrances();
             var visual = view.PlayDefeatVisual(transform, GroundAt(unit.transform.position));
             if (visual) defeats.Add(visual);
         }
@@ -149,6 +155,7 @@ namespace OZGL4.Monsters
         void Enqueue(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, int damage)
         {
             // attacks.Enqueue((unit, action, recipient));
+            EndEntrances();
             PlayerHit? hit = null;
             if (action == MonsterActionKey.Attack && Tracks(current))
             {
@@ -172,7 +179,22 @@ namespace OZGL4.Monsters
         }
 
         // 대기 모션이 평가된 뒤에만 시전 자세를 얹는다.
-        void LateUpdate() => spells?.Tick();
+        void LateUpdate()
+        {
+            for (int i = entrances.Count - 1; i >= 0; i--)
+            {
+                if (entrances[i].Tick()) continue;
+                entrances[i].Finish();
+                entrances.RemoveAt(i);
+            }
+            spells?.Tick();
+        }
+
+        void EndEntrances()
+        {
+            foreach (var entry in entrances) entry.Finish();
+            entrances.Clear();
+        }
 
         void ReleaseFeet()
         {

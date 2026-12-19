@@ -25,6 +25,10 @@ namespace OZGL4.Monsters
         bool released;
         MonsterSpeedProfile profile;
         MonsterPerformance performance;
+        readonly ChaTierView stage;
+        KnightVeil knight;
+        KnightShadow shadow;
+        const int LeadIn = 14;
         MonsterSpeedProfile.Motion variant;
         int speed;
         readonly Vector3[] trail = new Vector3[10];
@@ -38,6 +42,7 @@ namespace OZGL4.Monsters
         public ChaSpellView(Transform parent, IEnumerable<MonsterUnit> units)
         {
             party = units;
+            stage = parent.GetComponent<ChaTierView>();
             glow = new ChaSpellGlow(parent);
         }
 
@@ -50,6 +55,8 @@ namespace OZGL4.Monsters
             if (!look.Facing || (key == Key.Heal && (!ally || ally.IsDead))) yield break;
             profile = preset;
             performance = profile ? profile.Performance(key) : null;
+            // 발을 고정한 시안은 이동 IK나 대기 자세를 중복 적용하지 않는다.
+            if (performance && performance.HasBakedFootwork) look.ActionFeet = null;
             variant = selected;
             speed = speedIndex;
             trailCount = 0;
@@ -66,6 +73,12 @@ namespace OZGL4.Monsters
             released = false;
             onImpact = key is Key.Attack or Key.HeavyAttack ? impact : null;
             home = aimed = view.Facing.rotation;
+            if (key == Key.Attack && performance && stage && unit.TryGetComponent<KnightVeil>(out var veil) &&
+                veil.Begin(view, player, stage.ground))
+            {
+                knight = veil;
+                shadow ??= new KnightShadow(stage.transform, knight.motion);
+            }
             if (action == Key.Heal && ally != unit)
             {
                 var delta = Vector3.ProjectOnPlane(ally.transform.position - unit.transform.position, Vector3.up);
@@ -80,6 +93,9 @@ namespace OZGL4.Monsters
             onImpact = null;
             if (view && view.Facing) view.Facing.rotation = home;
             if (profile) profile.SetBlade(0);
+            if (knight) knight.Finish();
+            knight = null;
+            shadow?.Clear();
             performance = null;
             profile = null;
             variant = null;
@@ -128,7 +144,11 @@ namespace OZGL4.Monsters
             }
         }
 
-        public void Dispose() => glow.Dispose();
+        public void Dispose()
+        {
+            shadow?.Dispose();
+            glow.Dispose();
+        }
 
         static Vector3 Chest(MonsterUnit unit)
         {
@@ -210,18 +230,55 @@ namespace OZGL4.Monsters
         }
 
         // 클립과 검광은 같은 시각을 사용한다. 프레임이 건너뛰어도 접촉 자세를 한 번 평가한다.
+        void SampleKnight()
+        {
+            var motion = knight.motion;
+            float time = elapsed * SampleRate;
+            elapsed += Time.deltaTime;
+            float next = Mathf.Clamp(time - LeadIn, 0, motion.Last);
+            // 누적 오차로 접촉이 다음 틱에 두 번 샘플링되는 것을 방지한다.
+            float whole = Mathf.Round(next);
+            if (Mathf.Abs(next - whole) < .001f) next = whole;
+            frame = frame < motion.contact && next >= motion.contact ? motion.contact : next;
+            glow.Begin();
+            knight.Sample(frame, Mathf.SmoothStep(0, 1, time / LeadIn), profile, shadow, glow);
+            if (!released && frame >= motion.contact)
+            {
+                released = true;
+                finish = player.ClosestPoint(player.bounds.center - view.Facing.forward * player.bounds.size.magnitude)
+                    + view.Facing.forward * .06f;
+            }
+            shadow.Strike(frame - motion.contact, finish, view.Facing);
+            glow.EndFrame();
+            if (released && onImpact != null)
+            {
+                var notify = onImpact;
+                onImpact = null;
+                notify();
+            }
+        }
+
         void SamplePerformance()
         {
             var p = performance;
-            float next = Mathf.Min(p.Last, elapsed * p.clip.frameRate);
-            frame = frame < p.contact && next >= p.contact ? p.contact : next;
+            // 시간 누적 오차로 적중 직전 자세를 두 번 보여 주는 것을 막는다.
+            float rate = p.clip.frameRate;
+            float next = Mathf.Min(p.Last, elapsed * rate);
+            float nearest = Mathf.Round(next);
+            if (Mathf.Abs(next - nearest) < .001f) next = nearest;
+            if (frame < p.contact && next >= p.contact)
+            {
+                next = p.contact;
+                elapsed = next / rate;
+            }
+            frame = next;
             elapsed += Time.deltaTime;
             float Ease(float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, frame));
             bool heal = p.effect == MonsterPerformance.Effect.Heal;
             bool charge = p.effect == MonsterPerformance.Effect.Charge;
             float turn = Ease(0, p.release * .65f) * (1 - Ease(p.contact, p.Last));
             view.Facing.rotation = Quaternion.Slerp(home, aimed, turn);
-            var delta = heal || charge ? Vector3.zero :
+            var delta = heal || charge || p.IsCast ? Vector3.zero :
                 Vector3.ProjectOnPlane(player.bounds.center - view.transform.position, Vector3.up);
             float radius = 0;
             if (delta.sqrMagnitude > .001f)
@@ -229,8 +286,8 @@ namespace OZGL4.Monsters
                 var contactPoint = player.ClosestPoint(player.bounds.center - delta);
                 radius = Vector3.Dot(player.bounds.center - contactPoint, delta.normalized);
             }
-            var offset = p.Offset(frame, delta, radius);
-            float weight = Ease(0, 6) * (1 - Ease(p.Last - 7, p.Last));
+            var offset = p.Offset(frame, delta, radius, view.Model.transform.lossyScale.y);
+            float weight = p.HasBakedFootwork ? 1 : Ease(0, 6) * (1 - Ease(p.Last - 7, p.Last));
             view.SamplePresentation(null, 0, 0, p.clip, frame / p.clip.frameRate, weight, offset,
                 airborne: p.Flying && offset.y > .001f);
             if (action == Key.Attack)
@@ -242,8 +299,8 @@ namespace OZGL4.Monsters
             if (!released && frame >= p.release)
             {
                 released = true;
-                start = profile.HasBlade ? profile.SwordTip : profile.Emitter;
-                finish = heal ? Chest(recipient) : charge ? start : player.ClosestPoint(start);
+                start = p.IsCast ? view.Facing.TransformPoint(p.castOrigin[p.release]) : profile.HasBlade ? profile.SwordTip : profile.Emitter;
+                finish = heal ? Chest(recipient) : charge || p.effect == MonsterPerformance.Effect.Empower ? start : player.ClosestPoint(start);
             }
             if (frame >= p.contact && onImpact != null)
             {
@@ -252,7 +309,8 @@ namespace OZGL4.Monsters
                 notify();
             }
             glow.Begin();
-            if (released && !charge)
+            if (p.IsCast) DrawCast(p, i, intensity);
+            else if (released && !charge)
             {
                 float front = (frame - p.release) / Mathf.Max(1, p.contact - p.release);
                 var color = new Color(1, .62f, .2f);
@@ -283,10 +341,66 @@ namespace OZGL4.Monsters
             glow.EndFrame();
         }
 
+
+        // 구체의 출발점은 시전 클립과 함께 저장한 모델 기준 좌표를 쓴다.
+        void DrawCast(MonsterPerformance p, int index, float strength)
+        {
+            bool attack = p.effect == MonsterPerformance.Effect.Arcane;
+            bool heal = p.effect == MonsterPerformance.Effect.Heal;
+            var color = attack ? new Color(.66f, .32f, 1) : heal ? new Color(.18f, 1, .7f) : new Color(1, .69f, .16f);
+            var forward = view.Facing.forward;
+            if (!released)
+            {
+                var origin = Vector3.Lerp(p.castOrigin[index], p.castOrigin[Mathf.Min(index+1, p.Last)], frame-index);
+                var orb = view.Facing.TransformPoint(origin);
+                glow.Ball(orb, (attack ? .134f : .085f) * strength, color);
+                if (attack) glow.Gather(orb, forward, elapsed, strength, color, hands);
+                return;
+            }
+
+            if (frame < p.contact)
+            {
+                float t = Mathf.InverseLerp(p.release, p.contact, frame);
+                Vector3 Path(float u)
+                {
+                    // 공격구는 손을 떠날 때 천천히 가속한다. 잔상도 같은 경로를 따른다.
+                    if (attack) u *= .25f + u * (1.5f - .75f * u);
+                    float height = heal ? .38f : attack ? .09f : .12f;
+                    return Vector3.Lerp(start, finish, u) + Vector3.up * (height * Mathf.Sin(Mathf.PI * u));
+                }
+                glow.Ball(Path(t), heal ? .084f : .134f * strength, color);
+                if (attack)
+                {
+                    for (int j = 1; j < 25; j++)
+                    {
+                        float q = j / 25f;
+                        glow.Dot(Path(Mathf.Max(0, t-q*.21f)), .228f*strength*(1-q), color, .48f);
+                    }
+                    if (frame < p.release+14)
+                        glow.Dot(start, .28f*(1-(frame-p.release)/14), Color.Lerp(color, Color.white, .5f), .6f);
+                }
+                return;
+            }
+
+            float rise = Mathf.InverseLerp(p.contact, p.contact+36, frame);
+            float pulse = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(p.contact-1, p.contact+3, frame)) *
+                          Mathf.SmoothStep(1, 0, Mathf.InverseLerp(p.contact+8, p.contact+42, frame));
+            if (pulse <= 0) return;
+            if (attack) glow.Burst(finish, forward, color, pulse, rise, false);
+            else if (heal)
+            {
+                glow.Heal(finish, color, pulse*.7f, rise);
+                glow.Ring(finish, color, pulse*.72f, rise, true);
+            }
+            else
+                foreach (var unit in party)
+                    if (unit && !unit.IsDead) glow.Ring(Chest(unit), color, pulse*.72f, rise, false);
+        }
+
         public void Tick()
         {
             if (!view) return;
-            if (!view.isActiveAndEnabled || !caster || caster.IsDead || frame >= (performance ? performance.Last : variant != null ? VariantFrames : role != null ? 240 : End) || ((performance || role != null || variant != null) && view.Reacting) ||
+            if (!view.isActiveAndEnabled || !caster || caster.IsDead || frame >= (knight ? knight.motion.Last : performance ? performance.Last : variant != null ? VariantFrames : role != null ? 240 : End) || ((performance || role != null || variant != null) && view.Reacting) ||
                 (action == Key.Heal && (!recipient || recipient.IsDead)) ||
                 (action is Key.Attack or Key.HeavyAttack && !player))
             {
@@ -294,6 +408,12 @@ namespace OZGL4.Monsters
                 return;
             }
 
+            if (knight)
+            {
+                if (!knight.isActiveAndEnabled || view.IsGroggy) Cancel();
+                else SampleKnight();
+                return;
+            }
             if (performance) { SamplePerformance(); return; }
             bool support = action is not (Key.Attack or Key.HeavyAttack);
             bool healing = action == Key.Heal;

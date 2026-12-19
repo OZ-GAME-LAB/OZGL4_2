@@ -14,7 +14,9 @@ namespace OZGL4.Monsters
             public bool shot, breath, tail, hover, leap, hands;
         }
 
+        [SerializeField] internal MonsterEntrance entrance;
         [SerializeField] MonsterPerformance[] performances;
+        [SerializeField] internal string[] contactMeshes;
         [SerializeField] Shader bladeShader;
         [SerializeField, Range(0, 20)] float strikeLean;
         Transform spine;

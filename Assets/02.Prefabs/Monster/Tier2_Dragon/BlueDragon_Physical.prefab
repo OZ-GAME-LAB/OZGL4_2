@@ -168,6 +168,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: -9001853503669106055, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
     - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: groggy
+      value:
+      objectReference: {fileID: 11400000, guid: ef1a8424a365a7e4c8162840e2384fc0, type: 2}
+    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: idle
       value: 
       objectReference: {fileID: -3100369314251171874, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
@@ -235,6 +239,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  entrance: {fileID: 11400000, guid: 0a9993bdeb68b104589a2ac4da62927d, type: 2}
   performances:
   - {fileID: 11400000, guid: 61fe8d410cf007b4c99352dc2f562b43, type: 2}
   back: {fileID: 9178220356262974001, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}

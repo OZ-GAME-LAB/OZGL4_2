@@ -69,6 +69,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 7400000, guid: 893c07f374bd45f47997792eab66fb7e, type: 3}
     - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: groggy
+      value:
+      objectReference: {fileID: 11400000, guid: 08030b6d246d3a6408694d7fb2e84562, type: 2}
+    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: idle
       value: 
       objectReference: {fileID: 7400000, guid: 94c6106c393ff234db775e9bc4939bfa, type: 3}
@@ -137,6 +141,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  entrance: {fileID: 11400000, guid: 1550a4cf5519f934dbb20af55856a143, type: 2}
+  performances:
+  - {fileID: 11400000, guid: f29412e715b9f1b41ac2650e0ff95263, type: 2}
+  contactMeshes:
+  - Body
+  - Nails
   back: {fileID: 7400000, guid: 6257d9c5debbad74da247440f1dc8f96, type: 3}
   backStride: 1.62
   stabilize: 1
