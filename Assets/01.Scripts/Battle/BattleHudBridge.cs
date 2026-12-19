@@ -47,6 +47,10 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     [Tooltip("아이템 그림 모음 (InventoryLibrary). 비우면 ItemData 의 아이콘을 쓴다")]
     [SerializeField] private InventoryLibrary itemLibrary;
 
+    [Header("무기 분노")]
+    [Tooltip("무기 분노 수치 설정 (Create → OZGL4 → Battle → Weapon Rage Settings). 비우면 기본값: 피격당 +1, 최대 5, 분노 1당 피해 +2")]
+    [SerializeField] private WeaponRageSettings rageSettings;
+
     [Header("표시 옵션")]
     [SerializeField] private string playerName = "모험가";
     [Tooltip("전투 중에는 HUD 만 보이도록 씬의 머리 위 체력바(OverheadHealthBar: 몬스터·플레이어·공용 적 체력바)를 모두 숨긴다")]
@@ -71,6 +75,11 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private InventoryActions actions;    // 아이템 사용 판정 (보석 보너스, 소모품 제거)
     private int targetSlot = -1;         // 지금 선택된 공격 대상 적 slot (없으면 -1)
     private int pendingSlot = -1;        // 아이템을 쓸 대상 slot (TryApply 로 넘길 값)
+    private BagItem pendingItem;         // 지금 쓰는 가방 아이템 (TryApply 에서 무기 분노를 찾을 때 사용)
+    private WeaponRage rage;             // 가방 무기마다 쌓인 분노
+
+    /// <summary>가방 무기별 분노 (분노 표시 UI 용)</summary>
+    public WeaponRage Rage => rage ??= CreateRage();
 
     // ───────────── 연결 / 해제 ─────────────
 
@@ -228,6 +237,10 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         panel.gameObject.SetActive(true);
         bool useBag = panel.bag != null && PlayerBag.Instance != null;
         panel.Render(BattleLayout(screen.layout, useBag));
+
+        // 무기 분노: 설정에 따라 전투마다 0 으로 되돌린다
+        Rage.Settings = rageSettings;
+        if (Rage.ResetEachBattle) Rage.Clear();
 
         bound = battle;
         bound.Changed += Refresh;
@@ -504,6 +517,13 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     // 플레이어 피격 (PlayerStatus 이벤트): HP 가 깎인 만큼 피해 숫자
     private void OnPlayerDamaged(int blocked, int hpDamage)
     {
+        // 무기 분노: 전투 중 피해를 받으면 가방 무기마다 분노를 쌓는다 (연출 지연과 상관없이 바로)
+        if (bound != null && !bound.Finished && (hpDamage > 0 || Rage.CountBlockedHits && blocked > 0))
+        {
+            BagInventory bagItems = inventory ?? (PlayerBag.Instance != null ? PlayerBag.Instance.Inventory : null);
+            if (bagItems != null) Rage.AddHit(bagItems.Items);
+        }
+
         if (bound == null || hud == null) return;
         // 12/18 전찬우 수정 · 반사 피해는 즉시, 적 공격은 접촉 시 표시
         if (DelayPlayerHit) return;
@@ -709,6 +729,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         bag.grid.Chosen += OnItemChosen;
         bag.grid.Inspected += OnItemInspected;
         inventory.Changed += RefreshBag;
+        Rage.Changed += RefreshBag; // 분노가 바뀌면 무기 설명(분노 수치)을 다시 그린다
 
         RefreshBag();
         RefreshMana();
@@ -722,6 +743,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         bag.grid.Chosen -= OnItemChosen;
         bag.grid.Inspected -= OnItemInspected;
         if (inventory != null) inventory.Changed -= RefreshBag;
+        if (rage != null) rage.Changed -= RefreshBag;
         bag = null;
         inventory = null;
         actions = null;
@@ -836,6 +858,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         if (actions == null || item == null) return;
         pendingSlot = slot;
+        pendingItem = item;
         // 12/17 전찬우 · 소모 전 아이콘 위치 보관
         var cue = hud ? hud.itemCue : null;
         if (cue) cue.Prepare(item);
@@ -845,6 +868,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         bool used = actions.TryUse(item, out string message);
         if (used && hud && hud.Guide == guide) guide?.Used(item, slot, before);
         pendingSlot = -1;
+        pendingItem = null;
         if (bag == null) return;
         // 12/17 전찬우 · 사용 결과와 장비별 연출 동기화
         // if (used) bag.React(item.Record.Effect == EffectKey.Block ? BagReaction.Guard : BagReaction.Attack);
@@ -875,8 +899,13 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         {
             case EffectKey.PhysicalDamage:
             case EffectKey.Pierce:
-                effect = new BattleItemEffect(cost, damage: amount);
-                break;
+                // 무기 분노: 이 무기에 쌓인 분노만큼 피해를 더하고, 공격이 들어가면 분노를 비운다
+                int rageBonus = Rage.BonusOf(pendingItem);
+                effect = new BattleItemEffect(cost, damage: amount + rageBonus);
+                if (!bound.UseItem(effect, pendingSlot, out result)) return false;
+                if (rageBonus > 0) result = $"{result} (분노 +{rageBonus})";
+                Rage.Consume(pendingItem);
+                return true;
             case EffectKey.Block:
                 effect = new BattleItemEffect(cost, block: amount);
                 break;
@@ -920,6 +949,13 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         entry.cost = data.category == ItemCategory.Gem ? -1 : data.manaCost;
         entry.magnitude = data.value + item.Enhancement + (actions != null ? actions.Bonus(item) : 0);
         entry.detail = Describe(data, entry.magnitude);
+        // 무기 분노: 쌓인 분노와 다음 공격에 더해질 피해를 설명 뒤에 붙인다
+        if (Rage.Uses(item) && Rage.Get(item) > 0)
+        {
+            int bonus = Rage.BonusOf(item);
+            entry.magnitude += bonus;
+            entry.detail = $"{entry.detail} · 분노 {Rage.Get(item)} (피해 +{bonus})";
+        }
         return entry;
     }
 
@@ -949,7 +985,7 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         ItemCategory.Gem => "gem",
         ItemCategory.Armor when data.Effect == EffectKey.Block => "shield",
-        ItemCategory.Consumable when data.Effect == EffectKey.Mana => "tonic",
+        ItemCategory.Consumable when data.Effect is EffectKey.Mana or EffectKey.ManaCharge => "tonic",
         ItemCategory.Consumable when data.Effect != EffectKey.Pierce && data.Effect != EffectKey.Weaken => "potion",
         ItemCategory.Weapon => "blade",
         _ => "focus",
@@ -966,11 +1002,17 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         EffectKey.Burn => $"화상 {amount}{TurnsText(data.duration)}",
         EffectKey.Weaken => $"적 공격력 -{amount}{TurnsText(data.duration)}",
         EffectKey.Boost => $"공격 피해 +{amount}{TurnsText(data.duration)}",
+        EffectKey.ManaCharge => data.duration > 1
+            ? $"마나 {amount} 회복 (이후 {data.duration - 1}턴 동안 턴마다 +{amount})"
+            : $"마나 {amount} 회복",
         _ => data.description,
     };
 
     // 지속 턴 설명 (0 이하면 전투 끝까지)
     private static string TurnsText(int turns) => turns > 0 ? $" ({turns}턴)" : " (전투 끝까지)";
+
+    // 무기 분노 보관을 만든다 (처음 쓸 때 한 번)
+    private WeaponRage CreateRage() => new WeaponRage(rageSettings);
 
     // 가방 아이템 id(Uid 글자) → 가방 아이템
     private BagItem FindItem(string id)

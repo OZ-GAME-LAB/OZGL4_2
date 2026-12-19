@@ -52,6 +52,12 @@ public sealed class BattleDemo : MonoBehaviour
     // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
     internal EncounterEnemySide EncounterPreview { get; private set; }
 
+    /// <summary>
+    /// 켜 두면 결과 버튼(Finish)이 won / lost UnityEvent 를 부르지 않는다 (Finished C# 이벤트는 그대로 불린다).
+    /// 투기장(ArenaRun)처럼 전투가 끝나도 지도로 돌아가지 않고 다음 전투를 이어 갈 때 쓴다.
+    /// </summary>
+    public bool HoldResultEvents { get; set; }
+
     /// <summary>새 전투가 시작됨. 연출·플레이어 쪽은 여기서 새 Battle 의 이벤트를 구독한다.</summary>
     public event Action<BattleController> BattleStarted;
 
@@ -122,6 +128,14 @@ public sealed class BattleDemo : MonoBehaviour
         EndCurrentBattle();
         MonsterGrade grade = GradeOf(node.Type);
         StartBattle(node.Floor, grade, stage.BuildFor(node.Floor, grade));
+    }
+
+    // 층(라운드)과 등급을 직접 정해 전투를 시작한다. 지도 칸 없이 전투를 여는 곳(투기장 등)에서 쓴다.
+    public void Begin(int round, MonsterGrade grade)
+    {
+        if (!enabled) return;
+        EndCurrentBattle();
+        StartBattle(round, grade, stage.BuildFor(round, grade));
     }
 
     // 적 목록으로 진행을 만들고 무대·화면을 연결한 뒤 시작한다.
@@ -209,8 +223,12 @@ public sealed class BattleDemo : MonoBehaviour
 
         bool victory = Battle.Phase == BattlePhase.Won;
         Finished?.Invoke(victory);
-        if (victory) won.Invoke();
-        else lost.Invoke();
+        // 투기장처럼 결과를 따로 처리하는 중이면 지도 쪽 이벤트를 부르지 않는다
+        if (!HoldResultEvents)
+        {
+            if (victory) won.Invoke();
+            else lost.Invoke();
+        }
         stage.Clear();
     }
 

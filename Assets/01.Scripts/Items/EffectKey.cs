@@ -28,6 +28,7 @@ public enum EffectKey
     [Status(StatusTarget.Enemy)] Burn,   // 화상: 몬스터가 턴마다 피해
     [Status(StatusTarget.Enemy)] Weaken, // 약화: 몬스터 공격력 감소
     [Status(StatusTarget.Player)] Boost, // 강화: 플레이어 공격 피해 증가
+    [Status(StatusTarget.Player)] ManaCharge, // 마나 충전: 쓰는 즉시 마나 회복, 지속 턴 동안 턴 시작마다 다시 회복
 
     // 보석 효과 (가방에 놓아 두면 옆 아이템을 강화. 전투에서 직접 쓰지 않음)
     AdjacentAttackBonus,    // 붙어 있는 무기 공격 +

@@ -42,6 +42,9 @@ namespace OZGL4.BattleCore
 
         /// <summary>기본 플레이어 상태 수신기 (강화 등 전투 안에서만 유지되는 효과)</summary>
         public PlayerBattleBuffs PlayerBuffs { get; } = new PlayerBattleBuffs();
+
+        /// <summary>마나 충전(ManaCharge) 상태 수신기. 아이템으로 마나를 회복하는 효과를 처리한다</summary>
+        public PlayerManaCharge ManaCharge { get; }
         public BattlePhase Phase { get; private set; } = BattlePhase.NotStarted;
 
         /// <summary>몇 번째 플레이어 턴인지 (1부터)</summary>
@@ -139,8 +142,10 @@ namespace OZGL4.BattleCore
                 enemies.Add(new EnemyState(spec));
             this.enemySide.Log += RelayLog;
 
-            // 상태 수신기 자동 등록: 기본 플레이어 버프, 그리고 플레이어·적 쪽이 수신기 인터페이스를 구현했으면 그것도
+            // 상태 수신기 자동 등록: 기본 플레이어 버프·마나 충전, 그리고 플레이어·적 쪽이 수신기 인터페이스를 구현했으면 그것도
             Statuses.AddPlayerReceiver(PlayerBuffs);
+            ManaCharge = new PlayerManaCharge(player);
+            Statuses.AddPlayerReceiver(ManaCharge);
             if ((object)player is IPlayerStatusReceiver playerReceiver) Statuses.AddPlayerReceiver(playerReceiver);
             if ((object)enemySide is IEnemyStatusReceiver enemyReceiver) Statuses.AddEnemyReceiver(enemyReceiver);
             Statuses.StatusApplied += OnStatusApplied;
