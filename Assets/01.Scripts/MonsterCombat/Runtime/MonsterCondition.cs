@@ -18,7 +18,15 @@ namespace OZGL4.Monsters
         public bool Exposed { get; private set; }
 
         // 12/19 전찬우 · 예측용 상태 사본 · AI 확인 시 사용자에게 변경 안내
-        internal MonsterCondition Copy() => (MonsterCondition)MemberwiseClone();
+        // internal MonsterCondition Copy() => (MonsterCondition)MemberwiseClone();
+        // 12/20 전찬우 · 피해 미리보기에서 실전 모션 호출 방지 · AI 검토 시 사용자에게 공유
+        internal event Action<bool> GroggyChanged;
+        internal MonsterCondition Copy()
+        {
+            var copy = (MonsterCondition)MemberwiseClone();
+            copy.GroggyChanged = null;
+            return copy;
+        }
 
         public bool AddStagger(int value)
         {
@@ -26,6 +34,7 @@ namespace OZGL4.Monsters
             Stagger = Math.Min(Threshold,Stagger+value);
             if (Stagger < Threshold) return false;
             Exposed = SkipAction = true;
+            GroggyChanged?.Invoke(true);
             return true;
         }
 
@@ -59,7 +68,14 @@ namespace OZGL4.Monsters
             SealBuff = false;
             if (WeakTurns > 0 && WeakTurns != int.MaxValue && --WeakTurns == 0) Weakness = 0;
             if (SkipAction) SkipAction = false;
-            else if (Exposed) { Exposed = false; Stagger = 0; }
+            // else if (Exposed) { Exposed = false; Stagger = 0; }
+            // 12/20 전찬우 · 행동을 쉰 뒤 취약 턴까지 유지 · AI 검토 시 사용자에게 공유
+            else if (Exposed)
+            {
+                Exposed = false;
+                Stagger = 0;
+                GroggyChanged?.Invoke(false);
+            }
         }
     }
 }

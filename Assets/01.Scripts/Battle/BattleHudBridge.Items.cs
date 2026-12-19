@@ -34,8 +34,11 @@ public sealed partial class BattleHudBridge
             if (entry.Record.id==11007) charges[entry] = match.Pack.Rage(entry);
         recording = cue;
         var actors = anchors;
+        // 12/20 전찬우 · 그로기 모션과 게이지를 같은 타격에 표시 · AI 검토 시 사용자에게 공유
+        var presentation = hitSource;
         try
         {
+            if (presentation) presentation.QueueItemContact = cue.OnImpact;
             foreach (var anchor in actors)
                 if (anchor.feet && anchor.feet.TryGetComponent<MonsterUnit>(out var unit))
                     unit.ItemHit = QueueReaction;
@@ -43,6 +46,7 @@ public sealed partial class BattleHudBridge
         }
         finally
         {
+            if (presentation) presentation.QueueItemContact = null;
             foreach (var anchor in actors)
                 if (anchor.feet && anchor.feet.TryGetComponent<MonsterUnit>(out var unit))
                     unit.ItemHit = null;

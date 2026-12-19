@@ -129,7 +129,17 @@ namespace OZGL4.Monsters
             return result;
         }
 
-        public bool IntentHidden => slots.Any(s => !s.Unit.IsDead && s.HideIn == 0);
+        // public bool IntentHidden => slots.Any(s => !s.Unit.IsDead && s.HideIn == 0);
+        // 12/20 전찬우 · 그로기로 쉴 적은 미공개 피해 예고에서 제외 · AI 검토 시 사용자에게 공유
+        public bool IntentHidden
+        {
+            get
+            {
+                for (int i = 0; i < slots.Length; i++)
+                    if (!slots[i].Unit.IsDead && slots[i].HideIn == 0 && !Conditions[i].SkipAction) return true;
+                return false;
+            }
+        }
         public bool ItemUsed()
         {
             if (executing || Round == 0 || ForceEndRequested) return false;

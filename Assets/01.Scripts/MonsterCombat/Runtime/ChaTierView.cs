@@ -34,6 +34,9 @@ namespace OZGL4.Monsters
             current != null && current == battle && vitals && target && isActiveAndEnabled && models.Count > 0;
         readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role, MonsterFooting.ActionIK feet)> models = new();
         readonly List<MonsterEntrancePlayer> entrances = new();
+        // 12/20 전찬우 · 각 몬스터의 그로기 진입과 회복을 실전 판정에 연결 · AI 검토 시 사용자에게 공유
+        readonly List<(MonsterCondition state, System.Action<bool> show)> groggy = new();
+        internal System.Action<System.Action> QueueItemContact { get; set; }
         MonsterAppearance activeView;
         readonly List<GameObject> defeats = new();
         ChaSpellView spells;
@@ -67,6 +70,10 @@ namespace OZGL4.Monsters
         void Unbind()
         {
             EndEntrances();
+            // 12/20 전찬우 · 이전 전투의 모션 구독 해제 · AI 검토 시 사용자에게 공유
+            foreach (var (state, show) in groggy) state.GroggyChanged -= show;
+            groggy.Clear();
+            QueueItemContact = null;
             if (current != null)
             {
                 current.EnemyActed -= ShowAttack;
@@ -113,6 +120,7 @@ namespace OZGL4.Monsters
                     ? FishmanHands.Bind(view.Model) : null;
                 var role = view.HasRoleMotion ? new ChaRoleMotion(view, unit.Type, view.Model) : null;
                 unit.PresentationRequested += QueueAction;
+                BindGroggy(battle, enemy.Slot, unit, view);
                 if (player) view.Face(player.position);
                 models[unit] = (hands, role, MonsterFooting.ActionIK.Bind(view.Model));
                 var entry = MonsterEntrancePlayer.Begin(view, height, enemy.Slot);
@@ -120,6 +128,31 @@ namespace OZGL4.Monsters
             }
             battle.EnemyActed += ShowAttack;
             battle.EnemyDied += ShowDefeat;
+        }
+
+        // 12/20 전찬우 · 연쇄 타격은 해당 아이템 접촉 때만 진입, 처치 후 재생 방지 · AI 검토 시 사용자에게 공유
+        void BindGroggy(BattleController battle, int slot, MonsterUnit unit, MonsterAppearance view)
+        {
+            var state = battle.Pack?.Condition(slot);
+            if (state == null) return;
+
+            void Enter()
+            {
+                if (current == battle && state.Exposed && unit && !unit.IsDead && view && view.isActiveAndEnabled)
+                    view.SetGroggy(true);
+            }
+            void Show(bool active)
+            {
+                if (!active)
+                {
+                    if (view && view.IsGroggy) view.SetGroggy(false);
+                }
+                else if (QueueItemContact != null) QueueItemContact(Enter);
+                else Enter();
+            }
+            state.GroggyChanged += Show;
+            groggy.Add((state, Show));
+            if (state.Exposed) Enter();
         }
 
         void ShowDefeat(int slot)
@@ -227,7 +260,11 @@ namespace OZGL4.Monsters
                 try
                 {
                     if (!unit || !unit.TryGetComponent<MonsterAppearance>(out var view)) continue;
-                    while (unit && !unit.IsDead && view && view.Reacting) yield return null;
+                    // while (unit && !unit.IsDead && view && view.Reacting) yield return null;
+                    // 12/20 전찬우 · 일어나는 도중 공격 모션이 겹치는 문제 방지 · AI 검토 시 사용자에게 공유
+                    if (view.IsGroggy) view.SetGroggy(false);
+                    while (unit && !unit.IsDead && view && view.isActiveAndEnabled && (view.Reacting || view.IsGroggy))
+                        yield return null;
                     if (!unit || unit.IsDead || !view || !view.isActiveAndEnabled) continue;
                     if (!models.TryGetValue(unit, out var model)) continue;
                     var (hands, role, feet) = model;
