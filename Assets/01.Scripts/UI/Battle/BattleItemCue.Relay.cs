@@ -6,13 +6,15 @@ namespace GameLab.UI
 {
     public sealed partial class BattleItemCue
     {
-        const float RelayChime=.092f;
         const float Contact=.44f;
 
         static Color GemColor(EffectKey effect)=>effect switch{
             EffectKey.AdjacentAttackBonus=>new Color32(255,94,57,255),
             EffectKey.RowBlockBonus=>new Color32(76,192,255,255),
             EffectKey.ColumnAttackBonus=>new Color32(67,244,170,255),
+            EffectKey.EchoPearl=>new Color32(190,156,255,255),
+            EffectKey.TwinRuby=>new Color32(255,92,116,255),
+            EffectKey.GamblerDie=>new Color32(255,201,99,255),
             _=>gold
         };
 

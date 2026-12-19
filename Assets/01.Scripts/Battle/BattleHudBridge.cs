@@ -21,7 +21,9 @@ using UnityEngine.InputSystem;
 ///
 /// 아직 연결하지 않은 것: 사운드·일시정지 버튼 (전투 레이아웃에서 빼고 그린다), 가방 안 아이템 옮기기
 /// </summary>
-public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
+// 12/19 전찬우 수정 · 가방 연계별 피격 시점 분리 · AI 확인 시 사용자에게 변경 안내
+// public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
+public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 {
     [Header("전투 쪽")]
     [SerializeField] private BattleDemo battleDemo;
@@ -230,6 +232,11 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         panel.Render(BattleLayout(screen.layout, useBag));
 
         bound = battle;
+        // 12/19 전찬우 수정 · 달샘 등불 실제 회복량 추적
+        lastMp = playerStatus ? playerStatus.CurrentMp : 0;
+        refillTurn = 0;
+        // 12/18 전찬우 수정 · 실제 발동 아이템만 연출 · AI 확인 시 사용자에게 변경 안내
+        if (bound.Pack!=null) bound.Pack.Triggered+=OnTriggered;
         bound.Changed += Refresh;
         bound.TurnStarted += OnTurnStarted;
         bound.EnemyDamaged += OnEnemyDamaged;
@@ -271,6 +278,10 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     private void Unbind()
     {
         if (bound == null) return;
+        // 12/19 전찬우 수정 · 이전 전투의 대기 연출 마감
+        if (hud && hud.itemCue) hud.itemCue.FinishSequence();
+        pendingImpacts.Clear();
+        if (bound.Pack!=null) bound.Pack.Triggered-=OnTriggered;
         bound.Changed -= Refresh;
         bound.TurnStarted -= OnTurnStarted;
         bound.EnemyDamaged -= OnEnemyDamaged;
@@ -363,6 +374,8 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         for (int i = 0; i < shownEnemies.Length; i++)
         {
             EnemyState enemy = shownEnemies[i];
+            // 12/19 전찬우 수정 · 실제 타격 전 명패 수치 유지
+            if (!enemy.IsDead && bound.Phase==BattlePhase.PlayerTurn && pendingImpacts.ContainsKey(enemy.Slot)) continue;
 
             // 쓰러진 몬스터는 이름표를 숨기고 대상에서 뺀다 (머리 위치가 없으면 HUD 가 이름표를 끈다)
             if (enemy.IsDead)
@@ -477,12 +490,25 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
 
     // ───────────── 전투 이벤트 → 연출 ─────────────
 
-    private void OnTurnStarted(int turn) => Refresh();
+    // 12/19 전찬우 수정 · 턴 회복 연출
+    // private void OnTurnStarted(int turn) => Refresh();
+    private void OnTurnStarted(int turn)
+    {
+        Refresh();
+        ShowRefill(turn);
+    }
 
     // 몬스터 피격: 그 몬스터 이름표 위에 피해 숫자
     private void OnEnemyDamaged(int slot, int damage, int hp)
     {
         if (hud == null || damage <= 0) return;
+        // 12/19 전찬우 수정 · 사망과 일반 공격은 기존 타이밍 유지
+        if (Recording && hp>0) QueueDamage(slot,damage,hp);
+        else PresentDamage(slot,damage);
+    }
+
+    private void PresentDamage(int slot, int damage)
+    {
         int index = IndexOf(slot);
         if (index < 0) return;
         RectTransform plate = hud.plates[index];
@@ -498,6 +524,14 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     // 방어: 플레이어 쪽에 방어도 숫자
     private void OnPlayerGuarded(int amount)
     {
+        // 12/19 전찬우 수정 · 아이템 발동 시 숫자 표시
+        if (Recording)
+        {
+            recording.OnImpact(() => {
+                if (hud && hud.isActiveAndEnabled) hud.ShowValue(BattleValue.Block, amount, PlayerValueOrigin(), Minimal);
+            });
+            return;
+        }
         if (hud != null) hud.ShowValue(BattleValue.Block, amount, PlayerValueOrigin(), Minimal);
     }
 
@@ -526,10 +560,24 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
     // 회복: 플레이어 쪽에 회복 숫자
     private void OnPlayerHealed(int amount)
     {
+        // 12/19 전찬우 수정 · 아이템 발동 시 숫자 표시
+        if (Recording)
+        {
+            recording.OnImpact(() => {
+                if (hud && hud.isActiveAndEnabled) hud.ShowValue(BattleValue.Heal, amount, PlayerValueOrigin(), Minimal);
+            });
+            return;
+        }
         if (hud != null) hud.ShowValue(BattleValue.Heal, amount, PlayerValueOrigin(), Minimal);
     }
 
-    private void OnPlayerMpChanged(int current, int max) => RefreshMana();
+    // 12/19 전찬우 수정 · 등불 추가 충전 구분
+    // private void OnPlayerMpChanged(int current, int max) => RefreshMana();
+    private void OnPlayerMpChanged(int current, int max)
+    {
+        TrackRefill(current);
+        RefreshMana();
+    }
 
     private void OnPlayerHpChanged(int current, int max) => RefreshPlayer();
     private void OnPlayerBlockChanged(int block) => RefreshPlayer();
@@ -759,10 +807,20 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         if (command != "action") return;
         // 12/18 전찬우 수정 · 적 연출 중 중복 턴 종료 방지
         if (hud && hud.turnBanner && hud.turnBanner.ShowingEnemy) return;
+        // 12/19 전찬우 수정 · 턴 전환 전 남은 타격 마감
+        if (hud && hud.itemCue) hud.itemCue.FinishSequence();
         battleDemo.EndTurn();
     }
 
     // 아이템을 누름: 공격 아이템은 선택된 대상에게, 나머지는 플레이어에게 바로 사용
+    // 12/18 전찬우 수정 · 실전 아이템 판정과 가방 연출 연결 · AI 확인 시 사용자에게 변경 안내
+    private void OnTriggered(BagItem item, IReadOnlyList<BagItem> links, ItemLinks.ProjectilePath path)
+    {
+        // 12/19 전찬우 수정 · 연쇄별 상태와 피격 대상 전달
+        // if (hud && hud.itemCue) hud.itemCue.PlayItem(item,links,path);
+        if (hud && hud.itemCue) PlayStep(item,links,path);
+    }
+
     private void OnItemChosen(string id)
     {
         if (bound == null || bound.Phase != BattlePhase.PlayerTurn) return;
@@ -774,6 +832,26 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         ItemRecord data = item.Record;
         // 12/17 전찬우 · 전투 가방 거절 연출 연결
         var cue = hud ? hud.itemCue : null;
+
+        // 12/18 전찬우 수정 · 실전 가방 조합 우선, 데모 경로 유지 · AI 확인 시 사용자에게 변경 안내
+        if (bound.Pack != null)
+        {
+            RefreshTarget();
+            var panelGuide = hud ? hud.Guide : null;
+            int slot = targetSlot;
+            int before = panelGuide?.Value(data.Effect,slot) ?? 0;
+            // 12/19 전찬우 수정 · 판정 중 발생한 피격 신호 수집
+            // if (!bound.Pack.TryUse(item,slot,out var feedback))
+            if (!UseWithPresentation(item,slot,out var feedback))
+            {
+                if (cue && ItemLinks.CanUse(data)) cue.Deny(item,feedback?.StartsWith("마나")==true);
+                if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
+                return;
+            }
+            if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
+            if (hud && hud.Guide==panelGuide) panelGuide?.Used(item,slot,before);
+            return;
+        }
 
         if (data.category == ItemCategory.Gem)
         {
@@ -920,6 +998,14 @@ public sealed class BattleHudBridge : MonoBehaviour, IItemTarget
         entry.cost = data.category == ItemCategory.Gem ? -1 : data.manaCost;
         entry.magnitude = data.value + item.Enhancement + (actions != null ? actions.Bonus(item) : 0);
         entry.detail = Describe(data, entry.magnitude);
+        // 12/18 전찬우 수정 · 보조 장비 가변 비용과 주머니 안내 · AI 확인 시 사용자에게 변경 안내
+        if (bound?.Pack!=null)
+        {
+            if (!ItemLinks.CanUse(data)) entry.cost=-1;
+            if (data.Effect is EffectKey.BladeWheel or EffectKey.PulseCore)
+                entry.cost=bound.Pack.Preview(item,targetSlot).cost;
+            entry.detail=data.description;
+        }
         return entry;
     }
 

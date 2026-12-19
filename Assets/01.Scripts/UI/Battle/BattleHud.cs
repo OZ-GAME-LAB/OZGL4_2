@@ -17,15 +17,36 @@ namespace GameLab.UI
         public CanvasGroup value;
         public UiPanel panel;
         public BattleItemCue itemCue;
+        [SerializeField] internal BattleBagStatus bagStatus = new();
         public Transform ground;
         public Shader monsterOutline;
         public BattleSymbols symbols;
         public BattleTurnBanner turnBanner;
+        [SerializeField] Sprite soundOn, soundOff;
+        [SerializeField] UiControl tooltipToggle;
+        [SerializeField] internal BattleItemTip itemTip;
+        internal bool ItemTips { get; private set; } = true;
+
+        internal void ShowSound(bool muted)
+        {
+            var sound=panel.Find("control_sound_0")?.control;
+            if(!sound)return;
+            sound.frame.sprite=muted?soundOff:soundOn;
+            sound.Refresh();
+        }
+
+        void ToggleItemTips(UiControl button)
+        {
+            ItemTips=!ItemTips;
+            button.label.text=ItemTips?"툴팁 끄기":"툴팁 켜기";
+        }
+
         internal BattleGuide Guide { get; private set; }
         internal void BindGuide(OZGL4.BattleCore.BattleController battle, PlayerStatus player, EncounterEnemySide source)
         {
             ReleaseGuide();
             if(symbols?.plate && player){
+                if(tooltipToggle)tooltipToggle.gameObject.SetActive(true);
                 Guide=new BattleGuide(this,battle,player,source,enemyLabels);
                 InspectCost=Guide.Inspect;
                 CostChanged=Guide.Refresh;
@@ -33,6 +54,7 @@ namespace GameLab.UI
         }
         internal void ReleaseGuide()
         {
+            if(tooltipToggle)tooltipToggle.gameObject.SetActive(false);
             Guide?.Release();
             Guide=null;
             InspectCost=null;
@@ -79,6 +101,7 @@ namespace GameLab.UI
             ShowCount(bindings==null?0:bindings.Length);
         }
         void Awake(){
+            if(tooltipToggle)tooltipToggle.Clicked+=ToggleItemTips;
             enemyLabels=new UiWidget[plates.Length];
             for(int i=0;i<plates.Length;i++)enemyLabels[i]=panel.Find("enemy_nameplate_"+i);
             numbers=new BattleNumbers(value,damage,panel.style.typography.title);
@@ -147,6 +170,17 @@ namespace GameLab.UI
             trail.anchoredPosition=new Vector2(bar.sizeDelta.x,0);
             trail.sizeDelta=new Vector2(309.6f*Mathf.Clamp01((float)previousHp/Mathf.Max(1,maxHp)-f),12f);
         }
+        internal void ItemContact(int index)
+        {
+            if (!itemCue || actors==null || index<0 || index>=actors.Length) return;
+            var actor=actors[index];
+            if (!actor.feet || !actor.head) return;
+            var point=Vector3.Lerp(actor.feet.position,actor.head.position,.32f);
+            if (!Project(point,out var local)) return;
+            var tr=(RectTransform)transform;
+            itemCue.HitPoint(tr.TransformPoint(local+new Vector2(tr.rect.xMin,tr.rect.yMax)));
+        }
+
         public bool Project(Vector3 point,out Vector2 position){
             position=default;
             if(!world||!canvas)return false;
@@ -297,6 +331,7 @@ namespace GameLab.UI
         }
         // void OnDestroy()=>numbers?.Release();
         void OnDestroy(){
+            if(tooltipToggle)tooltipToggle.Clicked-=ToggleItemTips;
             ReleaseGuide();
             MonsterFocus?.Release();
             groundMarker?.Release();

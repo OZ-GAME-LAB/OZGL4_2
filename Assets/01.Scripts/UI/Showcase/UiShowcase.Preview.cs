@@ -96,11 +96,7 @@ namespace GameLab.UI
             }else if(currentPanel.battle){
                 Set("control_fullscreen_0",fullscreen);
                 Set("control_menu-audio_0",!root.muted);
-                var sound=currentPanel.Find("control_sound_0")?.control;
-                if(sound){
-                    sound.normal=root.muted?Color.white:root.style.theme.brass;
-                    sound.Refresh();
-                }
+                currentPanel.battle.ShowSound(root.muted);
             }
         }
 

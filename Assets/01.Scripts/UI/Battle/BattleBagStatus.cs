@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+using OZGL4.BattleCore;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace GameLab.UI
+{
+    // 인벤토리 표시와 별도로 전투 중인 가방에만 연결
+    [Serializable]
+    internal sealed class BattleBagStatus
+    {
+        public Shader shader;
+        public RawImage markTemplate, echoBar, flight;
+        public TMP_Text echoName, echoValue;
+
+        enum Mark { None, Echo, Rage, Bottles, Spent, Lucky, Locked }
+        readonly struct State
+        {
+            internal readonly Mark kind;
+            internal readonly int value;
+            internal readonly bool enabled;
+            internal State(Mark mark,int amount=0,bool on=true)
+            {
+                kind=mark;
+                value=amount;
+                enabled=on;
+            }
+        }
+
+        // 한 번의 판정에서 여러 번 발동할 수 있어 각 타격 직후의 상태를 따로 보관
+        sealed class Frame
+        {
+            internal readonly Dictionary<BagItem,State> items=new();
+            internal BagItem lucky;
+            internal int echo;
+
+            internal void Read(BattlePack pack,Dictionary<int,EffectKey> effects)
+            {
+                items.Clear();
+                lucky=pack.Lucky;
+                echo=pack.Echo;
+                var inventory=pack.Inventory.Items;
+                for(int i=0;i<inventory.Count;i++){
+                    var item=inventory[i];
+                    var record=item.Record;
+                    if(!effects.TryGetValue(record.id,out var key))effects[record.id]=key=record.Effect;
+                    if(record.id==11007)items[item]=new State(Mark.Rage,pack.Rage(item));
+                    else if(key==EffectKey.RemedyPouch)items[item]=new State(Mark.Bottles,item.Bottles,item.AutoDrink);
+                    else if(key==EffectKey.SealedPact)items[item]=new State(Mark.Locked);
+                    else if(pack.TurnSpent(item,key))items[item]=new State(Mark.Spent);
+                }
+            }
+        }
+
+        static readonly int Params=Shader.PropertyToID("_Flight"),
+            Shape=Shader.PropertyToID("_GateSpec"), Accent=Shader.PropertyToID("_PulseSpec");
+
+        sealed class Stamp
+        {
+            readonly RawImage image;
+            readonly Material ink;
+            readonly TMP_Text label;
+            BagItemView owner;
+            BagItem source;
+            Color original;
+            Mark kind;
+            int count,previous;
+            float changed;
+
+            internal Stamp(RawImage template,Material material)
+            {
+                ink=material;
+                image=Object.Instantiate(template,template.transform.parent,false);
+                image.material=ink;
+                label=image.GetComponentInChildren<TMP_Text>(true);
+            }
+
+            internal void Hide()
+            {
+                if(owner && kind==Mark.Spent)owner.icon.color=original;
+                if(image)image.gameObject.SetActive(false);
+                kind=Mark.None;
+                owner=null;
+                source=null;
+            }
+
+            internal void Release()
+            {
+                Hide();
+                if(image)Object.Destroy(image.gameObject);
+                Object.Destroy(ink);
+            }
+
+            // ㄱ자와 T자도 실제로 차지한 칸의 오른쪽 모서리에 배치
+            static Vector2 Corner(BagEntry item,Vector2 area,Vector2 step,bool top,float inset)
+            {
+                var point=area*.5f-Vector2.one*inset;
+                if(!top)point.y=-point.y;
+                if(item.cells==null)return point;
+                int row=top?int.MaxValue:int.MinValue,right=-1;
+                foreach(var pos in item.cells){
+                    if(top?pos.y<row:pos.y>row){row=pos.y;right=pos.x;}
+                    else if(pos.y==row)right=Mathf.Max(right,pos.x);
+                }
+                if(right>=0){
+                    point.x-=step.x*(item.size.x-right-1);
+                    point.y+=step.y*(top?-row:item.size.y-row-1);
+                }
+                return point;
+            }
+
+            internal void Draw(BagItemView view,State state,bool upper,bool reduced)
+            {
+                bool fresh=owner!=view || source!=view.entry.source || kind!=state.kind;
+                if(fresh){
+                    Hide();
+                    owner=view;
+                    source=view.entry.source;
+                    kind=state.kind;
+                    original=view.icon.color;
+                    image.transform.SetParent(view.transform,false);
+                    image.gameObject.SetActive(true);
+                }
+                if(fresh || count!=state.value){
+                    previous=fresh?state.value:count;
+                    count=state.value;
+                    changed=Time.unscaledTime;
+                }
+                float age=reduced?2:Time.unscaledTime-changed;
+                if(kind==Mark.Spent)
+                    view.icon.color=Color.Lerp(original,new Color(.54f,.53f,.53f,1),Mathf.SmoothStep(0,1,age/.21f));
+                var area=((RectTransform)view.transform).rect.size;
+                bool words=kind==Mark.Rage && area.x>86;
+                bool corner=kind is Mark.Spent or Mark.Locked or Mark.Lucky;
+                float width=kind==Mark.Rage?(words?81:52):kind==Mark.Bottles?74:21;
+                float ratio=corner?Mathf.Clamp(view.owner.Pitch/49,.83f,1):Mathf.Min(1,(area.x-1)/width);
+                var r=image.rectTransform;
+                r.sizeDelta=new Vector2(width,21);
+                r.localScale=Vector3.one*ratio;
+                float inset=10.5f*ratio+1;
+                r.anchoredPosition=corner?Corner(view.entry,area,view.owner.CellStep,upper,inset):new Vector2(0,inset-area.y*.5f);
+                ink.SetVector(Params,new Vector4((int)kind,count,age,previous));
+                ink.SetVector(Shape,new Vector4(width,21,reduced?0:Time.unscaledTime,state.enabled?1:0));
+                ink.SetVector(Accent,new Vector4(0,0,words?1:0,0));
+                label.gameObject.SetActive(words);
+            }
+        }
+
+        readonly Dictionary<BagItemView,Stamp> slots=new();
+        readonly Dictionary<int,EffectKey> effects=new();
+        readonly Frame live=new();
+        Frame current;
+        BattlePack pack;
+        BagGrid grid;
+        UiRoot root;
+        Stamp star;
+        Material echoInk,flightInk;
+        BagItem traveller;
+        int echo,previousEcho,travelCount;
+        float echoAt,launchAt,duration;
+        bool spending;
+        bool Reduced=>root && root.reduceMotion;
+        Material Ink()=>new(shader){hideFlags=HideFlags.DontSave};
+
+        internal void Bind(BattlePack model,BagGrid view,UiRoot owner)
+        {
+            if(model==null || !view || !shader || !markTemplate || !flight || !echoBar)return;
+            pack=model;
+            grid=view;
+            root=owner;
+            echoBar.material=echoInk=Ink();
+            flight.material=flightInk=Ink();
+            live.Read(pack,effects);
+            current=live;
+            echoAt=launchAt=-5;
+            echo=previousEcho=0;
+        }
+
+        internal void Capture(BagItem item,ref Action contact)
+        {
+            if(pack==null)return;
+            var frame=new Frame();
+            frame.Read(pack,effects);
+            var fight=pack;
+            contact+=()=>{
+                if(pack!=fight)return;
+                int gain=frame.echo-current.echo;
+                current=frame;
+                if(gain>0)Launch(item,gain,false,.32f);
+            };
+        }
+
+        internal void Spend(BagItem item,int amount,float seconds)
+        {
+            if(pack!=null && amount>0)Launch(item,amount,true,seconds);
+        }
+
+        void Launch(BagItem item,int amount,bool spend,float seconds)
+        {
+            if(Reduced || item==null)return;
+            flight.rectTransform.SetAsLastSibling();
+            launchAt=Time.unscaledTime;
+            traveller=item;
+            spending=spend;
+            duration=Mathf.Max(.12f,seconds);
+            travelCount=amount;
+        }
+
+        internal void Tick(bool visible,bool casting,bool showingRelay)
+        {
+            if(pack==null || !grid)return;
+            if(!casting || Reduced){
+                live.Read(pack,effects);
+                current=live;
+            }
+            float now=Time.unscaledTime;
+            Header(visible,now);
+            BagItemView lucky=null,origin=null;
+            var views=grid.Items;
+            for(int i=0;i<views.Count;i++){
+                var view=views[i];
+                if(!view)continue;
+                var item=view.entry?.source;
+                slots.TryGetValue(view,out var stamp);
+                if(!visible || !view.isActiveAndEnabled || item==null){
+                    stamp?.Hide();
+                    continue;
+                }
+                if(item==current.lucky)lucky=view;
+                if(item==traveller)origin=view;
+                if(current.items.TryGetValue(item,out var state)){
+                    if(stamp==null)slots.Add(view,stamp=new Stamp(markTemplate,Ink()));
+                    stamp.Draw(view,state,false,Reduced);
+                }else stamp?.Hide();
+            }
+            if(!lucky || showingRelay)star?.Hide();
+            else{
+                star??=new Stamp(markTemplate,Ink());
+                star.Draw(lucky,new State(Mark.Lucky),current.items.ContainsKey(current.lucky),Reduced);
+            }
+            Travel(origin,now);
+        }
+
+        void Header(bool visible,float now)
+        {
+            if(echo!=current.echo && (Reduced || spending || now-launchAt>.216f)){
+                previousEcho=echo;
+                echo=current.echo;
+                echoAt=now;
+                echoValue.text="+"+3*(echo>0?echo:previousEcho);
+            }
+            float age=Reduced?2:now-echoAt;
+            float alpha=echo>0?(previousEcho>0?1:Mathf.SmoothStep(0,1,age/.12f)):1-Mathf.SmoothStep(0,1,(age-.1f)/.19f);
+            echoBar.gameObject.SetActive(visible && alpha>0);
+            if(!visible || (alpha<=0 && traveller==null))return;
+            var header=(RectTransform)grid.capacity.transform.parent;
+            echoBar.rectTransform.anchoredPosition=new Vector2(-10,grid.capacity.rectTransform.anchoredPosition.y+header.rect.yMax);
+            if(alpha<=0)return;
+            echoInk.SetVector(Params,new Vector4((int)Mark.Echo,echo,age,previousEcho));
+            echoInk.SetVector(Shape,new Vector4(134,23,Reduced?0:now,1));
+            echoBar.color=new Color(1,1,1,alpha);
+            echoName.alpha=echoValue.alpha=alpha;
+        }
+
+        void Travel(BagItemView view,float now)
+        {
+            if(!view || Reduced || now>=launchAt+duration){
+                traveller=null;
+                flight.gameObject.SetActive(false);
+                return;
+            }
+            var t=(now-launchAt)/duration;
+            flight.gameObject.SetActive(true);
+            var r=flight.rectTransform;
+            var parent=(RectTransform)r.parent;
+            var target=(RectTransform)view.transform;
+            Vector2 start=parent.InverseTransformPoint(target.TransformPoint(target.rect.center+Vector2.up*(target.rect.height*.22f)));
+            Vector2 end=parent.InverseTransformPoint(echoBar.transform.position);
+            r.localPosition=(start+end)*.5f;
+            r.sizeDelta=new Vector2(Mathf.Abs(start.x-end.x)+115,Mathf.Abs(start.y-end.y)+115);
+            Vector2 h=(start-end)*(spending?-.5f:.5f);
+            flightInk.SetVector(Accent,new Vector4(h.x,h.y,-h.x,-h.y));
+            flightInk.SetVector(Params,new Vector4(7,travelCount,t,spending?-1:1));
+            flightInk.SetVector(Shape,new Vector4(r.sizeDelta.x,r.sizeDelta.y,0,1));
+        }
+
+        internal void Release()
+        {
+            if(pack==null)return;
+            pack=null;
+            grid=null;
+            root=null;
+            traveller=null;
+            live.items.Clear();
+            effects.Clear();
+            live.lucky=null;
+            current=null;
+            foreach(var mark in slots.Values)mark.Release();
+            slots.Clear();
+            star?.Release();
+            star=null;
+            if(echoBar){echoBar.gameObject.SetActive(false);echoBar.material=null;}
+            if(flight){flight.gameObject.SetActive(false);flight.material=null;}
+            Object.Destroy(echoInk);
+            Object.Destroy(flightInk);
+        }
+    }
+}

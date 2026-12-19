@@ -7,6 +7,7 @@ Shader "GameLab/UI/Battle Plate"
         _Tile ("Sprite", Vector) = (0,0,1,1)
         _Health ("Health", Range(0,1)) = 1
         _Loss ("Preview", Range(0,1)) = 0
+        _Preview ("Reveal and glint", Vector) = (1,-0.4,0,0)
     }
     SubShader
     {
@@ -31,6 +32,7 @@ Shader "GameLab/UI/Battle Plate"
             sampler2D _Icon;
             float4 _Tile;
             float _Focus, _Health, _Loss;
+            float4 _Preview;
 
             // 원본 200×102 명패의 금속 테두리와 순번 인장은 그대로 사용
             sampler2D _MainTex;
@@ -54,8 +56,21 @@ Shader "GameLab/UI/Battle Plate"
                     float health=saturate(.5+(_Health-f)/aa);
                     float loss=saturate(.5+(f-_Health+_Loss)/aa)*step(.0001,_Loss);
                     half3 empty=skin.rgb*half3(.075,.107,.14);
-                    half3 amber=skin.rrr*half3(1,.76,.29);
-                    skin.rgb=lerp(empty,lerp(skin.rgb,amber,loss),health);
+                    // half3 amber=skin.rrr*half3(1,.76,.29);
+                    // skin.rgb=lerp(empty,lerp(skin.rgb,amber,loss),health);
+                    half3 fill=skin.rgb;
+                    if(_Loss>0){
+                        float edge=abs(f-_Health+_Loss)/aa;
+                        float glint=1-smoothstep(.15,1.05,edge);
+                        float r=saturate((f-_Health+_Loss)/max(_Loss,.001));
+                        float2 k=float2(r-_Preview.y,(p.y-78.5)*.0018);
+                        float sweep=exp(-72*dot(k,k))*.5;
+                        float stripe=.5+.5*cos((p.x-.54*p.y)*.86);
+                        half3 warm=lerp(skin.rrr*half3(1.06,.77,.32),half3(1,.91,.54),(sweep+stripe*.11)*_Preview.x);
+                        fill=lerp(fill,warm,loss*_Preview.x);
+                        fill=lerp(fill,half3(1,.96,.72),glint*_Preview.x);
+                    }
+                    skin.rgb=lerp(empty,fill,health);
                 }
                 skin*=i.color;
                 skin.rgb*=skin.a;

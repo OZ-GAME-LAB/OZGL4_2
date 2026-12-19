@@ -1,0 +1,166 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GameLab.UI
+{
+    // 원형 장식과 네 귀퉁이 고정. 연계 수에 따라 본문만 확장.
+    public sealed class BattleItemTip : MaskableGraphic
+    {
+        const float BodyTop=158f;
+        [SerializeField] Texture2D leather;
+        [SerializeField] BattleItemMarks marks;
+        [SerializeField] Image itemIcon, crystal;
+        [SerializeField] TMP_Text title, rule, cost, caption;
+        [SerializeField] RectTransform divider;
+        public override Texture mainTexture => leather ? leather : Texture2D.whiteTexture;
+
+        static readonly Color32 Cream=new(255,239,211,255), Gold=new(238,195,122,255),
+            Mint=new(134,218,209,255), Quiet=new(215,201,183,255), Loss=new(255,169,134,255);
+        readonly List<TMP_Text> labels=new();
+        readonly List<Image> badges=new();
+        readonly List<float> highlights=new();
+        int used, icons;
+        float y;
+
+        internal TMP_Text Caption=>caption;
+
+        internal void Begin(BagEntry item,string description,int mana=-1,bool shortfall=false,bool limit=false)
+        {
+            used=icons=0;
+            highlights.Clear();
+            y=BodyTop;
+            var data=item.source?.Record ?? item.definition.Data;
+            marks.Show(data);
+            itemIcon.sprite=item.icon;
+            title.text=item.title;
+            float titleWidth=data.category==ItemCategory.Gem?141:mana<0?272:184;
+            UiWidget.Place(title.rectTransform,new Rect(145,20,titleWidth,36));
+            rule.text=description;
+            cost.gameObject.SetActive(mana>=0);
+            crystal.gameObject.SetActive(mana>0);
+            cost.text=limit?$"필요 {mana}":mana>0?$"마나 {mana}":"무료";
+            cost.color=shortfall?Loss:Mint;
+        }
+
+        void Text(string value,float x,float width,float top,float height,Color color,float size,bool bold,bool right)
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            if (used==labels.Count)
+            {
+                var copy=Instantiate(caption,rectTransform,false);
+                copy.name="Value "+used;
+                copy.gameObject.SetActive(true);
+                labels.Add(copy);
+            }
+            var t=labels[used++];
+            t.enabled=true;
+            t.text=value;
+            t.fontStyle=bold?FontStyles.Bold:FontStyles.Normal;
+            t.alignment=right?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
+            t.fontSizeMax=t.fontSize=size;
+            t.color=color;
+            UiWidget.Place(t.rectTransform,new Rect(x,top,width,height));
+        }
+
+        internal void Row(string name,string value="",Sprite badge=null,bool linked=false)
+        {
+            float left=32;
+            if(badge)
+            {
+                if(icons==badges.Count)
+                {
+                    var image=Instantiate(itemIcon,rectTransform,false);
+                    image.name="Link "+icons;
+                    badges.Add(image);
+                }
+                var mark=badges[icons++];
+                mark.enabled=true;
+                mark.sprite=badge;
+                UiWidget.Place(mark.rectTransform,new Rect(30,y+3,27,27));
+                left=65;
+            }
+            Text(name,left,(string.IsNullOrEmpty(value)?416:230)-left,y,34,badge?Cream:Quiet,18,false,false);
+            Text(value,233,183,y,34,linked?Mint:Quiet,18,false,true);
+            y+=34;
+        }
+
+        internal void Distance(string label,string value,string weapon)
+        {
+            bool active=!string.IsNullOrEmpty(weapon);
+            if(active)highlights.Add(y);
+            Text(label,32,106,y,34,active?Mint:Quiet,18,active,false);
+            Text(weapon,142,104,y,34,Cream,16.5f,false,false);
+            Text(value,active?249:148,active?167:268,y,34,active?Mint:Cream,18,active,true);
+            y+=34;
+        }
+
+        internal void End(string label,string value="",bool warning=false,bool note=false)
+        {
+            for(int i=used;i<labels.Count;i++)labels[i].enabled=false;
+            for(int i=icons;i<badges.Count;i++)badges[i].enabled=false;
+            bool rows=y>BodyTop;
+            divider.gameObject.SetActive(rows);
+            if(rows)UiWidget.Place(divider,new Rect(29,y+3,390,1));
+            y+=rows?7:0;
+            Text(label,32,string.IsNullOrEmpty(value)?384:211,y,34,warning?Loss:Gold,note?16.5f:20,!note,false);
+            Text(value,245,171,y,34,warning?Loss:Cream,21,true,true);
+            rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,y+(note?46:53));
+            SetVerticesDirty();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            if(!leather)return;
+            var r=rectTransform.rect;
+            float w=r.width,h=r.height;
+            float tw=leather.width,th=leather.height;
+            // ChestnutInset 원화의 픽셀 좌표 기준
+            void Slice(float x,float y,float end,float bottom,float u,float v,float u2,float v2,Color32 tint)
+            {
+                int n=mesh.currentVertCount;
+                void Vertex(float a,float b,float s,float t) => mesh.AddVert(
+                    new Vector3(r.xMin+a,r.yMax-b),tint,new Vector2(s/tw,1-t/th));
+                Vertex(x,y,u,v); Vertex(x,bottom,u,v2);
+                Vertex(end,bottom,u2,v2); Vertex(end,y,u2,v);
+                mesh.AddTriangle(n,n+1,n+2); mesh.AddTriangle(n,n+2,n+3);
+            }
+            for(int i=9;i>=0;i--)
+                Slice(3-i,6-i,w-3+i,h+i,310,76,312,78,new Color32(0,0,0,(byte)((11-i)*4)));
+            Slice(8,8,w-8,h-8,304,55,306,57,new Color32(46,36,41,255));
+            void Patch(float x,float top,float end,float bottom,float u,float v,float u2,float v2) =>
+                Slice(x,top,end,bottom,u,v,u2,v2,Color.white);
+            void Strip(float top,float bottom,float v,float v2)
+            {
+                Patch(0,top,28,bottom,0,v,132,v2);
+                Patch(28,top,w-28,bottom,132,v,1404,v2);
+                Patch(w-28,top,w,bottom,1404,v,1536,v2);
+            }
+
+            // 왼쪽 원형 틀과 명찰은 각각 고정 폭
+            Patch(0,0,24,100,0,0,128,440);
+            Patch(24,0,31,100,128,0,248,440);
+            Patch(31,0,129,100,248,0,664,440);
+            Patch(129,0,w-28,100,664,0,1404,440);
+            Patch(w-28,0,w,100,1404,0,1536,440);
+            Patch(0,100,24,139,0,440,128,531);
+            Patch(24,100,29,139,128,440,270,531);
+            Patch(29,100,131,139,270,440,642,531);
+            Patch(131,100,w-28,139,642,440,1404,531);
+            Patch(w-28,100,w,139,1404,440,1536,531);
+
+            // 구분선과 아래 모서리 사이만 연계 수에 맞춰 확장
+            Patch(0,139,28,154,0,531,132,591);
+            Patch(28,139,w/2-11,154,132,531,724,591);
+            Patch(w/2-11,139,w/2+11,154,724,531,812,591);
+            Patch(w/2+11,139,w-28,154,812,531,1404,591);
+            Patch(w-28,139,w,154,1404,531,1536,591);
+            Strip(154,h-33,591,870);
+            Strip(h-33,h,870,1024);
+            foreach(float top in highlights)
+                Slice(28,top,w-28,top+34,767,560,768,561,new Color32(31,128,138,38));
+        }
+    }
+}

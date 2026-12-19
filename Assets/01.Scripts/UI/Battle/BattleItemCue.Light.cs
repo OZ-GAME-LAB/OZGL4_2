@@ -21,12 +21,20 @@ namespace GameLab.UI
             }
             float t=elapsed;
             switch(gesture){
-                case Gesture.Blade:Slash(vh,t);break;
+                case Gesture.Shot:Fire(vh,t);break;
+                case Gesture.Pulse:case Gesture.Spin:Sequence(vh,t);break;
+                case Gesture.Blade:
+                    if(Heavy || Dagger)Strike(vh,t);
+                    else Slash(vh,t* .198f/ContactAt);
+                    break;
                 case Gesture.Guard:Block(vh,t);break;
                 case Gesture.Cast:Spell(vh,t);break;
                 case Gesture.Drink:Pour(vh,t);break;
             }
-            if(gems.Count>0 && bound && t<.56f)DrawRelay(vh,t);
+            if(routed)TracePath(vh,t-BranchStart);
+            if(gems.Count>0 && bound && t<.54f)DrawRelay(vh,t);
+            if(bound)Charges(vh,t);
+            ContactFx(vh,t-ContactAt);
         }
 
         void Slash(VertexHelper vh,float t)
@@ -54,7 +62,7 @@ namespace GameLab.UI
         {
             float flash=Beat(t,.129f,.06f,.193f);
             float scale=Ease((t-.095f)/.33f);
-            float radius=pitch*Lerp(.43f,1.06f,scale);
+            float radius=pitch*Lerp(.34f,Clamp(artSize.x/pitch*.54f,.55f,1.08f),scale);
             var at=center+Vector2.up*(pitch*.055f);
             Glow(vh,at,radius,tint,.48f*flash);
             float rim=Beat(t,.216f,.11f,.288f);
@@ -67,12 +75,13 @@ namespace GameLab.UI
             var point=at+new Vector2(.33f,.31f)*pitch;
             Glint(vh,point,pitch*.38f,pearl,flash);
             Sparks(vh,point,t-.108f,34,156,.82f);
+            Ward(vh,at,t);
         }
 
         // 긴 마법 무기는 머리, 책과 구슬은 중심. 회전과 위치 보정까지 적용한 좌표
         Vector2 SpellFocus()
         {
-            float head=family==Family.Magic && artSize.y>artSize.x*1.45f ? .32f*artSize.y : 0;
+            float head=(family==Family.Magic || ItemLinks.LeavesEcho(entry.source)) && artSize.y>artSize.x*1.45f ? .32f*artSize.y : 0;
             var icon=source.icon.rectTransform;
             var point=(Vector2)rectTransform.InverseTransformPoint(icon.TransformPoint(Vector3.up*head));
             var area=rectTransform.rect;
@@ -88,6 +97,9 @@ namespace GameLab.UI
             float power=Beat(t,.194f,.183f,.329f);
             var at=SpellFocus();
             bool curse=family==Family.Weaken;
+            if(ItemLinks.LeavesEcho(entry.source))Echo(vh,at,t);
+            if(curse)Seal(vh,at,t);
+            if(family==Family.Heal || Id==15007)Restore(vh,t);
             Glow(vh,at,pitch*.72f,tint,.47f*power);
             for(int i=0;i<3;i++){
                 float end=i*120+(curse?-1:1)*(190*charge+82*release);
@@ -115,6 +127,7 @@ namespace GameLab.UI
                 Glint(vh,p+Dir(end,.48f)*r,pitch*.116f,tint,power);
             }
             Sparks(vh,at,t-.214f,0,84,.92f);
+            Restore(vh,t);
         }
 
         void Sparks(VertexHelper vh,Vector2 at,float t,float direction,float spread,float length)
@@ -182,7 +195,7 @@ namespace GameLab.UI
             Vertex(vh,p+n,ink,0);
             Vertex(vh,tail,ink,0);
             Vertex(vh,p-n,ink,0);
-            Vertex(vh,p,pearl,power);
+            Vertex(vh,p,Color.Lerp(ink,pearl,.47f),power);
             for(int i=0;i<4;i++)vh.AddTriangle(k+i,k+(i+1)%4,k+4);
         }
 

@@ -1,0 +1,205 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using static UnityEngine.Mathf;
+
+namespace GameLab.UI
+{
+    public sealed partial class BattleItemCue
+    {
+        readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire)> chain=new();
+        readonly List<(Vector2 from,Vector2 to)> route=new();
+        int chainFrame=-1;
+        BagItem chainHead;
+        Vector2 shotAxis, muzzle, gateCenter;
+        float travel, flightTime, passageTime;
+        ItemLinks.Passage passage;
+        bool bow=>entry.source.Record.Effect==EffectKey.WindBow;
+        float Launch=>bow?.26f:.15f;
+        int openMask;
+        float stride;
+
+        internal BattleBagStatus Indicators {get;set;}
+
+        internal void PlayItem(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,
+            int echo=0,int rage=0,bool fire=false)
+        {
+            var hit=waiting;
+            waiting=null;
+            Indicators?.Capture(item,ref hit);
+            if (!isActiveAndEnabled || bag.Folded){hit?.Invoke();return;}
+            var key=item.Record.Effect;
+            // 코어 안의 추첨도 발동 순서에 맞춰 재생
+            if (key==EffectKey.BladeWheel && chainHead?.Record.Effect==EffectKey.PulseCore && chainFrame==Time.frameCount)
+            {
+                chain.Enqueue((item,links,path,hit,echo,rage,fire));
+                return;
+            }
+            if (key is EffectKey.PulseCore or EffectKey.BladeWheel)
+            {
+                FinishSequence();
+                chainFrame=Time.frameCount;
+                chainHead=item;
+            }
+            else if (chainFrame==Time.frameCount && chainHead!=null)
+            {
+                chain.Enqueue((item,links,path,hit,echo,rage,fire));
+                return;
+            }
+            else FinishSequence();
+            StartCue(item,links,path,hit,echo,rage,fire);
+        }
+
+        void StartCue(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire)
+        {
+            Prepare(item);
+            if (!bound){hit?.Invoke();return;}
+            active=hit;
+            var key=item.Record.Effect;
+            route.Clear();
+            if(key==EffectKey.PulseCore)
+            {
+                predecessors.Clear();
+                ItemLinks.Trace(PlayerBag.Instance.Inventory,item,edge:(from,to)=>predecessors[to]=from);
+            }
+            else foreach (var link in links)
+            {
+                foreach(var view in bag.grid.Items)
+                {
+                    if(!view.isActiveAndEnabled || view.entry.source!=link)continue;
+                    if(link.Record.Effect==EffectKey.GamblerDie)diceLink=true;
+                    var pos=(Vector2)rectTransform.InverseTransformPoint(view.icon.transform.position);
+                    if (key==EffectKey.BladeWheel) route.Add((center,pos));
+                    else gems.Add((pos,GemColor(link.Record.Effect)));
+                    break;
+                }
+            }
+            Resolve(true,false,true,path);
+            if(accepted){
+                consumedEcho=echo;
+                Indicators?.Spend(item,echo,ContactAt);
+                spentRage=rage;
+                if(fire)Ignite();
+            }
+            if(reduced || !accepted)Land();
+        }
+
+        Vector2 PointOf(BagItem item)
+        {
+            foreach(var view in bag.grid.Items)
+                if(view.isActiveAndEnabled && view.entry.source==item)
+                    return rectTransform.InverseTransformPoint(view.icon.transform.position);
+            return center;
+        }
+
+        bool ContinueChain()
+        {
+            if(chain.Count==0 || chainHead==null) return false;
+            if(!routed){BuildPath(chain.Peek().item);ScoreBranch();}
+            float delay=BranchStart+route.Count*Leg+.046f;
+            if(elapsed<(reduced?.14f:delay))return false;
+            var next=chain.Dequeue();
+            routed=false;
+            StartCue(next.item,next.links,next.path,next.hit,next.echo,next.rage,next.fire);
+            if(entry==null)FinishSequence();
+            return true;
+        }
+
+        void Aim(ItemLinks.ProjectilePath path)
+        {
+            var cell=path.origin+entry.position-entry.source.Position;
+            muzzle=rectTransform.InverseTransformPoint(bag.grid.CellCenter(cell));
+            Vector2 step=(Vector2)rectTransform.InverseTransformPoint(bag.grid.CellCenter(cell+path.step))-muzzle;
+            shotAxis=step.normalized;
+            travel=step.magnitude*(path.length+.42f);
+            stride=step.magnitude;
+            openMask=0;
+            for(int i=1;i<=path.length;i++)
+                if(PlayerBag.Instance.Inventory.ItemAt(path.origin+path.step*i)==null)openMask|=1<<i;
+            flightTime=(bow?.12f:.108f)+(bow?.071f:.059f)*path.length;
+            passage=path.Effect;
+            gateCenter=muzzle+step*path.distance;
+            passageTime=passage==ItemLinks.Passage.None ? 0 : Launch+flightTime*path.distance/(path.length+.42f);
+        }
+
+        Color GateTint => passage switch {
+            ItemLinks.Passage.Burn=>new Color32(255,125,49,255),
+            ItemLinks.Passage.Stagger=>new Color32(98,215,255,255),
+            _=>new Color32(128,237,169,255)
+        };
+
+        void Fire(VertexHelper vh,float t)
+        {
+            float draw=Peak(0,Launch,Launch+.073f,t);
+            var normal=Vector2.Perpendicular(shotAxis);
+            float span=pitch*(entry.source.Record.Effect==EffectKey.WindBow?1.08f:1.23f);
+            var pull=muzzle-shotAxis*(pitch*.38f*draw);
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                var tip=muzzle+normal*span*sign;
+                Ray(vh,pull,tip,pitch*.027f,tint,.75f*draw);
+                Star(vh,tip,pitch*.16f,tint,draw,8);
+            }
+            Glow(vh,muzzle,pitch*.48f,tint,.52f*Peak(.055f,Launch,Launch+.154f,t));
+            Trail(vh,t,normal);
+            if(t<Launch)return;
+            float u=Clamp01((t-Launch)/flightTime);
+            float pulse=1-Step(Launch+flightTime,Launch+flightTime+.075f,t);
+            float age=t-passageTime;
+            bool crossed=passage!=ItemLinks.Passage.None && age>=0;
+            var ink=crossed?GateTint:bow?tint:new Color32(148,222,255,255);
+            if(pulse>.01f)
+            {
+                var head=muzzle+shotAxis*(travel*u);
+                var tail=muzzle+shotAxis*(travel*Clamp01((t-Launch-.095f)/flightTime));
+                Ray(vh,head,tail,pitch*.13f,ink,pulse);
+                Ray(vh,head,tail,pitch*.04f,pearl,pulse);
+                var back=head-shotAxis*(pitch*.21f);
+                Ray(vh,head,back+normal*(pitch*.095f),pitch*.04f,ink,pulse);
+                Ray(vh,head,back-normal*(pitch*.095f),pitch*.04f,ink,pulse);
+                Star(vh,head,.205f*pitch,ink,pulse,18);
+                Halo(vh,head,.33f*pitch,ink,.57f*pulse);
+            }
+            if(!crossed)return;
+            float power=1-Step(.06f,.36f,age);
+            Gate(vh,age,ink,power);
+            float radius=pitch*(.23f+.34f*Step(0,.29f,age));
+            for(int i=0;i<2;i++)
+                Orbit(vh,gateCenter,radius,age*530+i*180,153,pitch*.08f,ink,power);
+            Glow(vh,gateCenter,pitch*.74f,ink,.58f*power);
+            Glint(vh,gateCenter,.48f*pitch,ink,1-Step(.016f,.185f,age));
+            for(int j=0;j<6;j++)
+            {
+                var direction=Axis(j*60+age*86);
+                var point=gateCenter+direction*radius*(1.12f+.13f*(j%2));
+                Star(vh,point,.128f*pitch,ink,power*(1-.1f*j),j*37);
+            }
+        }
+
+        void Sequence(VertexHelper vh,float t)
+        {
+            bool spin=gesture==Gesture.Spin;
+            float u=Step(.02f,spin?.49f:.27f,t);
+            float power=Peak(.015f,.164f,.62f,t);
+            float angle=spin?610f*(1-Pow(1-u,3)):u*164f;
+            float r=pitch*(.23f+.22f*u);
+            for(int i=0;i<3;i++)
+            {
+                float a=angle+i*120;
+                Orbit(vh,center,r,a,88,.048f*pitch,tint,power);
+                Star(vh,center+Axis(a)*r,pitch*.12f,gold,power,a);
+            }
+            Halo(vh,center,r*1.36f,tint,.54f*power);
+            if(spin && route.Count>0){
+                var delta=route[0].to-center;
+                float facing=Atan2(delta.y,delta.x)*Rad2Deg;
+                var axis=Axis(facing-554f*Pow(1-Step(0,.46f,t),2));
+                var p=center+axis*(pitch*.56f);
+                var back=p-axis*(.164f*pitch);
+                for(int side=-1;side<=1;side+=2)
+                    Ray(vh,p,back+Vector2.Perpendicular(axis)*(side*.112f*pitch),.053f*pitch,pearl,power);
+                Glint(vh,p,.2f*pitch,gold,Peak(.32f,.464f,.61f,t));
+            }
+        }
+    }
+}

@@ -152,12 +152,7 @@ namespace GameLab.UI
             // InspectCost(null);
         }
 
-        void SoundState()
-        {
-            var sound=battlePanel.Find("control_sound_0").control;
-            sound.normal=Root.muted?Color.gray:Root.style.theme.brass;
-            sound.Refresh();
-        }
+        void SoundState()=>battlePanel.battle.ShowSound(Root.muted);
 
         // void InspectCost(BagEntry entry)
         // {
