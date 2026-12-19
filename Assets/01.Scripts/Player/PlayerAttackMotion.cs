@@ -9,7 +9,10 @@ public class PlayerAttackMotion : MonoBehaviour
     [Header("이동")]
     [SerializeField] private float _dashDuration = 0.15f; // 적 앞 이동 시간
     [SerializeField] private float _returnDuration = 0.3f; // 제자리 돌아오는 시간
-    [SerializeField] private float _stopDistance = 1.2f; // 이동시 몬스터와 벌어지는 거리
+    // 12/20 전찬우 · 검 끝 1.65m + 검격 여유 0.30m · AI 검토 시 사용자에게 공유
+    // [SerializeField] private float _stopDistance = 1.2f; // 이동시 몬스터와 벌어지는 거리
+    [SerializeField, Min(0f), Tooltip("몬스터 앞면에서 멈출 거리 (검 길이와 검격 여유 포함)")]
+    private float _stopDistance = 1.95f;
     [SerializeField, Range(0f, 1f)] private float _attackStartRatio = 0.6f; // 공격 모션 시작 시간
 
     [Header("대기 한도")]
@@ -97,6 +100,10 @@ public class PlayerAttackMotion : MonoBehaviour
 
         Vector3 homePosition = _moveRoot.position;
         Vector3 attackPosition = CalculateAttackPosition(homePosition, targetPoint);
+        // 12/20 전찬우 · 선택한 적을 향해 돌진 후 원래 방향으로 복귀 · AI 검토 시 사용자에게 공유
+        Quaternion homeRotation = _moveRoot.rotation;
+        var aim = Vector3.ProjectOnPlane(targetPoint - homePosition, Vector3.up);
+        Quaternion attackRotation = aim.sqrMagnitude > .0001f ? Quaternion.LookRotation(aim) : homeRotation;
 
         using (CancellationTokenSource linkedSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _destroyToken))
         {
@@ -104,17 +111,20 @@ public class PlayerAttackMotion : MonoBehaviour
 
             try
             {
-                await DashAsync(homePosition, attackPosition, token);
+                // await DashAsync(homePosition, attackPosition, token);
+                await DashAsync(homePosition, attackPosition, homeRotation, attackRotation, token);
                 await WaitImpactAsync(token);
                 RaiseAttackImpacted(targetPoint);
                 await WaitFinishAsync(token);
-                await ReturnAsync(attackPosition, homePosition, token);
+                // await ReturnAsync(attackPosition, homePosition, token);
+                await ReturnAsync(attackPosition, homePosition, attackRotation, homeRotation, token);
             }
             finally
             {
                 if (_moveRoot != null)
                 {
-                    _moveRoot.position = homePosition;
+                    // _moveRoot.position = homePosition;
+                    _moveRoot.SetPositionAndRotation(homePosition, homeRotation);
                 }
 
                 _isAttacking = false;
@@ -122,7 +132,9 @@ public class PlayerAttackMotion : MonoBehaviour
         }
     }
 
-    private async UniTask DashAsync(Vector3 fromPosition, Vector3 toPosition, CancellationToken cancellationToken)
+    // private async UniTask DashAsync(Vector3 fromPosition, Vector3 toPosition, CancellationToken cancellationToken)
+    private async UniTask DashAsync(Vector3 fromPosition, Vector3 toPosition,
+        Quaternion fromRotation, Quaternion toRotation, CancellationToken cancellationToken)
     {
         bool isAttackStarted = false;
         float elapsed = 0f;
@@ -131,7 +143,10 @@ public class PlayerAttackMotion : MonoBehaviour
         {
             elapsed += Time.deltaTime;
             float progress = Mathf.Clamp01(elapsed / _dashDuration);
-            _moveRoot.position = Vector3.LerpUnclamped(fromPosition, toPosition, EaseOutCubic(progress));
+            // _moveRoot.position = Vector3.LerpUnclamped(fromPosition, toPosition, EaseOutCubic(progress));
+            float blend = EaseOutCubic(progress);
+            _moveRoot.SetPositionAndRotation(Vector3.LerpUnclamped(fromPosition, toPosition, blend),
+                Quaternion.SlerpUnclamped(fromRotation, toRotation, blend));
 
             if (isAttackStarted == false && progress >= _attackStartRatio)
             {
@@ -142,7 +157,8 @@ public class PlayerAttackMotion : MonoBehaviour
             await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
         }
 
-        _moveRoot.position = toPosition;
+        // _moveRoot.position = toPosition;
+        _moveRoot.SetPositionAndRotation(toPosition, toRotation);
 
         if (isAttackStarted == false)
         {
@@ -150,7 +166,9 @@ public class PlayerAttackMotion : MonoBehaviour
         }
     }
 
-    private async UniTask ReturnAsync(Vector3 fromPosition, Vector3 toPosition, CancellationToken cancellationToken)
+    // private async UniTask ReturnAsync(Vector3 fromPosition, Vector3 toPosition, CancellationToken cancellationToken)
+    private async UniTask ReturnAsync(Vector3 fromPosition, Vector3 toPosition,
+        Quaternion fromRotation, Quaternion toRotation, CancellationToken cancellationToken)
     {
         float elapsed = 0f;
 
@@ -158,11 +176,15 @@ public class PlayerAttackMotion : MonoBehaviour
         {
             elapsed += Time.deltaTime;
             float progress = Mathf.Clamp01(elapsed / _returnDuration);
-            _moveRoot.position = Vector3.LerpUnclamped(fromPosition, toPosition, EaseInOutQuad(progress));
+            // _moveRoot.position = Vector3.LerpUnclamped(fromPosition, toPosition, EaseInOutQuad(progress));
+            float blend = EaseInOutQuad(progress);
+            _moveRoot.SetPositionAndRotation(Vector3.LerpUnclamped(fromPosition, toPosition, blend),
+                Quaternion.SlerpUnclamped(fromRotation, toRotation, blend));
             await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
         }
 
-        _moveRoot.position = toPosition;
+        // _moveRoot.position = toPosition;
+        _moveRoot.SetPositionAndRotation(toPosition, toRotation);
     }
 
     private async UniTask WaitImpactAsync(CancellationToken cancellationToken)

@@ -64,7 +64,15 @@ public class PlayerAnimation : MonoBehaviour
             return;
         }
 
-        _animator.SetTrigger(_attackHash);
+        // 12/20 전찬우 · 등장·피격 중 첫 공격 신호 지연 방지 · AI 검토 시 사용자에게 공유
+        // _animator.SetTrigger(_attackHash);
+        if (_animator.GetCurrentAnimatorStateInfo(0).IsName("Idle") && !_animator.IsInTransition(0))
+        {
+            _animator.SetTrigger(_attackHash);
+            return;
+        }
+        _animator.ResetTrigger(_attackHash);
+        _animator.CrossFadeInFixedTime("Base Layer.Attack", .05f, 0, 0f);
     }
 
     public void SetStatusReactionEnabled(bool isEnabled)

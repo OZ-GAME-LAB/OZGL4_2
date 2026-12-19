@@ -133,8 +133,58 @@ public class PlayerBattlePresenter : MonoBehaviour
             return UniTask.CompletedTask;
         }
 
-        Vector3 targetPoint = unit.HitPoint(unit.transform.position);
+        // 12/20 전찬우 · 공격 방향에서 보이는 몸체 앞면 기준 · AI 검토 시 사용자에게 공유
+        // Vector3 targetPoint = unit.HitPoint(unit.transform.position);
+        if (_attackMotion.IsAttacking || cancellationToken.IsCancellationRequested)
+            return UniTask.CompletedTask;
+
+        Vector3 targetPoint = MeleeContact(unit);
         return _attackMotion.PlayAttackAsync(targetPoint, cancellationToken);
+    }
+
+    // 12/20 전찬우 · 돌진 직전 한 번만 검 높이의 접촉면 측정 · AI 검토 시 사용자에게 공유
+    private Mesh _contactMesh;
+
+    private void OnDestroy()
+    {
+        if (_contactMesh) Destroy(_contactMesh);
+    }
+
+    private Vector3 MeleeContact(MonsterUnit unit)
+    {
+        var origin = transform.position;
+        var target = unit.transform.position;
+        var hit = unit.HitPoint(target);
+        var axis = Vector3.ProjectOnPlane(target - origin, Vector3.up);
+        if (axis.sqrMagnitude < .0001f) return hit;
+
+        // 검이 지나갈 폭과 높이 안에서만 검사. 바깥쪽 날개와 꼬리 제외
+        var forward = axis.normalized;
+        var frame = Matrix4x4.TRS(origin, Quaternion.LookRotation(forward), Vector3.one).inverse;
+        var nearest = float.PositiveInfinity;
+        using var skinsLease = UnityEngine.Pool.ListPool<SkinnedMeshRenderer>.Get(out var skins);
+        using var verticesLease = UnityEngine.Pool.ListPool<Vector3>.Get(out var vertices);
+        unit.GetComponentsInChildren(true, skins);
+        foreach (var skin in skins)
+        {
+            if (!skin.enabled || !skin.sharedMesh || !skin.gameObject.activeSelf) continue;
+            if (unit.gameObject.activeInHierarchy && !skin.gameObject.activeInHierarchy) continue;
+            if (!_contactMesh) _contactMesh = new Mesh { name = "Melee contact" };
+            skin.BakeMesh(_contactMesh, useScale: false);
+            _contactMesh.GetVertices(vertices);
+            var toStrike = frame * skin.localToWorldMatrix;
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                var point = toStrike.MultiplyPoint3x4(vertices[i]);
+                if (Mathf.Abs(point.x) > .65f || point.y < .35f || point.y > 1.9f) continue;
+                nearest = Mathf.Min(nearest, point.z);
+            }
+        }
+        if (!float.IsFinite(nearest)) return hit;
+
+        var pointOnBody = origin + forward * Mathf.Max(0f, nearest);
+        pointOnBody.y = Mathf.Clamp(hit.y, origin.y + .65f, origin.y + 1.55f);
+        return pointOnBody;
     }
 
     private void Subscribe()

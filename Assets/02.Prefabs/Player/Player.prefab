@@ -2576,7 +2576,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackMotion
   _dashDuration: 0.15
   _returnDuration: 0.3
-  _stopDistance: 1.2
+  _stopDistance: 1.95
   _attackStartRatio: 0.6
   _impactTimeout: 1
   _finishTimeout: 0.6
