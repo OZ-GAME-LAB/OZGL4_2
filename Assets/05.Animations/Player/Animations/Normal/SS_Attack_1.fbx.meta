@@ -66,7 +66,7 @@ ModelImporter:
         floatParameter: 0
         intParameter: 0
         messageOptions: 0
-      - time: 0.33368254
+      - time: 0.3111111
         functionName: OnAttackImpacted
         data: To_Hand_R_Socket, To_Hand_L_Socket
         objectReferenceParameter: {instanceID: 0}

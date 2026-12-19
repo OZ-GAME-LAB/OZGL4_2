@@ -29,6 +29,10 @@ public class PlayerAttackMotion : MonoBehaviour
 
     private bool _isAttacking;
     private bool _isImpactReceived;
+    // 12/20 전찬우 · 타격 신호에서 이번 공격만 한 번 처리 · AI 검토 시 사용자에게 공유
+    private Action _onContact;
+    private Vector3 _targetPoint;
+    private CancellationToken _attackToken;
     private bool _isFinishReceived;
     private CancellationToken _destroyToken;
 
@@ -82,7 +86,12 @@ public class PlayerAttackMotion : MonoBehaviour
         _playerAnimation.AttackFinished -= HandleAttackFinished;
     }
 
-    public async UniTask PlayAttackAsync(Vector3 targetPoint, CancellationToken cancellationToken)
+    // 12/20 전찬우 · 기존 호출 유지, 무기 사용은 검격에 연결 · AI 검토 시 사용자에게 공유
+    // public async UniTask PlayAttackAsync(Vector3 targetPoint, CancellationToken cancellationToken)
+    public UniTask PlayAttackAsync(Vector3 targetPoint, CancellationToken cancellationToken)
+        => PlayAttackAsync(targetPoint, cancellationToken, null);
+
+    internal async UniTask PlayAttackAsync(Vector3 targetPoint, CancellationToken cancellationToken, Action onContact)
     {
         if (_isAttacking)
         {
@@ -108,13 +117,18 @@ public class PlayerAttackMotion : MonoBehaviour
         using (CancellationTokenSource linkedSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _destroyToken))
         {
             CancellationToken token = linkedSource.Token;
+            _attackToken = token;
+            _targetPoint = targetPoint;
+            _onContact = onContact;
 
             try
             {
                 // await DashAsync(homePosition, attackPosition, token);
                 await DashAsync(homePosition, attackPosition, homeRotation, attackRotation, token);
                 await WaitImpactAsync(token);
-                RaiseAttackImpacted(targetPoint);
+                // 12/20 전찬우 · 이벤트 누락 시에만 대기 한도 적용 · AI 검토 시 사용자에게 공유
+                // RaiseAttackImpacted(targetPoint);
+                if (!_isImpactReceived) HandleAttackImpacted();
                 await WaitFinishAsync(token);
                 // await ReturnAsync(attackPosition, homePosition, token);
                 await ReturnAsync(attackPosition, homePosition, attackRotation, homeRotation, token);
@@ -128,6 +142,8 @@ public class PlayerAttackMotion : MonoBehaviour
                     _moveRoot.SetPositionAndRotation(homePosition, homeRotation);
                 }
 
+                _onContact = null;
+                _attackToken = default;
                 _isAttacking = false;
             }
         }
@@ -236,7 +252,13 @@ public class PlayerAttackMotion : MonoBehaviour
 
     private void HandleAttackImpacted()
     {
+        // 12/20 전찬우 · 다음 Update까지 기다리지 않고 검격 프레임에 판정 · AI 검토 시 사용자에게 공유
+        if (!_isAttacking || _isImpactReceived || _attackToken.IsCancellationRequested || !isActiveAndEnabled) return;
         _isImpactReceived = true;
+        var contact = _onContact;
+        _onContact = null;
+        RaiseAttackImpacted(_targetPoint);
+        contact?.Invoke();
     }
 
     private void HandleAttackFinished()

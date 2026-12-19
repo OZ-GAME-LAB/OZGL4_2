@@ -119,6 +119,22 @@ public class PlayerBattlePresenter : MonoBehaviour
         Unsubscribe();
     }
 
+    // 12/20 전찬우 · 직접 사용한 무기는 돌진 후 판정, 시연용 경로 유지 · AI 검토 시 사용자에게 공유
+    internal float SwingProgress => _playerAnimation ? _playerAnimation.SwingProgress : 0f;
+
+    internal bool TryPlayItemAttack(BattleController match, int slot, System.Action onContact)
+    {
+        if (!_isAutoPlayingAttack || !isActiveAndEnabled || _battle != match || !_battleDemo ||
+            _battleDemo.Stage == null || !_attackMotion || !_attackMotion.isActiveAndEnabled ||
+            !_playerAnimation || !_playerAnimation.isActiveAndEnabled || IsPlayingAction ||
+            (_playerStatus && _playerStatus.IsDead) || _destroyToken.IsCancellationRequested) return false;
+        var unit = _battleDemo.Stage.GetUnit(slot);
+        if (!unit || unit.IsDead) return false;
+
+        _attackMotion.PlayAttackAsync(MeleeContact(unit), _destroyToken, onContact).Forget();
+        return true;
+    }
+
     public UniTask PlayAttackAsync(int slot, CancellationToken cancellationToken)
     {
         if (_attackMotion == null || _battleDemo == null || _battleDemo.Stage == null)
@@ -299,7 +315,9 @@ public class PlayerBattlePresenter : MonoBehaviour
 
     private void HandleEnemyDamaged(int slot, int damage, int hpLeft)
     {
-        if (_isAutoPlayingAttack == false)
+        // 12/20 전찬우 · 이미 돌진한 공격의 피해로 재돌진 방지 · AI 검토 시 사용자에게 공유
+        // if (_isAutoPlayingAttack == false)
+        if (!_isAutoPlayingAttack || IsPlayingAction)
         {
             return;
         }

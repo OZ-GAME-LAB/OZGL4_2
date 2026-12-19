@@ -74,6 +74,7 @@ namespace GameLab.UI
 
         void Clear()
         {
+            swinging=null;
             if(InfiniteStrike)infinity?.EndStrike();
             strikeMana=0;
             consumedEcho=spentRage=0;
@@ -274,7 +275,14 @@ namespace GameLab.UI
                 Clear();return;
             }
 
-            elapsed+=Time.unscaledDeltaTime;
+            if(swinging)
+            {
+                if(!swinging.IsPlayingAction){Clear();return;}
+                // 돌진 중에도 아이콘을 살짝 들고, 이후 검을 휘두르는 진행률에 맞춰 가속
+                var lead=Min(.18f,elapsed/ContactAt+Time.deltaTime*2f);
+                elapsed=ContactAt*Lerp(lead,.99f,swinging.SwingProgress);
+            }
+            else elapsed+=Time.unscaledDeltaTime;
             if(accepted && elapsed>=ContactAt)Land();
             if(gesture==Gesture.None){
                 if(!hover){Clear();return;}
@@ -287,7 +295,7 @@ namespace GameLab.UI
             }
             PlayDue(elapsed);
             if(ContinueChain())return;
-            if(elapsed>=duration && chain.Count==0){
+            if(!swinging && elapsed>=duration && chain.Count==0){
                 var next=hover;
                 bool stay=next && next==source && bound && !reduced;
                 Clear();

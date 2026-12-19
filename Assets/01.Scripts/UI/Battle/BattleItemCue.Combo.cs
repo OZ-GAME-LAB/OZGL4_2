@@ -25,6 +25,16 @@ namespace GameLab.UI
         InventoryLibrary growthArt;
         Vector3? targetPoint;
 
+        // 가방은 입력부터 반응. 실제 타격과 보상은 PlayItem에서 한 번만 전달
+        PlayerBattlePresenter swinging;
+        internal void BeginSwing(BagItem item, OZGL4.BattleCore.BattlePack.Strike preview, PlayerBattlePresenter actor, int mana)
+        {
+            if (!isActiveAndEnabled || !bag || bag.Folded) return;
+            FinishSequence();
+            StartCue(item,preview.links,preview.path,null,0,0,false,mana);
+            if (accepted && bound) swinging=actor;
+        }
+
         internal void BeforeStrike(InventoryLibrary library, Vector3? target)
         {
             growthArt=library;
@@ -50,6 +60,18 @@ namespace GameLab.UI
                     hit+=()=>growth?.Land(item,contacts.Count>0 ? contacts[0] : (Vector3?)null);
                 }
                 else if(clips!=null)hit+=()=>root.PlayAccent(clips.gleam,.46f);
+            }
+            if (swinging && accepted && bound && entry.source==item)
+            {
+                swinging=null;
+                consumedEcho=echo;
+                spentRage=rage;
+                if (echo>0) Indicators?.Spend(item,echo,0);
+                if (fire) Ignite();
+                elapsed=ContactAt;
+                PlayDue(elapsed);
+                hit?.Invoke();
+                return;
             }
             var key=item.Record.Effect;
             // 코어 안의 추첨도 발동 순서에 맞춰 재생

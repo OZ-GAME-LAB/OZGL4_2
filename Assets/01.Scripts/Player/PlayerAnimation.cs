@@ -57,6 +57,17 @@ public class PlayerAnimation : MonoBehaviour
         _playerStatus.StatusReset -= HandleStatusReset;
     }
 
+    // 12/20 전찬우 · Attack 1.25배, 검 끝이 뻗는 14/45 지점까지 가방 예비 동작 동기화 · AI 검토 시 사용자에게 공유
+    internal float SwingProgress
+    {
+        get
+        {
+            var state = _animator.IsInTransition(0)
+                ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
+            return state.shortNameHash == _attackHash ? Mathf.Clamp01(state.normalizedTime * (45f / 14f)) : 0f;
+        }
+    }
+
     public void PlayAttack()
     {
         if (_isBattleOver || (_playerStatus != null && _playerStatus.IsDead))

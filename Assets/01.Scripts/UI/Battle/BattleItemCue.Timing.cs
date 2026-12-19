@@ -7,7 +7,7 @@ namespace GameLab.UI
 {
     public sealed partial class BattleItemCue
     {
-        // 판정은 즉시, 표시만 장비별 접촉 시점에 전달
+        // 직접 공격은 검격에 맞추고 연계는 장비별 접촉 순서대로 표시
         System.Action waiting,active;
         internal void OnImpact(System.Action callback)=>waiting+=callback;
         void Land()

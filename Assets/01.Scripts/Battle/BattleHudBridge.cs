@@ -939,17 +939,34 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             RefreshTarget();
             var panelGuide = hud ? hud.Guide : null;
             int slot = targetSlot;
-            int before = panelGuide?.Value(data.Effect,slot) ?? 0;
-            // 12/19 전찬우 · 아이템 판정 중 받은 피격 신호를 해당 타격 모션에 맞춰 표시 · AI 검토 시 사용자에게 공유
-            // if (!bound.Pack.TryUse(item,slot,out var feedback))
-            if (!UseWithPresentation(item,slot,out var feedback))
+            // 12/20 전찬우 · 클릭한 적 고정, 마나와 피해는 타격 시 한 번만 반영 · AI 검토 시 사용자에게 공유
+            var match = bound;
+            int turn = match.Turn;
+            if (playerPresenter && ItemLinks.Direct(item) && match.Pack.Preview(item,slot).Valid &&
+                playerPresenter.TryPlayItemAttack(match,slot,UseNow))
             {
-                if (cue && ItemLinks.CanUse(data)) cue.Deny(item,feedback?.StartsWith("마나")==true);
-                if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
+                if (cue) cue.BeginSwing(item,match.Pack.Predict(item,slot),playerPresenter,
+                    item.Awakened ? playerStatus.CurrentMp : 0);
                 return;
             }
-            if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
-            if (hud && hud.Guide==panelGuide) panelGuide?.Used(item,slot,before);
+            UseNow();
+
+            void UseNow()
+            {
+                if (!this || !isActiveAndEnabled || bound != match || match.Turn != turn ||
+                    match.Phase != BattlePhase.PlayerTurn || match.Pack == null) return;
+                int before = panelGuide?.Value(data.Effect,slot) ?? 0;
+                // 12/19 전찬우 · 아이템 판정 중 받은 피격 신호를 해당 타격 모션에 맞춰 표시 · AI 검토 시 사용자에게 공유
+                // if (!bound.Pack.TryUse(item,slot,out var feedback))
+                if (!UseWithPresentation(item,slot,out var feedback))
+                {
+                    if (cue && ItemLinks.CanUse(data)) cue.Deny(item,feedback?.StartsWith("마나")==true);
+                    if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
+                    return;
+                }
+                if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
+                if (hud && hud.Guide==panelGuide) panelGuide?.Used(item,slot,before);
+            }
             return;
         }
 
