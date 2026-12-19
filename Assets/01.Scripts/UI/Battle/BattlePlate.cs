@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using OZGL4.BattleCore;
+using OZGL4.Monsters;
 using Key = MonsterActionKey;
 
 namespace GameLab.UI
@@ -24,7 +25,10 @@ namespace GameLab.UI
         readonly int order;
         static readonly int IconId=Shader.PropertyToID("_Icon"), TileId=Shader.PropertyToID("_Tile"),
             HealthId=Shader.PropertyToID("_Health"), LossId=Shader.PropertyToID("_Loss"),
-            PreviewId=Shader.PropertyToID("_Preview");
+            PreviewId=Shader.PropertyToID("_Preview"), StaggerId=Shader.PropertyToID("_Stagger");
+        int stagger=-1;
+        float initialStagger,staggerAt;
+        Vector4 lastGauge;
         int maxHealth=1;
         readonly bool originalRichText;
         int predictedLoss;
@@ -61,6 +65,26 @@ namespace GameLab.UI
         {
             frame.sprite=active?focused:normal;
             text[1].color=active?new Color32(54,29,16,255):new Color32(250,222,176,255);
+        }
+
+        // 타격 시점에 확정된 수치만 채우고 예상 구간은 따로 표시
+        internal void ShowStagger(int next)
+        {
+            if(next==stagger)return;
+            initialStagger=stagger<0 || next<=0?next:lastGauge.x;
+            stagger=next;
+            staggerAt=Time.unscaledTime;
+        }
+
+        internal void DrawStagger(int forecast,bool reduced)
+        {
+            if(stagger<0)return;
+            const int limit=MonsterCondition.Threshold;
+            float amount=reduced?stagger:Mathf.SmoothStep(initialStagger,stagger,(Time.unscaledTime-staggerAt)/.18f);
+            var value=new Vector4(amount,forecast>stagger?forecast:0,stagger>=limit?1:0,limit);
+            if(lastGauge==value)return;
+            lastGauge=value;
+            panel.SetVector(StaggerId,value);
         }
 
         internal int ShownHp {get;private set;}

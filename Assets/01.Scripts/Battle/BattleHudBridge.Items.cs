@@ -96,13 +96,16 @@ public sealed partial class BattleHudBridge
 
         if (affected.Count > 0)
         {
-            var targets = affected.ToArray();
-            affected.Clear();
-            foreach (int slot in targets)
+            // 12/19 전찬우 · 연쇄 공격의 타격별 그로기 표시 · AI 확인 시 사용자에게 변경 안내
+            var targets = new (int slot,int stagger)[affected.Count];
+            for (int i=0; i<affected.Count; i++)
             {
+                int slot=affected[i];
+                targets[i]=(slot,bound.Pack.Condition(slot).Stagger);
                 pendingImpacts.TryGetValue(slot,out int count);
                 pendingImpacts[slot] = count+1;
             }
+            affected.Clear();
             cue.OnImpact(() => PresentStep(targets));
         }
 
@@ -113,16 +116,18 @@ public sealed partial class BattleHudBridge
         detonated = false;
     }
 
-    void PresentStep(int[] targets)
+    void PresentStep((int slot,int stagger)[] targets)
     {
-        foreach (int slot in targets)
+        foreach (var (slot,stagger) in targets)
         {
             if (!pendingImpacts.TryGetValue(slot,out int count)) continue;
             if (count==1) pendingImpacts.Remove(slot);
             else pendingImpacts[slot] = count-1;
             if (!hud || !hud.isActiveAndEnabled) continue;
             int index = IndexOf(slot);
-            if (index>=0) hud.ItemContact(index);
+            if (index<0) continue;
+            hud.Guide?.ShowStagger(index,stagger);
+            hud.ItemContact(index);
         }
         if (bound!=null && hud && hud.isActiveAndEnabled && bound.Phase==BattlePhase.PlayerTurn)
             Refresh();

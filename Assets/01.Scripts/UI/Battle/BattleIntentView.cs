@@ -88,15 +88,15 @@ namespace GameLab.UI
                 Mark(i,$"방어 중  {state.guard}%",guard);
                 hints[i] = (art.shield,"방어 중",$"이번 턴에 받는 피해가 {state.guard}% 줄어듭니다.");
             }
-            else if(condition!=null && (condition.Burn>0 || condition.Weakness>0 || condition.Stagger>0 || condition.SealBuff))
+            else if(condition!=null && (condition.Burn>0 || condition.Weakness>0 || condition.SealBuff))
             {
-                string caption=condition.Stagger>0?$"그로기 {condition.Stagger}/{MonsterCondition.Threshold}":"";
-                if(condition.Burn>0)caption=$"화상 {condition.Burn} × {condition.BurnsLeft}";
-                else if(condition.Weakness>0)caption=$"공격 −{condition.Weakness}  ·  {condition.WeakTurns}턴";
-                else if(condition.SealBuff)caption="강화 차단";
+                string caption=condition.Burn>0 ? $"화상 {condition.Burn} × {condition.BurnsLeft}" :
+                    condition.Weakness>0 ? $"공격 −{condition.Weakness}  ·  {condition.WeakTurns}턴" : "강화 차단";
                 Mark(i,caption,condition.Burn>0?reflect:Positive);
-                hints[i]=(art.inspect,"적 상태",condition.Stagger>0?$"그로기 {condition.Stagger}/{MonsterCondition.Threshold}  ·  가득 차면 다음 행동을 건너뜁니다.":caption);
+                hints[i]=(art.inspect,"적 상태",caption);
             }
+            else if(condition?.Stagger>0)
+                hints[i]=(art.inspect,$"그로기 {condition.Stagger}/{MonsterCondition.Threshold}","가득 차면 다음 행동을 건너뜁니다.");
             if (state.interrupted || step == null || step.Strike || hints[i].title != null) return;
             var action = step.Action;
             switch (action.key)

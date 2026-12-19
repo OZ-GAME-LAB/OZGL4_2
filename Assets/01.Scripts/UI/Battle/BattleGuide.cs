@@ -106,8 +106,15 @@ namespace GameLab.UI
             if(index>=0 && index<plates.Length)plates[index].ShowHealth(hp);
         }
 
+        internal void ShowStagger(int index,int value)
+        {
+            if(index>=0 && index<plates.Length)plates[index].ShowStagger(value);
+        }
+
         public void Enemy(int index,EnemyState enemy,string amount)
         {
+            if(!enemy.IsDead && battle.Pack?.Condition(enemy.Slot) is {} condition)
+                plates[index].ShowStagger(condition.Stagger);
             if(!enemy.IsDead)plates[index].Update(enemy,source,battle.Phase,amount,details);
             else if(details)details.Clear(index);
         }
@@ -160,15 +167,12 @@ namespace GameLab.UI
                 var enemy=battle.Enemies[i];
                 var plate=plates[i];
                 // 판정 직후부터 명중 신호까지 명패에 표시 중인 예측 유지
+                var target=ready && !enemy.IsDead ? projected?.Targets[enemy.Slot] : null;
+                bool valid=target!=null && target.Before==enemy.Hp;
+                plate.DrawStagger(valid && target.Hp>0 ? target.Condition.Stagger : 0,reduced);
                 if(presenting && !enemy.IsDead && plate.ShownHp>enemy.Hp)continue;
-                int damage=0;
-                if(ready && !enemy.IsDead){
-                    if(projected!=null){
-                        var target=projected.Targets[enemy.Slot];
-                        if(target.Before==enemy.Hp)damage=target.Damage;
-                    }
-                    else if(i==selected)damage=demoDamage;
-                }
+                int damage=valid?target.Damage:0;
+                if(ready && !enemy.IsDead && projected==null && i==selected)damage=demoDamage;
                 plate.Predict(damage,reduced);
             }
         }
