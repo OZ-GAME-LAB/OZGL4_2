@@ -27,6 +27,7 @@ namespace GameLab.UI
             HealthId=Shader.PropertyToID("_Health"), LossId=Shader.PropertyToID("_Loss"),
             PreviewId=Shader.PropertyToID("_Preview"), StaggerId=Shader.PropertyToID("_Stagger");
         int stagger=-1;
+        internal bool ShowingGroggy=>stagger>=MonsterCondition.Threshold;
         float initialStagger,staggerAt;
         Vector4 lastGauge;
         int maxHealth=1;
@@ -130,10 +131,15 @@ namespace GameLab.UI
             ShownHp=enemy.Hp;
             if(changed)Predict(0,false);
             panel.SetFloat(HealthId,(float)enemy.Hp/maxHealth);
-            if(details){
-                details.Clear(order-1);
-                text[0].color=new Color32(255,240,211,255);
-                text[2].color=new Color32(255,203,127,255);
+            if(details)details.Clear(order-1);
+            text[0].color=new Color32(255,240,211,255);
+            text[2].color=new Color32(255,203,127,255);
+            var condition=source?.ItemTarget?.Condition(enemy.Slot);
+            if(condition?.SkipAction==true){
+                if(details)details.Show(order-1,enemy.Slot,null,source.ActiveEffects(enemy.Slot));
+                Intent(art.inspect,details?"행동 불가":"그로기");
+                text[0].color=BattleIntentView.Stunned;
+                return;
             }
             if(phase==BattlePhase.EnemyTurn && source!=null && source.Acted(enemy.Slot)){
                 Intent(art.inspect,"행동 완료");
@@ -143,11 +149,6 @@ namespace GameLab.UI
             if(details && phase==BattlePhase.PlayerTurn){
                 var state=source.ActiveEffects(enemy.Slot);
                 details.Show(order-1,enemy.Slot,step,state);
-                if(source.ItemTarget?.Condition(enemy.Slot)?.SkipAction==true){
-                    Intent(art.inspect,"행동 차단");
-                    text[0].color=BattleIntentView.Positive;
-                    return;
-                }
                 if(state.interrupted){
                     Intent(art.inspect,"시전 차단");
                     text[0].color=BattleIntentView.Positive;

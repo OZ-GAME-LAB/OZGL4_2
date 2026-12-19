@@ -166,6 +166,12 @@ namespace GameLab.UI
             for(int i=0;i<plates.Length;i++){
                 var enemy=battle.Enemies[i];
                 var plate=plates[i];
+                // 적 연출 중 다음 턴 예고는 보류하되, 회복한 적의 그로기 표시는 즉시 해제
+                if(plate.ShowingGroggy && status.turnBanner && status.turnBanner.ShowingEnemy &&
+                   battle.Pack?.Condition(enemy.Slot) is { Exposed:false } recovered){
+                    plate.ShowStagger(recovered.Stagger);
+                    if(details)details.Clear(i);
+                }
                 // 판정 직후부터 명중 신호까지 명패에 표시 중인 예측 유지
                 var target=ready && !enemy.IsDead ? projected?.Targets[enemy.Slot] : null;
                 bool valid=target!=null && target.Before==enemy.Hp;

@@ -76,9 +76,15 @@ namespace GameLab.UI
         Camera world;
         Anchor[] actors;
         Terrain terrain;
-        Vector3?[] silhouettes;
+        sealed class Silhouette
+        {
+            public SkinnedMeshRenderer[] body;
+            public float clearance=float.NaN;
+            public Vector2 anchor;
+        }
+        Silhouette[] silhouettes;
+        Rect[] heads;
         readonly List<Vector3> vertices = new();
-        readonly List<SkinnedMeshRenderer> skins = new();
         Mesh sample;
         Canvas canvas;
         float pulse=-1;
@@ -86,6 +92,8 @@ namespace GameLab.UI
         int expected;
         BattleNumbers numbers;
         UiWidget[] enemyLabels;
+        BattleIntentView intents;
+        Rect[] occupied;
         public Image forecastIcon;
         public void Attach(Camera sceneCamera,Anchor[] bindings){
             world=sceneCamera;actors=bindings;
@@ -102,6 +110,9 @@ namespace GameLab.UI
         }
         void Awake(){
             if(tooltipToggle)tooltipToggle.Clicked+=ToggleItemTips;
+            intents=GetComponent<BattleIntentView>();
+            occupied=new Rect[plates.Length];
+            heads=new Rect[plates.Length];
             enemyLabels=new UiWidget[plates.Length];
             for(int i=0;i<plates.Length;i++)enemyLabels[i]=panel.Find("enemy_nameplate_"+i);
             numbers=new BattleNumbers(value,damage,panel.style.typography.title);
@@ -211,52 +222,107 @@ namespace GameLab.UI
                 groundMarker.Draw(world, actors[target].feet);
         }
         internal static Vector2 PlateSize(RectTransform plate)=>Vector2.Scale(plate.rect.size,plate.localScale);
-        Vector2 PlacePlate(int index, Vector2 head){
-            // var size=plates[index].rect.size;
-            var size=PlateSize(plates[index]);
-            var area=((RectTransform)transform).rect.size;
-            float half=size.y*.5f;
-            float left=0;
-            if(panel && panel.bagSlot && panel.bagSlot.gameObject.activeInHierarchy)
-                left=panel.bagSlot.anchoredPosition.x+panel.bagSlot.rect.width*panel.bagSlot.localScale.x+14.4f;
-            float x=Mathf.Clamp(head.x,left+size.x*.5f,area.x-size.x*.5f-12f);
-            // // 단독 보스는 제목과 턴 표시 사이에 명패 배치
-            // if(BossEncounter && expected==1){
-                // var title=panel.Find("hud_place_0").anchor;
-                // var turn=panel.Find("hud_turn-stamp_0").anchor;
-                // const float gap=16.8f;
-                // float min=Mathf.Max(left,title.anchoredPosition.x+title.rect.xMax)+gap+size.x*.5f;
-                // float max=turn.anchoredPosition.x+turn.rect.xMin-gap-size.x*.5f;
-                // if(min<=max)return new Vector2(Mathf.Clamp(x,min,max),-gap-half);
-            // }
-            // float top=-127.2f-half, bottom=-area.y+189.6f+half;
-            // float y=Mathf.Clamp(head.y+half+9.6f,bottom,top);
-            // 턴 표시와 피격 숫자 상승 거리 확보
-            float top=-160f-half, bottom=-area.y+189.6f+half;
-            float y=Mathf.Clamp(head.y+half+24f,bottom,top);
-            // Keep clustered plates above the actors. At the top edge try the adjacent columns.
-            for(int column=0;column<=2*index;column++){
-                float u=x+((column+1)/2)*(column%2==0?-1:1)*(size.x+16.8f);
-                if(u<left+size.x*.5f || u>area.x-size.x*.5f-12f)continue;
-                float v=y;
-                for(int attempt=0;attempt<=index;attempt++){
-                    float before=v;
-                    for(int j=0;j<index;j++){
-                        var other=plates[j];if(!other.gameObject.activeSelf)continue;
-                        var d=other.anchoredPosition;
-                        // float gap=(size.y+other.rect.height)*.5f+16.8f;
-                        // if(Mathf.Abs(u-d.x)<(size.x+other.rect.width)*.5f+14.4f && Mathf.Abs(v-d.y)<gap-.01f)
-                        var adjacent=PlateSize(other);
-                        float gap=(size.y+adjacent.y)*.5f+16.8f;
-                        if(Mathf.Abs(u-d.x)<(size.x+adjacent.x)*.5f+14.4f && Mathf.Abs(v-d.y)<gap-.01f)
-                            v=d.y+gap;
+        // 명패·버튼·상태 배지의 바깥 경계. HUD 좌상단 기준, 위쪽이 +Y
+        Rect PlateBounds(int index)
+        {
+            var plate=plates[index];
+            var box=plate.rect;
+            var art=enemyLabels[index]?.graphic;
+            if(art) Include(ref box,art.rectTransform);
+            if(intents && intents.MarkFrame(index) is { } badge && badge.gameObject.activeSelf)
+                Include(ref box,badge);
+            return new Rect(Vector2.Scale(box.min,plate.localScale),Vector2.Scale(box.size,plate.localScale));
+        }
+
+        static void Include(ref Rect box,RectTransform child)
+        {
+            var pos=(Vector2)child.localPosition;
+            box=Rect.MinMaxRect(
+                Mathf.Min(box.xMin,pos.x+child.rect.xMin*child.localScale.x),
+                Mathf.Min(box.yMin,pos.y+child.rect.yMin*child.localScale.y),
+                Mathf.Max(box.xMax,pos.x+child.rect.xMax*child.localScale.x),
+                Mathf.Max(box.yMax,pos.y+child.rect.yMax*child.localScale.y));
+        }
+
+        Rect Field()
+        {
+            var size=((RectTransform)transform).rect.size;
+            var bag=panel.bagSlot;
+            float left=bag && bag.gameObject.activeInHierarchy ? bag.anchoredPosition.x+PlateSize(bag).x+14.4f : 12f;
+            return Rect.MinMaxRect(left,189.6f-size.y,size.x-12f,-160f);
+        }
+
+        Vector2 PlacePlate(int index,Vector2 head)
+        {
+            var bounds=PlateBounds(index);
+            var center=head+Vector2.up*(PlateSize(plates[index]).y*.5f+24);
+            var wanted=new Rect(center+bounds.min,bounds.size);
+            occupied[index]=NearestFree(wanted,index);
+            return occupied[index].min-bounds.min;
+        }
+
+        // 기존 위치와 인접 명패의 네 변만 후보로 사용. 머리 아래로 내려가는 후보는 마지막 순위
+        Rect NearestFree(Rect wanted,int count)
+        {
+            const float gap=8;
+            var field=Field();
+            var best=wanted;
+            int obstacles=count+expected;
+            Rect Block(int i)=>i<count ? occupied[i] : heads[i-count];
+            float score=float.PositiveInfinity;
+            for(int x=0;x<=obstacles*2;x++)
+            {
+                float u=wanted.x;
+                if(x>0){
+                    var block=Block((x-1)/2);
+                    u=x%2==1 ? block.xMax+gap : block.xMin-gap-wanted.width;
+                }
+                u=Mathf.Clamp(u,field.xMin,field.xMax-wanted.width);
+                for(int y=0;y<=obstacles*2;y++)
+                {
+                    float v=wanted.y;
+                    if(y>0){
+                        var block=Block((y-1)/2);
+                        v=y%2==1 ? block.yMax+gap : block.yMin-gap-wanted.height;
                     }
-                    if(v>top)break;
-                    if(v==before)return new Vector2(u,v);
+                    v=Mathf.Clamp(v,field.yMin,field.yMax-wanted.height);
+                    var box=new Rect(u,v,wanted.width,wanted.height);
+                    float cost=(box.min-wanted.min).sqrMagnitude;
+                    if(v<Mathf.Min(wanted.y,field.yMax-wanted.height)-.01f)cost+=field.size.sqrMagnitude;
+                    if(cost>=score)continue;
+                    for(int j=0;j<obstacles;j++)
+                    {
+                        var other=Block(j);
+                        if(other.width<=0)continue;
+                        if(box.xMin>=other.xMax+gap-.01f || box.xMax<=other.xMin-gap+.01f ||
+                           box.yMin>=other.yMax+gap-.01f || box.yMax<=other.yMin-gap+.01f)continue;
+                        cost+=(j<count?8:2)*field.size.sqrMagnitude;
+                    }
+                    if(cost>=score)continue;
+                    best=box;
+                    score=cost;
+                    if(x==0 && y==0 && cost<field.size.sqrMagnitude)return best;
                 }
             }
-            return new Vector2(x,y);
+            return best;
         }
+
+        internal Vector2 HintCenter(int index,Vector2 size)
+        {
+            var box=occupied[index];
+            var wanted=new Rect(box.center.x-size.x*.5f,box.yMax+10,size.x,size.y);
+            return NearestFree(wanted,expected).center;
+        }
+
+        internal Vector2 DamageOrigin(int index)
+        {
+            // 치명타와 그로기 진입이 겹쳐도 새 상태 문구 위로 숫자가 떠오를 공간 확보
+            var box=occupied[index];
+            var tr=plates[index];
+            float top=Mathf.Max(box.yMax,tr.anchoredPosition.y+PlateSize(tr).y*.5f+28);
+            return NearestFree(new Rect(tr.anchoredPosition.x-42,top+6,84,90),expected).min+new Vector2(42,22);
+        }
+
         internal void SetGround(Terrain floor,Shader marker,BattleStageSet.MonsterLook look){
             terrain=floor;
             ground=floor.transform;
@@ -267,55 +333,85 @@ namespace GameLab.UI
         }
         internal void InvalidateSilhouettes(){
             silhouettes=null;
+            if(occupied!=null)System.Array.Clear(occupied,0,occupied.Length);
             groundMarker?.Reset();
         }
 
-        // 배치 시 실루엣 높이를 고정하고 돌진 이동만 추적
-        void MeasureSilhouettes(){
-            silhouettes=new Vector3?[actors.Length];
-            var clip=world.projectionMatrix*world.worldToCameraMatrix;
+        // 장비의 흔들림은 제외하고 머리 뼈에 연결된 몸체와 투구를 추적
+        void BindSilhouettes()
+        {
+            silhouettes=new Silhouette[actors.Length];
             for(int i=0;i<actors.Length;i++){
-                var root=actors[i].feet;
-                if(!root||!actors[i].head)continue;
-                root.GetComponentsInChildren(false,skins);
-                float highest=float.NegativeInfinity;
-                foreach(var skin in skins){
-                    if(!skin.enabled || !skin.sharedMesh)continue;
-                    if(!sample)sample=new Mesh {name="HUD silhouette"};
-                    // 장비의 로컬 배율은 아래 변환 행렬에서 한 번만 적용
-                    skin.BakeMesh(sample, useScale:true);
-                    sample.GetVertices(vertices);
-                    var matrix=clip*skin.localToWorldMatrix;
-                    int best=-1;
-                    for(int j=0;j<vertices.Count;j++){
-                        var v=vertices[j];
-                        float w=matrix.m30*v.x+matrix.m31*v.y+matrix.m32*v.z+matrix.m33;
-                        if(w<=0)continue;
-                        float y=(matrix.m10*v.x+matrix.m11*v.y+matrix.m12*v.z+matrix.m13)/w;
-                        if(y<=highest)continue;
-                        highest=y;
-                        best=j;
-                    }
-                    if(best>=0) silhouettes[i]=root.InverseTransformPoint(skin.transform.TransformPoint(vertices[best]));
-                }
-                skins.Clear();
+                var feet=actors[i].feet;
+                var parts=feet ? feet.GetComponentsInChildren<SkinnedMeshRenderer>() : System.Array.Empty<SkinnedMeshRenderer>();
+                var upper=System.Array.FindAll(parts,skin=>System.Array.Exists(skin.bones,
+                    bone=>bone && bone.name.IndexOf("Head",System.StringComparison.OrdinalIgnoreCase)>=0));
+                silhouettes[i]=new Silhouette{body=upper.Length>0?upper:parts};
+            }
+            if(!sample){
+                sample=new Mesh{name="HUD silhouette"};
+                sample.MarkDynamic();
             }
         }
 
+        // 모션·접지·그로기 적용 후 렌더링될 자세의 화면상 최고점
+        bool Crown(Silhouette shape,Matrix4x4 clip,out Vector2 crown)
+        {
+            float highest=float.NegativeInfinity;
+            Vector3 point=default;
+            foreach(var skin in shape.body){
+                if(!skin || !skin.enabled || !skin.gameObject.activeInHierarchy || skin.forceRenderingOff || !skin.sharedMesh)continue;
+                skin.BakeMesh(sample,useScale:true);
+                sample.GetVertices(vertices);
+                var matrix=clip*skin.transform.localToWorldMatrix;
+                int best=-1;
+                for(int j=0;j<vertices.Count;j++){
+                    var v=vertices[j];
+                    float w=matrix.m30*v.x+matrix.m31*v.y+matrix.m32*v.z+matrix.m33;
+                    if(w<=0)continue;
+                    float y=(matrix.m10*v.x+matrix.m11*v.y+matrix.m12*v.z+matrix.m13)/w;
+                    if(y<=highest)continue;
+                    highest=y;
+                    best=j;
+                }
+                if(best>=0)point=skin.transform.TransformPoint(vertices[best]);
+            }
+            crown=default;
+            return float.IsFinite(highest) && Project(point,out crown);
+        }
+
         public void ProjectAll(){
-            // if(actors==null)return;
             if(actors==null||!world)return;
-            if(silhouettes==null)MeasureSilhouettes();
+            if(silhouettes==null)BindSilhouettes();
+            var clip=world.projectionMatrix*world.worldToCameraMatrix;
+            // 모든 적의 머리 영역부터 확보. 다른 적이 돌진해도 명패가 얼굴을 가리지 않게 처리
+            for(int i=0;i<expected;i++){
+                var a=actors[i];
+                var shape=silhouettes[i];
+                var travel=a.appearance?a.appearance.HudTravel:Vector3.zero;
+                bool on=a.head && Project(a.head.position+travel,out shape.anchor);
+                plates[i].gameObject.SetActive(on);
+                heads[i]=default;
+                if(!on){occupied[i]=default;continue;}
+                var p=shape.anchor;
+                var top=p;
+                if(Crown(shape,clip,out var crown)){
+                    top=crown;
+                    // 고개를 들 때는 즉시 확보하고 숙일 때만 천천히 복귀
+                    float offset=top.y-p.y;
+                    if(float.IsNaN(shape.clearance) || offset>shape.clearance)shape.clearance=offset;
+                    // 게이지를 읽는 도중 명패가 내려와 다른 설명으로 바뀌는 현상 방지
+                    else if(shape.clearance>offset+4 && !(intents && intents.Inspecting(i)))
+                        shape.clearance=Mathf.Lerp(shape.clearance,offset+4,1-Mathf.Exp(-6*Time.unscaledDeltaTime));
+                    shape.anchor.y+=shape.clearance;
+                }
+                float left=Mathf.Min(p.x,top.x)-36, right=Mathf.Max(p.x,top.x)+36;
+                heads[i]=Rect.MinMaxRect(left,top.y-70,right,top.y);
+            }
             for(int i=0;i<expected;i++){
                 var a=actors[i];var tr=plates[i];
-                Vector2 p=default;
-                // bool on=a.head&&Project(a.head.position,out p);
-                var travel=a.appearance?a.appearance.HudTravel:Vector3.zero;
-                bool on=a.head&&Project(a.head.position+travel,out p);
-                if(on && a.feet && silhouettes[i] is Vector3 top && Project(a.feet.TransformPoint(top)+travel,out var crown))
-                    p.y=crown.y;
-                tr.gameObject.SetActive(on);
-                if(on)tr.anchoredPosition=PlacePlate(i,p);
+                bool on=tr.gameObject.activeSelf;
+                if(on)tr.anchoredPosition=PlacePlate(i,silhouettes[i].anchor);
                 // if(i==target){
                 if(i==target && groundMarker==null){
                     Vector2 pos=default;

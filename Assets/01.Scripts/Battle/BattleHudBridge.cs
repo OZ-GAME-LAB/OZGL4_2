@@ -542,10 +542,12 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         int index = IndexOf(slot);
         if (index < 0) return;
-        RectTransform plate = hud.plates[index];
+        // RectTransform plate = hud.plates[index];
         // 12/18 전찬우 수정 · 축소한 명패 위에 피해 숫자 정렬
         // Vector2 origin = plate.anchoredPosition + Vector2.up * (plate.rect.height * 0.5f + 32f);
-        Vector2 origin = plate.anchoredPosition + Vector2.up * (BattleHud.PlateSize(plate).y * 0.5f + 32f);
+        // 12/20 전찬우 · 그로기 배지와 피격 숫자 분리 · AI 검토 시 사용자에게 공유
+        // Vector2 origin = plate.anchoredPosition + Vector2.up * (BattleHud.PlateSize(plate).y * 0.5f + 32f);
+        Vector2 origin = hud.DamageOrigin(index);
         hud.ShowValue(BattleValue.Damage, damage, origin, Minimal);
     }
 
