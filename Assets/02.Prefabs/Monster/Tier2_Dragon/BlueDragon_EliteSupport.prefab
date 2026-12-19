@@ -157,6 +157,65 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  dragonVfx: {fileID: 11400000, guid: 6a9d9cfe9b3a50b08cc070b76a8133bb, type: 2}
+  dragonCasts:
+  - action: 0
+    kind: 2
+    motion: {fileID: 4900000, guid: 24e26d4b142f5eca954ba03c89a19a5f, type: 3}
+    heading: {x: -0.06801454, y: 0, z: -0.99768448}
+    reach: 10.396403
+    size: 1.0900002
+    eventFrame: 50
+    hitFrame: 57
+    landFrame: 99
+    release: 87
+    contact: 102
+    breath: -1
+    boss: 0
+    tint: {r: 0.03, g: 1, b: 0.7, a: 1}
+    surface: 0
+    first: {fileID: 6768403819450856821, guid: 39477a9e08fd5bb9b2795774fe234a6b, type: 3}
+    second: {fileID: 772966387802534866, guid: 9e79a8b52f235e89a52d6cec6e6d568e, type: 3}
+    firstScale: 0.8
+    secondScale: 0.8
+  - action: 1
+    kind: 8
+    motion: {fileID: 4900000, guid: b1a695f3896d57f0a0420062f21a9d0f, type: 3}
+    heading: {x: -0.06801454, y: 0, z: -0.99768448}
+    reach: 10.396403
+    size: 1.0900002
+    eventFrame: 29
+    hitFrame: -1
+    landFrame: -1
+    release: 0
+    contact: 0
+    breath: -1
+    boss: 0
+    tint: {r: 0.073, g: 1, b: 0.53, a: 1}
+    surface: 0
+    first: {fileID: 6768403819450856821, guid: 39477a9e08fd5bb9b2795774fe234a6b, type: 3}
+    second: {fileID: 772966387802534866, guid: 9e79a8b52f235e89a52d6cec6e6d568e, type: 3}
+    firstScale: 0.8
+    secondScale: 0.8
+  - action: 4
+    kind: 16
+    motion: {fileID: 4900000, guid: dc6d362623a152179f595186036c3fe9, type: 3}
+    heading: {x: -0.06801454, y: 0, z: -0.99768448}
+    reach: 10.396403
+    size: 1.0900002
+    eventFrame: 47
+    hitFrame: -1
+    landFrame: 77
+    release: 0
+    contact: 0
+    breath: -1
+    boss: 0
+    tint: {r: 1, g: 0.86, b: 0.37, a: 1}
+    surface: 1
+    first: {fileID: 4897281852369452423, guid: 3945f013332c5caabcc76f0d4658aafa, type: 3}
+    second: {fileID: 2863076323827781652, guid: f29c1647b5555168a03a05f1b0b97434, type: 3}
+    firstScale: 0.88
+    secondScale: 0.58
   entrance: {fileID: 11400000, guid: 0a9993bdeb68b104589a2ac4da62927d, type: 2}
   performances:
   - {fileID: 11400000, guid: 46a00bdd9a1a65d45a47a2313b94c6ba, type: 2}

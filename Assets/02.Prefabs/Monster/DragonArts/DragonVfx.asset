@@ -1,0 +1,172 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f7008e5f82d5681ad8d508218a46caf, type: 3}
+  m_Name: DragonVfx
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.DragonVfx
+  light: {fileID: 4800000, guid: 824099ebc96a5780af45998aa9a4aef6, type: 3}
+  scales: {fileID: 4800000, guid: 1cf70ce38fb657178f116683b2c5554b, type: 3}
+  mist: {fileID: 4800000, guid: d14485f8532659bbae31467feef3d59e, type: 3}
+  smoke: {fileID: 2800000, guid: cf2b0dae22e14465b214c052e8bce9c7, type: 3}
+  aperture:
+  - 0.58
+  - 0.5940566
+  - 0.6273567
+  - 0.6756466
+  - 0.7358187
+  - 0.8050341
+  - 0.8805732
+  - 0.9597825
+  - 1.04005
+  - 1.118789
+  - 1.193436
+  - 1.26144
+  - 1.320261
+  - 1.367367
+  - 1.402912
+  - 1.43812
+  - 1.474523
+  - 1.512081
+  - 1.550761
+  - 1.590531
+  - 1.631362
+  - 1.673227
+  - 1.716101
+  - 1.759961
+  - 1.804784
+  - 1.850552
+  - 1.897245
+  - 1.944844
+  - 1.993333
+  - 2.042696
+  - 2.092917
+  - 2.143983
+  - 2.195879
+  - 2.248592
+  - 2.30211
+  - 2.356421
+  - 2.411514
+  - 2.467377
+  - 2.524001
+  - 2.581374
+  - 2.639488
+  - 2.698333
+  - 2.757899
+  - 2.81818
+  - 2.879165
+  - 2.940847
+  - 3.003219
+  - 3.066272
+  - 3.13
+  sprays:
+  - {fileID: 376907517444365186, guid: c0b96b7641d45ecf86c48343b636797d, type: 3}
+  - {fileID: 3859367118982336316, guid: ce388e3197d055f4b1fb758f47ea2864, type: 3}
+  - {fileID: 593846679026450292, guid: 03760bb3823f5d3e87ab67e788513eb6, type: 3}
+  bursts:
+  - {fileID: 8756319737917187565, guid: 4672826d42a95e349da7926d210f5ce2, type: 3}
+  - {fileID: 8107477509803515165, guid: efe93107efb155d3bce2ee919b4df450, type: 3}
+  - {fileID: 2295897423070920798, guid: aadd192f57185c5fa679f3eea5ed3f8d, type: 3}
+  rig:
+  - Model Pivot
+  - HitPoint
+  - ProjectileOrigin
+  - BlueDragon
+  - Body
+  - Carapace
+  - Fins
+  - HeadA
+  - HeadB
+  - HeadC
+  - Spikes
+  - TailA
+  - TailB
+  - YoungDragonRoot
+  - AnimatorPoint
+  - YoungDragonPelvis
+  - YoungDragonLLeg1
+  - YoungDragonLLeg2
+  - YoungDragonLLegAnkle
+  - LLegPoint02
+  - LLegPoint01
+  - LLegPoint
+  - LLegToe1
+  - LLegToe2
+  - LLegToe3
+  - YoungDragonPelvisBone001
+  - YoungDragonTail1
+  - YoungDragonTail2
+  - YoungDragonTail3
+  - YoungDragonTail4
+  - YoungDragonTail5
+  - YoungDragonRLeg1
+  - YoungDragonRLeg2
+  - YoungDragonRLegAnkle
+  - RLegPoint02
+  - RLegPoint01
+  - RLegPoint
+  - RLegToe1
+  - RLegToe2
+  - RLegToe3
+  - YoungDragonSpine1
+  - YoungDragonSpine2
+  - YoungDragonSpine3
+  - YoungDragonSpine4
+  - YoungDragonRibcage
+  - YoungDragonLArmCollarbone
+  - YoungDragonLArm1
+  - YoungDragonLArm2
+  - YoungDragonLArmPalm
+  - LArmPoint02
+  - LArmPoint01
+  - LArmPoint
+  - LArmToe1
+  - LArmToe2
+  - LArmToe3
+  - YoungDragonLWingCollarbone
+  - YoungDragonLWing1
+  - YoungDragonLWing2
+  - YoungDragonLWingFlap3
+  - YoungDragonLWingPalm
+  - YoungDragonLWingDigit1
+  - YoungDragonLWingDigit2
+  - YoungDragonLWingDigit3
+  - YoungDragonLWingDigit4
+  - YoungDragonLWingFlap1
+  - YoungDragonLWingFlap2
+  - YoungDragonNeck1
+  - YoungDragonNeck2
+  - YoungDragonNeck3
+  - YoungDragonNeckControl
+  - YoungDragonHead
+  - JawBone
+  - Tongue1
+  - Tongue2
+  - YoungDragonRArmCollarbone
+  - YoungDragonRArm1
+  - YoungDragonRArm2
+  - YoungDragonRArmPalm
+  - RArmPoint02
+  - RArmPoint01
+  - RArmPoint
+  - RArmToe1
+  - RArmToe2
+  - RArmToe3
+  - YoungDragonRWingCollarbone
+  - YoungDragonRWing1
+  - YoungDragonRWing2
+  - YoungDragonRWingFlap3
+  - YoungDragonRWingPalm
+  - YoungDragonRWingDigit1
+  - YoungDragonRWingDigit2
+  - YoungDragonRWingDigit3
+  - YoungDragonRWingDigit4
+  - YoungDragonRWingFlap1
+  - YoungDragonRWingFlap2

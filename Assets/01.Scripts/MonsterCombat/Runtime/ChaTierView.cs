@@ -37,6 +37,7 @@ namespace OZGL4.Monsters
         MonsterAppearance activeView;
         readonly List<GameObject> defeats = new();
         ChaSpellView spells;
+        DragonPlayback dragon;
         MonsterMotion motion;
         Collider target;
         Coroutine playback;
@@ -77,6 +78,8 @@ namespace OZGL4.Monsters
             current = null;
             foreach (var unit in models.Keys)
                 if (unit) unit.PresentationRequested -= QueueAction;
+            dragon?.Dispose();
+            dragon = null;
             spells?.Cancel();
             ReleaseFeet();
             models.Clear();
@@ -137,6 +140,13 @@ namespace OZGL4.Monsters
             if (step.PlayerDamage <= 0)
             {
                 var key = unit.ResolvedAction;
+                // Attack and Heal already arrive through the hit or presentation path.
+                if (unit.TryGetComponent<MonsterSpeedProfile>(out var dragonProfile) &&
+                    dragonProfile.CastFor(key) is { Reactive: true })
+                {
+                    Enqueue(unit, key, null, 0);
+                    return;
+                }
                 if (key is MonsterActionKey.Defend or MonsterActionKey.SelfBuff &&
                     unit.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Select(key, 0) != null)
                     Enqueue(unit, key, null, 0);
@@ -164,7 +174,8 @@ namespace OZGL4.Monsters
             }
             if (action == MonsterActionKey.Attack && unit.ResolvedAction == MonsterActionKey.HeavyAttack &&
                 unit.TryGetComponent<MonsterSpeedProfile>(out var profile) &&
-                (profile.Performance(MonsterActionKey.HeavyAttack) || profile.Select(MonsterActionKey.HeavyAttack, 0) != null))
+                (profile.CastFor(MonsterActionKey.HeavyAttack) != null ||
+                 profile.Performance(MonsterActionKey.HeavyAttack) || profile.Select(MonsterActionKey.HeavyAttack, 0) != null))
                 action = MonsterActionKey.HeavyAttack;
             attacks.Enqueue((unit, action, recipient, hit));
             playback ??= StartCoroutine(PlayAttacks());
@@ -187,6 +198,7 @@ namespace OZGL4.Monsters
                 entrances[i].Finish();
                 entrances.RemoveAt(i);
             }
+            dragon?.Tick();
             spells?.Tick();
         }
 
@@ -222,7 +234,18 @@ namespace OZGL4.Monsters
                     activeView = view;
                     feet?.Reset();
                     view.ActionFeet = feet;
-                    if (view.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Performance(action))
+                    view.TryGetComponent<MonsterSpeedProfile>(out var profile);
+                    if (profile && profile.CastFor(action) is { } cast)
+                    {
+                        dragon ??= new DragonPlayback(transform);
+                        if (dragon.Begin(unit, view, recipient, target, GroundAt(unit.transform.position),
+                            profile.dragonVfx, cast, Contact))
+                        {
+                            while (dragon != null && dragon.Playing) yield return null;
+                            continue;
+                        }
+                    }
+                    if (profile && profile.Performance(action))
                         yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact, profile);
                     else if (profile && profile.Select(action, 0) is { } variant)
                         yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact, profile, variant);

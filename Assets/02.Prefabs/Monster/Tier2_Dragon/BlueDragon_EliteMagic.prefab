@@ -284,6 +284,84 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  dragonVfx: {fileID: 11400000, guid: 6a9d9cfe9b3a50b08cc070b76a8133bb, type: 2}
+  dragonCasts:
+  - action: 7
+    kind: 15
+    motion: {fileID: 4900000, guid: 3cf15f6458515656b339d660bab18714, type: 3}
+    heading: {x: -0.06801454, y: 0, z: -0.99768448}
+    reach: 10.396403
+    size: 1.0900002
+    eventFrame: 42
+    hitFrame: -1
+    landFrame: 76
+    release: 0
+    contact: 0
+    breath: -1
+    boss: 0
+    tint: {r: 1, g: 0.12, b: 0.43, a: 1}
+    surface: 0
+    first: {fileID: 7223201265518540821, guid: 16e2f59e5cee5d83ae0cd4e94a0e1a07, type: 3}
+    second: {fileID: 244447711937320441, guid: 240d9f481ce7523c822587631328f874, type: 3}
+    firstScale: 0.58
+    secondScale: 0.58
+  - action: 0
+    kind: 1
+    motion: {fileID: 4900000, guid: 4c57e713a0d354c99e89dc923a29073c, type: 3}
+    heading: {x: -0.06801454, y: 0, z: -0.99768448}
+    reach: 10.396403
+    size: 1.0900002
+    eventFrame: 52
+    hitFrame: 58
+    landFrame: 103
+    release: 91
+    contact: 103
+    breath: 2
+    boss: 0
+    tint: {r: 0.21, g: 0.78, b: 1, a: 1}
+    surface: 0
+    first: {fileID: 3397974221479979454, guid: 3968da52e0985b06bf38b62654514465, type: 3}
+    second: {fileID: 772966387802534866, guid: 9e79a8b52f235e89a52d6cec6e6d568e, type: 3}
+    firstScale: 0.58
+    secondScale: 0.8
+  - action: 1
+    kind: 7
+    motion: {fileID: 4900000, guid: e688952dde1052628319483c851a1b9f, type: 3}
+    heading: {x: -0.06801454, y: 0, z: -0.99768448}
+    reach: 10.396403
+    size: 1.0900002
+    eventFrame: 29
+    hitFrame: -1
+    landFrame: -1
+    release: 0
+    contact: 0
+    breath: -1
+    boss: 0
+    tint: {r: 0.72, g: 0.24, b: 1, a: 1}
+    surface: 2
+    first: {fileID: 8096654293472629472, guid: e72913d3387d5c289a47ca3ffc9b9557, type: 3}
+    second: {fileID: 5137324273544073849, guid: 064387dcbe98573ab267135249d4b724, type: 3}
+    firstScale: 0.51
+    secondScale: 0.51
+  - action: 3
+    kind: 13
+    motion: {fileID: 4900000, guid: 58813577816b5cfd85c58fab3f8c1051, type: 3}
+    heading: {x: -0.06801454, y: 0, z: -0.99768448}
+    reach: 10.396403
+    size: 1.0900002
+    eventFrame: 47
+    hitFrame: -1
+    landFrame: 76
+    release: 0
+    contact: 0
+    breath: -1
+    boss: 0
+    tint: {r: 0.21, g: 0.78, b: 1, a: 1}
+    surface: 0
+    first: {fileID: 3397974221479979454, guid: 3968da52e0985b06bf38b62654514465, type: 3}
+    second: {fileID: 8096654293472629472, guid: e72913d3387d5c289a47ca3ffc9b9557, type: 3}
+    firstScale: 0.58
+    secondScale: 0.51
   entrance: {fileID: 11400000, guid: 0a9993bdeb68b104589a2ac4da62927d, type: 2}
   performances:
   - {fileID: 11400000, guid: 977801dd971a0674aba70dec914557c4, type: 2}

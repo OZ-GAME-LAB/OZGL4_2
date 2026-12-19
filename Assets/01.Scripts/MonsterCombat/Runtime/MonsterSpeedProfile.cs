@@ -15,6 +15,18 @@ namespace OZGL4.Monsters
         }
 
         [SerializeField] internal MonsterEntrance entrance;
+        [SerializeField] internal DragonVfx dragonVfx;
+        [SerializeField] DragonCast[] dragonCasts;
+
+        internal DragonCast CastFor(MonsterActionKey key)
+        {
+            if (!dragonVfx || dragonCasts == null) return null;
+            foreach (var cast in dragonCasts)
+                if (cast != null && cast.action == key && cast.motion && cast.first && cast.second)
+                    return cast;
+            return null;
+        }
+
         [SerializeField] MonsterPerformance[] performances;
         [SerializeField] internal string[] contactMeshes;
         [SerializeField] Shader bladeShader;
