@@ -165,7 +165,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2728aa92a7764088a904eefd00886070, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _playerStatus: {fileID: 112368091}
+  _playerStatus: {fileID: 0}
   enemyHP: 40
   attack: 5
   blockAmount: 5
@@ -222,7 +222,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2d3544ed251562f439628cf5be6ae721, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.ChaTierView
-  player: {fileID: 112368090}
+  player: {fileID: 0}
   ground: {fileID: 1376125121}
 --- !u!114 &173005
 MonoBehaviour:
@@ -263,7 +263,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &910001
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1173,99 +1173,14 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 112368090}
-  - component: {fileID: 112368089}
-  - component: {fileID: 112368088}
-  - component: {fileID: 112368087}
   - component: {fileID: 112368091}
-  - component: {fileID: 112368093}
-  - component: {fileID: 112368092}
   m_Layer: 0
-  m_Name: Player
+  m_Name: PlayerSpawner
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!136 &112368087
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 112368086}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 0.5
-  m_Height: 2
-  m_Direction: 1
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!23 &112368088
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 112368086}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &112368089
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 112368086}
-  m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!4 &112368090
 Transform:
   m_ObjectHideFlags: 0
@@ -1275,8 +1190,8 @@ Transform:
   m_GameObject: {fileID: 112368086}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.046252657, z: 0, w: 0.9989298}
-  m_LocalPosition: {x: 2.1052332, y: 0.8545071, z: -5.473837}
-  m_LocalScale: {x: 0.85, y: 0.85, z: 0.85}
+  m_LocalPosition: {x: 2.1052332, y: 0.09, z: -5.473837}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 974646135}
@@ -1291,46 +1206,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 112368086}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9e44b756436297e4da51fe5e43b68387, type: 3}
+  m_Script: {fileID: 11500000, guid: 463527bd2dd09214cae1ea53103dc5f8, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerStatus
-  _maxHp: 100
-  _maxMp: 3
---- !u!114 &112368092
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 112368086}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9aef176c0d8d25544adf01ab6338f784, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerBag
-  startWidth: 4
-  startHeight: 3
-  cellsPerLevel: 3
-  maxWidth: 7
-  maxHeight: 6
-  playerLevel: {fileID: 112368093}
-  startingItemIds: f92a0000e12e0000
-  keepBetweenScenes: 0
---- !u!114 &112368093
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 112368086}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 05b99f02af5f5be4098ecf207788b2f7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerLevel
-  startLevel: 1
-  expToNextLevel: 0a000000140000001e00000028000000
-  maxLevel: 5
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSpawner
+  _playerPrefab: {fileID: 3274851736033236924, guid: 74834591d1dc39f48bbf02b7c908b156, type: 3}
+  _spawnPoint: {fileID: 112368090}
 --- !u!1 &115148595
 GameObject:
   m_ObjectHideFlags: 0
@@ -5866,7 +5746,7 @@ Transform:
   m_GameObject: {fileID: 974646134}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.3, z: 0}
+  m_LocalPosition: {x: 0, y: 1.7, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6906,7 +6786,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d7f43dc3be011347851b8ef0e8e94b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BagGridDemoView
-  bag: {fileID: 112368092}
+  bag: {fileID: 0}
   font: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   cellSize: 64
   cellGap: 4
@@ -7278,14 +7158,10 @@ MonoBehaviour:
   map: {fileID: 2092815230}
   mapRoot: {fileID: 2092815229}
   gameFlow: {fileID: 1565148296}
-  player: {fileID: 112368091}
+  player: {fileID: 0}
   restHealRatio: 0.3
-  randomHealAmount: 15
-  randomDamageAmount: 15
+  randomEvents: []
   randomBattleRewardMultiplier: 1.3
-  healWeight: 1
-  damageWeight: 1
-  battleWeight: 1
   eventScreen: {fileID: 1952141634}
   placeholder: {fileID: 0}
 --- !u!4 &1389749416
@@ -7759,6 +7635,7 @@ MonoBehaviour:
   hint: {fileID: 1630939700}
   origin: {fileID: 301731818}
   originCaption: {fileID: 1810394825}
+  mapHalfWidth: 500
 --- !u!222 &1534027328
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -7841,7 +7718,7 @@ MonoBehaviour:
   - {fileID: 1582707069}
   - {fileID: 145111675}
   battle: {fileID: 173003}
-  player: {fileID: 112368091}
+  player: {fileID: 0}
 --- !u!4 &1565148297
 Transform:
   m_ObjectHideFlags: 0
@@ -8740,7 +8617,7 @@ MonoBehaviour:
   flow: {fileID: 1565148296}
   rooms: {fileID: 1389749415}
   map: {fileID: 2092815230}
-  player: {fileID: 112368091}
+  player: {fileID: 0}
   combat: {fileID: 173003}
   battlePanel: {fileID: 1377795604}
   meters: {fileID: 759934224}
@@ -8782,8 +8659,8 @@ MonoBehaviour:
   useArena: 0
   samples: {fileID: 11400000, guid: 691de54d693a56343bcfe05e13b48852, type: 2}
   inventory: {fileID: 1250560341}
-  testBag: {fileID: 112368092}
-  testLevel: {fileID: 112368093}
+  testBag: {fileID: 0}
+  testLevel: {fileID: 0}
   startInInventory: 0
   repeat: 0
   hideControls: 1
@@ -9646,7 +9523,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleHudBridge
   battleDemo: {fileID: 173003}
-  playerStatus: {fileID: 112368091}
+  playerStatus: {fileID: 0}
   worldCamera: {fileID: 330585545}
   playerHead: {fileID: 0}
   hudPanel: {fileID: 1377795604}

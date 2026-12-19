@@ -2617,10 +2617,10 @@ MonoBehaviour:
   startWidth: 4
   startHeight: 3
   cellsPerLevel: 3
-  maxWidth: 8
+  maxWidth: 7
   maxHeight: 6
   playerLevel: {fileID: 50988034365045438}
-  startingItemIds: f92a0000e12e0000b1360000
+  startingItemIds: f92a0000e12e0000
   keepBetweenScenes: 0
 --- !u!114 &50988034365045438
 MonoBehaviour:
