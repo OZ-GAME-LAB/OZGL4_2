@@ -23,10 +23,18 @@ public static class ItemLinks
         return false;
     }
 
+    // 12/19 전찬우 · 쐐기 황옥과 곡괭이의 직접 인접 판정 · AI 확인 시 사용자에게 변경 안내
+    public static bool CanStagger(BagItem weapon) =>
+        Direct(weapon) && weapon.Record.id is not (11014 or 11017);
+
     public static bool Contact(BagItem source,BagItem other)
     {
         if (source==null || other==null || source==other) return false;
         var key=source.Record.Effect;
+        if(key==EffectKey.WedgeAmber)return CanStagger(other) && Touches(source,other);
+        // 12/19 전찬우 · 빛바랜 조각은 연계 제외 · AI 확인 시 사용자에게 변경 안내
+        if(source.Record.id==Gauntlet.FadedShard)return false;
+        if(source.Record.category==ItemCategory.Gem && other.Record.id==11016 && Touches(source,other))return true;
         if(key is EffectKey.EchoPearl or EffectKey.TwinRuby or EffectKey.GamblerDie or EffectKey.BladeWheel)
             return (key==EffectKey.EchoPearl?LeavesEcho(other):Direct(other)) && Touches(source,other);
         if (key!=EffectKey.PulseCore && !IsPipe(key)) return false;

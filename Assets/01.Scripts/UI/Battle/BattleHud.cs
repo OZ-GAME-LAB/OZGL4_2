@@ -172,13 +172,18 @@ namespace GameLab.UI
         }
         internal void ItemContact(int index)
         {
-            if (!itemCue || actors==null || index<0 || index>=actors.Length) return;
+            if (itemCue && ContactPoint(index) is Vector3 point)itemCue.HitPoint(point);
+        }
+
+        internal Vector3? ContactPoint(int index)
+        {
+            if (actors==null || index<0 || index>=actors.Length) return null;
             var actor=actors[index];
-            if (!actor.feet || !actor.head) return;
+            if (!actor.feet || !actor.head) return null;
             var point=Vector3.Lerp(actor.feet.position,actor.head.position,.32f);
-            if (!Project(point,out var local)) return;
+            if (!Project(point,out var local)) return null;
             var tr=(RectTransform)transform;
-            itemCue.HitPoint(tr.TransformPoint(local+new Vector2(tr.rect.xMin,tr.rect.yMax)));
+            return tr.TransformPoint(local+new Vector2(tr.rect.xMin,tr.rect.yMax));
         }
 
         public bool Project(Vector3 point,out Vector2 position){

@@ -4198,6 +4198,105 @@ MonoBehaviour:
     edge: {x: 0, y: 0}
     catalogScale: 1
     preview: 0
+  - item: {fileID: 1755249151182804064, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: c96448c9e1820a04387bb97ffbedeb69, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 1a0accafa4db4b44c83ef477fe7100b6, type: 2}
+    modelMaterial: {fileID: 635945853681691511, guid: 1a0accafa4db4b44c83ef477fe7100b6, type: 2}
+    floorLength: 222
+    scale: 0.9
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: -0.35}
+    edge: {x: 0, y: 0.36}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: 5211494345742033177, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: c1cd146b0d924664eb4824ca1371ba2b, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 66b3f1cf733d18242b1c9e6aa065c5b1, type: 2}
+    modelMaterial: {fileID: -1072104117136539907, guid: 66b3f1cf733d18242b1c9e6aa065c5b1, type: 2}
+    floorLength: 277
+    scale: 0.94
+    offset: {x: -0.045, y: 0.02}
+    grip: {x: 0.02, y: -0.36}
+    edge: {x: 0.4, y: 0.25}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: 1297696763539326416, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 6837b664b102a0e43981a0957296196d, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
+    modelMaterial: {fileID: 7115745844407788746, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
+    floorLength: 190
+    scale: 0.88
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: -0.327}
+    edge: {x: 0.122, y: 0.48}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: 8967345735991286779, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 229841a6a5378da42b62665e936cab18, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: d9eaf9538c73d5c4ab2fa5de0eb4a53e, type: 2}
+    modelMaterial: {fileID: 2277885678522595747, guid: d9eaf9538c73d5c4ab2fa5de0eb4a53e, type: 2}
+    floorLength: 81
+    scale: 0.815
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: -4535414983454700092, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: ea2aa14fa787f484f8e588bcf8fc2142, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 3806d367d94a9944a84690379900e043, type: 2}
+    modelMaterial: {fileID: -5091509528318471382, guid: 3806d367d94a9944a84690379900e043, type: 2}
+    floorLength: 60
+    scale: 0.82
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: -0.327}
+    edge: {x: 0.122, y: 0.48}
+    catalogScale: 1
+    preview: 0
+  iron:
+    item: {fileID: 1297696763539326416, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: f5f5c99db22cd734d9d3ba51e660b475, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: -9059198289887952192, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
+    modelMaterial: {fileID: 7115745844407788746, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
+    floorLength: 190
+    scale: 0.88
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: -0.327}
+    edge: {x: 0.122, y: 0.48}
+    catalogScale: 1
+    preview: 0
+  oath:
+    item: {fileID: 1297696763539326416, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 700e78288fd31374fa9fcc2a329be5fa, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: -8768563148680425571, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
+    modelMaterial: {fileID: 7115745844407788746, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
+    floorLength: 190
+    scale: 0.88
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: -0.327}
+    edge: {x: 0.122, y: 0.48}
+    catalogScale: 1
+    preview: 0
+  infinity:
+    item: {fileID: 1297696763539326416, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 7d867e126f9273e428c6306c96272b22, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 5b64e16e95e0e634a929e537ddf653bb, type: 2}
+    modelMaterial: {fileID: 8003145137841237305, guid: 5b64e16e95e0e634a929e537ddf653bb, type: 2}
+    floorLength: 190
+    scale: 0.88
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: -0.327}
+    edge: {x: 0.122, y: 0.48}
+    catalogScale: 1
+    preview: 0
   backgrounds:
   - {fileID: 2532040368585631781}
   - {fileID: 1722246993754616018}

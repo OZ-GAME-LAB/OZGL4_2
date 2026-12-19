@@ -17,7 +17,7 @@ namespace GameLab.UI
             var pack=battle.Pack;
             if(item==null || pack==null)
             {
-                if(forecast)forecast.Begin(entry,entry.definition.Data.description,entry.cost);
+                if(forecast && BattleItemTip.Resolve(entry) is { } sample)forecast.Begin(entry,sample,entry.cost);
                 drawingTip=true;
                 try { Action(entry); } finally { drawingTip=false; }
                 return;
@@ -39,14 +39,18 @@ namespace GameLab.UI
             if(projectile || d.Effect==EffectKey.Gate)PrepareShots(item,pack,slot,hit);
             PrepareRelay(item,pack,slot,prediction);
             if(!drawTip)return;
+            // 대상 선택 직후 말풍선이 툴팁 뒤로 비치는 경우
+            var talkingBag=status.panel.bag;
+            if(talkingBag && talkingBag.speechAnchor && talkingBag.speechAnchor.gameObject.activeSelf)
+                talkingBag.Say("",true);
             if(relay!=null){RelayTip(entry);return;}
             int mana=plan==null || d.Effect==EffectKey.RemedyPouch ||
                 (plan.steps.Count==0 && plan.cost==0) ? -1 : plan.cost;
-            forecast.Begin(entry,ItemText.Rule(item),mana,mana>player.CurrentMp);
+            forecast.Begin(entry,item,mana,mana>player.CurrentMp);
 
             if(plan==null)
             {
-                Passive(item,pack);
+                Passive(item,pack,slot);
                 return;
             }
             if(hit!=null && d.category==ItemCategory.Weapon)Weapon(item,pack,hit,slot);
@@ -73,9 +77,10 @@ namespace GameLab.UI
                     SpentLinks();
                     forecast.End($"방어도 +{guard}",Change(player.CurrentBlock,(player.CurrentBlock+guard).ToString(),true));
                     break;
+                case EffectKey.RemedyPouch:
                 case EffectKey.Heal:
                     int hp=player.CurrentHp;
-                    int next=Mathf.Min(player.MaxHp,hp+amount);
+                    int next=projected.Hp;
                     forecast.End(hp==next?"최대 체력":$"체력 +{next-hp}",Change(hp,next.ToString(),true));
                     break;
                 case EffectKey.Mana:
@@ -83,11 +88,8 @@ namespace GameLab.UI
                     int after=Mathf.Min(player.MaxMp,mp+amount);
                     forecast.End(mp==after?"최대 마나":$"마나 +{after-mp}",Change(mp,after.ToString(),true));
                     break;
-                case EffectKey.RemedyPouch:
-                    forecast.End($"회복약  {item.Bottles} / 4",item.AutoDrink?"자동 회복 켜짐":"자동 회복 꺼짐");
-                    break;
                 case EffectKey.Burn:
-                    forecast.End(Target(selected),$"화상 {d.value+Mathf.Max(0,item.Enhancement-1)} × {d.duration}턴");
+                    forecast.End(Target(selected),$"화상 {ItemText.BaseAmount(d,item.Enhancement)} × {d.duration}턴");
                     break;
                 case EffectKey.Weaken:
                 case EffectKey.MassWeaken:
@@ -102,7 +104,8 @@ namespace GameLab.UI
         void Weapon(BagItem item,BattlePack pack,BattlePack.Strike hit,int slot)
         {
             var d=item.Record;
-            int power=d.value+Mathf.Max(0,item.Enhancement-1);
+            int power=item.Awakened ? Gauntlet.ChargedPower(player.CurrentMp)+item.Enhancement
+                : ItemText.BaseAmount(d,item.Enhancement);
             string stat=d.Effect switch {
                 EffectKey.WindBow=>$"빈칸 {hit.path.open}개  <color=#FFDB98>+{hit.path.open}</color>",
                 EffectKey.Censer=>pack.Condition(slot).Burn>0?"화상 추가 발동":"화상 없음",
@@ -111,6 +114,37 @@ namespace GameLab.UI
                 _=>""
             };
             forecast.Row($"기본 피해 {power}",stat);
+            bool lethal=hit.damage>=battle.Enemies[selected].Hp;
+            if(hit.resonates)forecast.Row("울림 발동","그로기 +2 포함");
+            if(d.id==11016)
+            {
+                forecast.Row($"모은 힘 {pack.PickStrength(item)} / 5",hit.strength>0?$"첫 타 피해 +{hit.strength}":
+                    pack.PickStrength(item)>0?"첫 타 사용함":"인접 보석 필요");
+                var status=pack.Condition(slot);
+                int chance=pack.MiningChance(lethal,status.Exposed);
+                string state=!pack.MiningTarget(item,slot)?"채굴 대상 아님":
+                    !pack.MiningSpace(item,out _)?"자루 옆 빈칸 필요":
+                    hit.damage<=0?"직접 피해 필요":
+                    chance==100?"막타 · 보석 1개 확정":
+                    chance>0?$"그로기 · 보석 {chance}%":
+                    pack.StaggerMined?"막타로만 획득":
+                    status.Stagger+hit.TotalStagger>=10?"다음 타격부터 35%":"막타 또는 그로기 필요";
+                forecast.Row("채굴",state);
+            }
+            if(item.Awakened)
+            {
+                int mp=player.CurrentMp;
+                if(mp>0)forecast.Row(mp>=Gauntlet.SnapMana?"강화 공격":"일반 공격",$"마나 {mp} → 0");
+            }
+            else if(d.id==Gauntlet.Id)
+            {
+                int next=item.Kills+1;
+                int gain=Gauntlet.Power(next)-d.value;
+                forecast.Row($"직접 처치 {item.Kills} / {Gauntlet.MaxKills}",item.Kills>=Gauntlet.MaxKills?"성장 완료":
+                    !pack.CanGrow(item,slot)?"이번 전투 성장 마감":
+                    lethal && projected!=null?$"다음 피해 {power} → {power+gain}":
+                    Gauntlet.Evolves(next)?$"다음 처치 시 {Gauntlet.Name(next)}":$"처치 시 피해 +{gain}");
+            }
             if(hit.bowBonus)forecast.Row("첫 사격 강화","피해 +2");
             if(hit.combo)forecast.Row("연속 베기",item.Enhancement>0?"피해 +4":"피해 +2");
             if(pack.Echo>0 && !ItemLinks.LeavesEcho(item))forecast.Row($"여운 {pack.Echo}겹",$"피해 +{pack.Echo*3}");
@@ -123,7 +157,7 @@ namespace GameLab.UI
             }
             var condition=pack.Condition(slot);
             if(condition.Exposed)forecast.Row("그로기 상태","피해 ×1.5");
-            else if(condition.Stagger+hit.TotalStagger>=10)forecast.Row("그로기 발동","다음 행동 차단");
+            else if(!lethal && condition.Stagger+hit.TotalStagger>=10)forecast.Row("그로기 발동","다음 행동 차단");
             int reflect=source.ActiveEffects(slot).reflect*hit.damage/100;
             if(reflect>0 && hit.damage<battle.Enemies[selected].Hp)
                 forecast.Row("반사 피해",$"<color=#FFAC8D>{Mathf.Max(0,reflect-player.CurrentBlock)}</color>");
@@ -149,6 +183,11 @@ namespace GameLab.UI
                 var first=group.First();
                 string label=first.Record.displayName+(group.Count()>1?$" ×{group.Count()}":"")+" 연계";
                 int bonus=group.Sum(i=>i.Record.value+i.Enhancement);
+                if(first.Record.Effect==EffectKey.WedgeAmber)
+                {
+                    forecast.Row(label,$"그로기 +{bonus} 포함",Badge(first),true);
+                    continue;
+                }
                 forecast.Row(label,first.Record.Effect==EffectKey.RowBlockBonus?
                     $"방어도 +{bonus}":$"첫 직격 피해 +{bonus}",Badge(first),true);
             }
@@ -162,13 +201,11 @@ namespace GameLab.UI
                 int row=Mathf.Min(shot.distance,3)-1;
                 weapons[row]=weapons[row]==null?other.Record.displayName:"여러 무기";
             }
-            forecast.Distance("1칸 앞","2턴 동안 화상 피해 2씩",weapons[0]);
-            forecast.Distance("2칸 앞","그로기 +2",weapons[1]);
-            forecast.Distance("3칸 이상 앞","1턴 동안 적 공격력 -3",weapons[2]);
+            forecast.PassageRules(weapons);
             forecast.End("처음 통과한 문만 발동합니다.",note:true);
         }
 
-        void Passive(BagItem item,BattlePack pack)
+        void Passive(BagItem item,BattlePack pack,int slot)
         {
             var d=item.Record;
             var bag=pack.Inventory;
@@ -179,6 +216,7 @@ namespace GameLab.UI
                 case EffectKey.Moonwell:forecast.End("턴당 마나 회복",$"+{pack.ManaRefill}");return;
                 case EffectKey.Feather:forecast.End("첫 피격",ItemLinks.HasSpace(bag,item)?$"방어도 +{d.value}":"인접 빈칸 필요");return;
             }
+            if(d.id==Gauntlet.FadedShard){forecast.End("보석 조각","효과 없음");return;}
             if(d.category==ItemCategory.Gem)
             {
                 var links=partners;
@@ -188,6 +226,9 @@ namespace GameLab.UI
                 string effect=d.Effect switch {
                     EffectKey.EchoPearl=>$"여운 {pack.Echo} / 3",
                     _ when pack.Spent(item)=>"이번 턴 사용함",
+                    EffectKey.WedgeAmber when links.Count==0=>"인접 무기 필요",
+                    EffectKey.WedgeAmber when slot<0 || pack.Condition(slot).Stagger is <1 or >=10=>"대상 그로기 1~9 필요",
+                    EffectKey.WedgeAmber=>"그로기 +2",
                     EffectKey.RowBlockBonus=>$"방어도 +{d.value+item.Enhancement}",
                     _=>$"피해 +{d.value+item.Enhancement}"
                 };

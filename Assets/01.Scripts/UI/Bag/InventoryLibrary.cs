@@ -28,19 +28,37 @@ namespace GameLab.UI
     public sealed class InventoryLibrary : ScriptableObject
     {
         public ItemAppearance[] entries;
+        [UnityEngine.Serialization.FormerlySerializedAs("bud")] public ItemAppearance iron;
+        [UnityEngine.Serialization.FormerlySerializedAs("bloom")] public ItemAppearance oath;
+        public ItemAppearance infinity;
+        public ItemAppearance Find(BagItem item)=>item.Awakened && infinity?.item==item.Data ?
+            infinity : Find(item.Data,item.Kills);
+        public ItemAppearance Find(ItemData data,int kills)
+        {
+            if(kills>=Gauntlet.MaxKills && oath?.item==data)return oath;
+            if(kills>=Gauntlet.IronKills && iron?.item==data)return iron;
+            return Find(data);
+        }
         public Sprite[] backgrounds;
         public Material[] enhancement;
         public Sprite neutral;
         public InventoryDropStage dropStage;
 
-        public ItemAppearance Find(ItemData data) => Array.Find(entries, e => e.item == data || e.item.Data.id == data.Data.id);
+        public ItemAppearance Find(ItemData data)
+        {
+            if (!data || entries == null) return null;
+            int id = data.Data.id;
+            foreach (var entry in entries)
+                if (entry?.item && (entry.item == data || entry.item.Data.id == id)) return entry;
+            return null;
+        }
 
         public Material Effect(int rank,bool reduceMotion) =>
             !reduceMotion && rank>0 && rank<=enhancement.Length ? enhancement[rank-1] : null;
 
         public BagEntry Present(BagItem item, bool reduceMotion)
         {
-            var a = Find(item.Data) ?? new ItemAppearance { item = item.Data, sprite = item.Data.Icon };
+            var a = Find(item) ?? new ItemAppearance { item = item.Data, sprite = item.Data.Icon };
             var d = item.Record;
             var cells = new System.Collections.Generic.List<Vector2Int>();
             foreach (var p in item.OccupiedCells()) cells.Add(p-item.Position);

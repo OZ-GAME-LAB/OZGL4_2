@@ -19,7 +19,7 @@ namespace GameLab.UI
                 ItemCategory.Consumable=>"소모품",ItemCategory.Support=>"보조",ItemCategory.Event=>"이벤트",
                 _=>"아이템"
             };
-            isGem=data.category==ItemCategory.Gem;
+            isGem=data.category==ItemCategory.Gem && data.id!=Gauntlet.FadedShard;
             row=data.Effect==EffectKey.RowBlockBonus;
             column=data.Effect==EffectKey.ColumnAttackBonus;
             range.enabled=isGem;

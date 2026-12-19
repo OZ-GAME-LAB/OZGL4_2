@@ -109,10 +109,10 @@ namespace GameLab.UI
             bool pipe=ItemLinks.IsPipe(entry.source.Record.Effect);
             bool wheel=entry.source==plan.Wheel;
             bool varied=relay.Outcomes.Any(o=>o.ManaSpent!=plan.cost);
-            forecast.Begin(entry,ItemText.Rule(entry.source),pipe?-1:plan.cost,limit:varied);
+            forecast.Begin(entry,entry.source,pipe?-1:plan.cost,limit:varied);
             if(wheel)
             {
-                foreach(var group in relay.Outcomes.GroupBy(o=>o.RolledWeapon.Record.id))
+                foreach(var group in relay.Outcomes.GroupBy(o=>(o.RolledWeapon.Record.id,o.RolledWeapon.Awakened)))
                 {
                     var o=group.First();
                     int count=group.Count();
@@ -130,6 +130,8 @@ namespace GameLab.UI
                 var step=steps[i];
                 var node=step.Source;
                 string value=step.Cost==0?"무료":$"마나 {step.Cost}";
+                if(step.Item.Awakened && node!=plan.Wheel && relay.Outcomes.Any(o=>o.Steps[i].Cost!=step.Cost))
+                    value="추첨에 따라 변동";
                 if(node==plan.Wheel)
                     value=relay.Outcomes.Count==1?step.Item.Record.displayName:$"무기 {plan.Options.Count}종 중 하나";
                 forecast.Row($"{i+1}   {node.Record.displayName}",value,Badge(node),true);
@@ -139,6 +141,7 @@ namespace GameLab.UI
             string countText=HasRoll?$"{guaranteed}회 발동":$"장비 {guaranteed}개 발동";
             if(pipe)forecast.End("맥동 코어 연결",$"{guaranteed}개 발동");
             else if(varied && relay.Outcomes.Count==1)forecast.End(countText,$"마나 {relay.Outcomes[0].ManaSpent} 사용");
+            else if(plan.MayAwaken)forecast.End(countText,$"마나 {plan.cost} 사용");
             else forecast.End(countText,guaranteed>1?"마나 1 절약":"단일 발동");
         }
 

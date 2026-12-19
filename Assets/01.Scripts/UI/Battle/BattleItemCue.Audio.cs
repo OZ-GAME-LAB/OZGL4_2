@@ -46,12 +46,32 @@ namespace GameLab.UI
             if(gems.Count>0)At(.052f,diceLink?s.die:s.bell,diceLink?.39f:.26f);
             switch(gesture)
             {
+                case Gesture.Blade when InfiniteStrike:
+                    if(ChargedSnap)
+                    {
+                        At(.06f,s.kindle,.14f);
+                        At(hit-.192f,s.gust,.195f);
+                        At(hit-.019f,Resources.Load<AudioClip>(GauntletEffect.Folder+"Surge"),.55f);
+                        At(hit,Resources.Load<AudioClip>(GauntletEffect.Folder+"Click"),1.13f);
+                        At(hit+.036f,Resources.Load<AudioClip>(GauntletEffect.Folder+"Impact"),.68f);
+                        At(hit+.105f,s.ice,.075f);
+                    }
+                    else
+                    {
+                        At(.07f,s.kindle,.087f);
+                        At(hit-.174f,s.gust,.6f);
+                        At(hit-.081f,s.heavyHit,.755f);
+                        At(hit,s.bass,.26f);
+                        At(hit+.064f,s.ring,.15f);
+                    }
+                    break;
                 case Gesture.Blade:
                     var swing=Id switch{11004=>s.silver,11006=>s.dagger,11007=>s.axe,11009=>s.sweep,
-                        11010=>s.maul,11013=>s.chain,_=>s.blade};
-                    var impact=Id switch{11006=>s.arrowHit,11007=>s.axeHit,11010=>s.heavyHit,
+                        11010 or 11015=>s.maul,11016=>s.axe,Gauntlet.Id=>s.gust,11013=>s.chain,_=>s.blade};
+                    var impact=Id switch{11006=>s.arrowHit,11007=>s.axeHit,11010 or 11015 or Gauntlet.Id=>s.heavyHit,11016=>s.steel,
                         11013=>s.chainHit,11004=>s.steel,_=>s.slice};
                     At(Heavy?.014f:Max(.012f,hit-.18f),swing,Heavy?.67f:.78f);
+                    if(Id==11015)At(hit+.038f,s.ring,.27f);
                     if(key==EffectKey.SiegeHammer)At(.006f,s.bass,.33f);
                     At(hit-.032f,impact,Heavy?.94f:.57f);
                     break;
@@ -70,6 +90,7 @@ namespace GameLab.UI
                 case Gesture.Pulse:At(0,s.bolt,.6f);break;
                 case Gesture.Spin:At(0,s.wheel,.52f);At(.017f,s.die,.52f);At(.416f,s.latch,.44f);break;
                 case Gesture.Cast:
+                    if(key==EffectKey.RemedyPouch)goto case Gesture.Drink;
                     if(ItemLinks.LeavesEcho(entry.source)){
                         At(0,Id==11008?s.glint:s.aura,.48f);
                         At(hit-.025f,s.ring,.25f);

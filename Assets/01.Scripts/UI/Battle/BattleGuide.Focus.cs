@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace GameLab.UI
@@ -102,35 +101,13 @@ namespace GameLab.UI
                 if(active)tip.SetAsLastSibling();
             }
             if (!active)return;
-            var area=(RectTransform)tip.parent;
-            var camera=canvas && canvas.renderMode!=RenderMode.ScreenSpaceOverlay?canvas.worldCamera:null;
-            Vector2 cursor=Mouse.current?.position.ReadValue()??Vector2.zero;
-            if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(area,cursor,camera,out var point))return;
-            if (!RectTransformUtility.RectangleContainsScreenPoint(slot,cursor,camera))
-            {
-                foreach(var view in grid.Items)
-                    if(view.isActiveAndEnabled && view.entry.source==inspected.source)
-                    {
-                        point=area.InverseTransformPoint(view.icon.transform.position);
-                        break;
-                    }
-            }
-            var half=tip.rect.size*.5f;
-            var bounds=area.rect;
-            const float dx=20, dy=16, inset=12;
-            float x=point.x+dx+half.x;
-            float y=point.y+dy+half.y;
-            if (x+half.x>bounds.xMax-inset) x=point.x-dx-half.x;
-            if (y+half.y>bounds.yMax-inset) y=point.y-dy-half.y;
-            if(ProtectGrid)
-            {
-                var cells=grid.content;
-                float edge=area.InverseTransformPoint(cells.TransformPoint(new Vector2(cells.rect.xMax,cells.rect.center.y))).x;
-                x=Mathf.Max(x,edge+half.x+14);
-            }
-            x=Mathf.Clamp(x,bounds.xMin+half.x+inset,bounds.xMax-half.x-inset);
-            y=Mathf.Clamp(y,bounds.yMin+half.y+inset,bounds.yMax-half.y-inset);
-            tip.localPosition=new Vector3(x,y,0);
+            foreach(var view in grid.Items)
+                if(view.isActiveAndEnabled && view.entry.source==inspected.source)
+                {
+                    BattleItemTip.PlaceByPointer(tip,canvas,(RectTransform)view.transform);
+                    return;
+                }
+            BattleItemTip.PlaceByPointer(tip,canvas,slot);
         }
 
         void RestoreGuide()

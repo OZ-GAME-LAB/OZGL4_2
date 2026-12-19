@@ -36,10 +36,11 @@ namespace GameLab.UI
         }
 
         int Id=>entry.source.Record.id;
-        bool Heavy=>entry.source.Record.Effect is EffectKey.SiegeHammer or EffectKey.Flail;
+        bool Heavy=>Id is 11015 or 11016 || entry.source.Record.Effect is EffectKey.SiegeHammer or EffectKey.Flail;
         bool Dagger=>Id==11006;
         float ContactAt=>gesture switch{
             Gesture.Shot=>Launch+flightTime,
+            Gesture.Blade when InfiniteStrike=>reduced?.105f:.503f,
             Gesture.Blade when Heavy=>Id==11013?.307f:.328f,
             Gesture.Blade when Dagger=>.174f,
             Gesture.Blade when Id==11009=>.274f,
@@ -54,6 +55,7 @@ namespace GameLab.UI
         readonly HashSet<BagItem> reached=new();
         bool routed;
         float BranchStart=>gesture switch{
+            Gesture.Blade when InfiniteStrike=>ContactAt+.59f,
             Gesture.Spin=>.43f,Gesture.Pulse=>.123f,_=>ContactAt+.126f
         };
         float Leg=>Min(.155f,.59f/Max(1,route.Count));

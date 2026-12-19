@@ -15,6 +15,9 @@ namespace OZGL4.BattleCore
             public int TotalStagger => stagger + path.ExtraStagger;
             public bool pierce,magic,bowBonus;
             internal bool twin;
+            internal bool amber;
+            public bool resonates;
+            public int strength;
             public bool combo;
             public readonly List<BagItem> links=new();
         }
@@ -22,10 +25,14 @@ namespace OZGL4.BattleCore
         bool Twin(BagItem gem,BagItem item) => !twinBonus && previous!=null &&
             previous.Record.id!=item.Record.id && ItemLinks.Touches(gem,item) && ItemLinks.Touches(gem,previous);
 
-        public Strike Predict(BagItem item,int slot,int percent=100)
+        // 12/19 전찬우 · 각성 타격별 실제 소모량 반영 · AI 확인 시 사용자에게 변경 안내
+        // public Strike Predict(BagItem item,int slot,int percent=100)
+        public Strike Predict(BagItem item,int slot,int percent=100,int mana=-1)
         {
             var d=item.Record;
-            var hit=new Strike { power=d.value+Math.Max(0,item.Enhancement-1),
+            // var hit=new Strike { power=d.value+Math.Max(0,item.Enhancement-1),
+            int power=item.Awakened ? Gauntlet.ChargedPower(mana<0?actor.CurrentMp:mana) : d.value;
+            var hit=new Strike { power=power+Math.Max(0,item.Enhancement-1),
                 pierce=piercing || d.Effect==EffectKey.Pierce,
                 magic=d.Effect is EffectKey.ArcaneDamage or EffectKey.Censer };
             if (!Alive(slot)) return hit;
@@ -33,9 +40,13 @@ namespace OZGL4.BattleCore
             bool fresh=!first.Contains(item);
             hit.stagger=d.id switch {
                 11004=>4,11006 or 11007=>2,11009=>3,
+                11015=>2,11017=>0,
                 11010=>plus && fresh ? 7:6,11012=>plus && fresh ? 4:3,
                 11013=>2,11014 or 14005=>0,_=>1
             };
+            // 12/19 전찬우 · 새 무기 마력 부여는 단계별 피해 +1 · AI 확인 시 사용자에게 변경 안내
+            if(plus && d.id is 11015 or 11016 or 11017)hit.power++;
+            PredictGrowth(item,slot,hit);
             if (d.id==11001 && previous==item && slot==previousSlot && !swordBonus)
             {
                 hit.power+=plus?4:2;
@@ -70,6 +81,9 @@ namespace OZGL4.BattleCore
             {
                 foreach (var gem in bag.Items)
                 {
+                    // 12/19 전찬우 · 연쇄 중 새 보석 전부 제외 · AI 확인 시 사용자에게 변경 안내
+                    // if (gem==newShard) continue;
+                    if (freshGems.Contains(gem)) continue;
                     if (spent.Contains(gem)) continue;
                     var key=gem.Record.Effect;
                     if (key==EffectKey.TwinRuby && !hit.twin && Twin(gem,item)) hit.twin=true;
@@ -115,17 +129,25 @@ namespace OZGL4.BattleCore
             echoPlus=false;
         }
 
-        ItemLinks.ProjectilePath Attack(BagItem item,int slot,int percent,List<BagItem> links)
+        // ItemLinks.ProjectilePath Attack(BagItem item,int slot,int percent,List<BagItem> links)
+        ItemLinks.ProjectilePath Attack(BagItem item,int slot,int percent,List<BagItem> links,int cost)
         {
             var d=item.Record;
             bool plus=item.Enhancement>0;
-            var hit=Predict(item,slot,percent);
+            // var hit=Predict(item,slot,percent);
+            var hit=Predict(item,slot,percent,cost);
+            // 12/19 전찬우 · 그로기 진입타 제외, 처치와 추첨 구분 · AI 확인 시 사용자에게 변경 안내
+            // bool canMine=projection==null && CanMine(item,slot);
+            bool canMine=projection==null && MiningTarget(item,slot);
+            bool exposed=canMine && Condition(slot).Exposed;
             bool guard=enemies.Guarded(slot);
             bool maker=ItemLinks.LeavesEcho(item);
             if (projection != null) ProjectHit(slot, hit.damage);
             else
             {
                 int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false);
+                // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
+                hit.damage=applied;
                 battle.ItemDamage(slot,applied);
             }
             links.AddRange(hit.links);
@@ -139,6 +161,8 @@ namespace OZGL4.BattleCore
             previousSlot=slot;
             if (Alive(slot) && Condition(slot).AddStagger(hit.stagger) && d.id==11004)
                 Neighbors(slot,n=>Condition(n).AddStagger(plus?3:2));
+            // ResolveGrowth(item,slot,hit,canMine);
+            ResolveGrowth(item,slot,hit,canMine,exposed);
             bool keepEcho=echoPlus;
             echoPlus=false;
             int savedEcho=echo, savedCarry=storedEcho;

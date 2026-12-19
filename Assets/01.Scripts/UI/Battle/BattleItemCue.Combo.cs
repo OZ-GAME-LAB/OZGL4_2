@@ -7,7 +7,7 @@ namespace GameLab.UI
 {
     public sealed partial class BattleItemCue
     {
-        readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire)> chain=new();
+        readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana)> chain=new();
         readonly List<(Vector2 from,Vector2 to)> route=new();
         int chainFrame=-1;
         BagItem chainHead;
@@ -21,18 +21,41 @@ namespace GameLab.UI
 
         internal BattleBagStatus Indicators {get;set;}
 
+        GauntletEffect growth;
+        InventoryLibrary growthArt;
+        Vector3? targetPoint;
+
+        internal void BeforeStrike(InventoryLibrary library, Vector3? target)
+        {
+            growthArt=library;
+            targetPoint=target;
+        }
+
         internal void PlayItem(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,
-            int echo=0,int rage=0,bool fire=false)
+            int echo=0,int rage=0,bool fire=false,int mana=0)
         {
             var hit=waiting;
             waiting=null;
             Indicators?.Capture(item,ref hit);
+            // 코어와 룰렛도 실제 타격 시점에 해당 보상만 강조
             if (!isActiveAndEnabled || bag.Folded){hit?.Invoke();return;}
+            if(item.Record.id==11016 && Indicators?.StrikeReward is {} reward)
+                hit+=()=>ShowReward(reward);
+            if(item.Record.id==Gauntlet.Id && Indicators?.StrikeReward==item)
+            {
+                if(!reduced && growthArt)
+                {
+                    growth??=new GauntletEffect(root,bag.grid,rectTransform);
+                    growth.Arm(item,growthArt,targetPoint,Indicators.Absorbed);
+                    hit+=()=>growth?.Land(item,contacts.Count>0 ? contacts[0] : (Vector3?)null);
+                }
+                else if(clips!=null)hit+=()=>root.PlayAccent(clips.gleam,.46f);
+            }
             var key=item.Record.Effect;
             // 코어 안의 추첨도 발동 순서에 맞춰 재생
             if (key==EffectKey.BladeWheel && chainHead?.Record.Effect==EffectKey.PulseCore && chainFrame==Time.frameCount)
             {
-                chain.Enqueue((item,links,path,hit,echo,rage,fire));
+                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana));
                 return;
             }
             if (key is EffectKey.PulseCore or EffectKey.BladeWheel)
@@ -43,18 +66,24 @@ namespace GameLab.UI
             }
             else if (chainFrame==Time.frameCount && chainHead!=null)
             {
-                chain.Enqueue((item,links,path,hit,echo,rage,fire));
+                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana));
                 return;
             }
             else FinishSequence();
-            StartCue(item,links,path,hit,echo,rage,fire);
+            StartCue(item,links,path,hit,echo,rage,fire,mana);
         }
 
-        void StartCue(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire)
+        void StartCue(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana)
         {
             Prepare(item);
             if (!bound){hit?.Invoke();return;}
             active=hit;
+            strikeMana=mana;
+            if(strikeMana>0 && !reduced)
+            {
+                infinity??=new GauntletEffect(root,bag.grid,rectTransform);
+                infinity.BeginStrike(source.icon,ChargedSnap);
+            }
             var key=item.Record.Effect;
             route.Clear();
             if(key==EffectKey.PulseCore)
@@ -100,7 +129,7 @@ namespace GameLab.UI
             if(elapsed<(reduced?.14f:delay))return false;
             var next=chain.Dequeue();
             routed=false;
-            StartCue(next.item,next.links,next.path,next.hit,next.echo,next.rage,next.fire);
+            StartCue(next.item,next.links,next.path,next.hit,next.echo,next.rage,next.fire,next.mana);
             if(entry==null)FinishSequence();
             return true;
         }

@@ -14,6 +14,7 @@ namespace GameLab.UI
         [SerializeField] Image itemIcon, crystal;
         [SerializeField] TMP_Text title, rule, cost, caption;
         [SerializeField] RectTransform divider;
+        [SerializeField] TMP_Text[] firstPair;
         public override Texture mainTexture => leather ? leather : Texture2D.whiteTexture;
 
         static readonly Color32 Cream=new(255,239,211,255), Gold=new(238,195,122,255),
@@ -25,19 +26,65 @@ namespace GameLab.UI
         float y;
 
         internal TMP_Text Caption=>caption;
+        internal TMP_Text Title => title;
+        internal TMP_Text Rule => rule;
+        internal Image Icon => itemIcon;
 
-        internal void Begin(BagEntry item,string description,int mana=-1,bool shortfall=false,bool limit=false)
+        internal void PassageRules(string[] weapons = null)
         {
+            Distance("1칸 앞","2턴 동안 화상 피해 2씩",weapons?[0]);
+            Distance("2칸 앞","그로기 +2",weapons?[1]);
+            Distance("3칸 이상 앞","1턴 동안 적 공격력 -3",weapons?[2]);
+        }
+
+        // 포인터가 없는 키보드 탐색은 선택 항목 중심에서 시작.
+        internal static void PlaceByPointer(RectTransform panel, Canvas surface, RectTransform anchor)
+        {
+            var area = (RectTransform)panel.parent;
+            var camera = surface && surface.renderMode != RenderMode.ScreenSpaceOverlay ? surface.worldCamera : null;
+            var pointer = UnityEngine.InputSystem.Pointer.current;
+            Vector2 screen = pointer?.position.ReadValue() ?? Vector2.zero;
+            if (pointer == null || !RectTransformUtility.RectangleContainsScreenPoint(anchor,screen,camera) ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(area,screen,camera,out var point))
+                point = area.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
+            panel.localPosition = CursorPosition(area.rect,point,panel.rect.size*.5f);
+        }
+
+        internal static Vector2 CursorPosition(Rect bounds, Vector2 point, Vector2 half)
+        {
+            const float dx=20, dy=16, inset=12;
+            float x=point.x+dx+half.x;
+            float y=point.y+dy+half.y;
+            if (x+half.x>bounds.xMax-inset) x=point.x-dx-half.x;
+            if (y+half.y>bounds.yMax-inset) y=point.y-dy-half.y;
+            x=Mathf.Clamp(x,bounds.xMin+half.x+inset,bounds.xMax-half.x-inset);
+            y=Mathf.Clamp(y,bounds.yMin+half.y+inset,bounds.yMax-half.y-inset);
+            return new Vector2(x,y);
+        }
+
+        internal static BagItem Resolve(BagEntry entry)
+        {
+            if (entry.source != null) return entry.source;
+            var definition = entry.definition ? entry.definition : entry.appearance?.item;
+            return definition ? new BagItem(0, definition, Vector2Int.zero) : null;
+        }
+
+
+        internal void Begin(BagEntry item,BagItem instance,int mana=-1,bool shortfall=false,bool limit=false)
+        {
+            if (labels.Count==0 && firstPair!=null) labels.AddRange(firstPair);
             used=icons=0;
             highlights.Clear();
             y=BodyTop;
-            var data=item.source?.Record ?? item.definition.Data;
+            var data=instance.Record;
             marks.Show(data);
             itemIcon.sprite=item.icon;
-            title.text=item.title;
+            itemIcon.preserveAspect=true;
+            itemIcon.material=item.effect;
+            title.text=data.displayName+(instance.Enhancement>0?$"  +{instance.Enhancement}":"");
             float titleWidth=data.category==ItemCategory.Gem?141:mana<0?272:184;
             UiWidget.Place(title.rectTransform,new Rect(145,20,titleWidth,36));
-            rule.text=description;
+            rule.text=ItemText.Rule(instance);
             cost.gameObject.SetActive(mana>=0);
             crystal.gameObject.SetActive(mana>0);
             cost.text=limit?$"필요 {mana}":mana>0?$"마나 {mana}":"무료";
@@ -77,6 +124,7 @@ namespace GameLab.UI
                 }
                 var mark=badges[icons++];
                 mark.enabled=true;
+                mark.material=null;
                 mark.sprite=badge;
                 UiWidget.Place(mark.rectTransform,new Rect(30,y+3,27,27));
                 left=65;

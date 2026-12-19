@@ -17,7 +17,7 @@ namespace OZGL4.BattleCore
         readonly Dictionary<BagItem,int> anger = new();
         readonly System.Random random;
         BagItem previous, lucky, feather;
-        bool coreUsed, wheelUsed, guarded, solar, silver, potionUsed, stopped, revealing;
+        bool coreUsed, wheelUsed, guarded, solar, silver, stopped, revealing;
         bool swordBonus, twinBonus, flailBonus, piercing;
         int blocked, lastBlocked, lastHit, lastShield, previousSlot=-1;
         int echo, storedEcho, echoUntil, mark=-1, boost, boostUntil;
@@ -26,7 +26,9 @@ namespace OZGL4.BattleCore
         public event Action<BagItem,IReadOnlyList<BagItem>,ItemLinks.ProjectilePath> Triggered;
         public BagInventory Inventory => bag;
         public BagItem Lucky => lucky;
-        public bool Spent(BagItem gem) => spent.Contains(gem);
+        // 12/19 전찬우 · 쐐기 황옥 공용 횟수 · AI 확인 시 사용자에게 변경 안내
+        // public bool Spent(BagItem gem) => spent.Contains(gem);
+        public bool Spent(BagItem gem) => spent.Contains(gem) || (amberUsed && gem.Record.Effect==EffectKey.WedgeAmber);
         public int Rage(BagItem item) => anger.TryGetValue(item,out int stacks) ? stacks : 0;
         public int Echo => echo;
         internal bool TurnSpent(BagItem item,EffectKey effect) => effect switch {
@@ -77,7 +79,8 @@ namespace OZGL4.BattleCore
         {
             spent.Clear();
             first.Clear();
-            coreUsed=wheelUsed=guarded=solar=silver=potionUsed=false;
+            BeginGrowth();
+            coreUsed=wheelUsed=guarded=solar=silver=false;
             swordBonus=twinBonus=flailBonus=piercing=boosted=false;
             mark=previousSlot=-1;
             previous=lucky=null;
@@ -130,13 +133,14 @@ namespace OZGL4.BattleCore
                 Extra(step.Slot,Math.Min(lastShield,4));
             }
             lastShield=lastHit=0;
-            if (potionUsed || actor.IsDead || actor.CurrentHp*10>actor.MaxHp*3) return;
-            var pouch=Find(EffectKey.RemedyPouch);
-            if (pouch==null || !pouch.AutoDrink || pouch.Bottles==0) return;
-            potionUsed=true;
-            pouch.Bottles--;
-            battle.ItemHeal(pouch.HealPerBottle);
-            Triggered?.Invoke(pouch,Array.Empty<BagItem>(),default);
+            // 12/19 전찬우 · 적 행동 후 자동 복용 해제 · AI 확인 시 사용자에게 변경 안내
+            // if (potionUsed || actor.IsDead || actor.CurrentHp*10>actor.MaxHp*3) return;
+            // var pouch=Find(EffectKey.RemedyPouch);
+            // if (pouch==null || !pouch.AutoDrink || pouch.Bottles==0) return;
+            // potionUsed=true;
+            // pouch.Bottles--;
+            // battle.ItemHeal(pouch.HealPerBottle);
+            // Triggered?.Invoke(pouch,Array.Empty<BagItem>(),default);
         }
 
         void Extra(int slot,int amount)

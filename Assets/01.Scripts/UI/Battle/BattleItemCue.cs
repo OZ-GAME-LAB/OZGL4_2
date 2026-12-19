@@ -25,10 +25,26 @@ namespace GameLab.UI
         int originalOrder=-1;
         float elapsed,lift,pitch;
         Color tint;
-        internal bool Presenting => accepted && entry!=null;
+        internal bool FinishingGrowth
+        {
+            get
+            {
+                if(!isActiveAndEnabled)return false;
+                if(growth?.Finishing==true || InfiniteStrike)return true;
+                // 승리 전환 전에 코어·룰렛의 마지막 권갑 타격까지 재생
+                foreach(var next in chain)if(next.mana>0)return true;
+                return false;
+            }
+        }
+        internal bool Presenting => accepted && entry!=null || growth?.Changing==true;
+        int strikeMana;
+        GauntletEffect infinity;
+        bool InfiniteStrike=>strikeMana>0;
+        bool ChargedSnap=>strikeMana>=Gauntlet.SnapMana;
         bool accepted=>gesture!=Gesture.None && gesture!=Gesture.Denied;
         float duration=>reduced?.19f:gesture switch{
             Gesture.Shot=>Max(Launch+flightTime+.22f,passageTime+.4f),
+            Gesture.Blade when InfiniteStrike=>ContactAt+.8f,
             Gesture.Blade=>ContactAt+.45f,
             Gesture.Denied=>.3f,Gesture.Drink=>.79f,Gesture.Cast=>.75f,_=>.67f
         };
@@ -49,17 +65,24 @@ namespace GameLab.UI
             if(bag)bag.grid.Inspected-=Inspect;
             FinishSequence();chainHead=null;
             Clear();
+            infinity?.Dispose();
+            infinity=null;
+            growth?.Dispose();
+            growth=null;
             base.OnDisable();
         }
 
         void Clear()
         {
+            if(InfiniteStrike)infinity?.EndStrike();
+            strikeMana=0;
             consumedEcho=spentRage=0;
             contacts.Clear();
             latched=ignited=false;
             notesLeft=0;
             diceLink=false;
             Land();
+            rewardItem=null;
             gems.Clear();
             if(source && entry!=null){
                 if(bound){
@@ -243,7 +266,9 @@ namespace GameLab.UI
 
         void LateUpdate()
         {
-            if(!Application.isPlaying || !root || entry==null)return;
+            if(!Application.isPlaying || !root)return;
+            growth?.Tick(root.HasModal || root.IsBlocked || bag.Folded || reduced);
+            if(entry==null)return;
             if(root.HasModal || root.IsBlocked || bag.Folded || (gesture!=Gesture.Drink && !bound)){
                 FinishSequence();chainHead=null;
                 Clear();return;
@@ -273,7 +298,16 @@ namespace GameLab.UI
                 return;
             }
             if(!reduced){
-                Animate(elapsed);
+                if(InfiniteStrike)
+                {
+                    float h=elapsed-ContactAt;
+                    if(ChargedSnap)
+                        PoseIcon(0,Vector2.zero,1+.017f*Ease(elapsed/.407f)*(1-Ease((h+.041f)/.069f))+.02f*Beat(h,.014f,.051f,.174f));
+                    else
+                        Animate(h<-.113f?.137f*Ease((elapsed-.025f)/.365f):h<0?Lerp(.137f,.226f,1+h/.113f):.226f+h);
+                    infinity.DrawStrike(elapsed,h,ChargedSnap);
+                }
+                else Animate(elapsed);
             }
             SetVerticesDirty();
         }
@@ -349,7 +383,17 @@ namespace GameLab.UI
                     scale+=.18f*Beat(t,.16f,.14f,.23f);
                     break;
                 case Gesture.Blade:
-                    Swing(t,ref turn,ref scale,ref offset);
+                    if(Id==Gauntlet.Id)
+                    {
+                        float draw=Beat(t,.137f,.137f,.077f);
+                        float punch=Beat(t,.226f,.1f,.154f);
+                        float recoil=Beat(t,.348f,.123f,.202f);
+                        var motion=new Vector2(-5*draw+7*punch-2*recoil,-12*draw+16*punch-4*recoil);
+                        offset+=Rotate(motion*(pitch/98f),entry.tilt);
+                        scale+=-.083f*draw+.118f*punch-.047f*recoil;
+                        turn+=9*draw-9*punch+4*recoil;
+                    }
+                    else Swing(t,ref turn,ref scale,ref offset);
                     break;
                 case Gesture.Guard:
                     float brace=Beat(t,.085f,.085f,.042f);

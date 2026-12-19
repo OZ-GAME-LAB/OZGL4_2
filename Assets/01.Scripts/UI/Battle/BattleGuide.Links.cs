@@ -13,7 +13,6 @@ namespace GameLab.UI
         InventoryLinks linkView;
         float linksAt;
         bool HasLinks => readyLinks.Count+spentLinks.Count>0;
-        bool ProtectGrid => relay!=null || HasLinks || shots.Count>0 || (partners.Count>0 && inspected?.source?.Record.Effect==EffectKey.TwinRuby);
 
         void PrepareLinks(BagItem item,BattlePack pack,int slot)
         {
@@ -68,6 +67,7 @@ namespace GameLab.UI
             EffectKey.AdjacentAttackBonus=>ItemLinks.Direct(gear) && ItemLinks.Trace(pack.Inventory,gem).Contains(gear),
             EffectKey.ColumnAttackBonus=>ItemLinks.Direct(gear) && InventoryActions.Affects(gem,gear),
             EffectKey.RowBlockBonus=>InventoryActions.Affects(gem,gear),
+            EffectKey.WedgeAmber=>ItemLinks.Contact(gem,gear),
             EffectKey.EchoPearl or EffectKey.TwinRuby=>ItemLinks.Contact(gem,gear),
             _=>false
         };

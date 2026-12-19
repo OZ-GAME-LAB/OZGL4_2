@@ -52,7 +52,16 @@ namespace GameLab.UI
                         Ray(vh,p,p-dir*size*.31f,3.6f,light,power);
                     }
                 }
-                if(gesture==Gesture.Cast){
+                if(Id==Gauntlet.Id){
+                    float u=1-Pow(1-Clamp01(age/.32f),3);
+                    float a=1-Step(.052f,.306f,age);
+                    for(int j=0;j<4;j++){
+                        float start=90*j+u*42;
+                        var ink=InfiniteStrike?GauntletEffect.Stone(j):gold;
+                        Arc(vh,at,size*(.09f+u*.85f),start,start+108,.78f,5.7f,ink,a);
+                        Ray(vh,at+Axis(start)*size*u,at+Axis(start)*size*u*.53f,2,ink,a);
+                    }
+                }else if(gesture==Gesture.Cast){
                     float r=size*(.14f+.56f*(1-Pow(1-Clamp01(age/.3f),3)));
                     for(int j=0;j<3;j++)
                         Arc(vh,at,r,j*120+age*236,j*120+age*236+112,.74f,6,light,1-Step(.035f,.3f,age));

@@ -21,12 +21,10 @@ namespace GameLab.UI
         {
             internal readonly Mark kind;
             internal readonly int value;
-            internal readonly bool enabled;
-            internal State(Mark mark,int amount=0,bool on=true)
+            internal State(Mark mark,int amount=0)
             {
                 kind=mark;
                 value=amount;
-                enabled=on;
             }
         }
 
@@ -48,7 +46,7 @@ namespace GameLab.UI
                     var record=item.Record;
                     if(!effects.TryGetValue(record.id,out var key))effects[record.id]=key=record.Effect;
                     if(record.id==11007)items[item]=new State(Mark.Rage,pack.Rage(item));
-                    else if(key==EffectKey.RemedyPouch)items[item]=new State(Mark.Bottles,item.Bottles,item.AutoDrink);
+                    else if(key==EffectKey.RemedyPouch)items[item]=new State(Mark.Bottles,item.Bottles);
                     else if(key==EffectKey.SealedPact)items[item]=new State(Mark.Locked);
                     else if(pack.TurnSpent(item,key))items[item]=new State(Mark.Spent);
                 }
@@ -143,7 +141,7 @@ namespace GameLab.UI
                 float inset=10.5f*ratio+1;
                 r.anchoredPosition=corner?Corner(view.entry,area,view.owner.CellStep,upper,inset):new Vector2(0,inset-area.y*.5f);
                 ink.SetVector(Params,new Vector4((int)kind,count,age,previous));
-                ink.SetVector(Shape,new Vector4(width,21,reduced?0:Time.unscaledTime,state.enabled?1:0));
+                ink.SetVector(Shape,new Vector4(width,21,reduced?0:Time.unscaledTime,1));
                 ink.SetVector(Accent,new Vector4(0,0,words?1:0,0));
                 label.gameObject.SetActive(words);
             }
@@ -178,6 +176,9 @@ namespace GameLab.UI
             echoAt=launchAt=-5;
             echo=previousEcho=0;
         }
+
+        internal BagItem[] Absorbed=>pack?.Absorbed;
+        internal BagItem StrikeReward=>pack?.StrikeReward;
 
         internal void Capture(BagItem item,ref Action contact)
         {

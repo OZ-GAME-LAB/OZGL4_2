@@ -78,7 +78,7 @@ namespace OZGL4.BattleCore
             public int Hp { get; internal set; }
             public int Block { get; internal set; }
             public int Echo { get; internal set; }
-            public bool? AutoDrink { get; internal set; }
+            // public bool? AutoDrink { get; internal set; }
             public bool ForcedEnd { get; internal set; }
 
             internal Outcome(BattlePack pack, BagItem weapon, int denominator)
@@ -126,7 +126,7 @@ namespace OZGL4.BattleCore
             if (revealing && plan.Valid) plan.error = "지금은 사용할 수 없어.";
             if (!plan.Valid) return new UseForecast(slot, plan, Array.Empty<Outcome>());
 
-            var key = item.Record.Effect;
+            // var key = item.Record.Effect;
             // if (key == EffectKey.BladeWheel)
             if (plan.Wheel != null)
             {
@@ -141,7 +141,9 @@ namespace OZGL4.BattleCore
                         // copy.ResolveSteps(item, slot, new[] { weapon }, WheelPercent(item, groups.Count), battle.Turn);
                         copy.ResolveSteps(item,slot,plan,battle.Turn);
                         // 처치 또는 강제 턴 종료로 추첨 전 중단
-                        if(index==0 && !option.Steps.Any(s=>s.Source==plan.Wheel))
+                        // 12/19 전찬우 · 선행 건틀렛 피해는 룰렛별 예약 비용에 따라 달라짐 · AI 확인 시 사용자에게 변경 안내
+                        // if(index==0 && !option.Steps.Any(s=>s.Source==plan.Wheel))
+                        if(index==0 && !plan.MayAwaken && !option.Steps.Any(s=>s.Source==plan.Wheel))
                         {
                             option.SkipRoll();
                             return new UseForecast(slot,plan,new[]{option});
@@ -152,8 +154,10 @@ namespace OZGL4.BattleCore
             }
 
             var result = new Outcome(this, null, 1);
-            if (key == EffectKey.RemedyPouch) result.AutoDrink = !item.AutoDrink;
-            else new BattlePack(this, result).ResolveSteps(item,slot,plan,battle.Turn);
+            // 12/19 전찬우 · 복용 후 실제 회복량 예측 · AI 확인 시 사용자에게 변경 안내
+            // if (key == EffectKey.RemedyPouch) result.AutoDrink = !item.AutoDrink;
+            // else new BattlePack(this, result).ResolveSteps(item,slot,plan,battle.Turn);
+            new BattlePack(this, result).ResolveSteps(item,slot,plan,battle.Turn);
             return new UseForecast(slot, plan, new[] { result });
         }
 
@@ -168,6 +172,12 @@ namespace OZGL4.BattleCore
             bag = live.bag;
             spent.UnionWith(live.spent);
             first.UnionWith(live.first);
+            // 12/19 전찬우 · 울림과 곡괭이 첫 타 미리보기 · AI 확인 시 사용자에게 변경 안내
+            foreach(var pair in live.pickStrength)pickStrength.Add(pair.Key,pair.Value);
+            resonanceSlot=live.resonanceSlot;
+            resonanceUsed=live.resonanceUsed;
+            amberUsed=live.amberUsed;
+            pickUsed=live.pickUsed;
             foreach (var pair in live.anger) anger.Add(pair.Key, pair.Value);
             previous = live.previous;
             previousSlot = live.previousSlot;

@@ -26,6 +26,8 @@ public sealed partial class BattleHudBridge
 
         cue.FinishSequence();
         aim = slot;
+        // 12/19 전찬우 · 처치 전 흡수 연출 시작점 보관 · AI 확인 시 사용자에게 변경 안내
+        cue.BeforeStrike(itemLibrary,slot>=0 ? hud.ContactPoint(IndexOf(slot)) : null);
         echo = match.Pack.Echo;
         charges.Clear();
         foreach (var entry in match.Pack.Inventory.Items)
@@ -112,7 +114,9 @@ public sealed partial class BattleHudBridge
         int spent = ItemLinks.Direct(item) ? Mathf.Max(0,echo-bound.Pack.Echo) : 0;
         echo = bound.Pack.Echo;
         charges.TryGetValue(item,out int rage);
-        cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated);
+        // 12/19 전찬우 · 연쇄 타격별 소모 마나 전달 · AI 확인 시 사용자에게 변경 안내
+        // cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated);
+        cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated,bound.Pack.StrikeMana);
         detonated = false;
     }
 

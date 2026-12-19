@@ -6,7 +6,7 @@ public sealed partial class BagInventory
     public bool CanFill(BagItem potion,BagItem pouch) =>
         !IsExpanding && potion!=null && potion.Record.id==14001 &&
         pouch!=null && pouch.Record.Effect==EffectKey.RemedyPouch && pouch.Bottles<pouch.Record.value &&
-        items.Contains(potion) && items.Contains(pouch);
+        potion.CanRemove && items.Contains(potion) && items.Contains(pouch);
 
     public bool Fill(BagItem potion,BagItem pouch)
     {
@@ -14,6 +14,12 @@ public sealed partial class BagInventory
         pouch.HealPerBottle=potion.Record.value;
         pouch.Bottles++;
         return Remove(potion);
+    }
+
+    internal void DrinkBottle(BagItem pouch)
+    {
+        if (--pouch.Bottles==0) pouch.HealPerBottle=0;
+        NotifyChanged();
     }
 
     public bool TryPact(bool shopAhead,ItemData pact,Vector2Int spot,ItemData gem)

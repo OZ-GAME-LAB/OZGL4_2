@@ -247,7 +247,7 @@ namespace GameLab.UI
 
         public int Value(EffectKey effect,int slot)=>effect switch {
             EffectKey.Block or EffectKey.Crescent=>player.CurrentBlock,
-            EffectKey.Heal=>player.CurrentHp,
+            EffectKey.Heal or EffectKey.RemedyPouch=>player.CurrentHp,
             EffectKey.Mana=>player.CurrentMp,
             _=>battle.GetEnemy(slot)?.Hp??0
         };
@@ -353,14 +353,14 @@ namespace GameLab.UI
                 // plates[i].Predict(0);  명중 시 ShowHealth에서 해제
                 if(battle.Enemies[i].Slot==slot)index=i;
             }
-            if(data.Effect is EffectKey.Block or EffectKey.Crescent or EffectKey.Heal or EffectKey.Mana)index=-1;
+            if(data.Effect is EffectKey.Block or EffectKey.Crescent or EffectKey.Heal or EffectKey.RemedyPouch or EffectKey.Mana)index=-1;
             var symbol=data.Effect switch{
-                EffectKey.Block or EffectKey.Crescent=>art.shield,EffectKey.Heal=>sprite?sprite:art.heart,EffectKey.Mana=>sprite?sprite:art.staff,
+                EffectKey.Block or EffectKey.Crescent=>art.shield,EffectKey.Heal or EffectKey.RemedyPouch=>sprite?sprite:art.heart,EffectKey.Mana=>sprite?sprite:art.staff,
                 EffectKey.PhysicalDamage or EffectKey.Pierce=>art.sword,_=>ItemLinks.Direct(item)?sprite:null
             };
             if(!symbol){Refresh();return;}
             string label=data.Effect switch{
-                EffectKey.Block or EffectKey.Crescent=>"방어도",EffectKey.Heal=>"체력 회복",EffectKey.Mana=>"마나 회복",_=>Target(index)
+                EffectKey.Block or EffectKey.Crescent=>"방어도",EffectKey.Heal or EffectKey.RemedyPouch=>"체력 회복",EffectKey.Mana=>"마나 회복",_=>Target(index)
             };
             Card(symbol,data.displayName,before,after.ToString(),index>=0?Loss:Gain,label,
                 index>=0?$"피해  {before-after}":$"+{after-before}",

@@ -40,6 +40,8 @@ public enum EffectKey
     Crescent, Feather, TwinRuby, EchoPearl,
     PulseCore, StraightPipe, ElbowPipe, ForkPipe, Gate, Ember, Moonwell,
     RemedyPouch, GamblerDie, BladeWheel, SealedPact, ArenaToken,
+    // 12/19 전찬우 · 인접 그로기 보석, 기존 순번 유지 · AI 확인 시 사용자에게 변경 안내
+    WedgeAmber,
 }
 
 /// <summary>상태 효과 표시: 이 효과는 상태 중계기를 통해 target 쪽에 걸린다</summary>

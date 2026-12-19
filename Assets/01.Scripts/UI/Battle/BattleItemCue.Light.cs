@@ -24,7 +24,9 @@ namespace GameLab.UI
                 case Gesture.Shot:Fire(vh,t);break;
                 case Gesture.Pulse:case Gesture.Spin:Sequence(vh,t);break;
                 case Gesture.Blade:
-                    if(Heavy || Dagger)Strike(vh,t);
+                    if(InfiniteStrike)break;
+                    if(Id==Gauntlet.Id)Punch(vh,t);
+                    else if(Heavy || Dagger)Strike(vh,t);
                     else Slash(vh,t* .198f/ContactAt);
                     break;
                 case Gesture.Guard:Block(vh,t);break;
@@ -34,7 +36,52 @@ namespace GameLab.UI
             if(routed)TracePath(vh,t-BranchStart);
             if(gems.Count>0 && bound && t<.54f)DrawRelay(vh,t);
             if(bound)Charges(vh,t);
-            ContactFx(vh,t-ContactAt);
+            if(bound && rewardItem!=null)RewardLight(vh,t-ContactAt);
+            if(!InfiniteStrike)ContactFx(vh,t-ContactAt);
+        }
+
+        BagItem rewardItem;
+
+        void ShowReward(BagItem reward)
+        {
+            if(!bound || !accepted || elapsed<ContactAt)return;
+            rewardItem=reward;
+            if(clips!=null)root.PlayAccent(clips.glint,.46f);
+        }
+
+        void RewardLight(VertexHelper vh,float t)
+        {
+            if(t<0 || t>.44f)return;
+            var at=(Vector2)rectTransform.InverseTransformPoint(bag.grid.CellCenter(rewardItem.Position));
+            var eye=(Vector2)rectTransform.InverseTransformPoint(source.icon.rectTransform.TransformPoint(Vector3.Lerp(localGrip,localEdge,.79f)));
+            var ore=new Color32(157,234,248,255);
+            var flash=Beat(t,.055f,.055f,.16f);
+            Star(vh,eye,pitch*.28f,ore,flash,31);
+            Thread(vh,eye,at,Vector2.up*(pitch*.27f),Step(.09f,.31f,t),Step(.02f,.23f,t),t,ore,.85f*Beat(t,.15f,.15f,.16f),true);
+            var glint=Beat(t,.246f,.11f,.183f);
+            Halo(vh,at,.45f*pitch,ore,glint*.6f);
+            Star(vh,at,pitch*.33f,ore,glint,50+69*t);
+        }
+
+        void Punch(VertexHelper vh,float t)
+        {
+            if(!bound)return;
+            var tr=source.icon.rectTransform;
+            Vector2 hand=rectTransform.InverseTransformPoint(tr.position);
+            Vector2 forward=rectTransform.InverseTransformVector(tr.up);
+            var side=Vector2.Perpendicular(forward);
+            float strike=Peak(ContactAt-.095f,ContactAt,ContactAt+.13f,t);
+            float flare=Peak(ContactAt-.02f,ContactAt+.053f,ContactAt+.28f,t);
+            var tip=hand+forward*(artSize.y*.3f);
+            for(int i=0;i<4;i++)
+            {
+                var start=tip+side*((i-1.5f)*pitch*.104f);
+                var ink=InfiniteStrike?GauntletEffect.Stone(i):gold;
+                Ray(vh,start,start-forward*(pitch*(.62f+.19f*strike)),pitch*.04f,ink,.76f*strike);
+                Glint(vh,start+forward*.08f*pitch,pitch*.081f,ink,.74f*flare);
+            }
+            Glow(vh,tip,pitch*.41f,gold,.5f*flare);
+            Star(vh,tip,pitch*.26f,pearl,flare,17);
         }
 
         void Slash(VertexHelper vh,float t)
