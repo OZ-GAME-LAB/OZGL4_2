@@ -9,6 +9,7 @@ namespace GameLab.UI
     public sealed partial class InventoryDesk : MonoBehaviour
     {
         public InventoryLibrary library;
+        [SerializeField] internal BagFeeding feeding=new();
         public InventorySoundSet sounds;
         public AudioClip LastBagSound {get;private set;}
         public int BagSoundCount {get;private set;}
@@ -91,6 +92,7 @@ namespace GameLab.UI
             Grid.Wheel+=Rotate;
             Grid.PreviewRotated+=TurnSound;
             Grid.DragStarted+=Begin;
+            Grid.OfferDrop=feeding.Offer;
             Grid.DragFinished+=End;
             Grid.CanDrop=CanDrop;
             Grid.FitAllCells=true;
@@ -151,6 +153,8 @@ namespace GameLab.UI
             Grid.Wheel-=Rotate;
             Grid.PreviewRotated-=TurnSound;
             Grid.DragStarted-=Begin;
+            Grid.OfferDrop=null;
+            feeding.Cancel();
             Grid.DragFinished-=End;
             Grid.CanDrop=null;
             Grid.FitAllCells=false;
@@ -450,11 +454,13 @@ namespace GameLab.UI
             LookAtBag(view.icon.transform.position,.16f);
             LiftSound();
             if(Grid.Preview!=null)BeginLift(new LiftStart(view),Grid.PreviewImage);
+            feeding.Begin(this,view,liftArt);
             Dragged?.Invoke(view.entry.source,true);
         }
         void End(BagItemView view,bool valid)
         {
             FinishLift();
+            feeding.End(view);
             Dragged?.Invoke(Get(view.entry.id),false);
             if(!valid){HighlightLinks(Selected);Note("원래 자리에 두었습니다.");}
         }

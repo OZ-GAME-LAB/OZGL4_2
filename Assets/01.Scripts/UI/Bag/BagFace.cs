@@ -21,6 +21,13 @@ namespace GameLab.UI
         BagMotion motion;
         BagPose pose;
         internal BagPose Pose=>pose;
+        internal void ShowMeal(BagPose expression,float opening)
+        {
+            pose=expression;
+            DrawEye(pose.blink);
+            RefreshArt();
+            jaw.sprite=mouth[Mathf.RoundToInt(Mathf.Clamp01(opening)*(mouth.Length-1))];
+        }
         internal bool Directed=>target || lookHold>0;
         string line;
         TMP_Text speech;

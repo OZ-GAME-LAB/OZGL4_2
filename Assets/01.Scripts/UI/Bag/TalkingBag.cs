@@ -227,7 +227,7 @@ namespace GameLab.UI
             }
             ApplyPose(reduce);
         }
-        void ApplyPose(bool reduce){
+        internal void ApplyPose(bool reduce){
             float spring=reduce?0:style.motion.swing.Evaluate(Mathf.Clamp01(motionTime/style.motion.recoil))*strength;
             var recoil=new Vector2(spring*7.2f,spring*2.4f);
             rig.anchoredPosition=rest+recoil;

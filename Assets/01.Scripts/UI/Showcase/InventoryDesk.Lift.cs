@@ -206,9 +206,11 @@ namespace GameLab.UI
                     PositionTooltip(hovered);
             }
             if(targetIcon)AnimateLift(delta);
+            feeding.Tick(delta);
         }
         void OnDisable()
         {
+            feeding.Cancel();
             FinishRewardFade();
             ResetFeedback();
             FinishLift();
@@ -217,6 +219,7 @@ namespace GameLab.UI
         }
         void OnDestroy()
         {
+            feeding.Release();
             if(fadingFloor)Destroy(fadingFloor.gameObject);
             if(lifted)Destroy(lifted.gameObject);
         }

@@ -40,6 +40,7 @@ namespace GameLab.UI
         public event Action<BagItem> PreviewRotated;
         public event Action<BagItemView> DragStarted;
         public event Action<BagItemView,bool> DragFinished;
+        internal Func<BagItemView,PointerEventData,bool> OfferDrop;
         public Func<BagItem,Vector2Int,ItemRecord,bool> CanDrop;
         public event Action<BagItem,BagItem> Placed;
         public RectTransform ReturnArea { get; set; }
@@ -410,6 +411,11 @@ namespace GameLab.UI
         }
         public void EndDrag(BagItemView item,PointerEventData e){
             if(held!=item)return;
+            if(OfferDrop?.Invoke(item,e)==true){
+                FinishDrag(true);
+                PreviewGrid=null;
+                return;
+            }
             string id=item.entry.id;
             if(DiscardArea && DiscardArea.gameObject.activeInHierarchy &&
                 RectTransformUtility.RectangleContainsScreenPoint(DiscardArea,e.position,e.pressEventCamera)){
