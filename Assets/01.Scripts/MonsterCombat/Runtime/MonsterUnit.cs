@@ -83,7 +83,7 @@ namespace OZGL4.Monsters
             {
                 if (this && TryGetComponent<MonsterAppearance>(out var appearance))
                 {
-                    // 12/19 전찬우 수정 · 사망 즉시 처리, 일반 피격만 접촉 시점으로
+                    // 12/19 전찬우 · 처치 판정은 지연 없이 유지하고 생존한 적의 피격만 접촉과 동기화 · AI 검토 시 사용자에게 공유
                     if (changed.CurrentHp > 0 && ItemHit != null)
                     {
                         ItemHit(appearance);

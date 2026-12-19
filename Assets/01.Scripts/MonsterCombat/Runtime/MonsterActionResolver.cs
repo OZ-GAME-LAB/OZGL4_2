@@ -53,6 +53,7 @@ namespace OZGL4.Monsters
         public MonsterActionResolver(IEnumerable<MonsterTurnPlanner> team, IMonsterActionReceiver player, Func<float> roll = null)
         {
             slots = team.ToArray();
+            // 12/18 전찬우 · 같은 종류의 적도 화상과 그로기를 개별 관리 · AI 검토 시 사용자에게 공유
             Conditions = slots.Select(_ => new MonsterCondition()).ToArray();
             this.player = player;
             this.roll = roll;
@@ -80,6 +81,7 @@ namespace OZGL4.Monsters
         public void Restart()
         {
             Round = 0;
+            // 12/18 전찬우 · 재시작 시 이전 전투의 상태 효과 제거 · AI 검토 시 사용자에게 공유
             for (int i=0;i<Conditions.Length;i++) Conditions[i] = new MonsterCondition();
             effects = default;
             pending = null;
@@ -100,6 +102,7 @@ namespace OZGL4.Monsters
 
         void BeginRound()
         {
+            // 12/18 전찬우 · 첫 라운드에 상태 지속 턴이 줄어드는 문제 방지 · AI 검토 시 사용자에게 공유
             if (Round>0) foreach (var effect in Conditions) effect.NextRound();
             Round++;
             ForceEndRequested = false;
@@ -157,6 +160,7 @@ namespace OZGL4.Monsters
             return (int)(amount * (decimal)ratio * (100-guard) * percent * (exposed ? 1.5m : 1m) / 1000000m);
         }
 
+        // 12/19 전찬우 · 예측과 실제 타격에서 같은 반사 피해 계산식 사용 · AI 검토 시 사용자에게 공유
         internal int ReflectedDamage(int index, int damage) =>
             (int)(damage * (long)slots[index].Reflect / 100);
 
@@ -209,6 +213,7 @@ namespace OZGL4.Monsters
         {
             if (IntentHidden) return 0;
             var projected = effects;
+            // 12/18 전찬우 · 피해 예고가 실제 봉인 상태를 바꾸지 않도록 복사 · AI 검토 시 사용자에게 공유
             var suppressed = Conditions.Select(c=>c.SuppressPower).ToArray();
             int sum = 0;
             for (int i = cursor; i < slots.Length; i++)
@@ -225,6 +230,7 @@ namespace OZGL4.Monsters
                 }
                 else if (step.Action.key is Key.AllyDamageUp or Key.DamageTakenUp)
                 {
+                    // 12/18 전찬우 · 아군 강화 이후의 예상 피해에도 대상별 봉인 반영 · AI 검토 시 사용자에게 공유
                     if (step.Action.key == Key.AllyDamageUp)
                         for (int j=0; j<suppressed.Length; j++) suppressed[j] = Conditions[j].SealBuff;
                     projected.Apply(step.Actor.Unit, step.Action, Round);
@@ -262,6 +268,7 @@ namespace OZGL4.Monsters
             var a = step.Action;
             s.Unit.ResolvedAction = s.Released ? Key.HeavyAttack : a.key;
             string result;
+            // 12/18 전찬우 · 봉인된 적의 다음 자기 강화나 방어 한 번 차단 · AI 검토 시 사용자에게 공유
             var condition = Conditions[cursor-1];
             if (!step.Strike && condition.SealBuff && a.key is Key.SelfBuff or Key.ReflectBuff or Key.Defend)
             {
@@ -318,6 +325,7 @@ namespace OZGL4.Monsters
                     break;
                 case Key.DamageTakenUp:
                 case Key.AllyDamageUp:
+                    // 12/18 전찬우 · 단체 강화 시 봉인된 대상만 공격력 증가에서 제외 · AI 검토 시 사용자에게 공유
                     if (a.key == Key.AllyDamageUp)
                         foreach (var receiver in Conditions)
                         {

@@ -49,7 +49,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     [Tooltip("아이템 그림 모음 (InventoryLibrary). 비우면 ItemData 의 아이콘을 쓴다")]
     [SerializeField] private InventoryLibrary itemLibrary;
 
-    // 12/20 전찬우 · 분노 판정은 BattlePack의 불사조의 도끼만 사용 · AI 검토 시 사용자에게 공유
+    // 12/20 전찬우 · 분노는 BattlePack에서 불사조의 도끼(11007)에만 적용 · AI 검토 시 사용자에게 공유
     // [Header("무기 분노")]
     // [Tooltip("무기 분노 수치 설정 (Create → OZGL4 → Battle → Weapon Rage Settings). 비우면 기본값: 피격당 +1, 최대 5, 분노 1당 피해 +2")]
     // [SerializeField] private WeaponRageSettings rageSettings;
@@ -84,6 +84,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     private InventoryActions actions;    // 아이템 사용 판정 (보석 보너스, 소모품 제거)
     private int targetSlot = -1;         // 지금 선택된 공격 대상 적 slot (없으면 -1)
     private int pendingSlot = -1;        // 아이템을 쓸 대상 slot (TryApply 로 넘길 값)
+    // 12/20 전찬우 · 무기별 분노는 BattlePack 한 곳에서 관리 · AI 검토 시 사용자에게 공유
     // private BagItem pendingItem;         // 지금 쓰는 가방 아이템 (TryApply 에서 무기 분노를 찾을 때 사용)
     // private WeaponRage rage;             // 가방 무기마다 쌓인 분노
     // /// <summary>가방 무기별 분노 (분노 표시 UI 용)</summary>
@@ -254,13 +255,13 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         panel.gameObject.SetActive(true);
         bool useBag = panel.bag != null && PlayerBag.Instance != null;
         panel.Render(BattleLayout(screen.layout, useBag));
-    // 12/20 전찬우 · 분노 판정은 BattlePack의 불사조의 도끼만 사용 · AI 검토 시 사용자에게 공유
+        // 12/20 전찬우 · BattlePack 생성 시 분노 초기화, HUD 재연결 시 유지 · AI 검토 시 사용자에게 공유
         // // 무기 분노: 설정에 따라 전투마다 0 으로 되돌린다
         // Rage.Settings = rageSettings;
         // if (Rage.ResetEachBattle) Rage.Clear();
 
         bound = battle;
-        // 12/19 전찬우 수정 · 달샘 등불 실제 회복량 추적
+        // 12/19 전찬우 · 달샘 등불의 실제 마나 회복량만 표시 · AI 검토 시 사용자에게 공유
         lastMp = playerStatus ? playerStatus.CurrentMp : 0;
         refillTurn = 0;
         // 12/18 전찬우 수정 · 실제 발동 아이템만 연출 · AI 확인 시 사용자에게 변경 안내
@@ -308,7 +309,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         // 12/18 신영준 추가 (대기열 테스트판) · 이전 전투의 입력은 버림
         queuedInputQueue.Clear();
         if (bound == null) return;
-        // 12/19 전찬우 수정 · 이전 전투의 대기 연출 마감
+        // 12/19 전찬우 · 이전 전투의 타격 연출과 발동 구독이 다음 전투에 남지 않도록 정리 · AI 검토 시 사용자에게 공유
         if (hud && hud.itemCue) hud.itemCue.FinishSequence();
         pendingImpacts.Clear();
         if (bound.Pack!=null) bound.Pack.Triggered-=OnTriggered;
@@ -404,7 +405,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         for (int i = 0; i < shownEnemies.Length; i++)
         {
             EnemyState enemy = shownEnemies[i];
-            // 12/19 전찬우 수정 · 실제 타격 전 명패 수치 유지
+            // 12/19 전찬우 · 타격 전에 적 명패 체력이 먼저 줄어드는 현상 방지 · AI 검토 시 사용자에게 공유
             if (!enemy.IsDead && bound.Phase==BattlePhase.PlayerTurn && pendingImpacts.ContainsKey(enemy.Slot)) continue;
 
             // 쓰러진 몬스터는 이름표를 숨기고 대상에서 뺀다 (머리 위치가 없으면 HUD 가 이름표를 끈다)
@@ -520,7 +521,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
     // ───────────── 전투 이벤트 → 연출 ─────────────
 
-    // 12/19 전찬우 수정 · 턴 회복 연출
+    // 12/19 전찬우 · 턴 시작 시 실제 마나 회복량을 HUD에 표시 · AI 검토 시 사용자에게 공유
     // private void OnTurnStarted(int turn) => Refresh();
     private void OnTurnStarted(int turn)
     {
@@ -532,7 +533,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     private void OnEnemyDamaged(int slot, int damage, int hp)
     {
         if (hud == null || damage <= 0) return;
-        // 12/19 전찬우 수정 · 사망과 일반 공격은 기존 타이밍 유지
+        // 12/19 전찬우 · 사망 처리는 지연 없이 유지하고 아이템 피격만 연출에 맞춰 대기 · AI 검토 시 사용자에게 공유
         if (Recording && hp>0) QueueDamage(slot,damage,hp);
         else PresentDamage(slot,damage);
     }
@@ -554,7 +555,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // 방어: 플레이어 쪽에 방어도 숫자
     private void OnPlayerGuarded(int amount)
     {
-        // 12/19 전찬우 수정 · 아이템 발동 시 숫자 표시
+        // 12/19 전찬우 · 방어도 숫자가 아이템 발동보다 먼저 뜨는 현상 방지 · AI 검토 시 사용자에게 공유
         if (Recording)
         {
             recording.OnImpact(() => {
@@ -568,6 +569,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // 플레이어 피격 (PlayerStatus 이벤트): HP 가 깎인 만큼 피해 숫자
     private void OnPlayerDamaged(int blocked, int hpDamage)
     {
+        // 12/20 전찬우 · BattlePack.Damaged와 피격당 분노 중복 적립 방지 · AI 검토 시 사용자에게 공유
         // // 무기 분노: 전투 중 피해를 받으면 가방 무기마다 분노를 쌓는다 (연출 지연과 상관없이 바로)
         // if (bound != null && !bound.Finished && (hpDamage > 0 || Rage.CountBlockedHits && blocked > 0))
         // {
@@ -596,7 +598,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // 회복: 플레이어 쪽에 회복 숫자
     private void OnPlayerHealed(int amount)
     {
-        // 12/19 전찬우 수정 · 아이템 발동 시 숫자 표시
+        // 12/19 전찬우 · 회복 숫자가 아이템 발동보다 먼저 뜨는 현상 방지 · AI 검토 시 사용자에게 공유
         if (Recording)
         {
             recording.OnImpact(() => {
@@ -607,7 +609,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (hud != null) hud.ShowValue(BattleValue.Heal, amount, PlayerValueOrigin(), Minimal);
     }
 
-    // 12/19 전찬우 수정 · 등불 추가 충전 구분
+    // 12/19 전찬우 · 기본 회복과 등불 추가 충전 구분 · AI 검토 시 사용자에게 공유
     // private void OnPlayerMpChanged(int current, int max) => RefreshMana();
     private void OnPlayerMpChanged(int current, int max)
     {
@@ -834,6 +836,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         bag.grid.Chosen += OnItemChosen;
         bag.grid.Inspected += OnItemInspected;
         inventory.Changed += RefreshBag;
+        // 12/20 전찬우 · 가방 변경과 별도 분노 이벤트의 중복 갱신 방지 · AI 검토 시 사용자에게 공유
         // Rage.Changed += RefreshBag; // 분노가 바뀌면 무기 설명(분노 수치)을 다시 그린다
 
         RefreshBag();
@@ -848,6 +851,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         bag.grid.Chosen -= OnItemChosen;
         bag.grid.Inspected -= OnItemInspected;
         if (inventory != null) inventory.Changed -= RefreshBag;
+        // 12/20 전찬우 · 별도 분노 구독 중단에 맞춰 해제도 제외 · AI 검토 시 사용자에게 공유
         // if (rage != null) rage.Changed -= RefreshBag;
         bag = null;
         inventory = null;
@@ -904,7 +908,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // 12/18 전찬우 수정 · 실전 아이템 판정과 가방 연출 연결 · AI 확인 시 사용자에게 변경 안내
     private void OnTriggered(BagItem item, IReadOnlyList<BagItem> links, ItemLinks.ProjectilePath path)
     {
-        // 12/19 전찬우 수정 · 연쇄별 상태와 피격 대상 전달
+        // 12/19 전찬우 · 연쇄 타격마다 실제 대상과 모션 연결 · AI 검토 시 사용자에게 공유
         // if (hud && hud.itemCue) hud.itemCue.PlayItem(item,links,path);
         if (hud && hud.itemCue) PlayStep(item,links,path);
     }
@@ -936,7 +940,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             var panelGuide = hud ? hud.Guide : null;
             int slot = targetSlot;
             int before = panelGuide?.Value(data.Effect,slot) ?? 0;
-            // 12/19 전찬우 수정 · 판정 중 발생한 피격 신호 수집
+            // 12/19 전찬우 · 아이템 판정 중 받은 피격 신호를 해당 타격 모션에 맞춰 표시 · AI 검토 시 사용자에게 공유
             // if (!bound.Pack.TryUse(item,slot,out var feedback))
             if (!UseWithPresentation(item,slot,out var feedback))
             {
@@ -1010,6 +1014,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         if (actions == null || item == null) return;
         pendingSlot = slot;
+        // 12/20 전찬우 · 분노 판정을 가방에 맡겨 HUD의 임시 무기 저장과 해제 생략 · AI 검토 시 사용자에게 공유
         // pendingItem = item;
         // 12/17 전찬우 · 소모 전 아이콘 위치 보관
         var cue = hud ? hud.itemCue : null;
@@ -1051,6 +1056,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         {
             case EffectKey.PhysicalDamage:
             case EffectKey.Pierce:
+                // 12/20 전찬우 · 분노 피해 중복 적용과 이중 소모 방지 · AI 검토 시 사용자에게 공유
                 // // 무기 분노: 이 무기에 쌓인 분노만큼 피해를 더하고, 공격이 들어가면 분노를 비운다
                 // int rageBonus = Rage.BonusOf(pendingItem);
                 // effect = new BattleItemEffect(cost, damage: amount + rageBonus);
@@ -1111,6 +1117,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                 entry.cost=bound.Pack.Preview(item,targetSlot).cost;
             entry.detail=data.description;
         }
+        // 12/20 전찬우 · 전투 미리보기에 반영한 분노 피해의 중복 표기 방지 · AI 검토 시 사용자에게 공유
         // // 무기 분노: 쌓인 분노와 다음 공격에 더해질 피해를 설명 뒤에 붙인다
         // if (Rage.Uses(item) && Rage.Get(item) > 0)
         // {
@@ -1147,6 +1154,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         ItemCategory.Gem => "gem",
         ItemCategory.Armor when data.Effect == EffectKey.Block => "shield",
+        // 12/20 전찬우 · 마나 충전 물약도 즉시 회복 물약과 같은 아이콘 사용 · AI 검토 시 사용자에게 공유
         // ItemCategory.Consumable when data.Effect == EffectKey.Mana => "tonic",
         ItemCategory.Consumable when data.Effect is EffectKey.Mana or EffectKey.ManaCharge => "tonic",
         ItemCategory.Consumable when data.Effect != EffectKey.Pierce && data.Effect != EffectKey.Weaken => "potion",
@@ -1173,6 +1181,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
     // 지속 턴 설명 (0 이하면 전투 끝까지)
     private static string TurnsText(int turns) => turns > 0 ? $" ({turns}턴)" : " (전투 끝까지)";
+    // 12/20 전찬우 · HUD에서 두 번째 분노 저장소를 만드는 경로 차단 · AI 검토 시 사용자에게 공유
     // // 무기 분노 보관을 만든다 (처음 쓸 때 한 번)
     // private WeaponRage CreateRage() => new WeaponRage(rageSettings);
 

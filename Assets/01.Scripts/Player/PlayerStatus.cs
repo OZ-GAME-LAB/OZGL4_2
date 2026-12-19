@@ -90,7 +90,7 @@ public class PlayerStatus : MonoBehaviour, IDamageable
     public void ResetStatus()
     {
         _currentHp = _maxHp;
-        // 12/20 전찬우 · 새 게임 시작 시 최대 마나 초기화 · AI 검토 시 사용자에게 공유
+        // 12/20 전찬우 · 이전 판 최대 마나가 남지 않도록 최대치부터 초기화 · AI 검토 시 사용자에게 공유
         // _currentMp = _startMaxMp;
         _currentMaxMp = _startMaxMp;
         _currentMp = _currentMaxMp;

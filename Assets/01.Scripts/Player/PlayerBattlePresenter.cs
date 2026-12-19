@@ -133,7 +133,7 @@ public class PlayerBattlePresenter : MonoBehaviour
             return UniTask.CompletedTask;
         }
 
-        // 12/20 전찬우 · 공격 방향에서 보이는 몸체 앞면 기준 · AI 검토 시 사용자에게 공유
+        // 12/20 전찬우 · 대형 몬스터 안쪽으로 파고들지 않도록 몸 앞면에서 정지 · AI 검토 시 사용자에게 공유
         // Vector3 targetPoint = unit.HitPoint(unit.transform.position);
         if (_attackMotion.IsAttacking || cancellationToken.IsCancellationRequested)
             return UniTask.CompletedTask;
@@ -142,7 +142,7 @@ public class PlayerBattlePresenter : MonoBehaviour
         return _attackMotion.PlayAttackAsync(targetPoint, cancellationToken);
     }
 
-    // 12/20 전찬우 · 돌진 직전 한 번만 검 높이의 접촉면 측정 · AI 검토 시 사용자에게 공유
+    // 12/20 전찬우 · 매 프레임 연산을 피하도록 돌진 직전에만 앞면 측정 · AI 검토 시 사용자에게 공유
     private Mesh _contactMesh;
 
     private void OnDestroy()

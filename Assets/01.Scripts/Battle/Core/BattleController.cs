@@ -203,6 +203,7 @@ namespace OZGL4.BattleCore
             target.SetHp(enemySide.GetHp(target.Slot));
             EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
             if (wasAlive && target.IsDead) EnemyDied?.Invoke(target.Slot);
+            // 12/18 전찬우 · 기본 공격 명중 후 표식과 여운을 한 번만 소모 · AI 검토 시 사용자에게 공유
             Pack?.FinishBasic(target.Slot);
 
             AfterPlayerAction();
@@ -310,12 +311,12 @@ namespace OZGL4.BattleCore
             if (Phase != BattlePhase.PlayerTurn) return;
 
             Phase = BattlePhase.EnemyTurn;
-            // 12/18 전찬우 수정 · 화상과 자동 회복 시점 연결 · AI 확인 시 사용자에게 변경 안내
+            // 12/18 전찬우 · 화상으로 전투가 끝나면 적 행동 생략 · AI 검토 시 사용자에게 공유
             Pack?.BeforeEnemy();
             if (Pack != null && CheckEnd()) return;
             enemySide.BeginEnemyTurn(guardedThisTurn);
             while (!player.IsDead && enemySide.TryPlayNext(out EnemyTurnStep step))
-                // 12/18 전찬우 수정 · 적 행동별 주머니·방패 판정 · AI 확인 시 사용자에게 변경 안내
+                // 12/18 전찬우 · 적 행동마다 방패 반사 피해를 먼저 반영한 뒤 결과 전달 · AI 검토 시 사용자에게 공유
                 // EnemyActed?.Invoke(step);
             {
                 Pack?.AfterEnemy(step);
@@ -360,6 +361,7 @@ namespace OZGL4.BattleCore
             if (keep > 0) player.AddBlock(keep);
             enemySide.OnPlayerTurnStarted();
             Statuses.NotifyPlayerTurnStarted(Turn);
+            // 12/18 전찬우 · 턴 시작 알림 전에 가방의 턴당 사용 제한 초기화 · AI 검토 시 사용자에게 공유
             Pack?.BeginTurn();
             TurnStarted?.Invoke(Turn);
             Changed?.Invoke();
@@ -385,6 +387,7 @@ namespace OZGL4.BattleCore
             else if (EnemyHp == 0) Phase = BattlePhase.Won;
             else return false;
 
+            // 12/18 전찬우 · 전투 종료 후 피격으로 이전 무기에 분노가 쌓이는 문제 방지 · AI 검토 시 사용자에게 공유
             Pack?.Dispose();
             Statuses.ClearAll();
             BattleEnded?.Invoke(Phase == BattlePhase.Won);

@@ -123,6 +123,7 @@ public class PlayerAttackMotion : MonoBehaviour
             {
                 if (_moveRoot != null)
                 {
+                    // 12/20 전찬우 · 공격 취소 시에도 원래 위치와 방향 복구 · AI 검토 시 사용자에게 공유
                     // _moveRoot.position = homePosition;
                     _moveRoot.SetPositionAndRotation(homePosition, homeRotation);
                 }
@@ -132,6 +133,7 @@ public class PlayerAttackMotion : MonoBehaviour
         }
     }
 
+    // 12/20 전찬우 · 옆 칸의 적도 정면으로 공격하도록 돌진 중 회전 · AI 검토 시 사용자에게 공유
     // private async UniTask DashAsync(Vector3 fromPosition, Vector3 toPosition, CancellationToken cancellationToken)
     private async UniTask DashAsync(Vector3 fromPosition, Vector3 toPosition,
         Quaternion fromRotation, Quaternion toRotation, CancellationToken cancellationToken)
@@ -166,6 +168,7 @@ public class PlayerAttackMotion : MonoBehaviour
         }
     }
 
+    // 12/20 전찬우 · 복귀 끝에 방향이 튀지 않도록 이동과 함께 회전 · AI 검토 시 사용자에게 공유
     // private async UniTask ReturnAsync(Vector3 fromPosition, Vector3 toPosition, CancellationToken cancellationToken)
     private async UniTask ReturnAsync(Vector3 fromPosition, Vector3 toPosition,
         Quaternion fromRotation, Quaternion toRotation, CancellationToken cancellationToken)
