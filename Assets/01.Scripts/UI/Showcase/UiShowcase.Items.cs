@@ -22,7 +22,7 @@ namespace GameLab.UI
             view.id=key;
             view.cost=costs && data.category!=ItemCategory.Gem?data.manaCost:-1;
             view.magnitude=data.value+bonus+item.Enhancement;
-            view.detail=InventoryDesk.Describe(data,view.magnitude);
+            view.detail=ItemText.Summary(data,view.magnitude);
             return view;
         }
 

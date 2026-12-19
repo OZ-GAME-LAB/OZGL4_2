@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace GameLab.UI
 {
-    // 지도에서 상인 보관함을 처음 열 때만 사용
+    // 지도와 관리 씬이 공유하는 상점 덮개 연출
     public sealed class MerchantLid : MonoBehaviour
     {
         public MerchantCounter counter;
@@ -18,6 +18,10 @@ namespace GameLab.UI
 
         static readonly int TimeId = Shader.PropertyToID("_Seconds");
         static readonly int CarryId = Shader.PropertyToID("_Carry");
+        // 지도 전환 뒤 3D 상점이 먼저 보이는 구간
+        internal const float SeatTime = 2.4f;
+        internal const float BagTime = SeatTime - .53f;
+        const float FadeStart = -.55f;
         const float SlideStart = -.50f;
         const float SoundLead = .20f;
         Vector2 seat, shelfHome, tradeHome, stageSize;
@@ -36,15 +40,16 @@ namespace GameLab.UI
         UiRoot root;
         bool sounded;
         float last, hintAlpha;
+        Color stageTint;
 
-        internal void Begin(UiRoot owner)
+        internal void Begin(UiRoot owner, bool closing = false)
         {
             Finish();
             if (owner.reduceMotion || !stage || !material || !material.shader.isSupported ||
                 !frame || !frame.gameObject.activeInHierarchy || !shelves || !trade || !back) return;
             if (TryGetComponent<UiEntrance>(out var entrance)) entrance.Finish();
             root = owner;
-            sounded = false;
+            sounded = closing;
             // 대체 글꼴을 포함한 안내문 전체 투명도
             hintAlpha = counter.note.alpha;
             counter.note.alpha = 0;
@@ -58,6 +63,7 @@ namespace GameLab.UI
             surface.filterMode = FilterMode.Bilinear;
             surface.wrapMode = TextureWrapMode.Clamp;
             stage.texture = surface;
+            stageTint = stage.color;
             var rect = stage.rectTransform;
             rect.position = frame.rectTransform.TransformPoint(frame.rectTransform.rect.center);
             stageSize = rect.sizeDelta;
@@ -77,7 +83,7 @@ namespace GameLab.UI
             Sample(-1);
         }
 
-        // 지도 원형 전환 종료 기준 0초
+        // 덮개가 제자리에 닿는 순간이 0초
         void Carry(float seconds)
         {
             float t = Mathf.InverseLerp(SlideStart, -.095f, seconds);
@@ -92,7 +98,7 @@ namespace GameLab.UI
                 .244f*lifted + .054f*arc - .024f*weight,
                 .198f*lifted + .087f*arc - .018f*weight,
                 -.025f*lifted - .015f*arc + .006f*weight,
-                Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.55f, .035f, seconds))));
+                Mathf.SmoothStep(0, 1, Mathf.InverseLerp(FadeStart, .035f, seconds))));
 
             float seated = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.038f, .056f, seconds));
             shelves.alpha = alpha.x * seated;
@@ -113,8 +119,14 @@ namespace GameLab.UI
                 sounded = true;
                 root.Play(release);
             }
-            seconds = Mathf.Max(-.55f, seconds);
+            seconds = Mathf.Max(FadeStart, seconds);
             if (last == seconds) return;
+            if (seconds < 0 || last < 0)
+            {
+                var tint = stageTint;
+                tint.a *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(FadeStart, -.245f, seconds));
+                stage.color = tint;
+            }
             Carry(seconds);
             last = seconds;
             // 첫 잠금쇠에서 반대편으로, 덮개를 따라 올라갔다가 진열대로
@@ -176,6 +188,7 @@ namespace GameLab.UI
             stage.rectTransform.anchoredPosition = seat;
             stage.rectTransform.sizeDelta = stageSize;
             stage.texture = null;
+            stage.color = stageTint;
             stage.gameObject.SetActive(false);
             commands.Release();
             commands = null;

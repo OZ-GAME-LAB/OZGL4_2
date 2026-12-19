@@ -22,7 +22,43 @@ namespace GameLab.UI
         TalkingBag bag;
         Vector2 pageHome;
         Vector3 pageScale;
-        float clock, duration;
+        float clock, duration, startClock;
+        bool returning, visiting;
+        Vector2 pivot;
+        System.Action returned;
+        internal void Reopen(RunMap map, UiRoot owner, System.Action done)
+        {
+            route = map;
+            root = owner;
+            page = (RectTransform)map.transform.parent.parent;
+            pivot = map.ReturnPivot;
+            pageHome = page.anchoredPosition;
+            pageScale = page.localScale;
+            clock = 0;
+            returned = done;
+            Running = returning = true;
+            transform.SetAsLastSibling();
+            gameObject.SetActive(true);
+            page.SetParent(transform, false);
+            route.accent.transform.SetParent(transform.parent, false);
+            route.accent.transform.SetAsLastSibling();
+            root.inputBlocker.gameObject.SetActive(true);
+            Advance(0);
+        }
+        void RevealMap()
+        {
+            float t = Mathf.Clamp01(clock / .82f);
+            float opening = .97f * (1 - 1.12f * t + .12f * Smooth(Mathf.InverseLerp(.18f, 1, t)));
+            float zoom = .096f * Smooth(Mathf.InverseLerp(.1f, .86f, opening));
+            page.localScale = pageScale * (1 + zoom);
+            page.anchoredPosition = pageHome - pivot * zoom;
+            route.vista.CenterOn(pivot);
+            route.vista.SetPhase(Mathf.Lerp(.38f, 1, Smooth(Mathf.InverseLerp(.05f, .54f, t))), Mathf.Max(.001f, opening));
+            route.accent.Sample(clock, 1 - Smooth(Mathf.InverseLerp(.82f, .995f, t)),
+                Smooth(Mathf.InverseLerp(.12f, .77f, t)), false);
+            SetVerticesDirty();
+            if (t >= 1 || root.reduceMotion) Finish();
+        }
         static float Smooth(float value)
         {
             float t = Mathf.Clamp01(value);
@@ -69,7 +105,8 @@ namespace GameLab.UI
             // 방 전환에서 시작한 공용 페이드 대신 지도 마스크 사용
             root.ResetView();
             Running = true;
-            clock = elapsed;
+            startClock = clock = elapsed;
+            visiting = ui.visits && ui.visits.isActiveAndEnabled;
             duration = length;
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
@@ -97,7 +134,7 @@ namespace GameLab.UI
             {
                 float start = Mathf.Lerp(.59f, .705f, Mathf.InverseLerp(-690, 230, route.vista.Focus.x));
                 bag.DrivenByTransition = true;
-                Welcome(bag, Mathf.Max(0, duration * start - elapsed));
+                Welcome(bag, visiting && lid && lid.Playing ? MerchantLid.BagTime : Mathf.Max(0, duration * start - elapsed));
             }
             Advance(0);
         }
@@ -110,6 +147,7 @@ namespace GameLab.UI
         void Advance(float dt)
         {
             clock += dt;
+            if (returning) { RevealMap(); return; }
             if (root.reduceMotion || (bag && !bag.isActiveAndEnabled))
             {
                 Finish();
@@ -126,20 +164,26 @@ namespace GameLab.UI
                 SetVerticesDirty();
                 if (phase >= 1) ReleasePage();
             }
-            if (lid && lid.Playing) lid.Sample(clock - duration);
+            if (lid && lid.Playing) lid.Sample(visiting ? clock - startClock - MerchantLid.SeatTime : clock - duration);
             // 프레임 지연 시에도 가방과 덮개에 같은 시간 간격 적용
             if (bag && dt > 0) bag.Animate(dt, false);
+            if (visiting && clock - startClock < 1.39f) return;
             if (!page && (!lid || !lid.Playing) && (!bag || !bag.Arriving)) Finish();
         }
 
         void ReleasePage()
         {
             if (!page) return;
-            page.gameObject.SetActive(false);
+            if (!returning) page.gameObject.SetActive(false);
             route.accent.transform.SetParent(page, false);
             page.SetParent(root.screens, false);
             page.localScale = pageScale;
             page.anchoredPosition = pageHome;
+            if (returning) {
+                route.accent.transform.SetAsLastSibling();
+                route.vista.SetPhase(1, 0);
+                route.EndReturn();
+            }
             page = null;
             SetVerticesDirty();
         }
@@ -158,6 +202,10 @@ namespace GameLab.UI
             }
             bag = null;
             if (root) root.inputBlocker.gameObject.SetActive(false);
+            returning = visiting = false;
+            var done = returned;
+            returned = null;
+            done?.Invoke();
         }
 
         void Finish()

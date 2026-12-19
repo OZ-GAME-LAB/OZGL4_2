@@ -122,6 +122,14 @@ namespace GameLab.UI
                         if(GUILayout.Button("원본 열기",GUILayout.Width(90)))AssetDatabase.OpenAsset(PrefabUtility.GetCorrespondingObjectFromSource(panel.gameObject));
                     }
                 }
+                if(row.route=="bag" && show.display.transform.Find("07B 가방 정리") is Transform desk &&
+                    GUILayout.Button("가방 정리 보기",EditorStyles.miniButton)){
+                    if(playing)show.Handle("organize");
+                    else{
+                        Selection.activeGameObject=desk.gameObject;
+                        if(SceneView.lastActiveSceneView)SceneView.lastActiveSceneView.Frame(new Bounds(desk.position,new Vector3(16,9,0)),false);
+                    }
+                }
                 if(!playing && row.route=="reward" && show.display.transform.Find("14B 전리품") is Transform loot &&
                     GUILayout.Button("전리품 정리 보기",EditorStyles.miniButton)){
                     Selection.activeGameObject=loot.gameObject;

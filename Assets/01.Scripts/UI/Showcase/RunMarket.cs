@@ -1,16 +1,19 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace GameLab.UI
 {
     public sealed partial class RunSession
     {
-        [Header("상점 임시 설정 · 초반 / 후반")]
+        [Header("상점 · 후반 진열과 연계 상품 시작 층")]
         [Min(1)] public int largerShopFloor=10;
         public Vector2Int stockCount=new(7,14);
         public Vector2Int minimumSide=new(5,7);
-        [Min(2)] public int basePrice=12, tierStep=8, consumablePrice=8;
+        [Header("가격표에 없는 신규 상품의 기본가")]
+        [Min(2)] public int basePrice=ItemSupplyTable.DefaultBase, tierStep=ItemSupplyTable.DefaultStep,
+            consumablePrice=ItemSupplyTable.DefaultConsumable;
 
         // 현재 전투 수신기 기준. 첫 전투 전에는 미연결 몬스터 효과만 제외
         internal bool PendingEffect(ItemRecord item)
@@ -21,9 +24,43 @@ namespace GameLab.UI
         }
 
         readonly System.Random marketRoll=new();
-        internal ItemData[] NewWeapons()=>ui.inventory.library.entries
-            .Where(e=>e.item && e.sprite && e.item.Data.category==ItemCategory.Weapon)
-            .Select(e=>e.item).OrderBy(_=>marketRoll.Next()).ToArray();
+        float ShopProgress
+        {
+            get
+            {
+                int last = map.Data?.FloorCount > 2 ? map.Data.FloorCount - 1 : Mathf.Max(2, largerShopFloor);
+                return Mathf.InverseLerp(1, last, Floor);
+            }
+        }
+
+        int Retail(ItemData item) => ItemSupplyTable.Price(item.Data, basePrice, tierStep, consumablePrice);
+
+        internal ItemData[] NewWeapons() => ItemSupplyTable.Weapons(ui.inventory.library.entries
+            .Where(e => e.item && e.sprite && e.item.Data.category == ItemCategory.Weapon)
+            .Select(e => e.item), ShopProgress, marketRoll).ToArray();
+
+        // 보스 직전까지 1·2·3티어 가중치 6:3:1 → 1:3:6. 품목 수가 많은 티어도 같은 기준으로 추첨
+        static IEnumerable<ItemData> ShelfOrder(IEnumerable<ItemData> shuffled,float progress,System.Random rng)
+        {
+            int low=Mathf.RoundToInt(Mathf.Lerp(60,10,progress));
+            var tiers=shuffled.GroupBy(x=>x.Data.tier).Select(group=>(
+                weight:group.Key switch { ItemTier.Tier1=>low,ItemTier.Tier2=>30,_=>70-low },
+                stock:new Queue<ItemData>(group))).ToArray();
+            int total=tiers.Sum(t=>t.weight);
+            while(total>0)
+            {
+                int n=rng.Next(total);
+                foreach(var tier in tiers)
+                {
+                    if(tier.stock.Count==0)continue;
+                    n-=tier.weight;
+                    if(n>=0)continue;
+                    yield return tier.stock.Dequeue();
+                    if(tier.stock.Count==0)total-=tier.weight;
+                    break;
+                }
+            }
+        }
 
         internal MerchantStock OpenStock()
         {
@@ -33,13 +70,21 @@ namespace GameLab.UI
             Bag.ReleasePacts();
             var pool=ui.inventory.library.entries.Where(e=>e.item && e.sprite && e.item.Data.category!=ItemCategory.Event)
                 .Select(e=>e.item).ToArray();
-            // 첫 진열은 분류별 교차 배치
-            var groups=pool.OrderBy(x=>marketRoll.Next()).OrderByDescending(x=>x.Data.category==ItemCategory.Weapon?0:later?(int)x.Data.tier:-(int)x.Data.tier)
-                .GroupBy(x=>x.Data.category).SelectMany(g=>g.Select((data,i)=>(data,i)));
-            var goods=groups.OrderBy(p=>p.i).Take(Mathf.Max(1,wanted)).Select(p=>p.data).ToArray();
-            int Price(ItemData x)=>x.Data.category==ItemCategory.Consumable?consumablePrice:
-                basePrice+(int)x.Data.tier*tierStep;
-            return new MerchantStock(goods,goods.Select(Price).ToArray(),Bag,side,Price);
+            float progress = ShopProgress;
+            IEnumerable<ItemData> Order(IGrouping<ItemCategory, ItemData> group) => group.Key switch
+            {
+                ItemCategory.Weapon => ItemSupplyTable.Weapons(group, progress, marketRoll),
+                ItemCategory.Gem or ItemCategory.Armor or ItemCategory.Support => ShelfOrder(group, progress, marketRoll),
+                _ => group
+            };
+
+            // 각 분류에서 하나씩 번갈아 진열. 연계 후보까지 같은 추첨 순서 사용.
+            var ordered = pool.OrderBy(_ => marketRoll.Next()).GroupBy(x => x.Data.category)
+                .SelectMany(g => Order(g).Select((data, index) => (data, index)))
+                .OrderBy(p => p.index).Select(p => p.data).ToArray();
+            var goods = ordered.Take(Mathf.Max(1, wanted)).ToArray();
+            var linked = later ? MarketCatalog.PreferLink(ordered, goods, Bag, Wallet.Gold, Retail, PendingEffect) : null;
+            return new MerchantStock(goods, Bag, Retail, side, linked);
         }
     }
 
@@ -80,6 +125,7 @@ namespace GameLab.UI
 
         void StartMove(BagItemView v)
         {
+            show.tooltip.Hide();
             Idle();
             show.inventory.LiftSound();
             bool sell=v.owner==bag.grid;
@@ -88,7 +134,7 @@ namespace GameLab.UI
             body.text=Effect(item);
             status.color=Ready;
             balance.text=(sell?"판매가    ":"구매가    ")+shelf.Price(item)+" G";
-            if(sell)status.text="가방 안에서 옮기거나 보관함으로 끌어 판매하세요.";
+            if(sell)status.text=item.Bottles>0?"회복약을 다 쓰면 판매할 수 있어요.":"가방 안에서 정리하거나 끌어서 판매하세요.";
             else if(Unavailable(item,false)){status.color=Blocked;status.text="전투 효과 준비 중 · 구매 불가";}
             else if(shelf.Price(item)>wallet){status.color=Blocked;status.text=(shelf.Price(item)-wallet)+" G 더 필요해요.";}
             else status.text="구매할 물건을 가방에 놓으세요.";

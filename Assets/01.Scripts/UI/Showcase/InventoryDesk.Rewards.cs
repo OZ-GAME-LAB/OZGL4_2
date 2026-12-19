@@ -174,6 +174,7 @@ namespace GameLab.UI
             tray.SetActive(true);
             Show.currentPanel.Find("room_journey_0").graphic.overrideSprite=ground;
             Show.currentPanel.Find("panel_j-header_0").texts[1].text=Reward?"전리품":"가방 정리";
+            if(!Reward && sortingView?.table)StartBench();
             Refresh();
             Note(Reward?"클릭하거나 끌어서 가방과 바닥 사이로 물건을 옮기세요.":"가방에서 물건을 꺼내 자리를 바꿔 보세요.");
             return true;
@@ -188,6 +189,7 @@ namespace GameLab.UI
 
         void CloseTray(int acquired=0)
         {
+            if(onBench)StopBench();
             CloseDiscard();
             FinishLift();
             CancelOffer();
@@ -228,8 +230,10 @@ namespace GameLab.UI
         }
         internal void BackFromTray()
         {
-            if(Reward && resolved!=null && !sampleTray)return;
+            if(BusySorting || Reward && resolved!=null && !sampleTray)return;
+            bool leave=direct;
             CancelTray();
+            if(leave)Show.Back();
         }
 
         public void CancelTray()
@@ -324,6 +328,7 @@ namespace GameLab.UI
         internal void PresentTrayActions(bool opening)
         {
             if(!Sorting)return;
+            if(onBench){PresentBench();return;}
             int taken=arrangement.Taken;
             bool loot=Reward && !sampleTray;
             var bag=Show.Bag;
@@ -357,6 +362,10 @@ namespace GameLab.UI
             if(!Sorting)return;
             var item=Get(id);
             if(item==null)return;
+            if(item.Bottles>0){
+                Note("회복약이 남은 주머니는 내려놓을 수 없어요.");
+                return;
+            }
             if(Reward){
                 int index=groundItems.IndexOf(item);
                 if(index<0){
@@ -435,7 +444,6 @@ namespace GameLab.UI
         }
 
         InventoryPickButton hovered;
-        Vector2 tooltipExtent;
         internal InventoryPickButton PickAt(Vector2 screen,Camera camera)
         {
             if(!Sorting || committing || Show.root.CapturesGameInput)return null;
@@ -457,44 +465,11 @@ namespace GameLab.UI
             hovered=pick;
             if(!Sorting || !pick || Show.root.Dragging || Show.root.HasModal){Show?.tooltip.Hide();return;}
             var it=pick.Item;
-            var d=it.Record;
-            Show.tooltip.icon.preserveAspect=true;
-            Show.tooltip.Inspect((RectTransform)pick.transform,Show.root.tooltipLayer,pick.Front,
-                TipTitle(d,it.Enhancement,Count(it)),(Reward && unpacked.Contains(it)?"내 물건   ·   ":"")+Describe(d,d.value+it.Enhancement),
-                library.Effect(it.Enhancement,Show.root.reduceMotion));
-            PositionTooltip(pick);
+            if(it==null){Show.tooltip.Hide();return;}
+            var entry=library.Present(it,Show.root.reduceMotion);
+            string context=Reward && IndexOf(arrangement.Offers,it)>=0?"전리품":"내 물건";
+            Show.tooltip.InspectItem(Show.root,entry,context,(RectTransform)pick.transform);
             Inspected?.Invoke(it);
-        }
-        void PositionTooltip(InventoryPickButton pick)
-        {
-            tooltipExtent=pick.Extent;
-            var layer=Show.root.tooltipLayer;
-            var box=Show.tooltip.panel;
-            var pad=box.rect.size*.5f+Vector2.one*12;
-            Vector2 center=floor.InverseTransformPoint(pick.transform.position);
-            var offset=pad+pick.Extent*.5f;
-            var area=floor.rect;
-            if(area.width<pad.x*2 || area.height<pad.y*2){PlaceBagTip();return;}
-            bool TryPlace(Vector2 candidate)
-            {
-                candidate.x=Mathf.Clamp(candidate.x,area.xMin+pad.x,area.xMax-pad.x);
-                if(candidate.y-pad.y<area.yMin || candidate.y+pad.y>area.yMax)return false;
-                if(Show.Loot!=null && Show.Loot.CoinRoom(candidate,pad)<0)return false;
-                foreach(var other in picks){
-                    if(!other.isActiveAndEnabled || !other.icon.enabled)continue;
-                    Vector2 delta=candidate-(Vector2)floor.InverseTransformPoint(other.transform.position);
-                    var limit=pad+other.Extent*.5f;
-                    if(Mathf.Abs(delta.x)+.1f<limit.x && Mathf.Abs(delta.y)+.1f<limit.y)return false;
-                }
-                box.anchoredPosition=layer.InverseTransformPoint(floor.TransformPoint(candidate));
-                return true;
-            }
-            // 위·아래를 우선하고 빈자리가 없으면 가방 아래로
-            for(int step=0;step<=6;step++){
-                var shift=Vector2.right*((step+1)/2*52*(step%2==0?1:-1));
-                if(TryPlace(center+shift+Vector2.up*offset.y) || TryPlace(center+shift-Vector2.up*offset.y))return;
-            }
-            if(!TryPlace(center+Vector2.right*offset.x) && !TryPlace(center-Vector2.right*offset.x))PlaceBagTip();
         }
         public void TurnOffer(BagItem item,int dir)
         {
@@ -504,6 +479,7 @@ namespace GameLab.UI
             int index=Array.FindIndex(picks,p=>p.Item==item);
             if(index>=0)Stage.Turn(index,dir);
             Stage.Project(picks);
+            if(hovered && hovered.Item==item && Show.tooltip.panel.gameObject.activeSelf)InspectOffer(hovered);
             Note("90도 회전했습니다.");
         }
 
@@ -540,6 +516,7 @@ namespace GameLab.UI
             heldOffer=item;
             heldPick=pick;
             var start=new LiftStart(pick);
+            if(onBench)lastSpot[item]=floor.InverseTransformPoint(pick.icon.transform.position);
             pick.ShowArt(false);
             hovered=null;
             HighlightLinks(null);
@@ -550,7 +527,7 @@ namespace GameLab.UI
             var rect=heldIcon.rectTransform;
             rect.SetParent(Show.root.dragLayer,false);
             rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;
-            Grid.BeginPreview(item,heldIcon,library.Find(item.Data),arrangement.CanPack);
+            Grid.BeginPreview(item,heldIcon,library.Find(item),arrangement.CanPack);
             Show.root.SetDrag(CancelOffer);
             Dragged?.Invoke(item,true);
             DragOffer(item,e,false);
@@ -581,6 +558,10 @@ namespace GameLab.UI
             var pose=Grid.Preview;
             var released=heldPick;
             CancelOffer();
+            if(onBench && RectTransformUtility.RectangleContainsScreenPoint(sortingView.bin,e.position,e.pressEventCamera)){
+                Toss(item,false);
+                return;
+            }
             if(inside && Sorting){
                 bool packed=valid && arrangement.Pack(item,pose.Position,pose);
                 Placed(item,packed);

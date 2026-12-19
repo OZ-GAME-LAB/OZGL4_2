@@ -6649,14 +6649,14 @@ MonoBehaviour:
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
       - text: 
-        tag: p
+        tag: item-description
         rect:
           serializedVersion: 2
-          x: 986.1456
-          y: 656.4808
-          width: 692.4
-          height: 37.8
-        size: 25.2
+          x: 1011.3456
+          y: 636.3808
+          width: 642
+          height: 60
+        size: 23.4
         heading: 0
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
@@ -7445,14 +7445,14 @@ MonoBehaviour:
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
       - text: 
-        tag: p
+        tag: item-description
         rect:
           serializedVersion: 2
-          x: 986.1456
-          y: 656.4808
-          width: 692.4
-          height: 37.8
-        size: 25.2
+          x: 1011.3456
+          y: 636.3808
+          width: 642
+          height: 60
+        size: 23.4
         heading: 0
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
@@ -8241,14 +8241,14 @@ MonoBehaviour:
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
       - text: 
-        tag: p
+        tag: item-description
         rect:
           serializedVersion: 2
-          x: 986.1456
-          y: 656.4808
-          width: 692.4
-          height: 37.8
-        size: 25.2
+          x: 1011.3456
+          y: 636.3808
+          width: 642
+          height: 60
+        size: 23.4
         heading: 0
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
@@ -9037,14 +9037,14 @@ MonoBehaviour:
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
       - text: 
-        tag: p
+        tag: item-description
         rect:
           serializedVersion: 2
-          x: 986.1456
-          y: 656.4808
-          width: 692.4
-          height: 37.8
-        size: 25.2
+          x: 1011.3456
+          y: 636.3808
+          width: 642
+          height: 60
+        size: 23.4
         heading: 0
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
@@ -9833,14 +9833,14 @@ MonoBehaviour:
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
       - text: 
-        tag: p
+        tag: item-description
         rect:
           serializedVersion: 2
-          x: 986.1456
-          y: 656.4808
-          width: 692.4
-          height: 37.8
-        size: 25.2
+          x: 1011.3456
+          y: 636.3808
+          width: 642
+          height: 60
+        size: 23.4
         heading: 0
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
@@ -23926,7 +23926,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 482130fcd4ce92b469353adec8269cf0, type: 3}
       disabled: 0
       labels:
-      - text: "\uC720\uB791 \uC0C1\uC778"
+      - text: "\uC0C1\uC778"
         tag: strong
         rect:
           serializedVersion: 2
@@ -23982,7 +23982,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uC720\uB791 \uC0C1\uC810"
+      - text: "\uC0C1\uC810"
         tag: h2
         rect:
           serializedVersion: 2
@@ -24153,13 +24153,13 @@ MonoBehaviour:
       skin: secondary
       rect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24170,7 +24170,7 @@ MonoBehaviour:
         tag: 'j-btn '
         rect:
           serializedVersion: 2
-          x: 847.2
+          x: 824.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -24184,13 +24184,13 @@ MonoBehaviour:
       skin: action
       rect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24201,7 +24201,7 @@ MonoBehaviour:
         tag: j-btn gold
         rect:
           serializedVersion: 2
-          x: 1286.4
+          x: 1308.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -24272,7 +24272,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 482130fcd4ce92b469353adec8269cf0, type: 3}
       disabled: 0
       labels:
-      - text: "\uC720\uB791 \uC0C1\uC778"
+      - text: "\uC0C1\uC778"
         tag: strong
         rect:
           serializedVersion: 2
@@ -24327,7 +24327,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uC720\uB791 \uC0C1\uC810"
+      - text: "\uC0C1\uC810"
         tag: h2
         rect:
           serializedVersion: 2
@@ -24498,13 +24498,13 @@ MonoBehaviour:
       skin: secondary
       rect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24515,7 +24515,7 @@ MonoBehaviour:
         tag: 'j-btn '
         rect:
           serializedVersion: 2
-          x: 847.2
+          x: 824.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -24529,13 +24529,13 @@ MonoBehaviour:
       skin: action
       rect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24546,7 +24546,7 @@ MonoBehaviour:
         tag: j-btn gold
         rect:
           serializedVersion: 2
-          x: 1286.4
+          x: 1308.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -24617,7 +24617,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 482130fcd4ce92b469353adec8269cf0, type: 3}
       disabled: 0
       labels:
-      - text: "\uC720\uB791 \uC0C1\uC778"
+      - text: "\uC0C1\uC778"
         tag: strong
         rect:
           serializedVersion: 2
@@ -24673,7 +24673,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uC720\uB791 \uC0C1\uC810"
+      - text: "\uC0C1\uC810"
         tag: h2
         rect:
           serializedVersion: 2
@@ -24844,13 +24844,13 @@ MonoBehaviour:
       skin: secondary
       rect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24861,7 +24861,7 @@ MonoBehaviour:
         tag: 'j-btn '
         rect:
           serializedVersion: 2
-          x: 847.2
+          x: 824.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -24875,13 +24875,13 @@ MonoBehaviour:
       skin: action
       rect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24892,7 +24892,7 @@ MonoBehaviour:
         tag: j-btn gold
         rect:
           serializedVersion: 2
-          x: 1286.4
+          x: 1308.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -28747,7 +28747,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uC720\uB791 \uC0C1\uC778"
+      - text: "\uC0C1\uC810"
         tag: h2
         rect:
           serializedVersion: 2

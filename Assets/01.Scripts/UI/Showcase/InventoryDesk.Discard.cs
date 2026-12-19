@@ -102,7 +102,7 @@ namespace GameLab.UI
             {
                 if (index >= shown) return;
                 var image = promptIcons[index++];
-                var sprite = library.Find(item.Data)?.sprite;
+                var sprite = library.Find(item)?.sprite;
                 image.sprite = sprite ? sprite : item.Data.Icon;
                 image.enabled = image.sprite;
             }

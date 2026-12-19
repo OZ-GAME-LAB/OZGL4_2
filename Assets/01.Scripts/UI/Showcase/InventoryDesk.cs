@@ -43,14 +43,10 @@ namespace GameLab.UI
         int page;
         BagGrid Grid => Show.Bag.grid;
         bool bound,initialized;
-        bool previousRichText,previousAspect;
         readonly List<BagEntry> entries = new();
         readonly List<Vector2Int> choices = new();
-        static readonly string[] Items = { "무기", "방어", "보석", "소모품", "보조", "이벤트" };
         const string SampleHint="F7  전체 전리품      ·      F8  랜덤 드롭      ·      F9  혼합 전리품";
         public const string ControlsHint="클릭  선택      ·      드래그  이동      ·      드래그 중 휠 또는 R  회전      ·      Esc  취소";
-        internal static bool ShowTier(ItemRecord d) => d.category is ItemCategory.Armor or ItemCategory.Gem or ItemCategory.Support;
-        internal static string Type(ItemRecord d) => Items[(int)d.category]+(ShowTier(d)?"   ·   "+((int)d.tier+1)+"티어":"");
 
         internal void BindRun(UiShowcase owner)
         {
@@ -64,13 +60,10 @@ namespace GameLab.UI
         {
             Show = show;
             if(!initialized)BindControls();
-            previousRichText=show.tooltip.title.richText;
-            previousAspect=show.tooltip.icon.preserveAspect;
-            show.tooltip.title.richText=true;
             show.testBag.Open();
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
-            // The tooltip shares this dock, even while the loot tray is hidden.
+            // 연습용 랜덤 드롭 버튼을 가방 중앙에 정렬
             var slot=show.currentPanel.bagSlot;
             var dock=(RectTransform)randomDrop.transform;
             var center=slot.TransformPoint(slot.rect.center);
@@ -86,7 +79,7 @@ namespace GameLab.UI
             Grid.Inspected+=Hover;
             Grid.Placed+=Drop;
             Grid.Returned+=PutBack;
-            Grid.DiscardRequested+=AskDiscard;
+            Grid.DiscardRequested+=DiscardFromGrid;
             discardPrompt.transform.SetParent(Show.root.popupLayer,false);
             Grid.CellClicked+=Toggle;
             Grid.Wheel+=Rotate;
@@ -148,7 +141,7 @@ namespace GameLab.UI
             Grid.Inspected-=Hover;
             Grid.Placed-=Drop;
             Grid.Returned-=PutBack;
-            Grid.DiscardRequested-=AskDiscard;
+            Grid.DiscardRequested-=DiscardFromGrid;
             Grid.CellClicked-=Toggle;
             Grid.Wheel-=Rotate;
             Grid.PreviewRotated-=TurnSound;
@@ -167,8 +160,6 @@ namespace GameLab.UI
                 Actions=new InventoryActions(Live,Target);
             }
             Show.tooltip.Hide();
-            Show.tooltip.title.richText=previousRichText;
-            Show.tooltip.icon.preserveAspect=previousAspect;
             bound=false;
             Show.testBag.Close();
             gameObject.SetActive(false);
@@ -268,9 +259,15 @@ namespace GameLab.UI
             if(Selected==item){ClearSelection();return;}
             Select(item);
             if(Show.Run){
-                Note(item.Record.effectKey is "Burn" or "Weaken" or "Boost"?"전투 효과를 준비 중이라 아직 쓸 수 없습니다.":
+                Note(item.Locked ? "다음 상점에 도착하면 계약서의 봉인이 풀려요." :
+                    item.Record.Effect==EffectKey.ArenaToken ? "상점에서 증표를 눌러 무기를 바꿔 보세요." :
+                    item.Record.Effect==EffectKey.RemedyPouch
+                    ? item.Bottles==0 ? "작은 회복약을 주머니 위로 끌어 놓으세요." : "전투 중 주머니를 누르면 한 병씩 마실 수 있어요."
+                    : Show.Run.PendingEffect(item.Record)?"전투 효과를 준비 중이라 아직 쓸 수 없습니다.":
                     item.Record.category==ItemCategory.Gem?"보석을 옮기면 효과를 받는 장비가 달라져요.":
                     item.Record.category==ItemCategory.Consumable?"소모품은 전투 중에 사용할 수 있어요.":
+                    !ItemLinks.CanEnhance(item.Record)?"아이템을 옮겨 배치를 바꿀 수 있어요.":
+                    item.Enhancement>=InventoryActions.MaxEnhancement?"최대 단계까지 마력을 부여했어요.":
                     "휴식처에서 이 장비에 마력을 부여할 수 있어요.");
                 return;
             }
@@ -413,18 +410,8 @@ namespace GameLab.UI
             int index=Array.FindIndex(samples,s=>s.button==button);
             if(index<0)return;
             var art=library.entries[page*8+index];
-            var data=art.item.Data;
-            int count=0;
-            foreach(var _ in BagInventory.ShapeCells(data,Vector2Int.zero))count++;
-            Show.tooltip.icon.preserveAspect=true;
-            Show.tooltip.Inspect((RectTransform)button.transform,Show.root.tooltipLayer,art.sprite,
-                TipTitle(data,0,count),Describe(data,data.value));
-        }
-        static string TipTitle(ItemRecord data,int rank,int count)
-        {
-            string tier=!ShowTier(data)?"":((int)data.tier+1)+"티어 · ";
-            string plus=rank>0?" +"+rank:"";
-            return $"{data.displayName}{plus}  <size=65%><color=#E6BF84>{tier}{count}칸</color></size>";
+            var entry=library.Present(new BagItem(0,art.item,Vector2Int.zero),Show.root.reduceMotion);
+            Show.tooltip.InspectItem(Show.root,entry,"아이템 정보",(RectTransform)button.transform);
         }
         void Hover(BagItemView view)
         {
@@ -433,16 +420,8 @@ namespace GameLab.UI
             hoveredBag=item;
             if(linkHold<=0 && !Show.root.Dragging && !InFlight)HighlightLinks(Expanding?null:item??Selected,item!=null);
             if(item==null || Expanding || InFlight || Show.root.Dragging || Show.root.HasModal){Show.tooltip.Hide();return;}
-            var d=item.Record;
-            Show.tooltip.icon.preserveAspect=true;
-            Show.tooltip.Inspect((RectTransform)view.transform, Show.root.tooltipLayer,view.entry.icon,
-                TipTitle(d,item.Enhancement,Count(item)),Effect(item),view.entry.effect);
-            PlaceBagTip();
-        }
-
-        internal void PlaceBagTip()
-        {
-            Show.tooltip.PlaceAt(Show.root.tooltipLayer,(RectTransform)randomDrop.transform);
+            string context=Reward && IndexOf(arrangement.Offers,item)>=0?"전리품":"내 물건";
+            Show.tooltip.InspectItem(Show.root,view.entry,context,(RectTransform)view.transform);
         }
 
         void Begin(BagItemView view)
@@ -474,7 +453,7 @@ namespace GameLab.UI
                 var pouch=Model.ItemAt(pose.Position);
                 Select(pouch);
                 PutSound(pouch);
-                Note($"회복약을 담았습니다.   {pouch.Bottles} / {pouch.Record.value}");
+                Note(pouch.Bottles>=pouch.Record.value?"주머니가 가득 찼어요.":"회복약을 담았어요.");
                 return;
             }
             if(item.Position==pose.Position && item.QuarterTurns==pose.QuarterTurns){
@@ -493,7 +472,6 @@ namespace GameLab.UI
         {
             var item=Get(view.entry.id);
             if(Expanding || item==null)return;
-            Show.tooltip.Hide();
             var before=item.PreviewCopy();
             if(Model.TryRotate(item,direction,pivot)){
                 TurnSound(item);
@@ -715,48 +693,37 @@ namespace GameLab.UI
                 return;
             }
             var d=item.Record;
-            var a=library.Find(item.Data) ?? new ItemAppearance { item=item.Data,sprite=item.Data.Icon };
+            var a=library.Find(item) ?? new ItemAppearance { item=item.Data,sprite=item.Data.Icon };
             portrait.sprite=a.sprite;
             InventoryRadiance.Apply(portrait,library.Effect(item.Enhancement,Show.root.reduceMotion));
             InventoryLining.Bind(backing,library.neutral,d);
             title.text=d.displayName+(item.Enhancement>0?"   +"+item.Enhancement:"");
-            category.text=Type(d)+(!Show.PracticeTools?"":a.preview?"   /   시안":"   /   ID "+d.id);
+            category.text=ItemText.Type(d)+(!Show.PracticeTools?"":a.preview?"   /   시안":"   /   ID "+d.id);
+            int bonus=OpeningBonus(item);
             description.text=item.Record.Effect==EffectKey.RemedyPouch
-                ? $"작은 회복약을 끌어 넣으세요.   {item.Bottles} / 4"
-                : Effect(item);
-            status.text=$"점유 {Count(item)}칸     마나 {d.manaCost}"+(d.category==ItemCategory.Weapon || d.effectKey=="Block" ? "     보석 +"+Actions.Bonus(item) : "");
+                ? $"작은 회복약   {item.Bottles} / {d.value}병"
+                : ItemText.Summary(item,bonus);
+            status.text=$"점유 {Count(item)}칸     마나 {(item.Awakened?"전부":d.manaCost.ToString())}"+(ItemLinks.Direct(item) || d.Effect==EffectKey.Block ? "     보석 +"+bonus : "");
             if(d.category==ItemCategory.Gem){
                 int total=0;
-                foreach(var target in Model.Items)if(InventoryActions.Affects(item,target))total++;
+                foreach(var target in Model.Items)if(InventoryActions.Affects(item,target) || ItemLinks.Contact(item,target))total++;
                 status.text=$"점유 {Count(item)}칸     효과를 받는 장비 {total}개";
             }
         }
         static int Count(BagItem item){int n=0;foreach(var _ in item.OccupiedCells())n++;return n;}
-        string Effect(BagItem item)
+        // 첫 직격 전의 고정 보너스만 표시. 조건부 발동은 전투 미리보기에서 계산.
+        internal int OpeningBonus(BagItem item)
         {
-            var d=item.Record;
-            int rank=d.category==ItemCategory.Weapon?Math.Max(0,item.Enhancement-1):item.Enhancement;
-            int n=d.value+rank+Actions.Bonus(item);
-            return Describe(d,n);
-        }
-        internal static string Describe(ItemRecord d,int n)
-        {
-            return d.effectKey switch {
-                "PhysicalDamage" or "ArcaneDamage" or "SiegeHammer" or "WindBow" or "SteelCrossbow" or "Flail" or "Censer"=>$"피해 {n} · {ItemText.Compact(d)}",
-                "Crescent"=>$"방어도 {n} · 방패 뒤에 두 배",
-                "MassWeaken"=>$"모든 적 공격력 -{n}",
-                "Pierce"=>$"방어 무시 피해 {n}",
-                "Block"=>$"이번 턴 방어도 +{n}",
-                "Heal"=>$"체력 {n} 회복",
-                "Mana"=>$"마나 {n} 회복",
-                "Burn"=>$"{d.duration}턴 동안 매 턴 피해 {n}",
-                "Boost"=>$"{d.duration}턴 동안 첫 직격 +{n}",
-                "Weaken"=>$"{d.duration}턴 동안 적 공격력 -{n}",
-                "AdjacentAttackBonus"=>$"상하좌우 무기 공격력 +{n}",
-                "ColumnAttackBonus"=>$"같은 열 무기 공격력 +{n}",
-                "RowBlockBonus"=>$"같은 행 방패 방어도 +{n}",
-                _=>d.description
-            };
+            if(Show.PracticeTools || item.Record.Effect==EffectKey.Block)return Actions.Bonus(item);
+            if(!ItemLinks.Direct(item))return 0;
+            int bonus=0;
+            foreach(var gem in Model.Items){
+                var effect=gem.Record.Effect;
+                if(effect==EffectKey.AdjacentAttackBonus && ItemLinks.Trace(Model,gem).Contains(item) ||
+                    effect==EffectKey.ColumnAttackBonus && InventoryActions.Affects(gem,item))
+                    bonus+=gem.Record.value+gem.Enhancement;
+            }
+            return bonus;
         }
     }
 }
