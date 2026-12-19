@@ -9,7 +9,9 @@ namespace GameLab.UI
     public sealed class InventoryLinks : MaskableGraphic
     {
         public const float Duration = .86f;
-        readonly List<(Vector2 center, Vector2 dir, bool distant)> marks = new();
+        const float EndInset=5.7f;
+        readonly List<(Vector2 center, Vector2 dir, bool distant, bool spent)> marks = new();
+        readonly List<(Vector2 from,Vector2 to)> threads=new();
         readonly List<(Vector2 center, Vector2 side, float distance)> ribbon = new();
         readonly List<(Vector2 from, Vector2 to, Vector2 sideA, Vector2 sideB, float start, float end, bool linked)> edges = new();
         readonly Dictionary<Vector2Int, Vector2Int> boundary = new();
@@ -25,9 +27,30 @@ namespace GameLab.UI
         public Vector2 FirstContact => marks[0].center;
         public bool Sweeping => marks.Count > 0 && progress < 1;
 
+        internal static InventoryLinks Attach(BagGrid grid,Material style)
+        {
+            var layer=new GameObject("Battle links",typeof(RectTransform),typeof(InventoryLinks)).GetComponent<InventoryLinks>();
+            var box=layer.rectTransform;
+            box.SetParent(grid.content,false);
+            box.anchorMin=Vector2.zero;
+            box.anchorMax=Vector2.one;
+            box.offsetMin=box.offsetMax=Vector2.zero;
+            layer.material=style;
+            layer.raycastTarget=false;
+            layer.enabled=false;
+            return layer;
+        }
+
         public void Display(BagGrid grid, BagItem focus, bool reduceMotion, bool activated=false)
+            => Draw(grid,focus,reduceMotion,activated,null);
+
+        internal void Preview(BagGrid grid,BagItem focus,bool reduceMotion,List<BagItem> spent)
+            => Draw(grid,focus,reduceMotion,false,spent);
+
+        void Draw(BagGrid grid,BagItem focus,bool reduceMotion,bool activated,List<BagItem> spent)
         {
             var previous = marks.Count;
+            threads.Clear();
             var oldCenter = previous > 0 ? marks[0].center : Vector2.zero;
             marks.Clear();
             edges.Clear();
@@ -43,12 +66,15 @@ namespace GameLab.UI
                 {
                     foreach (var v in grid.Items)
                     {
-                        if (!v.gameObject.activeSelf || !v.Linked) continue;
-                        if (focus.Record.category == ItemCategory.Gem) Connect(current, v, pitch);
-                        else Connect(v, current, pitch);
+                        if (!v.gameObject.activeSelf || v==current) continue;
+                        bool used=spent!=null && spent.Contains(v.entry.source);
+                        if (!v.Linked && !used) continue;
+                        bool outgoing=focus.Record.category==ItemCategory.Gem || focus.Record.category==ItemCategory.Support;
+                        Connect(outgoing?current:v,outgoing?v:current,pitch,spent!=null,used);
                         if (activated && !reduceMotion)
                         {
-                            var gear=focus.Record.category==ItemCategory.Gem?v:current;
+                            var gear=outgoing?v:current;
+                            if(!ItemLinks.Equipment(gear.entry.source))continue;
                             if (gear==current && rises.Count>0) continue;
                             var box=gear.frame.rectTransform;
                             var shape=gear.entry.source.Record;
@@ -65,11 +91,11 @@ namespace GameLab.UI
             rectTransform.SetAsLastSibling();
             // Hover, click and refresh may all report the same connection.
             if (activated || previous != marks.Count || oldCenter != marks[0].center) progress = 0;
-            if (reduceMotion) progress = 1;
+            if (reduceMotion || edges.Count==0) progress = 1;
             SetVerticesDirty();
         }
 
-        void Connect(BagItemView gem, BagItemView gear, Vector2 pitch)
+        void Connect(BagItemView gem, BagItemView gear, Vector2 pitch,bool preview,bool used)
         {
             var source = gem.entry.source;
             var target = gear.entry.source;
@@ -93,20 +119,35 @@ namespace GameLab.UI
             var deltaUI = new Vector2(offset.x, -offset.y);
             var dir = deltaUI.normalized;
             bool far = offset.sqrMagnitude > 1;
-            float inset = (offset.x==0?pitch.y:pitch.x) * .5f - (far ? 5.7f * scale : 0);
+            float inset = (offset.x==0?pitch.y:pitch.x) * .5f - (far ? EndInset * scale : 0);
             var start = center + dir * inset;
             var end = far ? center + deltaUI * pitch - dir * inset : start;
-            bool first = marks.Count == 0;
-            AddMark(start, dir, far);
-            if (far) AddMark(end, -dir, true);
+            bool first = edges.Count == 0;
+            float contactRange=preview ? EndInset*scale+.1f : 0;
+            AddMark(start,dir,far,used,contactRange);
+            if (far) AddMark(end,-dir,true,used,contactRange);
+            if (used) return;
+            if(preview && far && source.Record.Effect is EffectKey.RowBlockBonus or EffectKey.ColumnAttackBonus)
+            {
+                float padding=(offset.x==0?pitch.y:pitch.x)*.5f-4;
+                threads.Add((center+dir*padding,center+deltaUI*pitch-dir*padding));
+            }
             if (first || gem.Linked) Trace(gem, start, pitch);
             if (first || gear.Linked) Trace(gear, end, pitch);
         }
 
-        void AddMark(Vector2 center, Vector2 dir, bool far)
+        void AddMark(Vector2 center,Vector2 dir,bool far,bool spent,float range)
         {
-            foreach (var m in marks) if (m.center == center) return;
-            marks.Add((center, dir, far));
+            // 같은 칸 경계에 겹친 표시 중 발동 가능, 인접 순으로 우선
+            for(int i=0;i<marks.Count;i++)
+            {
+                var old=marks[i];
+                if((old.center-center).sqrMagnitude>range*range)continue;
+                bool replace=old.spent!=spent?old.spent:old.distant && !far;
+                if(replace)marks[i]=(center,dir,far,spent);
+                return;
+            }
+            marks.Add((center,dir,far,spent));
         }
 
         // Walk exposed edges clockwise. Internal seams are never part of the path.
@@ -260,11 +301,16 @@ namespace GameLab.UI
                     Quad(center-half,center+half,side,side,-1,1,4);
                 }
             }
+            foreach(var line in threads)
+            {
+                var side=Vector2.Perpendicular((line.to-line.from).normalized)*8f;
+                Quad(line.from,line.to,side,side,0,1,7);
+            }
             foreach (var m in marks)
             {
                 var reach = m.dir * (38.4f*scale);
                 var side = Vector2.Perpendicular(reach);
-                Quad(m.center-reach, m.center+reach, side, side, -1, 1, m.distant ? 1 : 0);
+                Quad(m.center-reach, m.center+reach, side, side, -1, 1, m.spent ? 8 : m.distant ? 1 : 0);
             }
         }
     }

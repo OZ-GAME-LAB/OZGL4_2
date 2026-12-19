@@ -15,19 +15,26 @@ namespace GameLab.UI
         // 현재 전투 수신기 기준. 첫 전투 전에는 미연결 몬스터 효과만 제외
         internal bool PendingEffect(ItemRecord item)
         {
+            if(battle?.Pack!=null && item.Effect is EffectKey.Burn or EffectKey.Weaken or EffectKey.Boost)return false;
             if(!OZGL4.BattleCore.BattleStatus.TryCreate(item.Effect,item.value,item.duration,out var status))return false;
-            return battle!=null?!battle.Statuses.CanApply(status,out _):item.Effect is EffectKey.Burn or EffectKey.Weaken;
+            return battle!=null && !battle.Statuses.CanApply(status,out _);
         }
+
+        readonly System.Random marketRoll=new();
+        internal ItemData[] NewWeapons()=>ui.inventory.library.entries
+            .Where(e=>e.item && e.sprite && e.item.Data.category==ItemCategory.Weapon)
+            .Select(e=>e.item).OrderBy(_=>marketRoll.Next()).ToArray();
 
         internal MerchantStock OpenStock()
         {
             bool later=Floor>=largerShopFloor;
             int wanted=later?stockCount.y:stockCount.x;
             int side=Mathf.Clamp(later?minimumSide.y:minimumSide.x,3,12);
-            var pool=ui.inventory.library.entries.Where(e=>e.item && e.sprite)
+            Bag.ReleasePacts();
+            var pool=ui.inventory.library.entries.Where(e=>e.item && e.sprite && e.item.Data.category!=ItemCategory.Event)
                 .Select(e=>e.item).ToArray();
             // 첫 진열은 분류별 교차 배치
-            var groups=pool.OrderByDescending(x=>later?(int)x.Data.tier:-(int)x.Data.tier)
+            var groups=pool.OrderBy(x=>marketRoll.Next()).OrderByDescending(x=>x.Data.category==ItemCategory.Weapon?0:later?(int)x.Data.tier:-(int)x.Data.tier)
                 .GroupBy(x=>x.Data.category).SelectMany(g=>g.Select((data,i)=>(data,i)));
             var goods=groups.OrderBy(p=>p.i).Take(Mathf.Max(1,wanted)).Select(p=>p.data).ToArray();
             int Price(ItemData x)=>x.Data.category==ItemCategory.Consumable?consumablePrice:
@@ -66,7 +73,7 @@ namespace GameLab.UI
         {
             var target=src.PreviewGrid;
             if(src==bag.grid){
-                return target==src?player.CanPlace(shape,at,item):target==stock && Stock.CanPlace(shape,at);
+                return target==src?player.CanPlace(shape,at,item):target==stock && item.CanRemove && item.Record.category!=ItemCategory.Event && Stock.CanPlace(shape,at);
             }
             return target==bag.grid && !Unavailable(item,false) && shelf.Price(item)<=wallet && player.CanPlace(shape,at);
         }

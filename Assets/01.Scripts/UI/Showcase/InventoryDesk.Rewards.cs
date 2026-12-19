@@ -75,6 +75,10 @@ namespace GameLab.UI
 
         void BindTray()
         {
+            var models=new List<ItemData>(modelRewards);
+            foreach(var entry in library.entries)
+                if(entry.model && entry.sprite && !models.Contains(entry.item))models.Add(entry.item);
+            modelRewards=models.ToArray();
             regular=picks;
             landing.Bind(Show.root,sounds);
             lootButton.onClick.AddListener(OpenModels);
@@ -102,7 +106,7 @@ namespace GameLab.UI
         }
         void OpenRandom()
         {
-            var pool=(ItemData[])modelRewards.Clone();
+            var pool=Array.FindAll(modelRewards,item=>item.Data.category!=ItemCategory.Event);
             int n=Math.Min(picks.Length,pool.Length);
             for(int i=0;i<n;i++){
                 int j=sampleRandom.Next(i,pool.Length);

@@ -27,6 +27,7 @@ namespace GameLab.UI
             entry=data;owner=grid;
             frame.SetVerticesDirty();
             var iconBox=icon.rectTransform;
+            iconBox.pivot=Vector2.one*.5f;
             iconBox.anchorMin=Vector2.zero;iconBox.anchorMax=Vector2.one;
             var labelBox=label.rectTransform;
             labelBox.anchorMin=Vector2.zero;labelBox.anchorMax=Vector2.right;
@@ -81,7 +82,16 @@ namespace GameLab.UI
             rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;
             rect.sizeDelta=new Vector2(art.item.Data.width,art.item.Data.height)*pitch*art.scale;
             rect.localRotation=Quaternion.Euler(0,0,data.tilt);
-            rect.anchoredPosition=rect.localRotation*(Vector3)(art.offset*pitch);
+            // 관은 그림의 중앙 대신 입구 중심선의 교점에서 회전
+            if(ItemLinks.IsPipe(art.item.Data.Effect) && icon.sprite && art.scale>0)
+            {
+                var pixels=icon.sprite.rect.size;
+                var size=pixels*(art.scale/Mathf.Max(pixels.x,pixels.y));
+                rect.sizeDelta=size*pitch;
+                rect.pivot=Vector2.one*.5f-art.offset/size;
+                rect.anchoredPosition=Vector2.zero;
+            }
+            else rect.anchoredPosition=rect.localRotation*(Vector3)(art.offset*pitch);
             Select(false);
         }
         void BindRank(BagEntry data,float pitch){

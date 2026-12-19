@@ -239,7 +239,7 @@ namespace GameLab.UI
                 int beforeImpact=d.landing.SoundCount;
                 yield return KeyInput(UnityEngine.InputSystem.Key.F7);
                 yield return KeyInput(UnityEngine.InputSystem.Key.None);
-                Check(d.Sorting && d.modelRewards.Length==29,"F7 opens 29 models");
+                Check(d.Sorting && d.modelRewards.Length==50,"F7 opens 50 models");
                 Check(d.randomDrop.isActiveAndEnabled && d.randomDrop.interactable && d.guidance.text.Contains("F8"),"test reroll and shortcuts");
                 bool audible=false;
                 while(d.Stage.Falling){

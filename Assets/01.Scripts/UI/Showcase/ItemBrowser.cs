@@ -39,8 +39,8 @@ namespace GameLab.UI
             foreach (var art in library.entries)
             {
                 var d = art.item.Data;
-                if (category >= 0 && category != (int)d.category) continue;
-                if (tier != 0 && tier != (d.category == ItemCategory.Consumable ? 4 : (int)d.tier + 1)) continue;
+                if (category >= 0 && category != (d.category is ItemCategory.Support or ItemCategory.Event ? 2 : (int)d.category)) continue;
+                if (tier != 0 && tier != (d.category == ItemCategory.Consumable ? 4 : InventoryDesk.ShowTier(d)?(int)d.tier+1:0)) continue;
                 if (d.displayName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 if (d.id == focus) selected = results.Count;
                 results.Add(art);
@@ -69,7 +69,7 @@ namespace GameLab.UI
         }
         static string Tier(ItemRecord d)=>d.category==ItemCategory.Consumable?"소모품":((int)d.tier+1)+"티어";
         static string Category(ItemRecord d)=>d.category switch {
-            ItemCategory.Weapon=>"무기",ItemCategory.Armor=>"방어",ItemCategory.Gem=>"보석",_=>"소모품"
+            ItemCategory.Weapon=>"무기",ItemCategory.Armor=>"방어",ItemCategory.Gem=>"보석",ItemCategory.Support=>"보조",ItemCategory.Event=>"이벤트",_=>"소모품"
         };
         void Render()
         {
@@ -108,14 +108,14 @@ namespace GameLab.UI
                 if(w.anchor.TryGetComponent<ItemHighlight>(out var highlighter))highlighter.Select(chosen);
                 w.texts[0].alignment=TextAlignmentOptions.Midline;
                 w.texts[0].color=chosen?new Color32(255,222,155,255):new Color32(247,236,216,255);
-                w.texts[1].color=data.category==ItemCategory.Consumable?new Color32(212,190,153,255):
+                w.texts[1].color=!InventoryDesk.ShowTier(data)?new Color32(212,190,153,255):
                     (int)data.tier switch {1=>new Color32(169,210,234,255),2=>new Color32(253,196,111,255),_=>new Color32(227,209,181,255)};
                 icons[slot].rectTransform.localScale=Vector3.one*art.catalogScale;
                 w.graphic.enabled=false;
                 marks[slot].gameObject.SetActive(chosen);
                 icons[slot].sprite=art.sprite;
                 w.texts[0].text=data.displayName;
-                w.texts[1].text=data.category==ItemCategory.Consumable?"1회용":Tier(data);
+                w.texts[1].text=data.category==ItemCategory.Consumable?"1회용":InventoryDesk.ShowTier(data)?Tier(data):Category(data);
             }
             ShowDetails();
         }
@@ -137,14 +137,14 @@ namespace GameLab.UI
             }
             var d=entry.item.Data;
             portrait.sprite=entry.sprite;
-            detail.texts[0].text=Category(d)+"　·　"+(d.category==ItemCategory.Consumable?"1회용":Tier(d));
+            detail.texts[0].text=InventoryDesk.Type(d)+(d.category==ItemCategory.Consumable?"　·　1회용":"");
             detail.texts[1].text=d.displayName;
             portrait.rectTransform.localScale=Vector3.one*Mathf.Min(1,entry.catalogScale*1.15f);
             int count=0;
             foreach(var cell in BagInventory.ShapeCells(d,Vector2Int.zero))count++;
             stats.texts[1].text=count+"칸";
             if(footprint)footprint.Display(d,stats.texts[1]);
-            stats.texts[3].text=d.category==ItemCategory.Gem?"패시브":d.manaCost==0?"없음":d.manaCost.ToString();
+            stats.texts[3].text=d.Effect is EffectKey.BladeWheel or EffectKey.PulseCore?"장비별":!ItemLinks.CanUse(d)?"패시브":d.manaCost==0?"없음":d.manaCost.ToString();
             stats.texts[4].text="효과";
             stats.texts[5].text=d.effectKey switch {
                 "AdjacentAttackBonus" or "ColumnAttackBonus"=>"공격력 +"+d.value,
@@ -152,10 +152,14 @@ namespace GameLab.UI
                 "Heal"=>"체력 +"+d.value,
                 "Block" or "RowBlockBonus"=>"방어도 +"+d.value,
                 "Burn" or "Weaken" or "Boost"=>d.duration+"턴 지속",
-                "PhysicalDamage" or "Pierce"=>"피해 "+d.value,
-                _=>"–"
+                "PhysicalDamage" or "Pierce" or "ArcaneDamage" or "SiegeHammer" or "WindBow" or "SteelCrossbow" or "Flail" or "Censer"=>"피해 "+d.value,
+                "Ember" or "MassWeaken" or "SealBuff"=>d.duration+"턴 지속",
+                "RemedyPouch"=>"최대 4병","PulseCore" or "BladeWheel"=>"턴당 1회",
+                "Gate"=>"거리별 변환","GamblerDie"=>"첫 타 +2","EchoPearl"=>"최대 3겹","TwinRuby"=>"직격 +3",
+                "StraightPipe" or "ElbowPipe" or "ForkPipe"=>"연결","Crescent"=>"방어 5 / 10","Feather"=>"첫 방어 +4",
+                "Moonwell"=>"마나 +1","ArenaToken"=>"무기 교체","SealedPact"=>"보석 획득",_=>"–"
             };
-            detail.texts[2].text=d.effectKey switch {
+            detail.texts[2].text=!string.IsNullOrWhiteSpace(d.description)?d.description:d.effectKey switch {
                 "AdjacentAttackBonus"=>$"상하좌우로 맞닿은 무기의 공격력이 {d.value} 증가합니다.",
                 "ColumnAttackBonus"=>$"같은 열에 있는 무기의 공격력이 {d.value} 증가합니다.",
                 "RowBlockBonus"=>$"같은 줄에 있는 방패의 방어도가 {d.value} 증가합니다.",

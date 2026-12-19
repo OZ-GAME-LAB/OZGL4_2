@@ -24,7 +24,7 @@ namespace GameLab.UI
             public AudioClip For(ItemCategory category) => category switch {
                 ItemCategory.Weapon => weapon,
                 ItemCategory.Armor => armor,
-                ItemCategory.Gem => gem,
+                ItemCategory.Gem or ItemCategory.Support or ItemCategory.Event => gem,
                 _ => consumable
             };
         }

@@ -6,15 +6,15 @@ namespace GameLab.UI
     [RequireComponent(typeof(Image)), DisallowMultipleComponent]
     public sealed class InventoryLining : BaseMeshEffect
     {
-        [SerializeField] int tier;
+        int category;
 
         public static void Bind(Image frame, Sprite trim, ItemRecord item)
         {
             frame.sprite = trim;
             var lining = frame.GetComponent<InventoryLining>();
-            int next = item.category == ItemCategory.Consumable ? 0 : 1 + (int)item.tier;
-            if (lining.tier == next) return;
-            lining.tier = next;
+            int next = (int)item.category + 1;
+            if (lining.category == next) return;
+            lining.category = next;
             frame.SetVerticesDirty();
         }
 
@@ -32,8 +32,8 @@ namespace GameLab.UI
                     vertex.uv0.z = Mathf.InverseLerp(rect.yMin, rect.yMax, vertex.position.y);
                     vertex.uv0.w = Mathf.InverseLerp(rect.xMin, rect.xMax, vertex.position.x);
                 }
-                // Keep the sprite UVs and share a material. The first half of each tier stores X.
-                vertex.uv0.w = tier + .5f * vertex.uv0.w;
+                // Keep the sprite UVs and share a material. The first half of each category stores X.
+                vertex.uv0.w = category + .5f * vertex.uv0.w;
                 mesh.SetUIVertex(vertex, i);
             }
         }

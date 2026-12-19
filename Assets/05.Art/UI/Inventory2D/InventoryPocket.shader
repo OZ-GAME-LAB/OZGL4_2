@@ -4,9 +4,12 @@ Shader "GameLab/UI/InventoryPocket"
     {
         [PerRendererData] _MainTex ("Sprite",2D)="white"{}
         _Lining("Plain leather",Color)=(.225,.151,.121,1)
-        _Tier1("Tier 1 - pewter",Color)=(.187,.164,.144,1)
-        _Tier2("Tier 2 - blue steel",Color)=(.122,.211,.252,1)
-        _Tier3("Tier 3 - amber",Color)=(.290,.181,.092,1)
+        _Weapon("Weapon - copper",Color)=(.287,.167,.098,1)
+        _Armor("Armor - steel",Color)=(.128,.214,.270,1)
+        _Gem("Gem - amethyst",Color)=(.217,.151,.288,1)
+        _Potion("Potion - wine",Color)=(.293,.117,.135,1)
+        _Support("Support - verdigris",Color)=(.092,.233,.201,1)
+        _Event("Event - amber",Color)=(.313,.233,.106,1)
         _StencilComp("Stencil Comparison",Float)=8
         _Stencil("Stencil ID",Float)=0
         _StencilOp("Stencil Operation",Float)=0
@@ -35,7 +38,7 @@ Shader "GameLab/UI/InventoryPocket"
             struct F { float4 pos:SV_POSITION; half4 color:COLOR; float4 uv:TEXCOORD0; float2 local:TEXCOORD1; };
             sampler2D _MainTex;
             float4 _ClipRect;
-            half4 _Lining, _Tier1, _Tier2, _Tier3;
+            half4 _Lining, _Weapon, _Armor, _Gem, _Potion, _Support, _Event;
             F vert(V v){
                 F o;
                 o.pos=UnityObjectToClipPos(v.vertex);
@@ -47,10 +50,11 @@ Shader "GameLab/UI/InventoryPocket"
             half4 frag(F i):SV_Target {
                 half4 c=tex2D(_MainTex,i.uv.xy);
                 // The gradient follows the occupied bounds, even across several cells.
-                float grade=floor(i.uv.w+.1);
-                half3 dye=grade<.5 ? _Lining.rgb : grade<1.5 ? _Tier1.rgb : grade<2.5 ? _Tier2.rgb : _Tier3.rgb;
+                float category=floor(i.uv.w+.1);
+                half3 dye=category<.5 ? _Lining.rgb : category<1.5 ? _Weapon.rgb : category<2.5 ? _Armor.rgb :
+                    category<3.5 ? _Gem.rgb : category<4.5 ? _Potion.rgb : category<5.5 ? _Support.rgb : _Event.rgb;
                 float cell=floor(i.uv.z*.5+.01);
-                float2 center=float2((i.uv.w-grade)*2,i.uv.z-2*cell)*2-1;
+                float2 center=float2((i.uv.w-category)*2,i.uv.z-2*cell)*2-1;
                 half radius=length(center);
                 if(cell>0){
                     // Continue along connected arms. The light stops at an empty cell.
@@ -60,7 +64,7 @@ Shader "GameLab/UI/InventoryPocket"
                     if(open.y>0)radius=min(radius,abs(center.x));
                 }
                 half depth=(1-smoothstep(.03,1.18,radius))*1.18;
-                if(grade<.5) depth*=.46;
+                if(category<.5) depth*=.46;
                 half value=max(max(c.r,c.g),c.b);
                 #ifdef UNITY_COLORSPACE_GAMMA
                 half relief=smoothstep(.135,.285,value);

@@ -89,7 +89,7 @@ namespace GameLab.UI
             var taken=rewards.SelectMany(c=>c.items).Select(d=>d.Data.id).ToHashSet();
             var pools=new[]{new List<ItemData>(),new List<ItemData>(),new List<ItemData>()};
             foreach(var item in database.AllItems){
-                if(!item || taken.Contains(item.Data.id))continue;
+                if(!item || item.Data.category==ItemCategory.Event || taken.Contains(item.Data.id))continue;
                 var data=item.Data;
                 int tier=(int)data.tier;
                 if(tier<0 || tier>=pools.Length || data.width<1 || data.height<1 ||

@@ -172,6 +172,7 @@ namespace GameLab.UI
 
         void AskDiscard(BagItem item)
         {
+            if (item!=null && !item.CanRemove) { Note(item.Locked?"상점에 도착하면 봉인이 풀려요.":"주머니에 회복약이 남아 있어요.");return; }
             if (Reward || item == null || Expanding || committing || Show.root.CapturesGameInput ||
                 Model.Find(item.Uid) != item) return;
             if (choosingDiscard){

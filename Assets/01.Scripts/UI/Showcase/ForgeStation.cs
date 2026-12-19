@@ -31,7 +31,7 @@ namespace GameLab.UI
 
         public int Price => show && show.Run ? 0 : previewFee;
         internal bool Busy=>remaining>0;
-        static bool Eligible(BagItem item)=>item!=null && item.Record.category!=ItemCategory.Consumable && item.Enhancement<Limit;
+        static bool Eligible(BagItem item)=>item!=null && ItemLinks.CanEnhance(item.Record) && item.Enhancement<Limit;
 
         public void Open(UiShowcase owner,BagItem preferred,int gold,bool fromBag)
         {
@@ -131,7 +131,7 @@ namespace GameLab.UI
             var entry=view.entry;
             var item=entry.source;
             string reason=Eligible(item)?InventoryDesk.Describe(item.Record,item.Record.value+item.Enhancement):
-                item.Record.category==ItemCategory.Consumable?"소모품에는 마력을 부여할 수 없어요.":"이미 최대 단계입니다.";
+                !ItemLinks.CanEnhance(item.Record)?"마력을 부여할 수 없는 아이템이에요.":"이미 최대 단계입니다.";
             var layer=show.root.tooltipLayer;
             show.tooltip.Inspect((RectTransform)view.transform,layer,entry.icon,entry.title,reason);
             show.inventory.PlaceBagTip();
@@ -169,11 +169,10 @@ namespace GameLab.UI
                 InventoryRadiance.Apply(portrait,Library.Effect(rank,show.root.reduceMotion));
                 card.category.text=InventoryDesk.Type(data);
                 card.title.text=data.displayName+(rank>0?"  <color=#F4C57C>+"+rank+"</color>":"");
-                int amount=data.value+rank+bonus;
                 card.current.text=result?"부여 전":rank==0?"현재":"현재   +"+rank;
                 card.next.text=result?"부여 완료   +"+rank:"부여 후   +"+(rank+1);
-                card.before.text=InventoryDesk.Describe(data,result?amount-1:amount);
-                card.after.text=InventoryDesk.Describe(data,result?amount:amount+1);
+                card.before.text=ItemText.Forge(data,result?rank-1:rank,bonus);
+                card.after.text=ItemText.Forge(data,result?rank:rank+1,bonus);
             }else{
                 portrait.sprite=emptyIcon;
                 portrait.rectTransform.sizeDelta=Vector2.one*153.6f;

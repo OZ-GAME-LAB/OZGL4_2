@@ -8,6 +8,7 @@ namespace GameLab.UI
     internal sealed class MerchantStock
     {
         readonly Dictionary<BagItem,int> quotes=new();
+        readonly HashSet<BagItem> originalWeapons=new();
         public BagInventory Grid {get;}
         public Vector2Int Extent {get;}
 
@@ -46,11 +47,42 @@ namespace GameLab.UI
             for(int i=0;i<goods.Length;i++){
                 var item=remaining.Find(it=>it.Data==goods[i]);
                 quotes.Add(item,prices[i]);
+                if(item.Record.category==ItemCategory.Weapon)originalWeapons.Add(item);
                 remaining.Remove(item);
             }
         }
 
         // Retain the exact quote for a buyback, including duplicate stacks with different ranks.
+        // 판매한 장비와 재구매 가격은 유지
+        internal int Exchange(BagInventory player,BagItem token,ItemData[] alternatives)
+        {
+            if (token==null || token.Record.Effect!=EffectKey.ArenaToken || player.Find(token.Uid)!=token ||
+                player.IsExpanding || Grid.IsExpanding || retail==null) return 0;
+            var excluded=Grid.Items.Select(it=>it.Record.id).ToHashSet();
+            var weapons=Grid.Items.Where(originalWeapons.Contains).OrderByDescending(it=>it.Size.x*it.Size.y).ToArray();
+            int swaps=0;
+            foreach(var old in weapons)
+            {
+                var next=alternatives.FirstOrDefault(x=>x && x.Data.category==ItemCategory.Weapon &&
+                    !excluded.Contains(x.Data.id) && Grid.CanPlace(x.Data,old.Position,old));
+                if(!next || !Grid.Remove(old))continue;
+                if(!Grid.TryAddAt(next,old.Position,out var replacement))
+                {
+                    Grid.TryAddAt(old.Data,old.Position,out var restored);
+                    if(restored!=null){quotes[restored]=Price(old);originalWeapons.Add(restored);}
+                    quotes.Remove(old);
+                    originalWeapons.Remove(old);
+                    continue;
+                }
+                originalWeapons.Remove(old);
+                quotes.Remove(old);
+                quotes[replacement]=retail(next);
+                excluded.Add(next.Data.id);
+                swaps++;
+            }
+            if (swaps>0)player.Remove(token);
+            return swaps;
+        }
         public int Price(BagItem item)=>quotes.TryGetValue(item,out int price)?price:
             retail!=null?Mathf.Max(1,retail(item.Data)/2):item.Record.id==11001?7:4;
 
@@ -76,6 +108,7 @@ namespace GameLab.UI
                 Amount=shop.Price(item);
                 from=selling?player:shop.Grid;
                 to=selling?shop.Grid:player;
+                if(!item.CanRemove || item.Record.category==ItemCategory.Event)return;
                 if(from.IsExpanding || to.IsExpanding || from.Find(item.Uid)!=item
                     || rank<0 || rank>InventoryActions.MaxEnhancement
                     || (rank>0 && item.Record.category==ItemCategory.Consumable))return;

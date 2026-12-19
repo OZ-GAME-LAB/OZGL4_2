@@ -45,11 +45,11 @@ namespace GameLab.UI
         bool previousRichText,previousAspect;
         readonly List<BagEntry> entries = new();
         readonly List<Vector2Int> choices = new();
-        static readonly string[] Items = { "무기", "방어", "보석", "소모품" };
+        static readonly string[] Items = { "무기", "방어", "보석", "소모품", "보조", "이벤트" };
         const string SampleHint="F7  전체 전리품      ·      F8  랜덤 드롭      ·      F9  혼합 전리품";
         public const string ControlsHint="클릭  선택      ·      드래그  이동      ·      드래그 중 휠 또는 R  회전      ·      Esc  취소";
-        internal static string Type(ItemRecord d) => d.category == ItemCategory.Consumable ? "소모품" :
-            Items[(int)d.category]+"   ·   "+((int)d.tier+1)+"티어";
+        internal static bool ShowTier(ItemRecord d) => d.category is ItemCategory.Armor or ItemCategory.Gem or ItemCategory.Support;
+        internal static string Type(ItemRecord d) => Items[(int)d.category]+(ShowTier(d)?"   ·   "+((int)d.tier+1)+"티어":"");
 
         internal void BindRun(UiShowcase owner)
         {
@@ -333,7 +333,8 @@ namespace GameLab.UI
             PutSound(item);
             if(newLink)ActivateLinks(item);
         }
-        static bool Linked(BagItem a,BagItem b)=>InventoryActions.Affects(a,b) || InventoryActions.Affects(b,a);
+        static bool Linked(BagItem a,BagItem b)=>InventoryActions.Affects(a,b) || InventoryActions.Affects(b,a) ||
+            ItemLinks.Contact(a,b) || ItemLinks.Contact(b,a);
 
         readonly List<BagItem> gains=new();
         BagItem hoveredBag,previewPose;
@@ -417,7 +418,7 @@ namespace GameLab.UI
         }
         static string TipTitle(ItemRecord data,int rank,int count)
         {
-            string tier=data.category==ItemCategory.Consumable?"":((int)data.tier+1)+"티어 · ";
+            string tier=!ShowTier(data)?"":((int)data.tier+1)+"티어 · ";
             string plus=rank>0?" +"+rank:"";
             return $"{data.displayName}{plus}  <size=65%><color=#E6BF84>{tier}{count}칸</color></size>";
         }
@@ -459,10 +460,17 @@ namespace GameLab.UI
         }
         bool CanDrop(BagItem item,Vector2Int pos,ItemRecord record)
         {
-            return !Expanding && Model.CanPlace(record,pos,item);
+            return !Expanding && (Model.CanPlace(record,pos,item) || (!Sorting && Model.CanFill(item,Model.ItemAt(pos))));
         }
         void Drop(BagItem item,BagItem pose)
         {
+            if(!Sorting && Model.Fill(item,Model.ItemAt(pose.Position))){
+                var pouch=Model.ItemAt(pose.Position);
+                Select(pouch);
+                PutSound(pouch);
+                Note($"회복약을 담았습니다.   {pouch.Bottles} / {pouch.Record.value}");
+                return;
+            }
             if(item.Position==pose.Position && item.QuarterTurns==pose.QuarterTurns){
                 Note("원래 자리에 두었습니다.");
                 return;
@@ -664,11 +672,11 @@ namespace GameLab.UI
         {
             var item=Selected;
             bool active=item!=null && !Expanding;
-            SetAction(use,Show.PracticeTools && active && item.Record.category!=ItemCategory.Gem);
-            SetAction(enhance,!Show.Run && active && item.Record.category!=ItemCategory.Consumable && item.Enhancement<InventoryActions.MaxEnhancement);
-            SetAction(remove,active);
+            SetAction(use,Show.PracticeTools && active && PracticeTarget.Supports(item.Record));
+            SetAction(enhance,!Show.Run && active && ItemLinks.CanEnhance(item.Record) && item.Enhancement<InventoryActions.MaxEnhancement);
+            SetAction(remove,active && item.CanRemove);
             discard.gameObject.SetActive(!Show.Run || active);
-            SetAction(discard,active);
+            SetAction(discard,active && item.CanRemove);
             if(!ledgerVisible){
                 var leading=item==null?backing.rectTransform:status.rectTransform;
                 float x=leading.anchoredPosition.x-leading.rect.width*leading.pivot.x;
@@ -707,7 +715,9 @@ namespace GameLab.UI
             InventoryLining.Bind(backing,library.neutral,d);
             title.text=d.displayName+(item.Enhancement>0?"   +"+item.Enhancement:"");
             category.text=Type(d)+(!Show.PracticeTools?"":a.preview?"   /   시안":"   /   ID "+d.id);
-            description.text=Effect(item);
+            description.text=item.Record.Effect==EffectKey.RemedyPouch
+                ? $"작은 회복약을 끌어 넣으세요.   {item.Bottles} / 4"
+                : Effect(item);
             status.text=$"점유 {Count(item)}칸     마나 {d.manaCost}"+(d.category==ItemCategory.Weapon || d.effectKey=="Block" ? "     보석 +"+Actions.Bonus(item) : "");
             if(d.category==ItemCategory.Gem){
                 int total=0;
@@ -719,19 +729,22 @@ namespace GameLab.UI
         string Effect(BagItem item)
         {
             var d=item.Record;
-            int n=d.value+item.Enhancement+Actions.Bonus(item);
+            int rank=d.category==ItemCategory.Weapon?Math.Max(0,item.Enhancement-1):item.Enhancement;
+            int n=d.value+rank+Actions.Bonus(item);
             return Describe(d,n);
         }
         internal static string Describe(ItemRecord d,int n)
         {
             return d.effectKey switch {
-                "PhysicalDamage"=>$"물리 피해 {n}",
+                "PhysicalDamage" or "ArcaneDamage" or "SiegeHammer" or "WindBow" or "SteelCrossbow" or "Flail" or "Censer"=>$"피해 {n} · {ItemText.Compact(d)}",
+                "Crescent"=>$"방어도 {n} · 방패 뒤에 두 배",
+                "MassWeaken"=>$"모든 적 공격력 -{n}",
                 "Pierce"=>$"방어 무시 피해 {n}",
                 "Block"=>$"이번 턴 방어도 +{n}",
                 "Heal"=>$"체력 {n} 회복",
                 "Mana"=>$"마나 {n} 회복",
                 "Burn"=>$"{d.duration}턴 동안 매 턴 피해 {n}",
-                "Boost"=>$"{d.duration}턴 동안 무기 공격력 +{n}",
+                "Boost"=>$"{d.duration}턴 동안 첫 직격 +{n}",
                 "Weaken"=>$"{d.duration}턴 동안 적 공격력 -{n}",
                 "AdjacentAttackBonus"=>$"상하좌우 무기 공격력 +{n}",
                 "ColumnAttackBonus"=>$"같은 열 무기 공격력 +{n}",

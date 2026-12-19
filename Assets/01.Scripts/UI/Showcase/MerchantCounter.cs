@@ -21,7 +21,8 @@ namespace GameLab.UI
         public BagItem Selected=>offer?.Item;
         public BagItem Destination=>offer?.Placement;
         public bool Selling=>offer?.Selling==true;
-        internal int Delta=>offer?.Delta??0;
+        bool Exchange=>Selling && Selected?.Record.Effect==EffectKey.ArenaToken;
+        internal int Delta=>Exchange?0:offer?.Delta??0;
         internal string RequestKey=>(Selling?"sell/":"buy/")+Selected.Uid;
         readonly List<BagEntry> entries=new();
         UiShowcase show;
@@ -163,6 +164,7 @@ namespace GameLab.UI
             var obj=v.entry.source;
             bool sell=v.owner==bag.grid;
             var description=(Unavailable(obj,sell)?"전투 효과 준비 중":Effect(obj))+"   ·   "+(sell?"판매 ":"구매 ")+shelf.Price(obj)+" G";
+            if(sell && obj.Record.category==ItemCategory.Event)description=ItemText.Compact(obj.Record);
             tooltip.Inspect((RectTransform)v.transform,show.root.tooltipLayer,v.entry.icon,NameOf(obj),description);
             if(sell)show.inventory.PlaceBagTip();
             else tooltip.PlaceAt(show.root.tooltipLayer,note.rectTransform);
@@ -184,15 +186,20 @@ namespace GameLab.UI
             offer=new MerchantStock.Offer(shelf,player,item,sell,pose);
             note.text="";
             var data=item.Record;
-            string category=data.category switch{
-                ItemCategory.Weapon=>"무기", ItemCategory.Armor=>"방어", ItemCategory.Gem=>"보석", _=>"소모품"
-            };
             int cells=0;
             foreach(var _ in item.OccupiedCells())cells++;
-            kind.text=category+(data.category==ItemCategory.Consumable?"":"   ·   "+(1+(int)data.tier)+"티어")+"   ·   "+cells+"칸";
+            kind.text=InventoryDesk.Type(data)+"   ·   "+cells+"칸";
             title.text=NameOf(item);
             body.text=Effect(item);
             Highlight(null);
+            if(Exchange){
+                body.text="증표를 쓰면 상인이 새 무기를 꺼내요.";
+                balance.text="소지 골드    "+wallet+" G";
+                status.text="판매한 장비는 그대로 남아요.";
+                status.color=Ready;
+                Submit("무기 교체",interactive && show.Run);
+                return;
+            }
             if(Unavailable(item,sell)){
                 status.text="전투 효과가 준비되면 구매할 수 있어요.";
                 status.color=Blocked;
@@ -238,6 +245,15 @@ namespace GameLab.UI
         internal bool Confirm(int funds,bool accepted)
         {
             if(!ReadyToTrade)return false;
+            if(Exchange){
+                if(!accepted || !show.Run)return false;
+                int count=shelf.Exchange(player,Selected,show.Run.NewWeapons());
+                Draw();
+                Idle();
+                status.color=count==0?Blocked:Ready;
+                status.text=count==0?"지금은 바꿀 수 있는 무기가 없어요.":$"무기 {count}개를 새로 꺼냈어요.";
+                return count>0;
+            }
             bool sold=Selling;
             Submit("거래 중",false);
             if(!accepted||wallet!=funds||!offer.Commit(funds,out var received)){
