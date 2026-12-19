@@ -20,6 +20,63 @@ namespace OZGL4.Monsters
         [SerializeField] Mesh horns;
         [SerializeField] Material glow;
 
+        [SerializeField] MonsterGroggy groggy;
+        Transform[] groggyJoints;
+        float groggyFrame, releaseFrom;
+        bool releasing;
+        public bool IsGroggy { get; private set; }
+
+        // 전투 판정과 지속 턴은 호출자가 결정한다. 같은 요청을 반복해도 다시 시작하지 않는다.
+        public bool SetGroggy(bool active)
+        {
+            if (!graph.IsValid() || Dying || !groggy) return false;
+            if (active)
+            {
+                if (IsGroggy && !releasing) return true;
+                groggyJoints ??= groggy.Bind(animator.transform);
+                if (groggyJoints == null) return false;
+                SetCharging(false);
+                Set(Pose.Idle);
+                groggyFrame = -Mathf.Ceil(blendSeconds * groggy.fps);
+                releasing = false;
+                IsGroggy = true;
+            }
+            else if (IsGroggy && !releasing)
+            {
+                releaseFrom = groggyFrame;
+                groggyFrame = groggy.recover;
+                releasing = true;
+            }
+            return true;
+        }
+
+        [ContextMenu("Groggy/Enter")]
+        void EnterGroggy() => SetGroggy(true);
+
+        [ContextMenu("Groggy/Recover")]
+        void RecoverGroggy() => SetGroggy(false);
+
+        void ApplyGroggy()
+        {
+            float blend = Mathf.Max(.001f, blendSeconds * groggy.fps);
+            if (releasing)
+            {
+                float t = Mathf.Approximately(releaseFrom, groggy.hold) ? 1 : Mathf.SmoothStep(0, 1, (groggyFrame - groggy.recover) / blend);
+                if (t < 1) groggy.Apply(groggyJoints, Mathf.Max(0, releaseFrom), Mathf.SmoothStep(1, 0, -releaseFrom / blend));
+                groggy.Apply(groggyJoints, Mathf.Min(groggyFrame, groggy.Last), t * Mathf.SmoothStep(1, 0, (groggyFrame - groggy.Last) / blend));
+            }
+            else groggy.Apply(groggyJoints, Mathf.Max(0, groggyFrame), Mathf.SmoothStep(1, 0, -groggyFrame / blend));
+
+            float step = Time.deltaTime * groggy.fps;
+            groggyFrame += Mathf.Approximately(step, 1f) ? 1f : step;
+            if (releasing)
+            {
+                if (groggyFrame >= groggy.Last + blend) IsGroggy = false;
+            }
+            else if (groggyFrame >= groggy.recover)
+                groggyFrame = groggy.hold + Mathf.Repeat(groggyFrame - groggy.hold, groggy.recover - groggy.hold);
+        }
+
         enum Pose { Idle, Attack, Move, Hit, Death, Charge }
         float[] previous;
         float transition, attackTime, chargingTime;
@@ -29,6 +86,7 @@ namespace OZGL4.Monsters
         SkinnedMeshRenderer lightMesh;
         MaterialPropertyBlock lightColor;
         MonsterFooting footing;
+        SkinnedMeshRenderer[] contactSkins;
         Mesh sampleMesh;
         // 12/18 전찬우 수정 · 전투 맵별 모델 배율에 맞춘 접지
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
@@ -82,10 +140,27 @@ namespace OZGL4.Monsters
 
 
         // 기존 그래프에서 대기, 이동, 행동을 합성한다. 피해 판정과 루트 위치는 바꾸지 않는다.
-        internal void SamplePresentation(AnimationClip travel, float travelTime, float travelWeight,
-            AnimationClip action, float actionTime, float actionWeight, Vector3 offset)
+        // 다음 전체 자세 평가 전에 보조 클립의 관절 회전만 읽는다.
+        internal bool SampleRotations(AnimationClip clip, float phase, System.Collections.Generic.List<Transform> joints, Quaternion[] rotations)
         {
-            if (!graph.IsValid() || Reacting) return;
+            if (!graph.IsValid() || Reacting || IsGroggy) return false;
+            int index = -1;
+            for (int i = 0; i < tracks.Length; i++)
+                if (tracks[i].GetAnimationClip() == clip) { index = i; break; }
+            if (index < 0) return false;
+            for (int i = 0; i < tracks.Length; i++) mixer.SetInputWeight(i, i == index ? 1 : 0);
+            tracks[index].SetTime(clip.length * Mathf.Clamp01(phase));
+            graph.Evaluate(0);
+            for (int i = 0; i < joints.Count; i++) rotations[i] = joints[i].localRotation;
+            return true;
+        }
+
+        internal void SamplePresentation(AnimationClip travel, float travelTime, float travelWeight,
+            AnimationClip action, float actionTime, float actionWeight, Vector3 offset,
+            MonsterSpeedProfile profile = null, bool airborne = false)
+        {
+            if (!graph.IsValid() || Reacting || IsGroggy) return;
+            if (action == idle) actionWeight = 0;
             float rest = 1 - actionWeight;
             for (int i = 0; i < tracks.Length; i++)
             {
@@ -106,7 +181,8 @@ namespace OZGL4.Monsters
             }
             facing.localPosition = originalPosition;
             graph.Evaluate(0);
-            GroundModel(travelWeight > 0 && travel == flight, rest * (1 - travelWeight));
+            if (profile) offset += profile.Correction(facing);
+            GroundModel(airborne || (travelWeight > 0 && travel == flight), rest * (1 - travelWeight), offset);
             facing.position += offset;
         }
 
@@ -136,12 +212,22 @@ namespace OZGL4.Monsters
                     System.Array.Resize(ref clips, clips.Length + 1);
                     clips[clips.Length - 1] = clip;
                 }
+            if (directModel && TryGetComponent<MonsterSpeedProfile>(out var speedProfile))
+            {
+                var all = new System.Collections.Generic.List<AnimationClip>(clips);
+                foreach (var clip in speedProfile.Clips())
+                    if (clip && !all.Contains(clip)) all.Add(clip);
+                clips = all.ToArray();
+            }
             previous = new float[clips.Length];
             originalPosition = facing.localPosition;
             if (skins == null)
             {
                 if (directModel) footing = animator.GetComponent<MonsterFooting>();
                 skins = facing.GetComponentsInChildren<SkinnedMeshRenderer>();
+                if (TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.contactMeshes?.Length > 0)
+                    contactSkins = System.Array.FindAll(skins, skin =>
+                        System.Array.IndexOf(profile.contactMeshes, skin.name) >= 0);
                 sampleMesh = new Mesh { name = "Ground sample" };
                 var body = GetComponentInChildren<BoxCollider>();
                 if (body) floorOffset = body.bounds.min.y - facing.position.y;
@@ -162,6 +248,7 @@ namespace OZGL4.Monsters
 
         void OnDisable()
         {
+            IsGroggy = false;
             if (graph.IsValid()) graph.Destroy();
             if (skins != null && facing) facing.localPosition = originalPosition;
             SetCharging(false);
@@ -191,7 +278,7 @@ namespace OZGL4.Monsters
 
         public void SetCharging(bool active)
         {
-            charging = active && charge && graph.IsValid() && !Dying;
+            charging = active && !IsGroggy && charge && graph.IsValid() && !Dying;
             chargingTime = 0;
             if (lightMesh) lightMesh.enabled = charging;
             if (charging) Set(Pose.Charge);
@@ -207,6 +294,7 @@ namespace OZGL4.Monsters
 
         public void ResetPose()
         {
+            IsGroggy = false;
             hideAfterDeath = false;
             if (!graph.IsValid()) return;
             SetCharging(false);
@@ -217,6 +305,8 @@ namespace OZGL4.Monsters
 
         internal void React(bool dead)
         {
+            if (IsGroggy && !dead) return;
+            IsGroggy = false;
             if (dead) SetCharging(false);
             if (graph.IsValid()) Set(dead ? Pose.Death : Pose.Hit);
         }
@@ -271,24 +361,33 @@ namespace OZGL4.Monsters
             tracks[(int)pose].SetTime(time);
             facing.localPosition = originalPosition;
             graph.Evaluate(0);
+            if (IsGroggy) ApplyGroggy();
             GroundModel(false, mixer.GetInputWeight((int)Pose.Idle));
         }
 
         // 보간된 자세의 최저점을 맞춘다. 루트, 피격 판정과 HP 위치는 그대로 둔다.
-        void GroundModel(bool airborne, float idleWeight)
+        internal MonsterFooting.ActionIK ActionFeet { get; set; }
+
+        void GroundModel(bool airborne, float idleWeight, Vector3? travelOffset = null)
         {
-            bool planted = footing && footing.Body && footing.Body.enabled && footing.Body.gameObject.activeInHierarchy &&
+            bool planted = !IsGroggy && footing && footing.Body && footing.Body.enabled && footing.Body.gameObject.activeInHierarchy &&
                            pose != Pose.Death && !airborne;
             if (planted) footing.Plant(facing, idleWeight);
+            // 역할 모션은 대기 샘플을 덮어쓴다. 최종 자세에서만 IK를 풀고 발바닥 높이는 아래에서 한 번 맞춘다.
+            if (!IsGroggy && !airborne && !Reacting && (travelOffset.HasValue || !HasRoleMotion))
+                ActionFeet?.Apply(Time.deltaTime, travelOffset.GetValueOrDefault());
 
+            // 발톱이 몸체와 분리된 모델은 지정한 메시를 함께 측정한다.
+            // 월드 변환에서 배율이 적용되므로 BakeMesh에서는 중복 적용하지 않는다.
+            bool useContactSkins = !IsGroggy && contactSkins?.Length > 0 && pose != Pose.Death && !airborne;
             float lowest = float.PositiveInfinity;
-            foreach (var skin in skins)
+            foreach (var skin in useContactSkins ? contactSkins : skins)
             {
                 if (!skin || !skin.enabled || !skin.gameObject.activeInHierarchy) continue;
-                if (planted && skin != footing.Body) continue;
-                if (MeasureSoles)
+                if (!useContactSkins && planted && skin != footing.Body) continue;
+                if (IsGroggy || MeasureSoles || useContactSkins)
                 {
-                    skin.BakeMesh(sampleMesh, useScale: true);
+                    skin.BakeMesh(sampleMesh, useScale: !IsGroggy && !useContactSkins);
                     soleVertices ??= new System.Collections.Generic.List<Vector3>(sampleMesh.vertexCount);
                     sampleMesh.GetVertices(soleVertices);
                     var row = skin.localToWorldMatrix.GetRow(1);
@@ -308,7 +407,7 @@ namespace OZGL4.Monsters
             }
             // 12/18 전찬우 수정 · 원본 배율용 보정 중복 방지
             // if (planted) lowest += footing.SoleOffset;
-            if (planted && !MeasureSoles) lowest += footing.SoleOffset;
+            if (planted && !MeasureSoles && !useContactSkins) lowest += footing.SoleOffset;
             if (planted && pose == Pose.Hit && idleWeight > 0) lowest = footing.SupportHeight(facing, lowest);
             if (float.IsFinite(lowest))
                 facing.position += Vector3.up * (facing.position.y + floorOffset - lowest);
@@ -316,14 +415,14 @@ namespace OZGL4.Monsters
 
         void Run(bool returning)
         {
-            if (!graph.IsValid() || Dying || (directModel && pose == Pose.Hit)) return;
+            if (!graph.IsValid() || IsGroggy || Dying || (directModel && pose == Pose.Hit)) return;
             if (pose != Pose.Move) Set(Pose.Move);
             reverse = returning;
         }
 
         public void AttackAt(float seconds)
         {
-            if (!graph.IsValid() || Dying || (directModel && pose == Pose.Hit)) return;
+            if (!graph.IsValid() || IsGroggy || Dying || (directModel && pose == Pose.Hit)) return;
             if (pose != Pose.Attack) Set(Pose.Attack);
             attackTime = Mathf.Min(attack.length - .0001f, attack.length * Mathf.Clamp01(seconds * PlaybackRate / attackSeconds));
         }

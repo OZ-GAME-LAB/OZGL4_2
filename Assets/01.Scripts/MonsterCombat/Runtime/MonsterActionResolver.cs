@@ -260,6 +260,7 @@ namespace OZGL4.Monsters
             var step = Resolve(s);
             if (step == null) return false;
             var a = step.Action;
+            s.Unit.ResolvedAction = s.Released ? Key.HeavyAttack : a.key;
             string result;
             var condition = Conditions[cursor-1];
             if (!step.Strike && condition.SealBuff && a.key is Key.SelfBuff or Key.ReflectBuff or Key.Defend)
@@ -306,6 +307,8 @@ namespace OZGL4.Monsters
                     break;
                 case Key.ChargeHeavyAttack:
                     s.Charge();
+                    if (s.Unit.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Performance(a.key))
+                        s.Unit.NotifyPresentation(a.key, null);
                     result = $"{a.turns}턴 후 강공격";
                     break;
                 case Key.StealGold:

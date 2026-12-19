@@ -65,6 +65,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 7400000, guid: 893c07f374bd45f47997792eab66fb7e, type: 3}
     - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: groggy
+      value:
+      objectReference: {fileID: 11400000, guid: 08030b6d246d3a6408694d7fb2e84562, type: 2}
+    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: idle
       value: 
       objectReference: {fileID: 7400000, guid: 94c6106c393ff234db775e9bc4939bfa, type: 3}
@@ -102,8 +106,80 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1954799347208961212}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5831896093865118880}
   m_SourcePrefab: {fileID: 100100000, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+--- !u!1 &1836106768588698227 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+  m_PrefabInstance: {fileID: 2835214079291195887}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &5831896093865118880
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1836106768588698227}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  entrance: {fileID: 11400000, guid: 1550a4cf5519f934dbb20af55856a143, type: 2}
+  performances:
+  - {fileID: 11400000, guid: ecf58d44fd8092a49a61d23514558806, type: 2}
+  contactMeshes:
+  - Body
+  - Nails
+  back: {fileID: 7400000, guid: 6257d9c5debbad74da247440f1dc8f96, type: 3}
+  backStride: 1.62
+  stabilize: 1
+  dragon: 0
+  sword: 0
+  attacks:
+  - clip: {fileID: 7400000, guid: 508e060b326c0cd4d95cf5daff0b5cc7, type: 3}
+    travel: {fileID: 7400000, guid: 46bb4b4969a966c4cba07492d7c81bc5, type: 2}
+    peak: 0.42
+    reach: 1.83
+    lateral: 0
+    impact: 0.46
+    stride: 1.62
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  - clip: {fileID: 7400000, guid: 1c698c4f70f316f40b3ee97ff19fb13b, type: 3}
+    travel: {fileID: 7400000, guid: 46bb4b4969a966c4cba07492d7c81bc5, type: 2}
+    peak: 0.42
+    reach: 1.402
+    lateral: -0.305
+    impact: 0.46
+    stride: 1.62
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  - clip: {fileID: 7400000, guid: fc2a4fb586e53b8479d676580343ea06, type: 3}
+    travel: {fileID: 7400000, guid: 46bb4b4969a966c4cba07492d7c81bc5, type: 2}
+    peak: 0.46
+    reach: 1.676
+    lateral: -0.2
+    impact: 0.46
+    stride: 1.62
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  support: []
 --- !u!4 &7720174203879616404 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
@@ -160,6 +236,10 @@ PrefabInstance:
     - target: {fileID: 3944408103629871409, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
       propertyPath: m_Name
       value: Fishman01
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944408103643469193, guid: a938ffcb6b12a1f4b8e226902f336a1f, type: 3}
+      propertyPath: m_Enabled
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
