@@ -22,6 +22,12 @@ public sealed class BagItem
     // public ItemRecord Record => Data.Data;
     public int QuarterTurns { get; private set; }
     public int Enhancement { get; internal set; }
+    // 12/18 전찬우 수정 · 주머니와 봉인 상태 보존 · AI 확인 시 사용자에게 변경 안내
+    public int Bottles { get; internal set; }
+    public int HealPerBottle { get; internal set; }
+    public bool AutoDrink { get; internal set; } = true;
+    public bool Locked => Record.Effect==EffectKey.SealedPact;
+    public bool CanRemove => !Locked && Bottles==0;
     ItemRecord rotated;
     public ItemRecord Record => QuarterTurns == 0 ? Data.Data : rotated;
 
@@ -69,6 +75,9 @@ public sealed class BagItem
     internal BagItem PreviewCopy()
     {
         var copy = new BagItem(Uid, Data, Position) { Enhancement = Enhancement };
+        copy.Bottles=Bottles;
+        copy.HealPerBottle=HealPerBottle;
+        copy.AutoDrink=AutoDrink;
         copy.CopyRotationFrom(this);
         return copy;
     }
@@ -230,6 +239,9 @@ public sealed partial class BagInventory
     /// </summary>
     public bool CanPlace(ItemRecord record, Vector2Int position, BagItem ignore = null)
     {
+        // 12/18 전찬우 수정 · 계약서 이동 제한·주머니 중복 방지 · AI 확인 시 사용자에게 변경 안내
+        if (ignore?.Locked==true && ignore.Position!=position) return false;
+        if (record.Effect==EffectKey.RemedyPouch && items.Exists(i=>i!=ignore && i.Record.Effect==EffectKey.RemedyPouch)) return false;
         bool any = false;
         foreach (var cell in ShapeCells(record, position))
         {
@@ -275,6 +287,7 @@ public sealed partial class BagInventory
     public bool TryRotate(BagItem item, int direction, Vector2Int pivot)
     {
         if (direction == 0 || item == null || !items.Contains(item) || !item.OccupiesLocal(pivot)) return false;
+        if (item.Locked) return false;
         var next = item.Turned(direction);
         // 먼저 커서 밑의 칸을 유지하고, 벽에 걸리면 원래 경계 상자의 좌상단도 시도한다.
         var old = item.Position;
@@ -296,6 +309,7 @@ public sealed partial class BagInventory
     {
         if (item == null || !items.Contains(item) || item.Enhancement >= limit ||
             item.Record.category == ItemCategory.Consumable) return false;
+        if (!ItemLinks.CanEnhance(item.Record)) return false;
         item.Enhancement++;
         ItemEnhanced?.Invoke(item);
         NotifyChanged();
@@ -317,6 +331,7 @@ public sealed partial class BagInventory
     /// <summary>아이템을 가방에서 뺀다 (판매·버리기·소모품 사용 등).</summary>
     public bool Remove(BagItem item)
     {
+        if (item!=null && !item.CanRemove) return false;
         if (item == null || !items.Remove(item)) return false;
         ItemRemoved?.Invoke(item);
         NotifyChanged();

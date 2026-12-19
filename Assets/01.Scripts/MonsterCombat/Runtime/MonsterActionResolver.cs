@@ -33,6 +33,8 @@ namespace OZGL4.Monsters
         }
 
         readonly MonsterTurnPlanner[] slots;
+        // 12/18 전찬우 수정 · 개체별 화상·약화·그로기 상태 · AI 확인 시 사용자에게 변경 안내
+        internal readonly MonsterCondition[] Conditions;
         readonly IMonsterActionReceiver player;
         readonly Func<float> roll;
         MonsterEffectState effects;
@@ -51,6 +53,7 @@ namespace OZGL4.Monsters
         public MonsterActionResolver(IEnumerable<MonsterTurnPlanner> team, IMonsterActionReceiver player, Func<float> roll = null)
         {
             slots = team.ToArray();
+            Conditions = slots.Select(_ => new MonsterCondition()).ToArray();
             this.player = player;
             this.roll = roll;
             if (slots.Length == 0 || slots.Select(s => s.Unit).Distinct().Count() != slots.Length)
@@ -77,6 +80,7 @@ namespace OZGL4.Monsters
         public void Restart()
         {
             Round = 0;
+            for (int i=0;i<Conditions.Length;i++) Conditions[i] = new MonsterCondition();
             effects = default;
             pending = null;
             executing = false;
@@ -96,6 +100,7 @@ namespace OZGL4.Monsters
 
         void BeginRound()
         {
+            if (Round>0) foreach (var effect in Conditions) effect.NextRound();
             Round++;
             ForceEndRequested = false;
             cursor = 0;
@@ -133,15 +138,31 @@ namespace OZGL4.Monsters
 
         // 12/18 전찬우 수정 · HUD와 피격의 몬스터 배율·방어 계산 공유
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
-        internal int HitPower(int index, int amount, bool magic)
+        // 12/18 전찬우 수정 · 직격과 예측에 같은 배율 적용 · AI 확인 시 사용자에게 변경 안내
+        // internal int HitPower(int index, int amount, bool magic)
+        internal int HitPower(int index, int amount, bool magic, bool pierce=false, int percent=100) =>
+            HitPower(index, amount, magic, pierce, percent, Conditions[index].Exposed);
+
+        // 12/19 전찬우 · 연쇄 중 그로기 배율과 반사량 공유 · AI 확인 시 사용자에게 변경 안내
+        internal int HitPower(int index, int amount, bool magic, bool pierce, int percent, bool exposed)
         {
             var s = slots[index];
             var r = s.Source.Record;
-            int ratio = magic ? r.magicTaken : r.physicalTaken;
-            return (int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m);
+            // 12/18 전찬우 수정 · 관통·그로기·룰렛 최종 내림 · AI 확인 시 사용자에게 변경 안내
+            // int ratio = magic ? r.magicTaken : r.physicalTaken;
+            // return (int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m);
+            int ratio = pierce ? r.chaosTaken : magic ? r.magicTaken : r.physicalTaken;
+            int guard = pierce ? 0 : s.Guard;
+            // return (int)(amount * (decimal)ratio * (100-guard) * percent * (Conditions[index].Exposed ? 1.5m : 1m) / 1000000m);
+            return (int)(amount * (decimal)ratio * (100-guard) * percent * (exposed ? 1.5m : 1m) / 1000000m);
         }
 
-        public int Hit(int index, int amount, bool magic)
+        internal int ReflectedDamage(int index, int damage) =>
+            (int)(damage * (long)slots[index].Reflect / 100);
+
+        // 12/18 전찬우 수정 · 직격 속성 전달 · AI 확인 시 사용자에게 변경 안내
+        // public int Hit(int index, int amount, bool magic)
+        public int Hit(int index, int amount, bool magic, bool pierce=false, int percent=100)
         {
             if (executing || ForceEndRequested || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
             var s = slots[index];
@@ -149,10 +170,14 @@ namespace OZGL4.Monsters
             // 12/18 전찬우 수정 · HitPower로 분리
             // int ratio = magic ? r.magicTaken : r.physicalTaken;
             // int damage = s.Unit.TakeDamage((int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m));
-            int damage = s.Unit.TakeDamage(HitPower(index, amount, magic));
+            // 12/18 전찬우 수정 · 피해 보정 반영 · AI 확인 시 사용자에게 변경 안내
+            // int damage = s.Unit.TakeDamage(HitPower(index, amount, magic));
+            int damage = s.Unit.TakeDamage(HitPower(index, amount, magic, pierce, percent));
             if (!s.Unit.IsDead && s.Reflect > 0)
             {
-                int reflected = (int)(damage * (long)s.Reflect / 100);
+                // 12/19 전찬우 · 예측과 같은 반사량 계산 · AI 확인 시 사용자에게 변경 안내
+                // int reflected = (int)(damage * (long)s.Reflect / 100);
+                int reflected = ReflectedDamage(index, damage);
                 if (reflected > 0) LogReflection(player.TakeHit(reflected));
             }
             if (damage > 0 && !s.Unit.IsDead && s.Interrupt(magic))
@@ -164,6 +189,8 @@ namespace OZGL4.Monsters
 
         Step Resolve(MonsterTurnPlanner s)
         {
+            // 12/18 전찬우 수정 · 그로기 예고와 실제 행동 동시 취소 · AI 확인 시 사용자에게 변경 안내
+            if (Conditions[Array.IndexOf(slots,s)].SkipAction) return null;
             if (s.Unit.IsDead || s.Interrupted) return null;
             if (s.Intent.key != Key.Heal) return new Step(s, s.Intent, -1, false);
             int target = s.HealTarget;
@@ -182,6 +209,7 @@ namespace OZGL4.Monsters
         {
             if (IntentHidden) return 0;
             var projected = effects;
+            var suppressed = Conditions.Select(c=>c.SuppressPower).ToArray();
             int sum = 0;
             for (int i = cursor; i < slots.Length; i++)
             {
@@ -189,14 +217,27 @@ namespace OZGL4.Monsters
                 if (step == null) continue;
                 if (step.Strike)
                 {
-                    int damage = projected.Damage(step.Actor.Unit.AttackDamage, step.Action.value, step.Actor.SelfPower);
+                    // 12/18 전찬우 수정 · 약화·봉인 반영 예고 · AI 확인 시 사용자에게 변경 안내
+                    // int damage = projected.Damage(step.Actor.Unit.AttackDamage, step.Action.value, step.Actor.SelfPower);
+                    int damage = StrikePower(i,step,projected,suppressed[i]);
                     if (requested == i) return damage;
                     sum += damage;
                 }
                 else if (step.Action.key is Key.AllyDamageUp or Key.DamageTakenUp)
+                {
+                    if (step.Action.key == Key.AllyDamageUp)
+                        for (int j=0; j<suppressed.Length; j++) suppressed[j] = Conditions[j].SealBuff;
                     projected.Apply(step.Actor.Unit, step.Action, Round);
+                }
             }
             return requested < 0 ? sum : 0;
+        }
+
+        // 12/18 전찬우 수정 · 대상별 강화 봉인과 약화 · AI 확인 시 사용자에게 변경 안내
+        int StrikePower(int i, Step step, MonsterEffectState modifiers, bool suppressed)
+        {
+            if (suppressed) modifiers.Power = 0;
+            return Conditions[i].Attack(modifiers.Damage(step.Actor.Unit.AttackDamage,step.Action.value,step.Actor.SelfPower));
         }
 
         public Step Next()
@@ -220,9 +261,18 @@ namespace OZGL4.Monsters
             if (step == null) return false;
             var a = step.Action;
             string result;
+            var condition = Conditions[cursor-1];
+            if (!step.Strike && condition.SealBuff && a.key is Key.SelfBuff or Key.ReflectBuff or Key.Defend)
+            {
+                condition.SealBuff = false;
+                Log?.Invoke("올빼미 가면 · 강화 차단");
+                return true;
+            }
             if (step.Strike)
             {
-                int amount = player.TakeHit(effects.Damage(s.Unit.AttackDamage, a.value, s.SelfPower));
+                // 12/18 전찬우 수정 · 예측 피해와 타격 일치 · AI 확인 시 사용자에게 변경 안내
+                // int amount = player.TakeHit(effects.Damage(s.Unit.AttackDamage, a.value, s.SelfPower));
+                int amount = player.TakeHit(StrikePower(cursor-1,step,effects,Conditions[cursor-1].SuppressPower));
                 // EnemyActed supplies positive HP damage only. Preserve fully absorbed strikes.
                 if (amount == 0)
                     s.Unit.NotifyPresentation(Key.Attack, null);
@@ -265,6 +315,12 @@ namespace OZGL4.Monsters
                     break;
                 case Key.DamageTakenUp:
                 case Key.AllyDamageUp:
+                    if (a.key == Key.AllyDamageUp)
+                        foreach (var receiver in Conditions)
+                        {
+                            receiver.SuppressPower = receiver.SealBuff;
+                            receiver.SealBuff = false;
+                        }
                     effects.Apply(s.Unit, a, Round);
                     if (a.key == Key.AllyDamageUp) s.Unit.NotifyPresentation(a.key, null);
                     result = (a.key == Key.AllyDamageUp ? "강화" : "취약") + $" +{a.value}% / {a.turns}턴";

@@ -2,7 +2,9 @@ using System;
 using System.Linq;
 using UnityEngine;
 
-public enum ItemCategory { Weapon, Armor, Gem, Consumable }
+// 12/18 전찬우 수정 · 보조·이벤트 분류 추가, 기존 순번 유지 · AI 확인 시 사용자에게 변경 안내
+// public enum ItemCategory { Weapon, Armor, Gem, Consumable }
+public enum ItemCategory { Weapon, Armor, Gem, Consumable, Support, Event }
 public enum ItemTier { Tier1, Tier2, Tier3 }
 
 [Serializable]

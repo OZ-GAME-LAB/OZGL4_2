@@ -138,6 +138,9 @@ public sealed class BattleDemo : MonoBehaviour
         EncounterPreview = enemySide as EncounterEnemySide;
 
         Battle = new BattleController(setup, battlePlayer, enemySide);
+        // 12/18 전찬우 수정 · 실전 가방 아이템 판정 연결 · AI 확인 시 사용자에게 변경 안내
+        if (EncounterPreview != null && PlayerBag.Instance)
+            Battle.Equip(PlayerBag.Instance.Inventory, _playerStatus, EncounterPreview.ItemTarget);
         Battle.Log += OnBattleLog;
         stage.Bind(Battle, mirrorDamage: !UsingEncounter);
         screen.Bind(Battle);

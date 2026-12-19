@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace OZGL4.BattleCore
+{
+    // 12/18 전찬우 추가 · 연쇄 실행과 실제 사용분 정산 · AI 확인 시 사용자에게 변경 안내
+    public sealed partial class BattlePack
+    {
+        public sealed class Plan
+        {
+            public int cost;
+            public string error;
+            public readonly List<BagItem> steps=new();
+            public readonly List<BagItem> pipes=new();
+            public bool Valid => error==null;
+            // 12/19 전찬우 · 코어 경로의 룰렛도 턴당 한 번 · AI 확인 시 사용자에게 변경 안내
+            public BagItem Wheel { get; private set; }
+            internal List<IGrouping<int,BagItem>> Options { get; private set; }
+            public int WheelBonus => Wheel==null ? 0 : WheelPercent(Wheel,Options.Count)-100;
+
+            internal bool AddWheel(BagInventory bag, BagItem wheel)
+            {
+                if (Wheel!=null) return false;
+                var nearby=ItemLinks.NearbyWeapons(bag,wheel);
+                if (nearby.Count==0) return false;
+                Wheel=wheel;
+                steps.Add(wheel);
+                Options=GroupWeapons(nearby);
+                // 사용 조건은 최대 비용, 실제 차감은 추첨 결과 기준
+                cost+=nearby.Max(w=>w.Record.manaCost);
+                return true;
+            }
+        }
+
+        public static bool NeedsTarget(BagItem item) => item.Record.category==ItemCategory.Weapon ||
+            item.Record.Effect is EffectKey.Weaken or EffectKey.Pierce or EffectKey.SealBuff or EffectKey.Ember;
+
+        public Plan Preview(BagItem item,int slot)
+        {
+            var plan=new Plan();
+            if (stopped || battle.Phase!=BattlePhase.PlayerTurn || bag.IsExpanding ||
+                item==null || bag.Find(item.Uid)!=item) { plan.error="지금은 사용할 수 없어.";return plan; }
+            var d=item.Record;
+            if (!ItemLinks.CanUse(d)) {plan.error="가방에 두면 효과가 적용돼.";return plan;}
+            if (d.Effect==EffectKey.PulseCore)
+            {
+                if (coreUsed) plan.error="이번 턴에 코어를 이미 썼어.";
+                // plan.steps.AddRange(ItemLinks.Trace(bag,item,plan.pipes));
+                // plan.cost=plan.steps.Sum(i=>i.Record.manaCost);
+                var nodes=ItemLinks.Trace(bag,item,plan.pipes);
+                foreach(var node in nodes)
+                {
+                    if(node.Record.Effect==EffectKey.BladeWheel)
+                    {
+                        if(!wheelUsed)plan.AddWheel(bag,node);
+                        continue;
+                    }
+                    plan.steps.Add(node);
+                    plan.cost+=node.Record.manaCost;
+                }
+                if (plan.Valid && plan.steps.Count==0)
+                    plan.error=nodes.Count==0?"화살촉 앞에 장비나 관을 연결해 줘.":
+                        wheelUsed?"이번 턴에 룰렛을 이미 돌렸어.":"룰렛 옆에 직격 무기를 놓아 줘.";
+                if (plan.steps.Count>=2) plan.cost=Math.Max(1,plan.cost-d.value);
+            }
+            else if (d.Effect==EffectKey.BladeWheel)
+            {
+                if (wheelUsed) plan.error="이번 턴에 룰렛을 이미 돌렸어.";
+                // plan.steps.AddRange(ItemLinks.NearbyWeapons(bag,item));
+                // if (plan.steps.Count==0) plan.error="룰렛 옆에 직격 무기를 놓아 줘.";
+                // else plan.cost=plan.steps.Max(i=>i.Record.manaCost);
+                else if(!plan.AddWheel(bag,item)) plan.error="룰렛 옆에 직격 무기를 놓아 줘.";
+            }
+            else
+            {
+                plan.steps.Add(item);
+                plan.cost=d.manaCost;
+            }
+            if (plan.Valid && (plan.Wheel!=null || plan.steps.Any(NeedsTarget)) && !Alive(slot)) plan.error="공격할 대상이 없어.";
+            if (plan.Valid && !actor.CanUseMp(plan.cost)) plan.error=$"마나가 {plan.cost-actor.CurrentMp} 더 필요해.";
+            return plan;
+        }
+
+        public int Guard(BagItem item,List<BagItem> links=null)
+        {
+            if (item.Record.Effect==EffectKey.Crescent)
+                return item.Record.value*(guarded?2:1)+item.Enhancement;
+            int amount=item.Record.value+item.Enhancement;
+            foreach (var gem in bag.Items)
+                if (!spent.Contains(gem) && gem.Record.Effect==EffectKey.RowBlockBonus && InventoryActions.Affects(gem,item))
+                {
+                    amount+=gem.Record.value+gem.Enhancement;
+                    links?.Add(gem);
+                }
+            return amount;
+        }
+
+        public bool TryUse(BagItem item,int slot,out string message)
+        {
+            if (battle.ForcedTargetSlot>=0) slot=battle.ForcedTargetSlot;
+            Plan plan=Preview(item,slot);
+            message=plan.error;
+            if (!plan.Valid || revealing) return false;
+            var d=item.Record;
+            if (d.Effect==EffectKey.RemedyPouch)
+            {
+                item.AutoDrink=!item.AutoDrink;
+                message=item.AutoDrink?"자동 회복을 켰어.":"자동 회복을 껐어.";
+                return true;
+            }
+            revealing=true;
+            try
+            {
+                int turn=battle.Turn;
+                bool core=d.Effect==EffectKey.PulseCore;
+                if (core)
+                {
+                    coreUsed=true;
+                    Triggered?.Invoke(item,plan.pipes,default);
+                }
+                // 12/19 전찬우 · 실제 순서가 왔을 때만 추첨 · AI 확인 시 사용자에게 변경 안내
+                // if (d.Effect==EffectKey.BladeWheel)
+                // {
+                //     wheelUsed=true;
+                //     var groups=GroupWeapons(plan.steps);
+                //     var chosen=Roll(groups);
+                //     percent=WheelPercent(item, groups.Count);
+                //     plan.steps.Clear();
+                //     plan.steps.Add(chosen);
+                //     Triggered?.Invoke(item,plan.steps,default);
+                // }
+                // return ResolveSteps(item, slot, plan.steps, percent, turn);
+                return ResolveSteps(item,slot,plan,turn);
+            }
+            finally { revealing=false; }
+        }
+
+        // 12/19 전찬우 · 예측과 실제 사용 순서 및 비용 공유 · AI 확인 시 사용자에게 변경 안내
+        bool ResolveSteps(BagItem source, int slot, Plan plan, int turn)
+        {
+            int used = 0, paid = 0;
+            bool core = source.Record.Effect == EffectKey.PulseCore;
+            foreach (var node in plan.steps)
+            {
+                if (stopped || battle.Turn != turn || battle.Phase != BattlePhase.PlayerTurn) break;
+                bool roll=node==plan.Wheel;
+                if ((roll || NeedsTarget(node)) && !Alive(slot)) continue;
+                var step=node;
+                if(roll)
+                {
+                    // 같은 장비가 앞 갈래에서 이미 발동했어도 별도 한 번
+                    if(projection!=null)step=projection.RolledWeapon;
+                    else
+                    {
+                        wheelUsed=true;
+                        step=Roll(plan.Options);
+                        Triggered?.Invoke(node,new[]{step},default);
+                    }
+                }
+                int cost = step.Record.manaCost;
+                if (core && used == 1) cost = Math.Max(1 - paid, cost - source.Record.value);
+                if (projection == null) actor.UseMp(cost);
+                else projection.Mp -= cost;
+                paid += cost;
+                used++;
+                var links = new List<BagItem>();
+                var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links);
+                if (projection != null)
+                {
+                    if (projection.CompleteStep(new StepForecast(node, step, cost, links, path), echo, enemies)) break;
+                    continue;
+                }
+                Triggered?.Invoke(step, links, path);
+                if (step.Record.category == ItemCategory.Consumable) bag.Remove(step);
+                battle.ItemComplete();
+            }
+            return used > 0;
+        }
+
+        ItemLinks.ProjectilePath Apply(BagItem item,int slot,int percent,List<BagItem> links)
+        {
+            var d=item.Record;
+            int amount=d.value+item.Enhancement;
+            if (ItemLinks.Direct(item) || d.Effect==EffectKey.Pierce)
+                return Attack(item,slot,percent,links);
+            switch(d.Effect)
+            {
+                case EffectKey.Block:
+                case EffectKey.Crescent:
+                    int block = Guard(item,links);
+                    if (projection == null) battle.ItemBlock(block);
+                    else projection.Block += block;
+                    spent.UnionWith(links);
+                    guarded|=d.Effect==EffectKey.Block;
+                    solar|=d.id==12005;
+                    silver|=d.id==12003;
+                    break;
+                case EffectKey.Burn:
+                    if (Condition(slot).Burn>0) Neighbors(slot,n=>Status(n,EffectKey.Burn,2,item.Enhancement>0?3:2));
+                    Status(slot,EffectKey.Burn,d.value+Math.Max(0,item.Enhancement-1),d.duration);
+                    break;
+                case EffectKey.Ember:Status(slot,EffectKey.Burn,amount,d.duration);break;
+                case EffectKey.Weaken:Status(slot,d.Effect,amount,d.duration);break;
+                case EffectKey.MassWeaken:
+                    foreach(var enemy in battle.Enemies) Status(enemy.Slot,EffectKey.Weaken,amount,d.duration);
+                    break;
+                case EffectKey.SealBuff:Condition(slot).SealBuff=true;break;
+                case EffectKey.Boost:
+                    boost=Math.Max(boost,amount);
+                    boostUntil=battle.Turn+d.duration-1;
+                    break;
+                case EffectKey.Heal:
+                    if (projection == null) battle.ItemHeal(amount);
+                    else projection.Hp = Math.Min(actor.MaxHp, projection.Hp + amount);
+                    break;
+                case EffectKey.Mana:
+                    if (projection == null) actor.RestoreMp(amount);
+                    else projection.Mp = Math.Min(actor.MaxMp, projection.Mp + amount);
+                    break;
+                default:throw new InvalidOperationException(d.effectKey);
+            }
+            return default;
+        }
+    }
+}

@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OZGL4.Monsters;
+
+namespace OZGL4.BattleCore
+{
+    // 12/18 전찬우 추가 · 전투별 아이템 발동 기록 · AI 확인 시 사용자에게 변경 안내
+    public sealed partial class BattlePack : IDisposable
+    {
+        readonly BattleController battle;
+        readonly BagInventory bag;
+        readonly PlayerStatus actor;
+        readonly MonsterEncounter enemies;
+        readonly HashSet<BagItem> spent = new();
+        readonly HashSet<BagItem> first = new();
+        readonly Dictionary<BagItem,int> anger = new();
+        readonly System.Random random;
+        BagItem previous, lucky, feather;
+        bool coreUsed, wheelUsed, guarded, solar, silver, potionUsed, stopped, revealing;
+        bool swordBonus, twinBonus, flailBonus, piercing;
+        int blocked, lastBlocked, lastHit, lastShield, previousSlot=-1;
+        int echo, storedEcho, echoUntil, mark=-1, boost, boostUntil;
+        bool markPlus, echoPlus, boosted;
+
+        public event Action<BagItem,IReadOnlyList<BagItem>,ItemLinks.ProjectilePath> Triggered;
+        public BagInventory Inventory => bag;
+        public BagItem Lucky => lucky;
+        public bool Spent(BagItem gem) => spent.Contains(gem);
+        public int Rage(BagItem item) => anger.TryGetValue(item,out int stacks) ? stacks : 0;
+        public int Echo => echo;
+        internal bool TurnSpent(BagItem item,EffectKey effect) => effect switch {
+            EffectKey.PulseCore=>coreUsed,
+            EffectKey.BladeWheel=>wheelUsed,
+            _=>Spent(item)
+        };
+        public int ManaRefill => 3 + (Find(EffectKey.Moonwell)?.Record.value ?? 0);
+        internal int CarryBlock => solar ? Math.Min(5,actor.CurrentBlock) : 0;
+        public MonsterCondition Condition(int slot) => projection == null ? enemies.Condition(slot) :
+            slot >= 0 && slot < projection.Targets.Count ? projection.Targets[slot].Condition : null;
+        BagItem Find(EffectKey key) => bag.Items.FirstOrDefault(x=>x.Record.Effect==key);
+        bool Alive(int slot) => slot >= 0 && (projection == null
+            ? battle.GetEnemy(slot) is { IsDead:false }
+            : slot < projection.Targets.Count && projection.Targets[slot].Hp > 0);
+
+        internal BattlePack(BattleController owner,BagInventory inventory,PlayerStatus player,MonsterEncounter encounter)
+        {
+            battle=owner;
+            bag=inventory;
+            actor=player;
+            enemies=encounter;
+            random = new System.Random();
+            actor.Damaged+=Damaged;
+        }
+
+        public void Dispose()
+        {
+            if(stopped)return;
+            stopped=true;
+            actor.Damaged-=Damaged;
+        }
+
+        void Damaged(int absorbed,int hp)
+        {
+            if (battle.Phase==BattlePhase.EnemyTurn)
+            {
+                blocked+=absorbed;
+                lastHit=hp;
+                lastShield=absorbed;
+            }
+            if (hp<=0) return;
+            foreach(var item in bag.Items)
+                if(item.Record.id==11007) anger[item]=Math.Min(3,Rage(item)+1);
+        }
+
+        internal void BeginTurn()
+        {
+            spent.Clear();
+            first.Clear();
+            coreUsed=wheelUsed=guarded=solar=silver=potionUsed=false;
+            swordBonus=twinBonus=flailBonus=piercing=boosted=false;
+            mark=previousSlot=-1;
+            previous=lucky=null;
+            lastBlocked=blocked;
+            blocked=0;
+            if (battle.Turn>boostUntil) boost=0;
+            echo=battle.Turn<=echoUntil?storedEcho:0;
+            storedEcho=0;
+            if(echo==0)echoPlus=false;
+            if (battle.Turn==1)
+                feather=bag.Items.FirstOrDefault(i=>i.Record.Effect==EffectKey.Feather && ItemLinks.HasSpace(bag,i));
+            var die=Find(EffectKey.GamblerDie);
+            if (die==null) return;
+            var choices=GroupWeapons(ItemLinks.NearbyWeapons(bag,die));
+            if (choices.Count>=2) lucky=Roll(choices);
+        }
+
+        static List<IGrouping<int,BagItem>> GroupWeapons(IEnumerable<BagItem> weapons) =>
+            weapons.GroupBy(i=>i.Record.id).ToList();
+
+        static int WheelPercent(BagItem wheel, int types) => 100 + wheel.Record.value * (types - 1);
+        BagItem Roll(List<IGrouping<int,BagItem>> options)
+        {
+            var group=options[random.Next(options.Count)];
+            return group.ElementAt(random.Next(group.Count()));
+        }
+
+        internal void BeforeEnemy()
+        {
+            lastHit=lastShield=0;
+            foreach (var target in battle.Enemies)
+            {
+                if (target.IsDead) continue;
+                int slot=target.Slot;
+                Extra(slot,Condition(slot).TakeBurn());
+            }
+            if (feather!=null && battle.Enemies.Any(e=>!e.IsDead && enemies.Preview(e.Slot)?.Strike==true))
+            {
+                actor.AddBlock(feather.Record.value);
+                Triggered?.Invoke(feather,Array.Empty<BagItem>(),default);
+                feather=null;
+            }
+        }
+
+        internal void AfterEnemy(EnemyTurnStep step)
+        {
+            if (silver && lastShield>0 && lastHit==0 && enemies.Spell(step.Slot))
+            {
+                silver=false;
+                Extra(step.Slot,Math.Min(lastShield,4));
+            }
+            lastShield=lastHit=0;
+            if (potionUsed || actor.IsDead || actor.CurrentHp*10>actor.MaxHp*3) return;
+            var pouch=Find(EffectKey.RemedyPouch);
+            if (pouch==null || !pouch.AutoDrink || pouch.Bottles==0) return;
+            potionUsed=true;
+            pouch.Bottles--;
+            battle.ItemHeal(pouch.HealPerBottle);
+            Triggered?.Invoke(pouch,Array.Empty<BagItem>(),default);
+        }
+
+        void Extra(int slot,int amount)
+        {
+            if (amount <= 0 || !Alive(slot)) return;
+            if (projection == null) battle.ItemDamage(slot, enemies.ExtraHit(slot, amount));
+            else if (projection.Hp > 0)
+                projection.Targets[slot].Hit(MonsterEncounter.ExtraPower(amount, Condition(slot).Exposed), false);
+        }
+        void Status(int slot,EffectKey key,int amount,int turns)
+        {
+            if (!Alive(slot) || !BattleStatus.TryCreate(key,amount,turns,out var status)) return;
+            if (projection == null) battle.Statuses.Apply(status,slot,out _);
+            else if (projection.Hp > 0 && enemies.Accepts(key)) Condition(slot).Apply(status);
+        }
+        void Neighbors(int slot,Action<int> apply)
+        {
+            if(Alive(slot-1)) apply(slot-1);
+            if(Alive(slot+1)) apply(slot+1);
+        }
+    }
+}

@@ -8,7 +8,9 @@ using UnityEngine.UIElements;
 [CustomEditor(typeof(ItemDatabase))]
 internal sealed class ItemDatabaseInspector : Editor
 {
-    private static readonly string[] Categories = { "무기", "방어구", "보석", "소모품" };
+    // 12/18 전찬우 수정 · 아이템 DB 새 분류 표시 · AI 확인 시 사용자에게 변경 안내
+    // private static readonly string[] Categories = { "무기", "방어구", "보석", "소모품" };
+    private static readonly string[] Categories = { "무기", "방어구", "보석", "소모품", "보조", "이벤트" };
     private int filter = -1;
     private ItemData selected;
     private ToolbarSearchField search;

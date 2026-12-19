@@ -72,13 +72,24 @@ namespace OZGL4.Monsters
             else gameObject.SetActive(false);
         }
 
+        // 12/19 전찬우 수정 · 아이템 피격 모션 동기화 · AI 확인 시 사용자에게 변경 안내
+        internal System.Action<MonsterAppearance> ItemHit { get; set; }
+
         private MonsterHealth CreateHealth(int hp)
         {
             var state = new MonsterHealth(hp);
             state.Damaged += changed =>
             {
                 if (this && TryGetComponent<MonsterAppearance>(out var appearance))
+                {
+                    // 12/19 전찬우 수정 · 사망 즉시 처리, 일반 피격만 접촉 시점으로
+                    if (changed.CurrentHp > 0 && ItemHit != null)
+                    {
+                        ItemHit(appearance);
+                        return;
+                    }
                     appearance.React(changed.CurrentHp == 0);
+                }
             };
             state.Defeated += () => Defeated?.Invoke(this);
             return state;

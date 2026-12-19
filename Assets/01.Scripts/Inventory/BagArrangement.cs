@@ -9,6 +9,8 @@ public sealed partial class BagInventory
     {
         if (item == null || preview == null || !items.Contains(item) || item.Data != preview.Data ||
             item.Uid != preview.Uid || IsExpanding || !CanPlace(preview.Record, preview.Position, item)) return false;
+        // 12/18 전찬우 수정 · 거래·전리품 정리 중 봉인 보호 · AI 확인 시 사용자에게 변경 안내
+        if (item.Locked) return false;
         var from = item.Position;
         bool turn = item.QuarterTurns != preview.QuarterTurns;
         if (!turn && from == preview.Position) return true;
@@ -120,6 +122,7 @@ public sealed partial class BagInventory
 
         public bool Unpack(BagItem item)
         {
+            if (item==null || !item.CanRemove) return false;
             if (closed || !Contains(item)) return false;
             // 전리품을 내려놓으면 바닥에서 처음 보였던 방향을 복원한다. 소지품의 방향은 유지한다.
             if (offers.Contains(item))
@@ -130,6 +133,7 @@ public sealed partial class BagInventory
         // Only the draft changes until Commit. Unclaimed offers still go back to the floor.
         public bool Discard(BagItem item)
         {
+            if (item==null || !item.CanRemove) return false;
             if (closed || !Contains(item) || !originals.Remove(item)) return false;
             discarded.Add(source.Find(item.Uid));
             return Grid.Remove(item);

@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+// 가방 좌표는 아래가 +Y. 출구와 사선도 아이콘과 함께 시계 방향으로 회전.
+public static class ItemLinks
+{
+    static readonly Vector2Int[] Step = { Vector2Int.down, Vector2Int.right, Vector2Int.up, Vector2Int.left };
+    public static bool Direct(BagItem item) => item != null && item.Record.category == ItemCategory.Weapon &&
+        (item.Record.Effect != EffectKey.Burn || LeavesEcho(item));
+    public static bool LeavesEcho(BagItem item) => item.Record.id is 11002 or 11008;
+    public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe;
+    public static bool CanEnhance(ItemRecord data) => data.category is ItemCategory.Weapon or ItemCategory.Armor ||
+        data.Effect is EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus or EffectKey.RowBlockBonus;
+    public static bool CanUse(ItemRecord data) => data.category is ItemCategory.Weapon or ItemCategory.Armor or ItemCategory.Consumable ||
+        data.Effect is EffectKey.PulseCore or EffectKey.BladeWheel or EffectKey.Ember or EffectKey.RemedyPouch;
+    public static bool Equipment(BagItem item) => item.Record.category is ItemCategory.Weapon or ItemCategory.Armor;
+    public static bool Touches(BagItem single, BagItem target)
+    {
+        if (target == null || target == single) return false;
+        foreach (var d in Step)
+            if (target.OccupiesLocal(single.Position + d - target.Position)) return true;
+        return false;
+    }
+
+    public static bool Contact(BagItem source,BagItem other)
+    {
+        if (source==null || other==null || source==other) return false;
+        var key=source.Record.Effect;
+        if(key is EffectKey.EchoPearl or EffectKey.TwinRuby or EffectKey.GamblerDie or EffectKey.BladeWheel)
+            return (key==EffectKey.EchoPearl?LeavesEcho(other):Direct(other)) && Touches(source,other);
+        if (key!=EffectKey.PulseCore && !IsPipe(key)) return false;
+        for(int side=0;side<4;side++)
+        {
+            if (key==EffectKey.PulseCore ? side!=(1+source.QuarterTurns)%4 : !Port(source,side))continue;
+            if (!other.OccupiesLocal(source.Position+Step[side]-other.Position))continue;
+            // 12/19 전찬우 · 코어와 관 끝의 룰렛 연결 · AI 확인 시 사용자에게 변경 안내
+            // return Equipment(other) || Port(other,(side+2)%4) ||
+            return Equipment(other) || other.Record.Effect==EffectKey.BladeWheel || Port(other,(side+2)%4) ||
+                (IsPipe(key) && other.Record.Effect==EffectKey.AdjacentAttackBonus);
+        }
+        return false;
+    }
+
+    public static bool HasSpace(BagInventory bag, BagItem item)
+    {
+        foreach (var d in Step)
+        {
+            var cell = item.Position + d;
+            if (bag.IsOpen(cell) && bag.ItemAt(cell)==null) return true;
+        }
+        return false;
+    }
+
+    static bool Port(BagItem pipe, int direction)
+    {
+        int side = (direction - pipe.QuarterTurns + 4) % 4;
+        return pipe.Record.Effect switch {
+            EffectKey.StraightPipe => side == 1 || side == 3,
+            EffectKey.ElbowPipe => side == 0 || side == 3,
+            EffectKey.ForkPipe => side != 1,
+            _ => false
+        };
+    }
+
+    public static List<BagItem> Trace(BagInventory bag, BagItem start, List<BagItem> route = null, Action<BagItem,BagItem> edge = null)
+    {
+        var result = new List<BagItem>();
+        var visited = new HashSet<BagItem> { start };
+        bool ruby = start.Record.Effect == EffectKey.AdjacentAttackBonus;
+        void Walk(Vector2Int from, int dir)
+        {
+            var cell = from + Step[dir];
+            if (!bag.IsOpen(cell)) return;
+            var next = bag.ItemAt(cell);
+            if (next == null || visited.Contains(next)) return;
+            // 홍옥은 기존 무기 판정 유지
+            // if (Equipment(next))
+            if (Equipment(next) || (!ruby && next.Record.Effect==EffectKey.BladeWheel))
+            {
+                if (!ruby || next.Record.category == ItemCategory.Weapon)
+                {
+                    visited.Add(next);
+                    result.Add(next);
+                    edge?.Invoke(bag.ItemAt(from),next);
+                }
+                return;
+            }
+            int back = (dir + 2) % 4;
+            if (!Port(next,back)) return;
+            visited.Add(next);
+            route?.Add(next);
+            edge?.Invoke(bag.ItemAt(from),next);
+            for (int side=0; side<4; side++)
+                if (side != back && Port(next,side)) Walk(cell,side);
+        }
+        if (ruby)
+            for (int dir=0; dir<4; dir++) Walk(start.Position,dir);
+        else Walk(start.Position,(1+start.QuarterTurns)%4);
+        return result;
+    }
+
+    public enum Passage { None, Burn, Stagger, Weaken }
+
+    // 12/18 전찬우 추가 · 투사체 경로와 첫 변환문 판정 공유 · AI 확인 시 사용자에게 변경 안내
+    public readonly struct ProjectilePath
+    {
+        public readonly Vector2Int origin, step;
+        public readonly int open, length, distance;
+        public readonly BagItem gate;
+
+        public Passage Effect => distance switch {
+            1 => Passage.Burn, 2 => Passage.Stagger, >=3 => Passage.Weaken, _ => Passage.None
+        };
+        public int ExtraStagger => Effect==Passage.Stagger ? 2 : 0;
+
+        internal ProjectilePath(Vector2Int origin, Vector2Int step, int open, int length, BagItem gate, int distance)
+        {
+            this.origin=origin;
+            this.step=step;
+            this.open=open;
+            this.length=length;
+            this.gate=gate;
+            this.distance=distance;
+        }
+    }
+
+    public static ProjectilePath Shot(BagInventory bag, BagItem item)
+    {
+        if (item==null || item.Record.Effect is not (EffectKey.WindBow or EffectKey.SteelCrossbow)) return default;
+        bool bow = item.Record.Effect == EffectKey.WindBow;
+        int direction = ((bow ? 3 : 0) + item.QuarterTurns) % 4;
+        var local = new Vector2Int(bow ? 0 : 1, bow ? 1 : 0);
+        var size = new Vector2Int(item.Data.Data.width,item.Data.Data.height);
+        for (int i=0; i<item.QuarterTurns; i++)
+        {
+            local = BagItem.TurnCell(local,size,1);
+            size = new Vector2Int(size.y,size.x);
+        }
+        var origin=item.Position+local;
+        var step=Step[direction];
+        int open=0, length=0, distance=0;
+        BagItem gate=null;
+        for (var cell=origin+step; bag.IsOpen(cell); cell+=step)
+        {
+            var other=bag.ItemAt(cell);
+            if (other!=null && other.Record.Effect!=EffectKey.Gate) break;
+            length++;
+            if (other==null) open++;
+            else if (gate==null)
+            {
+                gate=other;
+                distance=length;
+            }
+        }
+        return new ProjectilePath(origin,step,open,length,gate,distance);
+    }
+
+    public static List<BagItem> NearbyWeapons(BagInventory bag,BagItem center)
+    {
+        var choices = new List<BagItem>();
+        foreach (var d in Step)
+        {
+            var item = bag.ItemAt(center.Position+d);
+            if (Direct(item) && !choices.Contains(item)) choices.Add(item);
+        }
+        return choices;
+    }
+}
