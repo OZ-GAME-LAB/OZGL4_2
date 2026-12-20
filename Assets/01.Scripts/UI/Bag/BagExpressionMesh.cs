@@ -36,8 +36,8 @@ namespace GameLab.UI
                 {
                     float r = Mathf.Sqrt(x*x+y*y);
                     float lens = 1-Ease(.32f,.94f,r);
-                    dx = (pose.pupil-.22f*pose.squint)*x*lens*size.x*.5f;
-                    dy = (pose.pupil+.08f*pose.squint)*y*lens*size.y*.5f;
+                    dx = (pose.magnify+(pose.pupil-.22f*pose.squint)*lens)*x*size.x*.5f;
+                    dy = (pose.magnify+(pose.pupil+.08f*pose.squint)*lens)*y*size.y*.5f;
                 }
                 else if (eyelid)
                 {

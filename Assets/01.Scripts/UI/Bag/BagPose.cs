@@ -8,9 +8,9 @@ namespace GameLab.UI
     internal struct BagPose
     {
         internal Vector2 gaze;
-        internal float smile, wide, pupil, squint, brow, blink, mouth;
+        internal float smile, wide, pupil, magnify, squint, brow, blink, mouth;
         internal float lean, rise, zip, tassel, key, star;
-        internal readonly bool Resting => Abs(smile)+Abs(wide)+Abs(pupil)+Abs(squint)+Abs(brow)+mouth < .001f;
+        internal readonly bool Resting => Abs(smile)+Abs(wide)+Abs(pupil)+Abs(magnify)+Abs(squint)+Abs(brow)+mouth < .001f;
 
         static float Ease(float t) => SmoothStep(0,1,Clamp01(t));
         static float Pulse(float t,float at,float width)
@@ -135,6 +135,22 @@ namespace GameLab.UI
             mouth=.39f*Ease((t-.59f)*4)*(1-Ease((t-1.42f)*3));
             smile=.24f*awe; wide=.75f*awe; pupil=.23f*awe;
             lean=-.5f*awe; rise=1.2f*awe;
+        }
+
+        internal void Prize(float t,bool top)
+        {
+            float power=top?1:.52f;
+            float snap=Pulse(t,.22f,.16f);
+            float awe=Ease(t*12)*(1-.48f*Ease((t-.62f)*1.7f));
+            float grin=Ease((t-.22f)*3.8f);
+            wide=(1.18f*awe+.42f*snap)*power;
+            brow=(.42f*awe+.14f*snap)*power;
+            pupil=(.56f*awe+.14f*snap)*power;
+            magnify=(.17f*awe+.07f*snap)*power;
+            mouth=(.72f*snap+.2f*Pulse(t,.5f,.14f))*power;
+            smile=(.28f*awe+.64f*grin)*power;
+            lean=(-1.35f*awe-.65f*snap)*power;
+            rise=(2.85f*snap-.67f*Pulse(t,.43f,.11f)+awe)*power;
         }
 
         internal void Carry(float seconds,bool rare)

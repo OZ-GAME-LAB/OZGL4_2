@@ -45,7 +45,7 @@ namespace GameLab.UI
         }
         static float Swing(float time,float speed,float fall)=>time<0?0:Mathf.Sin(time*speed)*Mathf.Exp(-time*fall);
 
-        bool Allowed => desk && desk.Show && buddy && buddy.isActiveAndEnabled &&
+        bool Allowed => desk && desk.Show && buddy && !buddy.Stitched && buddy.isActiveAndEnabled &&
             desk.Show.Current=="bag" && !desk.Sorting && !desk.Expanding &&
             !desk.Show.root.HasModal && !desk.Show.root.reduceMotion;
 

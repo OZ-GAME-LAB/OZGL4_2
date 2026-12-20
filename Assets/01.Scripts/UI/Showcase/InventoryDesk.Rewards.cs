@@ -68,6 +68,8 @@ namespace GameLab.UI
         BagInventory.Arrangement arrangement;
         InventoryActions originalActions;
         BagItem heldOffer;
+        bool exclaimed;
+        internal bool ShowingPrize(BagItem item)=>Sorting && (heldOffer==item || heldOffer==null && arrangement.Contains(item));
         InventoryPickButton heldPick;
         Action<int[]> resolved;
         int trayPage;
@@ -158,6 +160,7 @@ namespace GameLab.UI
             sampleTray=sample;
             Live.Changed-=Refresh;
             arrangement=new BagInventory.Arrangement(Live,drops,limit);
+            exclaimed=false;
             Live.Changed+=SourceChanged;
             Model.Changed+=Refresh;
             originalActions=Actions;
@@ -528,6 +531,13 @@ namespace GameLab.UI
             rect.SetParent(Show.root.dragLayer,false);
             rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;
             Grid.BeginPreview(item,heldIcon,library.Find(item),arrangement.CanPack);
+            if(IndexOf(arrangement.Offers,item)>=0){
+                var tier=item.Record.tier;
+                if(tier is ItemTier.Tier2 or ItemTier.Tier3 && !Show.root.reduceMotion){
+                    Show.Bag.Admire(item,tier==ItemTier.Tier3,!exclaimed);
+                    exclaimed|=tier==ItemTier.Tier3;
+                }
+            }
             Show.root.SetDrag(CancelOffer);
             Dragged?.Invoke(item,true);
             DragOffer(item,e,false);

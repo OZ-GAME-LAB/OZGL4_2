@@ -178,7 +178,7 @@ namespace GameLab.UI
             rewards=null;
             Wallet.Deposit(left);
             LootConfirmed?.Invoke(fightNumber,picked);
-            if(map.IsFinalBossCleared)Result(true);
+            if(map.IsFinalBossCleared)StoryResult(true);
             else{
                 combat.Finish();
                 ui.Show("map");

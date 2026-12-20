@@ -50,6 +50,7 @@ namespace GameLab.UI
 
         void OnDisable()
         {
+            EndAside();
             if(ui)ui.Loot?.EndOpening();
             rooms.ShopRequested -= EnterShop;
             rooms.RestRequested -= EnterRest;
@@ -60,7 +61,7 @@ namespace GameLab.UI
             // battlePanel.battle.InspectCost=null;
             // battlePanel.battle.CostChanged=null;
             if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
-            if(battle!=null)battle.BattleEnded-=BattleEnded;
+            if(battle!=null){battle.BattleEnded-=BattleEnded;battle.EnemyActed-=WarnBeforeStrike;}
         }
 
         void Start()
@@ -88,19 +89,30 @@ namespace GameLab.UI
             Wallet.WithdrawUpTo(Wallet.Gold);
             Wallet.Deposit(startMoney);
             ResetServices();
-            if(map.Data==null)map.Generate(0);
+            RestartStory();
+            if(map.Data==null || map.Current!=null)map.Generate(0);
             flow.NewGame();
             ui.Show("village");
         }
 
         void EnterBattle(BattleController next)
         {
-            if(battle!=null)battle.BattleEnded-=BattleEnded;
+            if(battle!=null){battle.BattleEnded-=BattleEnded;battle.EnemyActed-=WarnBeforeStrike;}
             battle=next;
+            int borrowed=story?.TakeLoan(map.Current?.Type==NodeType.FinalBoss)??0;
+            if(borrowed!=0){
+                if(borrowed==1)next.TurnStarted+=DefendOnce;
+                else if(next.Pack!=null)next.Pack.LendAttack();
+            }
+            void DefendOnce(int turn){
+                next.TurnStarted-=DefendOnce;
+                if(turn==1)player.AddBlock(6);
+            }
             fightNumber++;
             rewards=null;
             paid=false;
             battle.BattleEnded+=BattleEnded;
+            ListenForStrike();
             fighting=true;
             ui.Park();
             if (meters) meters.Unbind();
@@ -207,6 +219,7 @@ namespace GameLab.UI
             resolving=true;
             fighting=false;
             battle.BattleEnded-=BattleEnded;
+            battle.EnemyActed-=WarnBeforeStrike;
             // if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
             // 마지막 피격 연출 대기
             StartCoroutine(Settle(victory,battle));
@@ -225,9 +238,17 @@ namespace GameLab.UI
             if(banner)banner.Unbind();
             battlePanel.gameObject.SetActive(false);
             ui.tooltip.Hide();
-            if(!victory){Result(false);yield break;}
+            FinishResolution();
+        }
+
+        void FinishResolution()
+        {
+            if(battle.Phase==BattlePhase.Lost){StoryResult(false);return;}
+            if(battle.Phase!=BattlePhase.Won)return;
             won++;
-            StartReward();
+            if(story?.Read(6)==true && map.Current?.Type==NodeType.MidBoss && !story.Read(7))
+                ReadStory(7,StartReward);
+            else StartReward();
         }
 
         void Result(bool victory)
@@ -250,6 +271,7 @@ namespace GameLab.UI
             finishRoom=leave;
             BeginRest();
             ui.Show("rest");
+            Campfire();
         }
 
         void ShowEvent(int change,Action leave)
@@ -257,6 +279,7 @@ namespace GameLab.UI
             deltaHp=change;
             finishRoom=leave;
             ui.Show("event/done");
+            AfterTrail();
         }
 
         void Depart(bool heal=false)
@@ -353,7 +376,7 @@ namespace GameLab.UI
 
         internal bool Command(string id)
         {
-            if(Root.HasModal || Root.Dragging || Opening)return true;
+            if(Reading || Root.HasModal || Root.Dragging || Opening)return true;
             if(ui.active==null)return true;
             var screen=ui.active.screen;
             // 지연 입력의 연습 화면 진입 차단
@@ -368,7 +391,7 @@ namespace GameLab.UI
                 return false;
             }
             if(screen=="title"){
-                if(id=="start"){NewGame();return true;}
+                if(id=="start"){ChooseMode();return true;}
                 if(id=="exit"){flow.Quit();return true;}
                 if(id=="variant:start"){ToTitle();return true;}
                 return false;
@@ -385,6 +408,7 @@ namespace GameLab.UI
 
         internal bool Back()
         {
+            if(Reading)return true;
             if(inMenu){Resume();return true;}
             if(ui.Current=="result" || ui.Current=="result/loss"){ToTitle();return true;}
             if(ui.Current=="event/done"){Depart();return true;}
@@ -396,6 +420,8 @@ namespace GameLab.UI
 
         void Update()
         {
+            JourneyTick();
+            if(Reading)return;
             if(Opening){
                 if(Keyboard.current?.escapeKey.wasPressedThisFrame==true)ui.Loot.SkipOpening();
                 else ui.Loot.AdvanceOpening(Mathf.Min(.09f,Time.unscaledDeltaTime));

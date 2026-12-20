@@ -9,6 +9,7 @@ namespace GameLab.UI
         public UiStyle style;
         public BagFace face;
         public ManaStrip mana;
+        [SerializeField] BagInlay inlay;
         public BagGrid grid;
         public RectTransform rig,body,contentClip,footer,actionSlot,speechAnchor,zip;
         public RectTransform[] joints;
@@ -66,7 +67,10 @@ namespace GameLab.UI
             ask.onClick.AddListener(TouchFace);
             action.Clicked+=b=>Requested?.Invoke("action");
         }
-        void OnEnable(){root=GetComponentInParent<UiRoot>();}
+        void OnEnable(){
+            root=GetComponentInParent<UiRoot>();
+            if(Owner && Owner.Run)Wear(Owner.Run.Outfit);
+        }
         void OnDisable(){
             DrivenByTransition=false;
             FinishArrival();
@@ -114,11 +118,7 @@ namespace GameLab.UI
         }
         public void Say(string line,bool instant=false){
             if(aside || Poked && !spoken)EndExpression();
-            // battleSpeech=Owner && Owner.Run && Owner.Run.battlePanel.bag==this && !string.IsNullOrEmpty(line)?1.35f:0;
-            // speechAnchor.gameObject.SetActive(!string.IsNullOrEmpty(line));
-            // speech.textWrappingMode=speechAnchor.sizeDelta.y<72f?TMPro.TextWrappingModes.NoWrap:TMPro.TextWrappingModes.Normal;
-            // speech.enableAutoSizing=true;speech.fontSizeMin=16.8f;speech.fontSizeMax=20.4f;
-            bool visible=!string.IsNullOrWhiteSpace(line);
+            bool visible=!Stitched && !string.IsNullOrWhiteSpace(line);
             speechAnchor.gameObject.SetActive(visible);
             speech.enableAutoSizing=false;
             speech.textWrappingMode=TextWrappingModes.Normal;
@@ -137,7 +137,7 @@ namespace GameLab.UI
         string FitSpeech(string line){
             var topLeft=speechAnchor.anchoredPosition+new Vector2(speechAnchor.rect.xMin,speechAnchor.rect.yMax);
             float inset=speech.margin.x+speech.margin.z;
-            float limit=topLeft.y>0?264f:352f;
+            float limit=Direction?410f:topLeft.y>0?264f:352f;
             float natural=speech.GetPreferredValues(line).x;
             if(natural>limit-4){
                 var paragraphs=line.Split('\n');
@@ -152,22 +152,33 @@ namespace GameLab.UI
             return line;
         }
 
-        // 공백만 줄바꿈으로 교체해 입 모양과 글자 표시 시점 유지
+        // 한 줄에 들어가는 문장은 그대로 둔다. 공백 하나만 바꿔 글자와 음성 인덱스를 유지한다.
         string WrapWords(string text,float limit,float inset){
             int start=0;
             while(start<text.Length){
-                float full=speech.GetPreferredValues(text.Substring(start)).x;
-                if(full<=limit)break;
-                float goal=(full-inset)/Mathf.Ceil((full-inset)/(limit-inset));
+                float full=speech.GetPreferredValues(text.Substring(start)).x-inset;
+                float room=limit-inset;
+                if(full<=room)break;
+                int rows=Mathf.CeilToInt(full/room);
+                float goal=full/rows;
                 int split=-1;
                 float best=float.MaxValue;
                 for(int i=text.IndexOf(' ',start+1);i>=0;i=text.IndexOf(' ',i+1)){
-                    float width=speech.GetPreferredValues(text.Substring(start,i-start)).x;
-                    if(width>limit)break;
-                    float error=Mathf.Abs(width-inset-goal);
-                    if(error>best)break;
+                    float width=speech.GetPreferredValues(text.Substring(start,i-start)).x-inset;
+                    if(width>room)break;
+                    if(char.IsWhiteSpace(text[i-1]) || i+1>=text.Length || char.IsWhiteSpace(text[i+1]))continue;
+                    float rest=full-width;
+                    float cost=Mathf.Abs(width-goal);
+                    // 문장 끝, 이어지는 절, 길이 균형 순. 다음 줄이 넘치거나 한두 글자만 남으면 피한다.
+                    char end=text[i-1];
+                    if(end is '.' or '?' or '!' or '…' or '。')cost-=room*.47f;
+                    else if(end is ',' or '면' or '땐' or '에')cost-=room*.17f;
+                    if(width<speech.fontSize*2.5f || rest<speech.fontSize*3)cost+=room;
+                    if(rest>room*(rows-1) && speech.GetPreferredValues(text.Substring(i+1)).x-inset>room*(rows-1))
+                        cost+=room*2;
+                    if(cost>=best)continue;
                     split=i;
-                    best=error;
+                    best=cost;
                 }
                 if(split<0)break;
                 text=text.Substring(0,split)+"\n"+text.Substring(split+1);
@@ -178,6 +189,9 @@ namespace GameLab.UI
         public void SetFolded(bool state,bool animate)=>SetFolded(state,animate,true);
         internal void SetFolded(bool state,bool animate,bool sound){
             Folded=state;
+            // 표시만 바꾼다. 닫혀 있을 때도 현재 마나와 예약량은 계속 갱신된다.
+            mana.gameObject.SetActive(!state);
+            if(inlay)inlay.gameObject.SetActive(state);
             bool reduce=root&&root.reduceMotion;
             if(!animate || reduce)landing=1;
             if(animate&&!reduce){
@@ -201,6 +215,7 @@ namespace GameLab.UI
         }
         public void React(BagReaction kind)=>React(kind,true);
         internal void React(BagReaction kind,bool sound){
+            lastReaction=kind;
             motionTime=0;
             var m=style.bag;
             strength=kind switch {BagReaction.Close=>-.82f,BagReaction.Open=>.98f,BagReaction.Attack=>m.lunge/6,
@@ -220,7 +235,8 @@ namespace GameLab.UI
             if(!reduce && previous>0 && folded==0)landing=0;
             else if(landing<1)landing=reduce?1:Mathf.Min(1,landing+dt);
             if(previous!=folded)FoldPose();
-            Perform(dt,reduce);mana.Tick(time,dt,reduce);
+            Perform(dt,reduce);
+            if(!Folded)mana.Tick(time,dt,reduce);
             if(battleSpeech>0 && !aside && !face.Speaking){
                 battleSpeech-=dt;
                 if(battleSpeech<=0)speechAnchor.gameObject.SetActive(false);

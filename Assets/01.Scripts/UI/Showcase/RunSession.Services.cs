@@ -77,6 +77,7 @@ namespace GameLab.UI
                     Attempts--;
                     Button(2,UiShowcase.MapReturnCaption,"forge-back");
                     forge.Complete(Wallet.Gold);
+                    AfterForge();
                     return true;
             }
             return false;
@@ -88,9 +89,11 @@ namespace GameLab.UI
             trading=true;
             try{
                 int change=market.Delta;
+                var kind=market.Selected.Record.category;
                 if(!market.Confirm(Wallet.Gold,Wallet.Gold+change>=0))return;
                 if(change<0)Wallet.WithdrawUpTo(-change);
                 else Wallet.Deposit(change);
+                AtMarket(change,kind);
                 Status();
                 Root.Play(Root.style.sounds.select);
             }

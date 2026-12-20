@@ -103,16 +103,23 @@ namespace GameLab.UI
             return y>=top && y<=bottom;
         }
         void DrawEye(float shut){
-            float t=.5f+.315f*Mathf.Clamp(pose.gaze.x,-1,1);
-            EyeLimits(t,out float top,out float bottom);
-            float x=eye.left+eye.span*t, y=Mathf.Lerp(top,bottom,.49f+.37f*pose.gaze.y);
+            // 눈꼬리가 좁아질수록 상하 이동 폭을 줄인다. 위아래를 봐도 동공 중심이 가죽 뒤로 빠지지 않는다.
             var size=bed.rectTransform.sizeDelta;
-            iris.rectTransform.anchoredPosition=new Vector2((x-eye.width*.5f)*size.x,-(y-eye.height*.5f)*size.y);
+            var pupil=iris.rectTransform;
+            var radius=pupil.sizeDelta*.5f;
+            var edge=radius*(1+pose.magnify);
+            float reach=Mathf.Min(.305f,.5f-edge.x/(size.x*eye.span));
+            float t=.5f+Mathf.Max(0,reach)*Mathf.Clamp(pose.gaze.x,-1,1);
+            EyeLimits(t,out float top,out float bottom);
+            float height=(bottom-top)*size.y;
+            float travel=Mathf.Clamp(height*.5f-edge.y*.29f,0,height*.32f);
+            float x=(eye.left+eye.span*t)*size.x;
+            float y=(top+bottom)*.5f*size.y+travel*Mathf.Clamp(pose.gaze.y,-1,1);
+            pupil.anchoredPosition=new Vector2(x-radius.x,radius.y-y);
             var art=lids[Mathf.RoundToInt(Mathf.Clamp01(shut)*(lids.Length-1))];
             if(lid.sprite!=art)lid.sprite=art;
         }
-        // float Duration(char c)=>timing.syllableTime*(char.IsWhiteSpace(c)?.45f:char.IsPunctuation(c)?2.7f:1.15f);
-        float Duration(char c)=>letterSeconds*(char.IsWhiteSpace(c)?.45f:char.IsPunctuation(c)?1.8f:1f);
+        float Duration(char c)=>c=='…'?.16f:letterSeconds*(char.IsWhiteSpace(c)?.45f:char.IsPunctuation(c)?1.8f:1f);
         static float Weight(char c){
             if(char.IsWhiteSpace(c)||char.IsPunctuation(c))return 0;
             if(c<'가'||c>'힣')return .58f;

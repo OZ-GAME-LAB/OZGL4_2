@@ -440,14 +440,18 @@ namespace GameLab.UI
     {
         public RunMap routes;
 
-        void PresentMap() => routes.Present(Page, map, Root.reduceMotion);
+        void PresentMap()
+        {
+            routes.Present(Page, map, Root.reduceMotion);
+            OfferDiscovery();
+        }
 
         bool MapCommand(string command)
         {
             if (routes.Entering) return true;
             if (command == "center") { routes.Center(); return true; }
             if (command != "travel") return false;
-            routes.Travel();
+            BeginTravel();
             return true;
         }
     }

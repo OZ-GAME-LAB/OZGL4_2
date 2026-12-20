@@ -32,9 +32,11 @@ namespace GameLab.UI
             pose.brow=Lerp(pose.brow,goal.brow,ease);
             pose.squint=Lerp(pose.squint,goal.squint,ease);
             pose.wide=Lerp(pose.wide,goal.wide,1-Exp(-dt*14));
+            pose.magnify=Lerp(pose.magnify,goal.magnify,1-Exp(-dt*22));
             pose.pupil=Clamp(focus.Follow(goal.pupil,3.2f,.66f,dt),-.37f,.51f);
             pose.mouth=Lerp(pose.mouth,goal.mouth,1-Exp(-dt*38));
-            pose.blink=Clamp01(Max(goal.blink,.31f*pose.squint+Min(.074f,velocity.magnitude*.008f)));
+            // 보간 속도의 작은 변화가 매 프레임 눈꺼풀 그림을 바꾸지 않게 한다.
+            pose.blink=Clamp01(Max(goal.blink,.31f*pose.squint));
             pose.lean=lead.Follow(goal.lean-.38f*pose.gaze.x,2.12f,.74f,dt);
             pose.rise=breath.Follow(goal.rise-.58f*pose.gaze.y+.46f*pose.mouth,2.9f,.7f,dt);
 

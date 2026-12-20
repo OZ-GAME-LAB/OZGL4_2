@@ -19,9 +19,11 @@ namespace GameLab.UI
         void TouchFace()
         {
             if(!root || root.CapturesGameInput || Arriving || Owner && Owner.Loot?.Opening==true)return;
+            if(Stitched){if(!Folded)face.Look(new Vector2(0,.83f),.48f);return;}
             var cursor=Pointer.current;
             if(!Owner || Owner.active?.screen=="dialogue" || Folded || cursor==null ||
                !cursor.press.wasReleasedThisFrame || !face.HitsEye(cursor.position.ReadValue())){
+                if(AskInBattle())return;
                 Requested?.Invoke("talk");
                 return;
             }
@@ -83,6 +85,9 @@ namespace GameLab.UI
 
         void EndExpression()
         {
+            treasure=null;
+            JourneySpeaking=false;
+            remark=Remark.None;
             Expression=BagExpression.None;
             preview=false;
             if(!aside)return;
@@ -96,7 +101,7 @@ namespace GameLab.UI
         void Comment(string text,AudioClip voice)
         {
             spoken=true;
-            if(!Owner || !root || root.CapturesGameInput ||
+            if(Stitched || !Owner || !root || root.CapturesGameInput ||
                speechAnchor.gameObject.activeSelf || face.Speaking || Folded || Arriving)return;
             float now=Time.unscaledTime;
             if(!preview){
@@ -134,8 +139,67 @@ namespace GameLab.UI
             if(!spoken && expressionTime>=delay)Comment(line,clip);
         }
 
+        BagItem treasure;
+        bool coveted;
+        // 정리 중인 내 짐과 이번에 주운 물건을 구분한다. 집는 소리 다음에 감탄이 따라온다.
+        internal void Admire(BagItem item,bool top,bool first)
+        {
+            if(!isActiveAndEnabled || !root || root.reduceMotion || Folded || Arriving)return;
+            EndExpression();
+            var story=Owner.Run?Owner.Run.Conversation:null;
+            if(first && top){
+                string line=story?.Tone("오! 그건 꼭 챙기자.","얘들아, 저거 좀 봐!","오. 그거 나 줘.")??"오! 그건 꼭 챙기자.";
+                Comment(line,story==null?face.timing.idleVoice:null);
+            }
+            treasure=item;
+            coveted=top;
+            expressionTime=dragTime=quiet=0;
+            sincePlaced=10;
+            voice=default;
+        }
+
+        bool Admiring(float dt,bool reduced)
+        {
+            if(treasure==null)return false;
+            bool held=grid.Preview!=null && root.Dragging;
+            if(reduced || Folded || Arriving || root.HasModal || root.IsBlocked || !Owner.inventory ||
+               !Owner.inventory.ShowingPrize(treasure) || root.Dragging && !held){
+                EndExpression();
+                return false;
+            }
+            var pose=new BagPose{gaze=face.Aim()};
+            expressionTime+=dt;
+            if(held){
+                dragTime+=dt;
+                pose.gaze=face.FollowItem(root.dragLayer.TransformPoint(grid.PointerCenter));
+                pose.Prize(dragTime,coveted);
+            }else{
+                sincePlaced+=dt;
+                if(sincePlaced<1.66f)pose.Land(sincePlaced,coveted,placedAt);
+                else pose.Prize(expressionTime,coveted);
+                if(!aside && sincePlaced<1.66f){treasure=null;return false;}
+            }
+            face.Tick(dt,false,pose,expressionTime<1.24f || face.Speaking);
+            if(aside && Owner.Run && Owner.Run.Conversation!=null)
+                voice.Tick(Owner.Run,speech.text,speech.maxVisibleCharacters,dt,false,.74f,face.timing.idleVoice);
+            if(expressionTime>=2.06f && !face.Speaking){
+                EndExpression();
+                dragTime=2;
+            }
+            return true;
+        }
+
         void Perform(float dt,bool reduced)
         {
+            if(Direction && Direction.Busy){Direction.Direct(dt,reduced);return;}
+            if(Stitched){QuietWatch(dt,reduced);return;}
+            if(!Poked && InStoryBattle){BattlePerformance(dt,reduced);return;}
+            if(Admiring(dt,reduced))return;
+            if(JourneySpeaking){
+                if(!AtCounter || Folded || root.CapturesGameInput || grid.IsDragging ||
+                   Owner.tooltip && Owner.tooltip.panel.gameObject.activeInHierarchy)EndExpression();
+                else{JourneyPose(dt,reduced);return;}
+            }
             bool low=Owner && Owner.LowHealth;
             bool drained=mana.Limit>0 && mana.Value==0;
             bool lostHealth=low && !hurt;
@@ -178,7 +242,8 @@ namespace GameLab.UI
                     pose.Carry(dragTime,(int)held.Record.tier>=2);
                 }
             }else if(!paused && !Folded){
-                if(!preview && wasOpening && Owner && Owner.FirstLoot)BeginExpression(BagExpression.Strap);
+                if(AtCounter){quiet=0;}
+                else if(!preview && wasOpening && Owner && Owner.FirstLoot)BeginExpression(BagExpression.Strap);
                 else if(!preview && lostHealth)BeginExpression(BagExpression.Hurt);
                 else if(!preview && exhausted && !low)BeginExpression(BagExpression.Empty);
                 else if(!quietSpent && quiet>=QuietSeconds && Expression==BagExpression.None && !hurt && !empty){
