@@ -38,10 +38,25 @@ namespace Dungeon
             if (generateOnStart) Generate(seed);
         }
 
+        private int ResolveMidBossFloor()
+        {
+            // 편성표에 중간 보스가 한 층으로 고정돼 있을 때만 지도에 반영한다.
+            var data = DataManager.Instance;
+            if (data == null) return rules.midBossFloorNumber;
+
+            var groups = data.GetMonsterGroupsByGrade(MonsterGrade.MidBoss);
+            if (groups.Count == 0) return rules.midBossFloorNumber;
+
+            int floor = groups[0].minRound;
+            if (floor <= 1 || floor >= rules.floorCount) return rules.midBossFloorNumber;
+            return groups.TrueForAll(g => g.minRound == floor && g.maxRound == floor)
+                ? floor : rules.midBossFloorNumber;
+        }
+
         public void Generate(int newSeed)
         {
             int useSeed = newSeed != 0 ? newSeed : Environment.TickCount;
-            Data = MapGenerator.Generate(useSeed, rules);
+            Data = MapGenerator.Generate(useSeed, rules, ResolveMidBossFloor());
             Current = null;
 
             if (logMap) Debug.Log(ToText(Data));

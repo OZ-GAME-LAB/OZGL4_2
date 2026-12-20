@@ -12,9 +12,8 @@ namespace Dungeon
         [Tooltip("전체 층 수. 마지막 층은 최종 보스")]
         [Min(2)] public int floorCount = 15;
 
-        // 2026-12-18 한승범 | 예전 midBossFloor(7)와 이름을 다르게 해서 프리팹·씬에 남은 옛 값이 쓰이지 않게 함
-        [Tooltip("중간 보스 층 (우리 게임 고정 규칙)")]
-        [Min(2)] public int midBossFloorNumber = 5;
+        [Tooltip("몬스터 편성표에서 중간 보스 층을 정할 수 없을 때 쓸 층")]
+        [Min(2)] public int midBossFloorNumber = 7;
 
         [Header("격자 (슬더슬: 7열, 길 6개)")]
         [Tooltip("가로 칸 수. 슬롯의 Lane 은 0 ~ (columns-1)")]
@@ -57,7 +56,7 @@ namespace Dungeon
     /// </summary>
     public static class MapGenerator
     {
-        public static MapData Generate(int seed, MapRules rules)
+        public static MapData Generate(int seed, MapRules rules, int? midBossFloor = null)
         {
             // UnityEngine.Random은 전역 상태라 다른 코드가 호출하면 결과가 바뀐다 → System.Random 사용
             var rng = new System.Random(seed);
@@ -83,8 +82,9 @@ namespace Dungeon
 
             // 1) 보스 층
             var bossFloors = new List<int>();
-            if (rules.midBossFloorNumber > 1 && rules.midBossFloorNumber < floorCount)
-                bossFloors.Add(rules.midBossFloorNumber);
+            int mid = midBossFloor ?? rules.midBossFloorNumber;
+            if (mid > 1 && mid < floorCount)
+                bossFloors.Add(mid);
             bossFloors.Add(floorCount);
 
             foreach (int b in bossFloors)
