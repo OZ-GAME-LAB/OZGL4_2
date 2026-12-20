@@ -8,6 +8,10 @@ namespace OZGL4.BattleCore
     // 12/18 전찬우 추가 · 직격 예측과 실제 공격 계산 공유 · AI 확인 시 사용자에게 변경 안내
     public sealed partial class BattlePack
     {
+        // 가방에 맡긴 첫 공격. 미리보기는 복사본에서만 소모한다.
+        int borrowedPower;
+        internal void LendAttack()=>borrowedPower=5;
+
         public sealed class Strike
         {
             public int power,damage,stagger;
@@ -71,6 +75,7 @@ namespace OZGL4.BattleCore
                 if (echoPlus) hit.stagger+=2;
             }
             if (!boosted) hit.power+=boost;
+            hit.power+=borrowedPower;
             if (item==lucky)
             {
                 var die=Find(EffectKey.GamblerDie);
@@ -104,7 +109,7 @@ namespace OZGL4.BattleCore
             return hit;
         }
 
-        int BasicPower(int amount) => battle.Statuses.ModifyPlayerDamage(amount+echo*3+(boosted?0:boost));
+        int BasicPower(int amount) => battle.Statuses.ModifyPlayerDamage(amount+echo*3+borrowedPower+(boosted?0:boost));
         internal int Basic(int slot,int amount) =>
             enemies.DirectHit(slot,BasicPower(amount),false,piercing,100,false);
 
@@ -116,6 +121,7 @@ namespace OZGL4.BattleCore
 
         void SpendDirect(int slot)
         {
+            borrowedPower=0;
             piercing=false;
             if(boost>0)boosted=true;
             if (mark>=0 && Math.Abs(mark-slot)==1 && Alive(mark))

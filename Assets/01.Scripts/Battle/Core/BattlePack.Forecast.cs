@@ -194,6 +194,7 @@ namespace OZGL4.BattleCore
             mark = live.mark;
             markPlus = live.markPlus;
             boost = live.boost;
+            borrowedPower = live.borrowedPower;
             boosted = live.boosted;
         }
 
