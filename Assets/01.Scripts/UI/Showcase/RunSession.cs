@@ -51,6 +51,7 @@ namespace GameLab.UI
         void OnDisable()
         {
             EndAside();
+            StopSequence();
             if(ui)ui.Loot?.EndOpening();
             rooms.ShopRequested -= EnterShop;
             rooms.RestRequested -= EnterRest;
@@ -98,6 +99,7 @@ namespace GameLab.UI
         void EnterBattle(BattleController next)
         {
             if(battle!=null){battle.BattleEnded-=BattleEnded;battle.EnemyActed-=WarnBeforeStrike;}
+            StopSequence();
             battle=next;
             int borrowed=story?.TakeLoan(map.Current?.Type==NodeType.FinalBoss)??0;
             if(borrowed!=0){
@@ -120,6 +122,7 @@ namespace GameLab.UI
             ShowCommands();
             if(battlePanel.battle.turnBanner)
                 battlePanel.battle.turnBanner.Bind(battle,combat.GetComponent<OZGL4.Monsters.ChaTierView>(),battlePanel,Root);
+            BeginSequence(BossShot.Intro);
         }
 
         void BattleLabels()
@@ -222,6 +225,8 @@ namespace GameLab.UI
             battle.EnemyActed-=WarnBeforeStrike;
             // if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
             // 마지막 피격 연출 대기
+            StopSequence();
+            if(victory)BeginSequence(BossShot.Fall);
             StartCoroutine(Settle(victory,battle));
         }
 
@@ -235,9 +240,25 @@ namespace GameLab.UI
             while(victory && owner==battle && isActiveAndEnabled && !Root.reduceMotion && cue && cue.FinishingGrowth)
                 yield return null;
             if(owner!=battle || !isActiveAndEnabled)yield break;
+            // 마지막 적중 알림 이후에도 공격 모델이 원위치로 돌아오는 시간이 남는다.
+            if(!victory && !Root.reduceMotion && IsBossBattle &&
+                combat.TryGetComponent<OZGL4.Monsters.ChaTierView>(out var actors))
+            {
+                while(actors && actors.Tracks(owner) && actors.PlayingActions && owner==battle &&
+                      isActiveAndEnabled && !Root.reduceMotion) yield return null;
+                if(owner!=battle || !isActiveAndEnabled)yield break;
+                BeginSequence(BossShot.Triumph);
+            }
             if(banner)banner.Unbind();
             battlePanel.gameObject.SetActive(false);
             ui.tooltip.Hide();
+            if(sequence!=null)
+            {
+                // 전투 상단 버튼이 화면에서 빠진 뒤 카메라를 전환한다.
+                yield return new WaitForSecondsRealtime(.2f);
+                if(owner!=battle || !isActiveAndEnabled)yield break;
+                if(sequence!=null){sequence.Reveal();yield break;}
+            }
             FinishResolution();
         }
 

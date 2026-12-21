@@ -11,7 +11,7 @@ namespace GameLab.UI
         {
             get
             {
-                if(!fighting || resolving || inMenu || battle==null ||
+                if(!fighting || resolving || inMenu || sequence!=null || battle==null ||
                    battle.Phase!=BattlePhase.PlayerTurn || player.IsDead || Root.CapturesGameInput)return false;
                 var hud=battlePanel.battle;
                 var banner=hud.turnBanner;
@@ -22,7 +22,7 @@ namespace GameLab.UI
         // 이미 시작한 짧은 한마디는 평타를 눌러도 끝까지 들린다. 전투 안내와 팝업에는 즉시 양보한다.
         internal bool DuringStrike {
             get {
-                if(!fighting || resolving || inMenu || battle==null || player.IsDead ||
+                if(!fighting || resolving || inMenu || sequence!=null || battle==null || player.IsDead ||
                    battle.Phase!=BattlePhase.PlayerTurn || Root.CapturesGameInput || story?.Hunt!=true)return false;
                 var hud=battlePanel.battle;
                 var banner=hud.turnBanner;

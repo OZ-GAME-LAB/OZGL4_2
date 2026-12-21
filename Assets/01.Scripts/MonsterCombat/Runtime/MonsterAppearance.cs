@@ -106,7 +106,17 @@ namespace OZGL4.Monsters
         AnimationMixerPlayable mixer;
         PlayableGraph graph;
         float elapsed;
-        bool hideAfterDeath;
+        bool hideAfterDeath, temporaryVisual;
+
+        // 보스가 쓰러질 때는 이미 분리된 외형의 시간만 제어한다.
+        internal MonsterAppearance DefeatVisual { get; private set; }
+        internal float? DefeatTime { get; set; }
+        internal float DeathLength => death.length;
+        internal void EndDefeat()
+        {
+            gameObject.SetActive(false);
+            if (temporaryVisual) Destroy(gameObject);
+        }
         public bool Dying => pose == Pose.Death && graph.IsValid();
 
         [Header("Tier presentation")]
@@ -138,6 +148,24 @@ namespace OZGL4.Monsters
         }
 
 
+
+        // 보스가 이긴 경우에만 전용 동작을 기존 그래프에 추가한다.
+        internal bool AddPresentationClip(AnimationClip clip)
+        {
+            if (!clip || !graph.IsValid() || Reacting) return false;
+            foreach (var track in tracks)
+                if (track.GetAnimationClip() == clip) return true;
+            int slot = tracks.Length;
+            var extra = AnimationClipPlayable.Create(graph, clip);
+            extra.SetSpeed(0);
+            mixer.SetInputCount(slot + 1);
+            graph.Connect(extra, 0, mixer, slot);
+            mixer.SetInputWeight(slot, 0);
+            System.Array.Resize(ref tracks, slot + 1);
+            System.Array.Resize(ref previous, slot + 1);
+            tracks[slot] = extra;
+            return true;
+        }
 
         // 기존 그래프에서 대기, 이동, 행동을 합성한다. 피해 판정과 루트 위치는 바꾸지 않는다.
         // 다음 전체 자세 평가 전에 보조 클립의 관절 회전만 읽는다.
@@ -336,7 +364,8 @@ namespace OZGL4.Monsters
             copy.SetGround(floor);
             copy.React(true);
             copy.HideAfterDeath();
-            Destroy(visual, death.length + .1f);
+            copy.temporaryVisual = true;
+            DefeatVisual = copy;
             return visual;
         }
 
@@ -478,6 +507,12 @@ namespace OZGL4.Monsters
         void LateUpdate()
         {
             if (!graph.IsValid()) return;
+            if (Dying && DefeatTime is float seconds)
+            {
+                transition = seconds;
+                Sample(Mathf.Min(seconds, death.length - .0001f));
+                return;
+            }
             elapsed += Time.deltaTime;
             if (charging)
             {
@@ -502,7 +537,7 @@ namespace OZGL4.Monsters
                               * (1.18f + .12f * Mathf.Sin(chargingTime * 4)),
                 _ => elapsed % length
             });
-            if (hideAfterDeath && elapsed >= length) gameObject.SetActive(false);
+            if (hideAfterDeath && elapsed >= length) EndDefeat();
         }
     }
 }
