@@ -11,6 +11,7 @@ namespace OZGL4.BattleCore
         {
             public int cost;
             public string error;
+            public int MissingMana { get; internal set; }
             public readonly List<BagItem> steps=new();
             public readonly List<BagItem> pipes=new();
             public bool Valid => error==null;
@@ -107,7 +108,10 @@ namespace OZGL4.BattleCore
                 plan.cost=plan.MayAwaken?Math.Max(minimum,actor.CurrentMp):minimum;
             }
             if (plan.Valid && (plan.Wheel!=null || plan.steps.Any(NeedsTarget)) && !Alive(battle.ResolveTarget(slot))) plan.error="공격할 대상이 없어.";
-            if (plan.Valid && !actor.CanUseMp(plan.cost)) plan.error=$"마나가 {plan.cost-actor.CurrentMp} 더 필요해.";
+            if (plan.Valid && !actor.CanUseMp(plan.cost)){
+                plan.MissingMana=plan.cost-actor.CurrentMp;
+                plan.error=$"마나가 {plan.MissingMana} 더 필요해.";
+            }
             return plan;
         }
 
@@ -129,10 +133,13 @@ namespace OZGL4.BattleCore
             return amount;
         }
 
-        public bool TryUse(BagItem item,int slot,out string message)
+        public bool TryUse(BagItem item,int slot,out string message)=>TryUse(item,slot,out message,out _);
+
+        internal bool TryUse(BagItem item,int slot,out string message,out int missingMana)
         {
             slot=battle.ResolveTarget(slot);
             Plan plan=Preview(item,slot);
+            missingMana=plan.MissingMana;
             message=plan.error;
             if (!plan.Valid || revealing) return false;
             var d=item.Record;

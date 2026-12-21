@@ -161,6 +161,8 @@ namespace GameLab.UI
             if(active.screen=="village"){
                 var stats=currentPanel.Find("panel_j-stats_0").texts;
                 stats[1].text=previewHP+" / 48";
+                stats[2].text="최대 마나";
+                stats[3].text=active.limit.ToString();
                 stats[5].text=testBag.Inventory.UsedCount+" / "+testBag.Inventory.OpenCount;
             }
             if(active.screen=="result" && wins>0){
@@ -171,14 +173,10 @@ namespace GameLab.UI
             if(InBattle){
                 var player=currentPanel.Find("hud_traveller_0");
                 if(player!=null)player.texts[1].text="LV. "+testLevel.Level.ToString("00");
-                if(previewHP!=38 && active.mode!="danger"){
-                    currentPanel.battle.ShowStatus(previewHP,48,0,previewHP);
-                    if(readout!=null && readout.texts.Length>=4 && selection==null &&
-                        int.TryParse(readout.texts[1].text,out int hp) && hp==38 &&
-                        int.TryParse(readout.texts[3].text,out int remaining)){
-                        readout.texts[1].text=previewHP.ToString();
-                        readout.texts[3].text=(remaining+previewHP-hp).ToString();
-                    }
+                if(player!=null && player.anchor.gameObject.activeSelf){
+                    int hp=active.mode=="danger" && int.TryParse(player.texts[2].text,out var low)?low:previewHP;
+                    int.TryParse(player.texts[4].text,out int block);
+                    currentPanel.battle.ShowStatus(hp,48,block,hp);
                 }
             }
             PresentWallet();

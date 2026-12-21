@@ -1,49 +1,21 @@
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace GameLab.UI
 {
     internal sealed partial class BattleGuide
     {
-        readonly RectTransform slot, readout, tip;
+        readonly RectTransform slot,tip;
         readonly UiRoot root;
-        readonly UiWidget hero;
-        readonly Vector2 heroHome;
-        readonly BattleRibbon ribbon;
         const float MaxGrowth=.28f;
         const float BagLift=7;
 
-        BattleRibbon SetBattleRow(UiWidget card)
-        {
-            hero.anchor.anchoredPosition=heroHome+new Vector2(58,-13);
-            for(int i=0;i<5;i++)
-            {
-                var anchor=hero.texts[i].rectTransform;
-                anchor.anchoredPosition=new Vector2(anchor.anchoredPosition.x,i<2?-13:-57);
-            }
-            card.graphic.enabled=false;
-            card.anchor.anchoredPosition=hero.anchor.anchoredPosition+new Vector2(514,-3);
-            UiWidget.Place(fixedIcon.rectTransform,new Rect(39,12,28,28));
-            HudLayout.Line(fixedText[0],77,26,180,21,min:16);
-            HudLayout.Line(fixedText[1],241,26,56,25,TextAlignmentOptions.MidlineRight,18);
-            HudLayout.Line(fixedText[2],301,26,24,19,TextAlignmentOptions.Midline);
-            HudLayout.Line(fixedText[3],308,26,126,25,TextAlignmentOptions.MidlineRight);
-            HudLayout.Line(fixedText[4],43,66,204,18.7f,min:14);
-            HudLayout.Line(fixedText[5],43,106,204,18.7f,min:14);
-            HudLayout.Line(fixedText[6],254,66,180,18.7f,TextAlignmentOptions.MidlineRight,14);
-            HudLayout.Line(fixedText[7],254,106,180,18.7f,TextAlignmentOptions.MidlineRight,14);
-            fixedText[6].color=Quiet;
-            return BattleRibbon.Attach(hero,card);
-        }
-        readonly Vector2 slotHome, readoutHome;
+        readonly Vector2 slotHome;
         readonly Vector3 slotScale;
         readonly BattleItemTip forecast;
         readonly Quaternion homeRotation;
         readonly Canvas canvas;
         float focus,velocity,quietUntil;
         bool engaging;
-        bool drawingTip;
         bool PlayerReady => battle.Phase==OZGL4.BattleCore.BattlePhase.PlayerTurn && !battle.Finished &&
             !(status.turnBanner && status.turnBanner.ShowingEnemy) && !showingResult;
 
@@ -101,29 +73,18 @@ namespace GameLab.UI
                 if(active)tip.SetAsLastSibling();
             }
             if (!active)return;
+            RectTransform anchor=slot;
             foreach(var view in grid.Items)
-                if(view.isActiveAndEnabled && view.entry.source==inspected.source)
-                {
-                    BattleItemTip.PlaceByPointer(tip,canvas,(RectTransform)view.transform);
-                    return;
+                if(view.isActiveAndEnabled && view.entry.source==inspected.source){
+                    anchor=(RectTransform)view.transform;
+                    break;
                 }
-            BattleItemTip.PlaceByPointer(tip,canvas,slot);
+            BattleItemTip.PlaceByPointer(tip,canvas,anchor,status.panel.bag.speechAnchor);
         }
 
         void RestoreGuide()
         {
             if(slot){slot.anchoredPosition=slotHome;slot.localScale=slotScale;slot.localRotation=homeRotation;}
-            if(readout)
-            {
-                readout.anchoredPosition=readoutHome;
-                status.panel.Find("hud_readout_0").graphic.enabled=true;
-            }
-            if(hero.anchor)
-            {
-                hero.anchor.anchoredPosition=heroHome;
-                HudLayout.Traveller(hero.texts);
-            }
-            if(ribbon){ribbon.enabled=false;Object.Destroy(ribbon.gameObject);}
             if(tip)tip.gameObject.SetActive(false);
         }
     }

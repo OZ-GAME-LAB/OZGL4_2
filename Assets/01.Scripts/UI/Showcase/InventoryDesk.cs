@@ -610,8 +610,9 @@ namespace GameLab.UI
             foreach(var cell in Model.ExpansionSelection)Grid.MarkExpansion(cell,order++,!Show.PracticeTools);
             HighlightLinks(Selected);
             var bag=Show.Bag;
-            if(Show.Run)bag.mana.Display(Show.Run.player.CurrentMp,Show.Run.player.MaxMp);
-            else bag.mana.Display(Target.Mana,PracticeTarget.MaxMana);
+            bool practice=Show.PracticeTools && !Sorting && !Expanding;
+            bag.ShowMana(practice);
+            if(practice)bag.mana.Display(Target.Mana,PracticeTarget.MaxMana);
             if(!Expanding || Show.PracticeTools)CloseGrowth();
             if(Sorting){DisplayTray();return;}
             bag.SetAction(Expanding?$"확장 확정  {Model.ExpansionSelection.Count}/{Model.SelectionTarget}":Show.ReturnCaption("정비 마치기"),"");

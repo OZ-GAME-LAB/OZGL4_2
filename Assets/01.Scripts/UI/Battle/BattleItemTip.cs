@@ -38,7 +38,7 @@ namespace GameLab.UI
         }
 
         // 포인터가 없는 키보드 탐색은 선택 항목 중심에서 시작.
-        internal static void PlaceByPointer(RectTransform panel, Canvas surface, RectTransform anchor)
+        internal static void PlaceByPointer(RectTransform panel, Canvas surface, RectTransform anchor, RectTransform speech=null)
         {
             var area = (RectTransform)panel.parent;
             var camera = surface && surface.renderMode != RenderMode.ScreenSpaceOverlay ? surface.worldCamera : null;
@@ -47,7 +47,17 @@ namespace GameLab.UI
             if (pointer == null || !RectTransformUtility.RectangleContainsScreenPoint(anchor,screen,camera) ||
                 !RectTransformUtility.ScreenPointToLocalPointInRectangle(area,screen,camera,out var point))
                 point = area.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
-            panel.localPosition = CursorPosition(area.rect,point,panel.rect.size*.5f);
+            var half=panel.rect.size*.5f;
+            var position=CursorPosition(area.rect,point,half);
+            if(speech && speech.gameObject.activeInHierarchy){
+                const float gap=18;
+                var lower=(Vector2)area.InverseTransformPoint(speech.TransformPoint(speech.rect.min));
+                var upper=(Vector2)area.InverseTransformPoint(speech.TransformPoint(speech.rect.max));
+                if(position.x+half.x>lower.x-gap && position.x-half.x<upper.x+gap &&
+                   position.y+half.y>lower.y-gap && position.y-half.y<upper.y+gap)
+                    position.y=Mathf.Max(area.rect.yMin+12+half.y,lower.y-gap-half.y);
+            }
+            panel.localPosition=position;
         }
 
         internal static Vector2 CursorPosition(Rect bounds, Vector2 point, Vector2 half)
@@ -70,7 +80,7 @@ namespace GameLab.UI
         }
 
 
-        internal void Begin(BagEntry item,BagItem instance,int mana=-1,bool shortfall=false,bool limit=false)
+        internal void Begin(BagEntry item,BagItem instance,int mana=-1,bool limit=false)
         {
             if (labels.Count==0 && firstPair!=null) labels.AddRange(firstPair);
             used=icons=0;
@@ -88,7 +98,7 @@ namespace GameLab.UI
             cost.gameObject.SetActive(mana>=0);
             crystal.gameObject.SetActive(mana>0);
             cost.text=limit?$"필요 {mana}":mana>0?$"마나 {mana}":"무료";
-            cost.color=shortfall?Loss:Mint;
+            cost.color=Mint;
         }
 
         void Text(string value,float x,float width,float top,float height,Color color,float size,bool bold,bool right)
@@ -144,10 +154,23 @@ namespace GameLab.UI
             y+=34;
         }
 
-        internal void End(string label,string value="",bool warning=false,bool note=false)
+        void ClearUnused()
         {
             for(int i=used;i<labels.Count;i++)labels[i].enabled=false;
             for(int i=icons;i<badges.Count;i++)badges[i].enabled=false;
+        }
+
+        internal void FinishBody()
+        {
+            ClearUnused();
+            divider.gameObject.SetActive(false);
+            rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,y+20);
+            SetVerticesDirty();
+        }
+
+        internal void End(string label,string value="",bool warning=false,bool note=false)
+        {
+            ClearUnused();
             bool rows=y>BodyTop;
             divider.gameObject.SetActive(rows);
             if(rows)UiWidget.Place(divider,new Rect(29,y+3,390,1));

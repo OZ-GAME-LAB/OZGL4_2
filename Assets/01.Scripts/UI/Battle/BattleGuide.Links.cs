@@ -97,7 +97,7 @@ namespace GameLab.UI
                 forecast.End("다른 무기 필요","서로 다른 무기 2개");
                 return;
             }
-            forecast.End(partners.Any(i=>player.CanUseMp(i.Record.manaCost))?"첫 공격 대기":"마나 부족");
+            forecast.End("첫 공격 대기");
         }
 
         void ResetLinks()

@@ -133,8 +133,6 @@ namespace GameLab.UI
             place[2].gameObject.SetActive(false);
             place[3].rectTransform.anchoredPosition=new Vector2(216, -20.89f);
             place[1].rectTransform.anchoredPosition=new Vector2(249, -20.89f);
-            var gauge=battlePanel.battle.lifeTrail;
-            gauge.localScale=new Vector3(1,1.34f,1);
             place[^1].text=map.Current?.Type switch {
                 NodeType.MidBoss=>"중간 보스",NodeType.FinalBoss=>"최종 보스",
                 _=>rooms.IsRandomBattle?"기습 전투":"일반 전투"};
@@ -355,7 +353,7 @@ namespace GameLab.UI
             switch(ui.active.screen){
                 case "village":
                     SetLabels("panel_j-stats_0","체력",$"{player.CurrentHp} / {player.MaxHp}",
-                        "마나",$"{player.CurrentMp} / {player.MaxMp}","수납칸",$"{Bag.UsedCount} / {Bag.OpenCount}");
+                        "최대 마나",player.MaxMp.ToString(),"수납칸",$"{Bag.UsedCount} / {Bag.OpenCount}");
                     Button(4,"던전 입장","go:map");
                     break;
                 case "rest":

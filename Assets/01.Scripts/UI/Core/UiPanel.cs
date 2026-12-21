@@ -154,7 +154,10 @@ namespace GameLab.UI
                     r.anchoredPosition=new Vector2(data.rect.x,-data.rect.y);
                     continue;
                 }
-                if(byKey.TryGetValue(data.key,out var widget))widget.Apply(data,style);
+                if(battle && data.key=="hud_readout_0")continue;
+                if(!byKey.TryGetValue(data.key,out var widget))continue;
+                widget.Apply(data,style);
+                if(battle && data.key=="hud_traveller_0")battle.ArrangeStatus(widget);
             }
         }
     }

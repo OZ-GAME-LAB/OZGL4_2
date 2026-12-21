@@ -59,8 +59,6 @@ namespace GameLab.UI
             bag.grid.FitAllCells=true;
             bag.grid.Chosen+=Choose;
             bag.grid.Inspected+=Inspect;
-            if(show.Run)bag.mana.Display(show.Run.player.CurrentMp,show.Run.player.MaxMp);
-            else bag.mana.Display(show.inventory.Target.Mana,PracticeTarget.MaxMana);
             Selected=preferred!=null && Model.Find(preferred.Uid)==preferred && (Spent || Eligible(preferred))?preferred:null;
             if(Selected==null && !Spent && (!show.Run || preferred==null))foreach(var item in Model.Items)if(Eligible(item)){Selected=item;break;}
             resultSample=owner.Current=="forge/done" && Selected!=null;

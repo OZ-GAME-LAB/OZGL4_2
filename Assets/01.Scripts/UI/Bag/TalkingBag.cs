@@ -81,7 +81,9 @@ namespace GameLab.UI
             leather?.Reset();
             ResetPerformance();
         }
-        public void Configure(bool closed,Rect bubble,string words,string button,string key,bool instant){
+        bool usesMana;
+        public void Configure(bool closed,Rect bubble,string words,string button,string key,bool instant,bool showMana=false){
+            usesMana=showMana;
             EndArrival();
             landing=1;
             EndReflection();settleTime=1;
@@ -186,12 +188,16 @@ namespace GameLab.UI
             }
             return text;
         }
+        internal void ShowMana(bool show){
+            usesMana=show;
+            bool visible=show && !Folded;
+            mana.gameObject.SetActive(visible);
+            if(inlay)inlay.gameObject.SetActive(!visible);
+        }
         public void SetFolded(bool state,bool animate)=>SetFolded(state,animate,true);
         internal void SetFolded(bool state,bool animate,bool sound){
             Folded=state;
-            // 표시만 바꾼다. 닫혀 있을 때도 현재 마나와 예약량은 계속 갱신된다.
-            mana.gameObject.SetActive(!state);
-            if(inlay)inlay.gameObject.SetActive(state);
+            ShowMana(usesMana);
             bool reduce=root&&root.reduceMotion;
             if(!animate || reduce)landing=1;
             if(animate&&!reduce){
@@ -236,7 +242,7 @@ namespace GameLab.UI
             else if(landing<1)landing=reduce?1:Mathf.Min(1,landing+dt);
             if(previous!=folded)FoldPose();
             Perform(dt,reduce);
-            if(!Folded)mana.Tick(time,dt,reduce);
+            if(usesMana && !Folded)mana.Tick(time,dt,reduce);
             if(battleSpeech>0 && !aside && !face.Speaking){
                 battleSpeech-=dt;
                 if(battleSpeech<=0)speechAnchor.gameObject.SetActive(false);

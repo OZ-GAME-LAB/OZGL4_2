@@ -401,13 +401,17 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
     // 몬스터 이름표: [0] 행동 이름, [2] 행동 수치, [3] 이름, [4] "HP / 최대"
     // 12/18 전찬우 수정 · 적의 비공개 행동을 피해 0으로 표시하는 문제
-    private bool hiddenIntent;
+    // 12/21 전찬우 · 피격 예고 카드 정리 · AI 검토 시 사용자에게 공유
+    // private bool hiddenIntent;
+
 
     private void RefreshEnemies()
     {
         // 12/18 전찬우 수정 · 돌진 중 다음 턴 예고가 먼저 뜨는 문제
         if (hud && hud.turnBanner && hud.turnBanner.ShowingEnemy && !bound.Finished) return;
-        hiddenIntent = false;
+        // 12/21 전찬우 · 피격 예고 카드 정리 · AI 검토 시 사용자에게 공유
+        // hiddenIntent = false;
+
         if (shownEnemies == null) return;
         for (int i = 0; i < shownEnemies.Length; i++)
         {
@@ -425,7 +429,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             UiWidget plate = panel.Find("enemy_nameplate_" + i);
             if (plate == null) continue;
             SplitIntent(bound.GetIntent(enemy.Slot), out string action, out string amount);
-            hiddenIntent |= !enemy.IsDead && action == "?";
+            // 12/21 전찬우 · 피격 예고 카드 정리 · AI 검토 시 사용자에게 공유
+            // hiddenIntent |= !enemy.IsDead && action == "?";
+
             SetText(plate, 0, action);
             SetText(plate, 2, amount);
             SetText(plate, 3, DisplayName(enemy));
@@ -488,23 +494,25 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         lastHp = hp;
 
         // 12/18 전찬우 수정 · 행동 카드와 기존 피격 예고의 중복 갱신 방지
-        if (hud != null && hud.Guide != null)
-        {
-            hud.Guide.Incoming(hiddenIntent);
-            return;
-        }
-        UiWidget readout = panel.Find("hud_readout_0");
-        if (readout == null) return;
-        int pending = bound.PendingDamage;
-        SetText(readout, 1, hp.ToString());
-        if (hiddenIntent)
-        {
-            SetText(readout, 3, "?");
-            SetText(readout, 4, "적 행동 미공개");
-            return;
-        }
-        SetText(readout, 3, Mathf.Max(0, hp - pending).ToString());
-        SetText(readout, 4, pending > 0 ? $"적 공격 · 받을 피해 {pending}" : "받을 피해 없음");
+        // 12/21 전찬우 · 현재 체력과 적 명패만 갱신 · AI 검토 시 사용자에게 공유
+        // if (hud != null && hud.Guide != null)
+        // {
+        //     hud.Guide.Incoming(hiddenIntent);
+        //     return;
+        // }
+        // UiWidget readout = panel.Find("hud_readout_0");
+        // if (readout == null) return;
+        // int pending = bound.PendingDamage;
+        // SetText(readout, 1, hp.ToString());
+        // if (hiddenIntent)
+        // {
+        //     SetText(readout, 3, "?");
+        //     SetText(readout, 4, "적 행동 미공개");
+        //     return;
+        // }
+        // SetText(readout, 3, Mathf.Max(0, hp - pending).ToString());
+        // SetText(readout, 4, pending > 0 ? $"적 공격 · 받을 피해 {pending}" : "받을 피해 없음");
+        if (hud != null) hud.Guide?.Refresh();
     }
 
     // 씬에 켜져 있는 머리 위 체력바를 모두 끈다.
@@ -842,7 +850,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
         bag.grid.FitAllCells = true;
         bag.grid.CanDrag = false;
-        bag.Configure(false, screen.bubble, "", EndTurnLabel, "Space", true);
+        // 12/21 전찬우 · 전투 마나 표시 · AI 검토 시 사용자에게 공유
+        // bag.Configure(false, screen.bubble, "", EndTurnLabel, "Space", true);
+        bag.Configure(false, screen.bubble, "", EndTurnLabel, "Space", true, showMana:true);
         bag.action.button.interactable = true;
         bag.action.Refresh();
 
@@ -976,17 +986,25 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                     RefreshTarget();
                     return;
                 }
-                int before = panelGuide?.Value(data.Effect,slot) ?? 0;
+                // 12/21 전찬우 · 하단 카드 대신 명패와 툴팁 갱신 · AI 검토 시 사용자에게 공유
+                // int before = panelGuide?.Value(data.Effect,slot) ?? 0;
+
                 // 12/19 전찬우 · 아이템 판정 중 받은 피격 신호를 해당 타격 모션에 맞춰 표시 · AI 검토 시 사용자에게 공유
                 // if (!bound.Pack.TryUse(item,slot,out var feedback))
-                if (!UseWithPresentation(item,slot,out var feedback))
+                // 12/21 전찬우 · 사용 판정의 마나 부족량 전달 · AI 검토 시 사용자에게 공유
+                // if (!UseWithPresentation(item,slot,out var feedback))
+                if (!UseWithPresentation(item,slot,out var feedback,out int missingMana))
                 {
-                    if (cue && ItemLinks.CanUse(data)) cue.Deny(item,feedback?.StartsWith("마나")==true);
+                    // 12/21 전찬우 · 문구 변경과 무관한 마나 판정 · AI 검토 시 사용자에게 공유
+                    // if (cue && ItemLinks.CanUse(data)) cue.Deny(item,feedback?.StartsWith("마나")==true);
+                    if (cue && ItemLinks.CanUse(data)) cue.Deny(item,missingMana>0);
                     if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
                     return;
                 }
                 if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
-                if (hud && hud.Guide==panelGuide) panelGuide?.Used(item,slot,before);
+                // 12/21 전찬우 · 하단 카드 대신 명패와 툴팁 갱신 · AI 검토 시 사용자에게 공유
+                // if (hud && hud.Guide==panelGuide) panelGuide?.Used(item,slot,before);
+                if (hud && hud.Guide==panelGuide) panelGuide?.Used(item);
             }
             return;
         }
@@ -1035,16 +1053,18 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             hud.InspectCost(view != null ? view.entry : null);
             return;
         }
-        UiWidget readout = panel != null ? panel.Find("hud_readout_0") : null;
-        if (readout == null) return;
-        if (view == null || view.entry == null)
-        {
-            RefreshPlayer();
-            return;
-        }
-        BagEntry entry = view.entry;
-        string cost = entry.cost >= 0 ? $" · 마나 {entry.cost}" : "";
-        SetText(readout, 4, $"{entry.title}{cost} · {entry.detail}");
+        // 12/21 전찬우 · 말풍선과 포인터 툴팁으로 통일 · AI 검토 시 사용자에게 공유
+        // UiWidget readout = panel != null ? panel.Find("hud_readout_0") : null;
+        // if (readout == null) return;
+        // if (view == null || view.entry == null)
+        // {
+        //     RefreshPlayer();
+        //     return;
+        // }
+        // BagEntry entry = view.entry;
+        // string cost = entry.cost >= 0 ? $" · 마나 {entry.cost}" : "";
+        // SetText(readout, 4, $"{entry.title}{cost} · {entry.detail}");
+
     }
 
     // 아이템 사용: InventoryActions 가 보석 보너스를 더한 수치로 TryApply 를 부르고, 소모품이면 가방에서 뺀다
@@ -1059,9 +1079,13 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (cue) cue.Prepare(item);
         // 12/18 전찬우 수정 · 아이템 사용 전후 실제 수치
         var guide = hud ? hud.Guide : null;
-        int before = guide?.Value(item.Record.Effect, slot) ?? 0;
+        // 12/21 전찬우 · 하단 카드 대신 명패와 툴팁 갱신 · AI 검토 시 사용자에게 공유
+        // int before = guide?.Value(item.Record.Effect, slot) ?? 0;
+
         bool used = actions.TryUse(item, out string message);
-        if (used && hud && hud.Guide == guide) guide?.Used(item, slot, before);
+        // 12/21 전찬우 · 하단 카드 대신 명패와 툴팁 갱신 · AI 검토 시 사용자에게 공유
+        // if (used && hud && hud.Guide == guide) guide?.Used(item, slot, before);
+        if (used && hud && hud.Guide == guide) guide?.Used(item);
         pendingSlot = -1;
         // pendingItem = null;
         if (bag == null) return;

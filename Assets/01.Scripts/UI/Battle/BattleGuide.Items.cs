@@ -17,15 +17,24 @@ namespace GameLab.UI
             var pack=battle.Pack;
             if(item==null || pack==null)
             {
-                if(forecast && BattleItemTip.Resolve(entry) is { } sample)forecast.Begin(entry,sample,entry.cost);
-                drawingTip=true;
-                try { Action(entry); } finally { drawingTip=false; }
+                var data=entry.definition.Data;
+                bool attack=data.Effect is EffectKey.PhysicalDamage or EffectKey.Pierce;
+                if(attack && selected>=0 && player.CanUseMp(entry.cost)){
+                    var target=battle.Enemies[selected];
+                    int damage=battle.Statuses.ModifyPlayerDamage(entry.magnitude);
+                    demoDamage=source?.PreviewHit(target.Slot,damage)??Mathf.Min(damage,target.Hp);
+                }
+                if(forecast && status.ItemTips && BattleItemTip.Resolve(entry) is { } sample){
+                    forecast.Begin(entry,sample,entry.cost);
+                    forecast.Row(attack?$"기본 피해 {entry.magnitude}":ItemText.Compact(data));
+                    forecast.FinishBody();
+                }
                 return;
             }
             var d=item.Record;
             var enemy=selected>=0?battle.Enemies[selected]:null;
             int slot=enemy?.Slot??-1;
-            // 명패와 설명에 같은 최종 체력 사용. 무작위 후보가 여럿이면 수치 보류
+            // 단일 결과만 적 명패에 반영
             // var plan=ItemLinks.CanUse(d)?pack.Preview(item,slot):null;
             // if(hit!=null && plan is {Valid:true})plates[selected].Predict(hit.damage);
             var prediction=ItemLinks.CanUse(d)?pack.Forecast(item,slot):null;
@@ -39,14 +48,11 @@ namespace GameLab.UI
             if(projectile || d.Effect==EffectKey.Gate)PrepareShots(item,pack,slot,hit);
             PrepareRelay(item,pack,slot,prediction);
             if(!drawTip)return;
-            // 대상 선택 직후 말풍선이 툴팁 뒤로 비치는 경우
-            var talkingBag=status.panel.bag;
-            if(talkingBag && talkingBag.speechAnchor && talkingBag.speechAnchor.gameObject.activeSelf)
-                talkingBag.Say("",true);
             if(relay!=null){RelayTip(entry);return;}
             int mana=plan==null || d.Effect==EffectKey.RemedyPouch ||
+                (item.Awakened && player.CurrentMp<=0) ||
                 (plan.steps.Count==0 && plan.cost==0) ? -1 : plan.cost;
-            forecast.Begin(entry,item,mana,mana>player.CurrentMp);
+            forecast.Begin(entry,item,mana);
 
             if(plan==null)
             {
@@ -54,16 +60,29 @@ namespace GameLab.UI
                 return;
             }
             if(hit!=null && d.category==ItemCategory.Weapon)Weapon(item,pack,hit,slot);
-            if(!plan.Valid)
-            {
+            if(!plan.Valid && plan.MissingMana==0){
                 forecast.End(plan.error,"",true,true);
                 return;
             }
-            if(hit!=null)
-            {
-                // forecast.End($"예상 피해  {hit.damage}",Change(enemy.Hp,(enemy.Hp-hit.damage).ToString()));
-                int damage=projected?.Targets[slot].Damage??hit.damage;
-                forecast.End($"예상 피해  {damage}",Change(enemy.Hp,(enemy.Hp-damage).ToString()));
+            if(hit!=null){
+                forecast.FinishBody();
+                return;
+            }
+            if(plan.MissingMana>0 && d.Effect is EffectKey.BladeWheel or EffectKey.PulseCore){
+                if(d.Effect==EffectKey.BladeWheel){
+                    foreach(var group in plan.Options){
+                        var weapon=group.First();
+                        forecast.Row(weapon.Record.displayName,Chance(plan.Options.Count),Badge(weapon),true);
+                    }
+                    forecast.End($"무기 {plan.Options.Count}종",plan.WheelBonus==0?"기본 피해":$"직격 피해 +{plan.WheelBonus}%");
+                }else{
+                    int count=plan.steps.Count;
+                    const int visible=5;
+                    foreach(var step in plan.steps.Take(visible))
+                        forecast.Row(step.Record.displayName,"연결됨",Badge(step),true);
+                    if(count>visible)forecast.Row($"외 {count-visible}개");
+                    forecast.FinishBody();
+                }
                 return;
             }
             int amount=InventoryActions.BaseAmount(item);
@@ -80,7 +99,7 @@ namespace GameLab.UI
                 case EffectKey.RemedyPouch:
                 case EffectKey.Heal:
                     int hp=player.CurrentHp;
-                    int next=projected.Hp;
+                    int next=projected?.Hp??Mathf.Min(player.MaxHp,hp+amount);
                     forecast.End(hp==next?"최대 체력":$"체력 +{next-hp}",Change(hp,next.ToString(),true));
                     break;
                 case EffectKey.Mana:

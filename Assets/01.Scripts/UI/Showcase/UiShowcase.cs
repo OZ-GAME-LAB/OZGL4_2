@@ -22,8 +22,6 @@ namespace GameLab.UI
             useArena=mode==0;
             if(!currentPanel||!currentPanel.battle)return;
             currentPanel.Render(active.layout);
-            if(active.mode=="aim" && selection!=null && System.Array.Find(active.items,i=>i.id==selection) is BagEntry entry)
-                DescribeGear(entry);
             PreviewAction();
             PresentOptions();
             if(arena)arena.Display(useArena,EnemyCount,active.screen=="enemy"&&EnemyCount==1);

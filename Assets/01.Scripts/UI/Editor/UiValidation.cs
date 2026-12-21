@@ -30,9 +30,14 @@ namespace GameLab.UI
                         errors.Add(path+" 아이템 툴팁 원본 참조");
                 }
                 foreach(var hud in prefab.GetComponentsInChildren<BattleHud>(true)){
+                    using var fields=new SerializedObject(hud);
+                    var band=hud.traveller ? hud.traveller.GetComponentInChildren<BattleRibbon>(true) : null;
+                    if(!band || band.raycastTarget || band.transform.parent!=hud.traveller ||
+                        !hud.lifeTrail || hud.lifeTrail.childCount!=2 ||
+                        hud.lifeTrail.GetComponent<UnityEngine.UI.Graphic>().color.a<1)
+                        errors.Add(path+" 모험가 체력바와 배경 연결 확인");
                     if(hud.panel && hud.panel.screenId=="battle"){
-                        using var serialized=new SerializedObject(hud);
-                        var card=serialized.FindProperty("itemTip").objectReferenceValue as BattleItemTip;
+                        var card=fields.FindProperty("itemTip").objectReferenceValue as BattleItemTip;
                         if(!card || !card.transform.IsChildOf(hud.transform) ||
                             PrefabUtility.GetCorrespondingObjectFromOriginalSource(card)!=shared)
                             errors.Add(path+" 전투 아이템 카드 원본 참조");

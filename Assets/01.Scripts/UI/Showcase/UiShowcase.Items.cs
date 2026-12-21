@@ -70,16 +70,6 @@ namespace GameLab.UI
         {
             if(i<active.items.Length)Pick(active.items[i].id);
         }
-        void DescribeGear(BagEntry entry)
-        {
-            if(readout!=null){
-                var basic=Array.Find(samples.Resolve("battle").layout,w=>w.key==readout.key);
-                readout.Apply(basic,root.style);
-                MoveReadout(Bag.Folded?TalkingBag.FoldTravel:0);
-            }
-            Describe(entry.title+"     마나 "+entry.cost,entry.detail+"    ·    대상 선택");
-        }
-
         // Only the workbench's first dummy has the damage and guard examples.
         void PreviewAction(BagEntry used=null)
         {
@@ -94,10 +84,7 @@ namespace GameLab.UI
             int power=entry?.magnitude??0;
             if(!aim)Bag.mana.Display(active.limit-(entry?.cost??0),active.limit);
             if(block){
-                int hp=previewHP;const int incoming=8;
                 currentPanel.battle.defense.text=power.ToString();
-                readout.texts[3].text=(hp-Mathf.Max(0,incoming-power)).ToString();
-                readout.texts[4].text=$"잿빛 검병 공격 {incoming} · 막는 피해 {Mathf.Min(incoming,power)}";
                 return;
             }
             if(entry?.definition && entry.definition.Data.effectKey is not ("PhysicalDamage" or "Pierce"))power=0;

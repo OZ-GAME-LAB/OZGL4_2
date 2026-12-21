@@ -17,12 +17,16 @@ public sealed partial class BattleHudBridge
     bool detonated;
     bool Recording => recording && bound?.Phase == BattlePhase.PlayerTurn;
 
-    bool UseWithPresentation(BagItem item, int slot, out string feedback)
+    // 12/21 전찬우 · 사용 판정의 마나 부족량 전달 · AI 검토 시 사용자에게 공유
+    // bool UseWithPresentation(BagItem item, int slot, out string feedback)
+    bool UseWithPresentation(BagItem item, int slot, out string feedback, out int missingMana)
     {
         var match = bound;
         var cue = hud ? hud.itemCue : null;
         if (!cue || !cue.isActiveAndEnabled || !bag || bag.Folded)
-            return match.Pack.TryUse(item,slot,out feedback);
+            // 12/21 전찬우 · 마나 판정과 사유 분리 · AI 검토 시 사용자에게 공유
+            // return match.Pack.TryUse(item,slot,out feedback);
+            return match.Pack.TryUse(item,slot,out feedback,out missingMana);
 
         cue.FinishSequence();
         aim = slot;
@@ -42,7 +46,9 @@ public sealed partial class BattleHudBridge
             foreach (var anchor in actors)
                 if (anchor.feet && anchor.feet.TryGetComponent<MonsterUnit>(out var unit))
                     unit.ItemHit = QueueReaction;
-            return match.Pack.TryUse(item,slot,out feedback);
+            // 12/21 전찬우 · 마나 판정과 사유 분리 · AI 검토 시 사용자에게 공유
+            // return match.Pack.TryUse(item,slot,out feedback);
+            return match.Pack.TryUse(item,slot,out feedback,out missingMana);
         }
         finally
         {

@@ -150,7 +150,6 @@ namespace GameLab.UI
             }
         }
         public void Impact(string label,Vector2 origin,Color color,bool minimal){
-            pulse=0;
             numbers.Show(BattleValue.Status,label,origin,minimal,color);
         }
         public void ShowValue(BattleValue kind,int amount,Vector2 origin,bool minimal){
@@ -158,28 +157,36 @@ namespace GameLab.UI
             string text=kind switch {
                 BattleValue.Hurt=>"-"+amount,BattleValue.Heal=>"+"+amount,
                 BattleValue.Block=>"<size=54%>방어</size> +"+amount,_=>amount.ToString()};
-            pulse=0;
             numbers.Show(kind,text,origin,minimal,Color.white);
         }
         internal int DisplayedHp { get; private set; }
+        internal void ArrangeStatus(UiWidget hero){
+            hero.anchor.anchoredPosition+=new Vector2(58,-13);
+            for(int i=0;i<5;i++){
+                var anchor=hero.texts[i].rectTransform;
+                anchor.anchoredPosition=new Vector2(anchor.anchoredPosition.x,i<2?-13:-57);
+            }
+        }
+
         public void ShowStatus(int hp,int maxHp,int block,int previousHp){
+            bool refresh=lifeTrail.gameObject.activeSelf && DisplayedHp==hp && previousHp==hp;
             DisplayedHp=hp;
             health.text=hp.ToString();defense.text=block.ToString();
             panel.Find("hud_traveller_0").texts[3].text="/ "+maxHp;
-            float f=Mathf.Clamp01((float)hp/Mathf.Max(1,maxHp));
             lifeTrail.gameObject.SetActive(true);
-            lifeTrail.anchorMin=lifeTrail.anchorMax=Vector2.up;
-            lifeTrail.pivot=new Vector2(0,.5f);lifeTrail.anchoredPosition=new Vector2(142.8f,-98.4f);
-            lifeTrail.sizeDelta=new Vector2(309.6f,12f);
             var bar=(RectTransform)lifeTrail.GetChild(0);
-            bar.sizeDelta=new Vector2(309.6f*f,12f);
             var trail=(RectTransform)lifeTrail.GetChild(1);
-            if(previousHp>hp){
+            float width=lifeTrail.rect.width;
+            float fill=width*Mathf.Clamp01((float)hp/Mathf.Max(1,maxHp));
+            if(refresh && Mathf.Approximately(bar.sizeDelta.x,fill))return;
+            bar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,fill);
+            trail.anchoredPosition=new Vector2(fill,0);
+            float loss=width*Mathf.Clamp01((float)previousHp/Mathf.Max(1,maxHp))-fill;
+            trail.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,Mathf.Max(0,loss));
+            if(loss>0){
                 pulse=0;
                 trail.localScale=Vector3.one;
             }
-            trail.anchoredPosition=new Vector2(bar.sizeDelta.x,0);
-            trail.sizeDelta=new Vector2(309.6f*Mathf.Clamp01((float)previousHp/Mathf.Max(1,maxHp)-f),12f);
         }
         internal void ItemContact(int index)
         {
@@ -451,9 +458,10 @@ namespace GameLab.UI
             MonsterFocus?.Clear();
             groundMarker?.Reset();
             numbers?.Clear();
-            targetRing.gameObject.SetActive(false);value.alpha=0;pulse=-1;
-            lifeTrail.gameObject.SetActive(false);
+            targetRing.gameObject.SetActive(false);value.alpha=0;
             if(hidingForSettings)return;
+            pulse=-1;
+            lifeTrail.gameObject.SetActive(false);
             target=-1;
             actors=null;world=null;canvas=null;
         }

@@ -53,8 +53,6 @@ namespace GameLab.UI
             bag.fold.interactable=false;
             bag.ask.interactable=true;
             bag.Requested+=BagAction;
-            if(show.Run)bag.mana.Display(show.Run.player.CurrentMp,show.Run.player.MaxMp);
-            else bag.mana.Display(show.inventory.Target.Mana,PracticeTarget.MaxMana);
             bag.grid.CanDrag=stock.CanDrag=show.Run;
             if(show.Run)ConnectGrids(true);
             bag.grid.FitAllCells=stock.FitAllCells=true;
