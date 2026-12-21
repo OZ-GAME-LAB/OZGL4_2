@@ -694,12 +694,19 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         EnemyState enemy = bound.GetEnemy(slot);
         if (enemy == null || enemy.IsDead) return;
 
-        int forced = bound.ForcedTargetSlot;
-        if (forced >= 0 && forced != slot)
+        // 12/21 전찬우 · 금지된 대상을 눌러도 현재 도발자 선택 유지 · AI 검토 시 사용자에게 공유
+        // int forced = bound.ForcedTargetSlot;
+        // if (forced >= 0 && forced != slot)
+        // {
+        //     targetSlot = forced;
+        //     ApplyTargetFocus();
+        //     if (bag != null) bag.Say($"{DisplayName(bound.GetEnemy(forced))}이 도발 중이라 그쪽만 노릴 수 있어.");
+        //     return;
+        // }
+        if (!bound.CanTarget(slot))
         {
-            targetSlot = forced;
-            ApplyTargetFocus();
-            if (bag != null) bag.Say($"{DisplayName(bound.GetEnemy(forced))}이 도발 중이라 그쪽만 노릴 수 있어.");
+            RefreshTarget();
+            if (bag) bag.Say("도발 중인 적을 먼저 노려야 해.");
             return;
         }
 
@@ -719,10 +726,12 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             return;
         }
 
-        int forced = bound.ForcedTargetSlot;
-        EnemyState current = targetSlot >= 0 ? bound.GetEnemy(targetSlot) : null;
-        if (forced >= 0) targetSlot = forced;
-        else if (current == null || current.IsDead) targetSlot = bound.DefaultTargetSlot;
+        // 12/21 전찬우 · 사망과 도발 만료 때만 대상 교체 · AI 검토 시 사용자에게 공유
+        // int forced = bound.ForcedTargetSlot;
+        // EnemyState current = targetSlot >= 0 ? bound.GetEnemy(targetSlot) : null;
+        // if (forced >= 0) targetSlot = forced;
+        // else if (current == null || current.IsDead) targetSlot = bound.DefaultTargetSlot;
+        targetSlot = bound.ResolveTarget(targetSlot);
         ApplyTargetFocus();
     }
 
@@ -944,6 +953,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             // 12/20 전찬우 · 클릭한 적 고정, 마나와 피해는 타격 시 한 번만 반영 · AI 검토 시 사용자에게 공유
             var match = bound;
             int turn = match.Turn;
+            // 12/21 전찬우 · 검격 중 표적이 사라지면 다른 적으로 타격 전이 방지 · AI 검토 시 사용자에게 공유
+            var committed = ItemLinks.Direct(item) ? match.GetEnemy(slot) : null;
             if (playerPresenter && ItemLinks.Direct(item) && match.Pack.Preview(item,slot).Valid &&
                 playerPresenter.TryPlayItemAttack(match,slot,UseNow))
             {
@@ -957,6 +968,11 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             {
                 if (!this || !isActiveAndEnabled || bound != match || match.Turn != turn ||
                     match.Phase != BattlePhase.PlayerTurn || match.Pack == null) return;
+                if (committed != null && (!match.CanTarget(slot) || match.GetEnemy(slot) != committed))
+                {
+                    RefreshTarget();
+                    return;
+                }
                 int before = panelGuide?.Value(data.Effect,slot) ?? 0;
                 // 12/19 전찬우 · 아이템 판정 중 받은 피격 신호를 해당 타격 모션에 맞춰 표시 · AI 검토 시 사용자에게 공유
                 // if (!bound.Pack.TryUse(item,slot,out var feedback))

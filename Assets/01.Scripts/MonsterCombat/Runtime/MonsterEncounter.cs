@@ -60,6 +60,8 @@ namespace OZGL4.Monsters
         // 모든 효과 처리 후 한 번만 호출. true이면 호출자가 평소의 적 턴을 시작한다.
         public bool NotifyItemUsed() => phase == Phase.Player && !Finished && battle.ItemUsed();
         public int ForcedTarget => battle.Taunt;
+        // 12/21 전찬우 · 도발 상태 개별 조회 · AI 검토 시 사용자에게 공유
+        public bool IsTaunting(int slot) => battle.IsTaunting(slot);
         public int PendingDamage => Finished ? 0 : Math.Min(receiver.Player.CurrentHp,
             Math.Max(0, battle.Incoming() - receiver.Player.CurrentBlock));
         public event Action<string> Log { add => battle.Log += value; remove => battle.Log -= value; }
@@ -96,16 +98,20 @@ namespace OZGL4.Monsters
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         internal int PreviewHit(int slot, int power)
         {
-            if (phase != Phase.Player || Finished || ForceEndRequested || slot < 0 || slot >= slots.Length ||
-                (ForcedTarget >= 0 && ForcedTarget != slot)) return 0;
+            // 12/21 전찬우 · 기본 공격 예측 대상 통일 · AI 검토 시 사용자에게 공유
+            // if (phase != Phase.Player || Finished || ForceEndRequested || slot < 0 || slot >= slots.Length ||
+            //     (ForcedTarget >= 0 && ForcedTarget != slot)) return 0;
+            if (phase != Phase.Player || Finished || ForceEndRequested || !battle.CanTarget(slot)) return 0;
             return Math.Clamp(battle.HitPower(slot, power, false), 0, slots[slot].Unit.CurrentHp);
         }
 
         public bool TryHit(int slot, int damage, bool magic, out int applied)
         {
             applied = 0;
-            if (phase != Phase.Player || Finished || ForceEndRequested || damage <= 0 || slot < 0 || slot >= slots.Length ||
-                slots[slot].Unit.IsDead || (ForcedTarget >= 0 && ForcedTarget != slot)) return false;
+            // 12/21 전찬우 · 기본 공격 대상 통일 · AI 검토 시 사용자에게 공유
+            // if (phase != Phase.Player || Finished || ForceEndRequested || damage <= 0 || slot < 0 || slot >= slots.Length ||
+            //     slots[slot].Unit.IsDead || (ForcedTarget >= 0 && ForcedTarget != slot)) return false;
+            if (phase != Phase.Player || Finished || ForceEndRequested || damage <= 0 || !battle.CanTarget(slot)) return false;
             applied = battle.Hit(slot, damage, magic);
             return true;
         }

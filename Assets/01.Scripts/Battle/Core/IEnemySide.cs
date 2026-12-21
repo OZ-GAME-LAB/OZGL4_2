@@ -32,8 +32,12 @@ namespace OZGL4.BattleCore
         /// <summary>slot 몬스터의 현재 HP</summary>
         int GetHp(int slot);
 
-        /// <summary>도발 등으로 반드시 때려야 하는 slot. 없으면 -1</summary>
+        // 12/21 전찬우 · 도발 기본 후보와 개별 선택 구분 · AI 검토 시 사용자에게 공유
+        // /// <summary>도발 등으로 반드시 때려야 하는 slot. 없으면 -1</summary>
+        // int ForcedTarget { get; }
+        /// <summary>선택을 유지할 수 없을 때 우선할 첫 도발자. 없으면 -1</summary>
         int ForcedTarget { get; }
+        bool IsTaunting(int slot);
 
         /// <summary>이번 턴을 끝내면 플레이어가 받을 예상 피해 (방어도 반영). 의도가 숨겨져 있으면 0</summary>
         int PendingDamage { get; }

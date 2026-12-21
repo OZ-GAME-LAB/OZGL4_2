@@ -30,8 +30,10 @@ namespace OZGL4.Monsters
 
         internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview)
         {
-            if (phase!=Phase.Player || Finished || ForceEndRequested || Condition(slot)==null ||
-                slots[slot].Unit.IsDead || (ForcedTarget>=0 && ForcedTarget!=slot)) return 0;
+            // 12/21 전찬우 · 아이템 직접 타격 대상 통일 · AI 검토 시 사용자에게 공유
+            // if (phase!=Phase.Player || Finished || ForceEndRequested || Condition(slot)==null ||
+            //     slots[slot].Unit.IsDead || (ForcedTarget>=0 && ForcedTarget!=slot)) return 0;
+            if (phase!=Phase.Player || Finished || ForceEndRequested || !battle.CanTarget(slot)) return 0;
             return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent),0,slots[slot].Unit.CurrentHp)
                 : battle.Hit(slot,amount,magic,pierce,percent);
         }

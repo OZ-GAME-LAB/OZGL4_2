@@ -90,6 +90,8 @@ public sealed class EncounterEnemySide : IEnemySide, IEnemyStatusReceiver, IStat
     public int GetHp(int slot) => slot >= 0 && slot < units.Count && units[slot] ? units[slot].CurrentHp : 0;
 
     public int ForcedTarget => encounter.ForcedTarget;
+    // 12/21 전찬우 · 실전 도발 상태 전달 · AI 검토 시 사용자에게 공유
+    public bool IsTaunting(int slot) => encounter.IsTaunting(slot);
 
     public int PendingDamage => encounter.PendingDamage;
 

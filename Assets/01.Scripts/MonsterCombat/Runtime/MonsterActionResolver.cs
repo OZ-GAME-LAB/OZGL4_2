@@ -47,7 +47,23 @@ namespace OZGL4.Monsters
         public int VulnerabilityTurns => Vulnerability == 0 ? 0 : effects.VulnerabilityEnd - Round;
         public bool Finished(int index) => index < cursor;
         public int Vulnerability => effects.Vulnerability;
-        public int Taunt => Array.FindIndex(slots, s => !s.Unit.IsDead && s.TauntUntil >= Round && Round > 0);
+        // 12/21 전찬우 · 동시 도발 슬롯별 확인 · AI 검토 시 사용자에게 공유
+        // public int Taunt => Array.FindIndex(slots, s => !s.Unit.IsDead && s.TauntUntil >= Round && Round > 0);
+        public bool IsTaunting(int index) => Round > 0 && index >= 0 && index < slots.Length &&
+            !slots[index].Unit.IsDead && slots[index].TauntUntil >= Round;
+
+        public int Taunt
+        {
+            get
+            {
+                for (int slot = 0; slot < slots.Length; slot++)
+                    if (IsTaunting(slot)) return slot;
+                return -1;
+            }
+        }
+
+        internal bool CanTarget(int index) => index >= 0 && index < slots.Length &&
+            !slots[index].Unit.IsDead && (IsTaunting(index) || Taunt < 0);
         public event Action<string> Log;
 
         public MonsterActionResolver(IEnumerable<MonsterTurnPlanner> team, IMonsterActionReceiver player, Func<float> roll = null)
@@ -178,7 +194,9 @@ namespace OZGL4.Monsters
         // public int Hit(int index, int amount, bool magic)
         public int Hit(int index, int amount, bool magic, bool pierce=false, int percent=100)
         {
-            if (executing || ForceEndRequested || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
+            // 12/21 전찬우 · 도발자 중 지정한 적에게만 직접 타격 · AI 검토 시 사용자에게 공유
+            // if (executing || ForceEndRequested || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
+            if (executing || ForceEndRequested || amount <= 0 || !CanTarget(index)) return 0;
             var s = slots[index];
             var r = s.Source.Record;
             // 12/18 전찬우 수정 · HitPower로 분리

@@ -96,8 +96,8 @@ namespace GameLab.UI
                 Status("그로기",condition.SkipAction
                     ? "적이 행동을 한 번 쉽니다.\n다음 플레이어 턴까지 받는 피해가 1.5배가 됩니다."
                     : "이번 턴까지 받는 피해가 1.5배입니다.\n턴이 끝나면 일어나서 다시 행동합니다.",art.inspect,Stunned);
-            if(source.ForcedTarget == slot)
-                Status("도발","이번 턴에는 이 적만 공격할 수 있습니다.",art.shield,taunt);
+            if(source.IsTaunting(slot))
+                Status("도발","도발 중인 적 중 하나를 공격할 수 있어요.",art.shield,taunt);
             if(state.reflect>0)
                 Status("반사",$"처치하지 못하면 준 피해의 {state.reflect}%를 돌려받습니다. ({state.turns}턴)",art.shield,reflect);
             if(state.guard>0)
@@ -128,7 +128,7 @@ namespace GameLab.UI
                     MonsterActionKey.ManaBurn => (art.staff,"마나 감소",$"다음 턴에 마나가 {a.value} 줄어듭니다."),
                     MonsterActionKey.Heal when step.Target>=0 => (art.heal,$"{step.Target+1}번 회복",$"체력을 최대 {a.value} 회복합니다. 대상은 바뀔 수 있습니다."),
                     MonsterActionKey.StealGold => (art.coin,"골드 탈취",$"최대 {a.value} G를 잃습니다. 이번 턴에 방어하면 막을 수 있습니다."),
-                    MonsterActionKey.Taunt => (art.shield,"도발",$"다음 {a.turns}턴 동안 이 적만 공격할 수 있습니다."),
+                    MonsterActionKey.Taunt => (art.shield,"도발",$"다음 {a.turns}턴 동안 도발 중인 적만 공격할 수 있어요."),
                     MonsterActionKey.ChargeHeavyAttack => (art.sword,"강공격 준비",$"{a.turns}턴 후 강공격을 합니다."),
                     MonsterActionKey.DamageTakenUp => (art.staff,"취약",$"모험가가 받는 피해가 {a.value}% 증가합니다."),
                     MonsterActionKey.AllyDamageUp => (art.staff,"아군 강화",$"동료 몬스터의 공격력이 {a.value}% 증가합니다."),

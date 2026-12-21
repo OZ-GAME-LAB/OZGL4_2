@@ -121,7 +121,7 @@ namespace OZGL4.BattleCore
         // 룰렛은 종류별 균등 확률, 같은 종류 안에서 개별 무기별 균등 확률
         public UseForecast Forecast(BagItem item, int slot)
         {
-            if (battle.ForcedTargetSlot >= 0) slot = battle.ForcedTargetSlot;
+            slot = battle.ResolveTarget(slot);
             var plan = Preview(item, slot);
             if (revealing && plan.Valid) plan.error = "지금은 사용할 수 없어.";
             if (!plan.Valid) return new UseForecast(slot, plan, Array.Empty<Outcome>());

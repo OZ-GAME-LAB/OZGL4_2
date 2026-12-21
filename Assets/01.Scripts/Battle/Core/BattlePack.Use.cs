@@ -106,7 +106,7 @@ namespace OZGL4.BattleCore
                     plan.Options.Max(group=>group.Max(w=>plan.Budget(discount,w).minimum));
                 plan.cost=plan.MayAwaken?Math.Max(minimum,actor.CurrentMp):minimum;
             }
-            if (plan.Valid && (plan.Wheel!=null || plan.steps.Any(NeedsTarget)) && !Alive(slot)) plan.error="공격할 대상이 없어.";
+            if (plan.Valid && (plan.Wheel!=null || plan.steps.Any(NeedsTarget)) && !Alive(battle.ResolveTarget(slot))) plan.error="공격할 대상이 없어.";
             if (plan.Valid && !actor.CanUseMp(plan.cost)) plan.error=$"마나가 {plan.cost-actor.CurrentMp} 더 필요해.";
             return plan;
         }
@@ -131,7 +131,7 @@ namespace OZGL4.BattleCore
 
         public bool TryUse(BagItem item,int slot,out string message)
         {
-            if (battle.ForcedTargetSlot>=0) slot=battle.ForcedTargetSlot;
+            slot=battle.ResolveTarget(slot);
             Plan plan=Preview(item,slot);
             message=plan.error;
             if (!plan.Valid || revealing) return false;

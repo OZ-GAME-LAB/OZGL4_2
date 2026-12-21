@@ -103,6 +103,12 @@ namespace OZGL4.BattleCore
             }
         }
 
+        // 12/21 전찬우 · 직접 공격과 대상 미리보기 공통 기준 · AI 검토 시 사용자에게 공유
+        public bool CanTarget(int slot) => GetEnemy(slot) is { IsDead: false } &&
+            (enemySide.IsTaunting(slot) || ForcedTargetSlot < 0);
+
+        public int ResolveTarget(int slot) => CanTarget(slot) ? slot : DefaultTargetSlot;
+
         /// <summary>slot 몬스터의 다음 행동 예고 글자</summary>
         public string GetIntent(int slot) => Finished ? "" : enemySide.GetIntent(slot);
 
@@ -189,9 +195,11 @@ namespace OZGL4.BattleCore
         {
             if (!CanAct) return;
 
-            int forced = enemySide.ForcedTarget;
-            EnemyState target = forced >= 0 ? GetEnemy(forced) : GetEnemy(slot);
-            if (target == null || target.IsDead) target = GetEnemy(DefaultTargetSlot);
+            // 12/21 전찬우 · 기본 공격의 도발 대상 유지 · AI 검토 시 사용자에게 공유
+            // int forced = enemySide.ForcedTarget;
+            // EnemyState target = forced >= 0 ? GetEnemy(forced) : GetEnemy(slot);
+            // if (target == null || target.IsDead) target = GetEnemy(DefaultTargetSlot);
+            EnemyState target = GetEnemy(ResolveTarget(slot));
             if (target == null) return;
 
             player.UseMp(1);
@@ -236,9 +244,11 @@ namespace OZGL4.BattleCore
             EnemyState target = null;
             if (effect.Damage > 0 || effect.HasEnemyStatus)
             {
-                int forced = enemySide.ForcedTarget;
-                target = forced >= 0 ? GetEnemy(forced) : GetEnemy(slot);
-                if (target == null || target.IsDead) target = GetEnemy(DefaultTargetSlot);
+                // 12/21 전찬우 · 기존 아이템의 도발 대상 유지 · AI 검토 시 사용자에게 공유
+                // int forced = enemySide.ForcedTarget;
+                // target = forced >= 0 ? GetEnemy(forced) : GetEnemy(slot);
+                // if (target == null || target.IsDead) target = GetEnemy(DefaultTargetSlot);
+                target = GetEnemy(ResolveTarget(slot));
                 if (target == null) { reason = "공격할 대상이 없습니다."; return false; }
             }
 

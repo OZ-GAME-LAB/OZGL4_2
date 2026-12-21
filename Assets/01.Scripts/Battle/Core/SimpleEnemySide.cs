@@ -41,6 +41,8 @@ namespace OZGL4.BattleCore
         }
 
         public int ForcedTarget => -1;
+        // 12/21 전찬우 · 단순 전투는 도발 없음 · AI 검토 시 사용자에게 공유
+        public bool IsTaunting(int slot) => false;
 
         public int PendingDamage
         {
