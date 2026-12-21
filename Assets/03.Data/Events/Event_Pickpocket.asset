@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a9c7cea13b5c3a408b73f9c8bc9e938, type: 3}
+  m_Name: Event_Pickpocket
+  m_EditorClassIdentifier: Assembly-CSharp::Dungeon.EventData
+  id: 1006
+  title: "\uc18c\ub9e4\uce58\uae30 \uace0\ube14\ub9b0"
+  body: ""
+  result: 5
+  amount: 10
+  weight: 0.5
+  resultText: "\ub204\uad70\uac00 \uc8fc\uba38\ub2c8\ub97c \ud138\uace0 \ub2ec\uc544\ub0ac\ub2e4. (-{amount}G)"
+  noChangeText: "\ud138\uc5b4 \uac08 \uac8c \uc5c6\uc5b4\uc11c \uadf8\ub0e5 \uac00 \ubc84\ub838\ub2e4."

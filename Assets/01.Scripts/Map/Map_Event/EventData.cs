@@ -8,6 +8,11 @@ namespace Dungeon
         Heal,    // 체력 Amount 회복 (PlayerStatus.Heal)
         Damage,  // 체력 Amount 감소 (PlayerStatus.TakeDamage, 최소 1은 남김)
         Battle,  // 전투 시작 (RunFlow.StartBattle, 보상 배율 적용)
+
+        // 2026-12-18 한승범 | 자잘한 이벤트용 (enum 숫자가 밀리지 않게 맨 뒤에 추가)
+        Nothing,   // 아무 일도 없음. 글만 보여 준다 (분위기·복선용)
+        GoldGain,  // 골드 Amount 획득 (BattleDemo.Gold)
+        GoldLoss,  // 골드 최대 Amount 잃음 (가진 만큼만)
     }
 
     /// <summary>
@@ -29,7 +34,7 @@ namespace Dungeon
 
         [SerializeField] private EventResult result;
 
-        [Tooltip("Heal: 회복량 / Damage: 피해량. Battle 은 쓰지 않음")]
+        [Tooltip("Heal: 회복량 / Damage: 피해량 / GoldGain·GoldLoss: 골드. Battle·Nothing 은 쓰지 않음")]
         [SerializeField, Min(0)] private int amount;
 
         [Tooltip("뽑힐 비율. 셋 다 1이면 각각 1/3")]
@@ -50,7 +55,7 @@ namespace Dungeon
 
         /// <summary>
         /// 코드에서 임시 이벤트를 만든다 (에셋이 없을 때의 기본 동작용).
-        /// 실제 이벤트는 에셋으로
+        /// 실제 이벤트는 에셋으로 만들 것.
         /// </summary>
         public static EventData CreateRuntime(int id, EventResult result, int amount,
             string resultText = "", string noChangeText = "", string title = "")

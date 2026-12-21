@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a9c7cea13b5c3a408b73f9c8bc9e938, type: 3}
+  m_Name: Event_Rats
+  m_EditorClassIdentifier: Assembly-CSharp::Dungeon.EventData
+  id: 1004
+  title: "\uc950 \ub5bc"
+  body: ""
+  result: 3
+  amount: 0
+  weight: 0.6
+  resultText: "\uc950 \ub5bc\uac00 \ubc1c\ubc11\uc744 \uc6b0\ub974\ub974 \uc9c0\ub098\uac14\ub2e4.\n\uac00\ubc29\uc774 \ubab8\uc11c\ub9ac\uce5c\ub2e4."
+  noChangeText: ""

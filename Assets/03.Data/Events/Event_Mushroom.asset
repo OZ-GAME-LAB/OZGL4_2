@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a9c7cea13b5c3a408b73f9c8bc9e938, type: 3}
+  m_Name: Event_Mushroom
+  m_EditorClassIdentifier: Assembly-CSharp::Dungeon.EventData
+  id: 1007
+  title: "\uc218\uc0c1\ud55c \ubc84\uc12f"
+  body: "\uae38\uac00\uc5d0 \uc218\uc0c1\ud55c \ubc84\uc12f\uc774 \uc790\ub77c \uc788\ub2e4."
+  result: 0
+  amount: 5
+  weight: 0.6
+  resultText: "\uba39\uc5b4 \ubcf4\ub2c8 \uc0dd\uac01\ubcf4\ub2e4 \ub9db\uc788\ub2e4. (\uccb4\ub825 +{amount})"
+  noChangeText: "\uba39\uc5b4 \ubd24\uc9c0\ub9cc \uc544\ubb34 \ub290\ub08c\ub3c4 \uc5c6\ub2e4."

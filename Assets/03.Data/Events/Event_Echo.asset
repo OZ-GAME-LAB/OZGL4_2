@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a9c7cea13b5c3a408b73f9c8bc9e938, type: 3}
+  m_Name: Event_Echo
+  m_EditorClassIdentifier: Assembly-CSharp::Dungeon.EventData
+  id: 1009
+  title: "\uba54\uc544\ub9ac"
+  body: ""
+  result: 3
+  amount: 0
+  weight: 0.3
+  resultText: "\uc5b4\ub514\uc120\uac00 \"\u2026\uc8fc\uc778\ub2d8?\" \ud558\ub294 \uc18c\ub9ac\uac00 \ub4e4\ub838\ub2e4.\n\uac00\ubc29\uc774 \uc7a0\uc2dc \uc870\uc6a9\ud574\uc84c\ub2e4."
+  noChangeText: ""

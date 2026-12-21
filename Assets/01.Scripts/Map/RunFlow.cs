@@ -22,6 +22,9 @@ namespace Dungeon
         [SerializeField] private GameFlow gameFlow;
         [SerializeField] private PlayerStatus player;
 
+        [Tooltip("골드 지갑(BattleDemo.Gold). 골드 이벤트에 쓴다. 비우면 골드 이벤트는 '변화 없음'으로 처리")]
+        [SerializeField] private BattleDemo battle;
+
         [Header("휴식")]
         [Tooltip("최대 체력 대비 회복 비율 (0.3 = 30%)")]
         [SerializeField, Range(0f, 1f)] private float restHealRatio = 0.3f;
@@ -36,6 +39,11 @@ namespace Dungeon
 
         [Tooltip("랜덤 칸 전투의 보상 배율 (1.3 = 30% 추가)")]
         [SerializeField, Min(1f)] private float randomBattleRewardMultiplier = 1.3f;
+
+        // 2026-12-18 한승범 | UI 쪽 결과 화면은 체력 숫자만 보여 줘서 이벤트 글이 안 보임 → 기본은 내 이벤트 창으로 보여 준다
+        [Tooltip("켜면 랜덤 칸 결과(제목·글)를 Event Screen 으로 보여 준다 (UI 레이아웃 예시용).\n" +
+                 "끄면 UI(RunSession)가 연결돼 있을 때 체력 변화량만 RandomResultRequested 로 보낸다")]
+        [SerializeField] private bool useOwnEventScreen = true;
 
         [Header("화면")]
         [Tooltip("회복·피해 결과를 보여 줄 화면")]
@@ -170,6 +178,19 @@ namespace Dungeon
                     if (damage > 0) player.TakeDamage(damage);
                     ShowEventResult(node, data, player.CurrentHp - before);   // -피해량
                     return;
+
+                // 2026-12-18 한승범 | 자잘한 이벤트
+                case EventResult.Nothing:
+                    ShowEventResult(node, data, 0, isHpChange: false);
+                    return;
+
+                case EventResult.GoldGain:
+                    ShowEventResult(node, data, GiveGold(data.Amount), isHpChange: false);
+                    return;
+
+                case EventResult.GoldLoss:
+                    ShowEventResult(node, data, -TakeGold(data.Amount), isHpChange: false);
+                    return;
             }
         }
 
@@ -208,11 +229,12 @@ namespace Dungeon
             };
         }
 
-        /// <summary>HP 변화량을 UI(전찬우 RunSession) 또는 이벤트 창으로 보여 준다</summary>
-        private void ShowEventResult(MapNode node, EventData data, int change)
+        /// <summary>결과를 이벤트 창(기본) 또는 UI(전찬우 RunSession)로 보여 준다</summary>
+        private void ShowEventResult(MapNode node, EventData data, int change, bool isHpChange = true)
         {
             // 2026-12-16 전찬우 | 실제 회복·피해량 표시 (UI 화면이 연결돼 있으면 그쪽으로)
-            if (RandomResultRequested != null)
+            // 2026-12-18 한승범 | useOwnEventScreen 을 끈 경우, 체력 변화 이벤트만 UI 로 보낸다
+            if (!useOwnEventScreen && isHpChange && RandomResultRequested != null)
             {
                 RandomResultRequested(change, map.CompleteCurrent);
                 return;
@@ -234,6 +256,30 @@ namespace Dungeon
 
             // 지도는 켜 둔 채 위에 화면을 띄운다 (Select에서 칸이 잠겨 있어 지도는 눌리지 않음)
             eventScreen.Open(title, message);
+        }
+
+        // 2026-12-18 한승범 | 골드 (BattleDemo 의 RunGold 지갑 사용)
+        private RunGold Wallet()
+        {
+            var gold = battle != null ? battle.Gold : null;
+            if (gold == null) Debug.LogWarning("[RunFlow] Battle(BattleDemo)이 연결되지 않아 골드 이벤트를 '변화 없음'으로 처리합니다.", this);
+            return gold;
+        }
+
+        /// <summary>골드를 준다. 실제로 준 양을 돌려준다</summary>
+        private int GiveGold(int amount)
+        {
+            var gold = Wallet();
+            if (gold == null || amount <= 0) return 0;
+            gold.Deposit(amount);
+            return amount;
+        }
+
+        /// <summary>골드를 가진 만큼만 가져간다. 실제로 가져간 양을 돌려준다</summary>
+        private int TakeGold(int amount)
+        {
+            var gold = Wallet();
+            return gold == null ? 0 : gold.WithdrawUpTo(amount);
         }
 
         private void OnEventClosed()
