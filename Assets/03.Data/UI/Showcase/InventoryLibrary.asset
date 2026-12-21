@@ -4263,7 +4263,7 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: f5f5c99db22cd734d9d3ba51e660b475, type: 3}
     groundSprite: {fileID: 0}
     model: {fileID: -9059198289887952192, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
-    modelMaterial: {fileID: 7115745844407788746, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
+    modelMaterial: {fileID: 1942097170100172943, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
     floorLength: 190
     scale: 0.88
     offset: {x: 0, y: 0}
@@ -4276,7 +4276,7 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 700e78288fd31374fa9fcc2a329be5fa, type: 3}
     groundSprite: {fileID: 0}
     model: {fileID: -8768563148680425571, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
-    modelMaterial: {fileID: 7115745844407788746, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
+    modelMaterial: {fileID: 824663798400936068, guid: 90f5228142e837046908e0d4bd6fb8ec, type: 2}
     floorLength: 190
     scale: 0.88
     offset: {x: 0, y: 0}
