@@ -17,6 +17,7 @@ namespace GameLab.UI
         public bool selected;
         public Color normal=Color.white;
         bool hovered,focused,pressed;
+        internal System.Func<bool> CanPress;
         float scale=1;
         UiRoot root;
         ButtonFinish finish;
@@ -29,13 +30,18 @@ namespace GameLab.UI
             captions=GetComponentsInChildren<TMP_Text>(true);
         }
         void Click(){
-            if(root&&root.IsBlocked)return;
+            if((root && root.IsBlocked) || CanPress?.Invoke()==false)return;
             if(root)root.PlayButton(ClickSound);
             Clicked?.Invoke(this);
         }
         public void OnPointerEnter(PointerEventData d){hovered=true;Refresh();Pointed?.Invoke(this);}
         public void OnPointerExit(PointerEventData d){hovered=pressed=false;Refresh();}
-        public void OnPointerDown(PointerEventData d){if(d.button==PointerEventData.InputButton.Left)pressed=true;Refresh();}
+        public void OnPointerDown(PointerEventData d){
+            if(d.button!=PointerEventData.InputButton.Left)return;
+            if(CanPress?.Invoke()==false){d.eligibleForClick=false;return;}
+            pressed=true;
+            Refresh();
+        }
         public void OnPointerUp(PointerEventData d){pressed=false;Refresh();}
         public void OnSelect(BaseEventData d){focused=d is not PointerEventData;Refresh();}
         public void OnDeselect(BaseEventData d){focused=pressed=false;Refresh();}

@@ -32,6 +32,7 @@ namespace GameLab.UI
         [SerializeField] TMP_Text storageTitle;
         [SerializeField] RectTransform storageRule;
         public UiStyle style;
+        internal Func<bool> CanPress;
         public event Action<string> Chosen;
         public event Action<BagItemView> Inspected;
         public event Action<string,Vector2Int> Dropped;

@@ -5,7 +5,7 @@ using TMPro;
 namespace GameLab.UI
 {
     [RequireComponent(typeof(CanvasGroup))]
-    public sealed class BagItemView : MonoBehaviour, IPointerEnterHandler,IPointerExitHandler,IBeginDragHandler,IDragHandler,IEndDragHandler,IScrollHandler
+    public sealed class BagItemView : MonoBehaviour, IPointerEnterHandler,IPointerExitHandler,IPointerDownHandler,IBeginDragHandler,IDragHandler,IEndDragHandler,IScrollHandler
     {
         public Image icon,frame,highlight,badge,star;
         public Image[] outline;
@@ -137,6 +137,10 @@ namespace GameLab.UI
             turnOffset=Mathf.SmoothDamp(turnOffset,0,ref turnSpeed,.061f,Mathf.Infinity,Time.unscaledDeltaTime);
             if(Mathf.Abs(turnOffset)<.08f)turnOffset=turnSpeed=0;
             icon.rectTransform.localRotation=Quaternion.Euler(0,0,entry.tilt+turnOffset);
+        }
+        public void OnPointerDown(PointerEventData e){
+            if(e.button==PointerEventData.InputButton.Left && owner && owner.CanPress?.Invoke()==false)
+                e.eligibleForClick=false;
         }
         public void OnScroll(PointerEventData e)=>owner.Scroll(this,e);
         void Awake(){button.onClick.AddListener(()=>owner.Select(entry.id));}
