@@ -21,7 +21,7 @@ namespace GameLab.UI
             view.kind=Kind(data);
             view.id=key;
             view.cost=costs && data.category!=ItemCategory.Gem?data.manaCost:-1;
-            view.magnitude=data.value+bonus+item.Enhancement;
+            view.magnitude=InventoryActions.BaseAmount(item)+bonus;
             view.detail=ItemText.Summary(data,view.magnitude);
             return view;
         }

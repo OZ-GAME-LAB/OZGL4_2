@@ -10,7 +10,8 @@ public static class ItemLinks
         (item.Record.Effect != EffectKey.Burn || LeavesEcho(item));
     public static bool LeavesEcho(BagItem item) => item.Record.id is 11002 or 11008;
     public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe;
-    public static bool CanEnhance(ItemRecord data) => data.category is ItemCategory.Weapon or ItemCategory.Armor ||
+    public static bool CanEnhance(ItemRecord data) => data.category == ItemCategory.Weapon ||
+        data.category == ItemCategory.Armor && data.Effect != EffectKey.SealBuff ||
         data.Effect is EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus or EffectKey.RowBlockBonus;
     public static bool CanUse(ItemRecord data) => data.category is ItemCategory.Weapon or ItemCategory.Armor or ItemCategory.Consumable ||
         data.Effect is EffectKey.PulseCore or EffectKey.BladeWheel or EffectKey.Ember or EffectKey.RemedyPouch;

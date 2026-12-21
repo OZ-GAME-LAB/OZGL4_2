@@ -66,7 +66,7 @@ namespace GameLab.UI
                 forecast.End($"예상 피해  {damage}",Change(enemy.Hp,(enemy.Hp-damage).ToString()));
                 return;
             }
-            int amount=d.value+item.Enhancement;
+            int amount=InventoryActions.BaseAmount(item);
             switch(d.Effect)
             {
                 case EffectKey.Block:
@@ -89,7 +89,7 @@ namespace GameLab.UI
                     forecast.End(mp==after?"최대 마나":$"마나 +{after-mp}",Change(mp,after.ToString(),true));
                     break;
                 case EffectKey.Burn:
-                    forecast.End(Target(selected),$"화상 {ItemText.BaseAmount(d,item.Enhancement)} × {d.duration}턴");
+                    forecast.End(Target(selected),$"화상 {InventoryActions.BaseAmount(item)} × {d.duration}턴");
                     break;
                 case EffectKey.Weaken:
                 case EffectKey.MassWeaken:
@@ -104,8 +104,12 @@ namespace GameLab.UI
         void Weapon(BagItem item,BattlePack pack,BattlePack.Strike hit,int slot)
         {
             var d=item.Record;
-            int power=item.Awakened ? Gauntlet.ChargedPower(player.CurrentMp)+item.Enhancement
-                : ItemText.BaseAmount(d,item.Enhancement);
+            if(item.Awakened && player.CurrentMp<=0)
+            {
+                forecast.Row("기본 피해","남은 마나에 따라 결정");
+                return;
+            }
+            int power=InventoryActions.AttackPower(item,player.CurrentMp);
             string stat=d.Effect switch {
                 EffectKey.WindBow=>$"빈칸 {hit.path.open}개  <color=#FFDB98>+{hit.path.open}</color>",
                 EffectKey.Censer=>pack.Condition(slot).Burn>0?"화상 추가 발동":"화상 없음",
@@ -229,8 +233,8 @@ namespace GameLab.UI
                     EffectKey.WedgeAmber when links.Count==0=>"인접 무기 필요",
                     EffectKey.WedgeAmber when slot<0 || pack.Condition(slot).Stagger is <1 or >=10=>"대상 그로기 1~9 필요",
                     EffectKey.WedgeAmber=>"그로기 +2",
-                    EffectKey.RowBlockBonus=>$"방어도 +{d.value+item.Enhancement}",
-                    _=>$"피해 +{d.value+item.Enhancement}"
+                    EffectKey.RowBlockBonus=>$"방어도 +{InventoryActions.BaseAmount(item)}",
+                    _=>$"피해 +{InventoryActions.BaseAmount(item)}"
                 };
                 forecast.End(links.Count==0?"연계 없음":$"{links.Count}개 연계",effect);
                 return;

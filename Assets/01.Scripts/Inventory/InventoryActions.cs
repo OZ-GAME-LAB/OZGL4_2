@@ -9,6 +9,25 @@ public interface IItemTarget
 public sealed class InventoryActions
 {
     public const int MaxEnhancement = 3;
+
+    public static bool ChangesEffect(ItemRecord data) => data.category == ItemCategory.Weapon &&
+        data.id is 11001 or 11002 or 11003 or 11004 or 11005 or 11006 or 11007
+            or 11008 or 11009 or 11010 or 11011 or 11012 or 11013 or 11014;
+
+    // 연계와 대상 보정 전의 장비 수치
+    public static int BaseAmount(ItemRecord data, int rank)
+    {
+        if (rank <= 0 || !ItemLinks.CanEnhance(data)) return data.value;
+        if (ChangesEffect(data)) return data.value + rank - 1;
+        return data.value + rank + (data.id is 11015 or 12001 ? 1 : 0);
+    }
+
+    public static int BaseAmount(BagItem item) => BaseAmount(item.Record, item.Enhancement);
+
+    public static int AttackPower(BagItem item, int mana) => item.Awakened
+        ? (mana > 0 ? Gauntlet.ChargedPower(mana) + item.Enhancement : 0)
+        : BaseAmount(item);
+
     readonly BagInventory bag;
     readonly IItemTarget target;
     public event Action<BagItem, int> Used;
@@ -46,7 +65,7 @@ public sealed class InventoryActions
     {
         int total = 0;
         foreach (var gem in bag.Items)
-            if (Affects(gem, item)) total += gem.Record.value + gem.Enhancement;
+            if (Affects(gem, item)) total += BaseAmount(gem);
         return total;
     }
 
@@ -58,7 +77,7 @@ public sealed class InventoryActions
         else
         {
             var data = item.Record;
-            int amount = data.value + item.Enhancement + Bonus(item);
+            int amount = BaseAmount(item) + Bonus(item);
             if (target.TryApply(data, amount, out message))
             {
                 if (data.category == ItemCategory.Consumable) bag.Remove(item);

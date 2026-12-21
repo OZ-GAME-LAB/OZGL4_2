@@ -35,8 +35,8 @@ namespace OZGL4.BattleCore
         {
             var d=item.Record;
             // var hit=new Strike { power=d.value+Math.Max(0,item.Enhancement-1),
-            int power=item.Awakened ? Gauntlet.ChargedPower(mana<0?actor.CurrentMp:mana) : d.value;
-            var hit=new Strike { power=power+Math.Max(0,item.Enhancement-1),
+            int power=InventoryActions.AttackPower(item,mana<0?actor.CurrentMp:mana);
+            var hit=new Strike { power=power,
                 pierce=piercing || d.Effect==EffectKey.Pierce,
                 magic=d.Effect is EffectKey.ArcaneDamage or EffectKey.Censer };
             if (!Alive(slot)) return hit;
@@ -48,8 +48,6 @@ namespace OZGL4.BattleCore
                 11010=>plus && fresh ? 7:6,11012=>plus && fresh ? 4:3,
                 11013=>2,11014 or 14005=>0,_=>1
             };
-            // 12/19 전찬우 · 새 무기 마력 부여는 단계별 피해 +1 · AI 확인 시 사용자에게 변경 안내
-            if(plus && d.id is 11015 or 11016 or 11017)hit.power++;
             PredictGrowth(item,slot,hit);
             if (d.id==11001 && previous==item && slot==previousSlot && !swordBonus)
             {

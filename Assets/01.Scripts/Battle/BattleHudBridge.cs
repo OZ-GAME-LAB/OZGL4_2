@@ -1145,7 +1145,10 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         entry.definition = item.Data;
         entry.kind = KindOf(data);
         entry.cost = data.category == ItemCategory.Gem ? -1 : data.manaCost;
-        entry.magnitude = data.value + item.Enhancement + (actions != null ? actions.Bonus(item) : 0);
+        // 12/21 전찬우 · 마력 부여 기본값과 실제 마나 기준 통일 · AI 검토 시 사용자에게 공유
+        // entry.magnitude = data.value + item.Enhancement + (actions != null ? actions.Bonus(item) : 0);
+        entry.magnitude = InventoryActions.AttackPower(item, playerStatus ? playerStatus.CurrentMp : 0);
+        if (bound?.Pack == null && actions != null) entry.magnitude += actions.Bonus(item);
         entry.detail = Describe(data, entry.magnitude);
         // 12/18 전찬우 수정 · 보조 장비 가변 비용과 주머니 안내 · AI 확인 시 사용자에게 변경 안내
         if (bound?.Pack!=null)

@@ -118,6 +118,7 @@ namespace GameLab.UI
                     || (rank>0 && item.Record.category==ItemCategory.Consumable))return;
                 draft=new BagInventory.Arrangement(to,new[]{item.Data},1);
                 var copy=draft.Offers[0];
+                copy.Enhancement=rank;
                 copy.Kills=item.Kills;
                 copy.Awakened=item.Awakened;
                 int turns=(pose??item).QuarterTurns;
@@ -133,11 +134,6 @@ namespace GameLab.UI
                 received=null;
                 if(!Available || gold+Delta<0 || !draft.Commit(out _))return false;
                 var added=to.ItemAt(Placement.OccupiedCells().First());
-                for(int i=0;i<rank;i++){
-                    if(to.TryEnhance(added,InventoryActions.MaxEnhancement))continue;
-                    to.Remove(added);
-                    return false;
-                }
                 if(!from.Remove(Item)){
                     to.Remove(added);
                     return false;

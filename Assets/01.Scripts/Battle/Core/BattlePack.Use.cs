@@ -113,9 +113,9 @@ namespace OZGL4.BattleCore
 
         public int Guard(BagItem item,List<BagItem> links=null)
         {
+            int amount=InventoryActions.BaseAmount(item);
             if (item.Record.Effect==EffectKey.Crescent)
-                return item.Record.value*(guarded?2:1)+item.Enhancement;
-            int amount=item.Record.value+item.Enhancement;
+                return amount+(guarded?item.Record.value:0);
             foreach (var gem in bag.Items)
                 // 12/19 전찬우 · 연쇄 도중 새 청옥 발동 보류 · AI 확인 시 사용자에게 변경 안내
                 // if (!spent.Contains(gem) && gem.Record.Effect==EffectKey.RowBlockBonus && InventoryActions.Affects(gem,item))
@@ -123,7 +123,7 @@ namespace OZGL4.BattleCore
                 // if (gem!=newShard && !spent.Contains(gem) && gem.Record.Effect==EffectKey.RowBlockBonus && InventoryActions.Affects(gem,item))
                 if (!freshGems.Contains(gem) && !spent.Contains(gem) && gem.Record.Effect==EffectKey.RowBlockBonus && InventoryActions.Affects(gem,item))
                 {
-                    amount+=gem.Record.value+gem.Enhancement;
+                    amount+=InventoryActions.BaseAmount(gem);
                     links?.Add(gem);
                 }
             return amount;
@@ -250,10 +250,10 @@ namespace OZGL4.BattleCore
         ItemLinks.ProjectilePath Apply(BagItem item,int slot,int percent,List<BagItem> links,int cost)
         {
             var d=item.Record;
-            int amount=d.value+item.Enhancement;
             if (ItemLinks.Direct(item) || d.Effect==EffectKey.Pierce)
                 // return Attack(item,slot,percent,links);
                 return Attack(item,slot,percent,links,cost);
+            int amount=InventoryActions.BaseAmount(item);
             switch(d.Effect)
             {
                 case EffectKey.Block:
@@ -268,7 +268,7 @@ namespace OZGL4.BattleCore
                     break;
                 case EffectKey.Burn:
                     if (Condition(slot).Burn>0) Neighbors(slot,n=>Status(n,EffectKey.Burn,2,item.Enhancement>0?3:2));
-                    Status(slot,EffectKey.Burn,d.value+Math.Max(0,item.Enhancement-1),d.duration);
+                    Status(slot,EffectKey.Burn,amount,d.duration);
                     break;
                 case EffectKey.Ember:Status(slot,EffectKey.Burn,amount,d.duration);break;
                 case EffectKey.Weaken:Status(slot,d.Effect,amount,d.duration);break;

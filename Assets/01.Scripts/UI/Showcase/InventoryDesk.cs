@@ -702,7 +702,7 @@ namespace GameLab.UI
             int bonus=OpeningBonus(item);
             description.text=item.Record.Effect==EffectKey.RemedyPouch
                 ? $"작은 회복약   {item.Bottles} / {d.value}병"
-                : ItemText.Summary(item,bonus);
+                : ItemText.Summary(item);
             status.text=$"점유 {Count(item)}칸     마나 {(item.Awakened?"전부":d.manaCost.ToString())}"+(ItemLinks.Direct(item) || d.Effect==EffectKey.Block ? "     보석 +"+bonus : "");
             if(d.category==ItemCategory.Gem){
                 int total=0;
@@ -721,7 +721,7 @@ namespace GameLab.UI
                 var effect=gem.Record.Effect;
                 if(effect==EffectKey.AdjacentAttackBonus && ItemLinks.Trace(Model,gem).Contains(item) ||
                     effect==EffectKey.ColumnAttackBonus && InventoryActions.Affects(gem,item))
-                    bonus+=gem.Record.value+gem.Enhancement;
+                    bonus+=InventoryActions.BaseAmount(gem);
             }
             return bonus;
         }

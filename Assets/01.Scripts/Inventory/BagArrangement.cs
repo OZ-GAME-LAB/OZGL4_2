@@ -197,6 +197,8 @@ public sealed partial class BagInventory
                 var item = new BagItem(source.nextUid++, offer.Data, offer.Position);
                 CopyPose(offer, item);
                 // 12/19 전찬우 · 거래 후 성장 유지 · AI 확인 시 사용자에게 변경 안내
+                // 기존 강화 단계까지 거래 시점에 한 번만 복사
+                item.Enhancement=offer.Enhancement;
                 item.Kills=offer.Kills;
                 item.Awakened=offer.Awakened;
                 source.items.Add(item);

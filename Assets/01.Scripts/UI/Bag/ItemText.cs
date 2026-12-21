@@ -2,33 +2,20 @@ namespace GameLab.UI
 {
     internal static class ItemText
     {
-        // 기존 무기는 첫 마력 부여로 고유 효과 강화
-        static bool ChangesEffect(ItemRecord data) => data.category==ItemCategory.Weapon &&
-            data.id is >=11001 and <=11014;
-
-        internal static int BaseAmount(ItemRecord data,int rank) =>
-            data.value+(ChangesEffect(data)
-                ? System.Math.Max(0,rank-1) : rank);
-
-        internal static string Summary(BagItem item,int bonus=0)
+        internal static string Summary(BagItem item)
         {
             if(item.Awakened)return Rule(item);
             var d=item.Record;
-            int amount=BaseAmount(d,item.Enhancement)+bonus;
-            if(item.Enhancement==0 || !ChangesEffect(d))return Summary(d,amount);
-            string hit=d.Effect switch {
-                EffectKey.Burn=>$"화상 {amount} × {d.duration}",
-                EffectKey.Pierce=>$"방어 무시 피해 {amount}",
-                _=>$"피해 {amount}"
-            };
-            return $"{hit} · {FirstEffect(d)}";
+            int amount=InventoryActions.BaseAmount(item);
+            if(item.Enhancement==0 || !InventoryActions.ChangesEffect(d))return Summary(d,amount);
+            return $"{Stat(d,amount)} · {Trait(d,true)}";
         }
 
         internal static string Summary(ItemRecord d,int n)
         {
             return d.effectKey switch {
                 "PhysicalDamage" or "ArcaneDamage" or "SiegeHammer" or "WindBow" or "SteelCrossbow" or "Flail" or "Censer"=>$"피해 {n} · {Compact(d)}",
-                "Crescent"=>$"방어도 {n} · 방패 뒤에 두 배",
+                "Crescent"=>$"방어도 {n} · 방패 사용 후 +{d.value}",
                 "MassWeaken"=>$"모든 적 공격력 -{n}",
                 "Pierce"=>$"방어 무시 피해 {n}",
                 "Block"=>$"이번 턴 방어도 +{n}",
@@ -73,7 +60,7 @@ namespace GameLab.UI
         internal static string Rule(BagItem item)
         {
             var d=item.Record;
-            int amount=BaseAmount(d,item.Enhancement);
+            int amount=InventoryActions.BaseAmount(item);
             bool plus=item.Enhancement>0;
             return d.Effect switch
             {
@@ -91,13 +78,13 @@ namespace GameLab.UI
                 EffectKey.EchoPearl=>"인접한 마법봉과 지팡이의 여운이\n최대 3겹까지 쌓입니다.",
                 EffectKey.WedgeAmber=>"적의 그로기가 1~9일 때 인접 무기가\n쌓는 그로기가 2 늘어납니다.\n황옥이 여러 개여도 턴당 한 번입니다.",
                 EffectKey.TwinRuby=>"인접한 두 무기를 번갈아 쓰면\n두 번째 직격 피해가 3 증가합니다.\n턴마다 한 번 발동합니다.",
-                EffectKey.GamblerDie=>"인접한 무기가 2종 이상이면\n매 턴 무작위로 하나를 골라\n첫 직격에 피해를 2 더합니다.",
+                EffectKey.GamblerDie=>"서로 다른 직격 무기 2종 이상에\n닿으면 매 턴 하나를 뽑습니다.\n뽑힌 무기의 첫 직격 피해 +2.",
                 EffectKey.BladeWheel=>"인접한 직격 무기 중 하나를 씁니다.\n두 번째 종류부터 한 종류당\n직격 피해가 20% 증가합니다.",
                 EffectKey.RemedyPouch=>$"작은 회복약  {item.Bottles} / {d.value}병\n전투 중 누르면 한 병을 마십니다.",
-                EffectKey.Crescent=>"이번 턴에 방패를 먼저 썼다면\n기본 방어도를 두 배로 얻습니다.",
+                EffectKey.Crescent=>$"이번 턴에 방패를 먼저 썼다면\n방어도를 {d.value} 더 얻습니다.",
                 EffectKey.Flail=>$"지난 턴에 막은 피해만큼 첫 타격이\n강해집니다. 최대 +{(plus?6:4)}까지 적용됩니다.",
                 EffectKey.SealBuff=>"선택한 적이 이번 턴에 받는 첫 강화를 막습니다.",
-                EffectKey.MassWeaken=>$"모든 적의 공격력이 이번 턴에 {amount} 감소합니다.",
+                EffectKey.MassWeaken=>$"이번 턴에 모든 적의 공격력을\n{amount} 낮춥니다.",
                 EffectKey.Burn=>$"{d.duration}턴 동안 화상 피해를 {amount}씩 줍니다.\n이미 불붙은 적을 맞히면 양옆 적도\n{(plus?3:2)}턴 동안 불이 붙습니다.",
                 _=>d.id switch {
                     11001=>$"같은 적을 연속으로 베면\n두 번째 피해가 {(plus?4:2)} 증가합니다.\n턴마다 한 번 발동합니다.",
@@ -117,7 +104,7 @@ namespace GameLab.UI
                     11014=>plus?"남은 화상 피해 한 번을 즉시 줍니다.\n첫 공격에는 화상 피해를 2 더합니다.":"남은 화상 피해 한 번을\n즉시 줍니다.",
                     14003=>"2턴 동안 매 턴 첫 직격에\n피해를 3 더합니다.",
                     14005=>$"적의 방어를 무시하고 피해를 {amount} 줍니다.\n한 번 쓰면 사라집니다.",
-                    15002=>"마주 보는 두 칸을 잇습니다.\n맥동 코어나 홍옥의 효과를 전달합니다.",
+                    15002=>"마주 보는 두 칸을 이어\n맥동 코어와 홍옥의 효과를\n반대쪽으로 전달합니다.",
                     15003=>"연결 방향을 직각으로 꺾습니다.\n전투 전에 돌려서 맞춰 두세요.",
                     15004=>"들어온 방향을 뺀 두 갈래로\n힘을 보냅니다. 위쪽부터\n시계 방향으로 발동합니다.",
                     15006=>$"{d.duration}턴 동안 화상 피해를 {amount}씩 줍니다.\n여러 번 써도 피해량은 같습니다.",
@@ -163,20 +150,70 @@ namespace GameLab.UI
             15009=>"첫 직격 +2",15010=>"종류당 +20%",16001=>"다음 상점에서 해제",16002=>"상점에서 무기 교체",
             _=>d.description
         };
-        internal static string Forge(ItemRecord d,int rank,int bonus)
-        {
-            int amount=BaseAmount(d,rank);
-            if(d.category!=ItemCategory.Weapon)return Summary(d,amount+bonus);
-            if(rank>1 || !ChangesEffect(d))
-                return d.Effect==EffectKey.Burn?$"화상 {amount} × {d.duration}":$"직격 피해 {amount+bonus}";
-            return rank==0?Compact(d):FirstEffect(d);
-        }
-
-        static string FirstEffect(ItemRecord d) => d.id switch {
-            11001=>"연속 베기 +4",11002=>"여운 1턴 연장",11003=>"첫 방어 관통 시 그로기 +2",11004=>"그로기 3 확산",
-            11005=>"번진 불 1턴 연장",11006=>"표식에 그로기 +2",11007=>"최대 분노 시 1 유지",11008=>"여운에 그로기 +2",
-            11009=>"양옆 그로기 +1",11010=>"첫 그로기 7",11011=>"첫 사격 빈칸 2개부터 +2",11012=>"첫 그로기 4",
-            11013=>"막은 피해 최대 +6",11014=>"첫 화상 발동 +2",_=>Compact(d)
+        static string Stat(ItemRecord d,int value) => d.Effect switch {
+            EffectKey.Block or EffectKey.Crescent=>$"기본 방어도 {value}",
+            EffectKey.Weaken=>$"적 공격력 -{value}",
+            EffectKey.MassWeaken=>$"모든 적 공격력 -{value}",
+            EffectKey.RowBlockBonus=>$"방어도 +{value}",
+            EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus=>$"첫 직격 피해 +{value}",
+            EffectKey.Burn=>$"화상 {value} × {d.duration}턴",
+            _=>$"기본 피해 {value}"
         };
+
+        static string Trait(ItemRecord data,bool plus) => data.id switch {
+            11001=>plus?"연속 베기 +4":"연속 베기 +2",
+            11002=>plus?"다음 내 턴까지 여운":"이번 턴에만 여운",
+            11003=>plus?"첫 방어 관통 시 그로기 +2":"방어 관통",
+            11004=>plus?"양옆 그로기 +3":"양옆 그로기 +2",
+            11005=>plus?"양옆 화상 3턴":"양옆 화상 2턴",
+            11006=>plus?"표식 피해 4 · 그로기 +2":"표식 피해 4",
+            11007=>plus?"3겹 사용 후 분노 1겹":"3겹 사용 후 분노 0겹",
+            11008=>plus?"여운 피해 6 · 그로기 +2":"여운 피해 6",
+            11009=>plus?"양옆 피해 4 · 그로기 +1":"양옆 피해 4",
+            11010=>plus?"첫 타 그로기 7":"첫 타 그로기 6",
+            11011=>plus?"첫 사격 피해 +2":"첫 사격 추가 피해 없음",
+            11012=>plus?"첫 타 그로기 4":"첫 타 그로기 3",
+            11013=>plus?"막은 피해 최대 +6":"막은 피해 최대 +4",
+            11014=>plus?"첫 폭발 피해 +2":"첫 폭발 추가 피해 없음",
+            _=>Compact(data)
+        };
+
+        // 같은 항목을 전후로 비교하고, 조건부 연계는 아래에 표시
+        internal static (string before,string after,string note) Forge(BagItem item,int rank,int gems)
+        {
+            var data=item.Record;
+            int current=InventoryActions.BaseAmount(data,rank);
+            string before,after,note="";
+            if(InventoryActions.ChangesEffect(data) && rank==0)
+            {
+                before=Trait(data,false);
+                after=Trait(data,true);
+                note=data.id switch {
+                    11004=>"그로기를 일으키면 양옆 적에게 적용",
+                    11005=>"이미 화상인 적을 공격하면 양옆으로 확산",
+                    11009=>"낫 안쪽 한 칸을 비워 두면 발동",
+                    11011=>"화살이 빈칸을 2칸 이상 지나면 발동",
+                    11014=>"처음으로 화상을 터뜨릴 때 발동",
+                    _=>Stat(data,current)+" 유지"
+                };
+            }
+            else
+            {
+                before=Stat(data,current);
+                after=Stat(data,InventoryActions.BaseAmount(data,rank+1));
+                if(InventoryActions.ChangesEffect(data))note=Trait(data,true)+" 유지";
+                else if(item.Awakened)note="마나 2 기준  ·  실제 피해는 소모한 마나에 따라 달라져요.";
+                else if(data.Effect==EffectKey.Crescent)note=$"방패 사용 후 방어도 +{data.value} 유지";
+                else if(data.Effect==EffectKey.Weaken)note=$"{data.duration}턴 동안 적 하나에게 적용";
+                else if(data.Effect==EffectKey.MassWeaken)note=$"{data.duration}턴 동안 적 전체에 적용";
+            }
+            if(gems>0)
+            {
+                string when=data.Effect==EffectKey.Block?"첫 방어":data.id==11016?"직격마다":"첫 직격";
+                if(note.Length>0)note+="    ·    ";
+                note+=$"{when} 보석 연계 +{gems}";
+            }
+            return (before,after,note);
+        }
     }
 }
