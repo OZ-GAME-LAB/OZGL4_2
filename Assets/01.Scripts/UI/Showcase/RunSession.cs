@@ -31,9 +31,9 @@ namespace GameLab.UI
         Action finishRoom, recover;
         bool fighting, inMenu, resolving, terminal;
         int won, restAmount, deltaHp, startMoney;
-        // 2026-12-21 한승범 | 추가: 랜덤 칸 이벤트 제목·글 (RunFlow.RandomEventRequested 로 받음)
+        // 2026-12-21  한승범 | 추가: 랜덤 칸 이벤트 제목·글 (RunFlow.RandomEventRequested 로 받음)
         RandomEventInfo? eventInfo;
-        internal bool FirstVictory => won == 1;
+        internal bool FirstVictory=>won==1;
         Vector2Int[] initialCells;
         (ItemData data, Vector2Int cell)[] initialItems;
         BattleController battle;
@@ -47,33 +47,33 @@ namespace GameLab.UI
             rooms.RandomEventRequested += ShowRandomEvent;
             combat.BattleStarted += EnterBattle;
             battlePanel.ActionRequested += BattleButton;
-            battlePanel.battle.OpenSettings = BattleSettings;
+            battlePanel.battle.OpenSettings=BattleSettings;
             // battlePanel.battle.InspectCost=InspectCost;
             // battlePanel.battle.CostChanged=UpdateCost;
         }
 
         void OnDisable()
         {
-            if (ui) ui.Loot?.EndOpening();
+            if(ui)ui.Loot?.EndOpening();
             rooms.ShopRequested -= EnterShop;
             rooms.RestRequested -= EnterRest;
             rooms.RandomResultRequested -= ShowEvent;
-            // 2026-12-21 한승범 | 추가: 새 신호 구독 해제
+            // 2026-12-21 12:44 한승범 | 추가: 새 신호 구독 해제
             rooms.RandomEventRequested -= ShowRandomEvent;
             combat.BattleStarted -= EnterBattle;
             battlePanel.ActionRequested -= BattleButton;
-            battlePanel.battle.OpenSettings = null;
+            battlePanel.battle.OpenSettings=null;
             // battlePanel.battle.InspectCost=null;
             // battlePanel.battle.CostChanged=null;
-            if (battlePanel.battle.turnBanner) battlePanel.battle.turnBanner.Unbind();
-            if (battle != null) battle.BattleEnded -= BattleEnded;
+            if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
+            if(battle!=null)battle.BattleEnded-=BattleEnded;
         }
 
         void Start()
         {
-            initialCells = Bag.OpenCells.ToArray();
-            initialItems = Bag.Items.Select(i => (i.Data, i.Position)).ToArray();
-            startMoney = Wallet.Gold;
+            initialCells=Bag.OpenCells.ToArray();
+            initialItems=Bag.Items.Select(i=>(i.Data,i.Position)).ToArray();
+            startMoney=Wallet.Gold;
             ui.inventory.BindRun(ui);
             lootAudio.Prepare();
             ui.SyncDisplay();
@@ -83,70 +83,67 @@ namespace GameLab.UI
         void NewGame()
         {
             ui.Park();
-            if (terminal) { combat.Finish(); terminal = false; }
-            finishRoom = recover = null;
-            won = 0;
-            resolving = false;
+            if(terminal){combat.Finish();terminal=false;}
+            finishRoom=recover=null;
+            won=0;
+            resolving=false;
             ui.testBag.Close();
             Bag.ResetGrid(initialCells);
-            foreach (var item in initialItems) Bag.TryAddAt(item.data, item.cell, out _);
+            foreach(var item in initialItems)Bag.TryAddAt(item.data,item.cell,out _);
             Level.ResetLevel();
             Wallet.WithdrawUpTo(Wallet.Gold);
             Wallet.Deposit(startMoney);
             ResetServices();
-            if (map.Data == null) map.Generate(0);
+            if(map.Data==null)map.Generate(0);
             flow.NewGame();
             ui.Show("village");
         }
 
         void EnterBattle(BattleController next)
         {
-            if (battle != null) battle.BattleEnded -= BattleEnded;
-            battle = next;
+            if(battle!=null)battle.BattleEnded-=BattleEnded;
+            battle=next;
             fightNumber++;
-            rewards = null;
-            paid = false;
-            battle.BattleEnded += BattleEnded;
-            fighting = true;
+            rewards=null;
+            paid=false;
+            battle.BattleEnded+=BattleEnded;
+            fighting=true;
             ui.Park();
             if (meters) meters.Unbind();
             BattleLabels();
             ShowCommands();
-            if (battlePanel.battle.turnBanner)
-                battlePanel.battle.turnBanner.Bind(battle, combat.GetComponent<OZGL4.Monsters.ChaTierView>(), battlePanel, Root);
+            if(battlePanel.battle.turnBanner)
+                battlePanel.battle.turnBanner.Bind(battle,combat.GetComponent<OZGL4.Monsters.ChaTierView>(),battlePanel,Root);
         }
 
         void BattleLabels()
         {
             // battlePanel.battle.BossEncounter=map.Current?.Type is NodeType.MidBoss or NodeType.FinalBoss;
-            var place = battlePanel.Find("hud_place_0").texts;
-            place[1].text = map.Data.FloorCount + "층";
+            var place=battlePanel.Find("hud_place_0").texts;
+            place[1].text=map.Data.FloorCount+"층";
             place[2].gameObject.SetActive(false);
-            place[3].rectTransform.anchoredPosition = new Vector2(216, -20.89f);
-            place[1].rectTransform.anchoredPosition = new Vector2(249, -20.89f);
-            var gauge = battlePanel.battle.lifeTrail;
-            gauge.localScale = new Vector3(1, 1.34f, 1);
-            place[^1].text = map.Current?.Type switch
-            {
-                NodeType.MidBoss => "중간 보스",
-                NodeType.FinalBoss => "최종 보스",
-                _ => rooms.IsRandomBattle ? "기습 전투" : "일반 전투"
-            };
-            battlePanel.Find("hud_traveller_0").texts[1].text = "Lv. " + Level.Level;
+            place[3].rectTransform.anchoredPosition=new Vector2(216, -20.89f);
+            place[1].rectTransform.anchoredPosition=new Vector2(249, -20.89f);
+            var gauge=battlePanel.battle.lifeTrail;
+            gauge.localScale=new Vector3(1,1.34f,1);
+            place[^1].text=map.Current?.Type switch {
+                NodeType.MidBoss=>"중간 보스",NodeType.FinalBoss=>"최종 보스",
+                _=>rooms.IsRandomBattle?"기습 전투":"일반 전투"};
+            battlePanel.Find("hud_traveller_0").texts[1].text="Lv. "+Level.Level;
         }
 
-        internal bool InBattleMenu => inMenu;
-        int menuFrame = -1;
+        internal bool InBattleMenu=>inMenu;
+        int menuFrame=-1;
         // BagEntry inspectedGear;
         void BattleSettings()
         {
-            if (menuFrame != Time.frameCount) BattleButton("pause");
+            if(menuFrame!=Time.frameCount)BattleButton("pause");
         }
 
         void ShowCommands()
         {
-            foreach (var data in ui.samples.Resolve("battle").layout)
-                if (data.command is "sound" or "pause") battlePanel.Find(data.key).Apply(data, battlePanel.style);
+            foreach(var data in ui.samples.Resolve("battle").layout)
+                if(data.command is "sound" or "pause")battlePanel.Find(data.key).Apply(data,battlePanel.style);
             SoundState();
             // var w=battlePanel.Find("hud_readout_0");
             // // 실전 전용 마나 안내 한 줄
@@ -161,37 +158,37 @@ namespace GameLab.UI
             // InspectCost(null);
         }
 
-        void SoundState() => battlePanel.battle.ShowSound(Root.muted);
+        void SoundState()=>battlePanel.battle.ShowSound(Root.muted);
 
         // void InspectCost(BagEntry entry)
         // {
-        // inspectedGear=entry;
-        // UpdateCost();
+            // inspectedGear=entry;
+            // UpdateCost();
         // }
         // void UpdateCost()
         // {
-        // if(!fighting || !battlePanel.gameObject.activeInHierarchy)return;
-        // var line=battlePanel.Find("hud_readout_0").texts[5];
-        // var entry=inspectedGear;
-        // bool shortfall=entry!=null && player.CurrentMp<entry.cost;
-        // line.color=shortfall?new Color32(255,164,130,255):Root.style.theme.brass;
-        // if(entry==null){
-        // line.text="적 클릭으로 대상 변경    ·    아이템 클릭으로 사용";
-        // return;
-        // }
-        // string cost=entry.cost<0?"":shortfall?$"마나 {entry.cost} 필요":$"마나 {entry.cost}";
-        // line.text=$"{entry.title}   {cost}   {entry.detail}";
+            // if(!fighting || !battlePanel.gameObject.activeInHierarchy)return;
+            // var line=battlePanel.Find("hud_readout_0").texts[5];
+            // var entry=inspectedGear;
+            // bool shortfall=entry!=null && player.CurrentMp<entry.cost;
+            // line.color=shortfall?new Color32(255,164,130,255):Root.style.theme.brass;
+            // if(entry==null){
+                // line.text="적 클릭으로 대상 변경    ·    아이템 클릭으로 사용";
+                // return;
+            // }
+            // string cost=entry.cost<0?"":shortfall?$"마나 {entry.cost} 필요":$"마나 {entry.cost}";
+            // line.text=$"{entry.title}   {cost}   {entry.detail}";
         // }
 
         void BattleButton(string key)
         {
-            if (!fighting || resolving || Root.IsBlocked) return;
-            if (key == "sound") { Root.muted = !Root.muted; SoundState(); }
-            if (key != "pause") return;
-            if (battle == null || battle.Phase != BattlePhase.PlayerTurn) return;
-            menuFrame = Time.frameCount;
-            inMenu = true;
-            fighting = false;
+            if(!fighting || resolving || Root.IsBlocked)return;
+            if(key=="sound"){Root.muted=!Root.muted;SoundState();}
+            if(key!="pause")return;
+            if(battle==null || battle.Phase!=BattlePhase.PlayerTurn)return;
+            menuFrame=Time.frameCount;
+            inMenu=true;
+            fighting=false;
             battlePanel.battle.HideForSettings();
             ui.tooltip.Hide();
             ui.Show("settings");
@@ -199,216 +196,208 @@ namespace GameLab.UI
 
         void Resume()
         {
-            menuFrame = Time.frameCount;
+            menuFrame=Time.frameCount;
             ui.Park();
             battlePanel.gameObject.SetActive(true);
-            inMenu = false;
+            inMenu=false;
             SoundState();
-            fighting = true;
+            fighting=true;
             // InspectCost(null);
             battlePanel.battle.Guide?.Inspect(null);
         }
 
         void BattleEnded(bool victory)
         {
-            if (inMenu) Resume();
-            if (resolving || !fighting) return;
-            resolving = true;
-            fighting = false;
-            battle.BattleEnded -= BattleEnded;
+            if(inMenu)Resume();
+            if(resolving || !fighting)return;
+            resolving=true;
+            fighting=false;
+            battle.BattleEnded-=BattleEnded;
             // if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
             // 마지막 피격 연출 대기
-            StartCoroutine(Settle(victory, battle));
+            StartCoroutine(Settle(victory,battle));
         }
 
-        System.Collections.IEnumerator Settle(bool victory, BattleController owner)
+        System.Collections.IEnumerator Settle(bool victory,BattleController owner)
         {
-            var banner = battlePanel.battle.turnBanner;
-            while (!victory && banner && banner.WaitingForImpact) yield return null;
-            yield return new WaitForSecondsRealtime(Root.reduceMotion ? .06f : .56f);
+            var banner=battlePanel.battle.turnBanner;
+            while(!victory && banner && banner.WaitingForImpact)yield return null;
+            yield return new WaitForSecondsRealtime(Root.reduceMotion?.06f:.56f);
             // 12/19 전찬우 · 마지막 처치로 진화할 때만 결합 연출 후 전리품 전환
-            var cue = battlePanel.battle.itemCue;
-            while (victory && owner == battle && isActiveAndEnabled && !Root.reduceMotion && cue && cue.FinishingGrowth)
+            var cue=battlePanel.battle.itemCue;
+            while(victory && owner==battle && isActiveAndEnabled && !Root.reduceMotion && cue && cue.FinishingGrowth)
                 yield return null;
-            if (owner != battle || !isActiveAndEnabled) yield break;
-            if (banner) banner.Unbind();
+            if(owner!=battle || !isActiveAndEnabled)yield break;
+            if(banner)banner.Unbind();
             battlePanel.gameObject.SetActive(false);
             ui.tooltip.Hide();
-            if (!victory) { Result(false); yield break; }
+            if(!victory){Result(false);yield break;}
             won++;
             StartReward();
         }
 
         void Result(bool victory)
         {
-            terminal = true;
-            resolving = false;
-            ui.Show(victory ? "result" : "result/loss");
+            terminal=true;
+            resolving=false;
+            ui.Show(victory?"result":"result/loss");
         }
 
         void ToTitle()
         {
-            if (terminal) { terminal = false; combat.Finish(); }
+            if(terminal){terminal=false;combat.Finish();}
             ui.Show("title");
         }
 
-        void EnterRest(MapNode node, int amount, Action heal, Action leave)
+        void EnterRest(MapNode node,int amount,Action heal,Action leave)
         {
-            restAmount = Mathf.Min(amount, player.MaxHp - player.CurrentHp);
-            recover = heal;
-            finishRoom = leave;
+            restAmount=Mathf.Min(amount,player.MaxHp-player.CurrentHp);
+            recover=heal;
+            finishRoom=leave;
             BeginRest();
             ui.Show("rest");
         }
 
-        void ShowEvent(int change, Action leave)
+        void ShowEvent(int change,Action leave)
         {
-            // 2026-12-21 한승범 | 추가: 예전 신호는 체력 변화만 있으므로 이벤트 글을 비운다
-            eventInfo = null;
-            deltaHp = change;
-            finishRoom = leave;
+            // 2026-12-21  한승범 | 추가: 예전 신호는 체력 변화만 있으므로 이벤트 글을 비운다
+            eventInfo=null;
+            deltaHp=change;
+            finishRoom=leave;
             ui.Show("event/done");
         }
 
-        // 2026-12-21 한승범 | 추가: 랜덤 칸 이벤트를 제목·글과 함께 같은 이벤트 화면에 보여 준다
-        void ShowRandomEvent(RandomEventInfo info, Action leave)
+        // 2026-12-21  한승범 | 추가: 랜덤 칸 이벤트를 제목·글과 함께 같은 이벤트 화면에 보여 준다
+        void ShowRandomEvent(RandomEventInfo info,Action leave)
         {
-            eventInfo = info;
-            deltaHp = info.Result is EventResult.Heal or EventResult.Damage ? info.Change : 0;
-            finishRoom = leave;
+            eventInfo=info;
+            deltaHp=info.Result is EventResult.Heal or EventResult.Damage ? info.Change : 0;
+            finishRoom=leave;
             ui.Show("event/done");
         }
 
-        void Depart(bool heal = false)
+        void Depart(bool heal=false)
         {
-            if (finishRoom == null) return;
-            if (ui.visits && ui.visits.Depart(() => FinishDeparture(heal),
-                player.CurrentHp, heal ? restAmount : 0, player.MaxHp)) return;
+            if(finishRoom==null)return;
+            if(ui.visits && ui.visits.Depart(()=>FinishDeparture(heal),
+                player.CurrentHp,heal?restAmount:0,player.MaxHp))return;
             FinishDeparture(heal);
         }
 
         void FinishDeparture(bool heal)
         {
-            if (finishRoom == null) return;
-            var complete = heal ? recover : finishRoom;
-            finishRoom = recover = null;
+            if(finishRoom==null)return;
+            var complete=heal?recover:finishRoom;
+            finishRoom=recover=null;
             complete();
             ui.Show("map");
         }
 
-        UiWidget Widget(string key) => Page.Find(key);
-        void SetLabels(string key, params string[] values)
+        UiWidget Widget(string key)=>Page.Find(key);
+        void SetLabels(string key,params string[] values)
         {
-            var w = Widget(key);
-            if (w == null) return;
-            for (int i = 0; i < Math.Min(w.texts.Length, values.Length); i++)
-                if (values[i] != null) w.texts[i].text = values[i];
+            var w=Widget(key);
+            if(w==null)return;
+            for(int i=0;i<Math.Min(w.texts.Length,values.Length);i++)
+                if(values[i]!=null)w.texts[i].text=values[i];
         }
-        void Button(int index, string text, string command, bool enabled = true)
+        void Button(int index,string text,string command,bool enabled=true)
         {
-            var w = Widget("control_j-btn_" + index);
-            w.texts[0].text = text;
-            w.control.command = command;
-            ButtonFinish.SetAvailable(w.control.button, enabled);
+            var w=Widget("control_j-btn_"+index);
+            w.texts[0].text=text;
+            w.control.command=command;
+            ButtonFinish.SetAvailable(w.control.button,enabled);
         }
         void Status()
         {
-            var hud = Widget("panel_j-hud_0");
-            if (hud == null || !hud.anchor.gameObject.activeInHierarchy)
-            {
+            var hud=Widget("panel_j-hud_0");
+            if(hud==null || !hud.anchor.gameObject.activeInHierarchy){
                 if (meters) meters.Unbind();
                 return;
             }
-            var xp = Level.IsMaxLevel ? "최대 레벨" : $"{Level.Exp} / {Level.ExpToNext}";
-            SetLabels(hud.key, "모험가", "Lv. " + Level.Level, $"{player.CurrentHp} / {player.MaxHp}", xp,
-                "경험치", Wallet.Gold + " G");
-            if (meters) meters.Bind(hud.anchor, player.CurrentHp / (float)Mathf.Max(1, player.MaxHp),
-                Level.IsMaxLevel ? 1 : Level.Exp / (float)Mathf.Max(1, Level.ExpToNext));
+            var xp=Level.IsMaxLevel?"최대 레벨":$"{Level.Exp} / {Level.ExpToNext}";
+            SetLabels(hud.key,"모험가","Lv. "+Level.Level,$"{player.CurrentHp} / {player.MaxHp}",xp,
+                "경험치",Wallet.Gold+" G");
+            if(meters)meters.Bind(hud.anchor,player.CurrentHp/(float)Mathf.Max(1,player.MaxHp),
+                Level.IsMaxLevel?1:Level.Exp/(float)Mathf.Max(1,Level.ExpToNext));
         }
 
-        internal void Present(BagItem item, bool selling)
+        internal void Present(BagItem item,bool selling)
         {
             Status();
-            switch (ui.active.screen)
-            {
+            switch(ui.active.screen){
                 case "village":
-                    SetLabels("panel_j-stats_0", "체력", $"{player.CurrentHp} / {player.MaxHp}",
-                        "마나", $"{player.CurrentMp} / {player.MaxMp}", "수납칸", $"{Bag.UsedCount} / {Bag.OpenCount}");
-                    Button(4, "던전 입장", "go:map");
+                    SetLabels("panel_j-stats_0","체력",$"{player.CurrentHp} / {player.MaxHp}",
+                        "마나",$"{player.CurrentMp} / {player.MaxMp}","수납칸",$"{Bag.UsedCount} / {Bag.OpenCount}");
+                    Button(4,"던전 입장","go:map");
                     break;
                 case "rest":
-                    SetLabels("panel_j-stats_0", "현재 체력", $"{player.CurrentHp} / {player.MaxHp}",
-                        "회복량", "+" + restAmount, "휴식 후", (player.CurrentHp + restAmount).ToString());
-                    Page.GetComponentInChildren<RestGauge>(true).Display(player.CurrentHp, restAmount, player.MaxHp);
-                    Button(0, "마력 부여", "go:forge");
-                    Button(1, restAmount > 0 ? "휴식하기" : "그냥 지나가기", "rest");
+                    SetLabels("panel_j-stats_0","현재 체력",$"{player.CurrentHp} / {player.MaxHp}",
+                        "회복량","+"+restAmount,"휴식 후",(player.CurrentHp+restAmount).ToString());
+                    Page.GetComponentInChildren<RestGauge>(true).Display(player.CurrentHp,restAmount,player.MaxHp);
+                    Button(0,"마력 부여","go:forge");
+                    Button(1,restAmount>0?"휴식하기":"그냥 지나가기","rest");
                     break;
                 case "event":
                     // 2026-12-21  한승범 | 변경: 새 신호로 받은 이벤트면 그 제목·글을, 아니면 기존 문구를 쓴다
-                    SetLabels("panel_vellum_0", $"제{Floor}층   ·   길가의 흔적",
+                    SetLabels("panel_vellum_0",$"제{Floor}층   ·   길가의 흔적",
                         eventInfo is { } ev ? ev.Title :       // 2026-12-21  한승범 | 추가
-                        deltaHp > 0 ? "잠깐의 휴식" : deltaHp < 0 ? "숨어 있던 함정" : "무사히 통과",
-                        eventInfo is { } ev2 ? ev2.Message :   // 2026-12-21 한승범 | 추가
-                        deltaHp > 0 ? $"체력을 {deltaHp} 회복했습니다." : deltaHp < 0 ? $"체력을 {-deltaHp} 잃었습니다." : "체력 변화가 없습니다.",
+                        deltaHp>0?"잠깐의 휴식":deltaHp<0?"숨어 있던 함정":"무사히 통과",
+                        eventInfo is { } ev2 ? ev2.Message :   // 2026-12-21  한승범 | 추가
+                        deltaHp>0?$"체력을 {deltaHp} 회복했습니다.":deltaHp<0?$"체력을 {-deltaHp} 잃었습니다.":"체력 변화가 없습니다.",
                         $"현재 체력   {player.CurrentHp} / {player.MaxHp}");
-                    Button(0, UiShowcase.MapReturnCaption, "leave");
+                    Button(0,UiShowcase.MapReturnCaption,"leave");
                     break;
                 case "result":
-                    SetLabels("panel_j-stats_0", "도달 구간", Floor + "층", "전투 승리", won + "회", "소지 골드", Wallet.Gold + " G");
-                    Button(1, "새 게임", "new");
+                    SetLabels("panel_j-stats_0","도달 구간",Floor+"층","전투 승리",won+"회","소지 골드",Wallet.Gold+" G");
+                    Button(1,"새 게임","new");
                     break;
                 case "settings":
-                    if (ui.active.mode == "display") SetLabels("panel_vellum_0", null, null, null, Aspect());
+                    if(ui.active.mode=="display")SetLabels("panel_vellum_0",null,null,null,Aspect());
                     break;
-                case "map":
-                case "shop":
-                case "forge":
-                    SetLabels("panel_j-header_0", Floor == 0 ? "던전 입구" : $"제{Floor}층   /   {map.Data.FloorCount}층");
-                    PresentService(item, selling);
+                case "map":case "shop":case "forge":
+                    SetLabels("panel_j-header_0",Floor==0?"던전 입구":$"제{Floor}층   /   {map.Data.FloorCount}층");
+                    PresentService(item,selling);
                     break;
             }
         }
 
         static string Aspect()
         {
-            int x = Screen.width, y = Screen.height;
-            if (x == 0 || y == 0) return "";
-            int a = x, b = y;
-            while (b != 0) (a, b) = (b, a % b);
-            return $"{x / a} : {y / a}";
+            int x=Screen.width,y=Screen.height;
+            if(x==0||y==0)return "";
+            int a=x,b=y;
+            while(b!=0)(a,b)=(b,a%b);
+            return $"{x/a} : {y/a}";
         }
 
         internal bool Command(string id)
         {
-            if (Root.HasModal || Root.Dragging || Opening) return true;
-            if (ui.active == null) return true;
-            var screen = ui.active.screen;
+            if(Root.HasModal || Root.Dragging || Opening)return true;
+            if(ui.active==null)return true;
+            var screen=ui.active.screen;
             // 지연 입력의 연습 화면 진입 차단
-            if (id == "start" && screen != "title" && screen != "opening") return true;
-            if (screen == "result")
-            {
-                if (id == "new") NewGame();
-                if (id == "go:title") ToTitle();
+            if(id=="start" && screen!="title" && screen!="opening")return true;
+            if(screen=="result"){
+                if(id=="new")NewGame();
+                if(id=="go:title")ToTitle();
                 return true;
             }
-            if (screen == "settings")
-            {
-                if (id == "apply") { ui.ApplyDisplay(); if (inMenu) { Resume(); return true; } }
+            if(screen=="settings"){
+                if(id=="apply"){ui.ApplyDisplay();if(inMenu){Resume();return true;}}
                 return false;
             }
-            if (screen == "title")
-            {
-                if (id == "start") { NewGame(); return true; }
-                if (id == "exit") { flow.Quit(); return true; }
-                if (id == "variant:start") { ToTitle(); return true; }
+            if(screen=="title"){
+                if(id=="start"){NewGame();return true;}
+                if(id=="exit"){flow.Quit();return true;}
+                if(id=="variant:start"){ToTitle();return true;}
                 return false;
             }
-            if (screen == "reward") return true;
-            if (screen == "rest" && id == "rest") { Depart(true); return true; }
-            if (screen == "event" && id == "leave") { Depart(); return true; }
-            if (screen == "bag" && id == "action" && !Bag.IsExpanding && !ui.inventory.Sorting)
-            {
-                if (!resolving) ui.Back();
+            if(screen=="reward")return true;
+            if(screen=="rest" && id=="rest"){Depart(true);return true;}
+            if(screen=="event" && id=="leave"){Depart();return true;}
+            if(screen=="bag" && id=="action" && !Bag.IsExpanding && !ui.inventory.Sorting){
+                if(!resolving)ui.Back();
                 return true;
             }
             return ServiceCommand(id);
@@ -416,34 +405,32 @@ namespace GameLab.UI
 
         internal bool Back()
         {
-            if (inMenu) { Resume(); return true; }
-            if (ui.Current == "result" || ui.Current == "result/loss") { ToTitle(); return true; }
-            if (ui.Current == "event/done") { Depart(); return true; }
-            if (ui.Current == "shop") { Depart(); return true; }
-            if (ui.Current == "map" || ui.Current == "rest" || ui.Current == "reward") return true;
-            if (resolving && ui.Current == "bag" && !ui.inventory.Expanding && !ui.inventory.Sorting) return true;
+            if(inMenu){Resume();return true;}
+            if(ui.Current=="result" || ui.Current=="result/loss"){ToTitle();return true;}
+            if(ui.Current=="event/done"){Depart();return true;}
+            if(ui.Current=="shop"){Depart();return true;}
+            if(ui.Current=="map" || ui.Current=="rest" || ui.Current=="reward")return true;
+            if(resolving && ui.Current=="bag" && !ui.inventory.Expanding && !ui.inventory.Sorting)return true;
             return ServiceBack();
         }
 
         void Update()
         {
-            if (Opening)
-            {
-                if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) ui.Loot.SkipOpening();
-                else ui.Loot.AdvanceOpening(Mathf.Min(.09f, Time.unscaledDeltaTime));
+            if(Opening){
+                if(Keyboard.current?.escapeKey.wasPressedThisFrame==true)ui.Loot.SkipOpening();
+                else ui.Loot.AdvanceOpening(Mathf.Min(.09f,Time.unscaledDeltaTime));
                 return;
             }
-            if (fighting || Root.IsBlocked || ui.active == null || menuFrame == Time.frameCount) return;
-            if (ui.Current == "reward") { AdvanceReward(); return; }
-            if (ui.currentPanel.film && ui.currentPanel.film.Busy)
-            {
+            if(fighting || Root.IsBlocked || ui.active==null || menuFrame==Time.frameCount)return;
+            if(ui.Current=="reward"){AdvanceReward();return;}
+            if(ui.currentPanel.film && ui.currentPanel.film.Busy){
                 ui.currentPanel.film.Input(Keyboard.current);
                 return;
             }
-            if (Keyboard.current?.escapeKey.wasPressedThisFrame != true || ui.EditingSearch) return;
-            if (ui.inventory.CancelPrompt() || Root.Cancel()) return;
-            if (ui.Current == "bag" && ui.inventory.ClearSelection()) return;
-            if (ui.Current == "shop" && Page.GetComponent<MerchantCounter>().Deselect()) return;
+            if(Keyboard.current?.escapeKey.wasPressedThisFrame!=true || ui.EditingSearch)return;
+            if(ui.inventory.CancelPrompt() || Root.Cancel())return;
+            if(ui.Current=="bag" && ui.inventory.ClearSelection())return;
+            if(ui.Current=="shop" && Page.GetComponent<MerchantCounter>().Deselect())return;
             ui.Back();
         }
     }

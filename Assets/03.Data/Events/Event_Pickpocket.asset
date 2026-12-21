@@ -13,10 +13,13 @@ MonoBehaviour:
   m_Name: Event_Pickpocket
   m_EditorClassIdentifier: Assembly-CSharp::Dungeon.EventData
   id: 1006
-  title: "\uc18c\ub9e4\uce58\uae30 \uace0\ube14\ub9b0"
-  body: ""
+  title: "\uC18C\uB9E4\uCE58\uAE30 \uACE0\uBE14\uB9B0"
+  body: 
   result: 5
   amount: 10
+  hpCost: 0
   weight: 0.5
-  resultText: "\ub204\uad70\uac00 \uc8fc\uba38\ub2c8\ub97c \ud138\uace0 \ub2ec\uc544\ub0ac\ub2e4. (-{amount}G)"
-  noChangeText: "\ud138\uc5b4 \uac08 \uac8c \uc5c6\uc5b4\uc11c \uadf8\ub0e5 \uac00 \ubc84\ub838\ub2e4."
+  resultText: "\uACE0\uBE14\uB9B0\uC774 \uAC11\uC790\uAE30 \uB098\uD0C0\uB098 \uC8FC\uBA38\uB2C8\uB97C
+    \uD138\uACE0 \uB2EC\uC544\uB0AC\uB2E4. (-{amount}G)"
+  noChangeText: "\uD138\uC5B4 \uAC08 \uAC8C \uC5C6\uC5B4\uC11C \uADF8\uB0E5 \uAC00
+    \uBC84\uB838\uB2E4."
