@@ -281,29 +281,43 @@ namespace Dungeon
             var info = new RandomEventInfo(data.Id, node.Floor, title, data.Body,
                 data.BuildMessage(Mathf.Abs(change)), data.Result, change);
 
-            // 2) 2026-12-16 전찬우 | 실제 회복·피해량 표시 (useOwnEventScreen 을 끈 경우, 체력 변화만)
-            if (RandomEventRequested == null && !useOwnEventScreen && isHpChange && RandomResultRequested != null)
-            {
-                RandomResultRequested(change, map.CompleteCurrent);
-                return;
-            }
-
-            Present(info, map.CompleteCurrent);
+            Present(info, map.CompleteCurrent, legacyHpChange: isHpChange ? change : 0);
         }
 
         /// <summary>
-        /// 2026-12-21 한승범 | 결과 글을 보여 주고, 닫히면 done 을 부른다.
-        /// 1) UI 가 RandomEventRequested 를 구독했으면 UI 로  2) 아니면 내 이벤트 창으로
+        /// 2026-12-21 한승범 | 결과 글을 보여 주고, 닫히면 done 을 부른다. 먼저 되는 쪽으로 보낸다.
+        /// 1) UI 가 RandomEventRequested 를 구독함 → UI (제목·글 전부)
+        /// 2) 내 이벤트 창을 쓸 수 있음 (useOwnEventScreen 켬 + 씬에서 켜져 있음) → 내 이벤트 창
+        /// 3) UI 가 예전 RandomResultRequested 를 구독함 → UI (체력 변화량만. legacyHpChange 가 null 이면 건너뜀)
+        /// 4) 아무것도 없음 → 콘솔에만 찍고 바로 진행 (멈추지 않게)
+        /// BuildScene 처럼 EventCanvas 가 꺼져 있는 씬에서 창이 안 보여 게임이 멈추던 문제(12/21) 대응
         /// </summary>
-        private void Present(RandomEventInfo info, System.Action done)
+        private void Present(RandomEventInfo info, System.Action done, int? legacyHpChange = null)
         {
             if (RandomEventRequested != null)
             {
                 RandomEventRequested(info, done);
                 return;
             }
-            ShowRandomResult(info.Title, info.Message, done);
+
+            if (useOwnEventScreen && OwnScreenUsable)
+            {
+                ShowRandomResult(info.Title, info.Message, done);
+                return;
+            }
+
+            if (legacyHpChange.HasValue && RandomResultRequested != null)
+            {
+                RandomResultRequested(legacyHpChange.Value, done);
+                return;
+            }
+
+            Debug.Log($"{info.Title}: {info.Message}", this);
+            done();
         }
+
+        /// <summary>내 이벤트 창이 씬에서 켜져 있어 실제로 보이는지</summary>
+        private bool OwnScreenUsable => eventScreen != null && eventScreen.isActiveAndEnabled;
 
         /// <summary>2026-12-21 한승범 | 대가로 체력을 낸다 (이벤트로는 죽지 않게 최소 1 남김)</summary>
         private void PayHpCost(EventData data)
@@ -317,9 +331,9 @@ namespace Dungeon
 
         private void ShowRandomResult(string title, string message, System.Action done = null)
         {
-            if (eventScreen == null)
+            if (!OwnScreenUsable)
             {
-                // 화면이 아직 없으면 콘솔에만 찍고 넘어간다
+                // 화면이 없거나 꺼져 있으면 콘솔에만 찍고 넘어간다
                 Debug.Log($"{title}: {message}");
                 (done ?? map.CompleteCurrent)();
                 return;
@@ -379,16 +393,9 @@ namespace Dungeon
             string title = string.IsNullOrEmpty(data.Title) ? "투기장" : data.Title;
             string message = data.BuildMessage(0);
 
-            // UI 가 새 신호를 받으면: 아직 선택지가 없으므로 닫으면 바로 참가
-            if (RandomEventRequested != null)
-            {
-                RandomEventRequested(new RandomEventInfo(data.Id, node.Floor, title, data.Body, message, EventResult.Arena, 0),
-                    () => StartArena(node));
-                return;
-            }
-
-            // 창이 없으면 바로 참가
-            if (eventScreen == null)
+            // 창을 쓸 수 없으면 (없거나 씬에서 꺼져 있음) 바로 참가.
+            // UI(RunSession) 이벤트 화면은 닫을 때 지도 화면으로 돌아가므로, 투기장 초대에는 쓰지 않는다
+            if (!OwnScreenUsable)
             {
                 StartArena(node);
                 return;
