@@ -22,6 +22,14 @@ namespace GameLab.UI
         readonly System.Action<int> deposit;
         readonly System.Func<int> balance;
         readonly string area;
+        internal bool HasCoins
+        {
+            get
+            {
+                foreach(var chest in rewards)if(chest.gold>0)return true;
+                return false;
+            }
+        }
         readonly RunSession.Chest[] rewards;
         UiRoot Root => ui.root;
         internal LootOpening(UiShowcase owner, UnityEngine.UI.RawImage stage, Material material,

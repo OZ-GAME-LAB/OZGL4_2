@@ -22,6 +22,10 @@ namespace GameLab.UI
                 var path=AssetDatabase.GUIDToAssetPath(guid);
                 var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if(!prefab){errors.Add(path);continue;}
+                foreach(var desk in prefab.GetComponentsInChildren<InventoryDesk>(true)){
+                    if(!desk.landing || !desk.landing.TryGetComponent<CanvasRenderer>(out _))
+                        errors.Add(path+" 전리품 착지 효과와 렌더러 연결 확인");
+                }
                 foreach(var tip in prefab.GetComponentsInChildren<ItemTooltip>(true)){
                     using var serialized=new SerializedObject(tip);
                     var card=serialized.FindProperty("card").objectReferenceValue as BattleItemTip;

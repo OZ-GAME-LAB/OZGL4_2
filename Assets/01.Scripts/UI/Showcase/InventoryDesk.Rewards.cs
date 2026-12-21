@@ -52,7 +52,7 @@ namespace GameLab.UI
         // Floor indices are visual only. The arrangement keeps the original reward order.
         readonly List<BagItem> groundItems = new();
         InventoryPickButton[] regular,wide;
-        // A four-drop encounter plus a full starting bag still fits on the same stone.
+        // 전리품이 많을 때만 바닥에 표시할 칸 추가
         void ReserveFloor()
         {
             if(wide==null){
@@ -85,8 +85,8 @@ namespace GameLab.UI
             landing.Bind(Show.root,sounds);
             lootButton.onClick.AddListener(OpenModels);
             randomDrop.onClick.AddListener(RandomizeRewards);
-            previous.onClick.AddListener(()=>{trayPage--;DisplayTray();});
-            following.onClick.AddListener(()=>{trayPage++;DisplayTray();});
+            previous.onClick.AddListener(()=>ChangePage(-1));
+            following.onClick.AddListener(()=>ChangePage(1));
             // Preserve the serialized artwork, but use one stone surface for both flows.
             mat.gameObject.SetActive(false);
             mat.enabled=false;
@@ -170,6 +170,7 @@ namespace GameLab.UI
             resolved=onResolved;
             groundItems.Clear();
             groundItems.AddRange(arrangement.Offers);
+            if(groundItems.Count>regular.Length)ReserveFloor();
             trayPage=0;
             Grid.ReturnArea=floor;
             Grid.DiscardArea=Reward?null:(RectTransform)trayDiscard.transform;
@@ -276,6 +277,14 @@ namespace GameLab.UI
             if(this && Show)PlayBag(sounds?(discarded>0 && picked.Length==0?sounds.discard:sounds.confirm):null,Show.root.style.sounds.jingle);
         }
 
+        void ChangePage(int delta)
+        {
+            if(!Sorting || onBench || committing || InFlight || Show.root.Dragging || Show.root.HasModal ||
+               Show.Loot?.Opening==true || !(delta>0?following:previous).IsInteractable())return;
+            trayPage+=delta;
+            DisplayTray();
+        }
+
         void DisplayTray()
         {
             FinishLift();
@@ -287,8 +296,6 @@ namespace GameLab.UI
             landing.gameObject.SetActive(true);
             int pages=Mathf.Max(1,(items.Count+picks.Length-1)/picks.Length);
             trayPage=Mathf.Clamp(trayPage,0,pages-1);
-            previous.gameObject.SetActive(pages>1);
-            following.gameObject.SetActive(pages>1);
             ButtonFinish.SetAvailable(previous, trayPage>0);
             ButtonFinish.SetAvailable(following, trayPage<pages-1);
             pageNumber.text=pages>1?$"{trayPage+1} / {pages}":"";
@@ -331,6 +338,10 @@ namespace GameLab.UI
         internal void PresentTrayActions(bool opening)
         {
             if(!Sorting)return;
+            bool paging=!opening && !onBench && (Reward?groundItems:unpacked).Count>picks.Length;
+            previous.gameObject.SetActive(paging);
+            following.gameObject.SetActive(paging);
+            pageNumber.gameObject.SetActive(paging);
             if(onBench){PresentBench();return;}
             int taken=arrangement.Taken;
             bool loot=Reward && !sampleTray;
@@ -355,6 +366,9 @@ namespace GameLab.UI
             primary.anchoredPosition=new Vector2(center+(loot?150:0),home.anchoredPosition.y);
             trayNote.gameObject.SetActive(!opening);
             if(opening)guidance.text="클릭 또는 Esc로 건너뛰기";
+            else if(Show.Loot!=null && !Show.Loot.HasCoins)guidance.text=unpacked.Count>0?
+                $"바닥에 내 물건 {unpacked.Count}개가 있어요. 떠나기 전에 다시 챙기세요.":
+                "바닥에 남은 물건은 두고 갑니다.";
             else if(Show.Loot!=null)guidance.text=unpacked.Count>0?
                 $"바닥에 내 물건 {unpacked.Count}개가 있어요. 남은 금화는 이동할 때 챙깁니다.":
                 "금화는 클릭하거나 가방에 놓으세요. 남은 금화는 이동할 때 챙깁니다.";

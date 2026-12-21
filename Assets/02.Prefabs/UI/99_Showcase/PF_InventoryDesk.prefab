@@ -5950,7 +5950,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 90.6, y: 25.2}
+  m_AnchoredPosition: {x: 568.8, y: -50}
   m_SizeDelta: {x: 94.8, y: 50.4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6068433300909940517
@@ -7923,7 +7923,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: -72.6, y: 25.2}
+  m_AnchoredPosition: {x: 405.6, y: -50}
   m_SizeDelta: {x: 94.8, y: 50.4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6134439971441801981
@@ -11450,7 +11450,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 9, y: 25.2}
+  m_AnchoredPosition: {x: 487.2, y: -50}
   m_SizeDelta: {x: 68.4, y: 50.4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5190112847624857133
@@ -14898,6 +14898,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7040120453061567136}
   - component: {fileID: 82446909435400386}
+  - component: {fileID: 4859140499146551825}
   m_Layer: 5
   m_Name: Landing motes
   m_TagString: Untagged
@@ -14948,6 +14949,14 @@ MonoBehaviour:
   armor: []
   gems: []
   consumables: []
+--- !u!222 &4859140499146551825
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6184875911832176680}
+  m_CullTransparentMesh: 1
 --- !u!1 &6199031826796474403
 GameObject:
   m_ObjectHideFlags: 0

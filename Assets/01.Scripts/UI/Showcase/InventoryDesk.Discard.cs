@@ -164,7 +164,7 @@ namespace GameLab.UI
             discardName.text=unpacked.Count>0?$"내 물건 {unpacked.Count}개    ·    전리품 {left}개":$"남은 전리품 {left}개";
             PreviewItems(null, unpacked.Count + left);
             promptQuestion.text=Show.Run?"바닥에 남은 아이템은 모두 사라집니다.":"바닥에 있는 아이템은 모두 사라집니다.";
-            discardHint.text=Show.Run?"금화는 모두 챙깁니다. 이대로 이동할까요?":"가방에 담은 물건만 챙겨서 이동할까요?";
+            discardHint.text=Show.Loot?.HasCoins==true?"금화는 모두 챙깁니다. 이대로 이동할까요?":"가방에 담은 물건만 챙겨서 이동할까요?";
             cancelLabel.text="다시 살펴보기";
             acceptLabel.text="이대로 이동";
             Show.root.OpenModal(discardPrompt,discardCancel.gameObject);

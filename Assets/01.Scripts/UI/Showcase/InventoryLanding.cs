@@ -4,6 +4,7 @@ using UnityEngine.UI;
 namespace GameLab.UI
 {
     // A short wash of light and a few grains of dust at the first ground contact.
+    [RequireComponent(typeof(CanvasRenderer))]
     public sealed class InventoryLanding : MaskableGraphic
     {
         struct Impact {public Vector2 position;public float age,radius;}
