@@ -308,22 +308,15 @@ MonoBehaviour:
   - action: 0
     kind: 1
     motion: {fileID: 4900000, guid: 4c57e713a0d354c99e89dc923a29073c, type: 3}
-    heading: {x: -0.06801454, y: 0, z: -0.99768448}
-    reach: 10.396403
-    size: 1.0900002
-    eventFrame: 52
-    hitFrame: 58
-    landFrame: 103
-    release: 91
-    contact: 103
-    breath: 2
+    heading: {x: -0.0680145772, y: 0, z: -0.997684327}
+    reach: 10.3964037
+    eventFrame: 85
+    hitFrame: 97
+    landFrame: 178
     boss: 0
-    tint: {r: 0.21, g: 0.78, b: 1, a: 1}
-    surface: 0
-    first: {fileID: 3397974221479979454, guid: 3968da52e0985b06bf38b62654514465, type: 3}
-    second: {fileID: 772966387802534866, guid: 9e79a8b52f235e89a52d6cec6e6d568e, type: 3}
-    firstScale: 0.58
-    secondScale: 0.8
+    sampleRate: 60
+    elite: 1
+    receiverMotion: {fileID: 0}
   - action: 1
     kind: 7
     motion: {fileID: 4900000, guid: e688952dde1052628319483c851a1b9f, type: 3}

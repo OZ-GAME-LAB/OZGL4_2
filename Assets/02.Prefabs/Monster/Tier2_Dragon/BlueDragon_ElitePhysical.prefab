@@ -277,22 +277,15 @@ MonoBehaviour:
   - action: 0
     kind: 0
     motion: {fileID: 4900000, guid: 97733960ece458458c36f56c1125b39f, type: 3}
-    heading: {x: -0.06801454, y: 0, z: -0.99768448}
-    reach: 10.396403
-    size: 1.0900002
-    eventFrame: 49
-    hitFrame: 54
-    landFrame: 92
-    release: 85
-    contact: 96
-    breath: 0
+    heading: {x: -0.0680145772, y: 0, z: -0.997684327}
+    reach: 10.3964037
+    eventFrame: 83
+    hitFrame: 93
+    landFrame: 160
     boss: 0
-    tint: {r: 0.21, g: 0.78, b: 1, a: 1}
-    surface: 0
-    first: {fileID: 3558488966165649479, guid: e7dd2cf913af54818bec46d0cc55b5b0, type: 3}
-    second: {fileID: 3397974221479979454, guid: 3968da52e0985b06bf38b62654514465, type: 3}
-    firstScale: 0.8
-    secondScale: 0.58
+    sampleRate: 60
+    elite: 1
+    receiverMotion: {fileID: 0}
   - action: 1
     kind: 6
     motion: {fileID: 4900000, guid: a3b1397ecf195d5097381dbc487a8d1b, type: 3}
@@ -315,22 +308,15 @@ MonoBehaviour:
   - action: 6
     kind: 14
     motion: {fileID: 4900000, guid: e8b8d253d78555d39067ce6be0360470, type: 3}
-    heading: {x: -0.06801454, y: 0, z: -0.99768448}
-    reach: 10.396403
-    size: 1.0900002
-    eventFrame: 51
+    heading: {x: -0.0680145772, y: 0, z: -0.997684327}
+    reach: 10.3964037
+    eventFrame: 83
     hitFrame: -1
-    landFrame: 93
-    release: 0
-    contact: 0
-    breath: -1
+    landFrame: 157
     boss: 0
-    tint: {r: 1, g: 0.52, b: 0.095, a: 1}
-    surface: 0
-    first: {fileID: 4897281852369452423, guid: 3945f013332c5caabcc76f0d4658aafa, type: 3}
-    second: {fileID: 3041837751636932355, guid: a7e0d1a10084584bbb7c8a1d088b9823, type: 3}
-    firstScale: 0.88
-    secondScale: 0.58
+    sampleRate: 60
+    elite: 1
+    receiverMotion: {fileID: 0}
   entrance: {fileID: 11400000, guid: 0a9993bdeb68b104589a2ac4da62927d, type: 2}
   performances:
   - {fileID: 11400000, guid: 61fe8d410cf007b4c99352dc2f562b43, type: 2}

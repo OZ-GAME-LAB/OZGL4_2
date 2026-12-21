@@ -22,7 +22,7 @@ namespace OZGL4.Monsters
         {
             if (!dragonVfx || dragonCasts == null) return null;
             foreach (var cast in dragonCasts)
-                if (cast != null && cast.action == key && cast.motion && cast.first && cast.second)
+                if (cast != null && cast.action == key && cast.Ready(dragonVfx))
                     return cast;
             return null;
         }

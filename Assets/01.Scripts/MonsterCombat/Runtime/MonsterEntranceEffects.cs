@@ -18,14 +18,15 @@ namespace OZGL4.Monsters
         readonly List<int> tri = new();
         readonly List<Color32> paint = new();
         readonly Vector3 origin, fw, side;
-        readonly float scale;
+        readonly float scale, galeDust;
         readonly Camera camera;
         Vector3 lens;
 
-        internal MonsterEntranceEffects(Shader shader, Vector3 home, Vector3 forward, float size)
+        internal MonsterEntranceEffects(Shader shader, Vector3 home, Vector3 forward, float size, float galeDust)
         {
             origin = home;
             scale = size;
+            this.galeDust = galeDust;
             fw = forward;
             side = Vector3.Cross(up, fw);
             camera = Camera.main;
@@ -269,6 +270,8 @@ namespace OZGL4.Monsters
         {
             if (f < 29 || f > 116)
                 return;
+            float spread = Mathf.SmoothStep(1, 1.33f, Mathf.InverseLerp(57, 85, f));
+            root.transform.localScale = new Vector3(spread, 1.04f, spread) * scale;
             var at = up * .019f;
             for (int j = 0; j < 112; j++)
             {
@@ -281,7 +284,7 @@ namespace OZGL4.Monsters
                     continue;
                 float curve = 1 - (1 - t) * (1 - t);
                 var pos = at + dir * (.17f + curve * (.62f + stretch * 1.02f)) + up * (.068f + Mathf.Sin(t * Mathf.PI) * (.09f + .35f * h));
-                float w = Pulse(0, .16f, .45f, 1, t);
+                float w = Pulse(0, .16f, .45f, 1, t) * galeDust;
                 if (big)
                 {
                     Dot(pos, .52f + .76f * t, dust, .275f * w);
@@ -300,7 +303,7 @@ namespace OZGL4.Monsters
                 float t = (f - 61 - j * .94f) / 23;
                 if (t <= 0 || t > 1)
                     continue;
-                Arc(at, j * 2.4f + t * .4f, .53f, .46f + t * 1.34f, .031f, dust, .38f * Pulse(0, .24f, .4f, 1, t), .01f, 12);
+                Arc(at, j * 2.4f + t * .4f, .53f, .46f + t * 1.34f, .031f, dust, .38f * galeDust * Pulse(0, .24f, .4f, 1, t), .01f, 12);
             }
         }
     }

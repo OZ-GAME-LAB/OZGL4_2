@@ -180,6 +180,18 @@ MonoBehaviour:
     second: {fileID: 244447711937320441, guid: 240d9f481ce7523c822587631328f874, type: 3}
     firstScale: 0.58
     secondScale: 0.58
+  - action: 0
+    kind: 1
+    motion: {fileID: 4900000, guid: 97834a218b6a2f3cff21d2c26289b6e6, type: 3}
+    heading: {x: -0.0680145772, y: 0, z: -0.997684327}
+    reach: 10.3964037
+    eventFrame: 76
+    hitFrame: 88
+    landFrame: 174
+    boss: 0
+    sampleRate: 60
+    elite: 0
+    receiverMotion: {fileID: 0}
   entrance: {fileID: 11400000, guid: 0a9993bdeb68b104589a2ac4da62927d, type: 2}
   performances:
   - {fileID: 11400000, guid: 977801dd971a0674aba70dec914557c4, type: 2}

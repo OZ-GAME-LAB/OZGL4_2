@@ -9,6 +9,7 @@ namespace OZGL4.Monsters
         readonly MonsterAppearance view;
         readonly MonsterEntrance data;
         readonly MonsterEntranceEffects effects;
+        readonly DragonWingDust wingDust;
         readonly Transform[] joints;
         readonly Vector3 origin;
         readonly float scale;
@@ -32,10 +33,10 @@ namespace OZGL4.Monsters
                 Debug.LogError($"등장 리그와 연출 데이터를 확인하세요. {data.name}", view);
                 return null;
             }
-            return new MonsterEntrancePlayer(view, data, joints, height, slot);
+            return new MonsterEntrancePlayer(view, data, joints, height, slot, profile.dragonVfx);
         }
 
-        MonsterEntrancePlayer(MonsterAppearance view, MonsterEntrance data, Transform[] joints, float height, int slot)
+        MonsterEntrancePlayer(MonsterAppearance view, MonsterEntrance data, Transform[] joints, float height, int slot, DragonVfx art)
         {
             this.view = view;
             this.data = data;
@@ -44,7 +45,10 @@ namespace OZGL4.Monsters
             origin.y = height;
             scale = Mathf.Abs(view.Model.transform.lossyScale.y) / data.modelScale;
             next = -slot * data.stagger;
-            effects = new MonsterEntranceEffects(data.particles, origin, view.Facing.forward, scale);
+            effects = new MonsterEntranceEffects(data.particles, origin, view.Facing.forward, scale,
+                art ? art.dragonDust : 1f);
+            if (data.style == MonsterEntrance.Style.Gale && art && art.breathShader)
+                wingDust = new DragonWingDust(view.transform, art, slot);
             knight = view.GetComponent<KnightVeil>();
             if (knight) knight.Entering = true;
             foreach (var skin in view.Model.GetComponentsInChildren<SkinnedMeshRenderer>())
@@ -97,6 +101,7 @@ namespace OZGL4.Monsters
                 ? Vector3.Lerp(knight.neck.position, knight.head.position + Vector3.up * (.05f * scale), .7f)
                 : origin;
             effects.Draw(data.style, at, power, reveal, soul, weight);
+            wingDust?.Entrance(Camera.main, at, origin, view.Facing.forward, scale * 1.14f);
             return true;
         }
 
@@ -112,6 +117,7 @@ namespace OZGL4.Monsters
                 }
                 if (part.veil) Object.Destroy(part.veil);
             }
+            wingDust?.Dispose();
             effects.Dispose();
         }
     }
