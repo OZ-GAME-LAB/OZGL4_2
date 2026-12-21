@@ -2,48 +2,82 @@ using UnityEngine;
 
 namespace Dungeon
 {
-    /// <summary>·£´ı Ä­ ÀÌº¥Æ®ÀÇ °á°ú Á¾·ù</summary>
+    /// <summary>ëœë¤ ì¹¸ ì´ë²¤íŠ¸ì˜ ê²°ê³¼ ì¢…ë¥˜</summary>
     public enum EventResult
     {
-        Heal,    // Ã¼·Â Amount È¸º¹ (PlayerStatus.Heal)
-        Damage,  // Ã¼·Â Amount °¨¼Ò (PlayerStatus.TakeDamage, ÃÖ¼Ò 1Àº ³²±è)
-        Battle,  // ÀüÅõ ½ÃÀÛ (RunFlow.StartBattle, º¸»ó ¹èÀ² Àû¿ë)
+        Heal,    // ì²´ë ¥ Amount íšŒë³µ (PlayerStatus.Heal)
+        Damage,  // ì²´ë ¥ Amount ê°ì†Œ (PlayerStatus.TakeDamage, ìµœì†Œ 1ì€ ë‚¨ê¹€)
+        Battle,  // ì „íˆ¬ ì‹œì‘ (RunFlow.StartBattle, ë³´ìƒ ë°°ìœ¨ ì ìš©)
 
-        // 2026-12-18 ÇÑ½Â¹ü | ÀÚÀßÇÑ ÀÌº¥Æ®¿ë (enum ¼ıÀÚ°¡ ¹Ğ¸®Áö ¾Ê°Ô ¸Ç µÚ¿¡ Ãß°¡)
-        Nothing,   // ¾Æ¹« ÀÏµµ ¾øÀ½. ±Û¸¸ º¸¿© ÁØ´Ù (ºĞÀ§±â¡¤º¹¼±¿ë)
-        GoldGain,  // °ñµå Amount È¹µæ (BattleDemo.Gold)
-        GoldLoss,  // °ñµå ÃÖ´ë Amount ÀÒÀ½ (°¡Áø ¸¸Å­¸¸)
+        // 2026-12-18 í•œìŠ¹ë²” | ìì˜í•œ ì´ë²¤íŠ¸ìš© (enum ìˆ«ìê°€ ë°€ë¦¬ì§€ ì•Šê²Œ ë§¨ ë’¤ì— ì¶”ê°€)
+        Nothing,   // ì•„ë¬´ ì¼ë„ ì—†ìŒ. ê¸€ë§Œ ë³´ì—¬ ì¤€ë‹¤ (ë¶„ìœ„ê¸°Â·ë³µì„ ìš©)
+        GoldGain,  // ê³¨ë“œ Amount íšë“ (BattleDemo.Gold)
+        GoldLoss,  // ê³¨ë“œ ìµœëŒ€ Amount ìƒìŒ (ê°€ì§„ ë§Œí¼ë§Œ)
+
+        // 2026-12-21 í•œìŠ¹ë²” | íŒ€ ì‘ì—… ë¶„ë°°(12/18): ìµœëŒ€ ë§ˆë‚˜ ì¦ê°€ ì´ë²¤íŠ¸, íˆ¬ê¸°ì¥ ì´ë²¤íŠ¸
+        MaxMpGain, // ìµœëŒ€ ë§ˆë‚˜ Amount ì¦ê°€ (PlayerStatus.IncreaseMaxMp, ìƒí•œê¹Œì§€ë§Œ)
+        Arena,     // íˆ¬ê¸°ì¥ ì´ˆëŒ€: ì°¸ê°€í•˜ë©´ ArenaRun ì—°ì† ì „íˆ¬ â†’ ìŠ¹ë¦¬ ìˆ˜ì— ë”°ë¼ ë³´ìƒ
     }
 
     /// <summary>
-    /// ·£´ı Ä­ ÀÌº¥Æ® ÇÏ³ª (ScriptableObject).
-    /// Project Ã¢ ¡æ Create ¡æ Dungeon ¡æ Event Data ·Î ¸¸µé°í, Assets/03.Data/Events/ ¿¡ µĞ´Ù.
-    /// ÀÌ µ¥ÀÌÅÍ´Â "¹«¾ùÀ» ÇÒÁö"¸¸ Àû´Â´Ù. ½ÇÁ¦ È¸º¹¡¤ÇÇÇØ¡¤ÀüÅõ ¿äÃ»Àº RunFlow °¡ ÇÑ´Ù.
+    /// 2026-12-18 í•œìŠ¹ë²” | ëœë¤ ì¹¸ ê²°ê³¼ë¥¼ UI ì— ë„˜ê¸°ëŠ” ì •ë³´ (RunFlow.RandomEventRequested).
+    /// UI ëŠ” TitleÂ·Message ë¥¼ ê·¸ëŒ€ë¡œ ë³´ì—¬ ì£¼ê³ , í•„ìš”í•˜ë©´ ResultÂ·Change ë¡œ ì•„ì´ì½˜Â·ìˆ«ì ì—°ì¶œì„ í•œë‹¤.
+    /// </summary>
+    public readonly struct RandomEventInfo
+    {
+        public readonly int Id;              // EventData.Id (ì˜ˆ: 1005)
+        public readonly int Floor;           // ëª‡ ì¸µ ëœë¤ ì¹¸ì¸ì§€
+        public readonly string Title;        // ì°½ ì œëª© (ë¹„ì–´ ìˆë˜ ê²½ìš° "Nì¸µ ì´ë²¤íŠ¸")
+        public readonly string Body;         // ìƒí™© ì„¤ëª… (ì—†ì„ ìˆ˜ ìˆìŒ)
+        public readonly string Message;      // í™”ë©´ì— ë³´ì—¬ ì¤„ ì „ì²´ ê¸€ (ì„¤ëª… + ê²°ê³¼, {amount} ì¹˜í™˜ ëë‚¨)
+        public readonly EventResult Result;  // Heal / Damage / Nothing / GoldGain / GoldLoss / MaxMpGain
+        public readonly int Change;          // ì‹¤ì œ ë³€í™”ëŸ‰. ì²´ë ¥Â·ê³¨ë“œ, +ëŠ” ì–»ìŒ âˆ’ëŠ” ìƒìŒ, Nothing ì€ 0
+
+        public RandomEventInfo(int id, int floor, string title, string body, string message, EventResult result, int change)
+        {
+            Id = id;
+            Floor = floor;
+            Title = title;
+            Body = body;
+            Message = message;
+            Result = result;
+            Change = change;
+        }
+    }
+
+    /// <summary>
+    /// ëœë¤ ì¹¸ ì´ë²¤íŠ¸ í•˜ë‚˜ (ScriptableObject).
+    /// Project ì°½ â†’ Create â†’ Dungeon â†’ Event Data ë¡œ ë§Œë“¤ê³ , Assets/03.Data/Events/ ì— ë‘”ë‹¤.
+    /// ì´ ë°ì´í„°ëŠ” "ë¬´ì—‡ì„ í• ì§€"ë§Œ ì ëŠ”ë‹¤. ì‹¤ì œ íšŒë³µÂ·í”¼í•´Â·ì „íˆ¬ ìš”ì²­ì€ RunFlow ê°€ í•œë‹¤.
     /// </summary>
     [CreateAssetMenu(menuName = "Dungeon/Event Data", fileName = "Event_")]
     public class EventData : ScriptableObject
     {
-        [Tooltip("ÀÌº¥Æ® ±¸ºĞ ¹øÈ£ (¿¹: 1001). ³ªÁß¿¡ 'º» ÀÌº¥Æ® ¸ñ·Ï'¿¡ ¾´´Ù")]
+        [Tooltip("ì´ë²¤íŠ¸ êµ¬ë¶„ ë²ˆí˜¸ (ì˜ˆ: 1001). ë‚˜ì¤‘ì— 'ë³¸ ì´ë²¤íŠ¸ ëª©ë¡'ì— ì“´ë‹¤")]
         [SerializeField] private int id;
 
-        [Tooltip("Ã¢ Á¦¸ñ. ºñ¿ì¸é 'NÃş ÀÌº¥Æ®'")]
+        [Tooltip("ì°½ ì œëª©. ë¹„ìš°ë©´ 'Nì¸µ ì´ë²¤íŠ¸'")]
         [SerializeField] private string title;
 
-        [Tooltip("»óÈ² ¼³¸í (¼±ÅÃ). °á°ú ±Û À§¿¡ º¸ÀÎ´Ù")]
+        [Tooltip("ìƒí™© ì„¤ëª… (ì„ íƒ). ê²°ê³¼ ê¸€ ìœ„ì— ë³´ì¸ë‹¤")]
         [SerializeField, TextArea(2, 4)] private string body;
 
         [SerializeField] private EventResult result;
 
-        [Tooltip("Heal: È¸º¹·® / Damage: ÇÇÇØ·® / GoldGain¡¤GoldLoss: °ñµå. Battle¡¤Nothing Àº ¾²Áö ¾ÊÀ½")]
+        [Tooltip("Heal: íšŒë³µëŸ‰ / Damage: í”¼í•´ëŸ‰ / GoldGainÂ·GoldLoss: ê³¨ë“œ / MaxMpGain: ìµœëŒ€ ë§ˆë‚˜. BattleÂ·NothingÂ·Arena ëŠ” ì“°ì§€ ì•ŠìŒ")]
         [SerializeField, Min(0)] private int amount;
 
-        [Tooltip("»ÌÈú ºñÀ². ¼Â ´Ù 1ÀÌ¸é °¢°¢ 1/3")]
+        // 2026-12-21 í•œìŠ¹ë²” | ëŒ€ê°€ (ì˜ˆ: ë§ˆë‚˜ì˜ ìƒ˜ = ìµœëŒ€ ë§ˆë‚˜ +1, ëŒ€ì‹  ì²´ë ¥ -10)
+        [Tooltip("(ì„ íƒ) ê²°ê³¼ë¥¼ ì–»ëŠ” ëŒ€ì‹  ìƒëŠ” ì²´ë ¥. ì´ë²¤íŠ¸ë¡œëŠ” ì£½ì§€ ì•Šê²Œ ìµœì†Œ 1ì€ ë‚¨ê¸´ë‹¤. BattleÂ·Arena ì—ëŠ” ì“°ì§€ ì•ŠìŒ")]
+        [SerializeField, Min(0)] private int hpCost;
+
+        [Tooltip("ë½‘í ë¹„ìœ¨. ì…‹ ë‹¤ 1ì´ë©´ ê°ê° 1/3")]
         [SerializeField, Min(0f)] private float weight = 1f;
 
-        [Tooltip("°á°ú ±Û. {amount} ´Â ½ÇÁ¦·Î ¹Ù²ï ¼öÄ¡·Î ¹Ù²ï´Ù")]
+        [Tooltip("ê²°ê³¼ ê¸€. {amount} ëŠ” ì‹¤ì œë¡œ ë°”ë€ ìˆ˜ì¹˜ë¡œ ë°”ë€ë‹¤")]
         [SerializeField, TextArea(1, 3)] private string resultText;
 
-        [Tooltip("½ÇÁ¦·Î ¹Ù²ï °Ô ¾øÀ» ¶§ ±Û (¿¹: Ã¼·ÂÀÌ ÀÌ¹Ì °¡µæ Âü). ºñ¿ì¸é °á°ú ±ÛÀ» ±×´ë·Î ¾¸")]
+        [Tooltip("ì‹¤ì œë¡œ ë°”ë€ ê²Œ ì—†ì„ ë•Œ ê¸€ (ì˜ˆ: ì²´ë ¥ì´ ì´ë¯¸ ê°€ë“ ì°¸). ë¹„ìš°ë©´ ê²°ê³¼ ê¸€ì„ ê·¸ëŒ€ë¡œ ì”€")]
         [SerializeField, TextArea(1, 3)] private string noChangeText;
 
         public int Id => id;
@@ -51,11 +85,12 @@ namespace Dungeon
         public string Body => body;
         public EventResult Result => result;
         public int Amount => amount;
+        public int HpCost => hpCost;
         public float Weight => weight;
 
         /// <summary>
-        /// ÄÚµå¿¡¼­ ÀÓ½Ã ÀÌº¥Æ®¸¦ ¸¸µç´Ù (¿¡¼ÂÀÌ ¾øÀ» ¶§ÀÇ ±âº» µ¿ÀÛ¿ë).
-        /// ½ÇÁ¦ ÀÌº¥Æ®´Â ¿¡¼ÂÀ¸·Î ¸¸µé °Í.
+        /// ì½”ë“œì—ì„œ ì„ì‹œ ì´ë²¤íŠ¸ë¥¼ ë§Œë“ ë‹¤ (ì—ì…‹ì´ ì—†ì„ ë•Œì˜ ê¸°ë³¸ ë™ì‘ìš©).
+        /// ì‹¤ì œ ì´ë²¤íŠ¸ëŠ” ì—ì…‹ìœ¼ë¡œ ë§Œë“¤ ê²ƒ.
         /// </summary>
         public static EventData CreateRuntime(int id, EventResult result, int amount,
             string resultText = "", string noChangeText = "", string title = "")
@@ -72,7 +107,7 @@ namespace Dungeon
             return data;
         }
 
-        /// <summary>Ã¢¿¡ º¸¿© ÁÙ ±Û (¼³¸í + °á°ú)</summary>
+        /// <summary>ì°½ì— ë³´ì—¬ ì¤„ ê¸€ (ì„¤ëª… + ê²°ê³¼)</summary>
         public string BuildMessage(int changed)
         {
             string text = changed == 0 && !string.IsNullOrEmpty(noChangeText)

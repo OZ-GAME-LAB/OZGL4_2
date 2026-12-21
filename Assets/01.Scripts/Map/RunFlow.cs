@@ -40,10 +40,27 @@ namespace Dungeon
         [Tooltip("랜덤 칸 전투의 보상 배율 (1.3 = 30% 추가)")]
         [SerializeField, Min(1f)] private float randomBattleRewardMultiplier = 1.3f;
 
-        // 2026-12-18 한승범 | UI 쪽 결과 화면은 체력 숫자만 보여 줘서 이벤트 글이 안 보임 → 기본은 내 이벤트 창으로 보여 준다
-        [Tooltip("켜면 랜덤 칸 결과(제목·글)를 Event Screen 으로 보여 준다 (UI 레이아웃 예시용).\n" +
+        // 2026-12-18 한승범 | 결과를 보여 주는 곳 (위에서부터 먼저 있는 쪽)
+        //   1) RandomEventRequested 를 구독한 UI → 제목·글·변화량 전부 넘김 (전찬우 RunSession 에 요청 예정)
+        //   2) useOwnEventScreen 을 끈 경우 → 예전처럼 체력 변화량만 RandomResultRequested 로
+        //   3) 그 외 → 내 이벤트 창(Event Screen)
+        [Tooltip("UI 가 RandomEventRequested 를 구독하지 않았을 때, 랜덤 칸 결과를 Event Screen 으로 보여 줄지.\n" +
                  "끄면 UI(RunSession)가 연결돼 있을 때 체력 변화량만 RandomResultRequested 로 보낸다")]
         [SerializeField] private bool useOwnEventScreen = true;
+
+        // 2026-12-21 한승범 | 투기장 이벤트 (김지웅 ArenaRun 사용)
+        [Header("투기장 (랜덤 칸 Arena 이벤트)")]
+        [Tooltip("같은 씬의 ArenaRun. 비어 있으면 Arena 이벤트는 일반 랜덤 전투로 대신한다")]
+        [SerializeField] private ArenaRun arena;
+
+        [Tooltip("1승 이상: 골드")]
+        [SerializeField, Min(0)] private int arenaGoldReward = 30;
+
+        [Tooltip("2승 이상: 이 등급 아이템 1개 (상자 대신, 포션 제외)")]
+        [SerializeField] private ItemTier arenaItemTier = ItemTier.Tier2;
+
+        [Tooltip("3승(완주): 이 등급 무기 1개")]
+        [SerializeField] private ItemTier arenaWeaponTier = ItemTier.Tier3;
 
         [Header("화면")]
         [Tooltip("회복·피해 결과를 보여 줄 화면")]
@@ -65,6 +82,13 @@ namespace Dungeon
         public event System.Action<MapNode, System.Action> ShopRequested;
         public event System.Action<MapNode, int, System.Action, System.Action> RestRequested;
         public event System.Action<int, System.Action> RandomResultRequested;
+
+        /// <summary>
+        /// 2026-12-18 한승범 | 랜덤 칸 결과 표시 요청 (제목·글·변화량 전부).
+        /// 구독한 쪽이 화면을 띄우고, 플레이어가 닫으면 두 번째 인자(done)를 불러 주면 다음 층이 열린다.
+        /// 구독자가 없으면 Event Screen 으로 보여 준다.
+        /// </summary>
+        public event System.Action<RandomEventInfo, System.Action> RandomEventRequested;
 
         // 12/18 신영준 추가 · 플레이어를 실행 중에 생성하므로 생성하는 쪽(PlayerSpawner)이 Awake 전에 넘김
         public void InitPlayer(PlayerStatus playerStatus)
@@ -164,6 +188,11 @@ namespace Dungeon
 
             Debug.Log($"{node.Floor}층 랜덤: {data.name} ({data.Result})");
 
+            // 2026-12-21 한승범 | 대가(체력) 먼저 낸다. 전투·투기장은 제외
+            //                     최대 마나가 이미 상한이면 대가도 받지 않는다
+            bool noEffect = data.Result == EventResult.MaxMpGain && !player.CanIncreaseMaxMp;
+            if (data.Result != EventResult.Battle && data.Result != EventResult.Arena && !noEffect) PayHpCost(data);
+
             int before = player.CurrentHp;
 
             switch (data.Result)
@@ -196,6 +225,16 @@ namespace Dungeon
 
                 case EventResult.GoldLoss:
                     ShowEventResult(node, data, -TakeGold(data.Amount), isHpChange: false);
+                    return;
+
+                // 2026-12-21 한승범 | 최대 마나 증가 (상한이면 0 → '변화 없음' 글)
+                case EventResult.MaxMpGain:
+                    ShowEventResult(node, data, player.IncreaseMaxMp(data.Amount), isHpChange: false);
+                    return;
+
+                // 2026-12-21 한승범 | 투기장 초대
+                case EventResult.Arena:
+                    OfferArena(node, data);
                     return;
             }
         }
@@ -235,30 +274,58 @@ namespace Dungeon
             };
         }
 
-        /// <summary>결과를 이벤트 창(기본) 또는 UI(전찬우 RunSession)로 보여 준다</summary>
+        /// <summary>결과를 UI(새 신호) → UI(예전 신호) → 내 이벤트 창 순서로 보여 준다</summary>
         private void ShowEventResult(MapNode node, EventData data, int change, bool isHpChange = true)
         {
-            // 2026-12-16 전찬우 | 실제 회복·피해량 표시 (UI 화면이 연결돼 있으면 그쪽으로)
-            // 2026-12-18 한승범 | useOwnEventScreen 을 끈 경우, 체력 변화 이벤트만 UI 로 보낸다
-            if (!useOwnEventScreen && isHpChange && RandomResultRequested != null)
+            string title = string.IsNullOrEmpty(data.Title) ? $"{node.Floor}층 이벤트" : data.Title;
+            var info = new RandomEventInfo(data.Id, node.Floor, title, data.Body,
+                data.BuildMessage(Mathf.Abs(change)), data.Result, change);
+
+            // 2) 2026-12-16 전찬우 | 실제 회복·피해량 표시 (useOwnEventScreen 을 끈 경우, 체력 변화만)
+            if (RandomEventRequested == null && !useOwnEventScreen && isHpChange && RandomResultRequested != null)
             {
                 RandomResultRequested(change, map.CompleteCurrent);
                 return;
             }
 
-            string title = string.IsNullOrEmpty(data.Title) ? $"{node.Floor}층 이벤트" : data.Title;
-            ShowRandomResult(title, data.BuildMessage(Mathf.Abs(change)));
+            Present(info, map.CompleteCurrent);
         }
 
-        private void ShowRandomResult(string title, string message)
+        /// <summary>
+        /// 2026-12-21 한승범 | 결과 글을 보여 주고, 닫히면 done 을 부른다.
+        /// 1) UI 가 RandomEventRequested 를 구독했으면 UI 로  2) 아니면 내 이벤트 창으로
+        /// </summary>
+        private void Present(RandomEventInfo info, System.Action done)
+        {
+            if (RandomEventRequested != null)
+            {
+                RandomEventRequested(info, done);
+                return;
+            }
+            ShowRandomResult(info.Title, info.Message, done);
+        }
+
+        /// <summary>2026-12-21 한승범 | 대가로 체력을 낸다 (이벤트로는 죽지 않게 최소 1 남김)</summary>
+        private void PayHpCost(EventData data)
+        {
+            int cost = Mathf.Min(data.HpCost, player.CurrentHp - 1);
+            if (cost > 0) player.TakeDamage(cost);
+        }
+
+        // 2026-12-21 한승범 | 창이 닫힌 뒤 할 일 (없으면 다음 층 열기)
+        private System.Action afterEventClosed;
+
+        private void ShowRandomResult(string title, string message, System.Action done = null)
         {
             if (eventScreen == null)
             {
                 // 화면이 아직 없으면 콘솔에만 찍고 넘어간다
                 Debug.Log($"{title}: {message}");
-                map.CompleteCurrent();
+                (done ?? map.CompleteCurrent)();
                 return;
             }
+
+            afterEventClosed = done;
 
             // 지도는 켜 둔 채 위에 화면을 띄운다 (Select에서 칸이 잠겨 있어 지도는 눌리지 않음)
             eventScreen.Open(title, message);
@@ -290,7 +357,126 @@ namespace Dungeon
 
         private void OnEventClosed()
         {
-            map.CompleteCurrent();
+            var next = afterEventClosed ?? map.CompleteCurrent;
+            afterEventClosed = null;
+            next();
+        }
+
+        // ───────────── 투기장 (2026-12-21 한승범, 김지웅 ArenaRun 사용) ─────────────
+
+        private MapNode arenaNode;
+
+        /// <summary>투기장 초대 창: 참가 → 연속 전투 / 포기 → 다음 층</summary>
+        private void OfferArena(MapNode node, EventData data)
+        {
+            if (arena == null)
+            {
+                Debug.LogWarning("[RunFlow] Arena(ArenaRun)가 연결되지 않아 투기장 대신 일반 랜덤 전투를 엽니다.", this);
+                StartBattle(node, isRandom: true);
+                return;
+            }
+
+            string title = string.IsNullOrEmpty(data.Title) ? "투기장" : data.Title;
+            string message = data.BuildMessage(0);
+
+            // UI 가 새 신호를 받으면: 아직 선택지가 없으므로 닫으면 바로 참가
+            if (RandomEventRequested != null)
+            {
+                RandomEventRequested(new RandomEventInfo(data.Id, node.Floor, title, data.Body, message, EventResult.Arena, 0),
+                    () => StartArena(node));
+                return;
+            }
+
+            // 창이 없으면 바로 참가
+            if (eventScreen == null)
+            {
+                StartArena(node);
+                return;
+            }
+
+            eventScreen.OpenChoice(title, message, "참가", "포기",
+                accept: () => StartArena(node),
+                decline: map.CompleteCurrent);
+        }
+
+        private void StartArena(MapNode node)
+        {
+            IsRandomBattle = false;
+            RewardMultiplier = 1f;
+            arenaNode = node;
+
+            arena.Ended -= OnArenaEnded;
+            arena.Ended += OnArenaEnded;
+
+            gameFlow.ShowBattleScreen();   // 전투 화면만 켠다 (첫 전투는 ArenaRun 이 연다)
+            arena.StartArena();
+
+            if (!arena.Running)
+            {
+                // 설정 오류 등으로 시작하지 못함 → 지도로 돌아가 다음 층
+                arena.Ended -= OnArenaEnded;
+                gameFlow.ShowMap();
+                map.CompleteCurrent();
+            }
+        }
+
+        // 투기장 끝 (allWon = 전부 이김, wins = 이긴 횟수)
+        private void OnArenaEnded(bool allWon, int wins)
+        {
+            arena.Ended -= OnArenaEnded;
+
+            // 지다가 쓰러졌으면 평소 패배와 같다
+            if (!allWon && player.CurrentHp <= 0)
+            {
+                OnBattleLost();
+                return;
+            }
+
+            string rewards = GiveArenaRewards(wins);
+            int floor = arenaNode != null ? arenaNode.Floor : 0;
+            arenaNode = null;
+
+            // 지도를 먼저 켜야 MapView 가 갱신을 받는다
+            gameFlow.ShowMap();
+            Present(new RandomEventInfo(0, floor, "투기장",
+                    string.Empty, $"{wins}승{(allWon ? " (완주!)" : "")}\n{rewards}", EventResult.Arena, wins),
+                map.CompleteCurrent);
+        }
+
+        /// <summary>승리 수에 따라 보상 (누적: 1승 골드, 2승 아이템, 3승 무기). 결과 글을 돌려준다</summary>
+        private string GiveArenaRewards(int wins)
+        {
+            if (wins <= 0) return "보상 없음";
+
+            var lines = new System.Collections.Generic.List<string>();
+
+            int gold = GiveGold(arenaGoldReward);
+            if (gold > 0) lines.Add($"골드 +{gold}");
+
+            if (wins >= 2) lines.Add(GiveRandomItem(arenaItemTier, weaponOnly: false));
+            if (wins >= 3) lines.Add(GiveRandomItem(arenaWeaponTier, weaponOnly: true));
+
+            return lines.Count > 0 ? string.Join("\n", lines) : "보상 없음";
+        }
+
+        private string GiveRandomItem(ItemTier tier, bool weaponOnly)
+        {
+            var dm = DataManager.Instance;
+            var bag = PlayerBag.Instance;
+            if (dm == null || bag == null)
+            {
+                Debug.LogWarning("[RunFlow] DataManager 또는 PlayerBag 이 없어 투기장 아이템 보상을 건너뜁니다.", this);
+                return "(아이템 보상을 줄 수 없음)";
+            }
+
+            var pool = dm.GetItemsByTier(tier).FindAll(i => i != null &&
+                (weaponOnly ? i.Data.category == ItemCategory.Weapon : i.Data.category != ItemCategory.Consumable));
+            if (pool.Count == 0) return "(줄 수 있는 아이템이 없음)";
+
+            ItemData item = pool[Random.Range(0, pool.Count)];
+            return bag.TryAddItem(item)
+                ? $"'{item.Data.displayName}' 획득"
+                : $"'{item.Data.displayName}' (가방에 자리가 없어 받지 못함)";
         }
 
         // ───────────── 전투가 끝났을 때 (BattleDemo의 UnityEvent에 연결) ─────────────
@@ -323,6 +509,15 @@ namespace Dungeon
 
         private void EndRun()
         {
+            // 2026-12-21 한승범 | 투기장 도중이면 정리
+            if (arena != null)
+            {
+                arena.Ended -= OnArenaEnded;
+                if (arena.Running) arena.StopArena();
+            }
+            arenaNode = null;
+            afterEventClosed = null;
+
             // 다음 NewGame에서 새 지도가 바로 보이도록 미리 만들어 둔다
             map.Generate(0);   // 0 = 랜덤 시드
             gameFlow.ShowTitle();

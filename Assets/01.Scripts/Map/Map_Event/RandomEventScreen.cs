@@ -6,42 +6,94 @@ using UnityEngine.UI;
 namespace Dungeon
 {
     /// <summary>
-    /// ·£´ı Ä­ °á°ú¸¦ ¾Ë·Á ÁÖ´Â È­¸é (TextMeshPro »ç¿ë).
-    /// ±ÛÀ» º¸¿© ÁÖ°í "È®ÀÎ"À» ´©¸£¸é ´İÈù´Ù. È¸º¹¡¤ÇÇÇØ Àû¿ëÀº RunFlow°¡ ÇÑ´Ù.
+    /// ëœë¤ ì¹¸ ê²°ê³¼ë¥¼ ì•Œë ¤ ì£¼ëŠ” í™”ë©´ (TextMeshPro ì‚¬ìš©).
+    /// ê¸€ì„ ë³´ì—¬ ì£¼ê³  "í™•ì¸"ì„ ëˆ„ë¥´ë©´ ë‹«íŒë‹¤. íšŒë³µÂ·í”¼í•´ ì ìš©ì€ RunFlowê°€ í•œë‹¤.
+    /// 2026-12-21 í•œìŠ¹ë²” | ì„ íƒì§€ 2ê°œ(ì˜ˆ: ì°¸ê°€ / í¬ê¸°)ë„ ë„ìš¸ ìˆ˜ ìˆê²Œ OpenChoice ì¶”ê°€. ë‘ ë²ˆì§¸ ë²„íŠ¼ì€ ì„ íƒ ì‚¬í•­.
     /// </summary>
     public class RandomEventScreen : MonoBehaviour
     {
-        [Tooltip("ÄÑ°í ²ø ÆĞ³Î. ÀÌ ½ºÅ©¸³Æ®°¡ ºÙÀº ¿ÀºêÁ§Æ®ÀÇ ÀÚ½ÄÀ¸·Î µÑ °Í")]
+        [Tooltip("ì¼œê³  ëŒ íŒ¨ë„. ì´ ìŠ¤í¬ë¦½íŠ¸ê°€ ë¶™ì€ ì˜¤ë¸Œì íŠ¸ì˜ ìì‹ìœ¼ë¡œ ë‘˜ ê²ƒ")]
         [SerializeField] private GameObject panel;
 
-        [Tooltip("Á¦¸ñ (¼±ÅÃ). ¿¹: 3Ãş ·£´ı ÀÌº¥Æ®")]
+        [Tooltip("ì œëª© (ì„ íƒ). ì˜ˆ: 3ì¸µ ëœë¤ ì´ë²¤íŠ¸")]
         [SerializeField] private TMP_Text titleText;
 
-        [Tooltip("°á°ú ±Û. ¿¹: Ã¼·ÂÀÌ 15 ´Ã¾ú´Ù.")]
+        [Tooltip("ê²°ê³¼ ê¸€. ì˜ˆ: ì²´ë ¥ì´ 15 ëŠ˜ì—ˆë‹¤.")]
         [SerializeField] private TMP_Text messageText;
 
         [SerializeField] private Button confirmButton;
 
-        /// <summary>"È®ÀÎ"À» ´­·¯ È­¸éÀÌ ´İÇûÀ» ¶§</summary>
+        // 2026-12-21 í•œìŠ¹ë²” | ë‘ ë²ˆì§¸ ë²„íŠ¼ (ì˜ˆ: í¬ê¸°). ë¹„ì›Œ ë‘ë©´ OpenChoice ë„ í™•ì¸ ë²„íŠ¼ í•˜ë‚˜ë¡œ ë™ì‘
+        [Tooltip("(ì„ íƒ) ë‘ ë²ˆì§¸ ì„ íƒì§€ ë²„íŠ¼. ì˜ˆ: íˆ¬ê¸°ì¥ [í¬ê¸°]. ìì‹ì— TMP ê¸€ì í•˜ë‚˜")]
+        [SerializeField] private Button declineButton;
+
+        /// <summary>"í™•ì¸"ì„ ëˆŒëŸ¬ í™”ë©´ì´ ë‹«í˜”ì„ ë•Œ (Open ìœ¼ë¡œ ì—° ê²½ìš°ë§Œ)</summary>
         public event Action Closed;
+
+        private TMP_Text confirmLabel, declineLabel;
+        private string confirmDefault;
+        private Action onAccept, onDecline;
 
         private void Awake()
         {
             panel.SetActive(false);
             confirmButton.onClick.AddListener(Close);
+            confirmLabel = confirmButton.GetComponentInChildren<TMP_Text>(true);
+            if (confirmLabel != null) confirmDefault = confirmLabel.text;
+
+            if (declineButton != null)
+            {
+                declineButton.onClick.AddListener(Decline);
+                declineLabel = declineButton.GetComponentInChildren<TMP_Text>(true);
+                declineButton.gameObject.SetActive(false);
+            }
         }
 
         public void Open(string title, string message)
         {
+            onAccept = onDecline = null;
             if (titleText != null) titleText.text = title;
             messageText.text = message;
+            if (confirmLabel != null && confirmDefault != null) confirmLabel.text = confirmDefault;
+            if (declineButton != null) declineButton.gameObject.SetActive(false);
             panel.SetActive(true);
+        }
+
+        /// <summary>
+        /// 2026-12-21 í•œìŠ¹ë²” | ì„ íƒì§€ 2ê°œì§œë¦¬ ì°½. í™•ì¸ â†’ onAccept, ë‘ ë²ˆì§¸ ë²„íŠ¼ â†’ onDecline.
+        /// ë‘ ë²ˆì§¸ ë²„íŠ¼ì´ ì—°ê²°ë¼ ìˆì§€ ì•Šìœ¼ë©´ í™•ì¸ ë²„íŠ¼ë§Œ ë³´ì´ê³  onAccept ë¡œ ê°„ë‹¤.
+        /// </summary>
+        public void OpenChoice(string title, string message, string acceptLabel, string declineText,
+            Action accept, Action decline)
+        {
+            Open(title, message);
+            onAccept = accept;
+            onDecline = decline;
+
+            if (confirmLabel != null && !string.IsNullOrEmpty(acceptLabel)) confirmLabel.text = acceptLabel;
+            if (declineButton != null && decline != null)
+            {
+                declineButton.gameObject.SetActive(true);
+                if (declineLabel != null && !string.IsNullOrEmpty(declineText)) declineLabel.text = declineText;
+            }
         }
 
         private void Close()
         {
             panel.SetActive(false);
-            Closed?.Invoke();
+            var accept = onAccept;
+            onAccept = onDecline = null;
+
+            if (accept != null) accept();   // OpenChoice ë¡œ ì—° ê²½ìš°
+            else Closed?.Invoke();          // Open ìœ¼ë¡œ ì—° ê²½ìš°
+        }
+
+        private void Decline()
+        {
+            panel.SetActive(false);
+            var decline = onDecline;
+            onAccept = onDecline = null;
+            decline?.Invoke();
         }
     }
 }
