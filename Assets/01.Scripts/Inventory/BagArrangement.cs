@@ -9,6 +9,8 @@ public sealed partial class BagInventory
     {
         if (item == null || preview == null || !items.Contains(item) || item.Data != preview.Data ||
             item.Uid != preview.Uid || IsExpanding || !CanPlace(preview.Record, preview.Position, item)) return false;
+        // 12/18 전찬우 수정 · 거래·전리품 정리 중 봉인 보호 · AI 확인 시 사용자에게 변경 안내
+        if (item.Locked) return false;
         var from = item.Position;
         bool turn = item.QuarterTurns != preview.QuarterTurns;
         if (!turn && from == preview.Position) return true;
@@ -120,6 +122,7 @@ public sealed partial class BagInventory
 
         public bool Unpack(BagItem item)
         {
+            if (item==null || !item.CanRemove) return false;
             if (closed || !Contains(item)) return false;
             // 전리품을 내려놓으면 바닥에서 처음 보였던 방향을 복원한다. 소지품의 방향은 유지한다.
             if (offers.Contains(item))
@@ -128,11 +131,26 @@ public sealed partial class BagInventory
         }
 
         // Only the draft changes until Commit. Unclaimed offers still go back to the floor.
+        // 12/20 전찬우 · 정리 중 휴지통 복원 · AI 확인 시 사용자에게 변경 안내
+        readonly HashSet<BagItem> inBin = new();
+        public bool Reclaim(BagItem item)
+        {
+            if (closed || !inBin.Remove(item)) return false;
+            discarded.Remove(source.Find(item.Uid));
+            originals.Add(item);
+            return true;
+        }
+
         public bool Discard(BagItem item)
         {
-            if (closed || !Contains(item) || !originals.Remove(item)) return false;
+            if (item==null || !item.CanRemove) return false;
+            // 12/20 전찬우 · 임시 보관품도 버리기 허용 · AI 확인 시 사용자에게 변경 안내
+            // if (closed || !Contains(item) || !originals.Remove(item)) return false;
+            if (closed || (offers.Count > 0 && !Contains(item)) || !originals.Remove(item)) return false;
             discarded.Add(source.Find(item.Uid));
-            return Grid.Remove(item);
+            inBin.Add(item);
+            // return Grid.Remove(item);
+            return !Contains(item) || Grid.Remove(item);
         }
 
         public bool Commit(out int[] picked) => Commit(out picked, false);
@@ -178,6 +196,9 @@ public sealed partial class BagInventory
                 if (!Contains(offer)) continue;
                 var item = new BagItem(source.nextUid++, offer.Data, offer.Position);
                 CopyPose(offer, item);
+                // 12/19 전찬우 · 거래 후 성장 유지 · AI 확인 시 사용자에게 변경 안내
+                item.Kills=offer.Kills;
+                item.Awakened=offer.Awakened;
                 source.items.Add(item);
                 added.Add(item);
                 indices.Add(i);

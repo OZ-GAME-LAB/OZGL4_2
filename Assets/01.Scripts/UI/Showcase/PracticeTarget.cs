@@ -17,6 +17,11 @@ namespace GameLab.UI
         public int Boost { get; private set; }
         int burning, weakened, boosted;
 
+        public static bool Supports(ItemRecord data)=>data.Effect is EffectKey.PhysicalDamage or EffectKey.Pierce or
+            EffectKey.ArcaneDamage or EffectKey.Block or EffectKey.Weaken or EffectKey.Burn or EffectKey.Boost or
+            EffectKey.Mana or EffectKey.Heal or EffectKey.SiegeHammer or EffectKey.WindBow or EffectKey.SteelCrossbow or
+            EffectKey.Flail or EffectKey.Censer or EffectKey.MassWeaken or EffectKey.Crescent or EffectKey.Ember;
+
         public bool TryApply(ItemRecord data,int value,out string result)
         {
             if (Mana < data.manaCost) { result = "마나가 부족합니다. 다음 턴을 시작하세요."; return false; }
@@ -24,22 +29,23 @@ namespace GameLab.UI
             switch (data.effectKey)
             {
                 case "PhysicalDamage":
-                case "Pierce":
+                case "SiegeHammer":case "WindBow":case "SteelCrossbow":case "Flail":
+                case "ArcaneDamage":case "Censer":case "Pierce":
                     int damage = Mathf.Max(0, value + (data.category==ItemCategory.Weapon ? Boost : 0) -
                         (data.effectKey=="PhysicalDamage" ? 2 : 0));
                     Enemy = Mathf.Max(0,Enemy-damage);
-                    result = data.effectKey=="PhysicalDamage" ? $"방어 2 적용 후 피해 {damage}" : $"방어 무시 피해 {damage}";
+                    result = data.effectKey=="PhysicalDamage" ? $"방어 2 적용 후 피해 {damage}" : $"연습 피해 {damage}";
                     break;
-                case "Burn":
+                case "Ember":case "Burn":
                     Burn = value + Boost;
                     burning = Math.Max(1,data.duration);
                     result = $"{burning}턴 동안 매 턴 피해 {Burn}";
                     break;
-                case "Block":
+                case "Crescent":case "Block":
                     Block += value;
                     result = $"이번 턴 방어도 +{value}";
                     break;
-                case "Weaken":
+                case "MassWeaken":case "Weaken":
                     Weaken = value;
                     weakened = Math.Max(1,data.duration);
                     result = $"{weakened}턴 동안 적 공격력 -{value}";

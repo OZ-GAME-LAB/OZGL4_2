@@ -87,26 +87,37 @@ namespace GameLab.UI
                 return;
             }
             var taken=rewards.SelectMany(c=>c.items).Select(d=>d.Data.id).ToHashSet();
-            var pools=new[]{new List<ItemData>(),new List<ItemData>(),new List<ItemData>()};
+            var pools=new List<(ItemData item,int weight)>[3];
             foreach(var item in database.AllItems){
-                if(!item || taken.Contains(item.Data.id))continue;
+                if(!item)continue;
                 var data=item.Data;
-                int tier=(int)data.tier;
-                if(tier<0 || tier>=pools.Length || data.width<1 || data.height<1 ||
+                if(data.category==ItemCategory.Event || data.width<1 || data.height<1 ||
+                   !ItemSupplyTable.Loot(data.id,out int grade,out int weight) ||
                    data.Effect==EffectKey.Unknown || PendingEffect(data))continue;
                 var art=ui.inventory.library.Find(item);
-                if(art?.model && art.sprite)pools[tier].Add(item);
+                if(!art?.model || !art.sprite || !taken.Add(data.id))continue;
+                (pools[grade-1]??=new()).Add((item,weight));
             }
+
+            // 첫 바퀴에 상자마다 한 개씩. 같은 등급은 한 줄에서 순서대로 꺼내 중복 방지.
             int count=Math.Max(empty.Length,rewardRoll.Next(3,6)-rewards.Sum(c=>c.items.Length));
             int start=rewardRoll.Next(empty.Length);
-            for(int i=0;i<count;i++){
-                var chest=empty[(i+start)%empty.Length];
-                var pool=pools[chest.grade-1];
-                if(pool.Count==0)continue;
-                int pick=rewardRoll.Next(pool.Count);
-                chest.items=chest.items.Append(pool[pick]).ToArray();
-                pool.RemoveAt(pick);
+            var draws=new Queue<ItemData>[pools.Length];
+            for(int i=0;i<empty.Length;i++){
+                int grade=empty[i].grade-1;
+                if(pools[grade]!=null)
+                    draws[grade]??=new Queue<ItemData>(ItemSupplyTable.Draw(pools[grade],rewardRoll).Take(count));
             }
+            int skipped=0;
+            for(int i=start;count>0 && skipped<empty.Length;i++){
+                var chest=empty[i%empty.Length];
+                var queue=draws[chest.grade-1];
+                if(queue==null || queue.Count==0){skipped++;continue;}
+                chest.items=chest.items.Append(queue.Dequeue()).ToArray();
+                skipped=0;
+                count--;
+            }
+            if(count>0)Debug.LogWarning($"상자에 넣을 수 있는 전리품이 {count}개 부족합니다.",this);
         }
 
         void StartReward()

@@ -50,6 +50,7 @@ namespace OZGL4.Monsters
         public event System.Action<MonsterUnit> Defeated;
 
         // 피해량만으로 구분할 수 없는 행동을 알린다. 단일 대상이 없으면 null이다.
+        internal MonsterActionKey ResolvedAction { get; set; }
         internal event System.Action<MonsterUnit, MonsterActionKey, MonsterUnit> PresentationRequested;
 
         internal void NotifyPresentation(MonsterActionKey action, MonsterUnit recipient) =>
@@ -72,13 +73,24 @@ namespace OZGL4.Monsters
             else gameObject.SetActive(false);
         }
 
+        // 12/19 전찬우 수정 · 아이템 피격 모션 동기화 · AI 확인 시 사용자에게 변경 안내
+        internal System.Action<MonsterAppearance> ItemHit { get; set; }
+
         private MonsterHealth CreateHealth(int hp)
         {
             var state = new MonsterHealth(hp);
             state.Damaged += changed =>
             {
                 if (this && TryGetComponent<MonsterAppearance>(out var appearance))
+                {
+                    // 12/19 전찬우 · 처치 판정은 지연 없이 유지하고 생존한 적의 피격만 접촉과 동기화 · AI 검토 시 사용자에게 공유
+                    if (changed.CurrentHp > 0 && ItemHit != null)
+                    {
+                        ItemHit(appearance);
+                        return;
+                    }
                     appearance.React(changed.CurrentHp == 0);
+                }
             };
             state.Defeated += () => Defeated?.Invoke(this);
             return state;

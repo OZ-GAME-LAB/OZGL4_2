@@ -26,9 +26,6 @@ namespace OZGL4.Monsters
                     case "L_hand": shield = bone; break;
                 }
             }
-            if (mage && hand)
-                foreach (var part in model.GetComponentsInChildren<SkinnedMeshRenderer>())
-                    if (part.name is "Sword" or "Shield") part.enabled = false;
         }
 
         // Keep anticipation and contact at the authored phase. Retime travel using world distance.

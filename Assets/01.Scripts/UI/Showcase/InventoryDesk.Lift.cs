@@ -85,7 +85,7 @@ namespace GameLab.UI
         {
             FinishLift();
             if(!target || (path!=Motion.Hand && Show.root.reduceMotion))return;
-            liftArt=library.Find(start.item.Data);
+            liftArt=library.Find(start.item);
             if(!liftArt?.model || !liftArt.modelMaterial)return;
             if(!lifted){
                 lifted=Instantiate(picks[0].surface,Show.root.dragLayer,false);
@@ -198,17 +198,14 @@ namespace GameLab.UI
         {
             AdvanceFeedback(delta);
             UpdateLinks(delta);
-            if(Sorting && Stage){
-                bool falling=Stage.Falling;
-                Stage.Tick(picks,delta);
-                if(hovered && hovered.isActiveAndEnabled && Show.tooltip.panel.gameObject.activeSelf &&
-                   (falling || hovered.Extent!=tooltipExtent))
-                    PositionTooltip(hovered);
-            }
+            if(Sorting && Stage)Stage.Tick(picks,delta);
             if(targetIcon)AnimateLift(delta);
+            feeding.Tick(delta);
+            if(onBench)TickBench(delta);
         }
         void OnDisable()
         {
+            feeding.Cancel();
             FinishRewardFade();
             ResetFeedback();
             FinishLift();
@@ -217,6 +214,7 @@ namespace GameLab.UI
         }
         void OnDestroy()
         {
+            feeding.Release();
             if(fadingFloor)Destroy(fadingFloor.gameObject);
             if(lifted)Destroy(lifted.gameObject);
         }

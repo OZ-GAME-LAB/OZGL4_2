@@ -17,5 +17,52 @@ MonoBehaviour:
   hit: {fileID: 8300000, guid: 40ecbb18f7c81634d8c3b5a56fea3db0, type: 3}
   jingle: {fileID: 8300000, guid: 93ce381f118b28940a68eae7887bcbcd, type: 3}
   button: {fileID: 8300000, guid: fd427864d3adea747bf4b642a88b2d78, type: 3}
+  items:
+    blade: {fileID: 8300000, guid: 60e4f2a3b54c50648a54e914ca546e96, type: 3}
+    dagger: {fileID: 8300000, guid: d7af1e95fb0f7f948bed164ed0339b33, type: 3}
+    axe: {fileID: 8300000, guid: 8da0d52057f1db94694cfed16e07c664, type: 3}
+    sweep: {fileID: 8300000, guid: d585e569371c8584e9eef08694a261db, type: 3}
+    chain: {fileID: 8300000, guid: a0ac739884986fb4e90d223ed4be1a32, type: 3}
+    maul: {fileID: 8300000, guid: 70ec3f337d3c4fb4a9dc9d9a858e9269, type: 3}
+    silver: {fileID: 8300000, guid: 579e030a281fe6443a981932c28ca06f, type: 3}
+    slice: {fileID: 8300000, guid: b127a554635aa5742bb66be074951068, type: 3}
+    axeHit: {fileID: 8300000, guid: aee0b6d1564034043a8ddccf81070865, type: 3}
+    heavyHit: {fileID: 8300000, guid: 3ac41e4e4a2f6264ba6042105d58cf3d, type: 3}
+    chainHit: {fileID: 8300000, guid: 078964a0e3fe39c40ba357cc0618bbd5, type: 3}
+    buckler: {fileID: 8300000, guid: b127a554635aa5742bb66be074951068, type: 3}
+    steel: {fileID: 8300000, guid: 8c812f78f53cd5a4db4ae5a7e7728f8a, type: 3}
+    lockBolt: {fileID: 8300000, guid: 5c3841da11131ad4d92f555959a26606, type: 3}
+    arrowHit: {fileID: 8300000, guid: 85e8ccb04a458ba41bb4743477d0a53d, type: 3}
+    ember: {fileID: 8300000, guid: 22a01d7aac83c704a8bb65da3367b154, type: 3}
+    gust: {fileID: 8300000, guid: e577bc7e2fa44134084eb11cb8a64a30, type: 3}
+    shadow: {fileID: 8300000, guid: 833f534cc1ea6264d94f72814f03ab0f, type: 3}
+    liquid: {fileID: 8300000, guid: ac9c6a1247f226941a69497648dc27c9, type: 3}
+    arc: {fileID: 8300000, guid: 11cce56c229179943886cbfc4d3061ae, type: 3}
+    bolt: {fileID: 8300000, guid: 8c309a882990ba84fa6ce4f3d303fef2, type: 3}
+    voidCast: {fileID: 8300000, guid: 62a5a90863b3c784690ab969670c2dfd, type: 3}
+    kindle: {fileID: 8300000, guid: e83f1eeebef67ae4e943f0aff7986ef2, type: 3}
+    air: {fileID: 8300000, guid: eaec1fe3eb6490843a25cb7235d52ef7, type: 3}
+    die: {fileID: 8300000, guid: b83e26046b8d31743a50955d47e5e6f3, type: 3}
+    charm: {fileID: 8300000, guid: eedc00870f3a914418571d8155503d53, type: 3}
+    tonic: {fileID: 8300000, guid: 0bac10909b904a94eb6670bff3f18386, type: 3}
+    draw: {fileID: 8300000, guid: 29146e3a5ac178a4392a7d08b3fcd76f, type: 3}
+    bow: {fileID: 8300000, guid: fa6b51ae991f41246959859fb9cfb188, type: 3}
+    crossbow: {fileID: 8300000, guid: 0f68603a1d8eefe4bbfc9fe34d507722, type: 3}
+    page: {fileID: 8300000, guid: 1116c4c887391fa4da24ddbfc9d129aa, type: 3}
+    latch: {fileID: 8300000, guid: 00babf0678d4e424b95755853d8d4e7e, type: 3}
+    wheel: {fileID: 8300000, guid: 1e27eb5bf9f61e04eb910c199ed9b06e, type: 3}
+    fire: {fileID: 8300000, guid: 753ebacfe52186e4ba54770e5abcac80, type: 3}
+    aura: {fileID: 8300000, guid: 7da35701bec8e5d41bb3afc7edd4f60f, type: 3}
+    prayer: {fileID: 8300000, guid: cfe7cd3a4a2a3584db2e074182396cbd, type: 3}
+    glint: {fileID: 8300000, guid: 63481b9a2471cae4994bd3b2adc2f9cf, type: 3}
+    shroud: {fileID: 8300000, guid: 6c7107c25b7270d4b8b6b4e7c667dd39, type: 3}
+    ice: {fileID: 8300000, guid: ecdcc154a5b23b444a2b2b2923f8844b, type: 3}
+    wave: {fileID: 8300000, guid: 328f7bb39554e9249bf14dde22103a35, type: 3}
+    curse: {fileID: 8300000, guid: b86fdc44e64101349b6c1332ee598ebe, type: 3}
+    bass: {fileID: 8300000, guid: 4e01562b2cdc93f4bbac5a4187176649, type: 3}
+    bell: {fileID: 8300000, guid: 25f4031cec828d1468c5225847fbd21a, type: 3}
+    ring: {fileID: 8300000, guid: e83b8e167a9cfd94394186b95f89d2f1, type: 3}
+    gleam: {fileID: 8300000, guid: 93de1298195f2f0418866eaf5dee94dd, type: 3}
+    brass: {fileID: 8300000, guid: e81b0d843957cca4f90d12846c8cf27c, type: 3}
   volume: 0.35
   cooldown: 0.12

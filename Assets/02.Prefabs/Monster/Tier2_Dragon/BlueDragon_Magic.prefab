@@ -69,6 +69,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: -9001853503669106055, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
     - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: groggy
+      value:
+      objectReference: {fileID: 11400000, guid: ef1a8424a365a7e4c8162840e2384fc0, type: 2}
+    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: idle
       value: 
       objectReference: {fileID: -3100369314251171874, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
@@ -114,8 +118,117 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3125527500443926939}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2817316056510800513}
   m_SourcePrefab: {fileID: 100100000, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+--- !u!1 &4008292819631045389 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+  m_PrefabInstance: {fileID: 685616261130258577}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2817316056510800513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4008292819631045389}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  dragonVfx: {fileID: 11400000, guid: 6a9d9cfe9b3a50b08cc070b76a8133bb, type: 2}
+  dragonCasts:
+  - action: 3
+    kind: 12
+    motion: {fileID: 4900000, guid: b9558639b1f45244908cd5b62b7b0f13, type: 3}
+    heading: {x: -0.06801454, y: 0, z: -0.99768448}
+    reach: 10.396403
+    size: 1.0000001
+    eventFrame: 47
+    hitFrame: -1
+    landFrame: 76
+    release: 0
+    contact: 0
+    breath: -1
+    boss: 0
+    tint: {r: 0.21, g: 0.78, b: 1, a: 1}
+    surface: 0
+    first: {fileID: 3397974221479979454, guid: 3968da52e0985b06bf38b62654514465, type: 3}
+    second: {fileID: 8096654293472629472, guid: e72913d3387d5c289a47ca3ffc9b9557, type: 3}
+    firstScale: 0.58
+    secondScale: 0.51
+  - action: 1
+    kind: 7
+    motion: {fileID: 4900000, guid: af90ab578f8d54559aa56c5ab31b9204, type: 3}
+    heading: {x: -0.06801454, y: 0, z: -0.99768448}
+    reach: 10.396403
+    size: 1.0000001
+    eventFrame: 29
+    hitFrame: -1
+    landFrame: -1
+    release: 0
+    contact: 0
+    breath: -1
+    boss: 0
+    tint: {r: 0.31, g: 0.9, b: 1, a: 1}
+    surface: 0
+    first: {fileID: 3397974221479979454, guid: 3968da52e0985b06bf38b62654514465, type: 3}
+    second: {fileID: 244447711937320441, guid: 240d9f481ce7523c822587631328f874, type: 3}
+    firstScale: 0.58
+    secondScale: 0.58
+  entrance: {fileID: 11400000, guid: 0a9993bdeb68b104589a2ac4da62927d, type: 2}
+  performances:
+  - {fileID: 11400000, guid: 977801dd971a0674aba70dec914557c4, type: 2}
+  back: {fileID: 9178220356262974001, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+  backStride: 3.5
+  stabilize: 1
+  dragon: 1
+  sword: 0
+  attacks:
+  - clip: {fileID: 7509046992556404299, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    travel: {fileID: -4506558747437489242, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.62
+    stride: 3.5
+    shot: 1
+    breath: 1
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  - clip: {fileID: 7302223974424884938, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    travel: {fileID: -4506558747437489242, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.62
+    stride: 3.5
+    shot: 1
+    breath: 1
+    tail: 0
+    hover: 1
+    leap: 0
+    hands: 0
+  - clip: {fileID: -4897381703304732965, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    travel: {fileID: 6743712431686161842, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.62
+    stride: 3.5
+    shot: 1
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  support: []
 --- !u!4 &5042037053946128106 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
@@ -129,10 +242,42 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 5042037053946128106}
     m_Modifications:
+    - target: {fileID: 434725391479874418, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: f10dc0d7c6a834381a011cd42b2b0d6b, type: 2}
+    - target: {fileID: 842975560441512352, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 842975560441512352, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 956d8e580cc444a7d9bd855094a0918d, type: 2}
+    - target: {fileID: 2638726303895046278, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: e18a6b2918f794166967537bd71370ea, type: 2}
+    - target: {fileID: 4743218234810329972, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 86c205088e77141e2810ca7c5720149e, type: 2}
+    - target: {fileID: 5133061745129180316, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5631547537612186735, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7330892210731114795, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
       propertyPath: m_Name
       value: BlueDragon
       objectReference: {fileID: 0}
+    - target: {fileID: 7958908762518828091, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: f10dc0d7c6a834381a011cd42b2b0d6b, type: 2}
     - target: {fileID: 7995964337711627153, guid: 5fd92171e88e53849b2c69d3cdc970d4, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

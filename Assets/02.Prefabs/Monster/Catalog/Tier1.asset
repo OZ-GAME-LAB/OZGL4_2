@@ -18,3 +18,11 @@ MonoBehaviour:
     prefab: {fileID: 1836106768588698227, guid: f2aa9093ff399b04186c1b1367de20e6, type: 3}
   - monsterId: 21002
     prefab: {fileID: 8113825464070938930, guid: b8e4ea3cc9eb58a45817d6f4940b8c0f, type: 3}
+  - monsterId: 21003
+    prefab: {fileID: 1836106768588698227, guid: 47323c3143315764b9fb2821703bdd1f, type: 3}
+  - monsterId: 22001
+    prefab: {fileID: 1836106768588698227, guid: 34e2f4338c3f4844c858d7884c0d2fa3, type: 3}
+  - monsterId: 22002
+    prefab: {fileID: 8113825464070938930, guid: 9a4cc300e5032d14cbbe9c2963e25e05, type: 3}
+  - monsterId: 22003
+    prefab: {fileID: 1836106768588698227, guid: 9b27fc45622c4904b9d68566152d80f3, type: 3}

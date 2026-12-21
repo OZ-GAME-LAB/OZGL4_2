@@ -17,6 +17,7 @@ namespace GameLab.UI
         UiRoot root;
         bool keyboard;
         Component pointed, inspected;
+        object inspectionData;
 
         internal static void Point(Component target,bool enter)
         {
@@ -36,9 +37,17 @@ namespace GameLab.UI
 
         void Present(Component target)
         {
-            if(inspected==target)return;
-            Inspect(inspected,false);
-            inspected=target;
+            // 회전·정렬 후 같은 뷰에 다시 연결된 아이템 정보 갱신
+            object data = target switch
+            {
+                BagItemView view => view.entry,
+                InventoryPickButton pick => pick.Item,
+                _ => null
+            };
+            if (inspected == target && inspectionData == data) return;
+            if (inspected != target) Inspect(inspected,false);
+            inspected = target;
+            inspectionData = data;
             Inspect(inspected,true);
         }
 
@@ -140,6 +149,6 @@ namespace GameLab.UI
             if (marker && marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
         }
 
-        void OnDisable() { keyboard = false; pointed=inspected=null; Hide(); }
+        void OnDisable() { keyboard = false; pointed=inspected=null; inspectionData=null; Hide(); }
     }
 }

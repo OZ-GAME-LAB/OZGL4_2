@@ -11,7 +11,9 @@ namespace OZGL4.Monsters
         void Deposit(int amount);
     }
 
-    public sealed class MonsterEncounter : IDisposable
+    // 12/18 전찬우 수정 · 아이템 상태 수신 · AI 확인 시 사용자에게 변경 안내
+    // public sealed class MonsterEncounter : IDisposable
+    public sealed partial class MonsterEncounter : IDisposable, OZGL4.BattleCore.IEnemyStatusReceiver, OZGL4.BattleCore.IStatusReset
     {
         enum Phase { Player, Enemy, Applying, Refill, Closed }
 
@@ -80,6 +82,15 @@ namespace OZGL4.Monsters
         public Step Preview(int slot) => Finished || slot < 0 || slot >= slots.Length ? null : battle.Preview(slot);
         public int PreviewDamage(int slot) => Finished || slot < 0 || slot >= slots.Length ? 0 : battle.AttackPreview(slot);
         public bool Acted(int slot) => battle.Finished(slot);
+
+        // 12/18 전찬우 · 명패용 활성 효과 조회
+        // 후속 AI 인계 · 변경 내용과 이유를 사용자에게 안내
+        internal (bool interrupted, int guard, int reflect, int turns) ActiveEffects(int slot)
+        {
+            if (Finished || slot < 0 || slot >= slots.Length || slots[slot].Unit.IsDead) return default;
+            var actor = slots[slot];
+            return (actor.Interrupted, actor.Guard, actor.Reflect, actor.ReflectTurns);
+        }
 
         // 12/18 전찬우 수정 · 반사·시전 차단 없이 대상 체력 감소량 조회
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내

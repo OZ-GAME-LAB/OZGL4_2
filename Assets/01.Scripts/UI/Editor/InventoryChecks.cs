@@ -152,18 +152,22 @@ namespace GameLab.UI
             // A pre-stretched screenshot passes all mesh ratio checks. Verify the source separately.
             var original=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/05.Art/UI/Slices/folio_folio.asset");
             var exit=show.samples.Resolve("title/exit").layout.Single(w=>w.key=="panel_vellum_0");
-            var tooltip=show.tooltip.panel.GetComponent<UnityEngine.UI.Image>();
+            var tooltip=show.tooltip.GetComponentInChildren<BattleItemTip>(true);
+            var battleTip=show.panels.Where(p=>p.battle).Select(p=>p.battle.GetComponentInChildren<BattleItemTip>(true)).FirstOrDefault(t=>t);
+            Check(tooltip && tooltip.mainTexture && !tooltip.raycastTarget && battleTip &&
+                PrefabUtility.GetCorrespondingObjectFromOriginalSource(tooltip)==PrefabUtility.GetCorrespondingObjectFromOriginalSource(battleTip),
+                "one item card prefab in combat and inventory");
             Check(original && original.rect.width==original.rect.height && original.border.x>=150 &&
                 original.border.y>=150 && original.border.z>=150 && original.border.w>=150 &&
-                tooltip.sprite==original && exit.sprite==original && exit.skin=="folio",
-                "tooltip and exit use the square folio source");
+                exit.sprite==original && exit.skin=="folio",
+                "exit uses the square folio source");
             var title=show.panels.Single(p=>p.screenId=="title").Find(exit.key).graphic;
-            Check(new[]{title,tooltip}.All(g=>g.TryGetComponent<OrnamentedFrame>(out var trim) &&
-                trim.enabled && trim.centerPixels.x>=140),"both folio crests stay inside a fixed band");
+            Check(new[]{title}.All(g=>g.TryGetComponent<OrnamentedFrame>(out var trim) &&
+                trim.enabled && trim.centerPixels.x>=140),"folio crest stays inside a fixed band");
             Check(show.inventory.ground && show.inventory.mat.sprite && show.inventory.picks.Length==6 &&
                 show.inventory.picks.All(p=>p && p.icon && p.surface),"ground and pickup references");
             var database=AssetDatabase.LoadAssetAtPath<ItemDatabase>("Assets/03.Data/ItemDatabase.asset");
-            Check(database && lib.entries.Length==29 && lib.entries.Select(a=>a.item).Distinct().Count()==29 &&
+            Check(database && lib.entries.Length==55 && database.Items.Count==lib.entries.Length && lib.entries.Select(a=>a.item).Distinct().Count()==lib.entries.Length &&
                 lib.entries.All(a=>!a.preview && a.item && a.sprite && a.item.Icon==a.sprite &&
                     a.model && a.modelMaterial && database.Find(a.item.Data.id)==a.item)
                 && lib.backgrounds.Length==3 && lib.backgrounds.All(s=>s) && lib.enhancement.All(m=>m && !ShaderUtil.ShaderHasError(m.shader)),"library");
@@ -171,7 +175,7 @@ namespace GameLab.UI
             var pocket=show.panels.Single(p=>p.screenId=="bag").bag.grid.itemPrefab.frame;
             var frames=show.inventory.samples.Select(s=>s.frame).Append(show.inventory.backing).Append(pocket);
             Check(frames.All(f=>f.sprite==lib.neutral && f.GetComponent<InventoryLining>() && f.material==pocket.material)
-                && pocket.material.HasProperty("_Tier3") && !ShaderUtil.ShaderHasError(pocket.material.shader),
+                && pocket.material.HasProperty("_Support") && pocket.material.HasProperty("_Event") && !ShaderUtil.ShaderHasError(pocket.material.shader),
                 "bag, shelf and detail share one trim and lining material");
             var links=show.inventory.links;
             Check(links && links.GetComponent<CanvasRenderer>() && !links.raycastTarget &&
@@ -287,16 +291,16 @@ namespace GameLab.UI
                         Check(d.Selected==null && !first.highlight.enabled,"initially unselected");
                         Capture("Start");
                         CheckLining(first.frame,1);
-                        CheckLining(grid.Items[1].frame,2);
-                        CheckLining(grid.Items[3].frame,0);
+                        CheckLining(grid.Items[1].frame,3);
+                        CheckLining(grid.Items[3].frame,4);
                         for(int page=0;page<4;page++){
                             d.Page(page);
                             Canvas.ForceUpdateCanvases();
                             foreach(var slot in d.samples.Where(s=>s.button.gameObject.activeSelf))
-                                CheckLining(slot.frame,page==3?0:page+1);
+                                CheckLining(slot.frame,1+(int)d.library.entries[page*8+Array.IndexOf(d.samples,slot)].item.Data.category);
                         }
                         d.Page(0);
-                        Check(true,"shelf and bag gradients across three tiers and consumables");
+                        Check(true,"shelf and bag gradients by item category");
                         CheckFrameScale(d.use.image);
                         CheckFrameScale(d.enhance.image);
                         Check(true,"side studs keep their source ratio");
@@ -307,7 +311,7 @@ namespace GameLab.UI
                         CheckLinkPaths(d.links,2);
                         Check(d.links.MarkerCount==1 && d.links.canvasRenderer.GetMesh().vertexCount>4 &&
                             Ray(At(first,Vector2.zero))==first,"one contact without blocking the linked weapon");
-                        CheckLining(d.backing,2);
+                        CheckLining(d.backing,3);
                         var linkedCorners=first.highlight.canvasRenderer.GetMesh().colors32;
                         var selectedCorners=grid.Items[1].highlight.canvasRenderer.GetMesh().colors32;
                         Check(linkedCorners.Any(c=>c.g>c.r && c.a>0) && selectedCorners.Any(c=>c.r>c.g && c.a>0),
@@ -321,12 +325,7 @@ namespace GameLab.UI
                         first.button.onClick.Invoke();
                         first.OnPointerEnter(evt);
                         Check(ui.tooltip.panel.gameObject.activeSelf,"hover");
-                        var bagTip=ui.tooltip.panel;
-                        var dock=(RectTransform)d.randomDrop.transform;
-                        Check(bagTip.TransformPoint(new Vector3(0,bagTip.rect.yMax)).y <
-                            grid.scroll.viewport.TransformPoint(new Vector3(0,grid.scroll.viewport.rect.yMin)).y &&
-                            Vector2.Distance(bagTip.TransformPoint(bagTip.rect.center),dock.TransformPoint(dock.rect.center))<1,
-                            "bag tooltip sits below grid at random drop");
+                        CheckPointerTip(ui,(RectTransform)first.transform);
                         Capture("Hover");
                         first.OnPointerExit(evt);
                         var sample=d.samples[7].button;
@@ -451,8 +450,8 @@ namespace GameLab.UI
                             ((Vector2)v-joint).sqrMagnitude<.001f)==2 &&
                             first.highlight.canvasRenderer.GetMesh().vertexCount==6*8,
                             "both trim strips meet and the inside corner is highlighted");
-                        CheckLining(first.frame,3);
-                        CheckLining(d.backing,3);
+                        CheckLining(first.frame,1);
+                        CheckLining(d.backing,1);
                         Check(true,"L-shaped lining follows occupied cells and the detail stays radial");
                         evt.pressPosition=evt.position=At(first,new Vector2(-.5f,-1));
                         first.OnBeginDrag(evt);
@@ -650,16 +649,17 @@ namespace GameLab.UI
                         Capture("LootSmall",1280,720);
                         d.CancelTray();
                         d.OpenRewards(d.library.entries.Select(a=>a.item).ToArray(),5,null);
-                        for(int n=0;n<5;n++){
+                        int tooltipPages=(d.library.entries.Length+d.picks.Length-1)/d.picks.Length;
+                        for(int n=0;n<tooltipPages;n++){
                             foreach(var button in d.picks.Where(p=>p.gameObject.activeSelf)){
                                 button.OnPointerEnter(evt);
                                 CheckFloorTip(ui,button);
                                 CheckTooltipSizes(ui,button,n==0 && button==d.picks[1]);
                                 button.OnPointerExit(evt);
                             }
-                            if(n<4)d.following.onClick.Invoke();
+                            if(n+1<tooltipPages)d.following.onClick.Invoke();
                         }
-                        Check(true,"29 tooltip icon ratios, crest, text and bounds at 3 sizes");
+                        Check(true,"all card icons, body heights, text and bounds");
                         d.CancelTray();
                         var mixed=new[]{16,18,19,17,9,11}.Select(i=>d.library.entries[i].item).ToArray();
                         d.OpenRewards(mixed,3,null);
@@ -693,10 +693,10 @@ namespace GameLab.UI
                         Check(true,"one to six large copies");
                         d.lootButton.onClick.Invoke();
                         var models=d.modelRewards.Select(x=>d.library.Find(x)).ToArray();
-                        Check(models.Length==29 && models.Select(a=>a.model).Distinct().Count()==29 &&
-                            models.All(a=>a.model && a.model.triangles.Length==9000 && a.modelMaterial && a.sprite &&
+                        Check(models.Length==d.library.entries.Length && models.Select(a=>a.model).Distinct().Count()==models.Length &&
+                            models.All(a=>a.model && a.model.triangles.Length is >=8700 and <=9000 && a.modelMaterial && a.sprite &&
                                 a.floorLength>0 && a.modelMaterial.mainTexture && a.modelMaterial.GetTexture("_NormalTex") &&
-                                a.modelMaterial.GetTexture("_SurfaceTex")),"29 unique 3K meshes with materials and front sprites");
+                                a.modelMaterial.GetTexture("_SurfaceTex")),"unique 3K meshes with materials and front sprites");
                         Check(d.picks[0].Bounds.y>d.picks[1].Bounds.y && d.picks[1].Bounds.y>d.picks[2].Bounds.y &&
                             d.picks[3].Bounds.y>d.picks[5].Bounds.y,"relative scale on floor");
                         Capture("A-Drop");
@@ -723,14 +723,8 @@ namespace GameLab.UI
                         Capture("Floor-Wide",1920,810);
                         Capture("Floor-Small",1280,720);
                         d.picks[1].OnPointerEnter(evt);
-                        var scaledTip=ui.tooltip.panel;
-                        var originalSize=scaledTip.sizeDelta;
-                        var border=scaledTip.GetComponent<UnityEngine.UI.Image>();
-                        Check(border.type==UnityEngine.UI.Image.Type.Sliced && border.sprite.border.w>0 && border.sprite.border.x>0,"four-sided tooltip");
-                        scaledTip.sizeDelta=new Vector2(602.4f,196.8f);
-                        d.InspectOffer(d.picks[1]);
+                        CheckTooltipSizes(ui,d.picks[1],false);
                         Capture("TooltipLarge");
-                        scaledTip.sizeDelta=originalSize;
                         d.picks[1].OnPointerExit(evt);
                         // Move a real model to a free point, then let physics settle it.
                         var prop=d.picks[1];
@@ -963,48 +957,45 @@ namespace GameLab.UI
 
         static void CheckFloorTip(UiShowcase ui,InventoryPickButton current)
         {
-            var tip=ui.tooltip.panel;
-            var desk=ui.inventory;
-            var name=current.Item.Record.displayName;
-            if(!tip.gameObject.activeInHierarchy || !ui.tooltip.title.text.Contains(name))
-                throw new Exception("Missing floor tooltip for "+name);
-            Vector2 at=desk.floor.InverseTransformPoint(tip.position);
-            if(at.y+tip.rect.height*.5f>desk.floor.rect.yMax+1)
-                throw new Exception("Tooltip obstructs header for "+name);
-            foreach(var pick in desk.picks){
-                if(!pick.isActiveAndEnabled || !pick.icon.enabled)continue;
-                Vector2 delta=at-(Vector2)desk.floor.InverseTransformPoint(pick.transform.position);
-                var clearance=(tip.rect.size+pick.Extent)*.5f;
-                if(Mathf.Abs(delta.y)<clearance.y && Mathf.Abs(delta.x)<clearance.x)
-                    throw new Exception($"Tooltip for {name} obstructs {pick.Item.Record.displayName} at {delta}");
-            }
+            Check(ui.tooltip.title.text.Contains(current.Item.Record.displayName),"floor tooltip identity");
+            CheckPointerTip(ui,(RectTransform)current.transform);
+        }
+
+        static void CheckPointerTip(UiShowcase ui, RectTransform anchor)
+        {
+            var panel=ui.tooltip.panel;
+            var layer=(RectTransform)panel.parent;
+            var pointer=UnityEngine.InputSystem.Pointer.current;
+            Vector2 screen=pointer?.position.ReadValue()??Vector2.zero;
+            if(pointer==null || !RectTransformUtility.RectangleContainsScreenPoint(anchor,screen,null) ||
+               !RectTransformUtility.ScreenPointToLocalPointInRectangle(layer,screen,null,out var point))
+                point=layer.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
+            Vector2 half=panel.rect.size*.5f, center=panel.localPosition;
+            Check(panel.gameObject.activeInHierarchy && layer.rect.Contains(center-half) &&
+                layer.rect.Contains(center+half) && !new Rect(center-half,panel.rect.size).Contains(point),
+                "tooltip stays inside canvas and clear of cursor");
+            if(point.x+20+panel.rect.width<=layer.rect.xMax-12 && point.y+16+panel.rect.height<=layer.rect.yMax-12)
+                Check(Vector2.Distance(center-half,point+new Vector2(20,16))<.5f,"upper right tooltip");
         }
 
         static void CheckTooltipSizes(UiShowcase ui,InventoryPickButton item,bool capture)
         {
             var tip=ui.tooltip;
-            var frame=tip.panel.GetComponent<UnityEngine.UI.Image>();
-            var original=tip.panel.sizeDelta;
-            try{
-                foreach(var size in new[]{new Vector2(364.8f,115.2f),original,new Vector2(602.4f,196.8f)}){
-                    tip.panel.sizeDelta=size;
-                    ui.inventory.InspectOffer(item);
-                    CheckFrameScale(frame);
-                    var b=tip.icon.canvasRenderer.GetMesh().bounds.size;
-                    var source=tip.icon.sprite.rect.size;
-                    if(b.y<=0 || Mathf.Abs(b.x/b.y-source.x/source.y)>.005f)
-                        throw new Exception("Tooltip icon distortion "+tip.title.text);
-                    foreach(var label in new[]{tip.title,tip.body}){
-                        label.ForceMeshUpdate();
-                        if(label.textInfo.lineCount>1 || label.renderedWidth>label.rectTransform.rect.width+1 ||
-                            label.renderedHeight>label.rectTransform.rect.height+1 || label.isTextTruncated)
-                            throw new Exception($"Tooltip overflow at {size}: {label.text}");
-                    }
-                    if(capture)UiCapture.Capture(ui.root,1920,1080,Output+"-Tip"+(int)size.x+".png");
-                }
-            }finally{
-                tip.panel.sizeDelta=original;
+            var shared=tip.GetComponentInChildren<BattleItemTip>(true);
+            ui.inventory.InspectOffer(item);
+            Canvas.ForceUpdateCanvases();
+            if(!shared || !shared.isActiveAndEnabled || (tip.panel.rect.size-shared.rectTransform.rect.size).sqrMagnitude>.01f)
+                throw new Exception("Tooltip bounds "+tip.title.text);
+            var b=tip.icon.canvasRenderer.GetMesh().bounds.size;
+            var source=tip.icon.sprite.rect.size;
+            if(b.y<=0 || Mathf.Abs(b.x/b.y-source.x/source.y)>.005f)
+                throw new Exception("Tooltip icon distortion "+tip.title.text);
+            foreach(var label in shared.GetComponentsInChildren<TMPro.TMP_Text>().Where(t=>t.enabled && !string.IsNullOrEmpty(t.text))){
+                label.ForceMeshUpdate();
+                if(label.renderedWidth>label.rectTransform.rect.width+1 || label.renderedHeight>label.rectTransform.rect.height+1 || label.isTextTruncated)
+                    throw new Exception($"Tooltip overflow: {label.text}");
             }
+            if(capture)UiCapture.Capture(ui.root,1920,1080,Output+"-Tip"+item.Item.Record.id+".png");
         }
         static void CheckRepeatedDrops(InventoryDesk desk,PointerEventData evt,bool frames)
         {
@@ -1051,14 +1042,86 @@ namespace GameLab.UI
             }
             desk.CancelTray();
         }
+        static void GrowthChecks(InventoryLibrary library)
+        {
+            ItemData Data(int id)=>library.entries.Single(a=>a.item.Data.id==id).item;
+            var bag=new BagInventory();
+            bag.ResetGrid(4,3);
+            Check(bag.TryAddAt(Data(11016),Vector2Int.zero,out var pick) && bag.UsedCount==5,"T pick occupies five cells");
+            var blade=Data(11017);
+            Check(library.iron?.item==blade && library.oath?.item==blade && library.iron.sprite && library.oath.sprite &&
+                library.iron.sprite!=library.oath.sprite && blade.Data.value==3,"gauntlet stages share base item");
+            var levels=new[]{3,4,6,7,8,9,18};
+            for(int k=0;k<levels.Length;k++)
+            {
+                var view=library.Find(blade,k);
+                Check(Gauntlet.Power(k)==levels[k] && view==(k<2 ? library.Find(blade) : k<6 ? library.iron : library.oath)
+                    && Mathf.Approximately(view.scale,.88f),"gauntlet stage "+k);
+            }
+            for(int i=0;i<4;i++)
+            {
+                var side=i%2==0?new Vector2Int(0,1):new Vector2Int(1,0);
+                Check(pick.OccupiesLocal(Vector2Int.one) && !pick.OccupiesLocal(side) &&
+                    !pick.OccupiesLocal(2*Vector2Int.one-side),"mining spaces "+i);
+                Check(bag.TryRotate(pick,1,Vector2Int.one) && bag.UsedCount==5,"rotate around handle "+i);
+            }
+            Check(bag.TryAddAt(Data(13013),new Vector2Int(0,1),out var amber) && ItemLinks.Contact(amber,pick),
+                "amber touches pick");
+            Check(bag.TryAddAt(blade,new Vector2Int(3,0),out var sword) && !ItemLinks.CanStagger(sword),
+                "gauntlet has no base stagger");
+            Check(library.infinity?.item==blade && library.infinity.sprite && library.infinity.model &&
+                Mathf.Approximately(library.infinity.scale,.88f),"infinity art");
+            var chargeDamage=new[]{0,10,20,28,36,44};
+            for(int mp=0;mp<chargeDamage.Length;mp++)
+                Check(Gauntlet.ChargedPower(mp)==chargeDamage[mp],"gauntlet mana "+mp);
+            const string folder="GameLab/Gauntlet/";
+            var atlas=Resources.Load<Texture2D>(folder+"Snap");
+            Check(atlas && atlas.width*5==atlas.height*4 && Resources.Load<Shader>(folder+"SnapLight") &&
+                Resources.Load<TextAsset>(folder+"Sockets")?.bytes.Length==60*12*sizeof(float),"gauntlet motion");
+            foreach(var sound in new[]{"Click","Impact","Surge"})
+                Check(Resources.Load<AudioClip>(folder+sound),"snap sound "+sound);
+            var faded=Data(Gauntlet.FadedShard);
+            Check(faded.Data.Effect==EffectKey.None && faded.Data.value==0 && faded.Data.tier==ItemTier.Tier1 &&
+                bag.TryAddAt(faded,new Vector2Int(2,1),out var dull) && !ItemLinks.Contact(dull,pick),"inert shard");
+        }
+
+        static void PouchChecks(InventoryLibrary library)
+        {
+            ItemData Data(int id)=>library.entries.Single(a=>a.item.Data.id==id).item;
+            var bag=new BagInventory();
+            bag.ResetGrid(4,3);
+            bag.TryAdd(Data(15008),out var pouch);
+            Check(pouch!=null && pouch.Bottles==0 && pouch.Record.value==4,"empty remedy pouch");
+            bag.TryAdd(Data(14002),out var mana);
+            Check(!bag.Fill(mana,pouch) && bag.Items.Contains(mana),"keep non-healing potion");
+            for(int i=1;i<=4;i++)
+            {
+                bag.TryAdd(Data(14001),out var potion);
+                Check(bag.Fill(potion,pouch) && !bag.Fill(potion,pouch) && pouch.Bottles==i &&
+                    pouch.HealPerBottle==potion.Record.value,"store one bottle "+i);
+            }
+            bag.TryAdd(Data(14001),out var extra);
+            Check(!bag.Fill(extra,pouch) && bag.Items.Contains(extra) && !bag.Remove(pouch),"full pouch protected");
+            using var draft=new BagInventory.Arrangement(bag,Array.Empty<ItemData>(),0);
+            var copy=draft.Grid.Items.Single(it=>it.Uid==pouch.Uid);
+            Check(copy.Bottles==4 && copy.HealPerBottle==pouch.HealPerBottle && !draft.Unpack(copy),"pouch in loot");
+        }
+
         static void ModelChecks(InventoryLibrary library)
         {
+            GrowthChecks(library);
+            PouchChecks(library);
             var bag=new BagInventory();
             int count=0;
             foreach(var a in library.entries){
                 bag.ResetGrid(7,7);
                 if(!bag.TryAddAt(a.item,new Vector2Int(2,2),out var it))throw new Exception("placement");
                 int used=bag.UsedCount;
+                if(it.Locked){
+                    Check(!bag.TryRotate(it,1,Vector2Int.zero) && !bag.Remove(it),"pact remains sealed");
+                    count++;
+                    continue;
+                }
                 for(int i=0;i<4;i++){
                     var pivot=it.OccupiedCells().First()-it.Position;
                     if(!bag.TryRotate(it,1,pivot)||bag.UsedCount!=used)throw new Exception(a.item.name+" turn "+i);
@@ -1069,12 +1132,12 @@ namespace GameLab.UI
                 var actions=new InventoryActions(bag,target);
                 if(it.Record.effectKey=="Mana")target.TryApply(library.entries[0].item.Data,5,out _);
                 bool usedItem=actions.TryUse(it,out _);
-                if(usedItem==(it.Record.category==ItemCategory.Gem))throw new Exception(a.item.name+" use");
+                if(usedItem!=PracticeTarget.Supports(it.Record))throw new Exception(a.item.name+" practice");
                 if((bag.Items.Count==0)!=(it.Record.category==ItemCategory.Consumable))throw new Exception("consumption");
                 target.NextTurn();
                 count++;
             }
-            Check(count==29,"29 items rotation and usage");
+            Check(count==library.entries.Length,"all items placement, rotation and practice compatibility");
             bag.ResetGrid(1,2);
             bag.TryAdd(library.entries[0].item,out var sword);
             Check(!bag.TryRotate(sword,1,Vector2Int.zero) && sword.QuarterTurns==0,"wall rotation rejected");

@@ -79,6 +79,7 @@ namespace GameLab.UI
             enemyTurn=battle.Turn;
             hud.Guide?.EnemyResult(true,0);
             endTurn.button.interactable=false;
+            endTurn.gameObject.SetActive(false);
             endTurn.Refresh();
             Show(true);
         }
@@ -96,6 +97,7 @@ namespace GameLab.UI
             // if(!endTurn)return;
             if(!endTurn || battle==null || battle.Finished)return;
             endTurn.button.interactable=true;
+            endTurn.gameObject.SetActive(true);
             endTurn.Refresh();
         }
 

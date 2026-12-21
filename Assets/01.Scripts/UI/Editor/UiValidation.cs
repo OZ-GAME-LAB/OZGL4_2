@@ -16,11 +16,27 @@ namespace GameLab.UI
         {
             var guids=AssetDatabase.FindAssets("t:Prefab",new[]{"Assets/02.Prefabs/UI"});
             var seen=new HashSet<string>();
+            var shared=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02.Prefabs/UI/01_Common/PF_ItemCard.prefab")?.GetComponent<BattleItemTip>();
+            if(!shared) errors.Add("공용 아이템 카드 원본 누락");
             foreach(var guid in guids){
                 var path=AssetDatabase.GUIDToAssetPath(guid);
                 var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if(!prefab){errors.Add(path);continue;}
+                foreach(var tip in prefab.GetComponentsInChildren<ItemTooltip>(true)){
+                    using var serialized=new SerializedObject(tip);
+                    var card=serialized.FindProperty("card").objectReferenceValue as BattleItemTip;
+                    if(!tip.panel || !card || !card.transform.IsChildOf(tip.panel) ||
+                        PrefabUtility.GetCorrespondingObjectFromOriginalSource(card)!=shared)
+                        errors.Add(path+" 아이템 툴팁 원본 참조");
+                }
                 foreach(var hud in prefab.GetComponentsInChildren<BattleHud>(true)){
+                    if(hud.panel && hud.panel.screenId=="battle"){
+                        using var serialized=new SerializedObject(hud);
+                        var card=serialized.FindProperty("itemTip").objectReferenceValue as BattleItemTip;
+                        if(!card || !card.transform.IsChildOf(hud.transform) ||
+                            PrefabUtility.GetCorrespondingObjectFromOriginalSource(card)!=shared)
+                            errors.Add(path+" 전투 아이템 카드 원본 참조");
+                    }
                     var cue=hud.itemCue;
                     if(!cue || !cue.remnant || cue.bag!=hud.panel.bag || cue.raycastTarget || cue.remnant.raycastTarget)
                         errors.Add(path+" 전투 아이템 연출 참조 또는 입력 차단");
@@ -83,6 +99,25 @@ namespace GameLab.UI
                             errors.Add(path+" 누락 "+obj.name+" / "+it.propertyPath);
                     }
                     properties.Dispose();
+                }
+            }
+            if(shared){
+                using var serialized=new SerializedObject(shared);
+                var pair=serialized.FindProperty("firstPair");
+                if(pair.arraySize!=2 || !pair.GetArrayElementAtIndex(0).objectReferenceValue ||
+                    !pair.GetArrayElementAtIndex(1).objectReferenceValue) errors.Add("공용 카드 하단 문구 참조");
+            }
+            var scene=UnityEngine.SceneManagement.SceneManager.GetSceneByPath(Path);
+            if(scene.isLoaded){
+                foreach(var ui in scene.GetRootGameObjects().SelectMany(o=>o.GetComponentsInChildren<UiShowcase>(true))){
+                    if(!ui.display) continue;
+                    var sample=ui.display.GetComponentInChildren<ItemTooltip>(true);
+                    if(!sample) { errors.Add("관리 씬 아이템 툴팁 예시 누락"); continue; }
+                    using var properties=new SerializedObject(sample);
+                    if(!ui.inventory || !properties.FindProperty("sampleItem").objectReferenceValue ||
+                        properties.FindProperty("sampleLibrary").objectReferenceValue!=ui.inventory.library ||
+                        PrefabUtility.GetPropertyModifications(sample.gameObject)?.Any(m=>!m.target)==true)
+                        errors.Add("관리 씬 툴팁 예시의 아이템과 프리팹 연결 확인");
                 }
             }
             foreach(var dep in AssetDatabase.GetDependencies(Path,true))

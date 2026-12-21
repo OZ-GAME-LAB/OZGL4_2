@@ -103,7 +103,7 @@ namespace GameLab.UI
         public static string NameOf(NodeType kind) => kind switch
         {
             NodeType.Fight => "일반 전투",
-            NodeType.Shop => "유랑 상점",
+            NodeType.Shop => "상점",
             NodeType.Rest => "휴식처",
             NodeType.MidBoss => "중간 보스",
             NodeType.FinalBoss => "최종 보스",
@@ -233,7 +233,11 @@ namespace GameLab.UI
             elapsed = reduce || keep ? 1 : 0;
             choose(selected);
             vista.enabled = selected != null;
-            if (selected != null) vista.Show(selected.Type);
+            if (selected != null)
+            {
+                var owner = root ? root : gate.preview ? gate.preview.root : null;
+                vista.Show(selected.Type, owner && owner.style ? owner.style.mapIllustrations : null);
+            }
             vista.SetPhase(reduce || keep ? 1 : .38f, 0);
             Pose();
             SampleAccent();
@@ -246,6 +250,16 @@ namespace GameLab.UI
             if (selected == node) return;
             selected = node;
             Reveal(false);
+        }
+
+        internal Vector2 ReturnPivot => map && map.Current != null
+            ? vista.rectTransform.InverseTransformPoint(rectTransform.TransformPoint(Point(map.Current)))
+            : vista.Focus;
+        internal void EndReturn()
+        {
+            elapsed = .86f;
+            Pose();
+            SampleAccent();
         }
 
         public void Center()
@@ -488,6 +502,9 @@ namespace GameLab.UI
             for (int i = 2; i <= 3; i++)
             {
                 var widget = Widget("control_j-btn_" + i);
+                var button = widget.anchor;
+                float offset = (button.rect.width + RunMapLayout.ButtonGap) * .5f;
+                button.anchoredPosition = new Vector2(axis + (i == 2 ? -offset : offset), button.anchoredPosition.y);
                 widget.control.ClickSound = i == 2 ? gate.waypoint : gate.depart;
             }
             Display(source, SelectNode, still);

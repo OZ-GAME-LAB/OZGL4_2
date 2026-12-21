@@ -66,6 +66,12 @@ namespace Dungeon
         public event System.Action<MapNode, int, System.Action, System.Action> RestRequested;
         public event System.Action<int, System.Action> RandomResultRequested;
 
+        // 12/18 신영준 추가 · 플레이어를 실행 중에 생성하므로 생성하는 쪽(PlayerSpawner)이 Awake 전에 넘김
+        public void InitPlayer(PlayerStatus playerStatus)
+        {
+            player = playerStatus;
+        }
+
         private void OnEnable()
         {
             map.NodeEntered += OnNodeEntered;

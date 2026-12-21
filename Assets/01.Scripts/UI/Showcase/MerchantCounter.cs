@@ -12,7 +12,6 @@ namespace GameLab.UI
         public BagGrid stock;
         public RectTransform counter;
         public ItemData[] products;
-        public int[] prices;
         public Sprite room;
         public TMP_Text kind,title,body,status,balance,note;
         public InventorySelection outline;
@@ -21,7 +20,8 @@ namespace GameLab.UI
         public BagItem Selected=>offer?.Item;
         public BagItem Destination=>offer?.Placement;
         public bool Selling=>offer?.Selling==true;
-        internal int Delta=>offer?.Delta??0;
+        bool Exchange=>Selling && Selected?.Record.Effect==EffectKey.ArenaToken;
+        internal int Delta=>Exchange?0:offer?.Delta??0;
         internal string RequestKey=>(Selling?"sell/":"buy/")+Selected.Uid;
         readonly List<BagEntry> entries=new();
         UiShowcase show;
@@ -41,7 +41,7 @@ namespace GameLab.UI
             wallet=money;
             interactive=!poor;
             player=owner.testBag.Inventory;
-            shelf??=owner.Run?owner.Run.OpenStock():new MerchantStock(products,prices,player);
+            shelf??=owner.Run?owner.Run.OpenStock():new MerchantStock(products,player,ItemSupplyTable.DefaultPrice);
             var panel=owner.currentPanel;
             var scenery=panel.Find("room_journey_0");
             scenery.graphic.sprite=room;
@@ -85,6 +85,7 @@ namespace GameLab.UI
         {
             Clear();
             if(!show)return;
+            show.tooltip.Hide();
             if(show.Run)ConnectGrids(false);
             bag.Requested-=BagAction;
             bag.grid.Chosen-=Sell;
@@ -96,7 +97,7 @@ namespace GameLab.UI
             counter.gameObject.SetActive(false);
             show=null;
         }
-        void BagAction(string cmd){if(cmd=="action")show.Handle("go:bag");}
+        void BagAction(string cmd){if(cmd=="action")show.Handle("organize");}
         void ClearAt(Vector2Int pos)=>Idle();
         internal void RestoreSelection(BagItem item,bool selling)
         {
@@ -119,9 +120,9 @@ namespace GameLab.UI
         {
             Clear();
             Highlight(null);
-            kind.text="유랑 상점";
+            kind.text="";
             title.text="물건 고르기";
-            body.text=player.Items.Count==0?"가방이 비었어요.":"물건을 누르면 가격이 보여요.";
+            body.text=player.Items.Count==0?"진열대에서 살 물건을 골라 주세요.":"살 물건은 진열대에서,\n팔 물건은 가방에서 골라 주세요.";
             status.text="";balance.text="소지 골드    "+wallet+" G";
             note.text="";
             Submit("선택 대기",false);
@@ -152,20 +153,25 @@ namespace GameLab.UI
             }
         }
         static string NameOf(BagItem item)=>item.Record.displayName+(item.Enhancement>0?"   +"+item.Enhancement:"");
-        static string Effect(BagItem item)=>InventoryDesk.Describe(item.Record,item.Record.value+item.Enhancement);
+        static string Effect(BagItem item)=>ItemText.Summary(item);
         void Inspect(BagItemView v)
         {
             if(!show)return;
             Highlight(v);
             var tooltip=show.tooltip;
-            note.enabled=!v || v.owner==bag.grid;
-            if(!v){tooltip.Hide();return;}
+            if(!v || show.root.Dragging || show.root.HasModal){tooltip.Hide();return;}
             var obj=v.entry.source;
             bool sell=v.owner==bag.grid;
-            var description=(Unavailable(obj,sell)?"전투 효과 준비 중":Effect(obj))+"   ·   "+(sell?"판매 ":"구매 ")+shelf.Price(obj)+" G";
-            tooltip.Inspect((RectTransform)v.transform,show.root.tooltipLayer,v.entry.icon,NameOf(obj),description);
-            if(sell)show.inventory.PlaceBagTip();
-            else tooltip.PlaceAt(show.root.tooltipLayer,note.rectTransform);
+            if(obj.Record.category==ItemCategory.Event)
+                tooltip.InspectItem(show.root,v.entry,"거래 불가",(RectTransform)v.transform);
+            else if(sell && !obj.CanRemove)
+                tooltip.InspectItem(show.root,v.entry,"판매 불가",(RectTransform)v.transform,warning:true);
+            else
+            {
+                bool pending=Unavailable(obj,sell);
+                string label=sell?"판매가":pending?"구매 불가":"구매가";
+                tooltip.InspectItem(show.root,v.entry,label,(RectTransform)v.transform,shelf.Price(obj),pending);
+            }
         }
         void Sell(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(player.Find(uid),true);}
         void Buy(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(Stock.Find(uid),false);}
@@ -184,15 +190,28 @@ namespace GameLab.UI
             offer=new MerchantStock.Offer(shelf,player,item,sell,pose);
             note.text="";
             var data=item.Record;
-            string category=data.category switch{
-                ItemCategory.Weapon=>"무기", ItemCategory.Armor=>"방어", ItemCategory.Gem=>"보석", _=>"소모품"
-            };
             int cells=0;
             foreach(var _ in item.OccupiedCells())cells++;
-            kind.text=category+(data.category==ItemCategory.Consumable?"":"   ·   "+(1+(int)data.tier)+"티어")+"   ·   "+cells+"칸";
+            kind.text=ItemText.Type(data)+"   ·   "+cells+"칸";
             title.text=NameOf(item);
             body.text=Effect(item);
             Highlight(null);
+            if(Exchange){
+                body.text="증표를 쓰면 상인이 새 무기를 꺼내요.";
+                balance.text="소지 골드    "+wallet+" G";
+                status.text="판매한 장비는 그대로 남아요.";
+                status.color=Ready;
+                Submit("무기 교체",interactive && show.Run);
+                return;
+            }
+            if(sell && item.Bottles>0){
+                body.text=$"작은 회복약   {item.Bottles} / {data.value}병";
+                status.text="회복약을 다 쓰면 판매할 수 있어요.";
+                status.color=Blocked;
+                balance.text="소지 골드    "+wallet+" G";
+                Submit("판매 불가",false);
+                return;
+            }
             if(Unavailable(item,sell)){
                 status.text="전투 효과가 준비되면 구매할 수 있어요.";
                 status.color=Blocked;
@@ -205,8 +224,8 @@ namespace GameLab.UI
             int after=wallet+offer.Delta;
             bool allowed=fit && after>=0 && interactive;
             string mode=sell?"판매":"구매";
-            status.text=!fit?(sell?"상인 보관함에 맞는 자리가 없어요":"가방에 맞는 자리가 없어요"):
-                after<0?(-after)+" G 더 필요해요":sell?"상인 보관함에 들어갑니다":"가방에 들어갑니다";
+            status.text=!fit?(sell?"진열대에 맞는 자리가 없어요":"가방에 맞는 자리가 없어요"):
+                after<0?(-after)+" G 더 필요해요":sell?"진열대에 놓입니다":"가방에 들어갑니다";
             status.color=allowed?Ready:Blocked;
             balance.text=allowed?mode+" 후    "+after+" G":mode+"가    "+offer.Amount+" G";
             string action=$"{mode}　{offer.Amount} G";
@@ -214,7 +233,7 @@ namespace GameLab.UI
         }
         void Preview(BagGrid grid,BagItem item)
         {
-            var appearance=show.inventory.library.Find(item.Data);
+            var appearance=show.inventory.library.Find(item);
             var origin=grid.CellCenter(item.Position);
             var end=grid.CellCenter(item.Position+item.Size-Vector2Int.one);
             var rt=(RectTransform)outline.transform;
@@ -238,6 +257,15 @@ namespace GameLab.UI
         internal bool Confirm(int funds,bool accepted)
         {
             if(!ReadyToTrade)return false;
+            if(Exchange){
+                if(!accepted || !show.Run)return false;
+                int count=shelf.Exchange(player,Selected,show.Run.NewWeapons());
+                Draw();
+                Idle();
+                status.color=count==0?Blocked:Ready;
+                status.text=count==0?"지금은 바꿀 수 있는 무기가 없어요.":$"무기 {count}개를 새로 꺼냈어요.";
+                return count>0;
+            }
             bool sold=Selling;
             Submit("거래 중",false);
             if(!accepted||wallet!=funds||!offer.Commit(funds,out var received)){
@@ -251,7 +279,7 @@ namespace GameLab.UI
             Draw();
             Highlight(null,received);
             if(!sold)bag.Received(received);
-            status.text=sold?"상인 보관함에 넣었어요.":"가방에 넣었어요.";
+            status.text=sold?"진열대에 놓았어요.":"가방에 넣었어요.";
             balance.text="소지 골드    "+wallet+" G";
             Submit(sold?"판매 완료":"구매 완료",false);
             return true;

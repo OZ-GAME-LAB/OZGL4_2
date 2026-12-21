@@ -13,7 +13,7 @@ namespace GameLab.UI
         UiRoot root;
         public AudioClip steel,brace,arcane,elixir;
         readonly System.Collections.Generic.List<(Vector2 origin,Color color)> gems=new();
-        enum Gesture { None, Blade, Guard, Cast, Drink, Denied }
+        enum Gesture { None, Blade, Guard, Cast, Drink, Denied, Shot, Pulse, Spin }
         enum Family { Physical, Magic, Chaos, Block, Weaken, Heal, Mana, Boost, Passive, Other }
         Gesture gesture;
         Family family;
@@ -25,8 +25,27 @@ namespace GameLab.UI
         int originalOrder=-1;
         float elapsed,lift,pitch;
         Color tint;
+        internal bool FinishingGrowth
+        {
+            get
+            {
+                if(!isActiveAndEnabled)return false;
+                if(growth?.Finishing==true || InfiniteStrike)return true;
+                // 승리 전환 전에 코어·룰렛의 마지막 권갑 타격까지 재생
+                foreach(var next in chain)if(next.mana>0)return true;
+                return false;
+            }
+        }
+        internal bool Presenting => accepted && entry!=null || growth?.Changing==true;
+        int strikeMana;
+        GauntletEffect infinity;
+        bool InfiniteStrike=>strikeMana>0;
+        bool ChargedSnap=>strikeMana>=Gauntlet.SnapMana;
         bool accepted=>gesture!=Gesture.None && gesture!=Gesture.Denied;
         float duration=>reduced?.19f:gesture switch{
+            Gesture.Shot=>Max(Launch+flightTime+.22f,passageTime+.4f),
+            Gesture.Blade when InfiniteStrike=>ContactAt+.8f,
+            Gesture.Blade=>ContactAt+.45f,
             Gesture.Denied=>.3f,Gesture.Drink=>.79f,Gesture.Cast=>.75f,_=>.67f
         };
         bool bound=>source && source.isActiveAndEnabled && source.entry==entry;
@@ -36,6 +55,7 @@ namespace GameLab.UI
         {
             base.OnEnable();
             if(!Application.isPlaying || !bag)return;
+            maskable=false;
             root=GetComponentInParent<UiRoot>();
             bag.grid.Inspected+=Inspect;
         }
@@ -43,12 +63,27 @@ namespace GameLab.UI
         protected override void OnDisable()
         {
             if(bag)bag.grid.Inspected-=Inspect;
+            FinishSequence();chainHead=null;
             Clear();
+            infinity?.Dispose();
+            infinity=null;
+            growth?.Dispose();
+            growth=null;
             base.OnDisable();
         }
 
         void Clear()
         {
+            swinging=null;
+            if(InfiniteStrike)infinity?.EndStrike();
+            strikeMana=0;
+            consumedEcho=spentRage=0;
+            contacts.Clear();
+            latched=ignited=false;
+            notesLeft=0;
+            diceLink=false;
+            Land();
+            rewardItem=null;
             gems.Clear();
             if(source && entry!=null){
                 if(bound){
@@ -129,7 +164,14 @@ namespace GameLab.UI
         }
 
         // 효과 계열은 시트 기준, 동작은 실제 사용 형태 기준
-        static Family Classify(ItemRecord data) => data.category==ItemCategory.Gem ? Family.Passive : data.Effect switch{
+        static Family Classify(ItemRecord data) => data.category==ItemCategory.Gem && data.Effect!=EffectKey.Feather ? Family.Passive : data.Effect switch{
+            EffectKey.WindBow or EffectKey.SteelCrossbow or EffectKey.SiegeHammer or EffectKey.Flail=>Family.Physical,
+            EffectKey.PulseCore or EffectKey.Moonwell or EffectKey.ArcaneDamage=>Family.Mana,
+            EffectKey.BladeWheel=>Family.Boost,
+            EffectKey.Censer or EffectKey.Ember=>Family.Magic,
+            EffectKey.RemedyPouch=>Family.Heal,
+            EffectKey.SealBuff or EffectKey.MassWeaken=>Family.Weaken,
+            EffectKey.Crescent or EffectKey.Feather=>Family.Block,
             EffectKey.PhysicalDamage=>Family.Physical,
             EffectKey.Burn=>Family.Magic,
             EffectKey.Pierce=>Family.Chaos,
@@ -144,6 +186,9 @@ namespace GameLab.UI
         Gesture Motion(ItemRecord data)
         {
             if(data.category==ItemCategory.Consumable)return bound ? Gesture.Cast : Gesture.Drink;
+            if(data.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow)return Gesture.Shot;
+            if(data.Effect==EffectKey.PulseCore)return Gesture.Pulse;
+            if(data.Effect==EffectKey.BladeWheel)return Gesture.Spin;
             if(family==Family.Block)return Gesture.Guard;
             var art=entry.appearance;
             if(family==Family.Physical || family==Family.Chaos && art!=null && art.grip!=art.edge)
@@ -153,6 +198,9 @@ namespace GameLab.UI
 
         AudioClip UseSound(InventorySoundSet.Feedback clips)
         {
+            if(gesture==Gesture.Pulse || gesture==Gesture.Spin)return clips.relay;
+            if(gesture==Gesture.Shot)return clips.rift;
+            if(family==Family.Heal && gesture==Gesture.Cast)return clips.elixir;
             var clip=family switch{
                 Family.Chaos=>gesture==Gesture.Blade ? clips.rift : clips.arcane,
                 Family.Magic=>clips.magic,
@@ -167,14 +215,14 @@ namespace GameLab.UI
             };
         }
 
-        internal void Resolve(bool used,bool manaShort=false)
+        internal void Resolve(bool used,bool manaShort=false,bool actual=false,ItemLinks.ProjectilePath path=default)
         {
             if(!isActiveAndEnabled || entry==null)return;
             if(manaShort)bag.mana.Denied();
             var data=entry.source.Record;
             family=Classify(data);
             if(family==Family.Passive){Clear();return;}
-            gesture=used ? Motion(data) : Gesture.Denied;
+            gesture=used ? (actual && data.category==ItemCategory.Consumable ? Gesture.Drink : Motion(data)) : Gesture.Denied;
             elapsed=0;
             tint=!used ? new Color32(255,128,80,255) : family switch{
                 Family.Physical=>new Color32(255,205,114,255),
@@ -186,7 +234,10 @@ namespace GameLab.UI
                 Family.Mana=>new Color32(107,220,255,255),
                 _=>new Color32(173,156,255,255)
             };
+            if(gesture==Gesture.Shot)Aim(actual ? path : ItemLinks.Shot(PlayerBag.Instance.Inventory,entry.source));
             if(gesture==Gesture.Blade && bound)FitSwing();
+            if(Id==11007 || Id==11014)tint=new Color32(255,143,61,255);
+            if(Id==11012)tint=new Color32(142,218,255,255);
             if(gesture==Gesture.Drink){
                 remnant.enabled=!reduced;
                 source=hover=null;
@@ -199,14 +250,14 @@ namespace GameLab.UI
             }
             if(!used)return;
             if(bag.Owner && bag.Owner.Run)bag.Say("",true);
-            foreach(var other in bag.grid.Items){
+            if(!actual)foreach(var other in bag.grid.Items){
                 if(!other.isActiveAndEnabled || !InventoryActions.Affects(other.entry.source,entry.source))continue;
                 var origin=(Vector2)rectTransform.InverseTransformPoint(other.icon.transform.position);
                 gems.Add((origin,GemColor(other.entry.source.Record.Effect)));
             }
             var clip=UseSound(root.Feedback);
-            bag.React(gesture==Gesture.Guard?BagReaction.Guard:BagReaction.Attack,!clip);
-            if(clip)root.Play(clip);
+            bag.React(gesture==Gesture.Guard?BagReaction.Guard:BagReaction.Attack,!clip && clips==null);
+            Score(clip);
             if(!reduced)bag.face.Look(bag.face.FollowItem(rectTransform.TransformPoint(center)),.46f);
         }
 
@@ -216,12 +267,23 @@ namespace GameLab.UI
 
         void LateUpdate()
         {
-            if(!Application.isPlaying || !root || entry==null)return;
+            if(!Application.isPlaying || !root)return;
+            growth?.Tick(root.HasModal || root.IsBlocked || bag.Folded || reduced);
+            if(entry==null)return;
             if(root.HasModal || root.IsBlocked || bag.Folded || (gesture!=Gesture.Drink && !bound)){
+                FinishSequence();chainHead=null;
                 Clear();return;
             }
-            float previous=elapsed;
-            elapsed+=Time.unscaledDeltaTime;
+
+            if(swinging)
+            {
+                if(!swinging.IsPlayingAction){Clear();return;}
+                // 돌진 중에도 아이콘을 살짝 들고, 이후 검을 휘두르는 진행률에 맞춰 가속
+                var lead=Min(.18f,elapsed/ContactAt+Time.deltaTime*2f);
+                elapsed=ContactAt*Lerp(lead,.99f,swinging.SwingProgress);
+            }
+            else elapsed+=Time.unscaledDeltaTime;
+            if(accepted && elapsed>=ContactAt)Land();
             if(gesture==Gesture.None){
                 if(!hover){Clear();return;}
                 float focus=reduced?0:Ease(elapsed/.135f);
@@ -231,7 +293,9 @@ namespace GameLab.UI
                 }
                 return;
             }
-            if(elapsed>=duration){
+            PlayDue(elapsed);
+            if(ContinueChain())return;
+            if(!swinging && elapsed>=duration && chain.Count==0){
                 var next=hover;
                 bool stay=next && next==source && bound && !reduced;
                 Clear();
@@ -242,10 +306,16 @@ namespace GameLab.UI
                 return;
             }
             if(!reduced){
-                Animate(elapsed);
-                // 여러 보석이 동시에 빛나도 연계음은 한 번만
-                if(gems.Count>0 && previous<RelayChime && elapsed>=RelayChime)
-                    root.PlayAccent(root.Feedback.relay,.39f);
+                if(InfiniteStrike)
+                {
+                    float h=elapsed-ContactAt;
+                    if(ChargedSnap)
+                        PoseIcon(0,Vector2.zero,1+.017f*Ease(elapsed/.407f)*(1-Ease((h+.041f)/.069f))+.02f*Beat(h,.014f,.051f,.174f));
+                    else
+                        Animate(h<-.113f?.137f*Ease((elapsed-.025f)/.365f):h<0?Lerp(.137f,.226f,1+h/.113f):.226f+h);
+                    infinity.DrawStrike(elapsed,h,ChargedSnap);
+                }
+                else Animate(elapsed);
             }
             SetVerticesDirty();
         }
@@ -306,13 +376,32 @@ namespace GameLab.UI
             float turn=0,scale=1+.05f*focus;
             Vector2 offset=Vector2.up*3f*focus;
             switch(gesture){
+                case Gesture.Shot:
+                    float pull=Beat(t,Launch,Launch,.048f);
+                    float snap=Beat(t,Launch+.043f,.043f,.135f);
+                    float recover=Beat(t,Launch+.177f,.101f,.14f);
+                    offset+=pitch*shotAxis*(bow?-.15f*pull+.102f*snap-.029f*recover:.033f*pull-.152f*snap+.032f*recover);
+                    scale+=bow?.081f*pull-.022f*snap:.041f*pull+.043f*snap;
+                    break;
+                case Gesture.Spin:
+                    turn=-720*(1-Pow(1-Step(.016f,.55f,t),2));
+                    scale+=.16f*Beat(t,.19f,.19f,.34f);
+                    break;
+                case Gesture.Pulse:
+                    scale+=.18f*Beat(t,.16f,.14f,.23f);
+                    break;
                 case Gesture.Blade:
-                    float draw=Beat(t,.083f,.083f,.081f);
-                    float cut=Beat(t,.198f,.106f,.254f);
-                    float follow=Beat(t,.46f,.139f,.183f);
-                    turn=windup*draw+strike*(cut-.13f*follow);
-                    scale+=.095f*cut-.06f*draw-.024f*follow;
-                    offset+=grip-Rotate(grip,turn)*scale;
+                    if(Id==Gauntlet.Id)
+                    {
+                        float draw=Beat(t,.137f,.137f,.077f);
+                        float punch=Beat(t,.226f,.1f,.154f);
+                        float recoil=Beat(t,.348f,.123f,.202f);
+                        var motion=new Vector2(-5*draw+7*punch-2*recoil,-12*draw+16*punch-4*recoil);
+                        offset+=Rotate(motion*(pitch/98f),entry.tilt);
+                        scale+=-.083f*draw+.118f*punch-.047f*recoil;
+                        turn+=9*draw-9*punch+4*recoil;
+                    }
+                    else Swing(t,ref turn,ref scale,ref offset);
                     break;
                 case Gesture.Guard:
                     float brace=Beat(t,.085f,.085f,.042f);

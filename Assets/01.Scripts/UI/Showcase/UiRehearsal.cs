@@ -70,12 +70,13 @@ namespace GameLab.UI
             ui = owner;
             var gate = routes.gate;
             gate.PrepareAudio();
-            gate.Welcome(bag, .09f);
             lid = gate.merchantLid;
             lid.Begin(ui.root);
+            bool staged = lid.Playing && ui.visits && ui.visits.isActiveAndEnabled;
+            gate.Welcome(bag, staged ? MerchantLid.BagTime : .09f);
             if (lid.Playing)
             {
-                age = -.72f;
+                age = staged ? -MerchantLid.SeatTime : -.72f;
                 ui.root.inputBlocker.gameObject.SetActive(true);
                 lid.Sample(age);
             }

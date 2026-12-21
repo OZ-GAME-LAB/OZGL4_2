@@ -69,6 +69,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: -9001853503669106055, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
     - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: groggy
+      value:
+      objectReference: {fileID: 11400000, guid: 93fcbca95512a9a4db87e86f34ce3209, type: 2}
+    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: idle
       value: 
       objectReference: {fileID: -3100369314251171874, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
@@ -106,8 +110,235 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       insertIndex: -1
       addedObject: {fileID: 930874503293047922}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 649691818886876500}
   m_SourcePrefab: {fileID: 100100000, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+--- !u!1 &2706610998266093354 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+  m_PrefabInstance: {fileID: 1994053477372603574}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &649691818886876500
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2706610998266093354}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  dragonVfx: {fileID: 11400000, guid: 6a9d9cfe9b3a50b08cc070b76a8133bb, type: 2}
+  dragonCasts:
+  - action: 10
+    kind: 9
+    motion: {fileID: 4900000, guid: 4456941acba05f4d97476aa766c9e5fd, type: 3}
+    heading: {x: -0.97143435, y: 0, z: -0.23730886}
+    reach: 11.312069
+    size: 2.1103363
+    eventFrame: 29
+    hitFrame: -1
+    landFrame: -1
+    release: 0
+    contact: 0
+    breath: -1
+    boss: 1
+    tint: {r: 1, g: 0.215, b: 0.036, a: 1}
+    surface: 0
+    first: {fileID: 3041837751636932355, guid: a7e0d1a10084584bbb7c8a1d088b9823, type: 3}
+    second: {fileID: 4897281852369452423, guid: 3945f013332c5caabcc76f0d4658aafa, type: 3}
+    firstScale: 0.58
+    secondScale: 0.88
+  - action: 0
+    kind: 4
+    motion: {fileID: 4900000, guid: c097b0fc13c15d40a9f0b1811f535c71, type: 3}
+    heading: {x: -0.97143435, y: 0, z: -0.23730886}
+    reach: 11.312069
+    size: 2.1103363
+    eventFrame: 63
+    hitFrame: 71
+    landFrame: 125
+    release: 113
+    contact: 130
+    breath: 2
+    boss: 1
+    tint: {r: 0.31, g: 0.9, b: 1, a: 1}
+    surface: 0
+    first: {fileID: 3397974221479979454, guid: 3968da52e0985b06bf38b62654514465, type: 3}
+    second: {fileID: 772966387802534866, guid: 9e79a8b52f235e89a52d6cec6e6d568e, type: 3}
+    firstScale: 0.58
+    secondScale: 0.8
+  - action: 9
+    kind: 5
+    motion: {fileID: 4900000, guid: 3908d2195007580298dc676da6830bdf, type: 3}
+    heading: {x: -0.97143435, y: 0, z: -0.23730886}
+    reach: 11.312069
+    size: 2.1103363
+    eventFrame: 39
+    hitFrame: 62
+    landFrame: -1
+    release: 61.62
+    contact: 96.72
+    breath: 1
+    boss: 1
+    tint: {r: 1, g: 0.215, b: 0.036, a: 1}
+    surface: 0
+    first: {fileID: 3041837751636932355, guid: a7e0d1a10084584bbb7c8a1d088b9823, type: 3}
+    second: {fileID: 244447711937320441, guid: 240d9f481ce7523c822587631328f874, type: 3}
+    firstScale: 0.58
+    secondScale: 0.58
+  - action: 1
+    kind: 10
+    motion: {fileID: 4900000, guid: 96dfd2968c175027928812f5e3b462cc, type: 3}
+    heading: {x: -0.97143435, y: 0, z: -0.23730886}
+    reach: 11.312069
+    size: 2.1103363
+    eventFrame: 30
+    hitFrame: -1
+    landFrame: -1
+    release: 0
+    contact: 0
+    breath: -1
+    boss: 1
+    tint: {r: 1, g: 0.215, b: 0.036, a: 1}
+    surface: 2
+    first: {fileID: 3041837751636932355, guid: a7e0d1a10084584bbb7c8a1d088b9823, type: 3}
+    second: {fileID: 5137324273544073849, guid: 064387dcbe98573ab267135249d4b724, type: 3}
+    firstScale: 0.58
+    secondScale: 0.51
+  - action: 11
+    kind: 11
+    motion: {fileID: 4900000, guid: 78ff5267e5b7526895e47d1d000daf9a, type: 3}
+    heading: {x: -0.97143435, y: 0, z: -0.23730886}
+    reach: 11.312069
+    size: 2.1103363
+    eventFrame: 30
+    hitFrame: -1
+    landFrame: -1
+    release: 0
+    contact: 0
+    breath: -1
+    boss: 1
+    tint: {r: 1, g: 0.86, b: 0.53, a: 1}
+    surface: 2
+    first: {fileID: 4897281852369452423, guid: 3945f013332c5caabcc76f0d4658aafa, type: 3}
+    second: {fileID: 1341512023466294889, guid: 04cdb030b17a54df8a59329717a2d1e1, type: 3}
+    firstScale: 0.88
+    secondScale: 0.8
+  performances:
+  - {fileID: 11400000, guid: 6381f87305f59ec4db76db885ed7fac4, type: 2}
+  back: {fileID: 9178220356262974001, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+  fastBite: {fileID: -566917892213607882, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+  backStride: 3.5
+  stabilize: 1
+  dragon: 1
+  sword: 0
+  attacks:
+  - clip: {fileID: 7509046992556404299, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    travel: {fileID: -4506558747437489242, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.62
+    stride: 3.5
+    shot: 1
+    breath: 1
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  - clip: {fileID: -2599379129830404683, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    travel: {fileID: -4506558747437489242, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    peak: 0.65
+    reach: 3.659
+    lateral: 0.187
+    impact: 0.49
+    stride: 3.5
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 1
+    leap: 0
+    hands: 0
+  - clip: {fileID: -3232253857681084785, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    travel: {fileID: 6743712431686161842, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+    peak: 0.19
+    reach: 3.63
+    lateral: 0
+    impact: 0.49
+    stride: 3.5
+    shot: 0
+    breath: 0
+    tail: 1
+    hover: 0
+    leap: 0
+    hands: 0
+  support: []
+  patterns:
+  - action: 0
+    frames: 156
+    normal:
+      clip: {fileID: -2599379129830404683, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+      travel: {fileID: -4506558747437489242, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+      peak: 0.65
+      reach: 3.62
+      lateral: 0
+      impact: 0.49
+      stride: 2.3
+      shot: 0
+      breath: 0
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
+    fast:
+      clip: {fileID: -2599379129830404683, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+      travel: {fileID: 6743712431686161842, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+      peak: 0.38
+      reach: 3.67
+      lateral: 0
+      impact: 0.49
+      stride: 2.7
+      shot: 0
+      breath: 0
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
+  - action: 9
+    frames: 174
+    normal:
+      clip: {fileID: 7509046992556404299, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+      travel: {fileID: -4506558747437489242, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+      peak: 0.65
+      reach: 3.62
+      lateral: 0
+      impact: 0.62
+      stride: 2.3
+      shot: 1
+      breath: 1
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
+    fast:
+      clip: {fileID: -7842248624788811293, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+      travel: {fileID: 6743712431686161842, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+      peak: 0.38
+      reach: 3.67
+      lateral: 0
+      impact: 0.62
+      stride: 2.7
+      shot: 1
+      breath: 1
+      tail: 0
+      hover: 0
+      leap: 0
+      hands: 0
 --- !u!4 &6329642929599759053 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}

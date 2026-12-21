@@ -103,7 +103,22 @@ namespace GameLab.UI
             else if(inventory && startInInventory)Show("bag");
         }
         void LateUpdate()=>headers?.Advance(Time.unscaledDeltaTime);
-        void OnDisable(){headers?.Finish();StopTour();}
+        ResourceRequest pendingVisit;
+        internal VisitStage visits;
+        void OnDisable(){headers?.Finish();StopTour();if(visits)visits.Hide();}
+        void OnDestroy(){if(visits)Destroy(visits.gameObject);}
+
+        void ShowPlace(string previous)
+        {
+            if(!visits && pendingVisit==null && active.screen=="map")
+                pendingVisit=Resources.LoadAsync<GameObject>("GameLab/Visits/PF_VisitStage");
+            if(!visits && active.screen is "shop" or "rest" or "forge"){
+                var template=pendingVisit?.asset is GameObject asset ? asset.GetComponent<VisitStage>() : Resources.Load<VisitStage>("GameLab/Visits/PF_VisitStage");
+                pendingVisit=null;
+                if(template)visits=Instantiate(template);
+            }
+            if(visits)visits.Present(this,previous,active.screen);
+        }
         void Update()
         {
             if(active==null)return;
@@ -193,6 +208,7 @@ namespace GameLab.UI
             headers?.Finish();
             if(rehearsal)rehearsal.Exit();
             bool hadBag=VisibleBag && VisibleBag.gameObject.activeInHierarchy;
+            string previous=active?.screen;
             bool first=active==null;
             bool navigate=!first && next.screen!=active.screen;
             bool filterTab=!first && !navigate && next.screen=="codex";
@@ -211,19 +227,20 @@ namespace GameLab.UI
             currentPanel=panel;
             RenderScreen(currentPanel,active);
             var binding=navigate && active.screen=="codex"?currentPanel.GetComponent<CodexBinding>():null;
-            bool openingShop=rehearsal && !hadBag && !root.reduceMotion && next.screen=="shop";
+            bool openingShop=rehearsal && !hadBag && !root.reduceMotion && next.screen=="shop" && previous!="settings";
             if(navigate && active.screen!="reward" && !binding && !camp && !openingShop)root.ShowTransition();
             searchQuery=query;
             AfterChange();
             if(Run){PresentOptions();Run.Present(item,selling);}
             else PresentPreview();
+            ShowPlace(previous);
             if(camp){fire.Begin(this,camp);return;}
             if(binding)binding.Open(root);
             else if((navigate || first) && currentPanel.TryGetComponent<UiEntrance>(out var entrance))
                 entrance.Play(root);
             // 상점 첫 진입은 지도와 동기화. 정리·거래·성장 전환 시 재등장 방지
             if(!Routes || root.reduceMotion || hadBag)return;
-            if(rehearsal && rehearsal.PresentArrival(this,merchant,VisibleBag))return;
+            if(rehearsal && (!merchant || openingShop) && rehearsal.PresentArrival(this,merchant,VisibleBag))return;
             if(!merchant && VisibleBag && !VisibleBag.Folded)Routes.gate.Welcome(VisibleBag,.085f);
         }
         internal void RenderScreen(UiPanel panel,UiExample data)
@@ -250,6 +267,7 @@ namespace GameLab.UI
         }
         internal void Park()
         {
+            if(visits)visits.Hide();
             headers?.Finish();
             BeforeChange();
             if(currentPanel)currentPanel.gameObject.SetActive(false);
@@ -297,6 +315,13 @@ namespace GameLab.UI
             if(Touring && !presenting)StopTour();
             if(victory){if(command=="claim")ContinueVictory();return;}
             if(root.IsBlocked||string.IsNullOrWhiteSpace(command))return;
+            if(command=="organize" && inventory){
+                Show("bag",true);
+                inventory.Organize();
+                return;
+            }
+            if(command=="go:forge" && visits && visits.ToFont())return;
+            if(!Run && command=="go:map" && visits && visits.Depart(()=>Show("map/camp")))return;
             if(active.screen=="codex" && command=="go:village" || active.screen=="settings" && command=="go:title"){Back();return;}
             if(command=="pause" && (!InBattle || Current=="battle/menu" || resultAt>=0))return;
             if(command=="apply" && active.screen=="settings")settingsSnapshot=(root.muted,root.volume,fullscreen);

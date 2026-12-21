@@ -31,7 +31,7 @@ namespace GameLab.UI
 
         public int Price => show && show.Run ? 0 : previewFee;
         internal bool Busy=>remaining>0;
-        static bool Eligible(BagItem item)=>item!=null && item.Record.category!=ItemCategory.Consumable && item.Enhancement<Limit;
+        static bool Eligible(BagItem item)=>item!=null && ItemLinks.CanEnhance(item.Record) && item.Enhancement<Limit;
 
         public void Open(UiShowcase owner,BagItem preferred,int gold,bool fromBag)
         {
@@ -80,7 +80,7 @@ namespace GameLab.UI
             show=null;
         }
 
-        void BagAction(string command){if(!Busy && command=="action")show.Handle("go:bag");}
+        void BagAction(string command){if(!Busy && command=="action")show.Handle("organize");}
 
         void RefreshGrid()
         {
@@ -130,11 +130,9 @@ namespace GameLab.UI
             if(!view || Spent || remaining>0 || show.root.CapturesGameInput){show.tooltip.Hide();return;}
             var entry=view.entry;
             var item=entry.source;
-            string reason=Eligible(item)?InventoryDesk.Describe(item.Record,item.Record.value+item.Enhancement):
-                item.Record.category==ItemCategory.Consumable?"소모품에는 마력을 부여할 수 없어요.":"이미 최대 단계입니다.";
-            var layer=show.root.tooltipLayer;
-            show.tooltip.Inspect((RectTransform)view.transform,layer,entry.icon,entry.title,reason);
-            show.inventory.PlaceBagTip();
+            string reason=Eligible(item)?"마력 부여 가능":
+                !ItemLinks.CanEnhance(item.Record)?"마력 부여 불가":"최대 단계";
+            show.tooltip.InspectItem(show.root,entry,reason,(RectTransform)view.transform,warning:!Eligible(item));
         }
 
         void Detail()
@@ -152,7 +150,7 @@ namespace GameLab.UI
             bool max=has && rank>=Limit;
             bool busy=remaining>0 || resultSample;
             bool result=busy || max || Spent;
-            int bonus=has?show.inventory.Actions.Bonus(item):0;
+            int bonus=has?show.inventory.OpeningBonus(item):0;
             bool compare=has && !result;
             card.title.fontSize=has?48f:37.2f;
             card.current.gameObject.SetActive(has);
@@ -162,18 +160,17 @@ namespace GameLab.UI
             card.arrow.gameObject.SetActive(has);
             if(has){
                 var data=item.Record;
-                var art=Library.Find(item.Data);
+                var art=Library.Find(item);
                 portrait.sprite=art!=null && art.sprite?art.sprite:item.Data.Icon;
                 float size=data.category switch { ItemCategory.Gem=>122.4f,ItemCategory.Armor=>163.2f,_=>192f };
                 portrait.rectTransform.sizeDelta=Vector2.one*size;
                 InventoryRadiance.Apply(portrait,Library.Effect(rank,show.root.reduceMotion));
-                card.category.text=InventoryDesk.Type(data);
+                card.category.text=ItemText.Type(data);
                 card.title.text=data.displayName+(rank>0?"  <color=#F4C57C>+"+rank+"</color>":"");
-                int amount=data.value+rank+bonus;
                 card.current.text=result?"부여 전":rank==0?"현재":"현재   +"+rank;
                 card.next.text=result?"부여 완료   +"+rank:"부여 후   +"+(rank+1);
-                card.before.text=InventoryDesk.Describe(data,result?amount-1:amount);
-                card.after.text=InventoryDesk.Describe(data,result?amount:amount+1);
+                card.before.text=ItemText.Forge(data,result?rank-1:rank,bonus);
+                card.after.text=ItemText.Forge(data,result?rank:rank+1,bonus);
             }else{
                 portrait.sprite=emptyIcon;
                 portrait.rectTransform.sizeDelta=Vector2.one*153.6f;
@@ -211,6 +208,7 @@ namespace GameLab.UI
             int rank=DisplayRank;
             bool ready=arrival && arrival.Ready;
             if(!resultSample){
+                if(show.visits)show.visits.Pulse();
                 if(ready)arrival.Infuse(rank,show);
                 else show.inventory.PlayEnhancement(rank);
             }

@@ -1,19 +1,28 @@
 ﻿using UnityEngine;
 using System;
+using UnityEngine.Serialization;
 
 public class PlayerStatus : MonoBehaviour, IDamageable
 {
     [SerializeField] private int _maxHp = 100;
-    [SerializeField] private int _maxMp = 3;
+
+    [Header("MP")]
+    [Tooltip("새 게임을 시작할 때 최대 MP")]
+    [FormerlySerializedAs("_maxMp")]
+    [SerializeField, Min(1)] private int _startMaxMp = 3;
+    [Tooltip("업그레이드로 올릴 수 있는 최대 MP 의 한계")]
+    [SerializeField, Min(1)] private int _maxMpLimit = 10;
 
     public event Action<int, int> HpChanged; 
     public event Action<int, int> MpChanged;
     public event Action<int> BlockChanged;
     public event Action Died;
     public event Action<int, int> Damaged;
+    public event Action StatusReset;
 
     private int _currentHp;
     private int _currentMp;
+    private int _currentMaxMp;
     private int _currentBlock;
 
     public int CurrentHp
@@ -43,13 +52,24 @@ public class PlayerStatus : MonoBehaviour, IDamageable
 
     public int MaxMp
     {
-        get { return _maxMp; }
+        get { return _currentMaxMp; }
+    }
+
+    public int MaxMpLimit
+    {
+        get { return _maxMpLimit; }
+    }
+
+    public bool CanIncreaseMaxMp
+    {
+        get { return _currentMaxMp < _maxMpLimit; }
     }
 
     private void Awake()
     {
         _currentHp = _maxHp;
-        _currentMp = _maxMp;
+        _currentMaxMp = _startMaxMp;
+        _currentMp = _currentMaxMp;
     }
 
     private void Start()
@@ -59,15 +79,28 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         OnBlockChanged();
     }
 
+    private void OnValidate()
+    {
+        if (_maxMpLimit < _startMaxMp)
+        {
+            _maxMpLimit = _startMaxMp;
+        }
+    }
+
     public void ResetStatus()
     {
         _currentHp = _maxHp;
-        _currentMp = _maxMp;
+        // 12/20 전찬우 · 이전 판 최대 마나가 남지 않도록 최대치부터 초기화 · AI 검토 시 사용자에게 공유
+        // _currentMp = _startMaxMp;
+        _currentMaxMp = _startMaxMp;
+        _currentMp = _currentMaxMp;
         _currentBlock = 0;
         OnHpChanged();
         OnMpChanged();
         OnBlockChanged();
+        OnStatusReset();
     }
+
 
     public void TakeDamage(int amount)
     {
@@ -130,7 +163,7 @@ public class PlayerStatus : MonoBehaviour, IDamageable
 
     public void RefillMp()
     {
-        _currentMp = _maxMp;
+        _currentMp = _currentMaxMp;
         OnMpChanged();
     }
 
@@ -141,8 +174,21 @@ public class PlayerStatus : MonoBehaviour, IDamageable
             return;
         }
 
-        _currentMp = Mathf.Min(_currentMp + amount, _maxMp);
+        _currentMp = Mathf.Min(_currentMp + amount, _currentMaxMp);
         OnMpChanged();
+    }
+
+    public int IncreaseMaxMp(int amount)
+    {
+        if (amount <= 0 || !CanIncreaseMaxMp)
+        {
+            return 0;
+        }
+
+        int before = _currentMaxMp;
+        _currentMaxMp = Mathf.Min(_currentMaxMp + amount, _maxMpLimit);
+        OnMpChanged();
+        return _currentMaxMp - before;
     }
 
     public void AddBlock(int amount)
@@ -174,7 +220,15 @@ public class PlayerStatus : MonoBehaviour, IDamageable
     {
         if (MpChanged != null)
         {
-            MpChanged.Invoke(_currentMp, _maxMp);
+            MpChanged.Invoke(_currentMp, _currentMaxMp);
+        }
+    }
+
+    private void OnStatusReset()
+    {
+        if (StatusReset != null)
+        {
+            StatusReset.Invoke();
         }
     }
 

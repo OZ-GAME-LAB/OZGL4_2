@@ -190,7 +190,7 @@ namespace GameLab.UI
             details.alpha = cancel.alpha = submit.alpha = 1;
             Bag.DrivenByTransition = false;
             Bag.FinishArrival();
-            orbit.transform.SetAsLastSibling();
+            if(orbit.gameObject.activeInHierarchy)orbit.transform.SetAsLastSibling();
             orbit.Rest(root.reduceMotion);
             root.inputBlocker.gameObject.SetActive(false);
             enabled = false;

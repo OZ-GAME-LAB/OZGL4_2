@@ -21,11 +21,17 @@ using OZGL4.Monsters;
 public sealed class EncounterEnemySide : IEnemySide, IEnemyStatusReceiver, IStatusTurnListener, IStatusReset, IStatusSource
 {
     private readonly MonsterEncounter encounter;
+    // 12/18 전찬우 수정 · 아이템 효과와 명중 예측 연결 · AI 확인 시 사용자에게 변경 안내
+    internal MonsterEncounter ItemTarget => encounter;
     // 12/18 전찬우 수정 · HUD용 공개 행동과 대상 피해 조회
     // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
     internal MonsterActionResolver.Step PreviewStep(int slot) => encounter.Preview(slot);
     internal int PreviewHit(int slot, int power) => encounter.PreviewHit(slot, power);
     internal bool Acted(int slot) => encounter.Acted(slot);
+    // 12/18 전찬우 · 시전 차단과 미공개 구분, 명패 효과 전달
+    // 후속 AI 인계 · 변경 내용과 이유를 사용자에게 안내
+    internal bool IntentHidden => encounter.IntentHidden;
+    internal (bool interrupted, int guard, int reflect, int turns) ActiveEffects(int slot) => encounter.ActiveEffects(slot);
     private readonly List<MonsterUnit> units;   // slot 순서 = MonsterEncounter 안의 순서
     private readonly PlayerStatus player;
     private bool firstTurn = true;              // 첫 플레이어 턴은 적 턴 뒤가 아니므로 AfterPlayerRefill 을 부르지 않는다

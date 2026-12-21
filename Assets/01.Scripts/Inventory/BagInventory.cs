@@ -22,8 +22,33 @@ public sealed class BagItem
     // public ItemRecord Record => Data.Data;
     public int QuarterTurns { get; private set; }
     public int Enhancement { get; internal set; }
+    // 12/18 전찬우 수정 · 주머니와 봉인 상태 보존 · AI 확인 시 사용자에게 변경 안내
+    public int Bottles { get; internal set; }
+    public int HealPerBottle { get; internal set; }
+    // 12/19 전찬우 · 비상 주머니 수동 사용 · AI 확인 시 사용자에게 변경 안내
+    // public bool AutoDrink { get; internal set; } = true;
+    public bool Locked => Record.Effect==EffectKey.SealedPact;
+    public bool CanRemove => !Locked && Bottles==0;
     ItemRecord rotated;
-    public ItemRecord Record => QuarterTurns == 0 ? Data.Data : rotated;
+    // 12/19 전찬우 · 권갑별 처치 수와 회전 후 성장 유지 · AI 확인 시 사용자에게 변경 안내
+    // public ItemRecord Record => QuarterTurns == 0 ? Data.Data : rotated;
+    public int Kills { get; internal set; }
+    // 12/19 전찬우 · 권갑마다 각성 여부 보관 · AI 확인 시 사용자에게 변경 안내
+    public bool Awakened { get; internal set; }
+    public ItemRecord Record
+    {
+        get
+        {
+            var d=QuarterTurns==0 ? Data.Data : rotated;
+            if(d.id!=Gauntlet.Id || Kills==0)return d;
+            // 12/19 전찬우 · 초반 피해 하향, 2·6회 진화 · AI 확인 시 사용자에게 변경 안내
+            // d.value=Data.Data.value+2*Kills;
+            // d.displayName=Kills>=6 ? "장송화" : Kills>=2 ? "봉오리" : Data.Data.displayName;
+            d.value=Awakened ? Gauntlet.FinalPower : Gauntlet.Power(Kills);
+            d.displayName=Awakened ? Gauntlet.FinalName : Gauntlet.Name(Kills);
+            return d;
+        }
+    }
 
     // 좌상단 기준, 시계 방향이 양수. 원본 에셋은 다른 복사본과 공유한다.
     public static Vector2Int TurnCell(Vector2Int p, Vector2Int size, int direction) =>
@@ -69,6 +94,11 @@ public sealed class BagItem
     internal BagItem PreviewCopy()
     {
         var copy = new BagItem(Uid, Data, Position) { Enhancement = Enhancement };
+        copy.Bottles=Bottles;
+        copy.Kills=Kills;
+        copy.Awakened=Awakened;
+        copy.HealPerBottle=HealPerBottle;
+        // copy.AutoDrink=AutoDrink;
         copy.CopyRotationFrom(this);
         return copy;
     }
@@ -230,6 +260,9 @@ public sealed partial class BagInventory
     /// </summary>
     public bool CanPlace(ItemRecord record, Vector2Int position, BagItem ignore = null)
     {
+        // 12/18 전찬우 수정 · 계약서 이동 제한·주머니 중복 방지 · AI 확인 시 사용자에게 변경 안내
+        if (ignore?.Locked==true && ignore.Position!=position) return false;
+        if (record.Effect==EffectKey.RemedyPouch && items.Exists(i=>i!=ignore && i.Record.Effect==EffectKey.RemedyPouch)) return false;
         bool any = false;
         foreach (var cell in ShapeCells(record, position))
         {
@@ -275,6 +308,7 @@ public sealed partial class BagInventory
     public bool TryRotate(BagItem item, int direction, Vector2Int pivot)
     {
         if (direction == 0 || item == null || !items.Contains(item) || !item.OccupiesLocal(pivot)) return false;
+        if (item.Locked) return false;
         var next = item.Turned(direction);
         // 먼저 커서 밑의 칸을 유지하고, 벽에 걸리면 원래 경계 상자의 좌상단도 시도한다.
         var old = item.Position;
@@ -296,6 +330,7 @@ public sealed partial class BagInventory
     {
         if (item == null || !items.Contains(item) || item.Enhancement >= limit ||
             item.Record.category == ItemCategory.Consumable) return false;
+        if (!ItemLinks.CanEnhance(item.Record)) return false;
         item.Enhancement++;
         ItemEnhanced?.Invoke(item);
         NotifyChanged();
@@ -317,6 +352,7 @@ public sealed partial class BagInventory
     /// <summary>아이템을 가방에서 뺀다 (판매·버리기·소모품 사용 등).</summary>
     public bool Remove(BagItem item)
     {
+        if (item!=null && !item.CanRemove) return false;
         if (item == null || !items.Remove(item)) return false;
         ItemRemoved?.Invoke(item);
         NotifyChanged();
@@ -443,6 +479,40 @@ public sealed partial class BagInventory
         if (cells.Count == 0) return;
         lo = hi = cells[0];
         foreach (var c in cells) { lo = Vector2Int.Min(lo, c); hi = Vector2Int.Max(hi, c); }
+    }
+
+    // 12/19 전찬우 · 처치 성장 직후 가방 갱신 · AI 확인 시 사용자에게 변경 안내
+    // 12/19 전찬우 · 긴 변 양쪽 네 칸 일괄 검증 후 소모 · AI 확인 시 사용자에게 변경 안내
+    internal BagItem[] Awaken(BagItem glove)
+    {
+        if(glove.Record.id!=Gauntlet.Id || glove.Awakened || glove.Kills!=Gauntlet.MaxKills ||
+            !items.Contains(glove))return null;
+        bool vertical=glove.Record.height==2;
+        var along=vertical ? Vector2Int.up : Vector2Int.right;
+        var across=vertical ? Vector2Int.right : Vector2Int.up;
+        var shards=new BagItem[4];
+        for(int i=0;i<4;i++)
+        {
+            var cell=glove.Position+along*(i%2)+across*(i<2?-1:1);
+            var gem=ItemAt(cell);
+            if(gem==null || !gem.CanRemove)return null;
+            int socket=Gauntlet.Socket(gem.Record.id);
+            if(socket<0 || shards[socket]!=null)return null;
+            shards[socket]=gem;
+        }
+        glove.Awakened=true;
+        foreach(var gem in shards)items.Remove(gem);
+        foreach(var gem in shards)ItemRemoved?.Invoke(gem);
+        NotifyChanged();
+        return shards;
+    }
+
+    internal void RecordKill(BagItem item)
+    {
+        // if (item.Record.id!=11017 || item.Kills>=6 || !items.Contains(item))return;
+        if (item.Record.id!=Gauntlet.Id || item.Kills>=Gauntlet.MaxKills || !items.Contains(item))return;
+        item.Kills++;
+        NotifyChanged();
     }
 
     void NotifyChanged() => Changed?.Invoke();

@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OZGL4.Monsters;
+
+namespace OZGL4.BattleCore
+{
+    // 12/19 전찬우 · 아이템 사용 결과 예측, 적 턴 진행 제외 · AI 확인 시 사용자에게 변경 안내
+    public sealed partial class BattlePack
+    {
+        public sealed class UseForecast
+        {
+            public readonly int TargetSlot;
+            public readonly Plan Plan;
+            public readonly IReadOnlyList<Outcome> Outcomes;
+
+            internal UseForecast(int targetSlot, Plan plan, Outcome[] outcomes)
+            {
+                TargetSlot = targetSlot;
+                Plan = plan;
+                Outcomes = outcomes;
+            }
+        }
+
+        public sealed class TargetForecast
+        {
+            public readonly int Before;
+            public MonsterCondition Condition { get; internal set; }
+            public int Hp { get; private set; }
+            public int Damage => Before - Hp;
+            public int Direct { get; private set; }
+            public int Extra => Damage - Direct;
+
+            internal TargetForecast(int hp, MonsterCondition condition)
+            {
+                Before = Hp = hp;
+                Condition = condition.Copy();
+            }
+
+            internal int Hit(int power, bool direct)
+            {
+                int damage = Math.Clamp(power, 0, Hp);
+                Hp -= damage;
+                if (direct) Direct += damage;
+                return damage;
+            }
+        }
+
+        public readonly struct StepForecast
+        {
+            // 12/19 전찬우 · 룰렛 발동 위치와 추첨 무기 구분 · AI 확인 시 사용자에게 변경 안내
+            public readonly BagItem Source;
+            public readonly BagItem Item;
+            public readonly int Cost;
+            public readonly IReadOnlyList<BagItem> Links;
+            public readonly ItemLinks.ProjectilePath Path;
+
+            internal StepForecast(BagItem source, BagItem item, int cost, List<BagItem> links, ItemLinks.ProjectilePath path)
+            {
+                Source = source;
+                Item = item;
+                Cost = cost;
+                Links = links;
+                Path = path;
+            }
+        }
+
+        public sealed class Outcome
+        {
+            public BagItem RolledWeapon { get; private set; }
+            public int ChanceDenominator { get; private set; }
+            internal void SkipRoll() { RolledWeapon=null; ChanceDenominator=1; }
+            public readonly IReadOnlyList<TargetForecast> Targets;
+            internal readonly List<StepForecast> steps = new();
+            public IReadOnlyList<StepForecast> Steps => steps;
+            public int ManaSpent { get; internal set; }
+            public int Mp { get; internal set; }
+            public int Hp { get; internal set; }
+            public int Block { get; internal set; }
+            public int Echo { get; internal set; }
+            // public bool? AutoDrink { get; internal set; }
+            public bool ForcedEnd { get; internal set; }
+
+            internal Outcome(BattlePack pack, BagItem weapon, int denominator)
+            {
+                RolledWeapon = weapon;
+                ChanceDenominator = denominator;
+                var targets = new TargetForecast[pack.battle.Enemies.Count];
+                foreach (var enemy in pack.battle.Enemies)
+                    targets[enemy.Slot] = new TargetForecast(enemy.Hp, pack.Condition(enemy.Slot));
+                Targets = targets;
+                Hp = pack.actor.CurrentHp;
+                Mp = pack.actor.CurrentMp;
+                Block = pack.actor.CurrentBlock;
+                Echo = pack.echo;
+            }
+
+            public bool Finished => Hp == 0 || !Targets.Any(t => t.Hp > 0);
+
+            internal bool CompleteStep(StepForecast step, int echo, MonsterEncounter encounter)
+            {
+                steps.Add(step);
+                Echo = echo;
+                ManaSpent += step.Cost;
+                if (Finished)
+                {
+                    // 전투 종료 시 BattleController.CheckEnd와 같은 상태 정리
+                    foreach (var target in Targets) target.Condition = new MonsterCondition();
+                    return true;
+                }
+                for (int slot = 0; slot < Targets.Count; slot++)
+                    if (Targets[slot].Hp > 0 && encounter.ForcesEndAfter(slot, steps.Count))
+                    {
+                        ForcedEnd = true;
+                        return true;
+                    }
+                return false;
+            }
+        }
+
+        // 룰렛은 종류별 균등 확률, 같은 종류 안에서 개별 무기별 균등 확률
+        public UseForecast Forecast(BagItem item, int slot)
+        {
+            if (battle.ForcedTargetSlot >= 0) slot = battle.ForcedTargetSlot;
+            var plan = Preview(item, slot);
+            if (revealing && plan.Valid) plan.error = "지금은 사용할 수 없어.";
+            if (!plan.Valid) return new UseForecast(slot, plan, Array.Empty<Outcome>());
+
+            // var key = item.Record.Effect;
+            // if (key == EffectKey.BladeWheel)
+            if (plan.Wheel != null)
+            {
+                var groups = plan.Options;
+                var branches = new Outcome[groups.Sum(g=>g.Count())];
+                int index = 0;
+                foreach (var group in groups)
+                    foreach (var weapon in group)
+                    {
+                        var option = new Outcome(this, weapon, groups.Count * group.Count());
+                        var copy = new BattlePack(this, option);
+                        // copy.ResolveSteps(item, slot, new[] { weapon }, WheelPercent(item, groups.Count), battle.Turn);
+                        copy.ResolveSteps(item,slot,plan,battle.Turn);
+                        // 처치 또는 강제 턴 종료로 추첨 전 중단
+                        // 12/19 전찬우 · 선행 건틀렛 피해는 룰렛별 예약 비용에 따라 달라짐 · AI 확인 시 사용자에게 변경 안내
+                        // if(index==0 && !option.Steps.Any(s=>s.Source==plan.Wheel))
+                        if(index==0 && !plan.MayAwaken && !option.Steps.Any(s=>s.Source==plan.Wheel))
+                        {
+                            option.SkipRoll();
+                            return new UseForecast(slot,plan,new[]{option});
+                        }
+                        branches[index++] = option;
+                    }
+                return new UseForecast(slot, plan, branches);
+            }
+
+            var result = new Outcome(this, null, 1);
+            // 12/19 전찬우 · 복용 후 실제 회복량 예측 · AI 확인 시 사용자에게 변경 안내
+            // if (key == EffectKey.RemedyPouch) result.AutoDrink = !item.AutoDrink;
+            // else new BattlePack(this, result).ResolveSteps(item,slot,plan,battle.Turn);
+            new BattlePack(this, result).ResolveSteps(item,slot,plan,battle.Turn);
+            return new UseForecast(slot, plan, new[] { result });
+        }
+
+        // 읽기 전용 참조만 공유. 이벤트, 난수, 턴 전환, 아이템 제거는 실전 전용
+        readonly Outcome projection;
+        BattlePack(BattlePack live, Outcome outcome)
+        {
+            projection = outcome;
+            battle = live.battle;
+            actor = live.actor;
+            enemies = live.enemies;
+            bag = live.bag;
+            spent.UnionWith(live.spent);
+            first.UnionWith(live.first);
+            // 12/19 전찬우 · 울림과 곡괭이 첫 타 미리보기 · AI 확인 시 사용자에게 변경 안내
+            foreach(var pair in live.pickStrength)pickStrength.Add(pair.Key,pair.Value);
+            resonanceSlot=live.resonanceSlot;
+            resonanceUsed=live.resonanceUsed;
+            amberUsed=live.amberUsed;
+            pickUsed=live.pickUsed;
+            foreach (var pair in live.anger) anger.Add(pair.Key, pair.Value);
+            previous = live.previous;
+            previousSlot = live.previousSlot;
+            lucky = live.lucky;
+            guarded = live.guarded;
+            swordBonus = live.swordBonus;
+            twinBonus = live.twinBonus;
+            flailBonus = live.flailBonus;
+            lastBlocked = live.lastBlocked;
+            piercing = live.piercing;
+            echo = live.echo;
+            storedEcho = live.storedEcho;
+            echoPlus = live.echoPlus;
+            mark = live.mark;
+            markPlus = live.markPlus;
+            boost = live.boost;
+            boosted = live.boosted;
+        }
+
+        void ProjectHit(int slot, int damage)
+        {
+            var target = projection.Targets[slot];
+            target.Hit(damage, true);
+            if (target.Hp > 0)
+            {
+                int reflected = enemies.ReflectedDamage(slot, damage);
+                int absorbed = Math.Min(projection.Block, reflected);
+                projection.Block -= absorbed;
+                projection.Hp = Math.Max(0, projection.Hp - (reflected - absorbed));
+                if (reflected > absorbed) Damaged(absorbed, reflected - absorbed);
+            }
+        }
+    }
+}

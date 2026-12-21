@@ -152,12 +152,7 @@ namespace GameLab.UI
             // InspectCost(null);
         }
 
-        void SoundState()
-        {
-            var sound=battlePanel.Find("control_sound_0").control;
-            sound.normal=Root.muted?Color.gray:Root.style.theme.brass;
-            sound.Refresh();
-        }
+        void SoundState()=>battlePanel.battle.ShowSound(Root.muted);
 
         // void InspectCost(BagEntry entry)
         // {
@@ -214,14 +209,19 @@ namespace GameLab.UI
             battle.BattleEnded-=BattleEnded;
             // if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
             // 마지막 피격 연출 대기
-            StartCoroutine(Settle(victory));
+            StartCoroutine(Settle(victory,battle));
         }
 
-        System.Collections.IEnumerator Settle(bool victory)
+        System.Collections.IEnumerator Settle(bool victory,BattleController owner)
         {
             var banner=battlePanel.battle.turnBanner;
             while(!victory && banner && banner.WaitingForImpact)yield return null;
             yield return new WaitForSecondsRealtime(Root.reduceMotion?.06f:.56f);
+            // 12/19 전찬우 · 마지막 처치로 진화할 때만 결합 연출 후 전리품 전환
+            var cue=battlePanel.battle.itemCue;
+            while(victory && owner==battle && isActiveAndEnabled && !Root.reduceMotion && cue && cue.FinishingGrowth)
+                yield return null;
+            if(owner!=battle || !isActiveAndEnabled)yield break;
             if(banner)banner.Unbind();
             battlePanel.gameObject.SetActive(false);
             ui.tooltip.Hide();
@@ -260,6 +260,14 @@ namespace GameLab.UI
         }
 
         void Depart(bool heal=false)
+        {
+            if(finishRoom==null)return;
+            if(ui.visits && ui.visits.Depart(()=>FinishDeparture(heal),
+                player.CurrentHp,heal?restAmount:0,player.MaxHp))return;
+            FinishDeparture(heal);
+        }
+
+        void FinishDeparture(bool heal)
         {
             if(finishRoom==null)return;
             var complete=heal?recover:finishRoom;

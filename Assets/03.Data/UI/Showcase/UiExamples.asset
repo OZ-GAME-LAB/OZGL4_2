@@ -6649,14 +6649,14 @@ MonoBehaviour:
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
       - text: 
-        tag: p
+        tag: item-description
         rect:
           serializedVersion: 2
-          x: 986.1456
-          y: 656.4808
-          width: 692.4
-          height: 37.8
-        size: 25.2
+          x: 1011.3456
+          y: 636.3808
+          width: 642
+          height: 60
+        size: 23.4
         heading: 0
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
@@ -7445,14 +7445,14 @@ MonoBehaviour:
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
       - text: 
-        tag: p
+        tag: item-description
         rect:
           serializedVersion: 2
-          x: 986.1456
-          y: 656.4808
-          width: 692.4
-          height: 37.8
-        size: 25.2
+          x: 1011.3456
+          y: 636.3808
+          width: 642
+          height: 60
+        size: 23.4
         heading: 0
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
@@ -8241,14 +8241,14 @@ MonoBehaviour:
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
       - text: 
-        tag: p
+        tag: item-description
         rect:
           serializedVersion: 2
-          x: 986.1456
-          y: 656.4808
-          width: 692.4
-          height: 37.8
-        size: 25.2
+          x: 1011.3456
+          y: 636.3808
+          width: 642
+          height: 60
+        size: 23.4
         heading: 0
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
@@ -9037,14 +9037,14 @@ MonoBehaviour:
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
       - text: 
-        tag: p
+        tag: item-description
         rect:
           serializedVersion: 2
-          x: 986.1456
-          y: 656.4808
-          width: 692.4
-          height: 37.8
-        size: 25.2
+          x: 1011.3456
+          y: 636.3808
+          width: 642
+          height: 60
+        size: 23.4
         heading: 0
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
@@ -9833,14 +9833,14 @@ MonoBehaviour:
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
       - text: 
-        tag: p
+        tag: item-description
         rect:
           serializedVersion: 2
-          x: 986.1456
-          y: 656.4808
-          width: 692.4
-          height: 37.8
-        size: 25.2
+          x: 1011.3456
+          y: 636.3808
+          width: 642
+          height: 60
+        size: 23.4
         heading: 0
         bold: 0
         color: {r: 0.96862745, g: 0.9254902, b: 0.84313726, a: 1}
@@ -13590,11 +13590,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -13805,17 +13805,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -13824,31 +13824,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: battle
     route: battle/aim
     mode: aim
@@ -14286,11 +14286,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -14536,17 +14536,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -14555,31 +14555,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: battle
     route: battle/motion
     mode: motion
@@ -14994,11 +14994,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -15240,17 +15240,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -15259,31 +15259,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: battle
     route: battle/guard
     mode: guard
@@ -15699,11 +15699,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -15914,17 +15914,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -15933,31 +15933,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: battle
     route: battle/empty
     mode: empty
@@ -16372,11 +16372,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -16587,17 +16587,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -16606,31 +16606,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: battle
     route: battle/danger
     mode: danger
@@ -17046,11 +17046,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -17261,17 +17261,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -17280,31 +17280,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: battle
     route: battle/expanded
     mode: expanded
@@ -17779,11 +17779,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -17994,17 +17994,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -18013,31 +18013,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: battle
     route: battle/fold
     mode: fold
@@ -18453,11 +18453,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -18668,17 +18668,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -18687,31 +18687,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: battle
     route: battle/menu
     mode: menu
@@ -19127,11 +19127,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -19342,17 +19342,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -19361,31 +19361,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
     - key: overlay_menu_0
       role: overlay
       command: 
@@ -19934,11 +19934,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -20180,17 +20180,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -20199,31 +20199,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: enemy
     route: enemy/hidden
     mode: hidden
@@ -20457,11 +20457,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3636
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: de1fa981f0b8f9a45b11ed62de851d0f, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 03
@@ -20679,17 +20679,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -20698,31 +20698,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: enemy
     route: enemy/final
     mode: final
@@ -20968,11 +20968,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -21226,17 +21226,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -21245,31 +21245,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: enemy
     route: enemy/reflect
     mode: reflect
@@ -21527,11 +21527,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -21785,17 +21785,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -21804,31 +21804,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: enemy
     route: enemy/boost
     mode: boost
@@ -22086,11 +22086,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -22344,17 +22344,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -22363,31 +22363,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: enemy
     route: enemy/elite
     mode: elite
@@ -22815,11 +22815,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -23030,17 +23030,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -23049,31 +23049,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: enemy
     route: enemy/normal
     mode: normal
@@ -23489,11 +23489,11 @@ MonoBehaviour:
         height: 62.4
       artRect:
         serializedVersion: 2
-        x: 1288.3638
-        y: 25.199993
-        width: 340.8
-        height: 156
-      sprite: {fileID: 21300000, guid: 207724ddb5cac9b4c83e36208da2dea0, type: 3}
+        x: 1301.35
+        y: 63.6
+        width: 280
+        height: 72
+      sprite: {fileID: 21300000, guid: 9fc00b13afa5373448f8e4e8957f98df, type: 3}
       disabled: 0
       labels:
       - text: TURN 02
@@ -23704,17 +23704,17 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1595.5637
-        y: 73.2
-        width: 52.8
-        height: 52.8
+        x: 1587.96
+        y: 66.6
+        width: 66
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1589.5637
-        y: 67.2
-        width: 64.8
-        height: 64.8
-      sprite: {fileID: 21300000, guid: 2adcf30d6004026438a5dbeb24223699, type: 3}
+        x: 1584.96
+        y: 63.6
+        width: 72
+        height: 72
+      sprite: {fileID: 21300000, guid: e157274b9ffdb7244ba9071089371da5, type: 3}
       disabled: 0
       labels: []
     - key: control_pause_0
@@ -23723,31 +23723,31 @@ MonoBehaviour:
       skin: 
       rect:
         serializedVersion: 2
-        x: 1674.9818
-        y: 73.2
-        width: 108
-        height: 52.8
+        x: 1664.98
+        y: 66.6
+        width: 128
+        height: 66
       artRect:
         serializedVersion: 2
-        x: 1668.9818
-        y: 67.2
-        width: 120
-        height: 64.8
-      sprite: {fileID: 21300000, guid: a7591f46ee67e614db62665ea5002d4c, type: 3}
+        x: 1661.98
+        y: 63.6
+        width: 134
+        height: 72
+      sprite: {fileID: 21300000, guid: 5840c4baafeeaf94283e5a859ac68c10, type: 3}
       disabled: 0
       labels:
       - text: "\uBA54\uB274"
         tag: pause
         rect:
           serializedVersion: 2
-          x: 1721.6138
-          y: 83.4
-          width: 44.736
-          height: 30
-        size: 19.2
+          x: 1719.21
+          y: 80.95
+          width: 55
+          height: 36
+        size: 21.27
         heading: 0
         bold: 1
-        color: {r: 0.96862745, g: 0.9254902, b: 0.8235294, a: 1}
+        color: {r: 1, g: 0.9372549, b: 0.8039216, a: 1}
   - screen: reward
     route: reward
     mode: base
@@ -23926,7 +23926,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 482130fcd4ce92b469353adec8269cf0, type: 3}
       disabled: 0
       labels:
-      - text: "\uC720\uB791 \uC0C1\uC778"
+      - text: "\uC0C1\uC778"
         tag: strong
         rect:
           serializedVersion: 2
@@ -23982,7 +23982,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uC720\uB791 \uC0C1\uC810"
+      - text: "\uC0C1\uC810"
         tag: h2
         rect:
           serializedVersion: 2
@@ -24153,13 +24153,13 @@ MonoBehaviour:
       skin: secondary
       rect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24170,7 +24170,7 @@ MonoBehaviour:
         tag: 'j-btn '
         rect:
           serializedVersion: 2
-          x: 847.2
+          x: 824.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -24184,13 +24184,13 @@ MonoBehaviour:
       skin: action
       rect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24201,7 +24201,7 @@ MonoBehaviour:
         tag: j-btn gold
         rect:
           serializedVersion: 2
-          x: 1286.4
+          x: 1308.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -24272,7 +24272,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 482130fcd4ce92b469353adec8269cf0, type: 3}
       disabled: 0
       labels:
-      - text: "\uC720\uB791 \uC0C1\uC778"
+      - text: "\uC0C1\uC778"
         tag: strong
         rect:
           serializedVersion: 2
@@ -24327,7 +24327,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uC720\uB791 \uC0C1\uC810"
+      - text: "\uC0C1\uC810"
         tag: h2
         rect:
           serializedVersion: 2
@@ -24498,13 +24498,13 @@ MonoBehaviour:
       skin: secondary
       rect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24515,7 +24515,7 @@ MonoBehaviour:
         tag: 'j-btn '
         rect:
           serializedVersion: 2
-          x: 847.2
+          x: 824.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -24529,13 +24529,13 @@ MonoBehaviour:
       skin: action
       rect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24546,7 +24546,7 @@ MonoBehaviour:
         tag: j-btn gold
         rect:
           serializedVersion: 2
-          x: 1286.4
+          x: 1308.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -24617,7 +24617,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 482130fcd4ce92b469353adec8269cf0, type: 3}
       disabled: 0
       labels:
-      - text: "\uC720\uB791 \uC0C1\uC778"
+      - text: "\uC0C1\uC778"
         tag: strong
         rect:
           serializedVersion: 2
@@ -24673,7 +24673,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uC720\uB791 \uC0C1\uC810"
+      - text: "\uC0C1\uC810"
         tag: h2
         rect:
           serializedVersion: 2
@@ -24844,13 +24844,13 @@ MonoBehaviour:
       skin: secondary
       rect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 832.8
+        x: 810.39996
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24861,7 +24861,7 @@ MonoBehaviour:
         tag: 'j-btn '
         rect:
           serializedVersion: 2
-          x: 847.2
+          x: 824.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -24875,13 +24875,13 @@ MonoBehaviour:
       skin: action
       rect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
       artRect:
         serializedVersion: 2
-        x: 1272
+        x: 1294.4
         y: 801.8
         width: 415.2
         height: 74.4
@@ -24892,7 +24892,7 @@ MonoBehaviour:
         tag: j-btn gold
         rect:
           serializedVersion: 2
-          x: 1286.4
+          x: 1308.8
           y: 801.8
           width: 386.4
           height: 74.4
@@ -28747,7 +28747,7 @@ MonoBehaviour:
         heading: 0
         bold: 1
         color: {r: 0.9607843, g: 0.78431374, b: 0.54901963, a: 1}
-      - text: "\uC720\uB791 \uC0C1\uC778"
+      - text: "\uC0C1\uC810"
         tag: h2
         rect:
           serializedVersion: 2

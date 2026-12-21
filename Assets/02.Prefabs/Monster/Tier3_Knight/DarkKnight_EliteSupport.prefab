@@ -97,6 +97,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1827226128182048838, guid: 00c92090982257f48a8e48a31a72651d, type: 3}
     - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: groggy
+      value: 
+      objectReference: {fileID: 11400000, guid: 825dd289886a3fe46aadad5a1181b376, type: 2}
+    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: animator
       value: 
       objectReference: {fileID: 5351395721631983906}
@@ -118,8 +122,143 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5351395721641559902}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6756684226086940507}
+    - targetCorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8106102092660749257}
   m_SourcePrefab: {fileID: 100100000, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+--- !u!1 &53827883770907970 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+  m_PrefabInstance: {fileID: 4511658371514957534}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &6756684226086940507
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 53827883770907970}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  entrance: {fileID: 11400000, guid: e88c8ace67863f44ab28bb76178caf2a, type: 2}
+  performances:
+  - {fileID: 11400000, guid: c82fbbb9ab3397e4db12862cf1f63f86, type: 2}
+  - {fileID: 11400000, guid: 72569d0e587310e478dd9edbff9feabc, type: 2}
+  - {fileID: 11400000, guid: 00dd965fd87b14c489b8e7d843acdeb8, type: 2}
+  - {fileID: 11400000, guid: 9d42809f0a49b5147b551ed9b85e4e80, type: 2}
+  contactMeshes: []
+  bladeShader: {fileID: 4800000, guid: fe7f9a66515c27b4a9c8a7504b9e131f, type: 3}
+  strikeLean: 10
+  back: {fileID: 1827226128182048838, guid: e9555e395b472cd44b06d5c30435ced1, type: 3}
+  fastBite: {fileID: 0}
+  backStride: 1.62
+  stabilize: 1
+  dragon: 0
+  sword: 0
+  attacks:
+  - clip: {fileID: 1827226128182048838, guid: 7d643cc39008f3e48aadf0bc4d9b04d1, type: 3}
+    travel: {fileID: 7400000, guid: 5708d772f255e5947bb05cce9889d754, type: 2}
+    peak: 0.44
+    reach: 1.99
+    lateral: 0
+    impact: 0.46
+    stride: 1.62
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 1
+    hands: 0
+  - clip: {fileID: 1827226128182048838, guid: 786cf52fb4aa7e04286419ffaab97d0b, type: 3}
+    travel: {fileID: 1827226128182048838, guid: 6eab14c847dd3f744bdadba494e01920, type: 3}
+    peak: 0.58
+    reach: 1.657
+    lateral: -0.143
+    impact: 0.46
+    stride: 2.8
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  - clip: {fileID: 1827226128182048838, guid: 00c92090982257f48a8e48a31a72651d, type: 3}
+    travel: {fileID: 1827226128182048838, guid: 6eab14c847dd3f744bdadba494e01920, type: 3}
+    peak: 0.48
+    reach: 1.817
+    lateral: 0.075
+    impact: 0.46
+    stride: 2.8
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  support:
+  - clip: {fileID: 1827226128182048838, guid: e172550e8bb9cd240aee89b815bca165, type: 3}
+    travel: {fileID: 7400000, guid: 5708d772f255e5947bb05cce9889d754, type: 2}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.51
+    stride: 1.62
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  - clip: {fileID: 1827226128182048838, guid: 7d643cc39008f3e48aadf0bc4d9b04d1, type: 3}
+    travel: {fileID: 1827226128182048838, guid: 6eab14c847dd3f744bdadba494e01920, type: 3}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.51
+    stride: 2.8
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 1
+    hands: 0
+  - clip: {fileID: 1827226128182048838, guid: 6a3d0de95c5df9c4a9a59c8585e51c61, type: 3}
+    travel: {fileID: 1827226128182048838, guid: 6eab14c847dd3f744bdadba494e01920, type: 3}
+    peak: 0.46
+    reach: 0.7
+    lateral: 0
+    impact: 0.51
+    stride: 2.8
+    shot: 0
+    breath: 0
+    tail: 0
+    hover: 0
+    leap: 0
+    hands: 0
+  patterns: []
+--- !u!114 &8106102092660749257
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 53827883770907970}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21bc293b5c4ea2d479c2169db7d52468, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.KnightVeil
+  motion: {fileID: 11400000, guid: 431e436a0080e2544bd891b177ea6e62, type: 2}
+  smokeScale: 1.085
+  head: {fileID: 5351395721641559754}
+  neck: {fileID: 5351395721641559804}
 --- !u!4 &8279732423435391141 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5511039972372016763, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
@@ -133,6 +272,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 8279732423435391141}
     m_Modifications:
+    - target: {fileID: 3241074383454024996, guid: 908f51ee2a51f484f92928949bf10bc5, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3241074383459067292, guid: 908f51ee2a51f484f92928949bf10bc5, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -185,6 +328,16 @@ PrefabInstance:
 --- !u!95 &5351395721631983906 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 3241074383449803744, guid: 908f51ee2a51f484f92928949bf10bc5, type: 3}
+  m_PrefabInstance: {fileID: 7402055165379846850}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5351395721641559754 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3241074383459066888, guid: 908f51ee2a51f484f92928949bf10bc5, type: 3}
+  m_PrefabInstance: {fileID: 7402055165379846850}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5351395721641559804 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3241074383459066942, guid: 908f51ee2a51f484f92928949bf10bc5, type: 3}
   m_PrefabInstance: {fileID: 7402055165379846850}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &5351395721641559902 stripped

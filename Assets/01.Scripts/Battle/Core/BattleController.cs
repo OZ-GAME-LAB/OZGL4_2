@@ -27,7 +27,9 @@ namespace OZGL4.BattleCore
     /// 2. 공격(MP 1) / 방어(MP 1) 를 원하는 만큼
     /// 3. 턴 종료 → 적 쪽이 몬스터 행동을 하나씩 실행 → 승패 확인 → 1로
     /// </summary>
-    public sealed class BattleController
+    // 12/18 전찬우 수정 · 가방 효과 별도 파일 연결 · AI 확인 시 사용자에게 변경 안내
+    // public sealed class BattleController
+    public sealed partial class BattleController
     {
         private readonly IBattlePlayer player;
         private readonly IEnemySide enemySide;
@@ -42,6 +44,9 @@ namespace OZGL4.BattleCore
 
         /// <summary>기본 플레이어 상태 수신기 (강화 등 전투 안에서만 유지되는 효과)</summary>
         public PlayerBattleBuffs PlayerBuffs { get; } = new PlayerBattleBuffs();
+
+        /// <summary>마나 충전(ManaCharge) 상태 수신기. 아이템으로 마나를 회복하는 효과를 처리한다</summary>
+        public PlayerManaCharge ManaCharge { get; }
         public BattlePhase Phase { get; private set; } = BattlePhase.NotStarted;
 
         /// <summary>몇 번째 플레이어 턴인지 (1부터)</summary>
@@ -139,8 +144,10 @@ namespace OZGL4.BattleCore
                 enemies.Add(new EnemyState(spec));
             this.enemySide.Log += RelayLog;
 
-            // 상태 수신기 자동 등록: 기본 플레이어 버프, 그리고 플레이어·적 쪽이 수신기 인터페이스를 구현했으면 그것도
+            // 상태 수신기 자동 등록: 기본 플레이어 버프·마나 충전, 그리고 플레이어·적 쪽이 수신기 인터페이스를 구현했으면 그것도
             Statuses.AddPlayerReceiver(PlayerBuffs);
+            ManaCharge = new PlayerManaCharge(player);
+            Statuses.AddPlayerReceiver(ManaCharge);
             if ((object)player is IPlayerStatusReceiver playerReceiver) Statuses.AddPlayerReceiver(playerReceiver);
             if ((object)enemySide is IEnemyStatusReceiver enemyReceiver) Statuses.AddEnemyReceiver(enemyReceiver);
             Statuses.StatusApplied += OnStatusApplied;
@@ -163,6 +170,8 @@ namespace OZGL4.BattleCore
         {
             Statuses.StatusApplied -= OnStatusApplied;
             if ((object)enemySide is IStatusSource source) source.StatusRequested -= OnStatusRequested;
+            // 12/18 전찬우 수정 · 가방 피격 구독 해제 · AI 확인 시 사용자에게 변경 안내
+            Pack?.Dispose();
             enemySide.Log -= RelayLog;
             enemySide.Dispose();
         }
@@ -186,11 +195,16 @@ namespace OZGL4.BattleCore
             if (target == null) return;
 
             player.UseMp(1);
-            int applied = enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
+            // 12/18 전찬우 수정 · 기본 공격도 여운·표식 사용 · AI 확인 시 사용자에게 변경 안내
+            // int applied = enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
+            int applied = Pack != null ? Pack.Basic(target.Slot,Setup.PlayerAttack) :
+                enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
             bool wasAlive = !target.IsDead;
             target.SetHp(enemySide.GetHp(target.Slot));
             EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
             if (wasAlive && target.IsDead) EnemyDied?.Invoke(target.Slot);
+            // 12/18 전찬우 · 기본 공격 명중 후 표식과 여운을 한 번만 소모 · AI 검토 시 사용자에게 공유
+            Pack?.FinishBasic(target.Slot);
 
             AfterPlayerAction();
         }
@@ -297,9 +311,17 @@ namespace OZGL4.BattleCore
             if (Phase != BattlePhase.PlayerTurn) return;
 
             Phase = BattlePhase.EnemyTurn;
+            // 12/18 전찬우 · 화상으로 전투가 끝나면 적 행동 생략 · AI 검토 시 사용자에게 공유
+            Pack?.BeforeEnemy();
+            if (Pack != null && CheckEnd()) return;
             enemySide.BeginEnemyTurn(guardedThisTurn);
             while (!player.IsDead && enemySide.TryPlayNext(out EnemyTurnStep step))
+                // 12/18 전찬우 · 적 행동마다 방패 반사 피해를 먼저 반영한 뒤 결과 전달 · AI 검토 시 사용자에게 공유
+                // EnemyActed?.Invoke(step);
+            {
+                Pack?.AfterEnemy(step);
                 EnemyActed?.Invoke(step);
+            }
 
             // 회복·반사 등으로 바뀐 적 HP를 옮겨 적는다
             SyncEnemies();
@@ -329,10 +351,18 @@ namespace OZGL4.BattleCore
             Turn++;
             Phase = BattlePhase.PlayerTurn;
             guardedThisTurn = false;
-            player.RefillMp();
+            // 12/18 전찬우 수정 · 등불 충전과 태양 방패 이월 · AI 확인 시 사용자에게 변경 안내
+            // player.RefillMp();
+            // player.ResetBlock();
+            if (Pack == null || Turn == 1) player.RefillMp();
+            else player.RestoreMp(Pack.ManaRefill);
+            int keep = Pack?.CarryBlock ?? 0;
             player.ResetBlock();
+            if (keep > 0) player.AddBlock(keep);
             enemySide.OnPlayerTurnStarted();
             Statuses.NotifyPlayerTurnStarted(Turn);
+            // 12/18 전찬우 · 턴 시작 알림 전에 가방의 턴당 사용 제한 초기화 · AI 검토 시 사용자에게 공유
+            Pack?.BeginTurn();
             TurnStarted?.Invoke(Turn);
             Changed?.Invoke();
         }
@@ -357,6 +387,8 @@ namespace OZGL4.BattleCore
             else if (EnemyHp == 0) Phase = BattlePhase.Won;
             else return false;
 
+            // 12/18 전찬우 · 전투 종료 후 피격으로 이전 무기에 분노가 쌓이는 문제 방지 · AI 검토 시 사용자에게 공유
+            Pack?.Dispose();
             Statuses.ClearAll();
             BattleEnded?.Invoke(Phase == BattlePhase.Won);
             Changed?.Invoke();

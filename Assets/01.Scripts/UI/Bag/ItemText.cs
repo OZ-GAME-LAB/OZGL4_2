@@ -1,0 +1,182 @@
+namespace GameLab.UI
+{
+    internal static class ItemText
+    {
+        // 기존 무기는 첫 마력 부여로 고유 효과 강화
+        static bool ChangesEffect(ItemRecord data) => data.category==ItemCategory.Weapon &&
+            data.id is >=11001 and <=11014;
+
+        internal static int BaseAmount(ItemRecord data,int rank) =>
+            data.value+(ChangesEffect(data)
+                ? System.Math.Max(0,rank-1) : rank);
+
+        internal static string Summary(BagItem item,int bonus=0)
+        {
+            if(item.Awakened)return Rule(item);
+            var d=item.Record;
+            int amount=BaseAmount(d,item.Enhancement)+bonus;
+            if(item.Enhancement==0 || !ChangesEffect(d))return Summary(d,amount);
+            string hit=d.Effect switch {
+                EffectKey.Burn=>$"화상 {amount} × {d.duration}",
+                EffectKey.Pierce=>$"방어 무시 피해 {amount}",
+                _=>$"피해 {amount}"
+            };
+            return $"{hit} · {FirstEffect(d)}";
+        }
+
+        internal static string Summary(ItemRecord d,int n)
+        {
+            return d.effectKey switch {
+                "PhysicalDamage" or "ArcaneDamage" or "SiegeHammer" or "WindBow" or "SteelCrossbow" or "Flail" or "Censer"=>$"피해 {n} · {Compact(d)}",
+                "Crescent"=>$"방어도 {n} · 방패 뒤에 두 배",
+                "MassWeaken"=>$"모든 적 공격력 -{n}",
+                "Pierce"=>$"방어 무시 피해 {n}",
+                "Block"=>$"이번 턴 방어도 +{n}",
+                "Heal"=>$"체력 {n} 회복",
+                "Mana"=>$"마나 {n} 회복",
+                "Burn"=>$"{d.duration}턴 동안 매 턴 피해 {n}",
+                "Boost"=>$"{d.duration}턴 동안 첫 직격 +{n}",
+                "Weaken"=>$"{d.duration}턴 동안 적 공격력 -{n}",
+                "SealBuff"=>"이번 턴에 적의 첫 강화 차단",
+                "SealedPact"=>"보석 획득 · 다음 상점까지 가방에 고정",
+                "ArenaToken"=>"다음 상점에서 무기 목록 1회 교체",
+                "None" when d.id==Gauntlet.FadedShard=>"세 가지 빛이 어른거립니다.",
+                "WedgeAmber"=>$"그로기 1~9일 때 인접 무기 그로기 +{n}",
+                "RemedyPouch"=>$"회복약 {d.value}병 보관 · 클릭 시 한 병 사용",
+                "TwinRuby"=>$"인접 무기 교대 시 두 번째 직격 +{n}",
+                "EchoPearl"=>$"인접한 봉과 지팡이의 여운 최대 {n}겹",
+                "Feather"=>$"빈칸 인접 시 첫 피격 방어도 +{n}",
+                "PulseCore"=>$"장비 2개 이상 연쇄 시 마나 {n} 절약",
+                "StraightPipe"=>"직선으로 연결 · 코어와 홍옥 효과 전달",
+                "ElbowPipe"=>"연결 방향을 직각으로 전환",
+                "ForkPipe"=>"두 갈래로 분기 · 시계 방향 발동",
+                "Gate"=>"거리에 따라 화상 · 그로기 · 약화",
+                "Ember"=>$"{d.duration}턴 동안 매 턴 화상 피해 {n}",
+                "Moonwell"=>$"턴마다 마나 회복 +{n} · 중복 불가",
+                "GamblerDie"=>$"인접 무기 2종부터 무작위 첫 타 +{n}",
+                "BladeWheel"=>$"인접 무기 추첨 · 추가 1종당 +{n}%",
+                "AdjacentAttackBonus"=>$"턴마다 인접 무기 첫 직격 +{n}",
+                "ColumnAttackBonus"=>$"턴마다 같은 열 무기 첫 직격 +{n}",
+                "RowBlockBonus"=>$"턴마다 같은 행 첫 방패 방어도 +{n}",
+                _=>d.description
+            };
+        }
+
+        internal static string GemRule(EffectKey key,int amount) => key switch
+        {
+            EffectKey.AdjacentAttackBonus=>$"매 턴 연결된 무기의 첫 직격에\n피해를 {amount} 더합니다.",
+            EffectKey.ColumnAttackBonus=>$"매 턴 같은 열 무기의 첫 직격에\n피해를 {amount} 더합니다.",
+            EffectKey.RowBlockBonus=>$"매 턴 같은 행에서 처음 방패를 쓰면\n방어도를 {amount} 더 얻습니다.",
+            _=>string.Empty
+        };
+
+        internal static string Rule(BagItem item)
+        {
+            var d=item.Record;
+            int amount=BaseAmount(d,item.Enhancement);
+            bool plus=item.Enhancement>0;
+            return d.Effect switch
+            {
+                EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus or EffectKey.RowBlockBonus => GemRule(d.Effect,amount),
+                EffectKey.Block when d.id==12003=>"주문 피해를 전부 막으면\n최대 4까지 되돌려 줍니다.",
+                EffectKey.Block when d.id==12005=>"남은 방어도 중 최대 5를\n다음 턴으로 넘깁니다.",
+                EffectKey.Block=>$"이번 턴에 방어도를 {amount} 얻습니다.",
+                EffectKey.Weaken=>$"{d.duration}턴 동안 적 하나의 공격력을\n{amount} 낮춥니다.",
+                EffectKey.Heal=>$"체력을 {amount} 회복합니다.\n사용한 자리는 빈칸이 됩니다.",
+                EffectKey.Mana=>$"마나를 {amount} 회복합니다.\n최대치는 넘지 않습니다.",
+                EffectKey.Gate=>"투사체가 문을 통과하면 무기와의\n거리에 따라 효과가 달라집니다.",
+                EffectKey.WindBow=>plus?"빈칸당 피해 +1. 첫 사격이 빈칸을\n2개 이상 지나면 피해를 2 더합니다.":"화살이 빈칸을 지날 때마다\n피해가 1 증가합니다.",
+                EffectKey.SteelCrossbow=>plus?"첫 사격은 그로기를 4 쌓고\n그 뒤로는 3씩 쌓습니다.":"빈칸 수와 관계없이 매 사격마다\n그로기를 3 쌓습니다.",
+                EffectKey.PulseCore=>"화살촉 방향으로 이어진 장비와\n룰렛을 차례로 씁니다. 두 번 이상\n발동하면 마나를 1 아낍니다.",
+                EffectKey.EchoPearl=>"인접한 마법봉과 지팡이의 여운이\n최대 3겹까지 쌓입니다.",
+                EffectKey.WedgeAmber=>"적의 그로기가 1~9일 때 인접 무기가\n쌓는 그로기가 2 늘어납니다.\n황옥이 여러 개여도 턴당 한 번입니다.",
+                EffectKey.TwinRuby=>"인접한 두 무기를 번갈아 쓰면\n두 번째 직격 피해가 3 증가합니다.\n턴마다 한 번 발동합니다.",
+                EffectKey.GamblerDie=>"인접한 무기가 2종 이상이면\n매 턴 무작위로 하나를 골라\n첫 직격에 피해를 2 더합니다.",
+                EffectKey.BladeWheel=>"인접한 직격 무기 중 하나를 씁니다.\n두 번째 종류부터 한 종류당\n직격 피해가 20% 증가합니다.",
+                EffectKey.RemedyPouch=>$"작은 회복약  {item.Bottles} / {d.value}병\n전투 중 누르면 한 병을 마십니다.",
+                EffectKey.Crescent=>"이번 턴에 방패를 먼저 썼다면\n기본 방어도를 두 배로 얻습니다.",
+                EffectKey.Flail=>$"지난 턴에 막은 피해만큼 첫 타격이\n강해집니다. 최대 +{(plus?6:4)}까지 적용됩니다.",
+                EffectKey.SealBuff=>"선택한 적이 이번 턴에 받는 첫 강화를 막습니다.",
+                EffectKey.MassWeaken=>$"모든 적의 공격력이 이번 턴에 {amount} 감소합니다.",
+                EffectKey.Burn=>$"{d.duration}턴 동안 화상 피해를 {amount}씩 줍니다.\n이미 불붙은 적을 맞히면 양옆 적도\n{(plus?3:2)}턴 동안 불이 붙습니다.",
+                _=>d.id switch {
+                    11001=>$"같은 적을 연속으로 베면\n두 번째 피해가 {(plus?4:2)} 증가합니다.\n턴마다 한 번 발동합니다.",
+                    11002=>plus?"여운 1겹이 다음 내 턴까지 남아\n다음 직격에 피해를 3 더합니다.":"이번 턴에 여운 1겹을 남겨\n다음 직격에 피해를 3 더합니다.",
+                    11003=>plus?"방어를 무시합니다. 첫 공격으로\n방어를 뚫으면 그로기 +2.\n다음 직격도 방어를 무시합니다.":"적의 방어를 무시합니다.\n방어 중인 적을 맞히면\n다음 직격도 방어를 무시합니다.",
+                    11004=>$"적을 그로기 상태로 만들면\n양옆 적도 그로기가 {(plus?3:2)} 쌓입니다.",
+                    11006=>plus?"표식을 남깁니다. 이번 턴의 다음\n직격이 옆 적을 맞히면 표식이 있는\n적에게 피해 4와 그로기 2를 줍니다.":"표식을 남깁니다. 이번 턴의\n다음 직격이 옆 적을 맞히면\n표식이 있는 적도 피해를 4 받습니다.",
+                    11007=>plus?"체력을 잃으면 분노 +1, 최대 3.\n한 겹당 피해를 2 더합니다.\n3겹을 쓰면 1겹이 남습니다.":"체력을 잃으면 분노가 1 쌓입니다.\n최대 3까지 모아 공격할 때 쓰고\n한 겹당 피해를 2 더합니다.",
+                    11008=>plus?"다음 내 턴까지 여운 2겹을 남겨\n다음 직격에 피해 6과 그로기 2를\n더합니다.":"여운 2겹이 다음 내 턴까지 남아\n다음 직격에 피해를 6 더합니다.",
+                    11009=>plus?"낫 안쪽 한 칸을 비워 두면\n양옆 적에게도 피해 4와\n그로기 1을 줍니다.":"낫 안쪽 한 칸을 비워 두면\n양옆 적에게도 피해를 4씩 줍니다.",
+                    11010=>plus?"첫 공격은 그로기를 7 쌓고\n그 뒤로는 6씩 쌓습니다.":"그로기를 6 쌓습니다. 10을 채우면\n적의 다음 행동을 막습니다.",
+                    11015=>"매 턴 첫 타에 울림을 남깁니다.\n같은 턴에 다른 종류의 무기로 그 적의\n그로기를 쌓으면 2만큼 더 쌓입니다.",
+                    11016=>"인접 보석마다 매 턴 힘 +1.\n자루 옆 빈칸에 막타로 보석 1개 획득.\n그로기 중엔 35% 확률로 전투당 1개 더.",
+                    Gauntlet.FadedShard=>"빛에 비추면 안쪽에 세 가지 색이\n어른거립니다.",
+                    11017 when item.Awakened=>"남은 마나를 모두 씁니다.\n3 이상이면 강화 공격이 나갑니다.",
+                    11017=>item.Kills>=Gauntlet.MaxKills?"권갑이 완성됐습니다.\n더는 처치로 강해지지 않습니다.":"직접 처치하면 기본 피해가 오릅니다.\n전투당 두 번, 권갑 하나당 여섯 번까지\n강해집니다.",
+                    11014=>plus?"남은 화상 피해 한 번을 즉시 줍니다.\n첫 공격에는 화상 피해를 2 더합니다.":"남은 화상 피해 한 번을\n즉시 줍니다.",
+                    14003=>"2턴 동안 매 턴 첫 직격에\n피해를 3 더합니다.",
+                    14005=>$"적의 방어를 무시하고 피해를 {amount} 줍니다.\n한 번 쓰면 사라집니다.",
+                    15002=>"마주 보는 두 칸을 잇습니다.\n맥동 코어나 홍옥의 효과를 전달합니다.",
+                    15003=>"연결 방향을 직각으로 꺾습니다.\n전투 전에 돌려서 맞춰 두세요.",
+                    15004=>"들어온 방향을 뺀 두 갈래로\n힘을 보냅니다. 위쪽부터\n시계 방향으로 발동합니다.",
+                    15006=>$"{d.duration}턴 동안 화상 피해를 {amount}씩 줍니다.\n여러 번 써도 피해량은 같습니다.",
+                    15007=>"턴마다 마나를 1 더 회복합니다.\n최대 마나는 그대로입니다.",
+                    16001=>"보석을 미리 받습니다.\n다음 상점에 도착할 때까지\n계약서가 가방에 고정됩니다.",
+                    16002=>"투기장 무기 대신 받는 증표입니다.\n다음 상점에서 무기 목록을\n한 번 바꿀 수 있습니다.",
+                    _=>d.description
+                }
+            };
+        }
+
+        internal static bool ShowTier(ItemRecord d) =>
+            d.category is ItemCategory.Armor or ItemCategory.Gem or ItemCategory.Support;
+
+        internal static string Category(ItemRecord d) => d.category switch
+        {
+            ItemCategory.Weapon => "무기",
+            ItemCategory.Armor => "방어",
+            ItemCategory.Gem => "보석",
+            ItemCategory.Consumable => "소모품",
+            ItemCategory.Support => "보조",
+            ItemCategory.Event => "이벤트",
+            _ => string.Empty
+        };
+
+        internal static string Tier(ItemRecord d) => $"{(int)d.tier + 1}티어";
+        internal static string Type(ItemRecord d) =>
+            ShowTier(d) ? $"{Category(d)}   ·   {Tier(d)}" : Category(d);
+
+        internal static string Compact(ItemRecord d) => d.id switch {
+            11001=>"연속 베기 +2",11002=>"여운 +1",11003=>"방어 관통",11004=>"그로기 확산",11005=>"화상 4 × 2",
+            11006=>"표식 피해 4",11007=>"분노당 +2",11008=>"여운 +2",11009=>"양옆 피해 4",11010=>"그로기 6",
+            11011=>"빈칸당 +1",11012=>"그로기 3",11013=>"막은 피해 추가",11014=>"화상 1회 당김",
+            11015=>"울림으로 그로기 +2",11016=>"인접 보석으로 성장 · 채굴",11017=>Gauntlet.Progress(d.value),
+            Gauntlet.FadedShard=>"빛바랜 조각",
+            13013=>"인접 무기 그로기 +2",
+            12001=>"방어도 +5",12002=>"약화 2 × 2",12003=>"주문 반사",12004=>"강화 1회 차단",12005=>"최대 5 이월",
+            12006=>"약화 2",12007=>"방패 뒤에 두 배",
+            13010=>"빈칸과 인접 시 +4",13011=>"서로 다른 무기 연속 사용",13012=>"인접한 봉·지팡이",
+            14003=>"첫 타 +3 × 2턴",14004=>"약화 3 × 2",
+            15001=>"연쇄 마나 −1",15002=>"직선으로 연결",15003=>"직각으로 연결",15004=>"위부터 시계 방향",
+            15005=>"화상 · 그로기 · 약화",15006=>"화상 2 × 2",15007=>"중복 적용 불가",15008=>"회복약 4병",
+            15009=>"첫 직격 +2",15010=>"종류당 +20%",16001=>"다음 상점에서 해제",16002=>"상점에서 무기 교체",
+            _=>d.description
+        };
+        internal static string Forge(ItemRecord d,int rank,int bonus)
+        {
+            int amount=BaseAmount(d,rank);
+            if(d.category!=ItemCategory.Weapon)return Summary(d,amount+bonus);
+            if(rank>1 || !ChangesEffect(d))
+                return d.Effect==EffectKey.Burn?$"화상 {amount} × {d.duration}":$"직격 피해 {amount+bonus}";
+            return rank==0?Compact(d):FirstEffect(d);
+        }
+
+        static string FirstEffect(ItemRecord d) => d.id switch {
+            11001=>"연속 베기 +4",11002=>"여운 1턴 연장",11003=>"첫 방어 관통 시 그로기 +2",11004=>"그로기 3 확산",
+            11005=>"번진 불 1턴 연장",11006=>"표식에 그로기 +2",11007=>"최대 분노 시 1 유지",11008=>"여운에 그로기 +2",
+            11009=>"양옆 그로기 +1",11010=>"첫 그로기 7",11011=>"첫 사격 빈칸 2개부터 +2",11012=>"첫 그로기 4",
+            11013=>"막은 피해 최대 +6",11014=>"첫 화상 발동 +2",_=>Compact(d)
+        };
+    }
+}

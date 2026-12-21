@@ -8,13 +8,17 @@ namespace GameLab.UI
     internal sealed class MerchantStock
     {
         readonly Dictionary<BagItem,int> quotes=new();
+        readonly HashSet<BagItem> originalWeapons=new();
         public BagInventory Grid {get;}
         public Vector2Int Extent {get;}
 
+        readonly BagItem linkedItem;
+        internal BagItem LinkedItem => Grid.Items.Contains(linkedItem) ? linkedItem : null;
         readonly System.Func<ItemData,int> retail;
-        public MerchantStock(ItemData[] goods,int[] prices,BagInventory player,int minSide=3,System.Func<ItemData,int> retail=null)
+        public MerchantStock(ItemData[] goods,BagInventory player,System.Func<ItemData,int> retail,
+            int minSide=3,ItemData linked=null)
         {
-            this.retail=retail;
+            this.retail=retail ?? throw new System.ArgumentNullException(nameof(retail));
             var layout=goods.OrderByDescending(x=>x.Data.height)
                 .ThenBy(x=>x.Data.height==1?(int)x.Data.category:0)
                 .ThenBy(x=>x.Data.height==1?x.Data.id:0).ToList();
@@ -45,14 +49,46 @@ namespace GameLab.UI
             var remaining=new List<BagItem>(Grid.Items);
             for(int i=0;i<goods.Length;i++){
                 var item=remaining.Find(it=>it.Data==goods[i]);
-                quotes.Add(item,prices[i]);
+                quotes.Add(item,retail(goods[i]));
+                if (goods[i] == linked) linkedItem = item;
+                if(item.Record.category==ItemCategory.Weapon)originalWeapons.Add(item);
                 remaining.Remove(item);
             }
         }
 
         // Retain the exact quote for a buyback, including duplicate stacks with different ranks.
+        // 판매한 장비와 재구매 가격은 유지
+        internal int Exchange(BagInventory player,BagItem token,ItemData[] alternatives)
+        {
+            if (token==null || token.Record.Effect!=EffectKey.ArenaToken || player.Find(token.Uid)!=token ||
+                player.IsExpanding || Grid.IsExpanding) return 0;
+            var excluded=Grid.Items.Select(it=>it.Record.id).ToHashSet();
+            var weapons=Grid.Items.Where(originalWeapons.Contains).OrderByDescending(it=>it.Size.x*it.Size.y).ToArray();
+            int swaps=0;
+            foreach(var old in weapons)
+            {
+                var next=alternatives.FirstOrDefault(x=>x && x.Data.category==ItemCategory.Weapon &&
+                    !excluded.Contains(x.Data.id) && Grid.CanPlace(x.Data,old.Position,old));
+                if(!next || !Grid.Remove(old))continue;
+                if(!Grid.TryAddAt(next,old.Position,out var replacement))
+                {
+                    Grid.TryAddAt(old.Data,old.Position,out var restored);
+                    if(restored!=null){quotes[restored]=Price(old);originalWeapons.Add(restored);}
+                    quotes.Remove(old);
+                    originalWeapons.Remove(old);
+                    continue;
+                }
+                originalWeapons.Remove(old);
+                quotes.Remove(old);
+                quotes[replacement]=retail(next);
+                excluded.Add(next.Data.id);
+                swaps++;
+            }
+            if (swaps>0)player.Remove(token);
+            return swaps;
+        }
         public int Price(BagItem item)=>quotes.TryGetValue(item,out int price)?price:
-            retail!=null?Mathf.Max(1,retail(item.Data)/2):item.Record.id==11001?7:4;
+            Mathf.Max(1,retail(item.Data)/2);
 
         public sealed class Offer : System.IDisposable
         {
@@ -76,14 +112,20 @@ namespace GameLab.UI
                 Amount=shop.Price(item);
                 from=selling?player:shop.Grid;
                 to=selling?shop.Grid:player;
+                if(!item.CanRemove || item.Record.category==ItemCategory.Event)return;
                 if(from.IsExpanding || to.IsExpanding || from.Find(item.Uid)!=item
                     || rank<0 || rank>InventoryActions.MaxEnhancement
                     || (rank>0 && item.Record.category==ItemCategory.Consumable))return;
                 draft=new BagInventory.Arrangement(to,new[]{item.Data},1);
                 var copy=draft.Offers[0];
+                copy.Kills=item.Kills;
+                copy.Awakened=item.Awakened;
                 int turns=(pose??item).QuarterTurns;
                 for(int i=0;i<turns;i++)draft.Rotate(copy,1);
-                if(pose==null?draft.Pack(copy):draft.Pack(copy,pose.Position))Placement=copy;
+                bool packed = pose != null
+                    ? draft.Pack(copy, pose.Position)
+                    : (!selling && item == shop.LinkedItem && MarketCatalog.TryLink(draft)) || draft.Pack(copy);
+                if (packed) Placement = copy;
             }
 
             public bool Commit(int gold,out BagItem received)
@@ -101,7 +143,7 @@ namespace GameLab.UI
                     return false;
                 }
                 shop.quotes.Remove(Item);
-                if(Selling || shop.retail==null)shop.quotes[added]=Amount;
+                if(Selling)shop.quotes[added]=Amount;
                 received=added;
                 return true;
             }

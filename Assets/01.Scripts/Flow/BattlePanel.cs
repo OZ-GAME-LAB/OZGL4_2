@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -15,6 +15,12 @@ public sealed class BattlePanel : MonoBehaviour
     [SerializeField] private UnityEvent won, lost;
 
     private TurnBattle battle;
+
+    // 12/18 신영준 추가 · 플레이어를 실행 중에 생성하므로 생성하는 쪽(PlayerSpawner)이 Awake 전에 넘김
+    public void InitPlayer(PlayerStatus playerStatus)
+    {
+        player = playerStatus;
+    }
 
     public void Begin()
     {

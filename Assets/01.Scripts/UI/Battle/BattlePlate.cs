@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using OZGL4.BattleCore;
+using OZGL4.Monsters;
 using Key = MonsterActionKey;
 
 namespace GameLab.UI
@@ -23,8 +24,18 @@ namespace GameLab.UI
         readonly Sprite normal, focused;
         readonly int order;
         static readonly int IconId=Shader.PropertyToID("_Icon"), TileId=Shader.PropertyToID("_Tile"),
-            HealthId=Shader.PropertyToID("_Health"), LossId=Shader.PropertyToID("_Loss");
+            HealthId=Shader.PropertyToID("_Health"), LossId=Shader.PropertyToID("_Loss"),
+            PreviewId=Shader.PropertyToID("_Preview"), StaggerId=Shader.PropertyToID("_Stagger");
+        int stagger=-1;
+        internal bool ShowingGroggy=>stagger>=MonsterCondition.Threshold;
+        float initialStagger,staggerAt;
+        Vector4 lastGauge;
         int maxHealth=1;
+        readonly bool originalRichText;
+        int predictedLoss;
+        float revealStart;
+        bool revealing;
+        string predictedLabel;
         public string Name=>text[3].text;
 
         public BattlePlate(UiWidget[] labels, BattleSymbols symbols, int index)
@@ -43,6 +54,8 @@ namespace GameLab.UI
             HudLayout.Line(text[1],22,19,28,16.8f,TextAlignmentOptions.Midline);
             HudLayout.Line(text[3],18,57,98,17.4f,min:14);
             HudLayout.Line(text[4],119,57,74,16.8f,TextAlignmentOptions.MidlineRight,13);
+            originalRichText=text[4].richText;
+            text[4].richText=true;
             text[1].text=order.ToString();
             text[0].color=text[3].color=new Color32(255,240,211,255);
             text[4].color=new Color32(231,214,191,255);
@@ -55,17 +68,102 @@ namespace GameLab.UI
             text[1].color=active?new Color32(54,29,16,255):new Color32(250,222,176,255);
         }
 
-        public void Predict(int loss)=>panel.SetFloat(LossId,(float)loss/maxHealth);
+        // 타격 시점에 확정된 수치만 채우고 예상 구간은 따로 표시
+        internal void ShowStagger(int next)
+        {
+            if(next==stagger)return;
+            initialStagger=stagger<0 || next<=0?next:lastGauge.x;
+            stagger=next;
+            staggerAt=Time.unscaledTime;
+        }
 
-        public void Update(EnemyState enemy, EncounterEnemySide source, BattlePhase phase, string amount)
+        internal void DrawStagger(int forecast,bool reduced)
+        {
+            if(stagger<0)return;
+            const int limit=MonsterCondition.Threshold;
+            float amount=reduced?stagger:Mathf.SmoothStep(initialStagger,stagger,(Time.unscaledTime-staggerAt)/.18f);
+            var value=new Vector4(amount,forecast>stagger?forecast:0,stagger>=limit?1:0,limit);
+            if(lastGauge==value)return;
+            lastGauge=value;
+            panel.SetVector(StaggerId,value);
+        }
+
+        internal int ShownHp {get;private set;}
+        internal void ShowHealth(int hp)
+        {
+            ShownHp=hp;
+            panel.SetFloat(HealthId,(float)hp/maxHealth);
+            Predict(0,false);
+            text[4].text=$"{hp} / {maxHealth}";
+        }
+
+        // public void Predict(int loss)=>panel.SetFloat(LossId,(float)loss/maxHealth);
+        public void Predict(int loss,bool reduced)
+        {
+            if(predictedLoss!=loss){
+                predictedLoss=loss;
+                panel.SetFloat(LossId,(float)loss/maxHealth);
+                revealing=loss>0;
+                if(loss==0){
+                    text[4].text=$"{ShownHp} / {maxHealth}";
+                    predictedLabel=null;
+                    return;
+                }
+                revealStart=Time.unscaledTime;
+                var space=ShownHp>=100?"":" ";
+                predictedLabel=$"<color=#F1E2CE>{ShownHp}</color><color=#E6B876><size=88%>{space}→{space}</size></color><color=#FFDD88><b>{ShownHp-loss}</b></color>";
+            }
+            if(loss==0)return;
+            if(text[4].text!=predictedLabel)text[4].text=predictedLabel;
+            if(!revealing)return;
+            const float sweep=.42f;
+            float elapsed=reduced?sweep:Time.unscaledTime-revealStart;
+            float blend=Mathf.SmoothStep(0,1,elapsed/.125f);
+            float trace=Mathf.Lerp(1.4f,-.4f,elapsed/sweep);
+            panel.SetVector(PreviewId,new Vector4(blend,trace,0,0));
+            revealing=elapsed<sweep;
+        }
+
+        public void Update(EnemyState enemy, EncounterEnemySide source, BattlePhase phase, string amount, BattleIntentView details)
         {
             maxHealth=Mathf.Max(1,enemy.MaxHp);
+            bool changed=ShownHp!=enemy.Hp;
+            ShownHp=enemy.Hp;
+            if(changed)Predict(0,false);
             panel.SetFloat(HealthId,(float)enemy.Hp/maxHealth);
+            if(details)details.Clear(order-1);
+            text[0].color=new Color32(255,240,211,255);
+            text[2].color=new Color32(255,203,127,255);
+            var condition=source?.ItemTarget?.Condition(enemy.Slot);
+            if(condition?.SkipAction==true){
+                if(details)details.Show(order-1,enemy.Slot,null,source.ActiveEffects(enemy.Slot));
+                Intent(art.inspect,details?"행동 불가":"그로기");
+                text[0].color=BattleIntentView.Stunned;
+                return;
+            }
             if(phase==BattlePhase.EnemyTurn && source!=null && source.Acted(enemy.Slot)){
                 Intent(art.inspect,"행동 완료");
                 return;
             }
             var step=source?.PreviewStep(enemy.Slot);
+            if(details && phase==BattlePhase.PlayerTurn){
+                var state=source.ActiveEffects(enemy.Slot);
+                details.Show(order-1,enemy.Slot,step,state);
+                if(state.interrupted){
+                    Intent(art.inspect,"시전 차단");
+                    text[0].color=BattleIntentView.Positive;
+                    return;
+                }
+                if(step!=null && step.Action.key==Key.Heal && step.Target>=0){
+                    var target=details.Recipient(step.Target);
+                    if(target!=null){
+                        int gain=Mathf.Min(step.Action.value,target.MaxHp-target.Hp);
+                        Intent(art.heal,$"{step.Target+1}번 회복",$"+{gain}");
+                        text[0].color=text[2].color=BattleIntentView.Positive;
+                        return;
+                    }
+                }
+            }
             if(step==null){
                 if(source==null && amount.Length>0)Intent(art.sword,"공격",amount);
                 else Intent(art.inspect,phase is BattlePhase.Won or BattlePhase.Lost?"전투 종료":"행동 미공개");
@@ -112,6 +210,10 @@ namespace GameLab.UI
 
         public void Release()
         {
+            if(text[4]){
+                Predict(0,false);
+                text[4].richText=originalRichText;
+            }
             if(frame && frame.material==panel)frame.material=null;
             Object.Destroy(panel);
         }

@@ -75,7 +75,7 @@ namespace GameLab.UI
 
         public void Refresh()
         {
-            if (!palette) return;
+            if (!enabled || !palette) return;
             if (!button) button = GetComponent<Button>();
             allowed = button.IsInteractable();
             var current = Current;

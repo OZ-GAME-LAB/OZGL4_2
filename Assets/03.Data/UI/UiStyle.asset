@@ -18,3 +18,4 @@ MonoBehaviour:
   feedback: {fileID: 11400000, guid: 384038049147e794085a080ef0106bf2, type: 2}
   sounds: {fileID: 11400000, guid: e3e039efb77368a48a8d33d511622dcb, type: 2}
   bag: {fileID: 11400000, guid: 4fe4a4890788b2e4b957a51416a5ce32, type: 2}
+  mapIllustrations: {fileID: 2800000, guid: 42104aadfa354214ca69469adc765133, type: 3}

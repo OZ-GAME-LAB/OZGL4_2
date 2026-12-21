@@ -3,6 +3,9 @@ Shader "GameLab/UI/InventoryLinks"
     Properties
     {
         [PerRendererData] _MainTex ("Sprite",2D)="white"{}
+        [HideInInspector] _Flight("Flight",Vector)=(0,0,0,0)
+        [HideInInspector] _GateSpec("Gate",Vector)=(0,0,0,0)
+        [HideInInspector] _PulseSpec("Pulse",Vector)=(0,0,0,0)
         _StencilComp("Stencil Comparison",Float)=8
         _Stencil("Stencil ID",Float)=0
         _StencilOp("Stencil Operation",Float)=0
@@ -21,14 +24,16 @@ Shader "GameLab/UI/InventoryLinks"
         Pass
         {
             CGPROGRAM
+            #pragma editor_sync_compilation
+            #pragma multi_compile_local _ BAG_FLIGHT BAG_RELAY
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_local _ UNITY_UI_CLIP_RECT
             #pragma multi_compile_local _ UNITY_UI_ALPHACLIP
             #include "UnityCG.cginc"
             #include "UnityUI.cginc"
-            struct V { float4 vertex:POSITION; float4 color:COLOR; float4 uv:TEXCOORD0; };
-            struct F { float4 pos:SV_POSITION; half4 color:COLOR; float4 uv:TEXCOORD0; float2 local:TEXCOORD1; };
+            struct V { float4 vertex:POSITION; float4 color:COLOR; float4 uv:TEXCOORD0; float4 relay:TEXCOORD1; };
+            struct F { float4 pos:SV_POSITION; half4 color:COLOR; float4 uv:TEXCOORD0; float2 local:TEXCOORD1; float4 relay:TEXCOORD2; };
             float4 _ClipRect;
             F vert(V v)
             {
@@ -36,6 +41,7 @@ Shader "GameLab/UI/InventoryLinks"
                 o.pos=UnityObjectToClipPos(v.vertex);
                 o.color=v.color;
                 o.uv=v.uv;
+                o.relay=v.relay;
                 o.local=v.vertex.xy;
                 return o;
             }
@@ -49,6 +55,11 @@ Shader "GameLab/UI/InventoryLinks"
                 #endif
             }
 
+            #if defined(BAG_FLIGHT)
+            #include "BattleShot.hlsl"
+            #elif defined(BAG_RELAY)
+            #include "BattleRelay.hlsl"
+            #else
             half4 contact(float2 p, float t, float distant)
             {
                 // The metal lip stays readable at the peak of the one-shot reflection.
@@ -137,11 +148,38 @@ Shader "GameLab/UI/InventoryLinks"
                 return half4(light*life*(1-smoothstep(.02,.11,edge)),0);
             }
 
+            half4 filament(float3 uv)
+            {
+                float d=uv.y*8;
+                float t=.01+smoothstep(0,1,uv.z*.86/.75)*1.46;
+                float q=t-uv.x;
+                float dash=frac(uv.x/(max(.0005,fwidth(uv.x))*10));
+                float trail=smoothstep(-.09,.03,q)*(1-smoothstep(.05,.39,q));
+                float core=exp2(-d*d*2.6);
+                float glow=exp2(-d*d*.33);
+                float bead=exp2(-850*q*q);
+                float3 light=shade(float3(.48,.94,.85))*((.031+.27*trail)*glow+(.24+.58*trail)*core);
+                light+=shade(float3(1,.95,.68))*bead*(core*.89+.36*glow);
+                float mask=saturate(smoothstep(.08,.2,dash)*(1-smoothstep(.53,.76,dash))+bead);
+                return half4(light*lerp(.24,1,mask),.10*core)*smoothstep(0,.1,t);
+            }
+
+            half4 spentContact(float2 xy)
+            {
+                float2 m=abs(xy*32);
+                float r=m.x+m.y*.78;
+                float edge=smoothstep(2.99,4.07,r)*(1-smoothstep(4.1,5.3,r));
+                float cover=1-smoothstep(4.7,6,r);
+                return half4(lerp(shade(float3(.15,.105,.087)),shade(float3(.76,.58,.4)),edge)*.9,.87)*cover;
+            }
+
             half4 frag(F i):SV_Target
             {
                 float4 uv=i.uv;
                 half4 c;
-                if(uv.w>4.5)c=glint(uv);
+                if(uv.w>7.5)c=spentContact(uv.xy);
+                else if(uv.w>6.5)c=filament(uv.xyz);
+                else if(uv.w>4.5)c=glint(uv);
                 else if(uv.w>3.5)c=rise(uv.xy*16,smoothstep(.03,.2,uv.z)*(1-smoothstep(.55,.95,uv.z)));
                 else if(uv.w>1.5)c=sweep(uv);
                 else c=contact(uv.xy*32,saturate(uv.z*1.84),uv.w);
@@ -151,6 +189,7 @@ Shader "GameLab/UI/InventoryLinks"
                 #endif
                 return c;
             }
+            #endif
             ENDCG
         }
     }

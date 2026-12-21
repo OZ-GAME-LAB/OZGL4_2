@@ -1,0 +1,119 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace OZGL4.Monsters
+{
+    // 전투 배치가 끝난 뒤에만 생성한다. 스폰 위치, 판정, 턴 상태는 변경하지 않는다.
+    internal sealed class MonsterEntrancePlayer
+    {
+        readonly MonsterAppearance view;
+        readonly MonsterEntrance data;
+        readonly MonsterEntranceEffects effects;
+        readonly Transform[] joints;
+        readonly Vector3 origin;
+        readonly float scale;
+        readonly KnightVeil knight;
+        readonly List<(SkinnedMeshRenderer skin, Material original, Material veil, bool hidden)> parts = new();
+        static readonly int Phase = Shader.PropertyToID("_Phase");
+        static readonly int Root = Shader.PropertyToID("_Root");
+        static readonly int Space = Shader.PropertyToID("_VeilSpace");
+        float next;
+        internal float Frame { get; private set; }
+        internal MonsterAppearance View => view;
+
+        internal static MonsterEntrancePlayer Begin(MonsterAppearance view, float height, int slot)
+        {
+            if (!view.isActiveAndEnabled || !view.Model || !view.Facing ||
+                !view.TryGetComponent<MonsterSpeedProfile>(out var profile) || !profile.entrance) return null;
+            var data = profile.entrance;
+            var joints = data.Bind(view.Model.transform);
+            if (joints == null)
+            {
+                Debug.LogError($"등장 리그와 연출 데이터를 확인하세요. {data.name}", view);
+                return null;
+            }
+            return new MonsterEntrancePlayer(view, data, joints, height, slot);
+        }
+
+        MonsterEntrancePlayer(MonsterAppearance view, MonsterEntrance data, Transform[] joints, float height, int slot)
+        {
+            this.view = view;
+            this.data = data;
+            this.joints = joints;
+            origin = view.Facing.position;
+            origin.y = height;
+            scale = Mathf.Abs(view.Model.transform.lossyScale.y) / data.modelScale;
+            next = -slot * data.stagger;
+            effects = new MonsterEntranceEffects(data.particles, origin, view.Facing.forward, scale);
+            knight = view.GetComponent<KnightVeil>();
+            if (knight) knight.Entering = true;
+            foreach (var skin in view.Model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (!skin.enabled || !skin.sharedMaterial) continue;
+                Material veil = null;
+                if (data.dissolve)
+                {
+                    veil = new Material(data.dissolve);
+                    veil.CopyPropertiesFromMaterial(skin.sharedMaterial);
+                    veil.SetColor("_Vein", new Color(.31f, .63f, 1.55f));
+                    var fw = view.Facing.forward;
+                    veil.SetVector(Space, new Vector4(fw.x, fw.z, 1 / scale, 0));
+                }
+                parts.Add((skin, skin.sharedMaterial, veil, skin.forceRenderingOff));
+                skin.forceRenderingOff = true;
+            }
+        }
+
+        internal bool Tick()
+        {
+            if (!view || !view.isActiveAndEnabled || view.Reacting || view.IsGroggy || view.Charging) return false;
+            Frame = next;
+            float step = Time.deltaTime * data.fps;
+            next += Mathf.Approximately(step, Mathf.Round(step)) ? Mathf.Round(step) : step;
+            if (Frame < 0) return true;
+
+            int last = data.samples.Length - 1;
+            if (Frame >= last + data.blendFrames) return false;
+            float weight = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(last, last + data.blendFrames, Frame));
+            float at = Mathf.Min(last, Frame);
+            data.SamplePose(joints, view.Facing, origin, scale, at, weight, out var power, out var reveal);
+            var hip = joints[0].position;
+            foreach (var part in parts)
+            {
+                part.skin.forceRenderingOff = part.hidden;
+                if (!part.veil) continue;
+                float build = part.skin.name switch
+                {
+                    "Shield" => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.05f, .98f, reveal)),
+                    "Sword" => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.105f, .94f, reveal)),
+                    _ => reveal
+                };
+                part.veil.SetFloat(Phase, 1 - build);
+                part.veil.SetVector(Root, new Vector4(hip.x, origin.y, hip.z, -1));
+                var material = build > .999f ? part.original : part.veil;
+                if (part.skin.sharedMaterial != material) part.skin.sharedMaterial = material;
+            }
+            var soul = knight && knight.neck && knight.head
+                ? Vector3.Lerp(knight.neck.position, knight.head.position + Vector3.up * (.05f * scale), .7f)
+                : origin;
+            effects.Draw(data.style, at, power, reveal, soul, weight);
+            return true;
+        }
+
+        internal void Finish()
+        {
+            if (knight) knight.Entering = false;
+            foreach (var part in parts)
+            {
+                if (part.skin)
+                {
+                    part.skin.forceRenderingOff = part.hidden;
+                    if (part.veil && part.skin.sharedMaterial == part.veil) part.skin.sharedMaterial = part.original;
+                }
+                if (part.veil) Object.Destroy(part.veil);
+            }
+            effects.Dispose();
+        }
+    }
+}
+

@@ -99,17 +99,14 @@ namespace GameLab.UI
         void Inspect(BagItemView view){
             if(tooltip&&active.screen=="bag"){
                 if(!view)tooltip.Hide();
-                else tooltip.Inspect((RectTransform)view.transform,root.tooltipLayer,view.entry.icon,view.entry.title,
-                    view.entry.detail);
+                else tooltip.InspectItem(root,view.entry,"내 물건",(RectTransform)view.transform);
                 return;
             }
             if(selection!=null||readout==null||!InBattle||Current=="battle/menu")return;
             if(!view){if(tooltip)tooltip.Hide();else RestoreReadout();return;}
             var t=view.entry;
-            var description=t.detail;
-            var name=t.title+(t.cost>=0?"     마나 "+t.cost:"");
-            if(tooltip)tooltip.Inspect((RectTransform)view.transform,root.tooltipLayer,t.icon,name,description,t.effect);
-            else Describe(name,description);
+            if(tooltip)tooltip.InspectItem(root,t,"아이템 정보",(RectTransform)view.transform);
+            else Describe(t.title,t.detail);
         }
         void RefreshForecast(){
             var hud=currentPanel.battle;
@@ -222,6 +219,7 @@ namespace GameLab.UI
             if(!currentPanel.requests.Request(command=="end-turn"?UiIntent.EndTurn:UiIntent.Use,Current,selection,selection==null?-1:Target))return;
             pending=command;resultAt=clock+responseDelay;lastAction=command;Request?.Invoke(command);
             root.SetTarget(null);Bag.action.button.interactable=false;
+            if(command=="end-turn")Bag.action.gameObject.SetActive(false);
         }
         partial void BagCommand(string command,ref bool handled){
             if(LiveBag && inventory.Expanding && command=="growth:clear"){
@@ -231,7 +229,7 @@ namespace GameLab.UI
             }
             if(LiveBag && command=="action"){
                 handled=true;
-                if(inventory.Sorting)inventory.BackFromTray();
+                if(inventory.Sorting)inventory.EndSorting();
                 else if(inventory.Expanding)inventory.ConfirmExpansion();
                 else if(CanReturn)Back();else Show("village");
                 return;
@@ -291,6 +289,7 @@ namespace GameLab.UI
             if(repeat&&clock>=repeatAt){repeatAt=clock+3.5f;Bag.Say(active.line);Bag.React(BagReaction.Attack);}
             if(resultAt>=0&&clock>=resultAt){
                 resultAt=-1;Bag.action.button.interactable=true;
+                if(pending=="end-turn")Bag.action.gameObject.SetActive(true);
                 var queue=currentPanel.requests;
                 if(!queue.Reply(queue.Current.ticket,!refuseNext,refuseNext?"사용 불가":""))return;
                 if(refuseNext){refuseNext=false;CancelSelection();Describe("사용할 수 없습니다.","다른 대상을 고르세요.");return;}

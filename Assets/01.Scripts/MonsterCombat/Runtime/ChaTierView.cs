@@ -11,6 +11,7 @@ namespace OZGL4.Monsters
     public sealed class ChaTierView : MonoBehaviour
     {
         public Transform player, ground;
+
         // 12/18 전찬우 수정 · 개별 타격 직후 체력·방어도 보관
         // readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient)> attacks = new();
         readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, PlayerHit? hit)> attacks = new();
@@ -31,9 +32,15 @@ namespace OZGL4.Monsters
         internal bool PendingHits => pendingHits > 0;
         internal bool Tracks(BattleController battle) =>
             current != null && current == battle && vitals && target && isActiveAndEnabled && models.Count > 0;
-        readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role)> models = new();
+        readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role, MonsterFooting.ActionIK feet)> models = new();
+        readonly List<MonsterEntrancePlayer> entrances = new();
+        // 12/20 전찬우 · 각 몬스터의 그로기 진입과 회복을 실전 판정에 연결 · AI 검토 시 사용자에게 공유
+        readonly List<(MonsterCondition state, System.Action<bool> show)> groggy = new();
+        internal System.Action<System.Action> QueueItemContact { get; set; }
+        MonsterAppearance activeView;
         readonly List<GameObject> defeats = new();
         ChaSpellView spells;
+        DragonPlayback dragon;
         MonsterMotion motion;
         Collider target;
         Coroutine playback;
@@ -62,6 +69,11 @@ namespace OZGL4.Monsters
 
         void Unbind()
         {
+            EndEntrances();
+            // 12/20 전찬우 · 이전 전투의 모션 구독 해제 · AI 검토 시 사용자에게 공유
+            foreach (var (state, show) in groggy) state.GroggyChanged -= show;
+            groggy.Clear();
+            QueueItemContact = null;
             if (current != null)
             {
                 current.EnemyActed -= ShowAttack;
@@ -73,7 +85,10 @@ namespace OZGL4.Monsters
             current = null;
             foreach (var unit in models.Keys)
                 if (unit) unit.PresentationRequested -= QueueAction;
+            dragon?.Dispose();
+            dragon = null;
             spells?.Cancel();
+            ReleaseFeet();
             models.Clear();
             // 12/18 전찬우 수정 · 전투 해제 시 진행 중인 적중 알림 취소
             activeHit = null;
@@ -98,15 +113,46 @@ namespace OZGL4.Monsters
                 var unit = demo.Stage.GetUnit(enemy.Slot);
                 if (!unit || !unit.TryGetComponent<MonsterAppearance>(out var view)) continue;
                 // view.SetGround(ground.position.y);
-                view.SetGround(GroundAt(unit.transform.position));
-                var hands = view.TwoHandCast ? FishmanHands.Bind(view.Model) : null;
+                float height = GroundAt(unit.transform.position);
+                view.SetGround(height);
+                var hands = view.TwoHandCast || (view.TryGetComponent<MonsterSpeedProfile>(out var p) &&
+                    (p.Select(MonsterActionKey.Attack, 0)?.hands == true || p.Select(MonsterActionKey.Heal, 0)?.hands == true))
+                    ? FishmanHands.Bind(view.Model) : null;
                 var role = view.HasRoleMotion ? new ChaRoleMotion(view, unit.Type, view.Model) : null;
-                models[unit] = (hands, role);
                 unit.PresentationRequested += QueueAction;
+                BindGroggy(battle, enemy.Slot, unit, view);
                 if (player) view.Face(player.position);
+                models[unit] = (hands, role, MonsterFooting.ActionIK.Bind(view.Model));
+                var entry = MonsterEntrancePlayer.Begin(view, height, enemy.Slot);
+                if (entry != null) entrances.Add(entry);
             }
             battle.EnemyActed += ShowAttack;
             battle.EnemyDied += ShowDefeat;
+        }
+
+        // 12/20 전찬우 · 연쇄 타격은 해당 아이템 접촉 때만 진입, 처치 후 재생 방지 · AI 검토 시 사용자에게 공유
+        void BindGroggy(BattleController battle, int slot, MonsterUnit unit, MonsterAppearance view)
+        {
+            var state = battle.Pack?.Condition(slot);
+            if (state == null) return;
+
+            void Enter()
+            {
+                if (current == battle && state.Exposed && unit && !unit.IsDead && view && view.isActiveAndEnabled)
+                    view.SetGroggy(true);
+            }
+            void Show(bool active)
+            {
+                if (!active)
+                {
+                    if (view && view.IsGroggy) view.SetGroggy(false);
+                }
+                else if (QueueItemContact != null) QueueItemContact(Enter);
+                else Enter();
+            }
+            state.GroggyChanged += Show;
+            groggy.Add((state, Show));
+            if (state.Exposed) Enter();
         }
 
         void ShowDefeat(int slot)
@@ -114,6 +160,7 @@ namespace OZGL4.Monsters
             var unit = demo.Stage.GetUnit(slot);
             if (!unit || !models.ContainsKey(unit) || !unit.TryGetComponent<MonsterAppearance>(out var view)) return;
             // var visual = view.PlayDefeatVisual(transform, ground.position.y);
+            EndEntrances();
             var visual = view.PlayDefeatVisual(transform, GroundAt(unit.transform.position));
             if (visual) defeats.Add(visual);
         }
@@ -122,7 +169,23 @@ namespace OZGL4.Monsters
         void ShowAttack(EnemyTurnStep step)
         {
             var unit = demo.Stage.GetUnit(step.Slot);
-            if (step.PlayerDamage <= 0 || !target || !unit || unit.IsDead) return;
+            if (!unit || unit.IsDead) return;
+            if (step.PlayerDamage <= 0)
+            {
+                var key = unit.ResolvedAction;
+                // Attack and Heal already arrive through the hit or presentation path.
+                if (unit.TryGetComponent<MonsterSpeedProfile>(out var dragonProfile) &&
+                    dragonProfile.CastFor(key) is { Reactive: true })
+                {
+                    Enqueue(unit, key, null, 0);
+                    return;
+                }
+                if (key is MonsterActionKey.Defend or MonsterActionKey.SelfBuff &&
+                    unit.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Select(key, 0) != null)
+                    Enqueue(unit, key, null, 0);
+                return;
+            }
+            if (!target) return;
             // 12/18 전찬우 수정 · 과잉 피해를 제외한 실제 감소량
             // QueueAction(unit, MonsterActionKey.Attack, null);
             Enqueue(unit, MonsterActionKey.Attack, null, step.PlayerDamage);
@@ -135,12 +198,18 @@ namespace OZGL4.Monsters
         void Enqueue(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, int damage)
         {
             // attacks.Enqueue((unit, action, recipient));
+            EndEntrances();
             PlayerHit? hit = null;
             if (action == MonsterActionKey.Attack && Tracks(current))
             {
                 hit = new PlayerHit(vitals, damage);
                 pendingHits++;
             }
+            if (action == MonsterActionKey.Attack && unit.ResolvedAction == MonsterActionKey.HeavyAttack &&
+                unit.TryGetComponent<MonsterSpeedProfile>(out var profile) &&
+                (profile.CastFor(MonsterActionKey.HeavyAttack) != null ||
+                 profile.Performance(MonsterActionKey.HeavyAttack) || profile.Select(MonsterActionKey.HeavyAttack, 0) != null))
+                action = MonsterActionKey.HeavyAttack;
             attacks.Enqueue((unit, action, recipient, hit));
             playback ??= StartCoroutine(PlayAttacks());
         }
@@ -154,7 +223,29 @@ namespace OZGL4.Monsters
         }
 
         // 대기 모션이 평가된 뒤에만 시전 자세를 얹는다.
-        void LateUpdate() => spells?.Tick();
+        void LateUpdate()
+        {
+            for (int i = entrances.Count - 1; i >= 0; i--)
+            {
+                if (entrances[i].Tick()) continue;
+                entrances[i].Finish();
+                entrances.RemoveAt(i);
+            }
+            dragon?.Tick();
+            spells?.Tick();
+        }
+
+        void EndEntrances()
+        {
+            foreach (var entry in entrances) entry.Finish();
+            entrances.Clear();
+        }
+
+        void ReleaseFeet()
+        {
+            if (activeView) activeView.ActionFeet = null;
+            activeView = null;
+        }
         void OnDestroy() => spells?.Dispose();
 
         IEnumerator PlayAttacks()
@@ -169,18 +260,44 @@ namespace OZGL4.Monsters
                 try
                 {
                     if (!unit || !unit.TryGetComponent<MonsterAppearance>(out var view)) continue;
-                    while (unit && !unit.IsDead && view && view.Reacting) yield return null;
+                    // while (unit && !unit.IsDead && view && view.Reacting) yield return null;
+                    // 12/20 전찬우 · 일어나는 도중 공격 모션이 겹치는 문제 방지 · AI 검토 시 사용자에게 공유
+                    if (view.IsGroggy) view.SetGroggy(false);
+                    while (unit && !unit.IsDead && view && view.isActiveAndEnabled && (view.Reacting || view.IsGroggy))
+                        yield return null;
                     if (!unit || unit.IsDead || !view || !view.isActiveAndEnabled) continue;
                     if (!models.TryGetValue(unit, out var model)) continue;
-                    var (hands, role) = model;
-                    if (role == null && action == MonsterActionKey.Attack && (unit.Type != MonsterType.Magic || hands == null))
+                    var (hands, role, feet) = model;
+                    activeView = view;
+                    feet?.Reset();
+                    view.ActionFeet = feet;
+                    view.TryGetComponent<MonsterSpeedProfile>(out var profile);
+                    if (profile && profile.CastFor(action) is { } cast)
+                    {
+                        dragon ??= new DragonPlayback(transform);
+                        if (dragon.Begin(unit, view, recipient, target, GroundAt(unit.transform.position),
+                            profile.dragonVfx, cast, Contact))
+                        {
+                            while (dragon != null && dragon.Playing) yield return null;
+                            continue;
+                        }
+                    }
+                    if (profile && profile.Performance(action))
+                        yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact, profile);
+                    else if (profile && profile.Select(action, 0) is { } variant)
+                        yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact, profile, variant);
+                    else if (role == null && action == MonsterActionKey.Attack && (unit.Type != MonsterType.Magic || hands == null))
                         // yield return motion.ShowStrike(unit, target);
                         yield return motion.ShowStrike(unit, target, Contact);
                     else
                         // yield return spells.Play(unit, view, hands, action, recipient, target, role);
                         yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact);
                 }
-                finally { Contact(); }
+                finally
+                {
+                    ReleaseFeet();
+                    Contact();
+                }
             }
             playback = null;
         }

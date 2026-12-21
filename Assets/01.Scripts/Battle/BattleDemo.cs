@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using OZGL4.BattleCore;
 using TMPro;
@@ -52,6 +52,12 @@ public sealed class BattleDemo : MonoBehaviour
     // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
     internal EncounterEnemySide EncounterPreview { get; private set; }
 
+    /// <summary>
+    /// 켜 두면 결과 버튼(Finish)이 won / lost UnityEvent 를 부르지 않는다 (Finished C# 이벤트는 그대로 불린다).
+    /// 투기장(ArenaRun)처럼 전투가 끝나도 지도로 돌아가지 않고 다음 전투를 이어 갈 때 쓴다.
+    /// </summary>
+    public bool HoldResultEvents { get; set; }
+
     /// <summary>새 전투가 시작됨. 연출·플레이어 쪽은 여기서 새 Battle 의 이벤트를 구독한다.</summary>
     public event Action<BattleController> BattleStarted;
 
@@ -61,6 +67,12 @@ public sealed class BattleDemo : MonoBehaviour
     private BattleStage stage;
     private BattleScreen screen;
     private IBattlePlayer battlePlayer;
+
+    // 12/18 신영준 추가 · 생성하는 쪽(PlayerSpawner)이 Awake 전에 넘김
+    public void InitPlayer(PlayerStatus playerStatus)
+    {
+        _playerStatus = playerStatus;
+    }
 
     private void Awake()
     {
@@ -80,6 +92,12 @@ public sealed class BattleDemo : MonoBehaviour
         screen = new BattleScreen(_playerStatus, playerBar, enemyBar,
             attackButton, blockButton, turnEndButton, restartButton, restartText);
         screen.ListenPlayer();
+
+        // 12/18 신영준 추가 · 플레이어 연출(PlayerBattlePresenter)에 씬 참조(BattleDemo)를 넘김
+        if (_playerStatus.TryGetComponent(out PlayerBattlePresenter playerPresenter))
+        {
+            playerPresenter.Init(this);
+        }
     }
 
     private void OnDestroy()
@@ -124,6 +142,14 @@ public sealed class BattleDemo : MonoBehaviour
         StartBattle(node.Floor, grade, stage.BuildFor(node.Floor, grade));
     }
 
+    // 층(라운드)과 등급을 직접 정해 전투를 시작한다. 지도 칸 없이 전투를 여는 곳(투기장 등)에서 쓴다.
+    public void Begin(int round, MonsterGrade grade)
+    {
+        if (!enabled) return;
+        EndCurrentBattle();
+        StartBattle(round, grade, stage.BuildFor(round, grade));
+    }
+
     // 적 목록으로 진행을 만들고 무대·화면을 연결한 뒤 시작한다.
     // 몬스터가 하나도 없으면 Inspector 의 enemyHP / enemyAttack 으로 된 가상의 적 하나와 싸운다.
     private void StartBattle(int round, MonsterGrade grade, List<EnemySpec> enemies)
@@ -138,6 +164,9 @@ public sealed class BattleDemo : MonoBehaviour
         EncounterPreview = enemySide as EncounterEnemySide;
 
         Battle = new BattleController(setup, battlePlayer, enemySide);
+        // 12/18 전찬우 수정 · 실전 가방 아이템 판정 연결 · AI 확인 시 사용자에게 변경 안내
+        if (EncounterPreview != null && PlayerBag.Instance)
+            Battle.Equip(PlayerBag.Instance.Inventory, _playerStatus, EncounterPreview.ItemTarget);
         Battle.Log += OnBattleLog;
         stage.Bind(Battle, mirrorDamage: !UsingEncounter);
         screen.Bind(Battle);
@@ -209,8 +238,12 @@ public sealed class BattleDemo : MonoBehaviour
 
         bool victory = Battle.Phase == BattlePhase.Won;
         Finished?.Invoke(victory);
-        if (victory) won.Invoke();
-        else lost.Invoke();
+        // 투기장처럼 결과를 따로 처리하는 중이면 지도 쪽 이벤트를 부르지 않는다
+        if (!HoldResultEvents)
+        {
+            if (victory) won.Invoke();
+            else lost.Invoke();
+        }
         stage.Clear();
     }
 

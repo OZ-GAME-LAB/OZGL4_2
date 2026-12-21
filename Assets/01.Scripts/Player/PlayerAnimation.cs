@@ -20,6 +20,7 @@ public class PlayerAnimation : MonoBehaviour
 
     private Animator _animator;
     private bool _isBattleOver;
+    private bool _isStatusReactionEnabled = true;
 
     private void Awake()
     {
@@ -41,6 +42,7 @@ public class PlayerAnimation : MonoBehaviour
 
         _playerStatus.Damaged += HandleDamaged;
         _playerStatus.Died += HandleDied;
+        _playerStatus.StatusReset += HandleStatusReset;
     }
 
     private void OnDisable()
@@ -52,6 +54,18 @@ public class PlayerAnimation : MonoBehaviour
 
         _playerStatus.Damaged -= HandleDamaged;
         _playerStatus.Died -= HandleDied;
+        _playerStatus.StatusReset -= HandleStatusReset;
+    }
+
+    // 12/20 전찬우 · Attack 1.25배, 검 끝이 뻗는 14/45 지점까지 가방 예비 동작 동기화 · AI 검토 시 사용자에게 공유
+    internal float SwingProgress
+    {
+        get
+        {
+            var state = _animator.IsInTransition(0)
+                ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
+            return state.shortNameHash == _attackHash ? Mathf.Clamp01(state.normalizedTime * (45f / 14f)) : 0f;
+        }
     }
 
     public void PlayAttack()
@@ -61,9 +75,33 @@ public class PlayerAnimation : MonoBehaviour
             return;
         }
 
-        _animator.SetTrigger(_attackHash);
+        // 12/20 전찬우 · 등장·피격 중 첫 공격 신호 지연 방지 · AI 검토 시 사용자에게 공유
+        // _animator.SetTrigger(_attackHash);
+        if (_animator.GetCurrentAnimatorStateInfo(0).IsName("Idle") && !_animator.IsInTransition(0))
+        {
+            _animator.SetTrigger(_attackHash);
+            return;
+        }
+        _animator.ResetTrigger(_attackHash);
+        _animator.CrossFadeInFixedTime("Base Layer.Attack", .05f, 0, 0f);
     }
+
+    public void SetStatusReactionEnabled(bool isEnabled)
+    {
+        _isStatusReactionEnabled = isEnabled;
+    }
+
     private void HandleDamaged(int blockedAmount, int hpDamage)
+    {
+        if (_isStatusReactionEnabled == false)
+        {
+            return;
+        }
+
+        PlayHit(blockedAmount, hpDamage);
+    }
+
+    public void PlayHit(int blockedAmount, int hpDamage)
     {
         if (_isBattleOver)
         {
@@ -110,7 +148,26 @@ public class PlayerAnimation : MonoBehaviour
         _animator.ResetTrigger(_guardHitHash);
         _animator.ResetTrigger(_guardBreakHash);
     }
+
+    private void HandleStatusReset()
+    {
+        _isBattleOver = false;
+        ResetActionTriggers();
+        _animator.Rebind();
+        _animator.Update(0f);
+    }
+
     private void HandleDied()
+    {
+        if (_isStatusReactionEnabled == false)
+        {
+            return;
+        }
+
+        PlayDeath();
+    }
+
+    public void PlayDeath()
     {
         if (_isBattleOver)
         {
