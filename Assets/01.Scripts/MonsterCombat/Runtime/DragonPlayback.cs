@@ -35,6 +35,7 @@ namespace OZGL4.Monsters
         Vector3 origin, forward;
         Vector3? healCenter;
         Quaternion turn;
+        AllyTurn allyTurn;
         float frame, clock, travelCorrection;
         int stride, last;
         NativeArray<float> data;
@@ -89,6 +90,8 @@ namespace OZGL4.Monsters
             origin.y = ground;
             var path = Vector3.ProjectOnPlane(player.bounds.center - origin, Vector3.up);
             forward = path.sqrMagnitude > .0001f ? path.normalized : model.Facing.forward;
+            allyTurn = AllyTurn.Prepare(parent, unit, model, recipient, cast.action, rig);
+            if (allyTurn != null) allyTurn.Airborne = !cast.receiverMotion;
             turn = Quaternion.LookRotation(forward) * Quaternion.Inverse(Quaternion.LookRotation(cast.heading));
             travelCorrection = Mathf.Clamp(path.magnitude / cast.reach - 1, -.62f, .5f);
             frame = clock = 0;
@@ -147,7 +150,10 @@ namespace OZGL4.Monsters
             if (cast.sampleRate > 0)
             {
                 var offset = forward * (travelCorrection * Read(data, stride, frame, stride - Channels + 1));
-                PoseAt(rig, data, frame, stride, origin + offset, turn);
+                var castRotation = allyTurn?.Aim(frame, cast.eventFrame, cast.eventFrame + 10, last, turn) ?? turn;
+                PoseAt(rig, data, frame, stride, origin + offset, castRotation);
+                if (allyTurn != null && allyTurn.Airborne) allyTurn.Flight();
+                allyTurn?.Pose();
                 PresentDust(Read(data, stride, frame, stride - Channels));
                 if (cast.Crest)
                 {
@@ -343,6 +349,7 @@ namespace OZGL4.Monsters
             }
             onImpact = null;
             cast = null;
+            allyTurn = null;
             data = default;
             rig = null;
             rest = null;

@@ -43,7 +43,7 @@ namespace OZGL4.Monsters
             r.sharedMaterial = material;
         }
 
-        internal void Draw(MonsterEntrance.Style style, float frame, float power, float reveal, Vector3 soul, float weight)
+        internal void Draw(MonsterEntrance.Style style, float frame, float power)
         {
             lens = camera ? camera.transform.forward : Vector3.forward;
             points.Clear();
@@ -57,7 +57,7 @@ namespace OZGL4.Monsters
                     Water(frame, power);
                     break;
                 case MonsterEntrance.Style.Seal:
-                    Seal(frame, power, reveal, (soul - origin) / scale, weight);
+                    Seal(frame, power);
                     break;
                 case MonsterEntrance.Style.Gale:
                     Gale(frame);
@@ -197,7 +197,7 @@ namespace OZGL4.Monsters
                     Dot(from, .21f, sea, .27f * fade);
             }
         }
-        void Seal(float f, float power, float form, Vector3 soul, float weight)
+        void Seal(float f, float power)
         {
             var at = up * .022f;
             float rev = Ease(0, 20, f);
@@ -207,7 +207,7 @@ namespace OZGL4.Monsters
                 float t = Ease(44, 72, f);
                 for (int j = 0; j < 7; j++)
                     Arc(at, j * .8976f - .21f + t * .22f, .60f, .19f + .90f * t, .014f * (1 - t), ice, .55f * clash, 0, 14);
-                Dot(soul - up * .047f, .43f, ice, .28f * clash);
+
             }
             if (power > .001f)
             {
@@ -251,18 +251,6 @@ namespace OZGL4.Monsters
                 {
                     float a = j * 2.4f + f * .02f;
                     Dot(at + Radial(a) * (.34f + .4f * Scatter(j)) + up * (.12f + Scatter(j + 20) * .33f), .92f, new Color(.24f, .16f, .46f), power * .27f);
-                }
-            }
-            float k = Ease(.71f, .96f, form) * weight;
-            if (k > 0)
-            {
-                Dot(soul, .50f, ice, k * .46f);
-                for (int j = 0; j < 9; j++)
-                {
-                    float t = j / 8f;
-                    var pos = soul + up * (t * (.176f + .047f * clash)) + side * .026f * Mathf.Sin(f * .143f + 2 * t) - fw * .035f * t;
-                    Dot(pos, .166f * (1 - .72f * t), ice, .66f * k * (1 - t));
-                    Dot(pos, .067f * (1 - .62f * t), foam, .8f * k * (1 - t));
                 }
             }
         }

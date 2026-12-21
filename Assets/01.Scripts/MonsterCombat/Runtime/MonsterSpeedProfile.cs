@@ -15,6 +15,7 @@ namespace OZGL4.Monsters
         }
 
         [SerializeField] internal MonsterEntrance entrance;
+        [SerializeField] internal AllyTurnMotion supportTurn;
         [SerializeField] internal DragonVfx dragonVfx;
         [SerializeField] DragonCast[] dragonCasts;
 
@@ -39,6 +40,11 @@ namespace OZGL4.Monsters
             spine.rotation = Quaternion.AngleAxis(strikeLean * weight, Vector3.Cross(Vector3.up, direction.normalized)) * spine.rotation;
         }
         Material bladeMaterial;
+        internal Material BladeMaterial => bladeMaterial;
+        internal void SetTip(Vector3 tip)
+        {
+            if (origin) localTip = origin.InverseTransformPoint(tip);
+        }
         static readonly int Charge = Shader.PropertyToID("_Charge");
         static readonly int Grip = Shader.PropertyToID("_Grip");
         static readonly int PhaseId = Shader.PropertyToID("_Phase");

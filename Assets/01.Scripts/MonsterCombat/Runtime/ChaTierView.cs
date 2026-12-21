@@ -48,6 +48,7 @@ namespace OZGL4.Monsters
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         internal bool PlayingActions => playback != null;
         BattleDemo demo;
+        DragonFormation formation;
         BattleController current;
 
         void OnEnable()
@@ -69,6 +70,7 @@ namespace OZGL4.Monsters
 
         void Unbind()
         {
+            if (formation) formation.Clear();
             EndEntrances();
             // 12/20 전찬우 · 이전 전투의 모션 구독 해제 · AI 검토 시 사용자에게 공유
             foreach (var (state, show) in groggy) state.GroggyChanged -= show;
@@ -100,7 +102,7 @@ namespace OZGL4.Monsters
         }
 
         // 12/18 전찬우 수정 · 경사지의 개별 접지 높이
-        float GroundAt(Vector3 point) => ground.position.y +
+        internal float GroundAt(Vector3 point) => ground.position.y +
             (ground.TryGetComponent<Terrain>(out var terrain) ? terrain.SampleHeight(point) : 0f);
 
         void Bind(BattleController battle)
@@ -123,6 +125,11 @@ namespace OZGL4.Monsters
                 BindGroggy(battle, enemy.Slot, unit, view);
                 if (player) view.Face(player.position);
                 models[unit] = (hands, role, MonsterFooting.ActionIK.Bind(view.Model));
+                if (view.TryGetComponent<MonsterSpeedProfile>(out var layout) && layout.dragonVfx)
+                {
+                    if (!formation) formation = gameObject.AddComponent<DragonFormation>();
+                    formation.Track(enemy.Slot,view,layout.dragonVfx);
+                }
                 var entry = MonsterEntrancePlayer.Begin(view, height, enemy.Slot);
                 if (entry != null) entrances.Add(entry);
             }
@@ -233,6 +240,7 @@ namespace OZGL4.Monsters
             }
             dragon?.Tick();
             spells?.Tick();
+            if (formation) formation.Follow(activeView, entrances.Count > 0);
         }
 
         void EndEntrances()

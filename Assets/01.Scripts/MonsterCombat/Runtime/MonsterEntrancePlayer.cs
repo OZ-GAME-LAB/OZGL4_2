@@ -50,7 +50,7 @@ namespace OZGL4.Monsters
             if (data.style == MonsterEntrance.Style.Gale && art && art.breathShader)
                 wingDust = new DragonWingDust(view.transform, art, slot);
             knight = view.GetComponent<KnightVeil>();
-            if (knight) knight.Entering = true;
+            if (knight) knight.BeginEntry(view);
             foreach (var skin in view.Model.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 if (!skin.enabled || !skin.sharedMaterial) continue;
@@ -97,17 +97,15 @@ namespace OZGL4.Monsters
                 var material = build > .999f ? part.original : part.veil;
                 if (part.skin.sharedMaterial != material) part.skin.sharedMaterial = material;
             }
-            var soul = knight && knight.neck && knight.head
-                ? Vector3.Lerp(knight.neck.position, knight.head.position + Vector3.up * (.05f * scale), .7f)
-                : origin;
-            effects.Draw(data.style, at, power, reveal, soul, weight);
+            if (knight) knight.Reveal(hip, origin.y, scale, reveal);
+            effects.Draw(data.style, at, power);
             wingDust?.Entrance(Camera.main, at, origin, view.Facing.forward, scale * 1.14f);
             return true;
         }
 
         internal void Finish()
         {
-            if (knight) knight.Entering = false;
+            if (knight) knight.EndEntry();
             foreach (var part in parts)
             {
                 if (part.skin)
@@ -122,4 +120,3 @@ namespace OZGL4.Monsters
         }
     }
 }
-

@@ -11,6 +11,50 @@ namespace OZGL4.Monsters
         [SerializeField, Min(.01f)] internal float smokeScale = 1;
         [SerializeField] internal Transform head, neck;
 
+        [SerializeField] KnightRegalia regalia;
+        KnightWardrobe wardrobe;
+        float emberFrame, entryFade;
+        Vector4 rootVector, veilSpace;
+        int clothFrame;
+
+        internal void AttachToDefeat(MonsterAppearance copy)
+        {
+            if (!regalia || wardrobe == null) return;
+            var knight = copy.gameObject.AddComponent<KnightVeil>();
+            knight.regalia = regalia;
+            knight.view = copy;
+            knight.wardrobe = new KnightWardrobe(regalia, copy, wardrobe.Scale);
+        }
+
+        void Prepare(MonsterAppearance look)
+        {
+            view = look;
+            if (regalia && view && view.Model && wardrobe == null)
+                wardrobe = new KnightWardrobe(regalia,view);
+        }
+
+        internal void BeginEntry(MonsterAppearance look)
+        {
+            Prepare(look);
+            Entering = true;
+            entryFade = 1;
+        }
+
+        internal void Reveal(Vector3 hip, float y, float scale, float progress)
+        {
+            entryFade = 1 - progress;
+            rootVector = new Vector4(hip.x,y,hip.z,-1);
+            var forward = view.Facing.forward;
+            veilSpace = new Vector4(forward.x,forward.z,1/scale,0);
+        }
+
+        internal void EndEntry() => Entering = false;
+        internal void CaptureStance() => wardrobe?.CaptureStance();
+        internal void Recoil(float time) => wardrobe?.Recoil(time);
+        internal Vector3 FootCenter() => wardrobe?.FootCenter() ?? transform.position;
+        internal bool DrawSeal(ChaTierView stage,float frame) => wardrobe?.DrawSeal(stage,frame) ?? false;
+        internal void EndSeal() => wardrobe?.Reset();
+
         readonly List<(Renderer skin, Material original, Material veil)> armor = new();
         static readonly int Phase = Shader.PropertyToID("_Phase");
         static readonly int Root = Shader.PropertyToID("_Root");
@@ -29,7 +73,7 @@ namespace OZGL4.Monsters
         internal bool Begin(MonsterAppearance look, Collider target, Transform ground)
         {
             if (!motion || !target || !ground || !isActiveAndEnabled || !look.Model) return false;
-            view = look;
+            Prepare(look);
             bones ??= motion.Bind(look.Model.transform);
             if (bones == null)
             {
@@ -70,6 +114,7 @@ namespace OZGL4.Monsters
             foreach (var part in armor) part.skin.sharedMaterial = part.veil;
             look.ActionFeet = null;
             active = true;
+            clothFrame = 0;
             return true;
         }
 
@@ -99,8 +144,12 @@ namespace OZGL4.Monsters
                 part.veil.SetVector(Root, root);
                 part.veil.SetVector(Space, new Vector4(face.forward.x, face.forward.z, 1 / size, 0));
             }
+            rootVector = root;
+            veilSpace = new Vector4(face.forward.x,face.forward.z,1/size,0);
             profile.SetBlade(fade >= .085f ? 0 : pose.light, pose.wave);
 
+            wardrobe?.Strike(Mathf.RoundToInt(f), f >= motion.contact,fade);
+            clothFrame = f > 0 ? Mathf.RoundToInt(f) + 38 : Mathf.Clamp(clothFrame + 1, 24, 38);
             goal.y += slope;
             var exit = World(motion.departure, 1) + Vector3.up * slope;
             var from = home + face.forward * ((motion.positions[0].z - .0247f) * size);
@@ -112,6 +161,7 @@ namespace OZGL4.Monsters
         internal void Finish()
         {
             if (!active) return;
+            wardrobe?.Reset();
             active = false;
             fade = 0;
             foreach (var part in armor)
@@ -120,6 +170,21 @@ namespace OZGL4.Monsters
 
         void LateUpdate()
         {
+            if (regalia)
+            {
+                if (!view || wardrobe == null) Prepare(GetComponent<MonsterAppearance>());
+                if (wardrobe == null) return;
+                float veil = Entering ? entryFade : fade;
+                float light = Entering ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(.68f,.98f,1-veil)) :
+                    1 - Mathf.SmoothStep(0,1,Mathf.InverseLerp(.03f,.36f,veil));
+                if (emberFrame == 0) emberFrame = Mathf.Repeat(transform.position.x*31.7f,89);
+                emberFrame += Time.deltaTime*60;
+                wisp ??= new ChaSpellGlow(transform);
+                wisp.Begin();
+                wardrobe.Refresh(veil,rootVector,veilSpace,active ? clothFrame : 0,emberFrame,light,wisp);
+                wisp.EndFrame();
+                return;
+            }
             if (Entering)
             {
                 wisp?.Clear();
@@ -146,12 +211,14 @@ namespace OZGL4.Monsters
         void OnDisable()
         {
             Finish();
+            wardrobe?.Hide();
             wisp?.Clear();
         }
 
         void OnDestroy()
         {
             foreach (var part in armor) Destroy(part.veil);
+            wardrobe?.Dispose();
             wisp?.Dispose();
         }
     }

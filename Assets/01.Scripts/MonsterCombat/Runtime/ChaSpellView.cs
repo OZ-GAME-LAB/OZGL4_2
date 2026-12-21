@@ -20,6 +20,8 @@ namespace OZGL4.Monsters
         Collider player;
         Key action;
         Quaternion home, aimed;
+        AllyTurn allyTurn;
+        KnightVeil herald;
         Vector3 start, finish;
         float frame;
         bool released;
@@ -73,6 +75,8 @@ namespace OZGL4.Monsters
             released = false;
             onImpact = key is Key.Attack or Key.HeavyAttack ? impact : null;
             home = aimed = view.Facing.rotation;
+            allyTurn = AllyTurn.Prepare(stage ? stage.transform : null, unit, view, ally, key);
+            if (key == Key.AllyDamageUp && stage) herald = unit.GetComponent<KnightVeil>();
             if (key == Key.Attack && performance && stage && unit.TryGetComponent<KnightVeil>(out var veil) &&
                 veil.Begin(view, player, stage.ground))
             {
@@ -93,6 +97,9 @@ namespace OZGL4.Monsters
             onImpact = null;
             if (view && view.Facing) view.Facing.rotation = home;
             if (profile) profile.SetBlade(0);
+            if (herald) herald.EndSeal();
+            herald = null;
+            allyTurn = null;
             if (knight) knight.Finish();
             knight = null;
             shadow?.Clear();
@@ -277,7 +284,7 @@ namespace OZGL4.Monsters
             bool heal = p.effect == MonsterPerformance.Effect.Heal;
             bool charge = p.effect == MonsterPerformance.Effect.Charge;
             float turn = Ease(0, p.release * .65f) * (1 - Ease(p.contact, p.Last));
-            view.Facing.rotation = Quaternion.Slerp(home, aimed, turn);
+            view.Facing.rotation = allyTurn?.Aim(frame, p.release, p.contact, p.Last, home) ?? Quaternion.Slerp(home, aimed, turn);
             var delta = heal || charge || p.IsCast ? Vector3.zero :
                 Vector3.ProjectOnPlane(player.bounds.center - view.transform.position, Vector3.up);
             float radius = 0;
@@ -290,6 +297,7 @@ namespace OZGL4.Monsters
             float weight = p.HasBakedFootwork ? 1 : Ease(0, 6) * (1 - Ease(p.Last - 7, p.Last));
             view.SamplePresentation(null, 0, 0, p.clip, frame / p.clip.frameRate, weight, offset,
                 airborne: p.Flying && offset.y > .001f);
+            allyTurn?.Pose();
             if (action == Key.Attack)
                 profile.LeanIntoStrike(delta, Ease(p.contact - 17, p.contact) * (1 - Ease(p.contact + 2, p.contact + 18)));
             int i = (int)frame;
@@ -309,6 +317,11 @@ namespace OZGL4.Monsters
                 notify();
             }
             glow.Begin();
+            if (herald && herald.DrawSeal(stage, frame * VariantFrames / p.Last))
+            {
+                glow.EndFrame();
+                return;
+            }
             if (p.IsCast) DrawCast(p, i, intensity);
             else if (released && !charge)
             {
@@ -435,7 +448,10 @@ namespace OZGL4.Monsters
             float Ease(float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a,b,frame));
             float turn = role == null ? Ease(0,30)*(1-Ease(Release+40,End)) : Ease(2,41)-Ease(191,239);
             if (variant != null) turn = Ease(0,30) * (1-Ease(124,VariantFrames));
-            view.Facing.rotation = Quaternion.Slerp(home, aimed, turn);
+            float impactFrame = variant != null ? variant.impact * VariantFrames : release + 26;
+            float endFrame = variant != null ? VariantFrames : role != null ? 240 : End;
+            view.Facing.rotation = allyTurn?.Aim(frame, release, impactFrame, endFrame, home)
+                ?? Quaternion.Slerp(home, aimed, turn);
             var dir = view.Facing.forward;
             var destination = support ? Chest(healing ? recipient : caster) : player.bounds.center;
             var anchor = variant != null
@@ -443,6 +459,7 @@ namespace OZGL4.Monsters
                 : role != null ? role.Pose(view, action, frame, destination) :
                 hands != null && !view.Reacting ? hands.Pose(action, dir, frame)
                 : Chest(caster) + Vector3.up * .42f + dir * .3f;
+            allyTurn?.Pose();
             if (!released && frame >= release)
             {
                 released = true;
@@ -468,6 +485,11 @@ namespace OZGL4.Monsters
                 Ease(36, Release-23) * (1 - .2f*Ease(77,91) + .24f*Ease(91,Release));
             power *= 1 - Ease(arrival, arrival+8);
             glow.Begin();
+            if (herald && herald.DrawSeal(stage, frame))
+            {
+                glow.EndFrame();
+                return;
+            }
             if (action is Key.Defend or Key.SelfBuff)
             {
                 DrawStance(action == Key.Defend, frame / VariantFrames);
