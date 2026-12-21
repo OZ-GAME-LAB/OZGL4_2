@@ -16,7 +16,9 @@ namespace OZGL4.BattleCore
         readonly HashSet<BagItem> first = new();
         readonly Dictionary<BagItem,int> anger = new();
         readonly System.Random random;
-        BagItem previous, lucky, feather;
+        BagItem previous, feather;
+        readonly Dictionary<BagItem,BagItem> rolls;
+        readonly HashSet<BagItem> pickLinks;
         bool coreUsed, wheelUsed, guarded, solar, silver, stopped, revealing;
         bool swordBonus, twinBonus, flailBonus, piercing;
         int blocked, lastBlocked, lastHit, lastShield, previousSlot=-1;
@@ -25,7 +27,16 @@ namespace OZGL4.BattleCore
 
         public event Action<BagItem,IReadOnlyList<BagItem>,ItemLinks.ProjectilePath> Triggered;
         public BagInventory Inventory => bag;
-        public BagItem Lucky => lucky;
+        public BagItem ChosenWeapon(BagItem die) => die!=null && rolls.TryGetValue(die,out var weapon)?weapon:null;
+        internal static bool Repeats(BagItem gear,BagItem source) =>
+            gear.Record.id==11016 && source.Record.Effect is EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus;
+
+        internal bool SpentFor(BagItem source,BagItem gear)=>!Repeats(gear,source) && Spent(source);
+        internal bool Boosts(BagItem gem,BagItem gear) => ItemLinks.Direct(gear) && gem.Record.Effect switch {
+            EffectKey.AdjacentAttackBonus=>ItemLinks.Trace(bag,gem).Contains(gear),
+            EffectKey.ColumnAttackBonus=>InventoryActions.Affects(gem,gear),
+            _=>false
+        };
         // 12/19 전찬우 · 쐐기 황옥 공용 횟수 · AI 확인 시 사용자에게 변경 안내
         // public bool Spent(BagItem gem) => spent.Contains(gem);
         public bool Spent(BagItem gem) => spent.Contains(gem) || (amberUsed && gem.Record.Effect==EffectKey.WedgeAmber);
@@ -34,7 +45,7 @@ namespace OZGL4.BattleCore
         internal bool TurnSpent(BagItem item,EffectKey effect) => effect switch {
             EffectKey.PulseCore=>coreUsed,
             EffectKey.BladeWheel=>wheelUsed,
-            _=>Spent(item)
+            _=>Spent(item) && !pickLinks.Contains(item)
         };
         public int ManaRefill => 3 + (Find(EffectKey.Moonwell)?.Record.value ?? 0);
         internal int CarryBlock => solar ? Math.Min(5,actor.CurrentBlock) : 0;
@@ -51,6 +62,8 @@ namespace OZGL4.BattleCore
             bag=inventory;
             actor=player;
             enemies=encounter;
+            rolls=new Dictionary<BagItem,BagItem>();
+            pickLinks=new HashSet<BagItem>();
             random = new System.Random();
             actor.Damaged+=Damaged;
         }
@@ -83,7 +96,8 @@ namespace OZGL4.BattleCore
             coreUsed=wheelUsed=guarded=solar=silver=false;
             swordBonus=twinBonus=flailBonus=piercing=boosted=false;
             mark=previousSlot=-1;
-            previous=lucky=null;
+            previous=null;
+            rolls.Clear();
             lastBlocked=blocked;
             blocked=0;
             if (battle.Turn>boostUntil) boost=0;
@@ -92,10 +106,12 @@ namespace OZGL4.BattleCore
             if(echo==0)echoPlus=false;
             if (battle.Turn==1)
                 feather=bag.Items.FirstOrDefault(i=>i.Record.Effect==EffectKey.Feather && ItemLinks.HasSpace(bag,i));
-            var die=Find(EffectKey.GamblerDie);
-            if (die==null) return;
-            var choices=GroupWeapons(ItemLinks.NearbyWeapons(bag,die));
-            if (choices.Count>=2) lucky=Roll(choices);
+            foreach(var die in bag.Items)
+            {
+                if(die.Record.Effect!=EffectKey.GamblerDie)continue;
+                var choices=GroupWeapons(ItemLinks.NearbyWeapons(bag,die));
+                if(choices.Count>=2)rolls.Add(die,Roll(choices));
+            }
         }
 
         static List<IGrouping<int,BagItem>> GroupWeapons(IEnumerable<BagItem> weapons) =>

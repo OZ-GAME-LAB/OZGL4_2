@@ -102,7 +102,8 @@ Shader "GameLab/UI/BattleBagStatus"
                 o=half4(shade(frost)*halo*.67+shade(lerp(frost,1,saturate(shine*.72)))*shine,saturate(shine+halo*.31));
              }else if(m>3.5){
                 // The small inlaid metal seal, anchored within the occupied corner.
-                float d=length(p);float r=8.45;
+                float halfStrip=max(0,(wh.x-21)*.5);
+                float d=length(float2(max(abs(p.x)-halfStrip,0),p.y));float r=8.45;
                 float3 g=brass((p.y-p.x*.66)/r);
                 cover(o,float3(.02,.01,.01),ink(d-r-1.1)*.90);
                 cover(o,g,ink(d-r));
@@ -116,11 +117,11 @@ Shader "GameLab/UI/BattleBagStatus"
                  cover(o,float3(.94,.78,.52),ink(dd-.74));
                  cover(o,gold,ink(max(abs(p.x)-(-p.y-1.1)*.64,abs(p.y+3.3)-1.1))*.84);
                 }else if(m<5.5){
-                 float2 q=abs(p);
+                 float2 q=abs(p+float2(halfStrip,0));
                  float glow=.86+.12*cos(clock*2.5);
                  float dd=pow(q.x/4.9,.59)+pow(q.y/7,.59);
-                 cover(o,lerp(float3(1,.62,.14),whiteHot,saturate(1-d/5)),ink((dd-1)*5));
-                 o.rgb+=float3(.72,.36,.045)*exp(-.08*d*d)*glow;
+                 cover(o,lerp(float3(1,.62,.14),whiteHot,saturate(1-length(q)/5)),ink((dd-1)*5));
+                 o.rgb+=float3(.72,.36,.045)*exp(-.08*dot(q,q))*glow;
                  o.rgb+=float3(.32,.16,.05)*exp(-abs(d-r)*.49)*glow;
                 }else{
                  float ll=length(float2(p.x,max(p.y-2,0)));

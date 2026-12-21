@@ -17,6 +17,12 @@ namespace GameLab.UI
         void PrepareLinks(BagItem item,BattlePack pack,int slot)
         {
             linksAt=Time.unscaledTime+.095f;
+            if(item.Record.Effect==EffectKey.GamblerDie)
+            {
+                if(pack.ChosenWeapon(item) is { } chosen)
+                    (pack.Spent(item)?spentLinks:readyLinks).Add(chosen);
+                return;
+            }
             bool reverse=item.Record.category==ItemCategory.Gem;
             if(!reverse && !ItemLinks.Equipment(item))return;
 
@@ -35,7 +41,7 @@ namespace GameLab.UI
                 }
                 foreach(var gear in partners)
                 {
-                    if(pack.Spent(item)){spentLinks.Add(gear);continue;}
+                    if(pack.SpentFor(item,gear)){spentLinks.Add(gear);continue;}
                     var result=pack.Forecast(gear,slot);
                     if(result.Outcomes.Count==1 && Includes(result.Outcomes[0],gear,item))
                         readyLinks.Add(gear);
@@ -45,8 +51,14 @@ namespace GameLab.UI
             {
                 foreach(var gem in pack.Inventory.Items)
                 {
+                    if(gem.Record.Effect==EffectKey.GamblerDie)
+                    {
+                        if(pack.ChosenWeapon(gem)==item)
+                            (pack.Spent(gem)?spentLinks:readyLinks).Add(gem);
+                        continue;
+                    }
                     if(gem.Record.category!=ItemCategory.Gem)continue;
-                    if(pack.Spent(gem))
+                    if(pack.SpentFor(gem,item))
                     {
                         if(Matches(gem,item,pack))spentLinks.Add(gem);
                     }
@@ -64,8 +76,7 @@ namespace GameLab.UI
 
         static bool Matches(BagItem gem,BagItem gear,BattlePack pack) => gem.Record.Effect switch
         {
-            EffectKey.AdjacentAttackBonus=>ItemLinks.Direct(gear) && ItemLinks.Trace(pack.Inventory,gem).Contains(gear),
-            EffectKey.ColumnAttackBonus=>ItemLinks.Direct(gear) && InventoryActions.Affects(gem,gear),
+            EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus=>pack.Boosts(gem,gear),
             EffectKey.RowBlockBonus=>InventoryActions.Affects(gem,gear),
             EffectKey.WedgeAmber=>ItemLinks.Contact(gem,gear),
             EffectKey.EchoPearl or EffectKey.TwinRuby=>ItemLinks.Contact(gem,gear),

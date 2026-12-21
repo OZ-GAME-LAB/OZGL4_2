@@ -32,19 +32,21 @@ namespace GameLab.UI
         sealed class Frame
         {
             internal readonly Dictionary<BagItem,State> items=new();
-            internal BagItem lucky;
+            internal readonly Dictionary<BagItem,int> lucky=new();
             internal int echo;
 
             internal void Read(BattlePack pack,Dictionary<int,EffectKey> effects)
             {
                 items.Clear();
-                lucky=pack.Lucky;
+                lucky.Clear();
                 echo=pack.Echo;
                 var inventory=pack.Inventory.Items;
                 for(int i=0;i<inventory.Count;i++){
                     var item=inventory[i];
                     var record=item.Record;
                     if(!effects.TryGetValue(record.id,out var key))effects[record.id]=key=record.Effect;
+                    if(key==EffectKey.GamblerDie && !pack.Spent(item) && pack.ChosenWeapon(item) is { } chosen)
+                        lucky[chosen]=lucky.TryGetValue(chosen,out int n)?n+1:1;
                     if(record.id==11007)items[item]=new State(Mark.Rage,pack.Rage(item));
                     else if(key==EffectKey.RemedyPouch)items[item]=new State(Mark.Bottles,item.Bottles);
                     else if(key==EffectKey.SealedPact)items[item]=new State(Mark.Locked);
@@ -122,7 +124,8 @@ namespace GameLab.UI
                     image.transform.SetParent(view.transform,false);
                     image.gameObject.SetActive(true);
                 }
-                if(fresh || count!=state.value){
+                bool update=fresh || count!=state.value;
+                if(update){
                     previous=fresh?state.value:count;
                     count=state.value;
                     changed=Time.unscaledTime;
@@ -133,7 +136,8 @@ namespace GameLab.UI
                 var area=((RectTransform)view.transform).rect.size;
                 bool words=kind==Mark.Rage && area.x>86;
                 bool corner=kind is Mark.Spent or Mark.Locked or Mark.Lucky;
-                float width=kind==Mark.Rage?(words?81:52):kind==Mark.Bottles?74:21;
+                bool multiple=kind==Mark.Lucky && count>1;
+                float width=kind==Mark.Rage?(words?81:52):kind==Mark.Bottles?74:multiple?34:21;
                 float ratio=corner?Mathf.Clamp(view.owner.Pitch/49,.83f,1):Mathf.Min(1,(area.x-1)/width);
                 var r=image.rectTransform;
                 r.sizeDelta=new Vector2(width,21);
@@ -143,7 +147,15 @@ namespace GameLab.UI
                 ink.SetVector(Params,new Vector4((int)kind,count,age,previous));
                 ink.SetVector(Shape,new Vector4(width,21,reduced?0:Time.unscaledTime,1));
                 ink.SetVector(Accent,new Vector4(0,0,words?1:0,0));
-                label.gameObject.SetActive(words);
+                if(multiple){
+                    r.anchoredPosition-=Vector2.right*((width-21)*.5f*ratio);
+                    if(update){
+                        label.rectTransform.anchoredPosition=new Vector2(6,.35f);
+                        label.fontSize=14;
+                        label.SetText("{0}",count);
+                    }
+                }
+                label.gameObject.SetActive(words || multiple);
             }
         }
 
@@ -154,7 +166,7 @@ namespace GameLab.UI
         BattlePack pack;
         BagGrid grid;
         UiRoot root;
-        Stamp star;
+        readonly Dictionary<BagItemView,Stamp> stars=new();
         Material echoInk,flightInk;
         BagItem traveller;
         int echo,previousEcho,travelCount;
@@ -219,28 +231,28 @@ namespace GameLab.UI
             }
             float now=Time.unscaledTime;
             Header(visible,now);
-            BagItemView lucky=null,origin=null;
+            BagItemView origin=null;
             var views=grid.Items;
             for(int i=0;i<views.Count;i++){
                 var view=views[i];
                 if(!view)continue;
                 var item=view.entry?.source;
                 slots.TryGetValue(view,out var stamp);
+                stars.TryGetValue(view,out var star);
                 if(!visible || !view.isActiveAndEnabled || item==null){
                     stamp?.Hide();
+                    star?.Hide();
                     continue;
                 }
-                if(item==current.lucky)lucky=view;
+                if(!showingRelay && current.lucky.TryGetValue(item,out int count)){
+                    if(star==null)stars.Add(view,star=new Stamp(markTemplate,Ink()));
+                    star.Draw(view,new State(Mark.Lucky,count),current.items.ContainsKey(item),Reduced);
+                }else star?.Hide();
                 if(item==traveller)origin=view;
                 if(current.items.TryGetValue(item,out var state)){
                     if(stamp==null)slots.Add(view,stamp=new Stamp(markTemplate,Ink()));
                     stamp.Draw(view,state,false,Reduced);
                 }else stamp?.Hide();
-            }
-            if(!lucky || showingRelay)star?.Hide();
-            else{
-                star??=new Stamp(markTemplate,Ink());
-                star.Draw(lucky,new State(Mark.Lucky),current.items.ContainsKey(current.lucky),Reduced);
             }
             Travel(origin,now);
         }
@@ -297,12 +309,12 @@ namespace GameLab.UI
             traveller=null;
             live.items.Clear();
             effects.Clear();
-            live.lucky=null;
+            live.lucky.Clear();
             current=null;
             foreach(var mark in slots.Values)mark.Release();
             slots.Clear();
-            star?.Release();
-            star=null;
+            foreach(var star in stars.Values)star.Release();
+            stars.Clear();
             if(echoBar){echoBar.gameObject.SetActive(false);echoBar.material=null;}
             if(flight){flight.gameObject.SetActive(false);flight.material=null;}
             Object.Destroy(echoInk);

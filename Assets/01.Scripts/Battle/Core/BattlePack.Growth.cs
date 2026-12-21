@@ -10,21 +10,30 @@ namespace OZGL4.BattleCore
         readonly Dictionary<BagItem,int> pickStrength = new();
         readonly HashSet<EnemyState> originalTargets = new();
         int resonanceSlot = -1, bladeGains;
-        // 12/19 전찬우 · 그로기 채굴만 전투당 한 번 · AI 확인 시 사용자에게 변경 안내
-        // bool resonanceUsed, amberUsed, pickUsed, mined;
-        bool resonanceUsed, amberUsed, pickUsed, staggerMined;
-        // BagItem newShard;
+        bool resonanceUsed, amberUsed, pickUsed;
         readonly HashSet<BagItem> freshGems=new();
         public const int StaggerMiningChance=35;
         internal BagItem[] Absorbed {get; private set;}
         internal BagItem StrikeReward {get; private set;}
 
-        // public bool Mined => mined;
-        public bool StaggerMined => staggerMined;
         public int PickStrength(BagItem item) => pickStrength.TryGetValue(item,out var n) ? n : 0;
         // public bool CanGrow(BagItem item,int slot) => item.Record.id==11017 && item.Kills<6 &&
         public bool CanGrow(BagItem item,int slot) => item.Record.id==Gauntlet.Id && item.Kills<Gauntlet.MaxKills &&
             bladeGains<2 && originalTargets.Contains(battle.GetEnemy(slot));
+
+        public const int MaxPickStrength=5;
+        public int PickGain(BagItem pick)
+        {
+            int limit=Math.Min(2,MaxPickStrength-PickStrength(pick));
+            if(limit<=0 || pick.Record.id!=11016)return 0;
+            int count=0;
+            foreach(var gem in bag.Items)
+                // 12/19 전찬우 · 빛바랜 조각은 힘 제외 · AI 확인 시 사용자에게 변경 안내
+                // if(gem.Record.category==ItemCategory.Gem && ItemLinks.Touches(gem,pick) && ++count==2)break;
+                if(gem.Record.category==ItemCategory.Gem && gem.Record.id!=Gauntlet.FadedShard &&
+                    ItemLinks.Touches(gem,pick) && ++count==limit)break;
+            return count;
+        }
 
         void BeginGrowth()
         {
@@ -32,50 +41,41 @@ namespace OZGL4.BattleCore
             resonanceUsed=amberUsed=pickUsed=false;
             if (battle.Turn==1)
                 originalTargets.UnionWith(battle.Enemies);
+            pickLinks.Clear();
             foreach(var pick in bag.Items)
             {
                 if(pick.Record.id!=11016)continue;
-                int count=0;
-                foreach(var gem in bag.Items)
-                    // 12/19 전찬우 · 빛바랜 조각은 힘 제외 · AI 확인 시 사용자에게 변경 안내
-                    // if(gem.Record.category==ItemCategory.Gem && ItemLinks.Touches(gem,pick) && ++count==2)break;
-                    if(gem.Record.category==ItemCategory.Gem && gem.Record.id!=Gauntlet.FadedShard &&
-                        ItemLinks.Touches(gem,pick) && ++count==2)break;
-                pickStrength[pick]=Math.Min(5,PickStrength(pick)+count);
+                pickStrength[pick]=PickStrength(pick)+PickGain(pick);
             }
         }
 
-        // 자루 가운데의 좌우 두 칸만 검사. 도구 기준 왼쪽부터 회전
-        public bool MiningSpace(BagItem pick,out Vector2Int cell)
+        // 회전한 자루 양옆 우선, 다음은 일반 자동 배치 순서
+        bool PlaceShard(BagItem pick,ItemData shard,out BagItem gem)
         {
             var left=Vector2Int.left;
             for(int i=0;i<pick.QuarterTurns;i++)left=new Vector2Int(-left.y,left.x);
             var center=pick.Position+Vector2Int.one;
-            cell=center+left;
-            if(bag.IsOpen(cell) && bag.ItemAt(cell)==null)return true;
-            cell=center-left;
-            return bag.IsOpen(cell) && bag.ItemAt(cell)==null;
+            return bag.TryAddAt(shard,center+left,out gem) ||
+                   bag.TryAddAt(shard,center-left,out gem) ||
+                   bag.TryAdd(shard,out gem);
         }
 
-        // 12/19 전찬우 · 막타 우선, 타격 직전 그로기만 추첨 · AI 확인 시 사용자에게 변경 안내
-        // public bool CanMine(BagItem item,int slot) => !mined && item.Record.id==11016 &&
-        //     Alive(slot) && originalTargets.Contains(battle.GetEnemy(slot)) && Condition(slot).Exposed &&
-        //     MiningSpace(item,out _);
         public bool MiningTarget(BagItem item,int slot) => item.Record.id==11016 &&
             Alive(slot) && originalTargets.Contains(battle.GetEnemy(slot));
 
+        public bool HasMiningSpace => bag.UsedCount < bag.OpenCount;
+
         public int MiningChance(bool lethal,bool exposed) =>
-            lethal ? 100 : exposed && !staggerMined ? StaggerMiningChance : 0;
+            !HasMiningSpace ? 0 : lethal ? 100 : exposed ? StaggerMiningChance : 0;
 
         void Mine(BagItem pick,bool lethal,bool exposed)
         {
             int chance=MiningChance(lethal,exposed);
-            if(chance==0 || !MiningSpace(pick,out var cell))return;
+            if(chance==0)return;
             var data=DataManager.Instance;
             if(!data || (chance<100 && random.Next(100)>=chance))return;
-            if(!data.TryGetItem(13002+random.Next(3),out var shard) ||
-                !bag.TryAddAt(shard,cell,out var gem))return;
-            if(!lethal)staggerMined=true;
+            if(!data.TryGetItem(13002+random.Next(3),out var shard) || !shard)return;
+            if(!PlaceShard(pick,shard,out var gem))return;
             freshGems.Add(gem);
             StrikeReward=gem;
         }
@@ -119,18 +119,8 @@ namespace OZGL4.BattleCore
                 if(Alive(slot) && !Condition(slot).Exposed)resonanceSlot=slot;
             }
 
-            // 새 조각은 다음 사용부터. 현재 코어 연쇄의 후속 타격은 추첨 전 예측과 동일
+            // 새 조각은 현재 연쇄가 끝난 뒤부터 적용
             var enemy=battle.GetEnemy(slot);
-            // if(projection==null && hit.damage>0 && canMine && MiningSpace(item,out var cell))
-            // {
-            //     var data=DataManager.Instance;
-            //     if(data && data.TryGetItem(13002+random.Next(3),out var shard) &&
-            //         bag.TryAddAt(shard,cell,out newShard))
-            //     {
-            //         mined=true;
-            //         StrikeReward=newShard;
-            //     }
-            // }
             if(projection==null && hit.damage>0 && canMine)Mine(item,!Alive(slot),exposed);
             if(!Alive(slot))
             {

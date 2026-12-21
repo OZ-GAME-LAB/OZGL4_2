@@ -74,9 +74,9 @@ namespace OZGL4.BattleCore
             }
             if (!boosted) hit.power+=boost;
             hit.power+=borrowedPower;
-            if (item==lucky)
+            foreach(var (die,weapon) in rolls)
             {
-                var die=Find(EffectKey.GamblerDie);
+                if(weapon!=item || spent.Contains(die))continue;
                 hit.power+=die.Record.value;
                 hit.links.Add(die);
             }
@@ -84,18 +84,10 @@ namespace OZGL4.BattleCore
             {
                 foreach (var gem in bag.Items)
                 {
-                    // 12/19 전찬우 · 연쇄 중 새 보석 전부 제외 · AI 확인 시 사용자에게 변경 안내
-                    // if (gem==newShard) continue;
-                    if (freshGems.Contains(gem)) continue;
-                    if (spent.Contains(gem)) continue;
-                    var key=gem.Record.Effect;
-                    if (key==EffectKey.TwinRuby && !hit.twin && Twin(gem,item)) hit.twin=true;
-                    else if (key==EffectKey.AdjacentAttackBonus)
-                    {
-                        if (!ItemLinks.Trace(bag,gem).Contains(item)) continue;
-                    }
-                    else if (key!=EffectKey.ColumnAttackBonus || !InventoryActions.Affects(gem,item)) continue;
-                    hit.power+=gem.Record.value+gem.Enhancement;
+                    if(gem.Record.category!=ItemCategory.Gem || freshGems.Contains(gem) || SpentFor(gem,item))continue;
+                    if(gem.Record.Effect==EffectKey.TwinRuby && !hit.twin && Twin(gem,item))hit.twin=true;
+                    else if(!Boosts(gem,item))continue;
+                    hit.power+=InventoryActions.BaseAmount(gem);
                     hit.links.Add(gem);
                 }
             }
@@ -155,8 +147,14 @@ namespace OZGL4.BattleCore
                 battle.ItemDamage(slot,applied);
             }
             links.AddRange(hit.links);
-            spent.UnionWith(hit.links);
-            if (lucky==item) lucky=null;
+            // 곡괭이는 홍옥·녹옥의 다른 무기 몫을 남김
+            foreach(var link in hit.links)
+            {
+                if(Repeats(item,link) || !spent.Add(link) || projection!=null)continue;
+                if(link.Record.Effect is not (EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus))continue;
+                foreach(var target in bag.Items)
+                    if(target.Record.id==11016 && Boosts(link,target)){pickLinks.Add(link);break;}
+            }
             if (hit.twin) twinBonus=true;
             if (hit.combo) swordBonus=true;
             if (d.Effect==EffectKey.Flail) flailBonus=true;

@@ -74,7 +74,7 @@ namespace GameLab.UI
                     var links=new List<BagItem>();
                     int guard=pack.Guard(item,links);
                     Links(links);
-                    SpentLinks();
+                    Links(spentLinks,true);
                     forecast.End($"방어도 +{guard}",Change(player.CurrentBlock,(player.CurrentBlock+guard).ToString(),true));
                     break;
                 case EffectKey.RemedyPouch:
@@ -118,21 +118,26 @@ namespace GameLab.UI
                 _=>""
             };
             forecast.Row($"기본 피해 {power}",stat);
-            bool lethal=hit.damage>=battle.Enemies[selected].Hp;
+            bool lethal=hit.damage>=battle.Enemies[slot].Hp;
             if(hit.resonates)forecast.Row("울림 발동","그로기 +2 포함");
             if(d.id==11016)
             {
-                forecast.Row($"모은 힘 {pack.PickStrength(item)} / 5",hit.strength>0?$"첫 타 피해 +{hit.strength}":
-                    pack.PickStrength(item)>0?"첫 타 사용함":"인접 보석 필요");
+                int strength=pack.PickStrength(item);
+                forecast.Row($"모은 힘 {strength} / {BattlePack.MaxPickStrength}",hit.strength>0?$"첫 타 피해 +{hit.strength}":
+                    strength>0?"첫 타 사용함":"첫 타 보너스 없음");
+                if(strength<BattlePack.MaxPickStrength){
+                    int gain=pack.PickGain(item);
+                    forecast.Row("다음 턴 · 인접 보석",gain>0?$"힘 +{gain}":"힘 증가 없음");
+                }
                 var status=pack.Condition(slot);
-                int chance=pack.MiningChance(lethal,status.Exposed);
-                string state=!pack.MiningTarget(item,slot)?"채굴 대상 아님":
-                    !pack.MiningSpace(item,out _)?"자루 옆 빈칸 필요":
+                bool target=pack.MiningTarget(item,slot);
+                int chance=target && hit.damage>0 ? pack.MiningChance(lethal,status.Exposed) : 0;
+                string state=!pack.HasMiningSpace?"가방이 가득 차서 채굴 불가":
+                    !target?"채굴 대상 아님":
                     hit.damage<=0?"직접 피해 필요":
-                    chance==100?"막타 · 보석 1개 확정":
+                    chance==100?"처치 · 보석 1개 확정":
                     chance>0?$"그로기 · 보석 {chance}%":
-                    pack.StaggerMined?"막타로만 획득":
-                    status.Stagger+hit.TotalStagger>=10?"다음 타격부터 35%":"막타 또는 그로기 필요";
+                    status.Stagger+hit.TotalStagger>=10?$"다음 타격부터 {BattlePack.StaggerMiningChance}%":"처치 또는 그로기 필요";
                 forecast.Row("채굴",state);
             }
             if(item.Awakened)
@@ -153,7 +158,7 @@ namespace GameLab.UI
             if(hit.combo)forecast.Row("연속 베기",item.Enhancement>0?"피해 +4":"피해 +2");
             if(pack.Echo>0 && !ItemLinks.LeavesEcho(item))forecast.Row($"여운 {pack.Echo}겹",$"피해 +{pack.Echo*3}");
             Links(hit.links);
-            SpentLinks();
+            Links(spentLinks,true);
             if(ItemLinks.LeavesEcho(item))
             {
                 var pearl=pack.Inventory.Items.FirstOrDefault(g=>g.Record.Effect==EffectKey.EchoPearl && ItemLinks.Touches(g,item));
@@ -174,26 +179,27 @@ namespace GameLab.UI
             return gem.Data.Icon;
         }
 
-        void SpentLinks()
-        {
-            foreach(var gem in spentLinks)forecast.Row(gem.Record.displayName+" 연계","이번 턴 사용함",Badge(gem));
-        }
-
-        void Links(List<BagItem> links)
+        void Links(List<BagItem> links,bool used=false)
         {
             if(links.Count==0)return;
             foreach(var group in links.GroupBy(i=>i.Record.id))
             {
                 var first=group.First();
                 string label=first.Record.displayName+(group.Count()>1?$" ×{group.Count()}":"")+" 연계";
-                int bonus=group.Sum(i=>i.Record.value+i.Enhancement);
+                if(used)
+                {
+                    forecast.Row(label,"이번 턴 사용함",Badge(first));
+                    continue;
+                }
+                int bonus=group.Sum(i=>InventoryActions.BaseAmount(i));
                 if(first.Record.Effect==EffectKey.WedgeAmber)
                 {
                     forecast.Row(label,$"그로기 +{bonus} 포함",Badge(first),true);
                     continue;
                 }
                 forecast.Row(label,first.Record.Effect==EffectKey.RowBlockBonus?
-                    $"방어도 +{bonus}":$"첫 직격 피해 +{bonus}",Badge(first),true);
+                    $"방어도 +{bonus}":BattlePack.Repeats(inspected.source,first)?
+                    $"직격마다 피해 +{bonus}":$"첫 직격 피해 +{bonus}",Badge(first),true);
             }
         }
 
@@ -216,7 +222,11 @@ namespace GameLab.UI
             switch(d.Effect)
             {
                 case EffectKey.Gate:Passage();return;
-                case EffectKey.GamblerDie:forecast.End("이번 턴",pack.Lucky?.Record.displayName??"무기 2종 필요");return;
+                case EffectKey.GamblerDie:
+                    var chosen=pack.ChosenWeapon(item);
+                    if(chosen==null)forecast.End("서로 다른 직격 무기 2종 필요",note:true);
+                    else forecast.End(chosen.Record.displayName,pack.Spent(item)?"이번 턴 사용함":$"첫 직격 피해 +{d.value}");
+                    return;
                 case EffectKey.Moonwell:forecast.End("턴당 마나 회복",$"+{pack.ManaRefill}");return;
                 case EffectKey.Feather:forecast.End("첫 피격",ItemLinks.HasSpace(bag,item)?$"방어도 +{d.value}":"인접 빈칸 필요");return;
             }
@@ -227,6 +237,14 @@ namespace GameLab.UI
                 if(links.Count>0)forecast.Row(string.Join("  ·  ",links.Take(3).Select(i=>i.Record.displayName))+
                     (links.Count>3?$" 외 {links.Count-3}개":""));
                 if(d.Effect==EffectKey.TwinRuby){TwinStatus(item,pack);return;}
+                int picks=links.Count(i=>BattlePack.Repeats(i,item));
+                if(picks>0)
+                {
+                    int bonus=InventoryActions.BaseAmount(item);
+                    if(links.Count>picks)forecast.Row("다른 무기",pack.Spent(item)?"이번 턴 사용함":$"첫 직격 피해 +{bonus}");
+                    forecast.End("광맥 곡괭이",$"직격마다 피해 +{bonus}");
+                    return;
+                }
                 string effect=d.Effect switch {
                     EffectKey.EchoPearl=>$"여운 {pack.Echo} / 3",
                     _ when pack.Spent(item)=>"이번 턴 사용함",

@@ -171,6 +171,7 @@ namespace OZGL4.BattleCore
             enemies = live.enemies;
             bag = live.bag;
             spent.UnionWith(live.spent);
+            freshGems.UnionWith(live.freshGems);
             first.UnionWith(live.first);
             // 12/19 전찬우 · 울림과 곡괭이 첫 타 미리보기 · AI 확인 시 사용자에게 변경 안내
             foreach(var pair in live.pickStrength)pickStrength.Add(pair.Key,pair.Value);
@@ -181,7 +182,9 @@ namespace OZGL4.BattleCore
             foreach (var pair in live.anger) anger.Add(pair.Key, pair.Value);
             previous = live.previous;
             previousSlot = live.previousSlot;
-            lucky = live.lucky;
+            // 턴 내 추첨은 고정. 미리보기의 소모 기록만 복사
+            rolls = live.rolls;
+            pickLinks = live.pickLinks;
             guarded = live.guarded;
             swordBonus = live.swordBonus;
             twinBonus = live.twinBonus;

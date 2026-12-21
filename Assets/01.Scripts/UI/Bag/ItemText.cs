@@ -40,7 +40,7 @@ namespace GameLab.UI
                 "Gate"=>"거리에 따라 화상 · 그로기 · 약화",
                 "Ember"=>$"{d.duration}턴 동안 매 턴 화상 피해 {n}",
                 "Moonwell"=>$"턴마다 마나 회복 +{n} · 중복 불가",
-                "GamblerDie"=>$"인접 무기 2종부터 무작위 첫 타 +{n}",
+                "GamblerDie"=>$"서로 다른 직격 무기 2종 이상 · 무작위 첫 타 +{n}",
                 "BladeWheel"=>$"인접 무기 추첨 · 추가 1종당 +{n}%",
                 "AdjacentAttackBonus"=>$"턴마다 인접 무기 첫 직격 +{n}",
                 "ColumnAttackBonus"=>$"턴마다 같은 열 무기 첫 직격 +{n}",
@@ -51,8 +51,8 @@ namespace GameLab.UI
 
         internal static string GemRule(EffectKey key,int amount) => key switch
         {
-            EffectKey.AdjacentAttackBonus=>$"매 턴 연결된 무기의 첫 직격에\n피해를 {amount} 더합니다.",
-            EffectKey.ColumnAttackBonus=>$"매 턴 같은 열 무기의 첫 직격에\n피해를 {amount} 더합니다.",
+            EffectKey.AdjacentAttackBonus=>$"매 턴 연결된 무기의 첫 직격에\n피해를 {amount} 더합니다.\n곡괭이엔 직격마다 더합니다.",
+            EffectKey.ColumnAttackBonus=>$"매 턴 같은 열 무기의 첫 직격에\n피해를 {amount} 더합니다.\n곡괭이엔 직격마다 더합니다.",
             EffectKey.RowBlockBonus=>$"매 턴 같은 행에서 처음 방패를 쓰면\n방어도를 {amount} 더 얻습니다.",
             _=>string.Empty
         };
@@ -97,7 +97,7 @@ namespace GameLab.UI
                     11009=>plus?"낫 안쪽 한 칸을 비워 두면\n양옆 적에게도 피해 4와\n그로기 1을 줍니다.":"낫 안쪽 한 칸을 비워 두면\n양옆 적에게도 피해를 4씩 줍니다.",
                     11010=>plus?"첫 공격은 그로기를 7 쌓고\n그 뒤로는 6씩 쌓습니다.":"그로기를 6 쌓습니다. 10을 채우면\n적의 다음 행동을 막습니다.",
                     11015=>"매 턴 첫 타에 울림을 남깁니다.\n같은 턴에 다른 종류의 무기로 그 적의\n그로기를 쌓으면 2만큼 더 쌓입니다.",
-                    11016=>"인접 보석마다 매 턴 힘 +1.\n자루 옆 빈칸에 막타로 보석 1개 획득.\n그로기 중엔 35% 확률로 전투당 1개 더.",
+                    11016=>"홍옥·녹옥은 직격마다 발동합니다.\n가방에 빈칸이 있어야 보석을 캡니다.\n처치 시 확정, 그로기 중엔 35%.",
                     Gauntlet.FadedShard=>"빛에 비추면 안쪽에 세 가지 색이\n어른거립니다.",
                     11017 when item.Awakened=>"남은 마나를 모두 씁니다.\n3 이상이면 강화 공격이 나갑니다.",
                     11017=>item.Kills>=Gauntlet.MaxKills?"권갑이 완성됐습니다.\n더는 처치로 강해지지 않습니다.":"직접 처치하면 기본 피해가 오릅니다.\n전투당 두 번, 권갑 하나당 여섯 번까지\n강해집니다.",
