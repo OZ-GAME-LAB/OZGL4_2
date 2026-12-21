@@ -148,11 +148,16 @@ namespace GameLab.UI
 
         void AdvanceReward()
         {
-            ui.SampleVictory();
-            if(paid || ui.clock<VictoryView.Duration && !Root.reduceMotion || ui.clock<.4f ||
-                Pointer.current?.press.isPressed==true)return;
-            paid=true;
-            Level.AddExp(rewards.Sum(c=>c.experience));
+            if(!paid){
+                ui.SampleVictory();
+                if(ui.clock<VictoryView.Duration && !Root.reduceMotion || ui.clock<.4f ||
+                    Pointer.current?.press.isPressed==true)return;
+                paid=true;
+                int before=Level.Level, cells=Bag.PendingCells, mana=player.MaxMp;
+                Level.AddExp(rewards.Sum(c=>c.experience));
+                if(ui.BeginLevelUp(before,cells,player.MaxMp-mana))return;
+            }
+            else if(!ui.FinishLevelUp())return;
             if(!Bag.IsExpanding && rewards.Length==0){FinishLoot(Array.Empty<int>());return;}
             ui.Show("bag");
             ui.inventory.OpenEncounter(false,OpenChest);

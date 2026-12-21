@@ -7,6 +7,8 @@ namespace GameLab.UI
     {
         VictoryView victory;
         bool advanced;
+        float levelStart;
+        bool ShowingLevel => victory && victory.levelUp && victory.levelUp.gameObject.activeSelf;
         // The workbench supplies the win signal. Combat and drop rolls belong to the game.
         public void FinishBattle()
         {
@@ -37,6 +39,10 @@ namespace GameLab.UI
 
         void UpdateRewards(Keyboard keys)
         {
+            if(ShowingLevel){
+                if(FinishLevelUp())ContinueVictory();
+                return;
+            }
             victory.Sample(clock,root.reduceMotion);
             var pointer=Pointer.current;
             if(clock>.12f && (pointer?.press.wasPressedThisFrame==true ||
@@ -47,10 +53,43 @@ namespace GameLab.UI
                 ContinueVictory();
         }
 
+        // 경험치 정산 직후 실제로 늘어난 값만 표시
+        internal bool BeginLevelUp(int before,int pending,int manaGain)
+        {
+            if(testLevel.Level<=before || !victory || !victory.levelUp)return false;
+            levelStart=clock;
+            advanced=false;
+            victory.levelUp.Begin(before,testLevel.Level,testBag.Inventory.PendingCells-pending,manaGain);
+            victory.SampleLevel(0,root);
+            return true;
+        }
+
+        internal bool FinishLevelUp()
+        {
+            if(!ShowingLevel)return false;
+            float t=clock-levelStart;
+            victory.SampleLevel(t,root);
+            var pointer=Pointer.current;
+            var keys=Keyboard.current;
+            if(t>=(root.reduceMotion?.35f:1.12f) && (pointer?.press.wasPressedThisFrame==true ||
+               keys?.enterKey.wasPressedThisFrame==true || keys?.spaceKey.wasPressedThisFrame==true ||
+               keys?.escapeKey.wasPressedThisFrame==true))advanced=true;
+            return (advanced || t>=(root.reduceMotion?1.65f:LevelUpView.Duration)) && pointer?.press.isPressed!=true;
+        }
+
         public void ContinueVictory()
         {
-            if(!victory)return;
+            if(!victory || Run)return;
             var result=active;
+            if(result.mode=="level" && !ShowingLevel){
+                if(inventory.Target==null)inventory.SeedPreview(this);
+                var bag=testBag.Inventory;
+                if(!bag.IsExpanding && !testLevel.IsMaxLevel && bag.OpenCount<InventoryDesk.MaxSlots){
+                    int before=testLevel.Level, cells=bag.PendingCells;
+                    testLevel.AddExp(testLevel.ExpToNext-testLevel.Exp);
+                    if(BeginLevelUp(before,cells,0))return;
+                }
+            }
             string destination=rewardExit;
             rewardExit="map/camp";
             bool collected=false;
@@ -78,7 +117,7 @@ namespace GameLab.UI
                     rehearsal.PreviewLoot(this,result,amount=>{collected=true;gold+=amount;},()=>gold);
                 }
             }
-            inventory.OpenEncounter(result.mode=="level",Offer);
+            inventory.OpenEncounter(false,Offer);
         }
     }
 }

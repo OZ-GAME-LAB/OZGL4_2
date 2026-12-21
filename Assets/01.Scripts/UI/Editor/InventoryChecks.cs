@@ -631,6 +631,10 @@ namespace GameLab.UI
                         ui.Show("reward/level",true);
                         Check(ui.Current=="reward/level" && !d.Sorting,"victory precedes expansion");
                         ui.ContinueVictory();
+                        var growth=ui.currentPanel.GetComponentInChildren<LevelUpView>();
+                        Check(growth && ui.testLevel.Level==2 && actual.PendingCells==3 && !d.Sorting,
+                            "level up announces three cells before opening the bag");
+                        ui.ContinueVictory();
                         Check(d.Expanding && !d.Sorting,"level before loot");
                         // This part runs in one editor tick. The timed input suite tests the real fade.
                         Check(ui.root.reduceMotion || ui.root.IsBlocked,"cover expansion during scene change");

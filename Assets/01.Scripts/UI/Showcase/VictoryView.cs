@@ -10,6 +10,7 @@ namespace GameLab.UI
     {
         public CanvasGroup heading, earnings;
         public TMP_Text title, experience;
+        public LevelUpView levelUp;
         [SerializeField] TMP_Text[] counts;
         float ruleStart=192;
         public AnimationCurve unfold=AnimationCurve.EaseInOut(0,0,1,1);
@@ -22,6 +23,7 @@ namespace GameLab.UI
 
         public void Bind(string caption,Vector3Int chests,string xp)
         {
+            if(levelUp)levelUp.gameObject.SetActive(false);
             title.text=caption;
             // 등급별 묶음과 경험치만 가운데 정렬
             const float gap=28;
@@ -76,6 +78,17 @@ namespace GameLab.UI
             banner.localScale=bannerScale*(.89f+.11f*appear);
             banner.anchoredPosition=bannerHome+Vector2.down*(1-appear)*16.8f;
             awards.anchoredPosition=awardsHome+Vector2.down*(1-earnings.alpha)*8.4f;
+            SetVerticesDirty();
+        }
+
+        internal void SampleLevel(float elapsed,UiRoot root)
+        {
+            heading.alpha=earnings.alpha=0;
+            reveal=0;
+            shade=1;
+            time=-1;
+            curtain=root.reduceMotion?0:1-LevelUpView.Envelope(elapsed);
+            levelUp.Sample(elapsed,root);
             SetVerticesDirty();
         }
 
