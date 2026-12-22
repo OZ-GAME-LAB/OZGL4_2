@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a9c7cea13b5c3a408b73f9c8bc9e938, type: 3}
+  m_Name: Event_Campsite
+  m_EditorClassIdentifier: Assembly-CSharp::Dungeon.EventData
+  id: 1013
+  title: "\ubc84\ub824\uc9c4 \uc57c\uc601\uc9c0"
+  body: "\ub204\uad70\uac00 \uae09\ud788 \ub5a0\ub09c \uc790\ub9ac\ub2e4. \ubaa8\ub2e5\ubd88\uc5d0 \uc544\uc9c1 \uc628\uae30\uac00 \ub0a8\uc544 \uc788\ub2e4."
+  result: 3
+  amount: 0
+  hpCost: 0
+  weight: 0.6
+  resultText: ""
+  noChangeText: ""
+  choices:
+  - label: "\ubaa8\ub2e5\ubd88 \uc606\uc5d0\uc11c \uc270\ub2e4"
+    hint: ""
+    result: 0
+    amount: 12
+    hpCost: 0
+    goldCost: 0
+    failChance: 0
+    resultText: "\uc7a0\uae50 \ub208\uc744 \ubd99\uc600\ub2e4. \uccb4\ub825\uc744 {amount} \ud68c\ubcf5\ud588\ub2e4."
+    noChangeText: "\uc26c\uc5c8\uc9c0\ub9cc \uc774\ubbf8 \ubab8\uc774 \uac00\ubccd\ub2e4."
+    failText: ""
+  - label: "\uc9d0\uc744 \ub4a4\uc9c4\ub2e4"
+    hint: ""
+    result: 4
+    amount: 20
+    hpCost: 0
+    goldCost: 0
+    failChance: 0.3
+    resultText: "\uc8fc\uba38\ub2c8 \uc18d\uc5d0\uc11c \uace8\ub4dc {amount}\ub97c \ucc3e\uc558\ub2e4."
+    noChangeText: ""
+    failText: "\ube48 \uc790\ub8e8\ubfd0\uc774\ub2e4. \uc2dc\uac04\ub9cc \uc37c\ub2e4."
+  - label: "\uadf8\ub0e5 \uc9c0\ub098\uac04\ub2e4"
+    hint: ""
+    result: 3
+    amount: 0
+    hpCost: 0
+    goldCost: 0
+    failChance: 0
+    resultText: "\uac08 \uae38\uc774 \uba40\ub2e4. \ubc1c\uac78\uc74c\uc744 \uc7ac\ucd09\ud588\ub2e4."
+    noChangeText: ""
+    failText: ""

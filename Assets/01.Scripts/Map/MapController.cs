@@ -22,7 +22,12 @@ namespace Dungeon
         public MapData Data { get; private set; }
         public MapNode Current { get; private set; }   // null = 아직 1층을 고르기 전
         public IReadOnlyList<MapNode> Available => available;
-        public bool IsFinalBossCleared => Current != null && Current.Type == NodeType.FinalBoss;
+        // 2026-12-22 13:10 한승범 | 변경: "판이 끝났는지"로 쓰이므로, 무한 모드에서는 최종 보스를 이겨도 false (다음 회차로 이어짐)
+        //                      UI(RunSession)가 이 값으로 결과 화면을 띄우기 때문에 UI 코드를 고치지 않아도 된다
+        public bool IsFinalBossCleared => IsOnFinalBoss && !RunMode.Endless;
+
+        /// <summary>2026-12-21 한승범 | 지금 칸이 최종 보스 칸인지 (무한 모드 상관없이)</summary>
+        public bool IsOnFinalBoss => Current != null && Current.Type == NodeType.FinalBoss;
 
         // <summary>새 지도가 만들어짐 → 화면을 새로 그린다
         public event Action<MapData> MapGenerated;

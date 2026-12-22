@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a9c7cea13b5c3a408b73f9c8bc9e938, type: 3}
+  m_Name: Event_Gambler
+  m_EditorClassIdentifier: Assembly-CSharp::Dungeon.EventData
+  id: 1012
+  title: "\ub5a0\ub3cc\uc774 \ub3c4\ubc15\uafbc"
+  body: "\ubaa8\ub2e5\ubd88 \uc606\uc5d0\uc11c \uc8fc\uc0ac\uc704\ub97c \uad74\ub9ac\ub358 \uc0ac\ub0b4\uac00 \uc190\uc9d3\ud55c\ub2e4. \"\uc11c\ub978 \ub2e2\uc774\uba74 \ub0b4 \ubcf4\ub530\ub9ac\uc5d0\uc11c \ud558\ub098 \uaebc\ub0b4 \uc8fc\uc9c0. \uc8fc\uc0ac\uc704\uac00 \ud5c8\ub77d\ud55c\ub2e4\uba74.\""
+  result: 3
+  amount: 0
+  hpCost: 0
+  weight: 0.5
+  resultText: ""
+  noChangeText: ""
+  choices:
+  - label: "\ub0b4\uae30\ud55c\ub2e4"
+    hint: ""
+    result: 8
+    amount: 2
+    hpCost: 0
+    goldCost: 30
+    failChance: 0.5
+    resultText: "\uc8fc\uc0ac\uc704\uac00 \uc6c3\uc5c8\ub2e4. \uc0ac\ub0b4\uac00 \ubcf4\ub530\ub9ac\uc5d0\uc11c \ubb3c\uac74 \ud558\ub098\ub97c \uaebc\ub0b4 \uc900\ub2e4."
+    noChangeText: ""
+    failText: "\uc8fc\uc0ac\uc704\uac00 \ub4f1\uc744 \ub3cc\ub838\ub2e4. \uc0ac\ub0b4\uac00 \uace8\ub4dc\ub97c \ucc59\uae30\uba70 \uc5b4\uae68\ub97c \uc73c\uc4f1\ud55c\ub2e4."
+  - label: "\uac70\uc808\ud55c\ub2e4"
+    hint: ""
+    result: 3
+    amount: 0
+    hpCost: 0
+    goldCost: 0
+    failChance: 0
+    resultText: "\uc0ac\ub0b4\ub294 \uc544\uc26c\uc6b4 \ub4ef \ub2e4\uc2dc \uc8fc\uc0ac\uc704\ub97c \uad74\ub9b0\ub2e4."
+    noChangeText: ""
+    failText: ""

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a9c7cea13b5c3a408b73f9c8bc9e938, type: 3}
+  m_Name: Event_ManaSpring
+  m_EditorClassIdentifier: Assembly-CSharp::Dungeon.EventData
+  id: 1010
+  title: "\ub9c8\ub098\uc758 \uc0d8"
+  body: "\ud478\ub974\uac8c \ube5b\ub098\ub294 \uc0d8\ubb3c\uc774 \uc19f\uc544 \uc788\ub2e4."
+  result: 6
+  amount: 1
+  hpCost: 10
+  weight: 0.4
+  resultText: "\uc0d8\ubb3c\uc744 \ub9c8\uc2dc\uc790 \ubab8\uc774 \ucc28\uac11\uac8c \uc800\ub824 \uc628\ub2e4.\n\ucd5c\ub300 \ub9c8\ub098 +{amount} (\uccb4\ub825 -10)"
+  noChangeText: "\uc774\ubbf8 \ub9c8\ub098\uac00 \ub118\uccd0\ud750\ub978\ub2e4. \uc0d8\ubb3c\uc774 \ub354\ub294 \ubc18\uc751\ud558\uc9c0 \uc54a\ub294\ub2e4."
