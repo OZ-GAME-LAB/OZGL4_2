@@ -51,10 +51,11 @@ namespace OZGL4.Monsters
                 wingDust = new DragonWingDust(view.transform, art, slot);
             knight = view.GetComponent<KnightVeil>();
             if (knight) knight.BeginEntry(view);
+            bool includeGear = art || view.TryGetComponent<FishmanRelic>(out _);
             foreach (var skin in view.Model.GetComponentsInChildren<Renderer>())
             {
-                // 비행 전 대기 중에는 뼈에 붙인 드래곤 장식도 몸체와 함께 숨긴다.
-                if (skin is not SkinnedMeshRenderer && (!art || skin is not MeshRenderer)) continue;
+                // 등장 대기 중에는 뼈에 붙인 장식도 몸체와 함께 숨긴다.
+                if (skin is not SkinnedMeshRenderer && (!includeGear || skin is not MeshRenderer)) continue;
                 if (!skin.enabled || !skin.sharedMaterial) continue;
                 Material veil = null;
                 if (data.dissolve)

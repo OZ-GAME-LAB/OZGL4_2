@@ -22,6 +22,7 @@ namespace OZGL4.Monsters
         Quaternion home, aimed;
         AllyTurn allyTurn;
         KnightVeil herald;
+        FishmanSpell fishSpell;
         Vector3 start, finish;
         float frame;
         bool released;
@@ -76,6 +77,8 @@ namespace OZGL4.Monsters
             onImpact = key is Key.Attack or Key.HeavyAttack ? impact : null;
             home = aimed = view.Facing.rotation;
             allyTurn = AllyTurn.Prepare(stage ? stage.transform : null, unit, view, ally, key);
+            if (performance && unit.TryGetComponent<FishmanRelic>(out var relic) && relic.Matches(performance))
+                fishSpell = new FishmanSpell(relic, stage, unit);
             if (key == Key.AllyDamageUp && stage) herald = unit.GetComponent<KnightVeil>();
             if (key == Key.Attack && performance && stage && unit.TryGetComponent<KnightVeil>(out var veil) &&
                 veil.Begin(view, player, stage.ground))
@@ -99,6 +102,8 @@ namespace OZGL4.Monsters
             if (profile) profile.SetBlade(0);
             if (herald) herald.EndSeal();
             herald = null;
+            fishSpell?.Close();
+            fishSpell = null;
             allyTurn = null;
             if (knight) knight.Finish();
             knight = null;
@@ -153,6 +158,8 @@ namespace OZGL4.Monsters
 
         public void Dispose()
         {
+            fishSpell?.Close();
+            fishSpell = null;
             shadow?.Dispose();
             glow.Dispose();
         }
@@ -298,6 +305,7 @@ namespace OZGL4.Monsters
             view.SamplePresentation(null, 0, 0, p.clip, frame / p.clip.frameRate, weight, offset,
                 airborne: p.Flying && offset.y > .001f);
             allyTurn?.Pose();
+            fishSpell?.Pose(frame);
             if (action == Key.Attack)
                 profile.LeanIntoStrike(delta, Ease(p.contact - 17, p.contact) * (1 - Ease(p.contact + 2, p.contact + 18)));
             int i = (int)frame;
@@ -307,7 +315,7 @@ namespace OZGL4.Monsters
             if (!released && frame >= p.release)
             {
                 released = true;
-                start = p.IsCast ? view.Facing.TransformPoint(p.castOrigin[p.release]) : profile.HasBlade ? profile.SwordTip : profile.Emitter;
+                start = fishSpell != null ? fishSpell.Source : p.IsCast ? view.Facing.TransformPoint(p.castOrigin[p.release]) : profile.HasBlade ? profile.SwordTip : profile.Emitter;
                 finish = heal ? Chest(recipient) : charge || p.effect == MonsterPerformance.Effect.Empower ? start : player.ClosestPoint(start);
             }
             if (frame >= p.contact && onImpact != null)
@@ -322,7 +330,8 @@ namespace OZGL4.Monsters
                 glow.EndFrame();
                 return;
             }
-            if (p.IsCast) DrawCast(p, i, intensity);
+            if (fishSpell != null) fishSpell.Draw(frame, p.release, p.contact, finish);
+            else if (p.IsCast) DrawCast(p, i, intensity);
             else if (released && !charge)
             {
                 float front = (frame - p.release) / Mathf.Max(1, p.contact - p.release);
