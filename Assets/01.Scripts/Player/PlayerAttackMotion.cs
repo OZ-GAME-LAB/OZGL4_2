@@ -32,6 +32,7 @@ public class PlayerAttackMotion : MonoBehaviour
     // 12/20 전찬우 · 타격 신호에서 이번 공격만 한 번 처리 · AI 검토 시 사용자에게 공유
     private Action _onContact;
     private Vector3 _targetPoint;
+    private AttackStyle _attackStyle;
     private CancellationToken _attackToken;
     private bool _isFinishReceived;
     private CancellationToken _destroyToken;
@@ -91,7 +92,7 @@ public class PlayerAttackMotion : MonoBehaviour
     public UniTask PlayAttackAsync(Vector3 targetPoint, CancellationToken cancellationToken)
         => PlayAttackAsync(targetPoint, cancellationToken, null);
 
-    internal async UniTask PlayAttackAsync(Vector3 targetPoint, CancellationToken cancellationToken, Action onContact)
+    internal async UniTask PlayAttackAsync(Vector3 targetPoint, CancellationToken cancellationToken, Action onContact, AttackStyle style = AttackStyle.Melee)
     {
         if (_isAttacking)
         {
@@ -106,9 +107,12 @@ public class PlayerAttackMotion : MonoBehaviour
         _isAttacking = true;
         _isImpactReceived = false;
         _isFinishReceived = false;
+        _attackStyle = style;
 
         Vector3 homePosition = _moveRoot.position;
-        Vector3 attackPosition = CalculateAttackPosition(homePosition, targetPoint);
+        Vector3 attackPosition = style == AttackStyle.Melee
+            ? CalculateAttackPosition(homePosition, targetPoint)
+            : homePosition;
         // 12/20 전찬우 · 선택한 적을 향해 돌진 후 원래 방향으로 복귀 · AI 검토 시 사용자에게 공유
         Quaternion homeRotation = _moveRoot.rotation;
         var aim = Vector3.ProjectOnPlane(targetPoint - homePosition, Vector3.up);
@@ -169,7 +173,7 @@ public class PlayerAttackMotion : MonoBehaviour
             if (isAttackStarted == false && progress >= _attackStartRatio)
             {
                 isAttackStarted = true;
-                _playerAnimation.PlayAttack();
+                _playerAnimation.PlayAttack(_attackStyle);
             }
 
             await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
@@ -180,7 +184,7 @@ public class PlayerAttackMotion : MonoBehaviour
 
         if (isAttackStarted == false)
         {
-            _playerAnimation.PlayAttack();
+            _playerAnimation.PlayAttack(_attackStyle);
         }
     }
 

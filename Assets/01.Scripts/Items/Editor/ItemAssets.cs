@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -25,6 +25,7 @@ internal sealed class ItemDataInspector : Editor
             field.SetEnabled(child.name != nameof(ItemRecord.id));
             root.Add(field);
         } while (child.NextVisible(false));
+        root.Add(new PropertyField(serializedObject.FindProperty("_attackStyle"))); // 11.22 신영준 수정 무기 분류
         root.Add(new ItemShapeEditor((ItemData)target, serializedObject));
         return root;
     }

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using GameLab.UI;
 using OZGL4.BattleCore;
 using UnityEngine;
@@ -967,12 +967,16 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             var match = bound;
             int turn = match.Turn;
             // 12/21 전찬우 · 검격 중 표적이 사라지면 다른 적으로 타격 전이 방지 · AI 검토 시 사용자에게 공유
-            var committed = ItemLinks.Direct(item) ? match.GetEnemy(slot) : null;
-            if (playerPresenter && ItemLinks.Direct(item) && match.Pack.Preview(item,slot).Valid &&
-                playerPresenter.TryPlayItemAttack(match,slot,UseNow))
+            // var committed = ItemLinks.Direct(item) ? match.GetEnemy(slot) : null;
+            // if (playerPresenter && ItemLinks.Direct(item) && match.Pack.Preview(item,slot).Valid &&
+            //     playerPresenter.TryPlayItemAttack(match,slot,UseNow))
+            // 12/22 전찬우 · 원거리·마법도 타격 전까지 선택 대상 고정 · AI 검토 시 사용자에게 공유
+            var committed = data.category == ItemCategory.Weapon ? match.GetEnemy(slot) : null;
+            // 12/22 신영준 수정· 무기 공격방식 전달
+            if (playerPresenter && data.category == ItemCategory.Weapon && match.Pack.Preview(item, slot).Valid &&
+                playerPresenter.TryPlayItemAttack(match, slot, UseNow, item.Data.AttackStyle))
             {
-                if (cue) cue.BeginSwing(item,match.Pack.Predict(item,slot),playerPresenter,
-                    item.Awakened ? playerStatus.CurrentMp : 0);
+                if (cue && ItemLinks.Direct(item)) cue.BeginSwing(item, match.Pack.Predict(item, slot), playerPresenter, item.Awakened ? playerStatus.CurrentMp : 0);
                 return;
             }
             UseNow();

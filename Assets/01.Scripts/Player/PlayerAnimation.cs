@@ -11,8 +11,16 @@ public class PlayerAnimation : MonoBehaviour
     private static readonly int _dieHash = Animator.StringToHash("Die");
     private static readonly int _victoryHash = Animator.StringToHash("Victory");
     private static readonly int _battleStartStateHash = Animator.StringToHash("BattleStart");
+    private static readonly int _attackRangedStateHash = Animator.StringToHash("AttackRanged");
+    private static readonly int _attackMagicStateHash = Animator.StringToHash("AttackMagic");
+    private static readonly int _weaponStyleHash = Animator.StringToHash("WeaponStyle");
+    private static readonly int _guardReadyStateHash = Animator.StringToHash("GuardReady");
 
     [SerializeField] private PlayerStatus _playerStatus;
+
+    [Header("타격 순간 비율 (타격 프레임 ÷ 전체 프레임)")]
+    [SerializeField, Range(0.05f, 1f)] private float _rangedImpactRatio = 0.5f;
+    [SerializeField, Range(0.05f, 1f)] private float _magicImpactRatio = 0.8f;
 
     public event Action AttackImpacted; 
     public event Action AttackFinished;
@@ -64,14 +72,40 @@ public class PlayerAnimation : MonoBehaviour
         {
             var state = _animator.IsInTransition(0)
                 ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
+
+            if (state.shortNameHash == _attackRangedStateHash)
+            {
+                return Mathf.Clamp01(state.normalizedTime / _rangedImpactRatio);
+            }
+
+            if (state.shortNameHash == _attackMagicStateHash)
+            {
+                return Mathf.Clamp01(state.normalizedTime / _magicImpactRatio);
+            }
+
             return state.shortNameHash == _attackHash ? Mathf.Clamp01(state.normalizedTime * (45f / 14f)) : 0f;
         }
     }
 
-    public void PlayAttack()
+    public void SetWeaponStyle(AttackStyle style)
+    {
+        _animator.SetFloat(_weaponStyleHash, (float)style);
+    }
+
+    public void PlayAttack(AttackStyle style = AttackStyle.Melee)
     {
         if (_isBattleOver || (_playerStatus != null && _playerStatus.IsDead))
         {
+            return;
+        }
+
+        SetWeaponStyle(style);
+
+        if (style != AttackStyle.Melee)
+        {
+            int stateHash = style == AttackStyle.Ranged ? _attackRangedStateHash : _attackMagicStateHash;
+            _animator.ResetTrigger(_attackHash);
+            _animator.CrossFadeInFixedTime(stateHash, 0.05f, 0, 0f);
             return;
         }
 
@@ -101,6 +135,18 @@ public class PlayerAnimation : MonoBehaviour
         PlayHit(blockedAmount, hpDamage);
     }
 
+    public void PlayGuardReady()
+    {
+        bool hasShield = _animator.GetFloat(_weaponStyleHash) < 0.5f;
+
+        if (_isBattleOver || hasShield == false)
+        {
+            return;
+        }
+
+        _animator.CrossFadeInFixedTime(_guardReadyStateHash, 0.15f, 0, 0f);
+    }
+
     public void PlayHit(int blockedAmount, int hpDamage)
     {
         if (_isBattleOver)
@@ -111,6 +157,18 @@ public class PlayerAnimation : MonoBehaviour
         if (blockedAmount <= 0)
         {
             _animator.SetTrigger(_hitHash);
+            return;
+        }
+
+        bool hasShield = _animator.GetFloat(_weaponStyleHash) < 0.5f;
+
+        if (hasShield == false)
+        {
+            if (hpDamage > 0)
+            {
+                _animator.SetTrigger(_hitHash);
+            }
+
             return;
         }
 
@@ -138,6 +196,7 @@ public class PlayerAnimation : MonoBehaviour
     {
         _isBattleOver = false;
         ResetActionTriggers();
+        SetWeaponStyle(AttackStyle.Melee);
         _animator.Play(_battleStartStateHash, 0, 0f);
     }
 

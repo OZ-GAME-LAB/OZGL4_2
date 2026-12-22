@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using OZGL4.BattleCore;
 using UnityEngine;
@@ -29,6 +29,7 @@ namespace OZGL4.Monsters
         PlayerHit? activeHit;
         int pendingHits;
         internal event System.Action<PlayerHit> HitPresented;
+        internal event System.Action StrikeStarting; // 12/22 신영준 ·막기 타이밍 추가
         internal bool PendingHits => pendingHits > 0;
         internal bool Tracks(BattleController battle) =>
             current != null && current == battle && vitals && target && isActiveAndEnabled && models.Count > 0;
@@ -279,6 +280,7 @@ namespace OZGL4.Monsters
                     activeView = view;
                     feet?.Reset();
                     view.ActionFeet = feet;
+                    if (activeHit.HasValue) StrikeStarting?.Invoke(); // 12/22 신영준 추가 막기 타이밍 
                     view.TryGetComponent<MonsterSpeedProfile>(out var profile);
                     if (profile && profile.CastFor(action) is { } cast)
                     {
