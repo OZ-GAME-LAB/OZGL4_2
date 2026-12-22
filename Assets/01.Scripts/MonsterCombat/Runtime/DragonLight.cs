@@ -12,14 +12,14 @@ namespace OZGL4.Monsters
         readonly List<Renderer> layers = new();
         readonly List<Material> mats = new();
         readonly Shader shader;
-        public DragonLight(Shader shader, Transform actor)
+        public DragonLight(Shader shader, Transform actor, Texture grain = null)
         {
             this.shader = shader;
             foreach (var skin in actor.GetComponentsInChildren<SkinnedMeshRenderer>())
                 if (skin.enabled && skin.sharedMesh && !skin.forceRenderingOff)
-                    Attach(skin);
+                    Attach(skin, grain);
         }
-        void Attach(SkinnedMeshRenderer model)
+        void Attach(SkinnedMeshRenderer model, Texture grain)
         {
             var o = new GameObject("Scale light");
             o.layer = model.gameObject.layer;
@@ -37,7 +37,8 @@ namespace OZGL4.Monsters
             {
                 var m = new Material(shader);
                 mats.Add(m);
-                if (source)
+                if (grain) m.SetTexture("_Grain", grain);
+                else if (source)
                 {
                     Texture skin = source.HasProperty("_BaseMap") ? source.GetTexture("_BaseMap") : source.mainTexture;
                     Texture n = source.HasProperty("_BumpMap") ? source.GetTexture("_BumpMap") : null;
@@ -51,6 +52,24 @@ namespace OZGL4.Monsters
             layers.Add(copy);
         }
         public static float Fade(float x, float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
+        public void ApplyCrest(bool warm, float age, Vector3 chest, Vector3 axis)
+        {
+            float gain = Fade(age, warm ? -26 : -19, 1);
+            float strength = Mathf.Lerp(warm ? 2.6f : 1.1f, warm ? .75f : .37f, Fade(age, 16, 55));
+            float intensity = gain * strength * (1 - Fade(age, 63, 102));
+            foreach (var layer in layers)
+                if (layer) layer.enabled = intensity > .001f;
+            if (intensity <= .001f) return;
+            foreach (var m in mats)
+            {
+                m.SetFloat("_Warm", warm ? 1 : 0);
+                m.SetFloat("_Frame", age);
+                m.SetFloat("_Pulse", intensity * (warm ? .31f : .69f));
+                m.SetVector("_Focus", chest);
+                m.SetVector("_Axis", axis);
+            }
+        }
+
         public void Apply(DragonCast cast, float age, Vector3 body, Vector3 axis, Vector3 viewer)
         {
             var key = cast.kind;

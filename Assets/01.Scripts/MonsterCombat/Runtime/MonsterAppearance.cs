@@ -225,9 +225,12 @@ namespace OZGL4.Monsters
             : Vector3.zero;
         internal bool Reacting => pose == Pose.Hit || pose == Pose.Death;
 
+        KnightVeil knight;
+
         void OnEnable()
         {
             if (!animator || !facing || !idle || !attack || !move || !hit || !death) return;
+            knight = GetComponent<KnightVeil>();
             if (directModel) animator.fireEvents = false;
             graph = PlayableGraph.Create(name);
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
@@ -336,6 +339,7 @@ namespace OZGL4.Monsters
             if (IsGroggy && !dead) return;
             IsGroggy = false;
             if (dead) SetCharging(false);
+            else if (knight && pose != Pose.Hit) knight.CaptureStance();
             if (graph.IsValid()) Set(dead ? Pose.Death : Pose.Hit);
         }
 
@@ -360,6 +364,7 @@ namespace OZGL4.Monsters
             copy.death = death;
             copy.blendSeconds = blendSeconds;
 
+            if (knight) knight.AttachToDefeat(copy);
             visual.SetActive(true);
             copy.SetGround(floor);
             copy.React(true);
@@ -537,6 +542,9 @@ namespace OZGL4.Monsters
                               * (1.18f + .12f * Mathf.Sin(chargingTime * 4)),
                 _ => elapsed % length
             });
+            if (knight) knight.Recoil(pose == Pose.Hit ? elapsed / length : -1);
+            // 12/22 전찬우 · 기사 반동 유지 및 임시 사망 모델 회수 · AI 검토 시 사용자에게 공유
+            // if (hideAfterDeath && elapsed >= length) gameObject.SetActive(false);
             if (hideAfterDeath && elapsed >= length) EndDefeat();
         }
     }

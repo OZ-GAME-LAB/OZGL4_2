@@ -176,7 +176,7 @@ namespace OZGL4.Monsters
 
 
         // 원래 무릎 방향과 두 뼈 길이를 보존하면서 발목을 목표에 맞춘다.
-        static void Bend(Transform tip, Vector3 target, Quaternion rotation)
+        internal static void Bend(Transform tip, Vector3 target, Quaternion rotation)
         {
             var knee = tip.parent;
             var hip = knee.parent;

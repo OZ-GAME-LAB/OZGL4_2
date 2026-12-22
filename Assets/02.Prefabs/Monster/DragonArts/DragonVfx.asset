@@ -12,6 +12,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4f7008e5f82d5681ad8d508218a46caf, type: 3}
   m_Name: DragonVfx
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.DragonVfx
+  breathShader: {fileID: 4800000, guid: b68f5dc68ad6d79b5155efe9feecd756, type: 3}
+  crestShader: {fileID: 4800000, guid: e6b268697436f12400c202f9537829e3, type: 3}
+  flightDust: 1.72
+  landingDust: 0.8
+  dragonDust: 0.306
+  bossDust: 1.155
+  boonShader: {fileID: 4800000, guid: 2e05aaaaa23a64da539a4e849a99a538, type: 3}
+  warp: {fileID: 2800000, guid: 2626202b0c995e37aa66bf535be94be6, type: 3}
+  cloud: {fileID: 2800000, guid: 17f109ecc75e56cda7fca59aed7cdc02, type: 3}
+  fiber: {fileID: 2800000, guid: 63015939cec45f9396189c430427be51, type: 3}
+  flake: {fileID: 2800000, guid: 84615e046fb452f69e3114b4b7ceffbf, type: 3}
+  sand: {fileID: 2800000, guid: 375610c01e886d1795ca66ddaa0f5766, type: 3}
+  gust: {fileID: 2800000, guid: a416e8ac2d8834950b145670c8088343, type: 3}
+  healMark: {fileID: 2800000, guid: 85b2f6d4fabf58189b4575a76a764713, type: 3}
+  healDetail: {fileID: 2800000, guid: 46012e5176c490d45e467d9d7832bcb0, type: 3}
+  buffMark: {fileID: 2800000, guid: 63ec0e65a3d35527bd226572ea7ea8ff, type: 3}
+  buffDetail: {fileID: 2800000, guid: a216e49d59ab5606ec9bf80fc645d342, type: 3}
   light: {fileID: 4800000, guid: 824099ebc96a5780af45998aa9a4aef6, type: 3}
   scales: {fileID: 4800000, guid: 1cf70ce38fb657178f116683b2c5554b, type: 3}
   mist: {fileID: 4800000, guid: d14485f8532659bbae31467feef3d59e, type: 3}

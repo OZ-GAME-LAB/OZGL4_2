@@ -21,6 +21,11 @@ namespace OZGL4.Monsters
         DragonLight surface;
         DragonGlints accents, flame;
         DragonMist dust;
+        DragonBreath breath;
+        DragonSupport support;
+        DragonWingDust wingDust;
+        Camera lens;
+        float[] pressure;
         MonsterUnit actor, ally;
         MonsterAppearance view;
         Collider target;
@@ -30,6 +35,7 @@ namespace OZGL4.Monsters
         Vector3 origin, forward;
         Vector3? healCenter;
         Quaternion turn;
+        AllyTurn allyTurn;
         float frame, clock, travelCorrection;
         int stride, last;
         NativeArray<float> data;
@@ -43,24 +49,13 @@ namespace OZGL4.Monsters
         {
             if (!player || !model.Facing || !Camera.main || (cast.kind == DragonTechnique.Heal && !recipient))
                 return false;
-            var transforms = model.Facing.GetComponentsInChildren<Transform>(true);
-            // Validate names and ordering before touching the rig. The two skins share a skeleton.
             var names = library.rig;
-            var nodes = new List<Transform>(names.Length);
-            foreach (var bone in transforms)
-            {
-                int index = nodes.Count;
-                if (index == names.Length)
-                    break;
-                if (index == 0 || bone.name == names[index] ||
-                    (index == 3 && bone.name.StartsWith("BlackDragon", StringComparison.Ordinal)))
-                    nodes.Add(bone);
-            }
+            var nodes = Resolve(model.Facing, names);
             stride = names.Length * TransformWidth + Channels;
             data = cast.motion.GetData<float>();
-            if (nodes.Count != names.Length || data.Length % stride != 0 || nodes.Count <= Right)
+            if (nodes == null || data.Length % stride != 0)
             {
-                Debug.LogError($"Invalid dragon rig or motion on {unit.name} ({nodes.Count}/{names.Length})", unit);
+                Debug.LogError($"Invalid dragon rig or motion on {unit.name}", unit);
                 return false;
             }
             last = data.Length / stride - 1;
@@ -70,6 +65,9 @@ namespace OZGL4.Monsters
             {
                 Dispose();
                 this.library = library;
+            }
+            if (!effects && cast.sampleRate == 0)
+            {
                 effects = new GameObject("Dragon effects");
                 effects.transform.SetParent(parent, true);
                 particles = new DragonParticles(effects.transform, library);
@@ -77,33 +75,66 @@ namespace OZGL4.Monsters
                 flame = new DragonGlints(effects.transform, library);
                 accents = new DragonGlints(effects.transform, library);
             }
-            effects.SetActive(true);
+            if (effects) effects.SetActive(cast.sampleRate == 0);
             actor = unit;
             ally = recipient;
             view = model;
             target = player;
             this.cast = cast;
-            camera = Camera.main.transform;
+            lens = Camera.main;
+            camera = lens.transform;
             model.ActionFeet = null;
-            rig = nodes.ToArray();
-            rest = new Pose[rig.Length];
-            for (int i = 0; i < rig.Length; i++)
-                rest[i] = new Pose(rig[i].localPosition, rig[i].localRotation);
+            rig = nodes;
+            rest = Capture(rig);
             origin = unit.transform.position;
             origin.y = ground;
             var path = Vector3.ProjectOnPlane(player.bounds.center - origin, Vector3.up);
             forward = path.sqrMagnitude > .0001f ? path.normalized : model.Facing.forward;
+            allyTurn = AllyTurn.Prepare(parent, unit, model, recipient, cast.action, rig);
+            if (allyTurn != null) allyTurn.Airborne = !cast.receiverMotion;
             turn = Quaternion.LookRotation(forward) * Quaternion.Inverse(Quaternion.LookRotation(cast.heading));
             travelCorrection = Mathf.Clamp(path.magnitude / cast.reach - 1, -.62f, .5f);
             frame = clock = 0;
             onImpact = cast.Strike ? contact : null;
+            if (cast.HasDust && library.breathShader)
+            {
+                wingDust ??= new DragonWingDust(parent, library);
+                wingDust.Reset();
+            }
+            if (cast.Crest)
+                surface = new DragonLight(library.crestShader, model.Facing, library.warp);
+            if (cast.sampleRate > 0)
+            {
+                if (cast.kind is DragonTechnique.Heal or DragonTechnique.Rally)
+                {
+                    support ??= new DragonSupport(parent, library);
+                    support.Start(cast, unit, recipient, FloorAt, player.bounds.center);
+                }
+                if (!cast.receiverMotion)
+                {
+                    breath ??= new DragonBreath(parent, library);
+                    if (pressure == null || pressure.Length < last + 1) pressure = new float[last + 1];
+                    for (int i = 0; i <= last; ++i) pressure[i] = data[i * stride + stride - Channels];
+                    breath.Reset(cast, pressure);
+                }
+                return true;
+            }
             if (cast.kind is not (DragonTechnique.Curse or DragonTechnique.Drain or DragonTechnique.ChargedBolt))
                 surface = new DragonLight(library.scales, cast.kind == DragonTechnique.Heal ? recipient.transform : model.Facing);
             return true;
         }
 
+        float FloorAt(Vector3 position)
+        {
+            var stage = parent.GetComponent<ChaTierView>();
+            if (stage && stage.ground && stage.ground.TryGetComponent<Terrain>(out var terrain))
+                return stage.ground.position.y + terrain.SampleHeight(position);
+            return origin.y;
+        }
+
         public void Tick()
         {
+            support?.Tick(lens);
             if (cast == null)
                 return;
             if (!actor || actor.IsDead || !view || !view.isActiveAndEnabled || view.Reacting || view.IsGroggy ||
@@ -113,14 +144,38 @@ namespace OZGL4.Monsters
                 return;
             }
             frame = Mathf.Min(last, clock);
-            clock += Time.deltaTime * Fps;
+            clock += Time.deltaTime * (cast.sampleRate > 0 ? cast.sampleRate : Fps);
             if (onImpact != null && frame >= cast.hitFrame)
                 frame = cast.hitFrame;
+            if (cast.sampleRate > 0)
+            {
+                var offset = forward * (travelCorrection * Read(data, stride, frame, stride - Channels + 1));
+                var castRotation = allyTurn?.Aim(frame, cast.eventFrame, cast.eventFrame + 10, last, turn) ?? turn;
+                PoseAt(rig, data, frame, stride, origin + offset, castRotation);
+                if (allyTurn != null && allyTurn.Airborne) allyTurn.Flight();
+                allyTurn?.Pose();
+                PresentDust(Read(data, stride, frame, stride - Channels));
+                if (cast.Crest)
+                {
+                    var axis = Vector3.ProjectOnPlane(rig[Chest].position - rig[Hips].position, Vector3.up);
+                    surface.ApplyCrest(cast.kind == DragonTechnique.Power, frame - cast.eventFrame,
+                        rig[Chest].position, axis.normalized);
+                }
+                if (cast.kind is DragonTechnique.Heal or DragonTechnique.Rally)
+                    support.Present(lens, rig, origin, frame);
+                if (!cast.receiverMotion)
+                {
+                    var aim = target.ClosestPoint(target.bounds.center - forward * .5f + Vector3.up * .2f);
+                    var spellFocus = cast.kind == DragonTechnique.Heal ? support.Focus : rig[Chest].position;
+                    breath.Draw(lens, rig, aim, (int)frame, origin.y, spellFocus);
+                }
+                SignalImpact();
+                return;
+            }
             int a = (int)frame, b = Mathf.Min(last, a + 1);
             float t = frame - a;
             float Value(int k) => Mathf.LerpUnclamped(data[a * stride + k], data[b * stride + k], t);
             Vector3 V(int k) => new Vector3(Value(k), Value(k + 1), Value(k + 2));
-            Quaternion Q(int k) => new Quaternion(data[k], data[k + 1], data[k + 2], data[k + 3]);
 
             // Move the entire skeleton by the same offset for other formation slots.
             // Never stretch the bones or move the unit collider.
@@ -131,12 +186,7 @@ namespace OZGL4.Monsters
                 shift = forward * (Mathf.Max(0, advance) * travelCorrection);
             }
             Vector3 World(int k) => origin + shift + turn * V(k);
-            for (int j = 0; j < rig.Length; j++)
-            {
-                int k = j * TransformWidth;
-                var q = Quaternion.SlerpUnclamped(Q(a * stride + k + 3), Q(b * stride + k + 3), t);
-                rig[j].SetPositionAndRotation(World(k), turn * q);
-            }
+            PoseAt(rig, data, frame, stride, origin + shift, turn);
             int fx = stride - Channels;
             float Channel(int k) => Value(fx + k);
             Vector3 mouth = World(fx);
@@ -165,8 +215,10 @@ namespace OZGL4.Monsters
             }
             particles.Clear();
             dust.ResetCloud();
-            if ((cast.landFrame > 0 && frame >= cast.landFrame - 6) || frame < cast.eventFrame - 20)
-                dust.Draw(hips, origin.y, Channel(10) * .68f, Channel(11), cast.size);
+            bool landing = cast.landFrame > 0 && frame >= cast.landFrame - 6;
+            bool gust = landing || frame < cast.eventFrame - 20;
+            if (gust) dust.Draw(hips, origin.y, Channel(10) * .68f * library.DustGain(cast.boss), Channel(11), cast.size);
+            PresentDust(gust ? Channel(10) * 1.25f : 0);
             var focus = cast.kind == DragonTechnique.Heal ? recipient + Vector3.up * 1.05f : chest;
             surface?.Apply(cast, frame - cast.eventFrame, focus, forward, -camera.forward);
             if (cast.breath >= 0)
@@ -180,11 +232,78 @@ namespace OZGL4.Monsters
             }
             accents.Compose(cast, frame, mouth, chest, goal, recipient, forward, right, hips, progress, camera);
             particles.Present(cast, frame, hips, chest, goal, recipient, forward, origin.y, rig[Left].position, right, camera.right);
+            SignalImpact();
+        }
+
+        void PresentDust(float strength)
+        {
+            if (!cast.HasDust || wingDust == null) return;
+            float Lift(int foot) => rig[foot].position.y - origin.y - data[foot * TransformWidth + 1];
+            float clearance = Mathf.Min(Mathf.Min(Lift(18), Lift(33)), Mathf.Min(Lift(48), Lift(77)));
+            wingDust.Present(lens, rig, cast, frame, origin.y, strength, clearance, last);
+        }
+
+        void SignalImpact()
+        {
             if (onImpact != null && frame >= cast.hitFrame)
             {
                 var signal = onImpact;
                 onImpact = null;
                 signal();
+            }
+        }
+
+        internal static Transform[] Resolve(Transform facing, string[] names)
+        {
+            var nodes = new Transform[names.Length];
+            int index = 0;
+            foreach (var node in facing.GetComponentsInChildren<Transform>(true))
+            {
+                if (index == names.Length) break;
+                if (index == 0 || node.name == names[index] ||
+                    (index == 3 && node.name.StartsWith("BlackDragon", StringComparison.Ordinal)))
+                    nodes[index++] = node;
+            }
+            return index == names.Length && index > Right ? nodes : null;
+        }
+
+        internal static Pose[] Capture(Transform[] nodes)
+        {
+            var poses = new Pose[nodes.Length];
+            for (int i = 0; i < nodes.Length; i++)
+                poses[i] = new Pose(nodes[i].localPosition, nodes[i].localRotation);
+            return poses;
+        }
+
+        internal static void Restore(Transform[] nodes, Pose[] poses)
+        {
+            for (int i = 0; i < nodes.Length; i++)
+                if (nodes[i]) nodes[i].SetLocalPositionAndRotation(poses[i].position, poses[i].rotation);
+        }
+
+        static float Read(NativeArray<float> values, int width, float stamp, int index)
+        {
+            int row = (int)stamp;
+            int a = row * width + index;
+            return a + width < values.Length
+                ? Mathf.LerpUnclamped(values[a], values[a + width], stamp - row)
+                : values[a];
+        }
+
+        internal static void PoseAt(Transform[] nodes, NativeArray<float> values, float stamp,
+            int width, Vector3 anchor, Quaternion rotation)
+        {
+            int row = (int)stamp;
+            int a = row * width, b = Mathf.Min(a + width, values.Length - width);
+            float t = stamp - row;
+            Vector3 Point(int k) => new Vector3(values[k], values[k + 1], values[k + 2]);
+            Quaternion Q(int k) => new Quaternion(values[k], values[k + 1], values[k + 2], values[k + 3]);
+            for (int j = 0; j < nodes.Length; j++)
+            {
+                int k = j * TransformWidth;
+                var p = Vector3.LerpUnclamped(Point(a + k), Point(b + k), t);
+                var q = Quaternion.SlerpUnclamped(Q(a + k + 3), Q(b + k + 3), t);
+                nodes[j].SetPositionAndRotation(anchor + rotation * p, rotation * q);
             }
         }
 
@@ -214,10 +333,10 @@ namespace OZGL4.Monsters
         {
             if (cast == null)
                 return;
-            if (rig != null)
-                for (int i = 0; i < rig.Length; i++)
-                    if (rig[i])
-                        rig[i].SetLocalPositionAndRotation(rest[i].position, rest[i].rotation);
+            Restore(rig, rest);
+            breath?.Hide();
+            wingDust?.Hide();
+            support?.Finish(frame >= last);
             surface?.Dispose();
             surface = null;
             if (effects)
@@ -230,6 +349,7 @@ namespace OZGL4.Monsters
             }
             onImpact = null;
             cast = null;
+            allyTurn = null;
             data = default;
             rig = null;
             rest = null;
@@ -242,13 +362,21 @@ namespace OZGL4.Monsters
         public void Dispose()
         {
             End();
+            breath?.Dispose();
+            wingDust?.Dispose();
+            wingDust = null;
+            support?.Dispose();
+            breath = null;
+            support = null;
+            lens = null;
+            library = null;
             if (!effects)
                 return;
             dust.Dispose();
             flame.Dispose();
             accents.Dispose();
             U.Destroy(effects);
-            library = null;
+            effects = null;
         }
     }
 }

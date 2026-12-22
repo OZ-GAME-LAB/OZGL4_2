@@ -9,11 +9,12 @@ namespace OZGL4.Monsters
         readonly MonsterAppearance view;
         readonly MonsterEntrance data;
         readonly MonsterEntranceEffects effects;
+        readonly DragonWingDust wingDust;
         readonly Transform[] joints;
         readonly Vector3 origin;
         readonly float scale;
         readonly KnightVeil knight;
-        readonly List<(SkinnedMeshRenderer skin, Material original, Material veil, bool hidden)> parts = new();
+        readonly List<(Renderer skin, Material original, Material veil, bool hidden)> parts = new();
         static readonly int Phase = Shader.PropertyToID("_Phase");
         static readonly int Root = Shader.PropertyToID("_Root");
         static readonly int Space = Shader.PropertyToID("_VeilSpace");
@@ -32,10 +33,10 @@ namespace OZGL4.Monsters
                 Debug.LogError($"등장 리그와 연출 데이터를 확인하세요. {data.name}", view);
                 return null;
             }
-            return new MonsterEntrancePlayer(view, data, joints, height, slot);
+            return new MonsterEntrancePlayer(view, data, joints, height, slot, profile.dragonVfx);
         }
 
-        MonsterEntrancePlayer(MonsterAppearance view, MonsterEntrance data, Transform[] joints, float height, int slot)
+        MonsterEntrancePlayer(MonsterAppearance view, MonsterEntrance data, Transform[] joints, float height, int slot, DragonVfx art)
         {
             this.view = view;
             this.data = data;
@@ -44,11 +45,17 @@ namespace OZGL4.Monsters
             origin.y = height;
             scale = Mathf.Abs(view.Model.transform.lossyScale.y) / data.modelScale;
             next = -slot * data.stagger;
-            effects = new MonsterEntranceEffects(data.particles, origin, view.Facing.forward, scale);
+            effects = new MonsterEntranceEffects(data.particles, origin, view.Facing.forward, scale,
+                art ? art.dragonDust : 1f);
+            if (data.style == MonsterEntrance.Style.Gale && art && art.breathShader)
+                wingDust = new DragonWingDust(view.transform, art, slot);
             knight = view.GetComponent<KnightVeil>();
-            if (knight) knight.Entering = true;
-            foreach (var skin in view.Model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            if (knight) knight.BeginEntry(view);
+            bool includeGear = art || view.TryGetComponent<FishmanRelic>(out _);
+            foreach (var skin in view.Model.GetComponentsInChildren<Renderer>())
             {
+                // 등장 대기 중에는 뼈에 붙인 장식도 몸체와 함께 숨긴다.
+                if (skin is not SkinnedMeshRenderer && (!includeGear || skin is not MeshRenderer)) continue;
                 if (!skin.enabled || !skin.sharedMaterial) continue;
                 Material veil = null;
                 if (data.dissolve)
@@ -93,16 +100,15 @@ namespace OZGL4.Monsters
                 var material = build > .999f ? part.original : part.veil;
                 if (part.skin.sharedMaterial != material) part.skin.sharedMaterial = material;
             }
-            var soul = knight && knight.neck && knight.head
-                ? Vector3.Lerp(knight.neck.position, knight.head.position + Vector3.up * (.05f * scale), .7f)
-                : origin;
-            effects.Draw(data.style, at, power, reveal, soul, weight);
+            if (knight) knight.Reveal(hip, origin.y, scale, reveal);
+            effects.Draw(data.style, at, power);
+            wingDust?.Entrance(Camera.main, at, origin, view.Facing.forward, scale * 1.14f);
             return true;
         }
 
         internal void Finish()
         {
-            if (knight) knight.Entering = false;
+            if (knight) knight.EndEntry();
             foreach (var part in parts)
             {
                 if (part.skin)
@@ -112,8 +118,8 @@ namespace OZGL4.Monsters
                 }
                 if (part.veil) Object.Destroy(part.veil);
             }
+            wingDust?.Dispose();
             effects.Dispose();
         }
     }
 }
-

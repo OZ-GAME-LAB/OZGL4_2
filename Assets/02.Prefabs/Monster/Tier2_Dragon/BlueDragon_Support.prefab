@@ -153,27 +153,45 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  supportTurn: {fileID: 11400000, guid: 544326230e4c4747959ba79c32c0e670, type: 2}
   dragonVfx: {fileID: 11400000, guid: 6a9d9cfe9b3a50b08cc070b76a8133bb, type: 2}
   dragonCasts:
   - action: 9
     kind: 3
     motion: {fileID: 4900000, guid: 3fcd0687ff405362996ed07eaf6453b0, type: 3}
-    heading: {x: -0.06801454, y: 0, z: -0.99768448}
-    reach: 10.396403
-    size: 1.0000001
-    eventFrame: 50
-    hitFrame: 57
-    landFrame: 99
-    release: 87
-    contact: 102
-    breath: -1
+    heading: {x: -0.0680145772, y: 0, z: -0.997684327}
+    reach: 10.3964037
+    eventFrame: 83
+    hitFrame: 97
+    landFrame: 172
     boss: 0
-    tint: {r: 1, g: 0.215, b: 0.036, a: 1}
-    surface: 0
-    first: {fileID: 3041837751636932355, guid: a7e0d1a10084584bbb7c8a1d088b9823, type: 3}
-    second: {fileID: 244447711937320441, guid: 240d9f481ce7523c822587631328f874, type: 3}
-    firstScale: 0.58
-    secondScale: 0.58
+    sampleRate: 60
+    elite: 0
+    receiverMotion: {fileID: 0}
+  - action: 0
+    kind: 2
+    motion: {fileID: 4900000, guid: a14601434508975c418bbcbe50190474, type: 3}
+    heading: {x: -0.0680145772, y: 0, z: -0.997684327}
+    reach: 10.3964037
+    eventFrame: 74
+    hitFrame: 89
+    landFrame: 168
+    boss: 0
+    sampleRate: 60
+    elite: 0
+    receiverMotion: {fileID: 0}
+  - action: 4
+    kind: 16
+    motion: {fileID: 4900000, guid: cfb431e9a6f85c815514649522abb365, type: 3}
+    heading: {x: -0.0680145772, y: 0, z: -0.997684327}
+    reach: 10.3964037
+    eventFrame: 94
+    hitFrame: -1
+    landFrame: 144
+    boss: 0
+    sampleRate: 60
+    elite: 0
+    receiverMotion: {fileID: 0}
   entrance: {fileID: 11400000, guid: 0a9993bdeb68b104589a2ac4da62927d, type: 2}
   performances:
   - {fileID: 11400000, guid: 46a00bdd9a1a65d45a47a2313b94c6ba, type: 2}

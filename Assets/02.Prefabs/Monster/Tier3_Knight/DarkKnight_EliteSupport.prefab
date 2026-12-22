@@ -147,6 +147,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  supportTurn: {fileID: 11400000, guid: 71c3fd829f65486893602bb2bba3f6fc, type: 2}
   entrance: {fileID: 11400000, guid: e88c8ace67863f44ab28bb76178caf2a, type: 2}
   performances:
   - {fileID: 11400000, guid: c82fbbb9ab3397e4db12862cf1f63f86, type: 2}
@@ -255,7 +256,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21bc293b5c4ea2d479c2169db7d52468, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.KnightVeil
-  motion: {fileID: 11400000, guid: 431e436a0080e2544bd891b177ea6e62, type: 2}
+  motion: {fileID: 11400000, guid: bc89937f6f349514bad6e6382a145fa8, type: 2}
+  regalia: {fileID: 11400000, guid: 389a84f69c089884695264fbbb3633af, type: 2}
   smokeScale: 1.085
   head: {fileID: 5351395721641559754}
   neck: {fileID: 5351395721641559804}

@@ -352,6 +352,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.KnightVeil
   motion: {fileID: 11400000, guid: 79ddcb9fb95f36145906c6373fc7994b, type: 2}
+  regalia: {fileID: 11400000, guid: 15b299b405741884ea8c9395b02f7219, type: 2}
   smokeScale: 1.085
   head: {fileID: 2999587322199835690}
   neck: {fileID: 2999587322199835676}
