@@ -39,7 +39,7 @@ namespace GameLab.UI
             if (delta <= 0) return;
             if (!roundNotice) roundNotice = ThreadBadge.Create("ThreadRound", battlePanel.transform);
             roundNotice.gameObject.SetActive(true);
-            roundNotice.ShowBalance(Root, Threads.Balance, journal, delta, 0);
+            roundNotice.ShowBalance(Root, Threads.Balance, journal, delta);
         }
 
         void PresentBalance(UiWidget hud, bool layout = true)
@@ -60,7 +60,9 @@ namespace GameLab.UI
             }
             threadMap.gameObject.SetActive(true);
             long delta = UnshownThreads();
-            threadMap.ShowBalance(Root, Threads.Balance, journal, delta, showLoop);
+            threadMap.ShowBalance(Root, Threads.Balance, journal, delta);
+            if (showLoop>0 && Page.TryGetComponent<MapAscent>(out var arrival))
+                arrival.Play(Root,showLoop,RunMode.EnemyScale);
             showLoop = 0;
         }
         public ThreadWallet Threads { get; private set; }

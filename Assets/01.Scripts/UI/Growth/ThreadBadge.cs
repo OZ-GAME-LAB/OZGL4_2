@@ -53,7 +53,7 @@ namespace GameLab.UI
             if (!chimed && clock >= .78f) { chimed = true; audioRoot.Play(glint); }
         }
 
-        internal void ShowBalance(UiRoot root, long total, ThreadJournal log, long delta, int loop)
+        internal void ShowBalance(UiRoot root, long total, ThreadJournal log, long delta)
         {
             audioRoot = root;
             if (tip)
@@ -68,9 +68,9 @@ namespace GameLab.UI
                 detail.text = $"이번 모험   +{log.Earned:N0}개" + (log.Revision == 0 ? "" :
                     $"\n최근 획득   {log.Last.Reason} +{log.Last.Total}개");
             }
-            if (delta == 0 && loop == 0) return;
+            if (delta == 0) return;
             gain.text = !tip ? $"투기장 승리   ·   재봉실 +{delta:N0}" :
-                loop > 0 ? $"{loop}회차 시작" : $"재봉실  +{delta:N0}";
+                 $"재봉실  +{delta:N0}";
             elapsed = 0;
             popup.alpha = 1;
             if (!root.reduceMotion) root.Play(glint);
