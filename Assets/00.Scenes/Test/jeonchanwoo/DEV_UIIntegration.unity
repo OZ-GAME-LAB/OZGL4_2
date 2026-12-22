@@ -132,6 +132,7 @@ GameObject:
   - component: {fileID: 173004}
   - component: {fileID: 173005}
   - component: {fileID: 173006}
+  - component: {fileID: 173007}
   m_Layer: 0
   m_Name: BattleDemo
   m_TagString: Untagged
@@ -268,6 +269,70 @@ MonoBehaviour:
   eliteExperience: 10
   midBossExperience: 15
   finalBossExperience: 0
+--- !u!114 &173007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 173001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56328138dabd40eea021d63bb8d604eb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArenaRun
+  battleDemo: {fileID: 173003}
+  playerStatus: {fileID: 0}
+  chestDropper: {fileID: 173006}
+  fights:
+  - grade: 0
+  - grade: 1
+  - grade: 2
+  maxWins: 3
+  resetPlayerOnStart: 0
+  requireUnlock: 1
+  persistUnlock: 0
+  unlockedKey: Arena.Unlocked
+  oncePerRun: 1
+  grantEndRewards: 1
+  winRewards:
+  - gold: 30
+    items: []
+  - gold: 80
+    items:
+    - kind: 0
+      tier: 1
+      itemId: 0
+      count: 1
+  - gold: 150
+    items:
+    - kind: 1
+      tier: 2
+      itemId: 0
+      count: 1
+  bestWinsKey: Arena.BestWins
+  totalWinsKey: Arena.TotalWins
+  unlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  availabilityChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  fightStarted:
+    m_PersistentCalls:
+      m_Calls: []
+  fightWon:
+    m_PersistentCalls:
+      m_Calls: []
+  cleared:
+    m_PersistentCalls:
+      m_Calls: []
+  failed:
+    m_PersistentCalls:
+      m_Calls: []
+  rewardsGranted:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &910000
 GameObject:
   m_ObjectHideFlags: 0
@@ -7184,12 +7249,16 @@ MonoBehaviour:
   mapRoot: {fileID: 2092815229}
   gameFlow: {fileID: 1565148296}
   player: {fileID: 0}
+  battle: {fileID: 0}
   restHealRatio: 0.3
   randomEvents:
   - {fileID: 11400000, guid: 1e6fa9f0c12d4780ad0437be568fdcb3, type: 2}
   - {fileID: 11400000, guid: 961397f68a204132884ced19e82595a7, type: 2}
   - {fileID: 11400000, guid: b541c33c58ef476189c792b60c6188ef, type: 2}
   randomBattleRewardMultiplier: 1.3
+  useOwnEventScreen: 1
+  endlessScalePerLoop: 0.25
+  testEndless: 0
   eventScreen: {fileID: 1952141634}
   placeholder: {fileID: 0}
 --- !u!4 &1389749416
@@ -8641,6 +8710,13 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 59edd92caed58a149a1177f39cf9c462, type: 3}
     - {fileID: 8300000, guid: 3b3a4239a19e818429265b2cc1ada2c6, type: 3}
   upgradesPerRest: 1
+  eventExtra: {x: 0, y: 1}
+  eliteExtra: {x: 2, y: 4}
+  midBossExtra: {x: 3, y: 4}
+  finalBossExtra: {x: 6, y: 7}
+  firstWin: {x: 1, y: 2}
+  secondWin: {x: 2, y: 3}
+  thirdWin: {x: 3, y: 4}
   ui: {fileID: 1725630212}
   flow: {fileID: 1565148296}
   rooms: {fileID: 1389749415}
@@ -8649,6 +8725,7 @@ MonoBehaviour:
   combat: {fileID: 173003}
   battlePanel: {fileID: 1377795604}
   meters: {fileID: 759934224}
+  arena: {fileID: 173007}
 --- !u!114 &1725630212
 MonoBehaviour:
   m_ObjectHideFlags: 0
