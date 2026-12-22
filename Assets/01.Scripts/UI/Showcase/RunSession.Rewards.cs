@@ -145,7 +145,7 @@ namespace GameLab.UI
                 NodeType.FinalBoss=>"최종 보스 격파", NodeType.MidBoss=>"중간 보스 격파", _=>"전투 승리"};
             long delta = Endless && journal != null && (!arena || !arena.Running) ? UnshownThreads() : 0;
             view.Bind(caption,counts,xp>0?$"경험치 +{xp}":"",Root,delta,
-                delta > 0 && journal.Last.Source == ThreadSource.Boss, delta > 0 && FirstThreadHint());
+                delta > 0 && journal.Last.Source == ThreadSource.Boss);
         }
 
         void AdvanceReward()

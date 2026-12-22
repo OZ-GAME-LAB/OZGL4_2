@@ -23,20 +23,12 @@ namespace GameLab.UI
         long shownThreads;
         ThreadBadge threadMap, roundNotice;
         int showLoop;
-        bool explained;
 
         long UnshownThreads()
         {
             long delta = journal.Earned - shownThreads;
             shownThreads = journal.Earned;
             return delta;
-        }
-
-        bool FirstThreadHint()
-        {
-            if (explained) return false;
-            explained = true;
-            return true;
         }
 
         void PresentRoundGain()
@@ -47,7 +39,7 @@ namespace GameLab.UI
             if (delta <= 0) return;
             if (!roundNotice) roundNotice = ThreadBadge.Create("ThreadRound", battlePanel.transform);
             roundNotice.gameObject.SetActive(true);
-            roundNotice.ShowBalance(Root, Threads.Balance, journal, delta, FirstThreadHint(), 0);
+            roundNotice.ShowBalance(Root, Threads.Balance, journal, delta, 0);
         }
 
         void PresentBalance(UiWidget hud, bool layout = true)
@@ -68,7 +60,7 @@ namespace GameLab.UI
             }
             threadMap.gameObject.SetActive(true);
             long delta = UnshownThreads();
-            threadMap.ShowBalance(Root, Threads.Balance, journal, delta, delta > 0 && FirstThreadHint(), showLoop);
+            threadMap.ShowBalance(Root, Threads.Balance, journal, delta, showLoop);
             showLoop = 0;
         }
         public ThreadWallet Threads { get; private set; }
@@ -96,7 +88,6 @@ namespace GameLab.UI
             arenaNode = null;
             shownThreads = 0;
             showLoop = 0;
-            explained = Threads != null && Threads.Revision > 0;
             nextSave = 0;
         }
 

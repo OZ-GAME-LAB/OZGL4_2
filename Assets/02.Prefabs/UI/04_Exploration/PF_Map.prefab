@@ -1773,11 +1773,13 @@ MonoBehaviour:
   widgets:
   - key: background_scene_0
     anchor: {fileID: 4786707159235179563}
+    usePrefabLayout: 0
     graphic: {fileID: 713519927584708687}
     texts: []
     control: {fileID: 0}
   - key: room_journey_0
     anchor: {fileID: 1266991618266793784}
+    usePrefabLayout: 0
     graphic: {fileID: 4019684271605436288}
     texts:
     - {fileID: 26146051835958704}
@@ -1787,6 +1789,7 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_j-header_0
     anchor: {fileID: 6409978841411765331}
+    usePrefabLayout: 0
     graphic: {fileID: 8621775929220143661}
     texts:
     - {fileID: 6670249134568236311}
@@ -1794,6 +1797,7 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_j-hud_0
     anchor: {fileID: 3021169836377016995}
+    usePrefabLayout: 0
     graphic: {fileID: 594249790241539264}
     texts:
     - {fileID: 2149108368841183084}
@@ -1805,6 +1809,7 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_vellum_0
     anchor: {fileID: 535217232490688822}
+    usePrefabLayout: 0
     graphic: {fileID: 4969520839093882972}
     texts:
     - {fileID: 4840869748479169449}
@@ -1813,71 +1818,83 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_j-actions_0
     anchor: {fileID: 2092939855518553776}
+    usePrefabLayout: 0
     graphic: {fileID: 1342462618223662406}
     texts: []
     control: {fileID: 0}
   - key: control_j-btn_0
     anchor: {fileID: 4939628592797341895}
+    usePrefabLayout: 0
     graphic: {fileID: 4321095983413567188}
     texts:
     - {fileID: 56306615085827219}
     control: {fileID: 3032051664086760663}
   - key: control_j-btn_1
     anchor: {fileID: 4036906811597689194}
+    usePrefabLayout: 0
     graphic: {fileID: 5151962620031752057}
     texts:
     - {fileID: 6618816463304447197}
     control: {fileID: 6241124590205744506}
   - key: control_pin_0
     anchor: {fileID: 831651666691507200}
+    usePrefabLayout: 0
     graphic: {fileID: 8426258161898717715}
     texts:
     - {fileID: 1767223251540338806}
     control: {fileID: 7283316948208443408}
   - key: control_pin_1
     anchor: {fileID: 4009014216181899594}
+    usePrefabLayout: 0
     graphic: {fileID: 5249062875614717785}
     texts:
     - {fileID: 6448106234211193027}
     control: {fileID: 6430003185922524506}
   - key: control_pin_2
     anchor: {fileID: 8815964178540826524}
+    usePrefabLayout: 0
     graphic: {fileID: 369879395219360143}
     texts:
     - {fileID: 8240852430548310939}
     control: {fileID: 1495630836034644876}
   - key: control_pin_3
     anchor: {fileID: 5608314088728656500}
+    usePrefabLayout: 0
     graphic: {fileID: 3651909247358909543}
     texts:
     - {fileID: 7533822391917180123}
     control: {fileID: 2543881878691438180}
   - key: control_pin_4
     anchor: {fileID: 7554692522769098270}
+    usePrefabLayout: 0
     graphic: {fileID: 1706058579167174669}
     texts:
     - {fileID: 8040617898092121824}
     control: {fileID: 454507554814951950}
   - key: control_pin_5
     anchor: {fileID: 8654379803632358165}
+    usePrefabLayout: 0
     graphic: {fileID: 531428585754694918}
     texts:
     - {fileID: 3445344781423223239}
     control: {fileID: 1622312296646440709}
   - key: control_pin_6
     anchor: {fileID: 3886230098270114943}
+    usePrefabLayout: 0
     graphic: {fileID: 5373957916273775212}
     texts:
     - {fileID: 5526042808125832946}
     control: {fileID: 6590944709707559023}
   - key: control_j-btn_2
     anchor: {fileID: 8996071730406930371}
+    usePrefabLayout: 0
     graphic: {fileID: 262049341863195088}
     texts:
     - {fileID: 15508980784009215}
     control: {fileID: 1315441931041313747}
   - key: control_j-btn_3
     anchor: {fileID: 7083492256774631698}
+    usePrefabLayout: 0
     graphic: {fileID: 2105174727285798657}
     texts:
     - {fileID: 7778011237027744468}
@@ -3338,7 +3355,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: 0, y: 0, z: 16, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0

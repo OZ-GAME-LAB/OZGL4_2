@@ -24,10 +24,10 @@ namespace GameLab.UI
 
         public void Bind(string caption,Vector3Int chests,string xp)
         {
-            Bind(caption,chests,xp,null,0,false,false);
+            Bind(caption,chests,xp,null,0,false);
         }
 
-        internal void Bind(string caption,Vector3Int chests,string xp,UiRoot root,long delta,bool boss,bool first)
+        internal void Bind(string caption,Vector3Int chests,string xp,UiRoot root,long delta,bool boss)
         {
             if(levelUp)levelUp.gameObject.SetActive(false);
             if(thread)thread.gameObject.SetActive(false);
@@ -54,7 +54,7 @@ namespace GameLab.UI
             float threadWidth=0;
             if(delta>0){
                 if(!thread)thread=ThreadBadge.Create("ThreadAward",earnings.transform);
-                threadWidth=thread.Award(root,delta,boss,first);
+                threadWidth=thread.Award(root,delta,boss);
                 width+=threadWidth+gap;
             }
             float half=Mathf.Max(0,width-gap)*.5f;
