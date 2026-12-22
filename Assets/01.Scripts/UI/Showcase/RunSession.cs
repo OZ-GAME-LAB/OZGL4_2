@@ -39,7 +39,20 @@ namespace GameLab.UI
         // 무한 모드 시작 전 확정된 강화만 조회
         public Func<AdventurePreparation> ReadPreparation { get; set; }
         // 스토리 클리어 연동용. 개발용 해제는 실행 중에만 유지
-        public bool EndlessUnlocked { get; set; }
+        readonly string StoryClearKey = "GameLab.Story.Clear.v1";
+        bool testPass;
+        public bool EndlessUnlocked { get => testPass || PlayerPrefs.GetInt(StoryClearKey,0)==1; set => testPass=value; }
+        internal bool RevealEndless { get; private set; }
+
+        internal void AcknowledgeUnlock() => RevealEndless = false;
+        void RememberStoryClear()
+        {
+            if (Endless || PracticeRun || !map.IsFinalBossCleared || battle?.Phase != BattlePhase.Won ||
+                PlayerPrefs.GetInt(StoryClearKey, 0) == 1) return;
+            PlayerPrefs.SetInt(StoryClearKey, 1);
+            PlayerPrefs.Save();
+            RevealEndless = true;
+        }
         // 투기장: 결과 창 제목·글 (이벤트 화면을 빌려 쓴다. null 이면 평소 길가 이벤트 문구)
         string arenaTitle, arenaBody;
         internal bool FirstVictory=>won==1;
@@ -331,6 +344,7 @@ namespace GameLab.UI
         {
             if (Endless && journal?.Pending == true) SaveThreads();
             hasBattleToClose = resolving;
+            if (victory) RememberStoryClear();
             terminal=true;
             resolving=false;
             ui.Show(victory?"result":"result/loss");

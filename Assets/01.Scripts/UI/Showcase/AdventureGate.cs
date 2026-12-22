@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace GameLab.UI
 {
     // 모험 선택은 타이틀의 모달 한 개. 스토리는 캐릭터 선택 생략
-    public sealed class AdventureGate : MonoBehaviour
+    public sealed class AdventureGate : MonoBehaviour, IScrollHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         [Serializable] public sealed class Portrait
         {
@@ -16,11 +16,16 @@ namespace GameLab.UI
             public CanvasGroup light;
             public TMP_Text label;
             public string description;
+            public CanvasGroup visibility;
+            public TitleRelief seal;
         }
         [SerializeField] Button story, endless, home, previous, depart;
         [SerializeField] CanvasGroup modal, routes, party, routeButtons, portraits, profile;
         [SerializeField] RectTransform page, landscape, vista;
         [SerializeField] Portrait[] travellers;
+        [SerializeField] Button browseLeft, browseRight;
+        [SerializeField] TMP_Text equipment;
+        [SerializeField] RectTransform strip;
         [SerializeField] TMP_Text hero, note, hp, mana, cells, caption;
         [SerializeField] GameObject loadout, unavailable;
         [SerializeField] AudioClip turn, choose, leave;
@@ -37,7 +42,12 @@ namespace GameLab.UI
         Action beginStory;
         UiShowcase ui;
         UiRoot Root => ui.root;
+        // 둘러보는 위치만 변경한다. 실제 출발 가능한 모험가는 현재 첫 번째 한 명이다.
+        const int Playable = 0;
         int picked;
+        float offset, pointerOrigin, nextWheel, center, spacing;
+        int? dragging;
+        bool CanDepart => picked==Playable && !dragging.HasValue && offset==0 && elapsed>=.38f;
         bool choosing, moving;
         float elapsed, focusTime, opened, lift;
         bool lifting;
@@ -63,14 +73,17 @@ namespace GameLab.UI
                 Root.PlayButton(turn);
                 Page(true);
             });
-            for(int i=0;i<travellers.Length;i++){
-                int index=i;
-                travellers[i].button.onClick.AddListener(()=> {
-                    if(!choosing || !Ready || index==picked)return;
-                    Root.PlayButton(choose);
-                    Select(index);
-                });
+            center=((RectTransform)travellers[Playable].button.transform).anchoredPosition.x;
+            spacing=((RectTransform)travellers[1].button.transform).anchoredPosition.x-center;
+            browseLeft.onClick.AddListener(()=>Browse(-1));
+            browseRight.onClick.AddListener(()=>Browse(1));
+            for(int i=0;i<travellers.Length;i++) {
+                travellers[i].button.interactable=i==Playable;
+                travellers[i].seal.gameObject.SetActive(i!=Playable);
             }
+            travellers[Playable].button.onClick.AddListener(()=>{
+                if(picked!=Playable)Browse(picked>travellers.Length/2?travellers.Length-picked:-picked);
+            });
             depart.onClick.AddListener(()=>StartRun(true));
         }
 
@@ -84,9 +97,15 @@ namespace GameLab.UI
             opened=0;
             picked=0;
             Root.OpenModal(gameObject,null,Back);
-            SetLock(Unavailable);
+            bool reveal = ui.Run && ui.Run.RevealEndless;
+            SetLock(Unavailable, reveal);
+            if (reveal)
+            {
+                ui.Run.AcknowledgeUnlock();
+                Root.PlayAccent(unlock,.65f);
+            }
             Page(false);
-            Root.PlayAccent(turn,.48f);
+            if (!reveal) Root.PlayAccent(turn,.48f);
         }
 
         void SetLock(bool value, bool animate = false)
@@ -107,7 +126,8 @@ namespace GameLab.UI
             testUnlock.gameObject.SetActive(false);
 #endif
             tower.alpha=value || lifting ?.69f:1f;
-            chapter.text=value?"잠김":subtitle;
+            chapter.text=value ? "잠김" : Dungeon.RunMode.BestLoop>0 ?
+                "최고 기록   "+Dungeon.RunMode.BestText : subtitle;
             endlessHint.text=value?"스토리 모드를 클리어하면 열립니다.":hint;
             if(value && (choosing || EventSystem.current && EventSystem.current.currentSelectedGameObject==endless.gameObject))
                 Page(false);
@@ -117,7 +137,9 @@ namespace GameLab.UI
         {
             choosing=showParty;
             elapsed=0;
-            if(choosing){depart.interactable=false;Select(picked);}
+            dragging=null;
+            offset=nextWheel=0;
+            if(choosing){depart.interactable=false;Select(Playable);}
             Draw(0);
             var es=EventSystem.current;
             if(es)es.SetSelectedGameObject(choosing?travellers[picked].button.gameObject:
@@ -139,10 +161,13 @@ namespace GameLab.UI
             var actor=travellers[picked];
             hero.text=actor.label.text;
             note.text=actor.description;
-            loadout.SetActive(index==0);
-            unavailable.SetActive(index!=0);
-            caption.text=index==0?"모험 시작":"준비 중";
-            if(index!=0) return;
+            bool playable=index==Playable;
+            equipment.text=playable?"시작 장비":"모험가 소개";
+            loadout.SetActive(playable);
+            unavailable.SetActive(!playable);
+            caption.text=playable?"모험 시작":"준비 중";
+            depart.interactable=false;
+            if(!playable)return;
             var run=ui.Run;
             var extras=run?run.ReadPreparation?.Invoke() ?? default:default;
             hp.text=run?run.StartingHealth.ToString():"100";
@@ -150,9 +175,55 @@ namespace GameLab.UI
             cells.text=((run?run.StartingSpace:12)+extras.ExtraCells)+"칸";
         }
 
+        void Browse(int step)
+        {
+            if(!Ready || !choosing || dragging.HasValue || Unavailable)return;
+            offset+=step;
+            if(Root.reduceMotion || Mathf.Abs(offset)>1.4f)offset=0;
+            Select((picked+step+travellers.Length)%travellers.Length);
+            Root.PlayButton(choose);
+        }
+
+        public void OnScroll(PointerEventData e)
+        {
+            if(!choosing || Time.unscaledTime<nextWheel ||
+                !RectTransformUtility.RectangleContainsScreenPoint(strip,e.position,e.enterEventCamera))return;
+            var d=e.scrollDelta;
+            float wheel=Mathf.Abs(d.x)>Mathf.Abs(d.y)?d.x:-d.y;
+            if(Mathf.Abs(wheel)<.01f)return;
+            Browse(wheel>0?1:-1);
+            nextWheel=Time.unscaledTime+.21f;
+        }
+
+        public void OnBeginDrag(PointerEventData e)
+        {
+            if(!Ready || !choosing || e.button!=PointerEventData.InputButton.Left || dragging.HasValue ||
+                !RectTransformUtility.RectangleContainsScreenPoint(strip,e.pressPosition,e.pressEventCamera) ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    page,e.pressPosition,e.pressEventCamera,out var origin))return;
+            dragging=e.pointerId;
+            pointerOrigin=origin.x;
+            depart.interactable=false;
+        }
+
+        public void OnDrag(PointerEventData e)
+        {
+            if(dragging==e.pointerId && RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                page,e.position,e.pressEventCamera,out var p))
+                offset=Mathf.Clamp((p.x-pointerOrigin)/spacing,-1,1);
+        }
+
+        public void OnEndDrag(PointerEventData e)
+        {
+            if(dragging!=e.pointerId)return;
+            dragging=null;
+            if(Mathf.Abs(offset)<.18f)return;
+            Browse(offset<0?1:-1);
+        }
+
         void StartRun(bool infinite)
         {
-            if(!Ready || choosing!=infinite || (infinite && (Unavailable || !depart.interactable || picked!=0)))return;
+            if(!Ready || choosing!=infinite || (infinite && (Unavailable || !CanDepart || !depart.IsInteractable())))return;
             var run=ui.Run;
             var start=beginStory;
             var extras=infinite && run ? run.ReadPreparation?.Invoke() ?? default : default;
@@ -216,14 +287,23 @@ namespace GameLab.UI
             profile.alpha=Ease((t-.15f)/.5f);
             profile.transform.localPosition=Vector3.right*(43*(1-Ease(t/.65f)));
             // 모드 버튼 더블클릭이 같은 위치의 출발 버튼에 전달되지 않도록
-            depart.interactable=choosing && picked==0 && elapsed>=.38f;
+            if(!dragging.HasValue)
+                offset=skip?0:Mathf.MoveTowards(offset,0,dt*(2.2f+Mathf.Abs(offset)*6));
+            depart.interactable=choosing && CanDepart;
             for(int i=0;i<travellers.Length;i++){
                 var p=travellers[i];
+                // 양 끝에서 위치를 바꾸는 동안 초상화를 잠시 숨긴다.
+                float half=travellers.Length*.5f;
+                float lane=Mathf.Repeat(i-picked+offset+half,travellers.Length)-half;
+                var rect=(RectTransform)p.button.transform;
+                rect.anchoredPosition=new Vector2(center+lane*spacing,rect.anchoredPosition.y);
+                p.visibility.alpha=1-Mathf.SmoothStep(0,1,(Mathf.Abs(lane)-1)/.38f);
                 float to=i==picked?1:0;
                 float f=skip || elapsed==0?to:Mathf.MoveTowards(p.light.alpha,to,dt*3.6f);
                 p.light.alpha=f;
                 float v=Mathf.SmoothStep(0,1,f);
-                p.art.color=Color.Lerp(new Color(.6f,.61f,.65f),Color.white,v);
+                var tint=i==Playable?Color.white:new Color(.75f,.74f,.74f);
+                p.art.color=Color.Lerp(i==Playable?new Color(.78f,.76f,.73f):new Color(.47f,.46f,.49f),tint,v);
                 p.label.color=Color.Lerp(new Color(.8f,.75f,.69f),new Color(1,.84f,.54f),v);
                 p.art.rectTransform.localScale=Vector3.one*Mathf.Lerp(.816f,1,v);
                 p.button.transform.localScale=Vector3.one*(.96f+.04f*Ease((t-.08f*i)/.49f));

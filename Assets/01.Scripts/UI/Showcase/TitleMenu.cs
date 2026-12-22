@@ -18,7 +18,7 @@ namespace GameLab.UI
         [SerializeField] TitleRelief flight, trace, gleam;
         [SerializeField] CanvasGroup moon, sunset, eye, brass;
         [SerializeField] AudioClip choose;
-        [SerializeField] TMP_Text quit;
+        [SerializeField] TMP_Text quit, best;
         [SerializeField] UiControl play;
 
         UiShowcase ui;
@@ -37,6 +37,7 @@ namespace GameLab.UI
         {
             ui = owner;
             bool exit = data.route == "title/exit";
+            ShowBest(Dungeon.RunMode.BestLoop, Dungeon.RunMode.BestFloor);
             menu.blocksRaycasts = menu.interactable = !exit;
             wardrobe.interactable = ui.Run;
             if (data.mode != "en" && quit.text=="종료") quit.text="게임 종료";
@@ -45,6 +46,14 @@ namespace GameLab.UI
             time = exit || ui.root.reduceMotion ? 2 : 0;
             drift = Vector2.zero;
             Draw();
+        }
+
+        internal void ShowBest(int loop, int floor)
+        {
+            if (!best) return;
+            best.gameObject.SetActive(loop > 0 && floor > 0);
+            if (best.gameObject.activeSelf)
+                best.text = $"무한 모드 최고 기록     <color=#FFE3AA>{loop}회차  {floor}층</color>";
         }
 
         void Upgrade()
