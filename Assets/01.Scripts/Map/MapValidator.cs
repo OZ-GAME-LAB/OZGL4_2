@@ -139,7 +139,10 @@ namespace Dungeon
                     }
                     else if (fixedFight.Contains(f))
                     {
-                        if (node.Type != NodeType.Fight) Bad($"{Describe(node)}: 이 층은 전부 전투여야 함", node);
+                        // 12/22 전찬우 · 중간 보스 다음 갈림길의 연속 전투도 전투 칸. AI 검토 시 사용자에게 공유
+                        // if (node.Type != NodeType.Fight) Bad($"{Describe(node)}: 이 층은 전부 전투여야 함", node);
+                        if (node.Type != NodeType.Fight && !(node.Type == NodeType.Arena && bossFloors.Contains(f-1)))
+                            Bad($"{Describe(node)}: 이 층은 전부 전투여야 함", node);
                     }
                     else if (node.Type == NodeType.Rest && f < rules.minRestFloor)
                         Bad($"{Describe(node)}: 휴식은 {rules.minRestFloor}층부터", node);
@@ -235,6 +238,9 @@ namespace Dungeon
                 case NodeType.Rest: return "휴식";
                 case NodeType.Shop: return "상점";
                 case NodeType.MidBoss: return "중간 보스";
+                // 12/22 전찬우 · 새 전투 칸을 지도 검사 결과에 표기. AI 검토 시 사용자에게 공유
+                case NodeType.Arena: return "투기장";
+                case NodeType.Elite: return "엘리트 전투";
                 case NodeType.FinalBoss: return "최종 보스";
                 default: return type.ToString();
             }

@@ -48,6 +48,9 @@ public sealed class GameFlow : MonoBehaviour
         battle.Begin(node);
     }
 
+    // 12/22 전찬우 · 첫 무리 생성은 ArenaRun이 담당하므로 여기서는 무대만 전환. AI 검토 시 사용자에게 공유
+    public void ShowArenaStage() => Show(title: false, map: false, inBattle: true);
+
     public void Quit()
     {
 #if UNITY_EDITOR

@@ -79,7 +79,7 @@ namespace GameLab.UI
         // ===== [한승범 2026-12-18] 추가 끝 =====
         float TravelTime => selected?.Type switch
         {
-            NodeType.Fight => .89f,
+            NodeType.Fight or NodeType.Elite or NodeType.Arena => .89f,
             NodeType.MidBoss or NodeType.FinalBoss => 1.02f,
             _ => .97f
         };
@@ -103,6 +103,8 @@ namespace GameLab.UI
         public static string NameOf(NodeType kind) => kind switch
         {
             NodeType.Fight => "일반 전투",
+            NodeType.Elite => "엘리트 전투",
+            NodeType.Arena => "투기장",
             NodeType.Shop => "상점",
             NodeType.Rest => "휴식처",
             NodeType.MidBoss => "중간 보스",
@@ -180,7 +182,12 @@ namespace GameLab.UI
             pin.control.gameObject.SetActive(true);
             pin.control.button.interactable = pin.available;
             pin.group.blocksRaycasts = pin.available;
-            pin.badge.sprite = symbols[(int)node.Type];
+            var style = MapStyle;
+            pin.badge.sprite = node.Type switch {
+                NodeType.Arena when style && style.arenaSeal => style.arenaSeal,
+                NodeType.Elite when style && style.eliteSeal => style.eliteSeal,
+                _ => symbols[(uint)node.Type < symbols.Length ? (int)node.Type : 0]
+            };
             pin.control.normal = Color.white;
             pin.control.Refresh();
             pin.badge.color = pin.available || pin.here ? Color.white :
@@ -228,6 +235,8 @@ namespace GameLab.UI
             Reveal(keep);
         }
 
+        UiStyle MapStyle => root ? root.style : gate && gate.preview ? gate.preview.root.style : null;
+
         void Reveal(bool keep)
         {
             elapsed = reduce || keep ? 1 : 0;
@@ -235,8 +244,10 @@ namespace GameLab.UI
             vista.enabled = selected != null;
             if (selected != null)
             {
-                var owner = root ? root : gate.preview ? gate.preview.root : null;
-                vista.Show(selected.Type, owner && owner.style ? owner.style.mapIllustrations : null);
+                var style = MapStyle;
+                Sprite extra = !style ? null : selected.Type == NodeType.Arena ? style.arenaVista :
+                    selected.Type == NodeType.Elite ? style.eliteVista : null;
+                vista.Show(selected.Type, style ? style.mapIllustrations : null, extra);
             }
             vista.SetPhase(reduce || keep ? 1 : .38f, 0);
             Pose();
@@ -451,7 +462,8 @@ namespace GameLab.UI
             if (routes.Entering) return true;
             if (command == "center") { routes.Center(); return true; }
             if (command != "travel") return false;
-            BeginTravel();
+            if (routes.Selected?.Type == NodeType.Arena) ShowInvitation();
+            else BeginTravel();
             return true;
         }
     }
@@ -521,7 +533,7 @@ namespace GameLab.UI
 
         void SelectNode(MapNode node)
         {
-            Button(3, node == null ? "입장" : $"{node.Floor}층 입장", "travel", map.CanSelect(node));
+            Button(3, node == null ? "입장" : node.Type == NodeType.Arena ? "도전 정보" : $"{node.Floor}층 입장", "travel", map.CanSelect(node));
             if (node == null)
             {
                 SetLabels("panel_vellum_0", "", "탐험 완료", "");
@@ -529,6 +541,8 @@ namespace GameLab.UI
             }
             string detail = node.Type switch
             {
+                NodeType.Arena => "경기 사이에 체력은 회복되지 않습니다.\n보상은 도전을 마칠 때 한꺼번에 받습니다.",
+                NodeType.Elite => "엘리트 몬스터가 이끄는 무리입니다.\n승리하면 재봉실을 더 얻습니다.",
                 NodeType.Shop => "상인과 물건을 사고팔고\n가방을 정리할 수 있습니다.",
                 NodeType.Rest => "체력을 회복하거나 장비에\n마력을 부여할 수 있습니다.",
                 NodeType.Random => "길 끝에서 무엇을 만날지는\n들어가 봐야 알 수 있습니다.",

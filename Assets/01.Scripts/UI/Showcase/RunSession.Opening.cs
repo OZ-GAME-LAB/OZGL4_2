@@ -22,6 +22,8 @@ namespace GameLab.UI
         readonly System.Action<int> deposit;
         readonly System.Func<int> balance;
         readonly string area;
+        internal bool GoldOnly { get; }
+        internal int OfferedGold { get; }
         internal bool HasCoins
         {
             get
@@ -43,6 +45,8 @@ namespace GameLab.UI
             coin = money;
             lootAudio = sounds;
             rewards = drops;
+            GoldOnly = drops.Length > 0 && System.Array.TrueForAll(drops,c=>c.items.Length==0 && c.gold>0);
+            foreach (var drop in drops) OfferedGold+=drop.gold;
             area = caption;
             deposit = add;
             balance = read;
@@ -55,7 +59,8 @@ namespace GameLab.UI
             var header = ui.currentPanel.Find("panel_j-header_0").texts;
             header[0].text = string.IsNullOrEmpty(area) ? caption : area + "   /   " + caption;
             header[1].text = "전리품";
-            ui.inventory.counter.text = $"전리품  {ui.inventory.Taken}개     ·     보유  {balance()} G";
+            ui.inventory.counter.text = GoldOnly ? $"보상  {OfferedGold} G     ·     보유  {balance()} G" :
+                $"챙긴 물건  {ui.inventory.Taken} / {System.Linq.Enumerable.Sum(rewards, r => r.items.Length)}     ·     보유  {balance()} G";
         }
 
         internal bool Collect(int index)
@@ -66,6 +71,7 @@ namespace GameLab.UI
             rewards[index].gold = 0;
             deposit(amount);
             LootHeader();
+            if (GoldOnly) ui.inventory.PresentTrayActions(false);
             lootAudio.Play(Root, RunLootAudio.Cue.Purse);
             return true;
         }

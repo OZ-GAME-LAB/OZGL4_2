@@ -127,6 +127,9 @@ namespace Dungeon
         // 12/22 전찬우 · 연습 판 최고 기록 저장 차단 · AI 검토 시 사용자에게 공유
         internal System.Func<bool> CanRecordBest { get; set; }
 
+        // 12/22 전찬우 · 투기장은 랜덤 이벤트와 분리하고 3연전 전체를 한 칸으로 처리. AI 검토 시 사용자에게 공유
+        public event System.Action ArenaRequested;
+
         private void OnNodeEntered(MapNode node)
         {
             // 2026-12-21 한승범 | 무한 모드 최고 기록 (스토리 모드면 아무것도 안 함)
@@ -136,6 +139,14 @@ namespace Dungeon
 
             switch (node.Type)
             {
+                case NodeType.Arena:
+                    IsRandomBattle = false;
+                    RewardMultiplier = 1f;
+                    if (ArenaRequested != null) ArenaRequested();
+                    else StartBattle(node, false);
+                    break;
+
+                case NodeType.Elite:
                 case NodeType.Fight:
                 case NodeType.MidBoss:
                 case NodeType.FinalBoss:

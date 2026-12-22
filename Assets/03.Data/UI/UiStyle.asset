@@ -19,3 +19,8 @@ MonoBehaviour:
   sounds: {fileID: 11400000, guid: e3e039efb77368a48a8d33d511622dcb, type: 2}
   bag: {fileID: 11400000, guid: 4fe4a4890788b2e4b957a51416a5ce32, type: 2}
   mapIllustrations: {fileID: 2800000, guid: 42104aadfa354214ca69469adc765133, type: 3}
+  arenaVista: {fileID: -116080987959280651, guid: 4dd5ef8edb905d7499a6f5cd80307a3b, type: 3}
+  eliteVista: {fileID: -7691166272025218504, guid: 4dd5ef8edb905d7499a6f5cd80307a3b, type: 3}
+  arenaSeal: {fileID: -3362416795525631333, guid: 90d00ff28aa6d1041a011c9c96155bed, type: 3}
+  eliteSeal: {fileID: -784052681681342917, guid: 90d00ff28aa6d1041a011c9c96155bed, type: 3}
+  arenaBoard: {fileID: 19210197463389531, guid: fd53d324993f72a4a8f91633d86c5669, type: 3}

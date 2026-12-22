@@ -42,6 +42,8 @@ namespace GameLab.UI
 
         void NewLoopMap(MapData data)
         {
+            if (Endless && !terminal && data != null)
+                ChallengePaths.PlaceElites(data, DataManager.Instance);
             if (!Endless || terminal || !awaitingLoop || data == null) return;
             awaitingLoop = false;
             if (RunMode.Loop <= loop) return;

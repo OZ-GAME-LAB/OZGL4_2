@@ -223,6 +223,8 @@ public sealed class BattleDemo : MonoBehaviour
     // 지도 칸 종류 → 몬스터 등급
     private static MonsterGrade GradeOf(Dungeon.NodeType type) => type switch
     {
+        // 12/22 전찬우 · 엘리트 지도 칸은 해당 층의 엘리트 편성표 사용. AI 검토 시 사용자에게 공유
+        Dungeon.NodeType.Elite => MonsterGrade.Elite,
         Dungeon.NodeType.MidBoss => MonsterGrade.MidBoss,
         Dungeon.NodeType.FinalBoss => MonsterGrade.FinalBoss,
         _ => MonsterGrade.Normal,

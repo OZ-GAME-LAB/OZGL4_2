@@ -64,6 +64,8 @@ namespace GameLab.UI
         {
             if(!arena)arena=FindAnyObjectByType<ArenaRun>();
             BindThreads();
+            rooms.ArenaRequested += StartChallenge;
+            if (arena) arena.RoundBreak += Intermission;
             rooms.CanRecordBest = CanRecordBest;
             map.NodeEntered += EnteredFloor;
             map.MapGenerated += NewLoopMap;
@@ -89,6 +91,8 @@ namespace GameLab.UI
 #endif
             rooms.CanRecordBest = null;
             UnbindThreads();
+            rooms.ArenaRequested -= StartChallenge;
+            if (arena) { arena.RoundBreak -= Intermission; arena.PackForLoot=false; }
             map.NodeEntered -= EnteredFloor;
             map.MapGenerated -= NewLoopMap;
             TrackEnemies(null);
@@ -148,7 +152,8 @@ namespace GameLab.UI
 #endif
             NewJournal();
             StartRecords();
-            if(map.Data==null || map.Current!=null)map.Generate(0);
+            // 출발할 때 이전 모드의 특수 칸을 물려받지 않고 지도를 원래 시드로 복원
+            map.Generate(map.Data!=null && map.Current==null ? map.Data.Seed : 0);
             flow.NewGame();
             ui.Show("village");
         }
@@ -191,7 +196,8 @@ namespace GameLab.UI
             place[2].gameObject.SetActive(false);
             place[3].rectTransform.anchoredPosition=new Vector2(216, -20.89f);
             place[1].rectTransform.anchoredPosition=new Vector2(249, -20.89f);
-            place[^1].text=map.Current?.Type switch {
+            place[^1].text=arena && arena.Running ? $"투기장  {arena.CurrentFight} / {arena.FightCount}" : map.Current?.Type switch {
+                NodeType.Elite=>"엘리트 전투",
                 NodeType.MidBoss=>"중간 보스",NodeType.FinalBoss=>"최종 보스",
                 _=>rooms.IsRandomBattle?"기습 전투":"일반 전투"};
             battlePanel.Find("hud_traveller_0").texts[1].text="Lv. "+Level.Level;
@@ -390,6 +396,7 @@ namespace GameLab.UI
         // 쓰러져서 끝났으면 평소 패배 흐름(Settle → Result(false))이 이미 처리하므로 아무것도 하지 않는다.
         void ArenaEnded(bool cleared,int wins)
         {
+            arena.PackForLoot=false;
             if(!cleared && player.CurrentHp<=0)return;
 
             // 전투 상태 정리 (Retreat 로 전투 도중에 끝났을 때도 남지 않게)
@@ -408,6 +415,12 @@ namespace GameLab.UI
             if(banner)banner.Unbind();
             battlePanel.gameObject.SetActive(false);
             ui.tooltip.Hide();
+            // 12/22 전찬우 · 지도 투기장은 모든 상자를 모아 전리품 확정 뒤 한 칸만 진행. AI 검토 시 사용자에게 공유
+            if (map.Current?.Type == NodeType.Arena)
+            {
+                ShowArenaSummary();
+                return;
+            }
             flow.ShowMap();
 
             arenaTitle=cleared?$"투기장 완주 · {wins}승":$"투기장 종료 · {wins}승";

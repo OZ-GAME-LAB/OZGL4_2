@@ -169,7 +169,8 @@ namespace GameLab.UI
 
         void ArenaFinished(bool wonArena, int wins)
         {
-            if (wonArena && arenaNode != null && arenaNode == map.Current) AwardFloor();
+            bool banked = arena.State == ArenaRun.ArenaState.Retreated && wins > 0 && map.Current?.Type == NodeType.Arena;
+            if ((wonArena || banked) && arenaNode != null && arenaNode == map.Current) AwardFloor();
         }
 
         void ArenaWon(int wins)

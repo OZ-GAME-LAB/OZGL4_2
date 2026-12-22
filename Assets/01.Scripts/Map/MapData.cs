@@ -11,7 +11,11 @@ namespace Dungeon
         Rest,     //휴식
         Shop,     //상점
         MidBoss,  //중간 보스
-        FinalBoss //최종보스
+        // 12/22 전찬우 · 기존 지도 번호를 보존하고 무한 모드 전용 경로 추가. AI 검토 시 사용자에게 공유
+        // FinalBoss //최종보스
+        FinalBoss,
+        Arena,
+        Elite
     }
 
     public class MapNode

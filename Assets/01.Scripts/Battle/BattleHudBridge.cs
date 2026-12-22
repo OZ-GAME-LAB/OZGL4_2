@@ -447,7 +447,11 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         UiWidget place = panel.Find("hud_place_0");
         if (place == null) return;
-        int round = bound.Setup.Round;
+        // 12/22 전찬우 수정 · 투기장 편성의 최소 층 대신 현재 지도 층을 표시. AI 검토 시 사용자에게 변경 사항 공유.
+        // int round = bound.Setup.Round;
+        var owner = panel.bag ? panel.bag.Owner : null;
+        var run = owner ? owner.Run : null;
+        int round = run && run.Floor > 0 ? run.Floor : bound.Setup.Round;
         SetText(place, 0, round > 0 ? $"제{round}층" : "전투");
         SetText(place, 2, bound.Setup.Grade switch
         {

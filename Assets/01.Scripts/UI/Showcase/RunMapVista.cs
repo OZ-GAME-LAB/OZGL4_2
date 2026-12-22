@@ -33,7 +33,7 @@ namespace GameLab.UI
         public Dungeon.NodeType Kind => kind;
         public override Texture mainTexture => painting ? painting : Texture2D.whiteTexture;
 
-        public void Show(Dungeon.NodeType type, Texture2D illustrations = null)
+        public void Show(Dungeon.NodeType type, Texture2D illustrations = null, Sprite extra = null)
         {
             kind = type;
             int index = (int)type;
@@ -48,7 +48,15 @@ namespace GameLab.UI
                 Dungeon.NodeType.FinalBoss => 5,
                 _ => -1
             };
-            if (illustrations && cell >= 0)
+            if (extra)
+            {
+                painting = extra.texture;
+                var rect = extra.rect;
+                aspect = rect.width / rect.height;
+                tile = new Rect((rect.x+1)/painting.width, (rect.y+1)/painting.height,
+                    (rect.width-2)/painting.width, (rect.height-2)/painting.height);
+            }
+            else if (illustrations && cell >= 0)
             {
                 painting = illustrations;
                 aspect = painting.width * 3f / (painting.height * 2);
@@ -68,7 +76,7 @@ namespace GameLab.UI
         public void SetPhase(float open, float enter)
         {
             if (open == reveal && enter == Phase) return;
-            bool combat = kind is Dungeon.NodeType.Fight or Dungeon.NodeType.MidBoss or Dungeon.NodeType.FinalBoss;
+            bool combat = kind is Dungeon.NodeType.Fight or Dungeon.NodeType.Elite or Dungeon.NodeType.Arena or Dungeon.NodeType.MidBoss or Dungeon.NodeType.FinalBoss;
             // 처음에는 문양 크기로 열고, 가속한 뒤 화면 가장자리에서 감속
             float t = Mathf.InverseLerp(.215f, combat ? .93f : .97f, enter);
             float curve = t * t * (3 - 2 * t);

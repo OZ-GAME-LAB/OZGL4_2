@@ -142,7 +142,8 @@ namespace GameLab.UI
                 xp+=chest.experience;
             }
             string caption=map.Current.Type switch{
-                NodeType.FinalBoss=>"최종 보스 격파", NodeType.MidBoss=>"중간 보스 격파", _=>"전투 승리"};
+                NodeType.Arena => arena.State==ArenaRun.ArenaState.Cleared ? $"투기장 완주  ·  {arena.Wins}승" : $"투기장  ·  {arena.Wins}승",
+                NodeType.FinalBoss=>"최종 보스 격파", NodeType.MidBoss=>"중간 보스 격파", NodeType.Elite=>"엘리트 격파", _=>"전투 승리"};
             long delta = Endless && journal != null && (!arena || !arena.Running) ? UnshownThreads() : 0;
             view.Bind(caption,counts,xp>0?$"경험치 +{xp}":"",Root,delta,
                 delta > 0 && journal.Last.Source == ThreadSource.Boss);
@@ -168,12 +169,13 @@ namespace GameLab.UI
         void OpenChest()
         {
             if(rewards.Length==0){FinishLoot(Array.Empty<int>());return;}
-            FillChests();
+            // 투기장 상자는 추첨이 끝난 상태다. 1승 골드 상자에도 일반 전리품을 채우지 않는다.
+            if (map.Current?.Type != NodeType.Arena) FillChests();
             var offered=rewards.SelectMany(c=>c.items).ToArray();
             if(!ui.inventory.OpenRewards(offered,Math.Max(1,offered.Length),FinishLoot))
                 throw new InvalidOperationException("보상 데이터와 아이콘 연결을 확인하세요.");
             new LootOpening(ui,lootStage,lootMaterial,coffer,coin,lootAudio,rewards,
-                $"제{Floor}층",amount=>Wallet.Deposit(amount),()=>Wallet.Gold).BeginOpening();
+                map.Current?.Type==NodeType.Arena ? $"투기장  {arena.Wins}승" : $"제{Floor}층",amount=>Wallet.Deposit(amount),()=>Wallet.Gold).BeginOpening();
         }
 
         void FinishLoot(int[] picked)
@@ -185,10 +187,18 @@ namespace GameLab.UI
             rewards=null;
             Wallet.Deposit(left);
             LootConfirmed?.Invoke(fightNumber,picked);
-            if(map.IsFinalBossCleared && !Endless)StoryResult(true);
+            if (map.Current?.Type == NodeType.Arena)
+            {
+                // 이미 경기 종료 신호를 보냈으므로 다시 Finish하지 않는다.
+                flow.ShowMap();
+                map.CompleteCurrent();
+                ui.Show("map");
+            }
+            else if(map.IsFinalBossCleared && !Endless)StoryResult(true);
             else{
                 // 다음 지도는 RunFlow에서 생성. 새 모험 초기화는 생략
                 awaitingLoop = Endless && map.IsOnFinalBoss;
+                OfferArenaPath();
                 combat.Finish();
                 if (arena && arena.Running) ui.Park();
                 else ui.Show("map");

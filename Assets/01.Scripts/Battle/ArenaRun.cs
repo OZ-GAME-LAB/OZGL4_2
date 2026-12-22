@@ -56,11 +56,27 @@ public sealed class ArenaRun : MonoBehaviour
         Failed,
         /// <summary>Retreat() 로 중간에 그만두고 끝남</summary>
         Retreated,
+        // 12/22 전찬우 · 다음 전투 전 정산 선택 대기. AI 검토 시 사용자에게 공유
+        Intermission,
     }
 
     /// <summary>끝 보상 내용 (UI 보상 창 표시용)</summary>
     public sealed class Rewards
     {
+        // 12/22 전찬우 · 지도 입장은 승리별 상자만 만들고 전리품 확정 전에는 직접 지급하지 않음. AI 검토 시 사용자에게 공유
+        public sealed class Prize
+        {
+            public int Gold;
+            public readonly List<ItemData> Drops = new();
+        }
+        public readonly List<Prize> Boxes = new();
+        internal bool Pack(ItemData item)
+        {
+            if (Boxes.Count==0) return false;
+            Boxes[Boxes.Count-1].Drops.Add(item);
+            return true;
+        }
+
         /// <summary>이긴 횟수</summary>
         public int Wins;
         /// <summary>실제로 들어간 골드</summary>
@@ -237,11 +253,25 @@ public sealed class ArenaRun : MonoBehaviour
     /// <summary>한 판 이김 (이긴 횟수)</summary>
     public event Action<int> FightWon;
 
+    // 12/22 전찬우 · 화면에서 같은 인스펙터 보상표를 읽고 선택할 때만 다음 경기 진행. AI 검토 시 사용자에게 공유
+    public event Action RoundBreak;
+    public WinReward RewardAt(int index) =>
+        winRewards != null && index >= 0 && index < winRewards.Count ? winRewards[index] : null;
+
+    public bool ContinueArena()
+    {
+        if (!Running || State != ArenaState.Intermission || !HasNextFight) return false;
+        SetState(ArenaState.Fighting);
+        StartCoroutine(BeginNextFightLater());
+        return true;
+    }
+
     /// <summary>도전이 끝나고 끝 보상을 줌 (보상 내용). Ended 보다 먼저 불린다</summary>
     public event Action<Rewards> RewardsGranted;
 
     /// <summary>마지막으로 준 끝 보상 (UnityEvent 로 연결한 UI 가 읽는다). 아직 없으면 null</summary>
     public Rewards LastRewards { get; private set; }
+    internal bool PackForLoot { get; set; }
 
     /// <summary>도전이 끝남 (true = 전부 이김, 이긴 횟수)</summary>
     public event Action<bool, int> Ended;
@@ -418,7 +448,9 @@ public sealed class ArenaRun : MonoBehaviour
             Debug.LogWarning("[ArenaRun] 이번 런에서는 이미 투기장에 들어갔습니다. 새 런에서 다시 들어갈 수 있습니다.", this);
             return false;
         }
-        if (Running) StopArena();
+        // 12/22 전찬우 · 중복 입력이 진행 중인 도전을 다시 시작하지 않도록 차단. AI 검토 시 사용자에게 공유
+        // if (Running) StopArena();
+        if (Running || !battleDemo.isActiveAndEnabled) return false;
 
         // 이번 런 입장 1회 사용 (완주·그만두기·패배 모두 여기서 소모된다)
         UsedThisRun = true;
@@ -460,7 +492,9 @@ public sealed class ArenaRun : MonoBehaviour
         }
         if (chestDropper != null) chestDropper.Suppressed = false;
         Running = false;
-        if (State == ArenaState.Fighting) SetState(ArenaState.Idle);
+        // 12/22 전찬우 · 정산 대기 중에도 종료 상태 정리. AI 검토 시 사용자에게 공유
+        // if (State == ArenaState.Fighting) SetState(ArenaState.Idle);
+        if (State is ArenaState.Fighting or ArenaState.Intermission) SetState(ArenaState.Idle);
     }
 
     /// <summary>
@@ -532,6 +566,14 @@ public sealed class ArenaRun : MonoBehaviour
         if (!HasNextFight)
         {
             Finish(true, ArenaState.Cleared);
+            return;
+        }
+
+        // 12/22 전찬우 · 전용 화면이 없는 테스트 씬은 기존 자동 연전 유지. AI 검토 시 사용자에게 공유
+        if (RoundBreak != null)
+        {
+            SetState(ArenaState.Intermission);
+            RoundBreak.Invoke();
             return;
         }
 
@@ -613,6 +655,19 @@ public sealed class ArenaRun : MonoBehaviour
         var result = new Rewards { Wins = wins };
         int count = Mathf.Min(wins, winRewards != null ? winRewards.Count : 0);
 
+        // 12/22 전찬우 · 같은 보상표를 한 번만 추첨. 독립 테스트의 직접 지급 경로 보존. AI 검토 시 사용자에게 공유
+        if (PackForLoot)
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                var row = winRewards[i];
+                if (row == null) continue;
+                result.Boxes.Add(new Rewards.Prize { Gold = Mathf.Max(0, row.gold) });
+                if (row.items != null) foreach (var entry in row.items) GiveRewardItem(entry, result);
+            }
+            return result;
+        }
+
         // 골드: 도달한 승리 수까지의 골드를 합쳐 한 번에 넣는다
         int gold = 0;
         for (int i = 0; i < count; i++)
@@ -674,6 +729,8 @@ public sealed class ArenaRun : MonoBehaviour
             Debug.LogWarning($"[ArenaRun] 아이템 ID {itemId} 가 아이템 시트에 없습니다.", this);
             return;
         }
+        // 12/22 전찬우 · 지정 아이템도 상자와 가방에 이중 지급하지 않도록 분기. AI 검토 시 사용자에게 공유
+        if (result.Pack(item)) return;
         if (bag.TryAddItem(item)) result.Items.Add(item);
         else result.Failed.Add(item);
     }
@@ -699,6 +756,8 @@ public sealed class ArenaRun : MonoBehaviour
         }
 
         ItemData item = pool[UnityEngine.Random.Range(0, pool.Count)];
+        // 12/22 전찬우 · 무작위 아이템은 정산 시 상자에 담고 가방 배치는 전리품 화면에서 처리. AI 검토 시 사용자에게 공유
+        if (result.Pack(item)) return;
         if (bag.TryAddItem(item)) result.Items.Add(item);
         else result.Failed.Add(item);
     }

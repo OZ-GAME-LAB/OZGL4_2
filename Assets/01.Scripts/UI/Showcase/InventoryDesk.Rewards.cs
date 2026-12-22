@@ -366,6 +366,18 @@ namespace GameLab.UI
             primary.anchoredPosition=new Vector2(center+(loot?150:0),home.anchoredPosition.y);
             trayNote.gameObject.SetActive(!opening);
             if(opening)guidance.text="클릭 또는 Esc로 건너뛰기";
+            else if(loot && Show.Loot?.GoldOnly==true && unpacked.Count==0)
+            {
+                var run=Show.Loot;
+                bag.SetStatus(run.HasCoins ? $"보상  {run.OfferedGold} G" : "수령 완료");
+                trayNote.text=run.HasCoins ? "금화를 누르거나 가방에 넣으세요." : $"골드 {run.OfferedGold} G를 챙겼습니다.";
+                guidance.text=run.HasCoins ? "다음으로 넘어가도 금화는 자동으로 챙깁니다." : "";
+                if(!floorMoved && ChangedCount()==0)
+                {
+                    cancel.gameObject.SetActive(false);
+                    primary.anchoredPosition=new Vector2(center,home.anchoredPosition.y);
+                }
+            }
             else if(Show.Loot!=null && !Show.Loot.HasCoins)guidance.text=unpacked.Count>0?
                 $"바닥에 내 물건 {unpacked.Count}개가 있어요. 떠나기 전에 다시 챙기세요.":
                 "바닥에 남은 물건은 두고 갑니다.";
