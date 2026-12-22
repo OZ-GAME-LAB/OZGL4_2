@@ -52,6 +52,22 @@ public sealed class BattleStage
     }
 
     /// <summary>
+    /// 몬스터 무리 ID 로 정해진 무리를 만든다 (투기장처럼 등급별 무리를 미리 골라 둔 경우).
+    /// 그 무리를 만들 수 없으면 스포너 Inspector 기본 무리로 대신한다.
+    /// </summary>
+    public List<EnemySpec> BuildGroup(int groupId)
+    {
+        if (spawner == null) return new List<EnemySpec>();
+
+        if (!spawner.SpawnGroup(groupId))
+        {
+            UnityEngine.Debug.LogWarning($"[BattleStage] 무리 {groupId} 를 만들 수 없어 스포너 기본 무리로 전투합니다.", spawner);
+            spawner.Spawn();
+        }
+        return CollectSpecs();
+    }
+
+    /// <summary>
     /// 전투 진행의 이벤트를 구독한다. 이전 전투 구독은 풀린다.
     /// mirrorDamage = true 면 받은 피해를 MonsterUnit 에도 넣는다 (HP 주인이 진행 쪽일 때).
     /// </summary>

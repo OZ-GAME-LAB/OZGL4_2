@@ -12,7 +12,6 @@ namespace GameLab.UI
         [SerializeField] Vector2Int eventExtra = new(0, 1), eliteExtra = new(2, 4),
             midBossExtra = new(3, 4), finalBossExtra = new(6, 7);
         [SerializeField] Vector2Int firstWin = new(1, 2), secondWin = new(2, 3), thirdWin = new(3, 4);
-        [SerializeField] ArenaRun arena;
         readonly System.Random threadRoll = new();
         ThreadJournal journal;
         int awardedLoop;
@@ -79,13 +78,13 @@ namespace GameLab.UI
             Threads ??= ThreadWallet.Shared;
             map.AvailableChanged += EventCompleted;
             if (!arena) arena = combat.GetComponent<ArenaRun>();
-            if (arena) { arena.FightWon += ArenaWon; arena.Ended += ArenaFinished; }
+            if (arena) { arena.CanRecordWins = () => !PracticeRun; arena.FightWon += ArenaWon; arena.Ended += ArenaFinished; }
         }
 
         void UnbindThreads()
         {
             map.AvailableChanged -= EventCompleted;
-            if (arena) { arena.FightWon -= ArenaWon; arena.Ended -= ArenaFinished; }
+            if (arena) { arena.CanRecordWins = null; arena.FightWon -= ArenaWon; arena.Ended -= ArenaFinished; }
         }
 
         void NewJournal()

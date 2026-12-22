@@ -21,6 +21,8 @@ namespace GameLab.UI
         public BattleDemo combat;
         public UiPanel battlePanel;
         public PreviewFeedback meters;
+        // 투기장: 연속 전투 규칙 연결 필드 (비우면 씬에서 찾는다. 없으면 투기장 처리를 하지 않는다)
+        public ArenaRun arena;
         public string Route => fighting ? "battle" : ui.Current;
         public int Floor => map.Current?.Floor ?? 0;
         BagInventory Bag => ui.testBag.Inventory;
@@ -38,6 +40,8 @@ namespace GameLab.UI
         public Func<AdventurePreparation> ReadPreparation { get; set; }
         // 스토리 클리어 연동용. 개발용 해제는 실행 중에만 유지
         public bool EndlessUnlocked { get; set; }
+        // 투기장: 결과 창 제목·글 (이벤트 화면을 빌려 쓴다. null 이면 평소 길가 이벤트 문구)
+        string arenaTitle, arenaBody;
         internal bool FirstVictory=>won==1;
         Vector2Int[] initialCells;
         (ItemData data, Vector2Int cell)[] initialItems;
@@ -45,6 +49,7 @@ namespace GameLab.UI
 
         void OnEnable()
         {
+            if(!arena)arena=FindAnyObjectByType<ArenaRun>();
             BindThreads();
             rooms.CanRecordBest = CanRecordBest;
             map.NodeEntered += EnteredFloor;
@@ -53,6 +58,8 @@ namespace GameLab.UI
             rooms.RestRequested += EnterRest;
             rooms.RandomResultRequested += ShowEvent;
             combat.BattleStarted += EnterBattle;
+            // 투기장: 투기장이 끝나면 결과 창을 띄운다 (투기장 종료 이벤트 구독)
+            if(arena)arena.Ended += ArenaEnded;
             battlePanel.ActionRequested += BattleButton;
             battlePanel.battle.OpenSettings=BattleSettings;
             // battlePanel.battle.InspectCost=InspectCost;
@@ -76,6 +83,8 @@ namespace GameLab.UI
             rooms.RestRequested -= EnterRest;
             rooms.RandomResultRequested -= ShowEvent;
             combat.BattleStarted -= EnterBattle;
+            // 투기장: 종료 이벤트 구독 해제
+            if(arena)arena.Ended -= ArenaEnded;
             battlePanel.ActionRequested -= BattleButton;
             battlePanel.battle.OpenSettings=null;
             // battlePanel.battle.InspectCost=null;
@@ -108,6 +117,7 @@ namespace GameLab.UI
             else RunMode.BeginStory();
             finishRoom=recover=null;
             won=0;
+            arenaTitle=arenaBody=null;
             resolving=false;
             ui.testBag.Close();
             PrepareBag(endless, saved);
@@ -260,7 +270,7 @@ namespace GameLab.UI
             // if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
             // 마지막 피격 연출 대기
             StopSequence();
-            if(victory){AwardFloor(battle.Setup);BeginSequence(BossShot.Fall);}
+            if(victory && (!arena || !arena.Running)){AwardFloor(battle.Setup);BeginSequence(BossShot.Fall);}
             StartCoroutine(Settle(victory,battle));
         }
 
@@ -274,6 +284,17 @@ namespace GameLab.UI
             while(victory && owner==battle && isActiveAndEnabled && !Root.reduceMotion && cue && cue.FinishingGrowth)
                 yield return null;
             if(owner!=battle || !isActiveAndEnabled)yield break;
+            // 투기장: 투기장 중 승리일 때만 아래 평소 승리 처리보다 먼저 빠져나가는 분기
+            // 투기장 중 승리: 보상 화면·지도 없이 전투 화면을 켠 채로 다음 전투로 넘긴다.
+            // resolving 을 먼저 풀어야 다음 전투의 BattleEnded 를 다시 받는다.
+            // 마지막 전투면 combat.Finish() 안에서 ArenaRun 이 끝 보상을 주고 Ended → ArenaEnded 가 불린다.
+            if(victory && arena && arena.Running){
+                if(banner)banner.Unbind();
+                won++;
+                resolving=false;
+                combat.Finish();
+                yield break;
+            }
             // 마지막 적중 알림 이후에도 공격 모델이 원위치로 돌아오는 시간이 남는다.
             if(!victory && !Root.reduceMotion && IsBossBattle &&
                 combat.TryGetComponent<OZGL4.Monsters.ChaTierView>(out var actors))
@@ -343,10 +364,54 @@ namespace GameLab.UI
 
         void ShowEvent(int change,Action leave)
         {
+            // 투기장: 길가 이벤트에 투기장 결과 글이 남지 않게 지운다
+            arenaTitle=arenaBody=null;
             deltaHp=change;
             finishRoom=leave;
             ui.Show("event/done");
             AfterTrail();
+        }
+
+        // 투기장이 끝남 (완주 또는 Retreat): 전투 화면을 끄고, 끝 보상 결과를 이벤트 화면에 보여 준 뒤 지도로.
+        // 쓰러져서 끝났으면 평소 패배 흐름(Settle → Result(false))이 이미 처리하므로 아무것도 하지 않는다.
+        void ArenaEnded(bool cleared,int wins)
+        {
+            if(!cleared && player.CurrentHp<=0)return;
+
+            // 전투 상태 정리 (Retreat 로 전투 도중에 끝났을 때도 남지 않게)
+            // 12/22 전찬우 · 투기장 중도 퇴장 시 적 행동 구독 해제 · AI 검토 시 사용자에게 공유
+            // if(battle!=null)battle.BattleEnded-=BattleEnded;
+            if (battle != null)
+            {
+                battle.BattleEnded -= BattleEnded;
+                battle.EnemyActed -= WarnBeforeStrike;
+                TrackEnemies(null);
+            }
+            fighting=false;
+            resolving=false;
+            inMenu=false;
+            var banner=battlePanel.battle.turnBanner;
+            if(banner)banner.Unbind();
+            battlePanel.gameObject.SetActive(false);
+            ui.tooltip.Hide();
+            flow.ShowMap();
+
+            arenaTitle=cleared?$"투기장 완주 · {wins}승":$"투기장 종료 · {wins}승";
+            arenaBody=ArenaRewardText(arena.LastRewards);
+            deltaHp=0;
+            finishRoom=()=>{};
+            ui.Show("event/done");
+        }
+
+        // 투기장: 끝 보상 내용을 결과 창 글로 만든다
+        static string ArenaRewardText(ArenaRun.Rewards rewards)
+        {
+            if(rewards==null)return "보상 없음";
+            var lines=new List<string>();
+            if(rewards.Gold>0)lines.Add($"골드 +{rewards.Gold}");
+            foreach(var item in rewards.Items)lines.Add($"'{item.Data.displayName}' 획득");
+            foreach(var item in rewards.Failed)lines.Add($"'{item.Data.displayName}' (가방에 자리가 없어 받지 못함)");
+            return lines.Count>0?string.Join("\n",lines):"보상 없음";
         }
 
         void Depart(bool heal=false)
@@ -362,7 +427,9 @@ namespace GameLab.UI
             if(finishRoom==null)return;
             var complete=heal?recover:finishRoom;
             finishRoom=recover=null;
-            AwardFloor();
+            if (arenaBody == null) AwardFloor();
+            // 투기장: 결과 창을 닫을 때 투기장 글을 지운다
+            arenaTitle=arenaBody=null;
             complete();
             ui.Show("map");
         }
@@ -416,6 +483,13 @@ namespace GameLab.UI
                     Button(1,restAmount>0?"휴식하기":"그냥 지나가기","rest");
                     break;
                 case "event":
+                    // 투기장: 결과 창. 투기장 글이 있을 때만 쓰고, 아래 기존 길가 이벤트 화면은 그대로
+                    if(arenaBody!=null){
+                        SetLabels("panel_vellum_0","투기장",arenaTitle,arenaBody,
+                            $"현재 체력   {player.CurrentHp} / {player.MaxHp}");
+                        Button(0,UiShowcase.MapReturnCaption,"leave");
+                        break;
+                    }
                     SetLabels("panel_vellum_0",$"제{Floor}층   ·   길가의 흔적",
                         deltaHp>0?"잠깐의 휴식":deltaHp<0?"숨어 있던 함정":"무사히 통과",
                         deltaHp>0?$"체력을 {deltaHp} 회복했습니다.":deltaHp<0?$"체력을 {-deltaHp} 잃었습니다.":"체력 변화가 없습니다.",
