@@ -9,6 +9,11 @@ namespace GameLab.UI
     {
         readonly Dictionary<BagItem,int> quotes=new();
         readonly HashSet<BagItem> originalWeapons=new();
+        readonly HashSet<BagItem> buybacks=new();
+        internal IEnumerable<BagItem> Buybacks => Grid.Items.Where(buybacks.Contains);
+        readonly HashSet<int> displayed = new();
+        internal bool WasDisplayed(ItemData item) => displayed.Contains(item.Data.id);
+        internal int RemainingProducts => Grid.Items.Count - buybacks.Count;
         public BagInventory Grid {get;}
         public Vector2Int Extent {get;}
 
@@ -16,13 +21,15 @@ namespace GameLab.UI
         internal BagItem LinkedItem => Grid.Items.Contains(linkedItem) ? linkedItem : null;
         readonly System.Func<ItemData,int> retail;
         public MerchantStock(ItemData[] goods,BagInventory player,System.Func<ItemData,int> retail,
-            int minSide=3,ItemData linked=null)
+            int minSide=3,ItemData linked=null,MerchantStock previous=null)
         {
             this.retail=retail ?? throw new System.ArgumentNullException(nameof(retail));
             var layout=goods.OrderByDescending(x=>x.Data.height)
                 .ThenBy(x=>x.Data.height==1?(int)x.Data.category:0)
                 .ThenBy(x=>x.Data.height==1?x.Data.id:0).ToList();
-            int area=layout.Sum(x=>x.Data.ShapeText.Count(c=>c=='1'));
+            var sold = previous?.Buybacks.ToArray() ?? System.Array.Empty<BagItem>();
+            var keep = sold.Select(x=>x.Data).ToArray();
+            int area=layout.Sum(x=>x.Data.ShapeText.Count(c=>c=='1')) + sold.Sum(x=>x.OccupiedCells().Count());
             float best=float.NegativeInfinity;
             // Leave enough room for a sale. Keep stock positions stable throughout a visit.
             int limit=Mathf.Max(10,minSide,Mathf.CeilToInt(Mathf.Sqrt(area+4))+3);
@@ -32,6 +39,21 @@ namespace GameLab.UI
                 var candidate=new BagInventory{MaxWidth=w,MaxHeight=h};
                 candidate.ResetGrid(w,h);
                 if(!layout.All(item=>candidate.TryAdd(item,out _)))continue;
+                if (sold.Length > 0)
+                {
+                    using var draft = new BagInventory.Arrangement(candidate,keep,keep.Length);
+                    bool fit = true;
+                    for (int i=0; i<sold.Length; ++i)
+                    {
+                        var copy = draft.Offers[i];
+                        copy.CopyRotationFrom(sold[i]);
+                        copy.Enhancement = sold[i].Enhancement;
+                        copy.Kills = sold[i].Kills;
+                        copy.Awakened = sold[i].Awakened;
+                        if (!draft.Pack(copy)) { fit = false; break; }
+                    }
+                    if (!fit || !draft.Commit(out _)) continue;
+                }
                 int fits=0;
                 foreach(var own in player.Items){
                     using var attempt=new BagInventory.Arrangement(candidate,new[]{own.Data},1);
@@ -46,10 +68,17 @@ namespace GameLab.UI
                 Extent=new Vector2Int(w,h);
             }
             if(Grid==null)throw new System.InvalidOperationException("Check the showcase stock dimensions.");
-            var remaining=new List<BagItem>(Grid.Items);
+            var remaining=new List<BagItem>(Grid.Items.Take(goods.Length));
+            for (int i=0; i<sold.Length; ++i)
+            {
+                var copy = Grid.Items[goods.Length+i];
+                buybacks.Add(copy);
+                quotes.Add(copy,previous.Price(sold[i]));
+            }
             for(int i=0;i<goods.Length;i++){
                 var item=remaining.Find(it=>it.Data==goods[i]);
                 quotes.Add(item,retail(goods[i]));
+                displayed.Add(item.Record.id);
                 if (goods[i] == linked) linkedItem = item;
                 if(item.Record.category==ItemCategory.Weapon)originalWeapons.Add(item);
                 remaining.Remove(item);
@@ -82,6 +111,7 @@ namespace GameLab.UI
                 quotes.Remove(old);
                 quotes[replacement]=retail(next);
                 excluded.Add(next.Data.id);
+                displayed.Add(next.Data.id);
                 swaps++;
             }
             if (swaps>0)player.Remove(token);
@@ -139,7 +169,8 @@ namespace GameLab.UI
                     return false;
                 }
                 shop.quotes.Remove(Item);
-                if(Selling)shop.quotes[added]=Amount;
+                shop.buybacks.Remove(Item);
+                if(Selling){shop.quotes[added]=Amount;shop.buybacks.Add(added);}
                 received=added;
                 return true;
             }

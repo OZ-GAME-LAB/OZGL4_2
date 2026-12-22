@@ -36,6 +36,7 @@ namespace GameLab.UI
             {
                 case "shop":
                     market.Open(ui,Wallet.Gold,false,false);
+                    market.PresentRefresh(this);
                     market.RestoreSelection(item,selling);
                     break;
                 case "forge":

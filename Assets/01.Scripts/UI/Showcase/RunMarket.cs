@@ -36,7 +36,7 @@ namespace GameLab.UI
         int Retail(ItemData item) => ItemSupplyTable.Price(item.Data, basePrice, tierStep, consumablePrice);
 
         internal ItemData[] NewWeapons() => ItemSupplyTable.Weapons(ui.inventory.library.entries
-            .Where(e => e.item && e.sprite && e.item.Data.category == ItemCategory.Weapon)
+            .Where(e => e.item && e.sprite && e.item.Data.category == ItemCategory.Weapon && CanStock(e.item))
             .Select(e => e.item), ShopProgress, marketRoll).ToArray();
 
         // 보스 직전까지 1·2·3티어 가중치 6:3:1 → 1:3:6. 품목 수가 많은 티어도 같은 기준으로 추첨
@@ -62,13 +62,13 @@ namespace GameLab.UI
             }
         }
 
-        internal MerchantStock OpenStock()
+        internal MerchantStock OpenStock(MerchantStock previous = null)
         {
             bool later=Floor>=largerShopFloor;
             int wanted=later?stockCount.y:stockCount.x;
             int side=Mathf.Clamp(later?minimumSide.y:minimumSide.x,3,12);
-            Bag.ReleasePacts();
-            var pool=ui.inventory.library.entries.Where(e=>e.item && e.sprite && e.item.Data.category!=ItemCategory.Event)
+            if (previous == null) Bag.ReleasePacts();
+            var pool=ui.inventory.library.entries.Where(e=>e.item && e.sprite && e.item.Data.category!=ItemCategory.Event && CanStock(e.item))
                 .Select(e=>e.item).ToArray();
             float progress = ShopProgress;
             IEnumerable<ItemData> Order(IGrouping<ItemCategory, ItemData> group) => group.Key switch
@@ -82,9 +82,18 @@ namespace GameLab.UI
             var ordered = pool.OrderBy(_ => marketRoll.Next()).GroupBy(x => x.Data.category)
                 .SelectMany(g => Order(g).Select((data, index) => (data, index)))
                 .OrderBy(p => p.index).Select(p => p.data).ToArray();
+            if (previous != null)
+            {
+                // 이미 구매해서 비어 있는 칸도 직전 진열 목록에 포함
+                var fresh = ordered.Where(x => !previous.WasDisplayed(x)).ToArray();
+                if (fresh.Length == 0 && previous.RemainingProducts >= Mathf.Min(wanted,ordered.Length)) return null;
+                if (fresh.Length >= wanted) ordered = fresh;
+                else ordered = ordered.OrderBy(previous.WasDisplayed).ToArray();
+            }
             var goods = ordered.Take(Mathf.Max(1, wanted)).ToArray();
-            var linked = later ? MarketCatalog.PreferLink(ordered, goods, Bag, Wallet.Gold, Retail, PendingEffect) : null;
-            return new MerchantStock(goods, Bag, Retail, side, linked);
+            var recommendations = previous == null ? ordered : ordered.Where(x => !previous.WasDisplayed(x)).ToArray();
+            var linked = later ? MarketCatalog.PreferLink(recommendations, goods, Bag, Wallet.Gold, Retail, PendingEffect) : null;
+            return new MerchantStock(goods, Bag, Retail, side, linked, previous);
         }
     }
 
