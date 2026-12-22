@@ -1,0 +1,100 @@
+using System;
+using UnityEngine;
+
+namespace GameLab.UI
+{
+    // 재봉실과 구매 결과를 한 번에 저장. 구매 가능 여부와 단계 계산은 강화 담당.
+    public sealed class ThreadWallet
+    {
+        const string Key = "GameLab.SewingThread.v1";
+
+        [Serializable]
+        sealed class Account
+        {
+            public int version;
+            public long balance, revision;
+            public string growth, mapId, arenaId;
+            public int floor, win;
+            public Account Copy() => (Account)MemberwiseClone();
+        }
+
+        static ThreadWallet shared;
+        public static ThreadWallet Shared => shared ??= new ThreadWallet(
+            PlayerPrefs.GetString(Key, ""), value => { PlayerPrefs.SetString(Key, value); PlayerPrefs.Save(); });
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetCache() => shared = null;
+
+        readonly Action<string> save;
+        Account current;
+        public bool Available => current != null;
+        public long Balance => current?.balance ?? 0;
+        public long Revision => current?.revision ?? -1;
+        public string GrowthSave => current?.growth ?? "";
+        public event Action Changed;
+
+        internal ThreadWallet(string data, Action<string> save)
+        {
+            this.save = save;
+            if (string.IsNullOrEmpty(data)) current = new Account { version = 1 };
+            else
+            {
+                try { current = JsonUtility.FromJson<Account>(data); }
+                catch (ArgumentException) { current = null; }
+                if (current == null || current.version != 1 || current.balance < 0 || current.revision < 0 ||
+                    current.floor < 0 || current.win < 0)
+                {
+                    current = null;
+                    Debug.LogError("재봉실을 불러오지 못해 저장을 중단했어요.");
+                }
+            }
+        }
+
+        // 편집 시작 때 읽은 버전과 비교. 무료 변경도 구매 결과와 함께 저장.
+        public bool TrySpend(long cost, long expectedRevision, string growthSave)
+        {
+            if (!Available || expectedRevision != Revision || cost < 0 || cost > Balance ||
+                string.IsNullOrWhiteSpace(growthSave)) return false;
+            var next = current.Copy();
+            next.balance -= cost;
+            next.growth = growthSave;
+            return Commit(next);
+        }
+
+        internal bool Reward(string id, int index, bool arena, int amount)
+        {
+            if (!Available || string.IsNullOrEmpty(id) || index < 1 || amount < 1 ||
+                amount > long.MaxValue - Balance) return false;
+            var next = current.Copy();
+            if (arena)
+            {
+                if (next.arenaId == id && next.win >= index) return false;
+                next.arenaId = id;
+                next.win = index;
+            }
+            else
+            {
+                if (next.mapId == id && next.floor >= index) return false;
+                next.mapId = id;
+                next.floor = index;
+            }
+            next.balance += amount;
+            return Commit(next);
+        }
+
+        bool Commit(Account next)
+        {
+            if (Revision == long.MaxValue) return false;
+            next.revision++;
+            try { save(JsonUtility.ToJson(next)); }
+            catch (PlayerPrefsException e)
+            {
+                Debug.LogError("재봉실 저장 실패 · " + e.Message);
+                return false;
+            }
+            current = next;
+            Changed?.Invoke();
+            return true;
+        }
+    }
+}

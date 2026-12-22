@@ -38,6 +38,7 @@ namespace GameLab.UI
 
         void OnEnable()
         {
+            BindThreads();
             rooms.ShopRequested += EnterShop;
             rooms.RestRequested += EnterRest;
             rooms.RandomResultRequested += ShowEvent;
@@ -53,6 +54,7 @@ namespace GameLab.UI
             EndAside();
             StopSequence();
             if(ui)ui.Loot?.EndOpening();
+            UnbindThreads();
             rooms.ShopRequested -= EnterShop;
             rooms.RestRequested -= EnterRest;
             rooms.RandomResultRequested -= ShowEvent;
@@ -227,7 +229,7 @@ namespace GameLab.UI
             // if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
             // 마지막 피격 연출 대기
             StopSequence();
-            if(victory)BeginSequence(BossShot.Fall);
+            if(victory){AwardFloor(battle.Setup);BeginSequence(BossShot.Fall);}
             StartCoroutine(Settle(victory,battle));
         }
 
@@ -318,6 +320,7 @@ namespace GameLab.UI
             if(finishRoom==null)return;
             var complete=heal?recover:finishRoom;
             finishRoom=recover=null;
+            AwardFloor();
             complete();
             ui.Show("map");
         }
