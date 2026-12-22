@@ -11,6 +11,10 @@ namespace GameLab.UI
 {
     public sealed partial class RunSession
     {
+        [SerializeField, InspectorName("개발 도구 (F1)")]
+        [Tooltip("에디터와 개발 빌드에서 F1로 테스트 패널을 엽니다. 일반 빌드에서는 사용할 수 없습니다.")]
+        bool enableDeveloperTools = true;
+
         GameObject tools;
         int toolPage;
         float? normalSpeed;
@@ -21,6 +25,11 @@ namespace GameLab.UI
 
         void CheckTools()
         {
+            if (!enableDeveloperTools)
+            {
+                if (tools || normalSpeed.HasValue) StopTools();
+                return;
+            }
             if (tools && tools.activeSelf)
             {
                 if (Keyboard.current?.f1Key.wasPressedThisFrame == true) CloseTools();
@@ -42,6 +51,7 @@ namespace GameLab.UI
         {
             CloseTools();
             if (tools) Destroy(tools);
+            tools = null;
             if (normalSpeed.HasValue) Time.timeScale = normalSpeed.Value;
             normalSpeed = null;
         }

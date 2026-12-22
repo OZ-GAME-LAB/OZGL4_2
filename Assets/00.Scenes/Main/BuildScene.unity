@@ -8647,6 +8647,7 @@ MonoBehaviour:
   basePrice: 12
   tierStep: 8
   consumablePrice: 8
+  enableDeveloperTools: 1
   lootStage: {fileID: 1945910172}
   lootMaterial: {fileID: 2100000, guid: 722d8a011832e174d831cc30d88200a9, type: 2}
   useTestRewards: 0
