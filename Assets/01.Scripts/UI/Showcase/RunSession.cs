@@ -83,6 +83,8 @@ namespace GameLab.UI
 
         void OnDisable()
         {
+            StopObservingAwards();
+            presentingAwards=false;
             EndAside();
             StopSequence();
             if(ui)ui.Loot?.EndOpening();
@@ -152,6 +154,7 @@ namespace GameLab.UI
 #endif
             NewJournal();
             StartRecords();
+            ObserveBagAwards();
             // 출발할 때 이전 모드의 특수 칸을 물려받지 않고 지도를 원래 시드로 복원
             map.Generate(map.Data!=null && map.Current==null ? map.Data.Seed : 0);
             flow.NewGame();
@@ -164,6 +167,7 @@ namespace GameLab.UI
             StopSequence();
             TrackEnemies(next);
             battle=next;
+            WatchBoss();
             int borrowed=story?.TakeLoan(map.Current?.Type==NodeType.FinalBoss)??0;
             if(borrowed!=0){
                 if(borrowed==1)next.TurnStarted+=DefendOnce;
@@ -338,6 +342,7 @@ namespace GameLab.UI
 
         void FinishResolution()
         {
+            WonBagAwards(battle.Phase==BattlePhase.Won);
             if(battle.Phase==BattlePhase.Lost){StoryResult(false);return;}
             if(battle.Phase!=BattlePhase.Won)return;
             won++;
@@ -358,6 +363,7 @@ namespace GameLab.UI
 
         void ToTitle()
         {
+            StopObservingAwards();
             EndlessOutfit=null;
             Endless = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -457,8 +463,8 @@ namespace GameLab.UI
             if (arenaBody == null) AwardFloor();
             // 투기장: 결과 창을 닫을 때 투기장 글을 지운다
             arenaTitle=arenaBody=null;
-            complete();
-            ui.Show("map");
+            CheckBagAwards();
+            AfterBagAwards(()=>{ complete(); ui.Show("map"); });
         }
 
         UiWidget Widget(string key)=>Page.Find(key);
@@ -554,15 +560,14 @@ namespace GameLab.UI
 
         internal bool Command(string id)
         {
-            if(Reading || Root.HasModal || Root.Dragging || Opening)return true;
+            if(ShowingBagAward || Reading || Root.HasModal || Root.Dragging || Opening)return true;
             if(ui.active==null)return true;
             var screen=ui.active.screen;
             // 지연 입력의 연습 화면 진입 차단
             if(id=="start" && screen!="title" && screen!="opening")return true;
             if(screen=="result"){
                 if (HoldReport()) return true;
-                if(id=="new")BeginAdventure(Endless, preparation);
-                if(id=="go:title")ToTitle();
+                if(id=="new" || id=="go:title")ExitReport(id=="new");
                 return true;
             }
             if(screen=="settings"){
@@ -592,10 +597,10 @@ namespace GameLab.UI
 
         internal bool Back()
         {
-            if(Reading)return true;
+            if(ShowingBagAward || Reading)return true;
             if(inMenu){Resume();return true;}
             if(ui.Current=="result" || ui.Current=="result/loss"){
-                if (!HoldReport()) ToTitle();
+                if (!HoldReport()) ExitReport(false);
                 return true;
             }
             if(ui.Current=="event/done"){Depart();return true;}
@@ -607,6 +612,7 @@ namespace GameLab.UI
 
         void Update()
         {
+            if(ShowingBagAward)return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             CheckTools();
 #endif

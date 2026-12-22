@@ -42,6 +42,8 @@ namespace GameLab.UI
         }
 
         internal BattleGuide Guide { get; private set; }
+        internal event System.Action<BagItem> ItemCommitted;
+        internal void ReportItem(BagItem item) => ItemCommitted?.Invoke(item);
         internal void BindGuide(OZGL4.BattleCore.BattleController battle, PlayerStatus player, EncounterEnemySide source)
         {
             ReleaseGuide();

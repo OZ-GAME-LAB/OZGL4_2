@@ -33,6 +33,7 @@ namespace GameLab.UI
             if (reachedLoop == loop && reachedFloor >= node.Floor) return;
             reachedLoop = loop;
             reachedFloor = node.Floor;
+            if (node.Floor == 15 && loop <= 2) Milestone(loop == 1 ? "moon" : "stars");
             if (PracticeRun && NewBest)
             {
                 practiceBestLoop = reachedLoop;

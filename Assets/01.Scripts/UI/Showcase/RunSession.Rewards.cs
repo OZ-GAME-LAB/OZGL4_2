@@ -187,6 +187,14 @@ namespace GameLab.UI
             rewards=null;
             Wallet.Deposit(left);
             LootConfirmed?.Invoke(fightNumber,picked);
+            if(left>0)lootAudio.Play(Root,RunLootAudio.Cue.Purse);
+            CheckBagAwards();
+            if(map.IsFinalBossCleared && !Endless){StoryResult(true);return;}
+            AfterBagAwards(LeaveLoot);
+        }
+
+        void LeaveLoot()
+        {
             if (map.Current?.Type == NodeType.Arena)
             {
                 // 이미 경기 종료 신호를 보냈으므로 다시 Finish하지 않는다.
@@ -194,7 +202,6 @@ namespace GameLab.UI
                 map.CompleteCurrent();
                 ui.Show("map");
             }
-            else if(map.IsFinalBossCleared && !Endless)StoryResult(true);
             else{
                 // 다음 지도는 RunFlow에서 생성. 새 모험 초기화는 생략
                 awaitingLoop = Endless && map.IsOnFinalBoss;
@@ -203,7 +210,6 @@ namespace GameLab.UI
                 if (arena && arena.Running) ui.Park();
                 else ui.Show("map");
             }
-            if(left>0)lootAudio.Play(Root,RunLootAudio.Cue.Purse);
         }
     }
 }

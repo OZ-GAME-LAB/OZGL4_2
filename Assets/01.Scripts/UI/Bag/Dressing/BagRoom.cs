@@ -103,6 +103,9 @@ namespace GameLab.UI
         internal void Bind(RunSession owner)
         {
             run=owner;root=owner.ui.root;
+            var replay=category.gameObject.AddComponent<Button>();
+            replay.targetGraphic=category;
+            replay.onClick.AddListener(()=>{if(!jewelry)run.ReplayBagAward(Current);});
             skinCount.text=BagLook.All.Length.ToString();
             charmCount.text=BagLook.Trinkets.Length.ToString();
             LoadCharms(out charms,out ring);
@@ -321,7 +324,7 @@ namespace GameLab.UI
         }
         void Update()
         {
-            if(!bag||draft==null)return;
+            if(!bag||draft==null||run.ShowingBagAward)return;
             ScrollShelf(Time.unscaledDeltaTime);
             if(sky.enabled==root.reduceMotion)sky.enabled=!root.reduceMotion;
             if(sky.enabled&&(shadowClock+=Time.unscaledDeltaTime)>=1f/30){
@@ -543,10 +546,12 @@ namespace GameLab.UI
                 nameLabel.text=item<0?"빈 고리":BagLook.Trinkets[item];
                 caption.text=look.title+"   ·   "+(pin+1)+"번 고리";
             }else{
-                category.text=IsEnding(look)?look.group+" 엔딩":"";
+                category.text=look.GradeName+(IsEnding(look)?"  ·  "+look.group+" 엔딩":"")+"     획득 연출 보기  ›";
                 nameLabel.text=look.title;
                 caption.text=look.quips[quip%look.quips.Length];
             }
+            category.raycastTarget=!jewelry;
+            category.GetComponent<Button>().interactable=!jewelry;
             bool closed=bag.Folded,source=closed&&category.text.Length>0;
             category.gameObject.SetActive(source);
             float cy=closed?(source?126:95):65;
