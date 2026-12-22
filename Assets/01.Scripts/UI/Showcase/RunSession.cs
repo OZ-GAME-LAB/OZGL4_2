@@ -31,8 +31,6 @@ namespace GameLab.UI
         Action finishRoom, recover;
         bool fighting, inMenu, resolving, terminal;
         int won, restAmount, deltaHp, startMoney;
-        // 2026-12-21  한승범 | 추가: 랜덤 칸 이벤트 제목·글 (RunFlow.RandomEventRequested 로 받음)
-        RandomEventInfo? eventInfo;
         internal bool FirstVictory=>won==1;
         Vector2Int[] initialCells;
         (ItemData data, Vector2Int cell)[] initialItems;
@@ -43,8 +41,6 @@ namespace GameLab.UI
             rooms.ShopRequested += EnterShop;
             rooms.RestRequested += EnterRest;
             rooms.RandomResultRequested += ShowEvent;
-            // 2026-12-21  한승범 | 추가: 랜덤 칸 이벤트를 제목·글과 함께 받는 새 신호 구독
-            rooms.RandomEventRequested += ShowRandomEvent;
             combat.BattleStarted += EnterBattle;
             battlePanel.ActionRequested += BattleButton;
             battlePanel.battle.OpenSettings=BattleSettings;
@@ -58,8 +54,6 @@ namespace GameLab.UI
             rooms.ShopRequested -= EnterShop;
             rooms.RestRequested -= EnterRest;
             rooms.RandomResultRequested -= ShowEvent;
-            // 2026-12-21 12:44 한승범 | 추가: 새 신호 구독 해제
-            rooms.RandomEventRequested -= ShowRandomEvent;
             combat.BattleStarted -= EnterBattle;
             battlePanel.ActionRequested -= BattleButton;
             battlePanel.battle.OpenSettings=null;
@@ -260,18 +254,7 @@ namespace GameLab.UI
 
         void ShowEvent(int change,Action leave)
         {
-            // 2026-12-21  한승범 | 추가: 예전 신호는 체력 변화만 있으므로 이벤트 글을 비운다
-            eventInfo=null;
             deltaHp=change;
-            finishRoom=leave;
-            ui.Show("event/done");
-        }
-
-        // 2026-12-21  한승범 | 추가: 랜덤 칸 이벤트를 제목·글과 함께 같은 이벤트 화면에 보여 준다
-        void ShowRandomEvent(RandomEventInfo info,Action leave)
-        {
-            eventInfo=info;
-            deltaHp=info.Result is EventResult.Heal or EventResult.Damage ? info.Change : 0;
             finishRoom=leave;
             ui.Show("event/done");
         }
@@ -339,11 +322,8 @@ namespace GameLab.UI
                     Button(1,restAmount>0?"휴식하기":"그냥 지나가기","rest");
                     break;
                 case "event":
-                    // 2026-12-21  한승범 | 변경: 새 신호로 받은 이벤트면 그 제목·글을, 아니면 기존 문구를 쓴다
                     SetLabels("panel_vellum_0",$"제{Floor}층   ·   길가의 흔적",
-                        eventInfo is { } ev ? ev.Title :       // 2026-12-21  한승범 | 추가
                         deltaHp>0?"잠깐의 휴식":deltaHp<0?"숨어 있던 함정":"무사히 통과",
-                        eventInfo is { } ev2 ? ev2.Message :   // 2026-12-21  한승범 | 추가
                         deltaHp>0?$"체력을 {deltaHp} 회복했습니다.":deltaHp<0?$"체력을 {-deltaHp} 잃었습니다.":"체력 변화가 없습니다.",
                         $"현재 체력   {player.CurrentHp} / {player.MaxHp}");
                     Button(0,UiShowcase.MapReturnCaption,"leave");

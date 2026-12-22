@@ -48,13 +48,6 @@ public sealed class GameFlow : MonoBehaviour
         battle.Begin(node);
     }
 
-    // 2026-12-21 한승범 추가 · 전투 화면만 켜고 전투는 시작하지 않는다.
-    // 투기장(ArenaRun)처럼 전투를 다른 쪽에서 직접 여는 경우에 쓴다. (RunFlow 투기장 이벤트)
-    public void ShowBattleScreen()
-    {
-        Show(title: false, map: false, inBattle: true);
-    }
-
     public void Quit()
     {
 #if UNITY_EDITOR

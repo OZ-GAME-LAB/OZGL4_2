@@ -7156,7 +7156,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5141872677531225011, guid: 7e6110da44b685b46b187e998cb24ca9, type: 3}
   m_PrefabInstance: {fileID: 1922720583619927646}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 1922720583619927647}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 10df6882a2286e3459768fbf89f38358, type: 3}
@@ -9959,11 +9959,45 @@ PrefabInstance:
       propertyPath: eventScreen
       value: 
       objectReference: {fileID: 1952141634}
+    - target: {fileID: 5141872677531225011, guid: 7e6110da44b685b46b187e998cb24ca9, type: 3}
+      propertyPath: randomEvents.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 5141872677531225011, guid: 7e6110da44b685b46b187e998cb24ca9, type: 3}
+      propertyPath: 'randomEvents.Array.data[1]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 5e762a7738244c23a1314ead69375133, type: 2}
+    - target: {fileID: 5141872677531225011, guid: 7e6110da44b685b46b187e998cb24ca9, type: 3}
+      propertyPath: 'randomEvents.Array.data[2]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 9c599c0c98e748118004c708cd52ca39, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 238920551768311738, guid: 7e6110da44b685b46b187e998cb24ca9, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1922720583619927648}
   m_SourcePrefab: {fileID: 100100000, guid: 7e6110da44b685b46b187e998cb24ca9, type: 3}
+--- !u!1 &1922720583619927647 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 238920551768311738, guid: 7e6110da44b685b46b187e998cb24ca9, type: 3}
+  m_PrefabInstance: {fileID: 1922720583619927646}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1922720583619927648
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1922720583619927647}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: df5fea945f70c9847888d4ca92d5cd52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Dungeon.EndlessModeTestButton
+  showOverlay: 1
+  startInEndless: 0
 --- !u!1001 &8261115440244908078
 PrefabInstance:
   m_ObjectHideFlags: 0

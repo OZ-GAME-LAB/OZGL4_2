@@ -157,6 +157,8 @@ public sealed class BattleDemo : MonoBehaviour
         bool hasMonsters = enemies.Count > 0;
         if (!hasMonsters)
             enemies.Add(new EnemySpec(0, 0, "Enemy", enemyHP, enemyAttack));
+        // 2026-12-22 12:50 한승범 | 추가: 무한 모드 회차 배율 (적 체력·공격). 스토리 모드·1회차는 그대로
+        enemies = Dungeon.RunMode.ScaleEnemies(enemies);
 
         var setup = new BattleSetup(round, grade, enemies, attack, blockAmount);
         IEnemySide enemySide = CreateEnemySide(setup, hasMonsters);
