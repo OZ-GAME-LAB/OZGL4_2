@@ -20,7 +20,80 @@ namespace GameLab.UI
         MerchantLid lid;
         float age;
 
+        [SerializeField] ArenaRun.Fight[] opponents;
+        [SerializeField] ArenaRun.WinReward[] prizes;
+        ArenaBoard board;
+
         internal void ResetMap() => reset = true;
+
+        internal void Travel()
+        {
+            if (routes.Selected?.Type != NodeType.Arena) { routes.Travel(); return; }
+            ShowBoard(0);
+        }
+
+        void ShowBoard(int wins)
+        {
+            if (!board) board=Instantiate(ui.root.style.arenaBoard,ui.root.popupLayer,false);
+            board.Present(ui.root,opponents.Length,i=>opponents[i],i=>prizes[i],wins,
+                routes.Selected?.Floor ?? 8,100-wins*14,100,wins*2,yes=>{
+                    if (yes) routes.Travel();
+                });
+        }
+
+#if UNITY_EDITOR
+        public void PreviewChallenge(UiShowcase owner,string example)
+        {
+            if(!owner || owner.Run || owner.root.CapturesGameInput) return;
+            ui=owner;
+            if (example=="record")
+            {
+                ui.Show("title");
+                ui.currentPanel.GetComponent<TitleMenu>().ShowBest(3,12);
+                return;
+            }
+            if (example is "bread" or "release" or "hunger" or "survivor")
+            {
+                ui.Show("result");
+                RunSession.PresentEnding(ui,example);
+                return;
+            }
+            if (example=="round")
+            {
+                ui.Show("battle");
+                ShowBoard(2);
+                return;
+            }
+            reset=true;
+            ui.Show("map");
+            if (example=="loop")
+            {
+                routes.Present(ui.currentPanel,map,ui.root.reduceMotion,2);
+                ui.currentPanel.GetComponent<MapAscent>().Play(ui.root,2,1.25f);
+                return;
+            }
+            map.NodeEntered-=Enter;
+            try
+            {
+                while(map.Available.Count>0)
+                {
+                    var node=map.Available[0];
+                    if(!map.Select(node))break;
+                    map.CompleteCurrent();
+                    if(node.Type==NodeType.MidBoss)break;
+                }
+            }
+            finally{map.NodeEntered+=Enter;}
+            ChallengePaths.OfferArena(map.Data,map.Current);
+            map.CompleteCurrent();
+            var target=System.Linq.Enumerable.FirstOrDefault(map.Available,n=>n.Type==NodeType.Arena);
+            if(target==null)return;
+            if(example=="elite")target.Type=NodeType.Elite;
+            routes.Present(ui.currentPanel,map,true,1);
+            routes.Pick(target);
+            routes.Center();
+        }
+#endif
 
         internal void ShowMap(UiShowcase owner)
         {
@@ -51,7 +124,7 @@ namespace GameLab.UI
         {
             string destination = node.Type switch
             {
-                NodeType.MidBoss => "enemy/elite",
+                NodeType.MidBoss or NodeType.Elite => "enemy/elite",
                 NodeType.FinalBoss => "enemy/final",
                 NodeType.Shop => "shop",
                 NodeType.Rest => "rest",

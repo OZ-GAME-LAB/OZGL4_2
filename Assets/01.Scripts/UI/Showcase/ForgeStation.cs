@@ -17,7 +17,11 @@ namespace GameLab.UI
         public ForgeArrival arrival;
         float duration,peak,seal;
         bool struck,seated,resultSample;
-        bool Spent=>show.Run && show.Run.Attempts==0;
+        // 관리 씬의 무료 체험도 휴식처처럼 한 번만 허용한다. 개별 유료 예시는 기존 비용을 사용한다.
+        bool previewSpent;
+        bool UsesAttempts=>show.Run || previewFee==0;
+        int Attempts=>show.Run ? show.Run.Attempts : previewSpent ? 0 : 1;
+        bool Spent=>UsesAttempts && Attempts==0;
         // The result route previews the next rank without spending gold or changing the bag.
         int DisplayRank=>(Selected?.Enhancement??0)+(resultSample?1:0);
         public BagItem Selected {get;private set;}
@@ -37,6 +41,7 @@ namespace GameLab.UI
         public void Open(UiShowcase owner,BagItem preferred,int gold,bool fromBag)
         {
             show=owner;
+            previewSpent=false;
             balance=gold;
             var panel=show.currentPanel;
             var room=panel.Find("room_journey_0");
@@ -165,8 +170,8 @@ namespace GameLab.UI
                 portrait.rectTransform.sizeDelta=Vector2.one*size;
                 InventoryRadiance.Apply(portrait,Library.Effect(rank,show.root.reduceMotion));
                 string category=ItemText.Type(data);
-                card.category.text=show.Run && show.Run.Attempts>0
-                    ?$"{category}   <color=#987952>·</color>   마력 부여 {show.Run.Attempts}회 가능"
+                card.category.text=UsesAttempts && Attempts>0
+                    ?$"{category}   <color=#987952>·</color>   마력 부여 {Attempts}회 가능"
                     :category;
                 card.title.text=data.displayName+(rank>0?"  <color=#F4C57C>+"+rank+"</color>":"");
                 card.current.text=result?"부여 전":rank==0?"현재":"현재   +"+rank;
@@ -188,8 +193,8 @@ namespace GameLab.UI
                 $"부여 후 잔액   <color=#FFDD98>{balance-Price} G</color>";
             submit.texts[0].text=!has?"부여 불가":max?"최대 단계":busy?"부여 완료":$"{Price} G　마력 부여";
             submit.control.button.interactable=compare && !poor;
-            if(show.Run){
-                int left=show.Run.Attempts;
+            if(UsesAttempts){
+                int left=Attempts;
                 submit.control.button.interactable=compare && left>0;
                 submit.texts[0].text=busy?"부여 완료":left==0?"횟수 소진":max?"최대 단계":has?"마력 부여":"부여 불가";
                 if(left==0 && !has){card.title.text="마력 부여를 마쳤어요.";card.note.text="지도로 돌아가세요.";}
@@ -203,7 +208,7 @@ namespace GameLab.UI
                 card.FinishActions(show.currentPanel.Find("control_j-btn_2"),submit);
         }
 
-        public bool CanSubmit(int gold)=>!resultSample && remaining<=0 && Eligible(Selected) &&
+        public bool CanSubmit(int gold)=>!resultSample && !Spent && remaining<=0 && Eligible(Selected) &&
             Model.Find(Selected.Uid)==Selected && gold>=Price && submit.control.button.IsInteractable();
 
         public void Reject()=>card.note.text="지금은 강화할 수 없어요.";
@@ -211,6 +216,7 @@ namespace GameLab.UI
         public void Complete(int gold)
         {
             show.tooltip.Hide();
+            if(!show.Run && UsesAttempts)previewSpent=true;
             balance=gold;
             int rank=DisplayRank;
             bool ready=arrival && arrival.Ready;

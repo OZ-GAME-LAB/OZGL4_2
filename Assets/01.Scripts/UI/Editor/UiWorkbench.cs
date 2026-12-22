@@ -93,6 +93,24 @@ namespace GameLab.UI
                 }
                 show.speed=EditorGUILayout.Slider("재생 속도",show.speed,.25f,2);
                 if(!show.hideControls)DemoControls();
+                if (!show.Run && show.TryGetComponent<UiRehearsal>(out var samples))
+                {
+                    void Choice(string label,string key)
+                    {
+                        if(GUILayout.Button(label)) samples.PreviewChallenge(show,key);
+                    }
+                    using(new EditorGUI.DisabledScope(show.root.CapturesGameInput))
+                    {
+                        using(new EditorGUILayout.HorizontalScope()){
+                            Choice("최고 기록","record");Choice("회차 전환","loop");Choice("엘리트","elite");
+                            Choice("투기장","arena");Choice("2승 정산","round");
+                        }
+                        using(new EditorGUILayout.HorizontalScope()){
+                            EditorGUILayout.LabelField("엔딩",GUILayout.Width(48));
+                            Choice("우정","bread");Choice("해방","release");Choice("포식","hunger");Choice("생환","survivor");
+                        }
+                    }
+                }
                 using(new EditorGUILayout.HorizontalScope()){
                     resolution=EditorGUILayout.Popup(resolution,sizes);
                     if(index<0){

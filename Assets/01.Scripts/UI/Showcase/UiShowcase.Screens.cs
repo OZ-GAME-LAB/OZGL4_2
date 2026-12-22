@@ -123,7 +123,7 @@ namespace GameLab.UI
             }
             if(active.screen=="map" && rehearsal){
                 if(command=="center"){Routes.Center();return;}
-                if(command=="travel"){Routes.Travel();return;}
+                if(command=="travel"){rehearsal.Travel();return;}
             }
             if(command=="travel"){VisitRoad();return;}
             if(command.StartsWith("event:")){
