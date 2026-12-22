@@ -21,6 +21,8 @@ namespace GameLab.UI
         public BattleDemo combat;
         public UiPanel battlePanel;
         public PreviewFeedback meters;
+        // 투기장 연속 전투 규칙 (비우면 씬에서 찾는다. 없으면 투기장 처리를 하지 않는다)
+        public ArenaRun arena;
         public string Route => fighting ? "battle" : ui.Current;
         public int Floor => map.Current?.Floor ?? 0;
         BagInventory Bag => ui.testBag.Inventory;
@@ -31,6 +33,8 @@ namespace GameLab.UI
         Action finishRoom, recover;
         bool fighting, inMenu, resolving, terminal;
         int won, restAmount, deltaHp, startMoney;
+        // 투기장 결과 창 제목·글 (이벤트 화면을 빌려 쓴다. null 이면 평소 길가 이벤트 문구)
+        string arenaTitle, arenaBody;
         internal bool FirstVictory=>won==1;
         Vector2Int[] initialCells;
         (ItemData data, Vector2Int cell)[] initialItems;
@@ -42,6 +46,9 @@ namespace GameLab.UI
             rooms.RestRequested += EnterRest;
             rooms.RandomResultRequested += ShowEvent;
             combat.BattleStarted += EnterBattle;
+            // 투기장이 끝나면 결과 창을 띄운다
+            if(!arena)arena=FindAnyObjectByType<ArenaRun>();
+            if(arena)arena.Ended += ArenaEnded;
             battlePanel.ActionRequested += BattleButton;
             battlePanel.battle.OpenSettings=BattleSettings;
             // battlePanel.battle.InspectCost=InspectCost;
@@ -55,6 +62,7 @@ namespace GameLab.UI
             rooms.RestRequested -= EnterRest;
             rooms.RandomResultRequested -= ShowEvent;
             combat.BattleStarted -= EnterBattle;
+            if(arena)arena.Ended -= ArenaEnded;
             battlePanel.ActionRequested -= BattleButton;
             battlePanel.battle.OpenSettings=null;
             // battlePanel.battle.InspectCost=null;
@@ -222,6 +230,16 @@ namespace GameLab.UI
             while(victory && owner==battle && isActiveAndEnabled && !Root.reduceMotion && cue && cue.FinishingGrowth)
                 yield return null;
             if(owner!=battle || !isActiveAndEnabled)yield break;
+            // 투기장 중 승리: 보상 화면·지도 없이 전투 화면을 켠 채로 다음 전투로 넘긴다.
+            // resolving 을 먼저 풀어야 다음 전투의 BattleEnded 를 다시 받는다.
+            // 마지막 전투면 combat.Finish() 안에서 ArenaRun 이 끝 보상을 주고 Ended → ArenaEnded 가 불린다.
+            if(victory && arena && arena.Running){
+                if(banner)banner.Unbind();
+                won++;
+                resolving=false;
+                combat.Finish();
+                yield break;
+            }
             if(banner)banner.Unbind();
             battlePanel.gameObject.SetActive(false);
             ui.tooltip.Hide();
@@ -254,9 +272,45 @@ namespace GameLab.UI
 
         void ShowEvent(int change,Action leave)
         {
+            arenaTitle=arenaBody=null;
             deltaHp=change;
             finishRoom=leave;
             ui.Show("event/done");
+        }
+
+        // 투기장이 끝남 (완주 또는 Retreat): 전투 화면을 끄고, 끝 보상 결과를 이벤트 화면에 보여 준 뒤 지도로.
+        // 쓰러져서 끝났으면 평소 패배 흐름(Settle → Result(false))이 이미 처리하므로 아무것도 하지 않는다.
+        void ArenaEnded(bool cleared,int wins)
+        {
+            if(!cleared && player.CurrentHp<=0)return;
+
+            // 전투 상태 정리 (Retreat 로 전투 도중에 끝났을 때도 남지 않게)
+            if(battle!=null)battle.BattleEnded-=BattleEnded;
+            fighting=false;
+            resolving=false;
+            inMenu=false;
+            var banner=battlePanel.battle.turnBanner;
+            if(banner)banner.Unbind();
+            battlePanel.gameObject.SetActive(false);
+            ui.tooltip.Hide();
+            flow.ShowMap();
+
+            arenaTitle=cleared?$"투기장 완주 · {wins}승":$"투기장 종료 · {wins}승";
+            arenaBody=ArenaRewardText(arena.LastRewards);
+            deltaHp=0;
+            finishRoom=()=>{};
+            ui.Show("event/done");
+        }
+
+        // 끝 보상 내용을 결과 창 글로 만든다
+        static string ArenaRewardText(ArenaRun.Rewards rewards)
+        {
+            if(rewards==null)return "보상 없음";
+            var lines=new List<string>();
+            if(rewards.Gold>0)lines.Add($"골드 +{rewards.Gold}");
+            foreach(var item in rewards.Items)lines.Add($"'{item.Data.displayName}' 획득");
+            foreach(var item in rewards.Failed)lines.Add($"'{item.Data.displayName}' (가방에 자리가 없어 받지 못함)");
+            return lines.Count>0?string.Join("\n",lines):"보상 없음";
         }
 
         void Depart(bool heal=false)
@@ -272,6 +326,7 @@ namespace GameLab.UI
             if(finishRoom==null)return;
             var complete=heal?recover:finishRoom;
             finishRoom=recover=null;
+            arenaTitle=arenaBody=null;
             complete();
             ui.Show("map");
         }
@@ -322,6 +377,13 @@ namespace GameLab.UI
                     Button(1,restAmount>0?"휴식하기":"그냥 지나가기","rest");
                     break;
                 case "event":
+                    // 투기장 결과 창
+                    if(arenaBody!=null){
+                        SetLabels("panel_vellum_0","투기장",arenaTitle,arenaBody,
+                            $"현재 체력   {player.CurrentHp} / {player.MaxHp}");
+                        Button(0,UiShowcase.MapReturnCaption,"leave");
+                        break;
+                    }
                     SetLabels("panel_vellum_0",$"제{Floor}층   ·   길가의 흔적",
                         deltaHp>0?"잠깐의 휴식":deltaHp<0?"숨어 있던 함정":"무사히 통과",
                         deltaHp>0?$"체력을 {deltaHp} 회복했습니다.":deltaHp<0?$"체력을 {-deltaHp} 잃었습니다.":"체력 변화가 없습니다.",

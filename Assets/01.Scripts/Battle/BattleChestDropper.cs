@@ -46,6 +46,12 @@ public sealed class BattleChestDropper : MonoBehaviour
     [SerializeField, Min(0)] private int midBossExperience = 15;
     [SerializeField, Min(0)] private int finalBossExperience = 0;
 
+    /// <summary>
+    /// 켜져 있으면 상자를 만들지 않고, 이긴 전투에도 빈 목록(보상 없음)만 넘긴다.
+    /// 투기장(ArenaRun)처럼 전투가 끝난 뒤 따로 보상을 주는 동안 켠다.
+    /// </summary>
+    public bool Suppressed { get; set; }
+
     // 지금 지켜보는 전투
     private BattleController battle;
 
@@ -102,14 +108,15 @@ public sealed class BattleChestDropper : MonoBehaviour
         if (grade >= MinGrade) droppedGrades.Add(grade);
     }
 
-    // 전투가 끝나면 이긴 경우에만 모은 상자를 RunSession 에 넘긴다
+    // 전투가 끝나면 이긴 경우에만 모은 상자를 RunSession 에 넘긴다.
+    // 상자 막기(Suppressed) 중이면 빈 목록을 넘겨 "보상 없음"으로 처리한다.
     private void OnBattleEnded(bool victory)
     {
         var ended = battle;
         Unwatch();
         if (!victory || ended == null || !session) return;
 
-        var chests = BuildChests(ended.Setup);
+        var chests = Suppressed ? Array.Empty<RunSession.Chest>() : BuildChests(ended.Setup);
         if (!session.SupplyChests(ended, chests))
             Debug.LogWarning("[BattleChestDropper] RunSession 이 상자 목록을 받지 않았습니다. 등급(1~3)·개수·골드 값을 확인하세요.", this);
     }
