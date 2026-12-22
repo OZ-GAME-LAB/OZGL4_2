@@ -1,0 +1,183 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using Dungeon;
+using OZGL4.BattleCore;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace GameLab.UI
+{
+    public sealed partial class RunSession
+    {
+        GameObject tools;
+        int toolPage;
+        float? normalSpeed;
+        ThreadWallet practiceThreads;
+        BagStory mutedStory;
+        bool silentStart;
+        string notice;
+
+        void CheckTools()
+        {
+            if (tools && tools.activeSelf)
+            {
+                if (Keyboard.current?.f1Key.wasPressedThisFrame == true) CloseTools();
+                return;
+            }
+            if (Keyboard.current?.f1Key.wasPressedThisFrame == true && CanTest()) ShowTools();
+        }
+
+        bool CanTest() => !Root.CapturesGameInput && !Reading && !Opening && !resolving && !inMenu &&
+            !ui.EditingSearch && !Bag.IsExpanding && (Route is "title" or "village" ||
+            Route == "map" && !routes.Entering || fighting && battle.Phase == BattlePhase.PlayerTurn);
+
+        void CloseTools()
+        {
+            if (tools && tools.activeSelf && Root.HasModal) Root.CloseModal();
+        }
+
+        void StopTools()
+        {
+            CloseTools();
+            if (tools) Destroy(tools);
+            if (normalSpeed.HasValue) Time.timeScale = normalSpeed.Value;
+            normalSpeed = null;
+        }
+
+        void Practice()
+        {
+            if (practiceThreads == null)
+                practiceThreads = new ThreadWallet("", _ => { });
+            Threads = practiceThreads;
+        }
+
+        void SetSpeed(int speed)
+        {
+            normalSpeed ??= Time.timeScale;
+            Time.timeScale = speed;
+        }
+
+        void Silence()
+        {
+            silentStart = !silentStart;
+            EndAside();
+            if (silentStart) { mutedStory = story; story = null; }
+            else { story = mutedStory; mutedStory = null; }
+
+            if (Route == "map") OfferDiscovery();
+        }
+
+        void DevStart()
+        {
+            mutedStory = null;
+            if (!silentStart || Endless) return;
+            Practice();
+            mutedStory = story;
+            story = null;
+        }
+
+        void SkipRoom()
+        {
+            var node = routes.Selected;
+            if (!rooms.isActiveAndEnabled || !map.CanSelect(node) || node.Next.Count == 0) return;
+            rooms.enabled = false;
+            try { if (map.Select(node)) map.CompleteCurrent(); }
+            finally { rooms.enabled = true; }
+            ui.Show("map");
+        }
+
+        void WinFight()
+        {
+            for (int i = 0; i < 32 && fighting && battle.Phase == BattlePhase.PlayerTurn; i++)
+                if (!battle.UseItem(new BattleItemEffect(0, 100000), battle.DefaultTargetSlot, out _)) break;
+        }
+
+        // 개발용 오버레이. 게임과 같은 모달 스택으로 하단 입력 차단.
+        void ShowTools()
+        {
+            if (tools) Destroy(tools);
+            var font = Root.GetComponentInChildren<TMP_Text>(true).font;
+            RectTransform Rect(string key, Transform parent, float x, float y, float w, float h)
+            {
+                var t = (RectTransform)new GameObject(key, typeof(RectTransform)).transform;
+                t.SetParent(parent, false);
+                t.sizeDelta = new Vector2(w, h);
+                t.anchoredPosition = new Vector2(x, y);
+                return t;
+            }
+            void Label(RectTransform rect, string text, int size)
+            {
+                var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
+                label.font = font;
+                label.fontSize = size;
+                label.alignment = TextAlignmentOptions.Center;
+                label.color = new Color32(253,236,201,255);
+                label.text = text;
+                label.raycastTarget = false;
+            }
+            var shade = Rect("DevOnly", Root.popupLayer, 0, 0, 0, 0);
+            tools = shade.gameObject;
+            shade.anchorMin = Vector2.zero;
+            shade.anchorMax = Vector2.one;
+            tools.AddComponent<Image>().color = new Color(0,0,0,.6f);
+            var pad = Rect("F1",shade,0,0,800,630);
+            pad.gameObject.AddComponent<Image>().color = new Color32(29,23,28,253);
+            Label(Rect("Title",pad,0,265,750,48),"개발 도구     /     "+Route+"     /     F1 닫기",26);
+            Label(Rect("Info",pad,0,212,770,44),notice ?? "기능을 사용하면 이번 판의 재봉실은 저장되지 않아요.",19);
+            GameObject focus = null;
+            void Key(int i,string text,Action action,bool ok=true,bool stay=false,bool cheat=true)
+            {
+                var cell = Rect(text,pad,-248+i%3*248,146-i/3*68,234,54);
+                cell.gameObject.AddComponent<Image>().color = new Color32(97,68,48,255);
+                var button = cell.gameObject.AddComponent<Button>();
+                button.interactable = ok;
+                if (ok && !focus) focus = cell.gameObject;
+                Label(Rect("Caption",cell,0,0,226,48),text,19);
+                button.onClick.AddListener(() =>
+                {
+                    CloseTools();
+                    if (cheat) Practice();
+                    notice = null;
+                    action();
+                    if (stay && CanTest()) ShowTools();
+                });
+            }
+            bool atTitle = Route=="title";
+            bool onMap = Route=="map";
+            bool playerReady = !atTitle;
+            Key(0,silentStart?"스토리 켜기":"스토리 끄기",Silence,atTitle || !fighting && !Endless,true);
+            Key(1,"1배속",()=>SetSpeed(1),true,true,false);
+            Key(2,"3배속",()=>SetSpeed(3),true,true,false);
+            Key(3,"선택한 층 건너뛰기",SkipRoom,onMap && routes.Selected?.Next.Count>0);
+            Key(4,"전투 승리",WinFight,fighting);
+            Key(5,"체력 · 마나 회복",()=>{player.Heal(player.MaxHp);player.RefillMp();if (!fighting) Status();},playerReady);
+            Key(6,"골드 +10,000",()=>{Wallet.Deposit(10000);Status();},playerReady && !fighting);
+            Key(7,"연습용 재봉실 +100",()=>{
+                Threads.Reward(Guid.NewGuid().ToString("N"),1,false,100);
+                notice = "연습용 재봉실   "+Threads.Balance+"개";
+            },true,true);
+            Key(8,"닫기",()=>{},true,false,false);
+            if (atTitle) Key(10,"무한 모드 준비 테스트",()=>BeginEndless(new AdventurePreparation(3,3,true)));
+            if (onMap || Route == "village")
+            {
+                var entries = ui.inventory.library.entries;
+                int n = entries.Length;
+                for (int i=0;i<6 && toolPage*6+i<n;i++)
+                {
+                    var item = entries[toolPage*6+i].item;
+                    if (!item) continue;
+                    Key(9+i,item.Data.displayName,()=>{
+                        notice = Bag.TryAdd(item,out _) ? item.Data.displayName+" 추가" : "가방에 빈자리가 없어요.";
+                    },true,true);
+                }
+                Key(15,"이전",()=>toolPage--,toolPage>0,true,false);
+                Key(16,"아이템  "+(toolPage+1)+" / "+((n+5)/6),()=>{},false);
+                Key(17,"다음",()=>toolPage++,6*(toolPage+1)<n,true,false);
+            }
+            Root.OpenModal(tools,focus);
+        }
+    }
+}
+#endif

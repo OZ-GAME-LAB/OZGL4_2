@@ -54,6 +54,9 @@ namespace GameLab.UI
             EndAside();
             StopSequence();
             if(ui)ui.Loot?.EndOpening();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            StopTools();
+#endif
             UnbindThreads();
             rooms.ShopRequested -= EnterShop;
             rooms.RestRequested -= EnterRest;
@@ -96,6 +99,9 @@ namespace GameLab.UI
             ResetServices();
             RestartStory();
             if (Endless) story = null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            DevStart();
+#endif
             if(map.Data==null || map.Current!=null)map.Generate(0);
             flow.NewGame();
             ui.Show("village");
@@ -285,6 +291,12 @@ namespace GameLab.UI
         void ToTitle()
         {
             Endless = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            StopTools();
+            Threads = ThreadWallet.Shared;
+            practiceThreads = null;
+            silentStart = false;
+#endif
             if(terminal){terminal=false;combat.Finish();}
             ui.Show("title");
         }
@@ -447,6 +459,9 @@ namespace GameLab.UI
 
         void Update()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            CheckTools();
+#endif
             JourneyTick();
             if(Reading)return;
             if(Opening){
