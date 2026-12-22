@@ -944,11 +944,11 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             // 12/20 전찬우 · 클릭한 적 고정, 마나와 피해는 타격 시 한 번만 반영 · AI 검토 시 사용자에게 공유
             var match = bound;
             int turn = match.Turn;
-            if (playerPresenter && ItemLinks.Direct(item) && match.Pack.Preview(item,slot).Valid &&
-                playerPresenter.TryPlayItemAttack(match,slot,UseNow))
+            // 12/22 신영준 수정· 무기 공격방식 전달
+            if (playerPresenter && data.category == ItemCategory.Weapon && match.Pack.Preview(item, slot).Valid &&
+                playerPresenter.TryPlayItemAttack(match, slot, UseNow, item.Data.AttackStyle))
             {
-                if (cue) cue.BeginSwing(item,match.Pack.Predict(item,slot),playerPresenter,
-                    item.Awakened ? playerStatus.CurrentMp : 0);
+                if (cue && ItemLinks.Direct(item)) cue.BeginSwing(item, match.Pack.Predict(item, slot), playerPresenter, item.Awakened ? playerStatus.CurrentMp : 0);
                 return;
             }
             UseNow();

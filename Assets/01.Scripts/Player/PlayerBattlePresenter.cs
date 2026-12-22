@@ -23,6 +23,7 @@ public class PlayerBattlePresenter : MonoBehaviour
     [SerializeField] private PlayerAnimation _playerAnimation;
     [SerializeField] private PlayerAttackMotion _attackMotion;
     [SerializeField] private PlayerEffects _playerEffects;
+    [SerializeField] private PlayerWeaponVisual _weaponVisual;
     [SerializeField] private Transform _headPoint;
     [SerializeField] private bool _isAutoPlayingAttack = true;
 
@@ -80,6 +81,11 @@ public class PlayerBattlePresenter : MonoBehaviour
             _playerEffects = GetComponent<PlayerEffects>();
         }
 
+        if (_weaponVisual == null)
+        {
+            _weaponVisual = GetComponent<PlayerWeaponVisual>();
+        }
+
         _destroyToken = this.GetCancellationTokenOnDestroy();
     }
 
@@ -122,7 +128,8 @@ public class PlayerBattlePresenter : MonoBehaviour
     // 12/20 전찬우 · 직접 사용한 무기는 돌진 후 판정, 시연용 경로 유지 · AI 검토 시 사용자에게 공유
     internal float SwingProgress => _playerAnimation ? _playerAnimation.SwingProgress : 0f;
 
-    internal bool TryPlayItemAttack(BattleController match, int slot, System.Action onContact)
+    internal bool TryPlayItemAttack(BattleController match, int slot, System.Action onContact,
+    AttackStyle style = AttackStyle.Melee)
     {
         if (!_isAutoPlayingAttack || !isActiveAndEnabled || _battle != match || !_battleDemo ||
             _battleDemo.Stage == null || !_attackMotion || !_attackMotion.isActiveAndEnabled ||
@@ -131,7 +138,12 @@ public class PlayerBattlePresenter : MonoBehaviour
         var unit = _battleDemo.Stage.GetUnit(slot);
         if (!unit || unit.IsDead) return false;
 
-        _attackMotion.PlayAttackAsync(MeleeContact(unit), _destroyToken, onContact).Forget();
+        if (_weaponVisual != null)
+        {
+            _weaponVisual.Equip(style);
+        }
+
+        _attackMotion.PlayAttackAsync(MeleeContact(unit), _destroyToken, onContact, style).Forget();
         return true;
     }
 
@@ -155,7 +167,8 @@ public class PlayerBattlePresenter : MonoBehaviour
             return UniTask.CompletedTask;
 
         Vector3 targetPoint = MeleeContact(unit);
-        return _attackMotion.PlayAttackAsync(targetPoint, cancellationToken);
+        AttackStyle style = _weaponVisual != null ? _weaponVisual.CurrentStyle : AttackStyle.Melee;
+        return _attackMotion.PlayAttackAsync(targetPoint, cancellationToken, null, style);
     }
 
     // 12/20 전찬우 · 매 프레임 연산을 피하도록 돌진 직전에만 앞면 측정 · AI 검토 시 사용자에게 공유
@@ -216,6 +229,7 @@ public class PlayerBattlePresenter : MonoBehaviour
         if (_battleDemo.TryGetComponent(out _hitSource))
         {
             _hitSource.HitPresented += HandleHitPresented;
+            _hitSource.StrikeStarting += HandleStrikeStarting;
         }
 
         if (_playerStatus != null)
@@ -249,6 +263,7 @@ public class PlayerBattlePresenter : MonoBehaviour
         if (_hitSource != null)
         {
             _hitSource.HitPresented -= HandleHitPresented;
+            _hitSource.StrikeStarting -= HandleStrikeStarting;
             _hitSource = null;
         }
 
@@ -279,6 +294,11 @@ public class PlayerBattlePresenter : MonoBehaviour
     private void HandleBattleStarted(BattleController battle)
     {
         BindBattle(battle);
+
+        if (_weaponVisual != null)
+        {
+            _weaponVisual.Equip(AttackStyle.Melee);
+        }
 
         if (_playerAnimation != null)
         {
@@ -392,6 +412,19 @@ public class PlayerBattlePresenter : MonoBehaviour
         }
 
         PlayDeath();
+    }
+
+    private void HandleStrikeStarting()
+    {
+        if (_pendingHitQueue.Count == 0 || _pendingHitQueue.Peek().BlockedAmount <= 0)
+        {
+            return;
+        }
+
+        if (_playerAnimation != null)
+        {
+            _playerAnimation.PlayGuardReady();
+        }
     }
 
     private void HandleHitPresented(ChaTierView.PlayerHit hit)

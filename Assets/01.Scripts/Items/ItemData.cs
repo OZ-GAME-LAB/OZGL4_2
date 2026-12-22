@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using UnityEngine;
 
@@ -6,6 +6,7 @@ using UnityEngine;
 // public enum ItemCategory { Weapon, Armor, Gem, Consumable }
 public enum ItemCategory { Weapon, Armor, Gem, Consumable, Support, Event }
 public enum ItemTier { Tier1, Tier2, Tier3 }
+public enum AttackStyle { Melee, Ranged, Magic } // 12/22 신영준 수정 공격 무기 분류
 
 [Serializable]
 public struct ItemRecord
@@ -48,6 +49,9 @@ public sealed class ItemData : ScriptableObject
     // 여러 칸 아이템은 이 이미지를 width x height 영역 전체에 그린다.
     [SerializeField] private Sprite icon;
     public Sprite Icon => icon;
+
+    [SerializeField] private AttackStyle _attackStyle; // 12/22 신영준 수정 공격 무기 분류
+    public AttackStyle AttackStyle => _attackStyle;
 
 #if UNITY_EDITOR
     public void SetData(ItemRecord record) => data = record;

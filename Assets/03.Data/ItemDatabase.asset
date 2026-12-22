@@ -28,6 +28,7 @@ MonoBehaviour:
       \uD55C \uACB9\uB2F9 \uD53C\uD574 +3."
     shape: 1
   icon: {fileID: 21300000, guid: 6b6b4336e606cc14198990ae260a4847, type: 3}
+  _attackStyle: 0
 --- !u!114 &-7283582539885707126
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -56,6 +57,7 @@ MonoBehaviour:
       \uD53C\uD574 4."
     shape: 1/1
   icon: {fileID: 21300000, guid: c57c543f382f78d45a2f3879aed3ff38, type: 3}
+  _attackStyle: 0
 --- !u!114 &-6841780698512511216
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -83,6 +85,7 @@ MonoBehaviour:
       \uBC29\uC5B4\uB3C4 +1. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
   icon: {fileID: 21300000, guid: caf51de159d8ffb4a858e3fcb6770446, type: 3}
+  _attackStyle: 0
 --- !u!114 &-6737508463795787153
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -110,6 +113,7 @@ MonoBehaviour:
       \uC591\uC606\uC5D0\uB3C4 \uD654\uC0C1 2\uB97C \uB450 \uD134 \uC900\uB2E4."
     shape: 11/11
   icon: {fileID: 21300000, guid: 52cef1c8e01cf6b489231f608769b3c4, type: 3}
+  _attackStyle: 2
 --- !u!114 &-6073755774214153661
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -137,6 +141,7 @@ MonoBehaviour:
       \uD53C\uD574 +2. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
   icon: {fileID: 21300000, guid: 9966392a618dc6c4e91df1518e8ce634, type: 3}
+  _attackStyle: 0
 --- !u!114 &-5411884563507746940
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -164,6 +169,7 @@ MonoBehaviour:
       \uCCAB \uAC15\uD654 \uD558\uB098\uB97C \uB9C9\uB294\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: ad93d962047ee0e499071fad659f666a, type: 3}
+  _attackStyle: 0
 --- !u!114 &-4535414983454700092
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -191,6 +197,7 @@ MonoBehaviour:
       \uC0C9\uC774 \uC5B4\uB978\uAC70\uB9BD\uB2C8\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: ea2aa14fa787f484f8e588bcf8fc2142, type: 3}
+  _attackStyle: 0
 --- !u!114 &-4141574373662735830
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -218,6 +225,7 @@ MonoBehaviour:
       \uB450 \uD134 \uC720\uC9C0."
     shape: 1
   icon: {fileID: 21300000, guid: 57af239528ed54b4ebc375e59a3638a6, type: 3}
+  _attackStyle: 0
 --- !u!114 &-3290340025503064747
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -246,6 +254,7 @@ MonoBehaviour:
       \uC804\uB2EC\uD55C\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: eb10e18e72d5ff941a699c17852ae795, type: 3}
+  _attackStyle: 0
 --- !u!114 &-3277254575619580322
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -274,6 +283,7 @@ MonoBehaviour:
       \uCCAB \uC9C1\uACA9\uC5D0 \uD53C\uD574 +2."
     shape: 1
   icon: {fileID: 21300000, guid: dcf862f85169bed418f197bf6ace7cbb, type: 3}
+  _attackStyle: 0
 --- !u!114 &-3001449370828367577
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -301,6 +311,7 @@ MonoBehaviour:
       \uC774\uBBF8 \uBC29\uD328\uB97C \uB4E4\uC5C8\uB2E4\uBA74 10\uC744 \uC5BB\uB294\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: 8d29df32aee628246b36fea032a599be, type: 3}
+  _attackStyle: 0
 --- !u!114 &-2734690061177855178
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -328,6 +339,7 @@ MonoBehaviour:
       \uD53C\uD574 +2. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
   icon: {fileID: 21300000, guid: 5f9480ed9971f6c42973b836b9949d47, type: 3}
+  _attackStyle: 0
 --- !u!114 &-2352239007891206680
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -356,6 +368,7 @@ MonoBehaviour:
       \uC54A\uB294\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: e622a21da3ae4f841a264ca898849724, type: 3}
+  _attackStyle: 0
 --- !u!114 &-2223381320846519563
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -384,6 +397,7 @@ MonoBehaviour:
       \uD569\uACC4\uC5D0\uC11C \uB9C8\uB098 1\uC744 \uBE80\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: 871d61ff14a45dc46a78e3aa3b21f44e, type: 3}
+  _attackStyle: 0
 --- !u!114 &-2156878282378446466
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -412,6 +426,7 @@ MonoBehaviour:
       \uC9C1\uACA9\uC5D0 \uD53C\uD574 +3."
     shape: 1
   icon: {fileID: 21300000, guid: 5d93a70fa6153fb45afce8df87c5832d, type: 3}
+  _attackStyle: 0
 --- !u!114 &-2130086398058246315
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -439,6 +454,7 @@ MonoBehaviour:
       \uC911 5\uAE4C\uC9C0 \uC774\uC6D4."
     shape: 11/11
   icon: {fileID: 21300000, guid: fe24a1ffe5460c4458ea3a6165f1fad8, type: 3}
+  _attackStyle: 0
 --- !u!114 &-2107831599170470305
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -466,6 +482,7 @@ MonoBehaviour:
       \uB9C9\uC73C\uBA74 \uB9C9\uC740 \uB9CC\uD07C \uC801\uC5D0\uAC8C \uB418\uB3CC\uB9B0\uB2E4."
     shape: 11/11
   icon: {fileID: 21300000, guid: f96a07f392aef5345942d18def0d5948, type: 3}
+  _attackStyle: 0
 --- !u!114 &-1919825499013715672
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -493,6 +510,7 @@ MonoBehaviour:
       \uB098\uB220 \uB9C9\uB294\uB2E4."
     shape: 11/11
   icon: {fileID: 21300000, guid: 4b18398ed32bc1a45ac51ae7408d1b12, type: 3}
+  _attackStyle: 0
 --- !u!114 &-1348249708684089657
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -520,6 +538,7 @@ MonoBehaviour:
       \uB450 \uD134 \uC720\uC9C0."
     shape: 1
   icon: {fileID: 21300000, guid: 91651758ebcd97e4ca248c721141545a, type: 3}
+  _attackStyle: 0
 --- !u!114 &-803305766912201475
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -547,6 +566,7 @@ MonoBehaviour:
       \uC0AC\uB77C\uC9C4\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: 65447ffdef6a4ea4babfb2b60dd6c54d, type: 3}
+  _attackStyle: 0
 --- !u!114 &-565450350188636504
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -574,6 +594,7 @@ MonoBehaviour:
       \uD53C\uD574 +3. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
   icon: {fileID: 21300000, guid: ebfe019e18566c94e91fe0faf4ca8d85, type: 3}
+  _attackStyle: 0
 --- !u!114 &-152238873820441814
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -601,6 +622,7 @@ MonoBehaviour:
       \uACF5\uACA9\uC744 2\uC529 \uC57D\uD654\uD55C\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: 01b52e6c62ab1014e88935f004f6818f, type: 3}
+  _attackStyle: 0
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -692,9 +714,12 @@ MonoBehaviour:
     duration: 0
     width: 2
     height: 1
-    description: "\uC791\uC740 \uD68C\uBCF5\uC57D\uC744 \uCD5C\uB300 4\uBCD1\uAE4C\uC9C0 \uB2F4\uC2B5\uB2C8\uB2E4. \uC804\uD22C \uC911 \uC8FC\uBA38\uB2C8\uB97C \uB204\uB974\uBA74 \uD55C \uBCD1\uC744 \uB9C8\uC2ED\uB2C8\uB2E4."
+    description: "\uC791\uC740 \uD68C\uBCF5\uC57D\uC744 \uCD5C\uB300 4\uBCD1\uAE4C\uC9C0
+      \uB2F4\uC2B5\uB2C8\uB2E4. \uC804\uD22C \uC911 \uC8FC\uBA38\uB2C8\uB97C \uB204\uB974\uBA74
+      \uD55C \uBCD1\uC744 \uB9C8\uC2ED\uB2C8\uB2E4."
     shape: 11
   icon: {fileID: 21300000, guid: 8832527de10d55048866263a48436ff6, type: 3}
+  _attackStyle: 0
 --- !u!114 &304985687408558971
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -722,6 +747,7 @@ MonoBehaviour:
       \uC704\uBD80\uD130 \uC2DC\uACC4 \uBC29\uD5A5\uC73C\uB85C \uD0D0\uC0C9\uD55C\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: 0e2b79e55db5c46459331b8826c938f8, type: 3}
+  _attackStyle: 0
 --- !u!114 &587271876529310024
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -750,6 +776,7 @@ MonoBehaviour:
       \uB0A8\uB294\uB2E4."
     shape: 1/1/1
   icon: {fileID: 21300000, guid: 7861e14696a6afd48b1cfcbc4319a8b9, type: 3}
+  _attackStyle: 2
 --- !u!114 &726972626281252055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -778,6 +805,7 @@ MonoBehaviour:
       +4."
     shape: 11/01
   icon: {fileID: 21300000, guid: 8edaa145ee090bd4b989a3897d10c8e1, type: 3}
+  _attackStyle: 0
 --- !u!114 &1297696763539326416
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -808,6 +836,7 @@ MonoBehaviour:
       \uBC88\uAE4C\uC9C0 \uC131\uC7A5\uD569\uB2C8\uB2E4."
     shape: 1/1
   icon: {fileID: 21300000, guid: 6837b664b102a0e43981a0957296196d, type: 3}
+  _attackStyle: 0
 --- !u!114 &1308594623426450869
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -835,6 +864,7 @@ MonoBehaviour:
       \uC54A\uB294\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: db920e0ccc95559479caa5850cb44396, type: 3}
+  _attackStyle: 0
 --- !u!114 &1447970110289295162
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -863,6 +893,7 @@ MonoBehaviour:
       \uBC88 \uBC14\uAFBC\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: eac3eac21eb381142a5b3a3884a083c8, type: 3}
+  _attackStyle: 0
 --- !u!114 &1755249151182804064
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -891,6 +922,7 @@ MonoBehaviour:
       \uADF8\uB85C\uAE30\uB97C \uB354 \uC313\uC73C\uBA74 2\uAC00 \uCD94\uAC00\uB429\uB2C8\uB2E4."
     shape: 1/1
   icon: {fileID: 21300000, guid: c96448c9e1820a04387bb97ffbedeb69, type: 3}
+  _attackStyle: 0
 --- !u!114 &2721721023521102768
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -919,6 +951,7 @@ MonoBehaviour:
       \uC4F4\uB2E4. \uD55C \uACB9\uB2F9 \uD53C\uD574 +2."
     shape: 11/11/11
   icon: {fileID: 21300000, guid: e8f7dcc1339aca2448b28ba73cfbf391, type: 3}
+  _attackStyle: 0
 --- !u!114 &2757059254723085837
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -947,6 +980,7 @@ MonoBehaviour:
       \uC904\uC5B4\uB4E0\uB2E4."
     shape: 1/1
   icon: {fileID: 21300000, guid: cb3b9a6345f9a79419d6f1d2849a51d6, type: 3}
+  _attackStyle: 2
 --- !u!114 &3303216154417982135
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -974,6 +1008,7 @@ MonoBehaviour:
       \uC591\uC606 \uC801\uC5D0\uAC8C\uB3C4 \uD53C\uD574 4\uC529 \uC900\uB2E4."
     shape: 11/10/10
   icon: {fileID: 21300000, guid: 80e61119ee30f4f4bbde73567ee1f18d, type: 3}
+  _attackStyle: 0
 --- !u!114 &3523791761243547372
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1001,6 +1036,7 @@ MonoBehaviour:
       1 \uB354 \uD68C\uBCF5\uD55C\uB2E4. \uCD5C\uB300\uCE58\uB294 \uADF8\uB300\uB85C\uB2E4."
     shape: 1/1
   icon: {fileID: 21300000, guid: 90611c30e614bce4d936b6aba12573ca, type: 3}
+  _attackStyle: 0
 --- !u!114 &3605701102526697656
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1029,6 +1065,7 @@ MonoBehaviour:
       +4."
     shape: 1
   icon: {fileID: 21300000, guid: 7432b491556798f498c214c7c7e63100, type: 3}
+  _attackStyle: 0
 --- !u!114 &3688465219340877945
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1058,6 +1095,7 @@ MonoBehaviour:
       \uC9C1\uACA9 +20%."
     shape: 1
   icon: {fileID: 21300000, guid: 037e8194f6f96d34d89a01b2375559a5, type: 3}
+  _attackStyle: 0
 --- !u!114 &3953117869032862601
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1086,6 +1124,7 @@ MonoBehaviour:
       \uC4F4\uB2E4."
     shape: 111/010
   icon: {fileID: 21300000, guid: edb2b0bc470b4854bb0287e8a784b16f, type: 3}
+  _attackStyle: 1
 --- !u!114 &4298736732888782560
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1113,6 +1152,7 @@ MonoBehaviour:
       \uD53C\uD574 +1. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
   icon: {fileID: 21300000, guid: 6064104b952eac3498217b8f26034f88, type: 3}
+  _attackStyle: 0
 --- !u!114 &4520602700754034811
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1140,6 +1180,7 @@ MonoBehaviour:
       \uD53C\uD574 +3. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
   icon: {fileID: 21300000, guid: 75cc83fe47b814148adea66a19210e26, type: 3}
+  _attackStyle: 0
 --- !u!114 &4620894734473954361
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1168,6 +1209,7 @@ MonoBehaviour:
       \uBA39\uC77C \uC218 \uC5C6\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: ddbdc2f9a6671b944ba54fc6f540fc07, type: 3}
+  _attackStyle: 0
 --- !u!114 &4673610821863603228
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1196,6 +1238,7 @@ MonoBehaviour:
       \uADF8\uB85C\uAE30, \uC14B\uC9F8\uBD80\uD130 \uC57D\uD654."
     shape: 1
   icon: {fileID: 21300000, guid: 7972bd41ae5ac9e4f8d8c348b74a5248, type: 3}
+  _attackStyle: 0
 --- !u!114 &4952400353173068729
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1224,6 +1267,7 @@ MonoBehaviour:
       \uBC29\uC5B4\uB97C \uB6AB\uB294\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: dc0143572af9b82439c4372bc58acfb9, type: 3}
+  _attackStyle: 2
 --- !u!114 &5170078354862429772
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1251,6 +1295,7 @@ MonoBehaviour:
       \uD53C\uD574 +3."
     shape: 1
   icon: {fileID: 21300000, guid: 01041f1ce902cbb48834c322af5d896a, type: 3}
+  _attackStyle: 0
 --- !u!114 &5211494345742033177
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1281,6 +1326,7 @@ MonoBehaviour:
       35% \uD655\uB960\uB85C \uC804\uD22C\uB2F9 \uD55C \uBC88 \uB354 \uC5BB\uC2B5\uB2C8\uB2E4."
     shape: 111/010/010
   icon: {fileID: 21300000, guid: c1cd146b0d924664eb4824ca1371ba2b, type: 3}
+  _attackStyle: 0
 --- !u!114 &5518147606159947278
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1308,6 +1354,7 @@ MonoBehaviour:
       \uBE48\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: b00f9477715f8d146a4144740f6a8235, type: 3}
+  _attackStyle: 0
 --- !u!114 &5800151876884896245
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1336,6 +1383,7 @@ MonoBehaviour:
       \uCE58\uBA74 \uD53C\uD574 +3."
     shape: 1/1
   icon: {fileID: 21300000, guid: b3c7fa46745688b4fa45733967ab4b70, type: 3}
+  _attackStyle: 2
 --- !u!114 &6156151085284090465
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1364,6 +1412,7 @@ MonoBehaviour:
       \uBC88."
     shape: 1/1
   icon: {fileID: 21300000, guid: 62a032ca19a600140a4bfb35622cbead, type: 3}
+  _attackStyle: 0
 --- !u!114 &6635151993559404373
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1392,6 +1441,7 @@ MonoBehaviour:
       \uB04A\uB294\uB2E4."
     shape: 111/010/010
   icon: {fileID: 21300000, guid: 36c36f1e4135ef542bf84931084a1cde, type: 3}
+  _attackStyle: 0
 --- !u!114 &6874636134040342036
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1419,6 +1469,7 @@ MonoBehaviour:
       \uBC29\uC5B4\uB3C4 +3. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
   icon: {fileID: 21300000, guid: 6a2d4949bcf664040972d6260d151280, type: 3}
+  _attackStyle: 0
 --- !u!114 &6903065684209148536
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1446,6 +1497,7 @@ MonoBehaviour:
       \uBC29\uC5B4\uB3C4 +2. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
   icon: {fileID: 21300000, guid: a437ef436bd95084b8448d1efac6f423, type: 3}
+  _attackStyle: 0
 --- !u!114 &8184365820656554221
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1474,6 +1526,7 @@ MonoBehaviour:
       +2."
     shape: 1/1/1
   icon: {fileID: 21300000, guid: ff4f4af71ea86354593465f1a3efbad0, type: 3}
+  _attackStyle: 0
 --- !u!114 &8416819072622248506
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1501,6 +1554,7 @@ MonoBehaviour:
       \uD53C\uD574 +1. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
   icon: {fileID: 21300000, guid: 48e4fc44138596249b8636b80ac7aaaa, type: 3}
+  _attackStyle: 0
 --- !u!114 &8453663007834047984
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1528,6 +1582,7 @@ MonoBehaviour:
       \uC9C1\uAC01\uC73C\uB85C \uAEBE\uB294\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: dbeb79ecf9558704fa23a53ee146f1b9, type: 3}
+  _attackStyle: 0
 --- !u!114 &8902709139338933954
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1555,6 +1610,7 @@ MonoBehaviour:
       \uD53C\uD574 +1."
     shape: 1/1/1
   icon: {fileID: 21300000, guid: aebeb4d27ce56354ebb4ec5802b858c0, type: 3}
+  _attackStyle: 1
 --- !u!114 &8967345735991286779
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1583,3 +1639,4 @@ MonoBehaviour:
       \uD134\uB9C8\uB2E4 \uD55C \uBC88 \uBC1C\uB3D9\uD569\uB2C8\uB2E4."
     shape: 1
   icon: {fileID: 21300000, guid: 229841a6a5378da42b62665e936cab18, type: 3}
+  _attackStyle: 0
