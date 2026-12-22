@@ -69,7 +69,9 @@ namespace GameLab.UI
         }
         void OnEnable(){
             root=GetComponentInParent<UiRoot>();
-            if(Owner && Owner.Run)Wear(Owner.Run.Outfit);
+            if(!Owner || !Owner.Run)return;
+            if(Owner.Run.EndlessOutfit is { } outfit)WearEndless(outfit);
+            else Wear(Owner.Run.Outfit);
         }
         void OnDisable(){
             DrivenByTransition=false;
@@ -78,6 +80,7 @@ namespace GameLab.UI
             EndReflection();settleTime=1;
             motionTime=10;strength=0;time=0;
             if(rig)rig.anchoredPosition=rest;
+            if(runGear)runGear.Unmount();
             leather?.Reset();
             ResetPerformance();
         }
@@ -196,6 +199,8 @@ namespace GameLab.UI
         }
         public void SetFolded(bool state,bool animate)=>SetFolded(state,animate,true);
         internal void SetFolded(bool state,bool animate,bool sound){
+            if(animate && sound && Folded!=state && runGear && runGear.look!=null)
+                sound=!runGear.Sound(state?BagAcoustics.Cue.Close:BagAcoustics.Cue.Open);
             Folded=state;
             ShowMana(usesMana);
             bool reduce=root&&root.reduceMotion;

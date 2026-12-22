@@ -23,7 +23,7 @@ namespace GameLab.UI
         internal Transform NavigationScope => IsBlocked || Dragging || targetingCancel != null ? null :
             HasModal ? stack.Peek().root.transform : screens;
         public bool CapturesGameInput => IsBlocked || HasModal || Dragging || targetingCancel!=null;
-        readonly Stack<(GameObject root,GameObject focus,CanvasGroup group,bool enabled)> stack=new();
+        readonly Stack<(GameObject root,GameObject focus,CanvasGroup group,bool enabled,Action back)> stack=new();
         readonly Dictionary<AudioClip,float> cooldowns=new();
         Action dragCancel,targetingCancel;
         float lastSound=-1;
@@ -77,13 +77,16 @@ namespace GameLab.UI
         }
         public void SetDrag(Action cancel) => dragCancel=cancel;
         public void SetTarget(Action cancel) => targetingCancel=cancel;
-        public void OpenModal(GameObject panel, GameObject first)
+        public void OpenModal(GameObject panel, GameObject first) => OpenModal(panel, first, null);
+
+        // 편집 중인 창의 Esc와 뒤로 가기 통일
+        internal void OpenModal(GameObject panel, GameObject first, Action back)
         {
             if (!panel || IsBlocked) return;
             foreach(var item in stack)if(item.root==panel)return;
             var es=EventSystem.current;
             var group=stack.Count==0?screens.GetComponent<CanvasGroup>():stack.Peek().root.GetComponent<CanvasGroup>();
-            stack.Push((panel,es?es.currentSelectedGameObject:null,group,group&&group.interactable));
+            stack.Push((panel,es?es.currentSelectedGameObject:null,group,group&&group.interactable,back));
             if(group)group.interactable=false;
             panel.SetActive(true);
             panel.transform.SetAsLastSibling();
@@ -100,7 +103,12 @@ namespace GameLab.UI
         public bool Cancel()
         {
             if(IsBlocked)return true;
-            if(HasModal){CloseModal();return true;}
+            if(HasModal){
+                var back=stack.Peek().back;
+                if(back!=null)back();
+                else CloseModal();
+                return true;
+            }
             if(Dragging){var reset=dragCancel;dragCancel=null;reset();return true;}
             if(targetingCancel!=null){var reset=targetingCancel;targetingCancel=null;reset();return true;}
             return false;

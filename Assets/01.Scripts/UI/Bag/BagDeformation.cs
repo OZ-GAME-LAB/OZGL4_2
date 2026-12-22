@@ -21,6 +21,10 @@ namespace GameLab.UI
 
         float side, heave, glide, flutter, faceSin, faceCos, medalSin, medalCos, pinch;
         bool moving, reduced;
+        internal float ShoulderSpan { get; set; } = 224;
+        internal bool SplitFittings { get; set; }
+        internal bool SeparateMedal { get; set; }
+        internal BagSway Sway { get; set; }
         internal float BodyTop { get; }
         internal float HemOffset { get; private set; }
         internal float Fold { get; private set; }
@@ -116,16 +120,26 @@ namespace GameLab.UI
             glide = reduce ? 0 : 1.16f*Mathf.Sin(time*1.87f)-1.14f*Angle(Joint.LeftWing);
             flutter = reduce ? 0 : 1.18f*Mathf.Sin(time*2.3f+.4f)+.50f*Angle(Joint.RightWing);
 
+            Sway?.Sample(time,Fold,HemOffset,recoil,reduce);
             Attach(eye, eyeHome, tilt);
             Attach(mouth, mouthHome, tilt);
             Attach(Joint.Zip, Angle(Joint.Zip)+tilt+expression.zip-(reduce ? 0 : aperture*7));
             joints[(int)Joint.Zip].anchoredPosition+=new Vector2(-.34f*expression.mouth,expression.smile*1.8f-.57f*expression.mouth);
             Attach(Joint.Buckle, tilt+Angle(Joint.RightWing)*.58f);
-            Attach(Joint.Key, Angle(Joint.Key)*SwingGain+expression.key);
+            float keyAngle=Angle(Joint.Key)*SwingGain+expression.key;
+            if(SplitFittings){
+                // Only the lower half of the bell or shackle is a separate sprite.
+                // Pivot where the cut meets the flap, not at the ordinary keyring.
+                var home=ToCanvas(anchors[(int)Joint.Key]);
+                var pin=new Vector2(home.x,BodyTop-2);
+                var key=joints[(int)Joint.Key];
+                key.localRotation=Quaternion.Euler(0,0,keyAngle*.16f);
+                key.anchoredPosition=ToCanvas(Warp(pin))+(Vector2)(key.localRotation*(Vector3)ToCanvas(home-pin));
+            }else Attach(Joint.Key,keyAngle);
             Attach(Joint.Star, Angle(Joint.Star)*SwingGain+expression.star, Fold*Slide);
             Attach(Joint.Tassel, Angle(Joint.Tassel)*SwingGain+expression.tassel);
 
-            bool all = moving || active || reduced!=reduce;
+            bool all = moving || active || reduced!=reduce || (Sway!=null && !reduce);
             foreach (var panel in panels) panel.Refresh(all);
             moving = active;
             reduced = reduce;
@@ -166,10 +180,33 @@ namespace GameLab.UI
                 dy = rim*bulge*(Angle(Joint.LeftWing)-Angle(Joint.RightWing))*.27f+
                     roll*(-Angle(Joint.Clasp)+rim*(x<0 ? foot : -foot)*1.1f) +
                     HemOffset*Ease(y-bottom,0,42);
-                if (y>=BodyTop && y<=bottom+.6f && Fold>1)
+                // Carry the rolled edge across the seam. A hard stop on a single
+                // vertex row leaves a step between the gusset and the lower panel.
+                if (SeparateMedal && pinch>0){
+                    float rollIn=Ease(y,BodyTop-20,BodyTop+4)*(1-Ease(bottom-y,0,54));
+                    float rollOut=1-Ease(y-bottom,0,28);
+                    dx-=Mathf.Sign(x)*rim*pinch*rollIn*rollOut;
+                }
+                else if (y>=BodyTop && y<=bottom+.6f && Fold>1)
                     dx -= Mathf.Sign(x)*rim*pinch*(1-Ease(bottom-y,0,54));
             }
 
+            Sway?.Offset(x,y,PocketTop,ref dx,ref dy);
+            // In the wardrobe the fittings are independent. A medal may pivot
+            // around its moving pin, but its inertia must never tug on a skin's UVs.
+            if (SeparateMedal){
+                if (!medal) return point+new Vector2(dx,dy);
+                if(SplitFittings){
+                    // Match the baked upper half through the overlapping four
+                    // units, then let only the dangling edge lag behind.
+                    float free=Mathf.Max(0,y-BodyTop);
+                    var anchor=Warp(point-Vector2.up*free);
+                    return anchor+new Vector2(.22f*free*medalSin,free);
+                }
+                var arm = point-medalPivot;
+                return Warp(medalPivot)+arm+new Vector2(medalCos*arm.x+medalSin*arm.y,
+                                                        medalCos*arm.y-medalSin*arm.x);
+            }
             // 왼쪽 가죽에 그려진 동전과 사슬의 경계
             if (medal || (x<-174 && y>137 && y<266)){
                 var v = point-medalPivot;

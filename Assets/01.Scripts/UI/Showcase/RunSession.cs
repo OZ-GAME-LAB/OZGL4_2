@@ -98,6 +98,7 @@ namespace GameLab.UI
             Wallet.Deposit(startMoney);
             ResetServices();
             RestartStory();
+            EndlessOutfit=Endless ? BagCloset.Read(readOutfit()) : null;
             if (Endless) story = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             DevStart();
@@ -290,6 +291,7 @@ namespace GameLab.UI
 
         void ToTitle()
         {
+            EndlessOutfit=null;
             Endless = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             StopTools();
@@ -370,6 +372,7 @@ namespace GameLab.UI
         {
             Status();
             switch(ui.active.screen){
+                case "title": AddDressing(); break;
                 case "village":
                     SetLabels("panel_j-stats_0","체력",$"{player.CurrentHp} / {player.MaxHp}",
                         "최대 마나",player.MaxMp.ToString(),"수납칸",$"{Bag.UsedCount} / {Bag.OpenCount}");

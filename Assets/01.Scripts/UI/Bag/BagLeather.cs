@@ -42,11 +42,21 @@ namespace GameLab.UI
             float height = wall ? local.height-pose.Fold : local.height;
             if (height<=0){mesh.Clear();return;}
 
+            // Let the sliding lining disappear under the shoulder. Trim only
+            // the exposed corners, keeping the source texel at each cut vertex.
+            bool under = pose.SeparateMedal && pose.Fold>0 &&
+                (wall || section is Section.Pocket or Section.PocketSeam);
+            float contact = under ? Mathf.SmoothStep(0,1,pose.Fold/52) : 0;
+            bool hook = pose.SeparateMedal && flap && top+height > pose.BodyTop+54;
+            if (under && top<pose.BodyTop+40){
+                rows=Mathf.Max(rows,Mathf.CeilToInt(Mathf.Min(height,42)/2.8f)+Mathf.CeilToInt(height/8));
+            }
             UIVertex v = default;
             mesh.PopulateUIVertex(ref v, 0);
             var min = v.uv0;
             mesh.PopulateUIVertex(ref v, 2);
             var max = v.uv0;
+            Color32 dye = v.color;
             mesh.Clear();
             for (int row=0; row<=rows; row++){
                 float fy = row/(float)rows;
@@ -66,9 +76,25 @@ namespace GameLab.UI
                     y += Mathf.Lerp(-.6f,1.25f,fy);
                 }
                 v.uv0.y = Mathf.Lerp(max.y, min.y, sample);
+                float depth = top+y-pose.BodyTop;
+                if (under && depth < 4)
+                    y-=contact*1.2f*(1-Mathf.SmoothStep(0,1,depth/4));
+                float cut = Mathf.Lerp(320f,pose.ShoulderSpan-2f+Mathf.Max(0,depth)*.94f,contact);
+                float lip = hook ? Mathf.Max(0,depth)*Mathf.SmoothStep(0,1,pose.Fold/52) : 0;
                 for (int col=0; col<=columns; col++){
                     float fx = col/(float)columns;
-                    var p = pose.Warp(new Vector2(left+local.width*fx, top+y), medal);
+                    float px = left+local.width*fx;
+                    if (under && depth<44) {
+                        float reach = Mathf.Abs(px-240);
+                        float trim = Mathf.Min(reach,cut);
+                        px = 240+Mathf.Sign(px-240)*trim;
+                        fx = Mathf.Clamp01((px-left)/local.width);
+                        float shade = 1-.29f*contact*Mathf.SmoothStep(0,1,(trim-160)/31)*
+                            (1-Mathf.SmoothStep(0,1,(depth+1)/17));
+                        v.color=new Color32((byte)(dye.r*shade),(byte)(dye.g*shade),(byte)(dye.b*shade),dye.a);
+                    } else v.color=dye;
+                    var p = pose.Warp(new Vector2(px, top+y-lip), medal);
+                    p.y += lip;
                     v.position = new Vector3(local.xMin+p.x-left, local.yMax-(p.y-top));
                     v.uv0.x = Mathf.Lerp(min.x, max.x, fx);
                     mesh.AddVert(v);

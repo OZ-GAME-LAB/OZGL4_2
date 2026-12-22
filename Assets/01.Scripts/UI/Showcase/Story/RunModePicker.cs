@@ -21,7 +21,7 @@ namespace GameLab.UI
         public CanvasGroup rows;
         UiRoot root;
         Action start;
-        readonly GameObject[] titleButtons=new GameObject[4];
+        readonly GameObject[] titleButtons=new GameObject[5];
         int opened;
         float time;
 
@@ -39,7 +39,8 @@ namespace GameLab.UI
             var page=ui.currentPanel;
             if(page.TryGetComponent<UiEntrance>(out var intro))intro.Finish();
             for(int i=0;i<titleButtons.Length;i++){
-                var target=page.Find("control_j-btn_"+i).anchor.gameObject;
+                var target=i==4?ui.Run.DressingButton:page.Find("control_j-btn_"+i).anchor.gameObject;
+                if(!target)continue;
                 titleButtons[i]=target.activeSelf?target:null;
                 target.SetActive(false);
             }

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 797eb0f01fb7451796e3d2f251fb4fd2, type: 3}
+  m_Name: Room
+  m_EditorClassIdentifier: 
+  dressing: {fileID: 566936431704386234, guid: 4098b29e08e1d824785b1dee71c6cf08, type: 3}
+  compass: {fileID: 2800000, guid: 2f638e0bc19ed094e86be936a92d06d6, type: 3}
+  caustic: {fileID: 2800000, guid: 19b1c387735b5442b71ef96cb6441cfc, type: 3}
+  cloud: {fileID: 2800000, guid: 8b6266f590165cd98800977704b89d45, type: 3}
+  star: {fileID: 2800000, guid: 3d82982f2e5e54428919d86bcca4497c, type: 3}
+  smoke: {fileID: 2800000, guid: 17f109ecc75e56cda7fca59aed7cdc02, type: 3}
+  ice: {fileID: 2800000, guid: 9fa24045e4cd564796f27d483b2e93d8, type: 3}
+  noise: {fileID: 2800000, guid: 24ffbc32455e58b6814a4cc2b7dc3630, type: 3}
+  trail: {fileID: 2800000, guid: a15ba5bc08355936b5b03a72e6fd1ae5, type: 3}
