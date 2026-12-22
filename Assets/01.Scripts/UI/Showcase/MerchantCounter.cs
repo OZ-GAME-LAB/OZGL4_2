@@ -13,7 +13,13 @@ namespace GameLab.UI
         public RectTransform counter;
         public ItemData[] products;
         public Sprite room;
-        public TMP_Text kind,title,body,status,balance,note;
+        public TMP_Text body,status,balance,note;
+        public TMP_Text purse,totalLabel;
+        public TradeHeading heading;
+        public MerchantPortrait portrait;
+        public MerchantPrice priceTag;
+        public TradeReceipt receipt;
+        public RectTransform purseCoin;
         public InventorySelection outline;
         public Image preview;
         public BagInventory Stock=>shelf?.Grid;
@@ -31,7 +37,7 @@ namespace GameLab.UI
         UiWidget submit;
         int wallet;
         bool interactive;
-        static readonly Color Ready=new Color32(177,218,189,255),Blocked=new Color32(243,165,125,255);
+        static readonly Color Blocked=new Color32(243,165,125,255);
 
         public void ResetStock(){Clear();shelf=null;}
 
@@ -65,6 +71,7 @@ namespace GameLab.UI
             submit=panel.Find("control_j-btn_5");
             panel.Find("control_j-btn_4").anchor.SetAsLastSibling();
             submit.anchor.SetAsLastSibling();
+            portrait.ResetPose(show.root.reduceMotion);
             Draw();
             Idle();
             if(saleExample && player.Items.Count>0)Choose(player.Items[0],true);
@@ -85,6 +92,7 @@ namespace GameLab.UI
             if(!show)return;
             show.tooltip.Hide();
             if(show.Run)ConnectGrids(false);
+            receipt.transform.SetParent(transform,false);
             bag.Requested-=BagAction;
             bag.grid.Chosen-=Sell;
             stock.Chosen-=Buy;
@@ -114,21 +122,80 @@ namespace GameLab.UI
             if(outline)outline.gameObject.SetActive(false);
             if(preview)preview.gameObject.SetActive(false);
         }
-        void Idle()
+        void Idle(string feedback="")
         {
             Clear();
             Highlight(null);
-            kind.text="";
-            title.text="물건 고르기";
-            body.text=player.Items.Count==0?"진열대에서 살 물건을 골라 주세요.":"살 물건은 진열대에서,\n팔 물건은 가방에서 골라 주세요.";
-            status.text="";balance.text="소지 골드    "+wallet+" G";
-            note.text="";
-            Submit("선택 대기",false);
+            portrait.ShowOffer(false);
+            note.text=feedback;
+            purse.text=wallet+" G";
+            purseCoin.anchoredPosition=new Vector2(-purse.GetPreferredValues(purse.text).x-28,0);
+            Submit("",false);
         }
+
+        internal static string AfterBalance(int gold,int delta)
+        {
+            string tint=delta>0?"A8DEC2":"F8D399";
+            return $"<size=85%>{gold} G</size>  <color=#C29965>→</color>  <color=#{tint}>{gold+delta} G</color>";
+        }
+
+        void Detail(BagItem item)
+        {
+            note.text="";
+            portrait.ShowOffer(true);
+            heading.Present(item,show.inventory.library.Find(item)?.sprite);
+            body.text=ItemText.Rule(item);
+            if(string.IsNullOrWhiteSpace(body.text))body.text=ItemText.Summary(item);
+        }
+
+        void Quote(string caption,string value,string info,bool warning=false)
+        {
+            totalLabel.text=caption;
+            balance.text=value;
+            status.text=info;
+            status.color=warning?Blocked:new Color32(244,218,175,255);
+        }
+
+        static string Stats(BagItem item)
+        {
+            var d=item.Record;
+            if(item.Awakened)return "남은 마나에 비례한 피해";
+            if(!ItemLinks.CanUse(d))return d.Effect switch {
+                EffectKey.None=>"용도 불명",
+                EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe=>"장비 연결",
+                EffectKey.Gate=>"투사체 통과 시 발동",
+                EffectKey.Moonwell=>"중복 적용 불가",
+                _=>"가방 배치 효과"
+            };
+            if(d.Effect is EffectKey.PulseCore or EffectKey.BladeWheel)return "발동한 장비의 마나 소모";
+            int value=InventoryActions.BaseAmount(item);
+            string stat=d.Effect switch {
+                EffectKey.Block or EffectKey.Crescent => $"기본 방어도 {value}",
+                EffectKey.SealBuff => "강화 차단",
+                EffectKey.Weaken or EffectKey.MassWeaken => $"공격력 -{value}",
+                EffectKey.Burn or EffectKey.Ember => $"화상 {value} × {d.duration}턴",
+                EffectKey.Heal or EffectKey.Mana or EffectKey.Boost => "한 번 사용",
+                _ when d.category==ItemCategory.Weapon => $"기본 피해 {value}",
+                _ => ""
+            };
+            string cost=d.manaCost>0?$"마나 {d.manaCost}":"마나 소모 없음";
+            return (stat.Length>0?stat+"     ":"")+$"<color=#A1E3E0>{cost}</color>";
+        }
+
         void Draw()
         {
             DrawGrid(player,bag.grid);
             DrawGrid(Stock,stock);
+            foreach(var view in stock.Items)
+            {
+                if(!view.gameObject.activeSelf)continue;
+                var tag=view.GetComponentInChildren<MerchantPrice>(true);
+                if(!tag)tag=Instantiate(priceTag,view.transform,false);
+                var item=view.entry.source;
+                int price=shelf.Price(item);
+                tag.gameObject.SetActive(true);
+                tag.Bind(view,price,price<=wallet && !Unavailable(item,false));
+            }
             show.tooltip.Hide();
             note.enabled=true;
         }
@@ -150,8 +217,6 @@ namespace GameLab.UI
                 }
             }
         }
-        static string NameOf(BagItem item)=>item.Record.displayName+(item.Enhancement>0?"   +"+item.Enhancement:"");
-        static string Effect(BagItem item)=>ItemText.Summary(item);
         void Inspect(BagItemView v)
         {
             if(!show)return;
@@ -175,8 +240,9 @@ namespace GameLab.UI
         void Buy(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(Stock.Find(uid),false);}
         void Submit(string text,bool enabled)
         {
+            submit.anchor.gameObject.SetActive(!string.IsNullOrEmpty(text));
             submit.texts[0].text=text;
-            submit.control.button.interactable=enabled;
+            ButtonFinish.SetAvailable(submit.control.button,enabled);
             submit.control.Refresh();
             submit.texts[0].alpha=enabled?1:.67f;
         }
@@ -186,34 +252,20 @@ namespace GameLab.UI
             if(pose==null && item==Selected){Idle();return;}
             Clear();
             offer=new MerchantStock.Offer(shelf,player,item,sell,pose);
-            note.text="";
-            var data=item.Record;
-            int cells=0;
-            foreach(var _ in item.OccupiedCells())cells++;
-            kind.text=ItemText.Type(data)+"   ·   "+cells+"칸";
-            title.text=NameOf(item);
-            body.text=Effect(item);
+            Detail(item);
             Highlight(null);
             if(Exchange){
-                body.text="증표를 쓰면 상인이 새 무기를 꺼내요.";
-                balance.text="소지 골드    "+wallet+" G";
-                status.text="판매한 장비는 그대로 남아요.";
-                status.color=Ready;
+                Quote("소지 골드",wallet+" G","판매한 장비는 그대로 남아요.");
                 Submit("무기 교체",interactive && show.Run);
                 return;
             }
             if(sell && item.Bottles>0){
-                body.text=$"작은 회복약   {item.Bottles} / {data.value}병";
-                status.text="회복약을 다 쓰면 판매할 수 있어요.";
-                status.color=Blocked;
-                balance.text="소지 골드    "+wallet+" G";
+                Quote("소지 골드",wallet+" G","회복약을 다 쓰면 판매할 수 있어요.",true);
                 Submit("판매 불가",false);
                 return;
             }
             if(Unavailable(item,sell)){
-                status.text="전투 효과가 준비되면 구매할 수 있어요.";
-                status.color=Blocked;
-                balance.text="구매가    "+offer.Amount+" G";
+                Quote("구매가",offer.Amount+" G","전투 효과가 준비되면 구매할 수 있어요.",true);
                 Submit("구매 불가",false);
                 return;
             }
@@ -222,13 +274,14 @@ namespace GameLab.UI
             int after=wallet+offer.Delta;
             bool allowed=fit && after>=0 && interactive;
             string mode=sell?"판매":"구매";
-            status.text=!fit?(sell?"진열대에 맞는 자리가 없어요":"가방에 맞는 자리가 없어요"):
-                after<0?(-after)+" G 더 필요해요":sell?"진열대에 놓입니다":"가방에 들어갑니다";
-            status.color=allowed?Ready:Blocked;
-            balance.text=allowed?mode+" 후    "+after+" G":mode+"가    "+offer.Amount+" G";
-            string action=$"{mode}　{offer.Amount} G";
-            Submit(!fit?"공간 부족":after<0?"골드 부족":!interactive?"미리보기":action,allowed);
+            if(!fit || after<0)
+                Quote(mode+"가",offer.Amount+" G",
+                    !fit?(sell?"진열대에 맞는 자리가 없어요.":"가방에 맞는 자리가 없어요."):$"{-after} G 더 필요해요.",true);
+            else
+                Quote(mode+" 후",AfterBalance(wallet,offer.Delta),Stats(item));
+            Submit(!fit?"공간 부족":after<0?"골드 부족":!interactive?"미리보기":$"{mode}　{offer.Amount} G",allowed);
         }
+
         void Preview(BagGrid grid,BagItem item)
         {
             var appearance=show.inventory.library.Find(item);
@@ -259,27 +312,21 @@ namespace GameLab.UI
                 if(!accepted || !show.Run)return false;
                 int count=shelf.Exchange(player,Selected,show.Run.NewWeapons());
                 Draw();
-                Idle();
-                status.color=count==0?Blocked:Ready;
-                status.text=count==0?"지금은 바꿀 수 있는 무기가 없어요.":$"무기 {count}개를 새로 꺼냈어요.";
+                Idle(count==0?"지금은 바꿀 수 있는 무기가 없어요.":$"무기 {count}개를 새로 꺼냈어요.");
                 return count>0;
             }
             bool sold=Selling;
             Submit("거래 중",false);
             if(!accepted||wallet!=funds||!offer.Commit(funds,out var received)){
                 Draw();
-                Idle();
-                note.text="거래가 취소됐어요. 물건을 다시 골라 주세요.";
+                Idle("거래가 취소됐어요. 물건을 다시 골라 주세요.");
                 return false;
             }
             wallet+=offer.Delta;
-            Clear();
             Draw();
+            Idle(sold?"판매했어요.":"가방에 넣었어요.");
             Highlight(null,received);
             if(!sold)bag.Received(received);
-            status.text=sold?"진열대에 놓았어요.":"가방에 넣었어요.";
-            balance.text="소지 골드    "+wallet+" G";
-            Submit(sold?"판매 완료":"구매 완료",false);
             return true;
         }
     }

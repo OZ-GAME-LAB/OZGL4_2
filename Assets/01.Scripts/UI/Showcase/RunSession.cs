@@ -31,6 +31,13 @@ namespace GameLab.UI
         Action finishRoom, recover;
         bool fighting, inMenu, resolving, terminal;
         int won, restAmount, deltaHp, startMoney;
+        internal int StartingHealth { get; private set; }
+        internal int StartingMana { get; private set; }
+        internal int StartingSpace => initialCells?.Length ?? 0;
+        // 무한 모드 시작 전 확정된 강화만 조회
+        public Func<AdventurePreparation> ReadPreparation { get; set; }
+        // 스토리 클리어 연동용. 개발용 해제는 실행 중에만 유지
+        public bool EndlessUnlocked { get; set; }
         internal bool FirstVictory=>won==1;
         Vector2Int[] initialCells;
         (ItemData data, Vector2Int cell)[] initialItems;
@@ -39,6 +46,9 @@ namespace GameLab.UI
         void OnEnable()
         {
             BindThreads();
+            rooms.CanRecordBest = CanRecordBest;
+            map.NodeEntered += EnteredFloor;
+            map.MapGenerated += NewLoopMap;
             rooms.ShopRequested += EnterShop;
             rooms.RestRequested += EnterRest;
             rooms.RandomResultRequested += ShowEvent;
@@ -57,7 +67,11 @@ namespace GameLab.UI
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             StopTools();
 #endif
+            rooms.CanRecordBest = null;
             UnbindThreads();
+            map.NodeEntered -= EnteredFloor;
+            map.MapGenerated -= NewLoopMap;
+            TrackEnemies(null);
             rooms.ShopRequested -= EnterShop;
             rooms.RestRequested -= EnterRest;
             rooms.RandomResultRequested -= ShowEvent;
@@ -70,11 +84,15 @@ namespace GameLab.UI
             if(battle!=null){battle.BattleEnded-=BattleEnded;battle.EnemyActed-=WarnBeforeStrike;}
         }
 
+        bool CanRecordBest() => Endless && Threads == ThreadWallet.Shared;
+
         void Start()
         {
             initialCells=Bag.OpenCells.ToArray();
             initialItems=Bag.Items.Select(i=>(i.Data,i.Position)).ToArray();
             startMoney=Wallet.Gold;
+            StartingHealth=player.MaxHp;
+            StartingMana=player.MaxMp;
             ui.inventory.BindRun(ui);
             lootAudio.Prepare();
             ui.SyncDisplay();
@@ -85,7 +103,9 @@ namespace GameLab.UI
         {
             Endless = false;
             ui.Park();
-            if(terminal){combat.Finish();terminal=false;}
+            ClearTerminal();
+            if (endless) RunMode.BeginEndless();
+            else RunMode.BeginStory();
             finishRoom=recover=null;
             won=0;
             resolving=false;
@@ -103,6 +123,8 @@ namespace GameLab.UI
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             DevStart();
 #endif
+            NewJournal();
+            StartRecords();
             if(map.Data==null || map.Current!=null)map.Generate(0);
             flow.NewGame();
             ui.Show("village");
@@ -112,6 +134,7 @@ namespace GameLab.UI
         {
             if(battle!=null){battle.BattleEnded-=BattleEnded;battle.EnemyActed-=WarnBeforeStrike;}
             StopSequence();
+            TrackEnemies(next);
             battle=next;
             int borrowed=story?.TakeLoan(map.Current?.Type==NodeType.FinalBoss)??0;
             if(borrowed!=0){
@@ -229,6 +252,7 @@ namespace GameLab.UI
         {
             if(inMenu)Resume();
             if(resolving || !fighting)return;
+            CloseBattleRecord();
             resolving=true;
             fighting=false;
             battle.BattleEnded-=BattleEnded;
@@ -284,6 +308,8 @@ namespace GameLab.UI
 
         void Result(bool victory)
         {
+            if (Endless && journal?.Pending == true) SaveThreads();
+            hasBattleToClose = resolving;
             terminal=true;
             resolving=false;
             ui.Show(victory?"result":"result/loss");
@@ -297,9 +323,11 @@ namespace GameLab.UI
             StopTools();
             Threads = ThreadWallet.Shared;
             practiceThreads = null;
+            practiceBestLoop = practiceBestFloor = 0;
             silentStart = false;
 #endif
-            if(terminal){terminal=false;combat.Finish();}
+            ClearTerminal();
+            RunMode.BeginStory();
             ui.Show("title");
         }
 
@@ -372,7 +400,9 @@ namespace GameLab.UI
         {
             Status();
             switch(ui.active.screen){
-                case "title": AddDressing(); break;
+                case "title":
+                    if(!Page.TryGetComponent<TitleMenu>(out _))AddDressing();
+                    break;
                 case "village":
                     SetLabels("panel_j-stats_0","체력",$"{player.CurrentHp} / {player.MaxHp}",
                         "최대 마나",player.MaxMp.ToString(),"수납칸",$"{Bag.UsedCount} / {Bag.OpenCount}");
@@ -395,12 +425,18 @@ namespace GameLab.UI
                 case "result":
                     SetLabels("panel_j-stats_0","도달 구간",Floor+"층","전투 승리",won+"회","소지 골드",Wallet.Gold+" G");
                     Button(1,"새 게임","new");
+                    PresentReport();
                     break;
                 case "settings":
+                    PresentRetire();
                     if(ui.active.mode=="display")SetLabels("panel_vellum_0",null,null,null,Aspect());
                     break;
-                case "map":case "shop":case "forge":
-                    SetLabels("panel_j-header_0",Floor==0?"던전 입구":$"제{Floor}층   /   {map.Data.FloorCount}층");
+                case "map":
+                    PresentService(item,selling);
+                    PresentBalance(Widget("panel_j-hud_0"));
+                    break;
+                case "shop":case "forge":
+                    SetLabels("panel_j-header_0",Endless ? $"{loop}회차   ·   "+(Floor==0?"던전 입구":$"제{Floor}층") : Floor==0?"던전 입구":$"제{Floor}층   /   {map.Data.FloorCount}층");
                     PresentService(item,selling);
                     break;
             }
@@ -423,6 +459,7 @@ namespace GameLab.UI
             // 지연 입력의 연습 화면 진입 차단
             if(id=="start" && screen!="title" && screen!="opening")return true;
             if(screen=="result"){
+                if (HoldReport()) return true;
                 if(id=="new")BeginAdventure(Endless, preparation);
                 if(id=="go:title")ToTitle();
                 return true;
@@ -432,7 +469,11 @@ namespace GameLab.UI
                 return false;
             }
             if(screen=="title"){
-                if(id=="start"){ChooseMode();return true;}
+                if(id=="start"){
+                    if(Page.TryGetComponent<TitleMenu>(out var menu))menu.Choose(NewGame);
+                    else ChooseMode();
+                    return true;
+                }
                 if(id=="exit"){flow.Quit();return true;}
                 if(id=="variant:start"){ToTitle();return true;}
                 return false;
@@ -452,7 +493,10 @@ namespace GameLab.UI
         {
             if(Reading)return true;
             if(inMenu){Resume();return true;}
-            if(ui.Current=="result" || ui.Current=="result/loss"){ToTitle();return true;}
+            if(ui.Current=="result" || ui.Current=="result/loss"){
+                if (!HoldReport()) ToTitle();
+                return true;
+            }
             if(ui.Current=="event/done"){Depart();return true;}
             if(ui.Current=="shop"){Depart();return true;}
             if(ui.Current=="map" || ui.Current=="rest" || ui.Current=="reward")return true;
@@ -465,6 +509,7 @@ namespace GameLab.UI
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             CheckTools();
 #endif
+            RetryThreads();
             JourneyTick();
             if(Reading)return;
             if(Opening){

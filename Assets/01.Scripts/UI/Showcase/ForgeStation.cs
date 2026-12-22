@@ -4,12 +4,13 @@ using UnityEngine.UI;
 
 namespace GameLab.UI
 {
-    // View for the UI test scene. No item copies or changes to the shared economy.
+    // 장비 선택과 부여 전후 비교
     public sealed class ForgeStation : MonoBehaviour
     {
         public TalkingBag bag;
         public RectTransform ledger;
         public WorkshopCard card;
+        public TMPro.TMP_Text description;
         Image portrait=>card.portrait;
         [SerializeField, Min(0)] int previewFee = 8;
         public Sprite emptyIcon;
@@ -143,6 +144,7 @@ namespace GameLab.UI
                 if(ItemLinks.CanEnhance(entry.Record) && entry.Enhancement>=Limit)capped=true;
             }
             card.caption.text="";
+            description.text=has?ItemText.Rule(item):"";
             int rank=DisplayRank;
             card.Progress(rank,has?Limit:0,show.root.reduceMotion || remaining<=0);
             bool max=has && rank>=Limit;
@@ -162,7 +164,10 @@ namespace GameLab.UI
                 float size=data.category switch { ItemCategory.Gem=>122.4f,ItemCategory.Armor=>163.2f,_=>192f };
                 portrait.rectTransform.sizeDelta=Vector2.one*size;
                 InventoryRadiance.Apply(portrait,Library.Effect(rank,show.root.reduceMotion));
-                card.category.text=ItemText.Type(data);
+                string category=ItemText.Type(data);
+                card.category.text=show.Run && show.Run.Attempts>0
+                    ?$"{category}   <color=#987952>·</color>   마력 부여 {show.Run.Attempts}회 가능"
+                    :category;
                 card.title.text=data.displayName+(rank>0?"  <color=#F4C57C>+"+rank+"</color>":"");
                 card.current.text=result?"부여 전":rank==0?"현재":"현재   +"+rank;
                 card.next.text=result?"부여 완료   +"+rank:"부여 후   +"+(rank+1);
@@ -188,7 +193,8 @@ namespace GameLab.UI
                 submit.control.button.interactable=compare && left>0;
                 submit.texts[0].text=busy?"부여 완료":left==0?"횟수 소진":max?"최대 단계":has?"마력 부여":"부여 불가";
                 if(left==0 && !has){card.title.text="마력 부여를 마쳤어요.";card.note.text="지도로 돌아가세요.";}
-                if(has)card.note.text=busy?"장비에 마력을 부여했어요.":left==0?"이곳에서 마력 부여를 마쳤어요.":max?"다른 장비를 골라 보세요.":left==1?"마력을 부여하면 이곳에서 체력을 회복할 수 없어요.":$"남은 횟수 {left}회  ·  마력을 부여하면 회복할 수 없어요.";
+                if(has)card.note.text=busy?"장비에 마력을 부여했어요.":left==0?"이곳에서 마력 부여를 마쳤어요.":
+                    max?"다른 장비를 골라 보세요.":"마력을 부여하면 이곳에서 휴식할 수 없어요.";
             }
             if(show.Run && show.Run.OpeningEnchant)
                 card.note.text=Spent?"마력 부여를 마쳤어요. 던전에 입장하세요.":"검과 방패 중 하나에 마력을 부여할 수 있어요.";

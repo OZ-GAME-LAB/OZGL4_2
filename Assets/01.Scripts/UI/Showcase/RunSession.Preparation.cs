@@ -73,6 +73,12 @@ namespace GameLab.UI
         public bool BeginEndless(AdventurePreparation saved)
         {
             if (!isActiveAndEnabled || initialCells == null || Route != "title" || Root.CapturesGameInput) return false;
+            bool permitted = EndlessUnlocked;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // F1 연습 지갑으로만 잠금 예외
+            permitted |= practiceThreads != null && Threads == practiceThreads;
+#endif
+            if (!permitted) return false;
             BeginAdventure(true, saved);
             return true;
         }

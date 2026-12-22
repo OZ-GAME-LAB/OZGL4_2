@@ -143,7 +143,9 @@ namespace GameLab.UI
             }
             string caption=map.Current.Type switch{
                 NodeType.FinalBoss=>"최종 보스 격파", NodeType.MidBoss=>"중간 보스 격파", _=>"전투 승리"};
-            view.Bind(caption,counts,xp>0?$"경험치 +{xp}":"");
+            long delta = Endless && journal != null && (!arena || !arena.Running) ? UnshownThreads() : 0;
+            view.Bind(caption,counts,xp>0?$"경험치 +{xp}":"",Root,delta,
+                delta > 0 && journal.Last.Source == ThreadSource.Boss, delta > 0 && FirstThreadHint());
         }
 
         void AdvanceReward()
@@ -183,10 +185,13 @@ namespace GameLab.UI
             rewards=null;
             Wallet.Deposit(left);
             LootConfirmed?.Invoke(fightNumber,picked);
-            if(map.IsFinalBossCleared)StoryResult(true);
+            if(map.IsFinalBossCleared && !Endless)StoryResult(true);
             else{
+                // 다음 지도는 RunFlow에서 생성. 새 모험 초기화는 생략
+                awaitingLoop = Endless && map.IsOnFinalBoss;
                 combat.Finish();
-                ui.Show("map");
+                if (arena && arena.Running) ui.Park();
+                else ui.Show("map");
             }
             if(left>0)lootAudio.Play(Root,RunLootAudio.Cue.Purse);
         }

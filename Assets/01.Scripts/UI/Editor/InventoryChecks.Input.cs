@@ -632,9 +632,19 @@ namespace GameLab.UI
                 foreach(var step in Click(journal.next))yield return step;
                 Check(journal.Page==1 && viewer.CurrentId==journal.CurrentId,"page switches model");
                 foreach(var step in Click(journal.panel.Find("control_j-btn_3").anchor))yield return step;
-                Check(ui.Current=="codex/gem" && journal.Total==9 && viewer.CurrentId==journal.CurrentId,"category switches model");
+                int gems=journal.library.entries.Count(art=>art.item.Data.category==ItemCategory.Gem);
+                Check(gems>0 && ui.Current=="codex/gem" && journal.Total==gems && viewer.CurrentId==journal.CurrentId,"category switches model");
                 foreach(var step in Click(journal.panel.Find("control_tier_0").anchor))yield return step;
-                Check(journal.Total==3,"gem tier filter");
+                int firstGrade=journal.library.entries.Count(art=>art.item.Data.category==ItemCategory.Gem && (int)art.item.Data.tier==0);
+                Check(firstGrade>0 && journal.Total==firstGrade,"gem tier filter");
+                foreach(var category in new[]{ItemCategory.Support,ItemCategory.Event})
+                {
+                    string mode=category==ItemCategory.Support?"support":"event";
+                    var section=journal.sections.Single(s=>s.mode==mode);
+                    foreach(var step in Click(section.tab.GetComponent<UnityEngine.UI.Button>()))yield return step;
+                    var entries=journal.library.entries.Where(e=>e.item.Data.category==category).ToArray();
+                    Check(journal.Total==entries.Length && entries.Any(e=>e.item.Data.id==viewer.CurrentId),"codex "+mode);
+                }
                 foreach(var step in Click(journal.panel.Find("control_j-btn_5").anchor))yield return step;
                 Check(binding.Busy && binding.ClosingNow && root.IsBlocked,"close plays before leaving journal");
                 while(binding.Busy)yield return 1;

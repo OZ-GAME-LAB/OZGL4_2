@@ -17,13 +17,16 @@ namespace GameLab.UI
         public EnchantmentOrbit orbit;
         public Shader inlay;
 
-        const float Duration = 1.83f;
+        const float Duration = 2.08f;
+        const float WaveStart = .925f;
+        const float WaveSpan = .905f;
+        static readonly int WaveRadius = Shader.PropertyToID("_WaveRadius");
         static readonly int Seconds = Shader.PropertyToID("_Seconds");
         static readonly int Beat = Shader.PropertyToID("_Beat");
         static readonly int Bounds = Shader.PropertyToID("_Bounds");
         static readonly Vector4 Off = new(-1, 1, 1, 1.65f);
         readonly List<Graphic> graphics = new();
-        readonly List<(Graphic graphic, Color ink, float lag)> labels = new();
+        readonly List<(Graphic graphic, Color ink, Vector2 rest, float start)> labels = new();
         readonly List<(TMPro.TMP_Text label, Color ink)> stats = new();
         UiRoot root;
         CanvasGroup camp;
@@ -103,8 +106,10 @@ namespace GameLab.UI
             basis = room.rectTransform.anchoredPosition;
             SavePortrait(etching);
             material = plate;
+            // 배경판 → 장비와 문구 → 빛의 궤적
+            transform.SetAsLastSibling();
             transform.SetSiblingIndex(station.ledger.GetSiblingIndex());
-            orbit.transform.SetSiblingIndex(station.ledger.GetSiblingIndex());
+            orbit.transform.SetAsLastSibling();
             panel.enabled = false;
             camp.transform.SetAsLastSibling();
             root.inputBlocker.gameObject.SetActive(true);
@@ -116,7 +121,7 @@ namespace GameLab.UI
             foreach (var g in graphics)
             {
                 if (g == face || g == panel || g.transform.IsChildOf(face.transform)) continue;
-                labels.Add((g, g.color, station.ledger.InverseTransformPoint(g.transform.position).y < 0 ? .056f : 0));
+                labels.Add((g, g.color, g.rectTransform.anchoredPosition, RevealAt(g)));
             }
             graphics.Clear();
             age = clock = 0;
@@ -124,6 +129,34 @@ namespace GameLab.UI
             enabled = true;
             ui.inventory.PlayService(strike);
             Advance(0);
+        }
+
+        // 빛이 지나간 자리부터 장비 정보와 비교 수치 표시
+        float RevealAt(Graphic element)
+        {
+            var card = station.card;
+            if (element == card.category) return 1.29f;
+            if (element == card.title) return 1.35f;
+            if (element == station.description) return 1.48f;
+            if (element == card.current || element == card.before) return 1.36f;
+            if (element == card.arrow) return 1.44f;
+            if (element == card.next || element == card.after) return 1.52f;
+            if (element == card.caption || element == card.note) return 1.6f;
+            var at = station.ledger.InverseTransformPoint(element.transform.position);
+            return 1.4f + .086f * Mathf.InverseLerp(64, 340, at.x);
+        }
+
+        // 원래 좌표는 유지하고 이동량만 1/256px 단위로 맞춰 복귀 오차 누적 방지
+        static Vector2 Slide(float pixels) => new(0, Mathf.Round(pixels * 256f) / 256f);
+
+        // UI 정점 색상과 같은 8비트 단위로 페이드, 마지막 프레임은 원래 불투명도
+        static float Opacity(float amount) => Mathf.Round(amount * byte.MaxValue) / byte.MaxValue;
+
+        static float Radius(float time)
+        {
+            float x = Mathf.Clamp01((time - WaveStart) / WaveSpan);
+            float progress = Mathf.Lerp(x, x * x * (3 - 2 * x), .25f);
+            return Mathf.Lerp(128, 1016, progress);
         }
 
         static float Ease(float a, float b, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
@@ -150,21 +183,26 @@ namespace GameLab.UI
             room.rectTransform.anchoredPosition = basis + new Vector2(445, -170) * pan;
             var moon = Color.Lerp(background, new Color(.96f, 1, 1, 1), Burn((age - .392f) * 6));
             room.color = Color.Lerp(new Color(.12f, .135f, .205f, 1), moon, Ease(.135f, .369f, age));
-            details.alpha = Ease(.88f, 1.176f, age);
-            foreach (var (g, ink, lag) in labels)
+            details.alpha = Ease(.873f, 1.146f, age);
+            foreach (var (g, ink, rest, start) in labels)
             {
+                float reveal = Ease(start, start + .275f, age);
                 var c = ink;
-                c.a *= Ease(1.17f + lag, 1.442f + lag, age);
+                c.a *= Opacity(reveal);
                 g.color = c;
+                if (g is TMPro.TMP_Text)
+                    g.rectTransform.anchoredPosition = rest - Slide(6 * (1 - reveal));
             }
-            cancel.alpha = Ease(1.308f, 1.582f, age);
-            submit.alpha = Ease(1.376f, 1.656f, age);
+            cancel.alpha = Ease(1.605f, 1.898f, age);
+            submit.alpha = Ease(1.722f, 2.015f, age);
+            float radius = Radius(age);
+            plate.SetFloat(WaveRadius, radius);
             plate.SetFloat(Seconds, age);
             etching.SetFloat(Seconds, age);
             float lift = 1 - Ease(.902f, 1.424f, age);
             face.rectTransform.localScale = scale * (1 + .13f * lift);
-            face.rectTransform.anchoredPosition = home + Vector2.up * (lift * 16 - 1.7f * Burn((age - 1.366f) * 13));
-            orbit.Arrive(age, pan);
+            face.rectTransform.anchoredPosition = home + Slide(lift * 16 - 1.7f * Burn((age - 1.366f) * 13));
+            orbit.Arrive(age, pan, radius);
         }
 
         void LeaveCamp()
@@ -184,7 +222,12 @@ namespace GameLab.UI
             room.rectTransform.localScale = Vector3.one;
             room.color = background;
             RestorePortrait();
-            foreach (var (g, ink, _) in labels) if (g) g.color = ink;
+            foreach (var (g, ink, rest, _) in labels)
+            {
+                if (!g) continue;
+                g.color = ink;
+                if (g is TMPro.TMP_Text) g.rectTransform.anchoredPosition = rest;
+            }
             labels.Clear();
             panel.enabled = true;
             details.alpha = cancel.alpha = submit.alpha = 1;
@@ -234,7 +277,7 @@ namespace GameLab.UI
             float offset = t - seal;
             float fade = Ease(0, .43f, t) * (1 - Ease(.14f, .86f, offset));
             float rise = Ease(.09f, peak - .08f, t) * (1 - Ease(.15f, .79f, offset));
-            face.rectTransform.anchoredPosition = home + Vector2.up * (8.1f * rise - 2.6f * Burn((t - peak - .13f) * 6.6f));
+            face.rectTransform.anchoredPosition = home + Slide(8.1f * rise - 2.6f * Burn((t - peak - .13f) * 6.6f));
             face.rectTransform.localScale = scale * (1 + .069f * fade + .048f * Burn((t - peak - .086f) * 6.7f));
             float shade = Ease(0, .58f, t) * (1 - Ease(.14f, .84f, offset));
             room.color = new Color(background.r * (1 - .22f * shade), background.g * (1 - .21f * shade), background.b * (1 - .13f * shade), background.a);
@@ -242,7 +285,7 @@ namespace GameLab.UI
             foreach (var (label, tone) in stats)
             {
                 var ink = tone;
-                ink.a *= 1 - dim * (label == station.card.note ? 1 : .55f);
+                ink.a *= Opacity(1 - dim * (label == station.card.note ? 1 : .55f));
                 label.color = ink;
             }
             orbit.Show(pulse);

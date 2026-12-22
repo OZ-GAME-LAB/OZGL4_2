@@ -211,7 +211,6 @@ namespace GameLab.UI
             bool navigate=!first && next.screen!=active.screen;
             bool filterTab=!first && !navigate && next.screen=="codex";
             string query=filterTab?currentPanel.search.text:"";
-            if(!filterTab)tier=0;
             if(next.screen=="settings" && (first || navigate))settingsSnapshot=(root.muted,root.volume,fullscreen);
             if(next.screen=="forge" && (history.Count==0 || active?.screen is not ("bag" or "settings")))forgeFromBag=false;
             var panel=System.Array.Find(panels,p=>p.screenId==next.screen);
@@ -245,6 +244,8 @@ namespace GameLab.UI
         {
             panel.transform.SetParent(root.screens,false);
             panel.Render(data.layout);
+            if(panel.screenId=="title" && panel.TryGetComponent<TitleMenu>(out var home))
+                home.Present(this,data);
             if(panel.screenId=="expand"){
                 // The gallery shows the live card. Standalone examples have their own authored controls.
                 var card=panel.GetComponentInChildren<WorkshopCard>(true);
@@ -323,6 +324,10 @@ namespace GameLab.UI
             if(active.screen=="codex" && command=="go:village" || active.screen=="settings" && command=="go:title"){Back();return;}
             if(command=="pause" && (!InBattle || Current=="battle/menu" || resultAt>=0))return;
             if(command=="apply" && active.screen=="settings")settingsSnapshot=(root.muted,root.volume,fullscreen);
+            if(command=="start" && !Run && active.screen=="title" && currentPanel.TryGetComponent<TitleMenu>(out var menu)){
+                menu.Choose(()=>{ResetPreview();Show("dialogue");});
+                return;
+            }
             if(command=="start" && active.screen=="title" || command=="new" && active.screen=="result")ResetPreview();
             if(command=="restart" && Current=="battle/menu"){RestartPreview();return;}
             if(currentPanel.TryGetComponent<UiEntrance>(out var entrance))entrance.Finish();

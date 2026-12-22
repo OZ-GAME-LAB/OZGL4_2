@@ -59,6 +59,7 @@ namespace GameLab.UI
         public float Pitch=>Mathf.Min(CellStep.x,CellStep.y);
         public bool CanDrag;
         public bool FitAllCells { get; set; }
+        [Min(1)] public float fittedPitchLimit=MaxPitch;
         readonly List<BagItemView> items=new();
         readonly List<Button> cells=new();
         readonly List<TMP_Text> symbols=new();
@@ -153,7 +154,7 @@ namespace GameLab.UI
             else{
                 var area=scroll.viewport.rect.size;
                 float fit=Mathf.Min(area.x/span.x,area.y/span.y);
-                CellStep=Vector2.one*(FitAllCells?Mathf.Min(fit,MaxPitch):Mathf.Clamp(fit,50.4f,MaxPitch));
+                CellStep=Vector2.one*(FitAllCells?Mathf.Min(fit,fittedPitchLimit):Mathf.Clamp(fit,50.4f,MaxPitch));
             }
             var viewport=scroll.viewport.rect.size;
             var bounds=(Vector2)span*CellStep;

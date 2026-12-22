@@ -158,7 +158,9 @@ public sealed class BattleDemo : MonoBehaviour
         if (!hasMonsters)
             enemies.Add(new EnemySpec(0, 0, "Enemy", enemyHP, enemyAttack));
         // 2026-12-22 12:50 한승범 | 추가: 무한 모드 회차 배율 (적 체력·공격). 스토리 모드·1회차는 그대로
-        enemies = Dungeon.RunMode.ScaleEnemies(enemies);
+        // 12/22 전찬우 · 스폰된 몬스터 배율 중복 방지 · AI 검토 시 사용자에게 공유
+        // enemies = Dungeon.RunMode.ScaleEnemies(enemies);
+        if (!hasMonsters) enemies = Dungeon.RunMode.ScaleEnemies(enemies);
 
         var setup = new BattleSetup(round, grade, enemies, attack, blockAmount);
         IEnemySide enemySide = CreateEnemySide(setup, hasMonsters);

@@ -27,7 +27,9 @@ namespace OZGL4.Monsters
         {
             if (!data || !data.TryGetMonsterRecord(id, out var row) || row.id != id)
                 throw new InvalidOperationException($"몬스터 {id} DB 누락");
-            return row;
+            // 12/22 전찬우 · 회차별 초기 체력·공격력 검증 일치 · AI 검토 시 사용자에게 공유
+            // return row;
+            return Dungeon.RunMode.ForEncounter(row);
         }
 
         public MonsterActionSource(DataManager data, int id, MonsterUnit unit)

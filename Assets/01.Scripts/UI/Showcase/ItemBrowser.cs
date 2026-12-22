@@ -25,29 +25,91 @@ namespace GameLab.UI
         internal bool ViewerButton(Button button)=>inspection && (button==inspection.reset || button==inspection.spin);
         public int Page=>page;
         public int CurrentId => selected < Total ? results[selected].item.Data.id : 0;
+        [Serializable]
+        public struct Section
+        {
+            public string mode;
+            public ButtonFinish tab;
+            public TMP_Text title;
+        }
+        public Section[] sections=Array.Empty<Section>();
+        public TMP_Text tally;
+        string section;
+        int activeTier;
+        int tierMask;
+
         void Awake()
         {
             if(previous)previous.onClick.AddListener(()=>Flip(-1));
             if(next)next.onClick.AddListener(()=>Flip(1));
+            // 추가 분류는 책을 닫거나 경로를 변경하지 않고 선택
+            foreach(var tab in sections)
+            {
+                if(tab.mode is not ("support" or "event"))continue;
+                var mode=tab.mode;
+                tab.tab.GetComponent<Button>().onClick.AddListener(()=>Display(mode,0,panel.search.text));
+            }
         }
+
+        internal void Search(string query)=>Display(section,activeTier,query,CurrentId);
+
+        internal void CycleTier()
+        {
+            int tier=0;
+            if(Total==0)panel.search.SetTextWithoutNotify("");
+            else
+            {
+                for(int level=activeTier+1;level<=3;level++)
+                    if((tierMask & (1<<level))!=0){tier=level;break;}
+            }
+            Display(section,tier,panel.search.text,CurrentId);
+        }
+
         public void Display(string variant,int tier=0,string query="",int focus=0)
         {
-            string filter = query.Trim();
-            int category = variant switch { "weapon" => 0, "guard" => 1, "gem" => 2, "use" => 3, _ => -1 };
-            results.Clear();
-            selected = 0;
-            foreach (var art in library.entries)
+            string filter=query.Trim();
+            ItemCategory? category=variant switch
             {
-                var d = art.item.Data;
-                if (category >= 0 && category != (d.category is ItemCategory.Support or ItemCategory.Event ? 2 : (int)d.category)) continue;
-                if (tier != 0 && tier != (d.category == ItemCategory.Consumable ? 4 : ItemText.ShowTier(d)?(int)d.tier+1:0)) continue;
-                if (d.displayName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                if (d.id == focus) selected = results.Count;
+                "weapon"=>ItemCategory.Weapon,
+                "guard"=>ItemCategory.Armor,
+                "gem"=>ItemCategory.Gem,
+                "use"=>ItemCategory.Consumable,
+                "support"=>ItemCategory.Support,
+                "event"=>ItemCategory.Event,
+                _=>null
+            };
+            section=category.HasValue?variant:"";
+            activeTier=category is ItemCategory.Weapon or ItemCategory.Consumable or ItemCategory.Event ? 0 : tier;
+            results.Clear();
+            selected=tierMask=0;
+            foreach(var art in library.entries)
+            {
+                var d=art.item.Data;
+                if(category.HasValue && category.Value!=d.category)continue;
+                if(d.displayName.IndexOf(filter,StringComparison.OrdinalIgnoreCase)<0)continue;
+                int rank=ItemText.ShowTier(d)?(int)d.tier+1:0;
+                if(rank!=0)tierMask|=1<<rank;
+                if(activeTier!=0 && rank!=activeTier)continue;
+                if(d.id==focus)selected=results.Count;
                 results.Add(art);
             }
-            panel.Find("control_tier_0").texts[0].text = Total == 0 ? "조건 초기화" :
-                tier switch { 0 => "전체 티어", 4 => "소모품", _ => tier + "티어" };
-            page = selected / PageSize;
+            foreach(var tab in sections)
+            {
+                bool current=tab.mode==section;
+                tab.tab.tabSelected=current;
+                tab.tab.Refresh();
+                tab.title.color=current?new Color32(255,216,143,255):new Color32(239,222,197,255);
+            }
+            var selector=panel.Find("control_tier_0");
+            bool canFilter=tierMask!=0 || Total==0 || activeTier>0;
+            selector.anchor.gameObject.SetActive(canFilter);
+            selector.texts[0].text=Total==0?"조건 초기화":activeTier==0?"전체 티어":activeTier+"티어";
+            if(tally)
+            {
+                tally.gameObject.SetActive(!canFilter);
+                tally.text=$"총 {Total}종";
+            }
+            page=selected/PageSize;
             Render();
         }
         void Flip(int dir)
@@ -120,7 +182,7 @@ namespace GameLab.UI
         {
             var stats=panel.Find("panel_j-stats_0");
             var detail=panel.Find("panel_vellum_1");
-            detail.anchor.gameObject.SetActive(true);
+            detail.anchor.gameObject.SetActive(Total>0);
             stats.anchor.gameObject.SetActive(Total>0);
             var entry=Total>0?results[selected]:null;
             bool visible=inspection && inspection.Present(entry);
@@ -150,49 +212,27 @@ namespace GameLab.UI
                 "Burn" or "Weaken" or "Boost"=>d.duration+"턴 지속",
                 "PhysicalDamage" or "Pierce" or "ArcaneDamage" or "SiegeHammer" or "WindBow" or "SteelCrossbow" or "Flail" or "Censer"=>"피해 "+d.value,
                 "Ember" or "MassWeaken" or "SealBuff"=>d.duration+"턴 지속",
-                "RemedyPouch"=>"최대 4병","PulseCore" or "BladeWheel"=>"턴당 1회",
-                "WedgeAmber"=>"그로기 +2","Gate"=>"거리별 변환","GamblerDie"=>"첫 타 +2","EchoPearl"=>"최대 3겹","TwinRuby"=>"직격 +3",
-                "StraightPipe" or "ElbowPipe" or "ForkPipe"=>"연결","Crescent"=>"방어 5 / 10","Feather"=>"첫 방어 +4",
-                "Moonwell"=>"마나 +1","ArenaToken"=>"무기 교체","SealedPact"=>"보석 획득",_=>"–"
+                "RemedyPouch"=>$"최대 {d.value}병","PulseCore" or "BladeWheel"=>"턴당 1회",
+                "WedgeAmber"=>"그로기 +"+d.value,"Gate"=>"거리별 변환","GamblerDie"=>"첫 타 +"+d.value,"EchoPearl"=>"최대 "+d.value+"겹","TwinRuby"=>"직격 +"+d.value,
+                "StraightPipe" or "ElbowPipe" or "ForkPipe"=>"연결","Crescent"=>$"방어 {d.value} / {d.value*2}","Feather"=>"첫 방어 +"+d.value,
+                "None" when d.id==Gauntlet.FadedShard=>"알 수 없음",
+                "Moonwell"=>"마나 +"+d.value,"ArenaToken"=>"무기 교체","SealedPact"=>"보석 획득",_=>"–"
             };
-            detail.texts[2].text=BookRule(d);
+            detail.texts[2].text=BookRule(entry.item);
         }
 
-        static string BookRule(ItemRecord d)
+        static string BookRule(ItemData definition)
         {
-            // 오른쪽 페이지 두 줄에 발동 조건과 결과를 분리
-            if (d.Effect is EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus or EffectKey.RowBlockBonus)
-                return ItemText.GemRule(d.Effect,d.value);
-            switch(d.id)
+            var d=definition.Data;
+            // 도감은 초기 장비 기준. 획득 전에도 필요한 조건은 별도 표기
+            return d.id switch
             {
-                case 11007:return "체력을 잃을 때마다 분노가 1씩 쌓입니다.\n최대 3까지 모아 공격할 때 분노당 피해 +2.";
-                case 13011:return $"인접한 두 무기를 번갈아 쓰면 두 번째 직격에\n피해를 {d.value} 더합니다. 턴마다 한 번 발동합니다.";
-                case 11015:return "그로기 2를 쌓고 매 턴 첫 타에 울림을 남깁니다.\n그 턴에 다른 무기로 같은 적에게 그로기 +2.";
-                case 11016:return "인접 보석으로 힘을 모으고 홍옥·녹옥은 직격마다 발동합니다.\n가방에 빈칸이 있으면 처치 시 반드시, 그로기 중엔 35% 확률로 보석을 캡니다.";
-                case 11017:return "직접 처치 시 피해가 오릅니다. 전투당 최대 2회.\n2회에 철제 권갑, 6회에 기사의 맹세로 진화합니다.";
-                case 13013:return "그로기 1~9인 적에게 인접 무기로 그로기를 쌓으면\n턴마다 한 번, 그로기가 2 더 오릅니다.";
-                case 15008:return $"작은 회복약을 최대 {d.value}병까지 담습니다.\n전투 중 주머니를 누르면 한 병을 마십니다.";
-                case 15009:return $"서로 다른 직격 무기 2종 이상에 닿으면 매 턴 하나를 뽑습니다.\n첫 직격 피해가 당첨된 주사위마다 {d.value} 증가합니다.";
-                case 15010:return $"인접 무기 중 하나를 무작위로 사용합니다.\n두 번째 종류부터 무기 한 종류당 직격 피해 +{d.value}%";
-            }
-            if(!string.IsNullOrWhiteSpace(d.description))
-            {
-                // 두 문장으로 된 긴 설명은 문장 경계에서 줄바꿈
-                int split=d.description.IndexOf(". ",StringComparison.Ordinal);
-                if(split>0 && split==d.description.LastIndexOf(". ",StringComparison.Ordinal))
-                    return d.description.Replace(". ",".\n");
-                return d.description;
-            }
-            return d.effectKey switch {
-                "Mana"=>$"마나를 {d.value} 회복합니다.",
-                "Heal"=>$"체력을 {d.value} 회복합니다.",
-                "Block"=>$"이번 턴에 방어도를 {d.value} 얻습니다.",
-                "Burn"=>$"{d.duration}턴 동안 매 턴 적에게 화상 피해를 {d.value} 줍니다.",
-                "Weaken"=>$"{d.duration}턴 동안 적의 공격력이 {d.value} 감소합니다.",
-                "Boost"=>$"{d.duration}턴 동안 무기 공격력이 {d.value} 증가합니다.",
-                "PhysicalDamage"=>$"적에게 물리 피해를 {d.value} 줍니다.",
-                "Pierce"=>$"적의 방어도를 무시하고 피해를 {d.value} 줍니다.",
-                _=>ItemText.Summary(d,d.value)
+                11015=>"매 턴 첫 공격으로 그로기 2와 울림을 남깁니다.\n같은 턴에 다른 종류의 무기로 그 적의 그로기를\n쌓으면 2만큼 더 쌓입니다.",
+                11016=>"직격할 때마다 홍옥과 녹옥이 발동합니다.\n가방에 빈칸이 있으면 적을 처치할 때 보석을 얻습니다.\n그로기 상태인 적은 처치하지 않아도 35% 확률로 얻습니다.",
+                11017=>"직접 처치하면 기본 피해가 오릅니다. 전투당 최대 2회.\n2회에 철제 권갑, 6회에 기사의 맹세로 진화합니다.",
+                15008=>$"작은 회복약을 최대 {d.value}병까지 담습니다.\n전투 중 주머니를 누르면 한 병을 마십니다.",
+                15009=>$"서로 다른 직격 무기 2종 이상에 닿으면 매 턴 하나를 뽑습니다.\n뽑힌 무기의 첫 직격 피해가 {d.value} 증가합니다.\n같은 무기를 뽑은 주사위 수만큼 중첩됩니다.",
+                _=>ItemText.Rule(new BagItem(0,definition,Vector2Int.zero))
             };
         }
     }

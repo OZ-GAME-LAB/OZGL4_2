@@ -1,0 +1,77 @@
+#if UNITY_EDITOR
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using A=TMPro.TextAlignmentOptions;
+
+namespace GameLab.UI
+{
+    public sealed partial class MemoryLoom
+    {
+        void Icon(Transform p,int i,float x,float y,float size){
+
+            var raw=Art(p,"Growth/ThreadIcons",x,y,size,size);
+            var centers=new Vector2[]{
+                new(204,197),new(553,197),new(901,185),new(1257,206),
+                new(203,532),new(558,536),new(904,530),new(1252,539),
+                new(195,871),new(550,870),new(901,865),new(1276,874)
+            };
+            Vector2 center=centers[i];
+            int z=i==2?335:i==6||i==9||i==10?324:318;
+            raw.uvRect=new Rect((center.x-z/2f)/1448,1-(center.y+z/2f)/1086,z/1448f,z/1086f);
+            raw.color=new Color(1,.96f,.89f,1);
+        }
+        void MakeRow(int i)
+        {
+            int group=i<3?0:1;
+            float x=521+(group==0?(i-1)*322:(i-5)*211);
+            var pick=Box(sections[group].transform,MemoryText.Names[i],x,211,209,154);
+            var area=Fill(pick,104.5f,77,209,154,"FFFFFF00");
+            var selected=Box(pick,"Lit",104.5f,59,160,150);
+            var glow=selected.gameObject.AddComponent<CanvasGroup>();
+            Trim(selected,BagTrim.Style.Pool,80,75,216,216,"FF9D3B64");
+            Metal(selected,TitleRelief.Shape.Star,22,75,14,14);
+            Metal(selected,TitleRelief.Shape.Star,138,75,14,14);
+            var face=Box(pick,"Token",104.5f,59,101,101);
+            Trim(face,BagTrim.Style.Pool,50.5f,50.5f,142,142,"0D0603FF");
+            var crop=Art(face,"Growth/Hoop",50.5f,50.5f,101,101);
+            crop.uvRect=new Rect(.041f,.043f,.916f,.916f);
+            Icon(face,i,50.5f,49,62);
+            var entry=rows[i]=new Row{pick=Click(area),light=glow,art=face};
+            var groupName=Box(pick,"Caption",104.5f,134,204,44);
+            var layout=groupName.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.childAlignment=TextAnchor.MiddleCenter;
+            layout.childControlWidth=true;
+            layout.childControlHeight=false;
+            layout.childForceExpandWidth=layout.childForceExpandHeight=false;
+            layout.spacing=9;
+            entry.name=Label(groupName,MemoryText.Names[i],62,22,136,42,22);
+            entry.rank=Label(groupName,"",157,22,66,38,18,"E4BD83");
+            var rollover=area.gameObject.AddComponent<SilkLight>();
+            var shine=Box(pick,"Hover",104.5f,151,161,6);
+            Line(shine,80,3,150,"F3BE72F0");
+            rollover.halo=shine.gameObject.AddComponent<CanvasGroup>();
+            rollover.halo.alpha=0;
+        }
+        void MakeDialog(){
+            confirm=Shade("Review changes","080406C9");
+            dialog=Center(confirm.transform,"Confirm");
+            reviewFrame=Art(dialog,"Growth/MemoryFrame",960,540,824,720).rectTransform;
+            title=Label(dialog,"",960,298,642,72,40,"FFE9BA",true);
+            reviewTop=Trim(dialog,BagTrim.Style.Rule,960,358,654,1.5f,"C99554AC").rectTransform;
+            reviewBottom=Trim(dialog,BagTrim.Style.Rule,960,644,654,1.5f,"C99554AC").rectTransform;
+            reviewCenter=Fill(dialog,960,501,1,230,"C995546D").rectTransform;
+            for(int i=0;i<entries.Length;i++){
+                var group=Box(dialog,"Change "+(i+1),960,501,292,44);
+                var item=entries[i]=new ReviewEntry{root=group};
+                item.label=Label(group,"",82,22,164,42,23,"F7EAD6",false,A.Left);
+                item.amount=Label(group,"",231,22,122,42,23,"F8CC84",false,A.Right);
+            }
+            question=Label(dialog,"",960,690,618,58,26,"FFE1A1");
+            no=Command(dialog,"돌아가기","gate.388.60",809,782,278,74,25,out keep);
+            yes=Command(dialog,"적용하기","action.278.74",1111,782,278,74,25,out accept);
+            confirm.gameObject.SetActive(false);
+        }
+    }
+}
+#endif

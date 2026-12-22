@@ -3,7 +3,7 @@ namespace GameLab.UI
 {
     public sealed partial class UiShowcase
     {
-        int tier,road,beat;
+        int road,beat;
         ForgeStation forge;
         MerchantCounter merchant;
         BagItem smithItem;
@@ -61,7 +61,7 @@ namespace GameLab.UI
             forge=currentPanel.GetComponent<ForgeStation>();
             merchant=currentPanel.GetComponent<MerchantCounter>();
             browser=currentPanel.GetComponent<ItemBrowser>();
-            if(browser)browser.Display(active.mode,tier,searchQuery);
+            if(browser)browser.Display(active.mode,0,searchQuery);
             if(currentPanel.search){
                 currentPanel.search.restoreOriginalTextOnEscape=false;
                 currentPanel.search.onEndEdit.AddListener(SearchEnded);
@@ -89,7 +89,7 @@ namespace GameLab.UI
         internal bool EditingSearch => currentPanel && currentPanel.search && (currentPanel.search.isFocused || searchEndFrame==Time.frameCount);
 
         void Filter(string query){
-            if(browser)browser.Display(active.mode,tier,query,browser.CurrentId);
+            if(browser)browser.Search(query);
         }
         void Choice(string command){
             var e=samples.Alternative(Current,command);
@@ -135,13 +135,7 @@ namespace GameLab.UI
             if(command=="apply")Record(UiIntent.Apply,active.mode);
             if(merchant && command=="go:map" && fromMarketRoad){Show("map/camp");return;}
             if(command=="trade"){TradePreview();return;}
-            if(command=="tier"){
-                if(browser && browser.Total==0){
-                    tier=0;
-                    currentPanel.search.SetTextWithoutNotify("");
-                }else tier=(tier+1)%5;
-                Filter(currentPanel.search.text);return;
-            }
+            if(command=="tier" && browser){browser.CycleTier();return;}
             if(command=="item-search"){currentPanel.search.ActivateInputField();return;}
             if(command=="enable-fx"||command=="audio"||command=="sound"){
                 root.muted=!root.muted;

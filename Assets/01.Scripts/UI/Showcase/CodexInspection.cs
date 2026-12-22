@@ -10,6 +10,7 @@ namespace GameLab.UI
         IEndDragHandler, IPointerClickHandler
     {
         public InventoryMeshView renderer3D;
+        public RectTransform dial;
         public Button reset,spin;
         public TMPro.TMP_Text spinLabel;
         [Range(0,30)] public float degreesPerSecond=10;
@@ -74,6 +75,7 @@ namespace GameLab.UI
             float front=Mathf.Min(375.6f,372f*art.catalogScale*1.13f);
             float length=Mathf.Min(front,420f*longest/(size.magnitude*1.02f));
             shadowY=length*.5f*size.y/longest+10.8f;
+            if(dial)dial.localRotation=Quaternion.Euler(0,0,reduced?0:-Mathf.Sin(yaw*Mathf.Deg2Rad)*12);
             renderer3D.Show(art,Pose,length,false,Color.white);
         }
         public void Front()
@@ -86,7 +88,7 @@ namespace GameLab.UI
         void Update()
         {
             if(!Application.isPlaying || art==null || !root)return;
-            if(reduced!=root.reduceMotion)SyncMotion();
+            if(reduced!=root.reduceMotion){SyncMotion();Draw();}
             if(owner.HasValue || root.HasModal || root.IsBlocked)return;
             Advance(Mathf.Min(Time.unscaledDeltaTime,.06f));
         }

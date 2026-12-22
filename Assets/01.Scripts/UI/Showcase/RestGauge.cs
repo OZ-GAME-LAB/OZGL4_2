@@ -6,6 +6,7 @@ namespace GameLab.UI
     [DisallowMultipleComponent]
     public sealed class RestGauge : MaskableGraphic
     {
+        public TMPro.TMP_Text currentLabel, nextLabel, gainLabel, capacityLabel;
         [SerializeField] int health=38, heal=10, maximum=48;
 
         public void Display(int current,int recovery,int capacity)
@@ -13,7 +14,23 @@ namespace GameLab.UI
             maximum=Mathf.Max(1,capacity);
             health=Mathf.Clamp(current,0,maximum);
             heal=Mathf.Clamp(recovery,0,maximum-health);
+            if(currentLabel)
+            {
+                currentLabel.text=health.ToString();
+                nextLabel.text=(health+heal).ToString();
+                gainLabel.text=heal>0?$"체력 +{heal}":"최대 체력";
+                capacityLabel.text="/ "+maximum;
+                UpdateRow();
+            }
             SetVerticesDirty();
+        }
+
+        void UpdateRow()
+        {
+            float w=nextLabel.GetPreferredValues(nextLabel.text).x;
+            var rect=capacityLabel.rectTransform;
+            var next=nextLabel.rectTransform;
+            rect.anchoredPosition=new Vector2(next.anchoredPosition.x+w+9,next.anchoredPosition.y);
         }
 
         protected override void OnPopulateMesh(VertexHelper mesh)

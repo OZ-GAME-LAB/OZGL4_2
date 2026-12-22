@@ -41,7 +41,7 @@ namespace GameLab.UI
                     break;
                 case "forge":
                     forge.Open(ui,item??lastForged,Wallet.Gold,false);
-                    Button(2,OpeningEnchant?(forged?"던전 입장":"강화 없이 출발"):forged?UiShowcase.MapReturnCaption:"휴식처로","forge-back");
+                    Button(2,OpeningEnchant?(forged?"던전 입장":"강화 없이 출발"):forged?UiShowcase.MapReturnCaption:"휴식처로 돌아가기","forge-back");
                     break;
                 case "map":PresentMap();break;
             }

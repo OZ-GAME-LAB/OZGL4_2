@@ -294,6 +294,8 @@ public sealed class MonsterSpawner : MonoBehaviour
             return;
         }
 
+        // 12/22 전찬우 · 적 생성 시 회차 배율 적용 · AI 검토 시 사용자에게 공유
+        record = Dungeon.RunMode.ForEncounter(record);
         if (!unit.TryInitialize(record.hp, record.attack))
             Debug.LogWarning($"[MonsterSpawner] 몬스터 ID {monsterId} 의 값으로 {unit.name} 을 초기화하지 못했습니다.", unit);
     }

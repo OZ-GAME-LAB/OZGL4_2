@@ -124,10 +124,15 @@ namespace Dungeon
 
         // ───────────── 칸에 들어갔을 때 ─────────────
 
+        // 12/22 전찬우 · 연습 판 최고 기록 저장 차단 · AI 검토 시 사용자에게 공유
+        internal System.Func<bool> CanRecordBest { get; set; }
+
         private void OnNodeEntered(MapNode node)
         {
             // 2026-12-21 한승범 | 무한 모드 최고 기록 (스토리 모드면 아무것도 안 함)
-            if (RunMode.Record(node.Floor)) Debug.Log($"무한 모드 최고 기록: {RunMode.BestText}");
+            // if (RunMode.Record(node.Floor)) Debug.Log($"무한 모드 최고 기록: {RunMode.BestText}");
+            if ((CanRecordBest?.Invoke() ?? true) && RunMode.Record(node.Floor))
+                Debug.Log($"무한 모드 최고 기록: {RunMode.BestText}");
 
             switch (node.Type)
             {

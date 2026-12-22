@@ -42,30 +42,8 @@ namespace GameLab.UI
             trayDiscard.GetComponentInChildren<TMP_Text>().text = active ? "버리기 취소" : "버리기";
         }
 
-        System.Action<bool> answer;
-        internal void AskTrade(BagItem item,bool sale,int price,System.Action<bool> respond)
-        {
-            if(Show.root.CapturesGameInput || answer!=null)return;
-            leavingLoot=false;
-            discardTarget=null;
-            answer=respond;
-            Show.tooltip.Hide();
-            string action=sale?"판매":"구매";
-            promptQuestion.text=$"{price} G에 {action}하시겠습니까?";
-            cancelLabel.text="취소";
-            acceptLabel.text=action;
-            discardName.text=item.Record.displayName+(item.Enhancement>0?"  +"+item.Enhancement:"");
-            discardHint.text=sale?"판매한 물건은 이 상점에서 다시 살 수 있습니다.":"선택한 가방 칸에 넣습니다.";
-            PreviewItems(item,1);
-            Show.root.OpenModal(discardPrompt,discardCancel.gameObject);
-        }
         internal bool CancelPrompt(){
             if(!discardPrompt || !discardPrompt.activeSelf || !Show.root.HasModal)return false;
-            CloseDiscard();
-            return true;
-        }
-        internal bool CancelTrade(){
-            if(answer==null)return false;
             CloseDiscard();
             return true;
         }
@@ -76,9 +54,6 @@ namespace GameLab.UI
             leavingLoot=resettingLoot=false;
             discardTarget = null;
             SetDiscardMode(false);
-            var pending=answer;
-            answer=null;
-            pending?.Invoke(false);
         }
 
         void PreviewItems(BagItem single, int total)
@@ -195,13 +170,6 @@ namespace GameLab.UI
         void ConfirmDiscard()
         {
             if (!discardPrompt.activeSelf || !Show.root.HasModal) return;
-            if(answer!=null){
-                var pending=answer;
-                answer=null;
-                CloseDiscard();
-                pending(true);
-                return;
-            }
             if(resettingLoot){
                 CloseDiscard();
                 ResetTray();

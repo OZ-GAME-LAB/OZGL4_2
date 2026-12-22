@@ -104,6 +104,16 @@ namespace Dungeon
 
         // ───────────── 전투·화면에서 쓰는 도우미 ─────────────
 
+        // 12/22 전찬우 · 스폰과 전투 검증에 같은 회차 수치 사용 · AI 검토 시 사용자에게 공유
+        public static MonsterRecord ForEncounter(MonsterRecord record)
+        {
+            float scale = EnemyScale;
+            if (scale <= 1f) return record;
+            record.hp = Mathf.RoundToInt(record.hp * scale);
+            record.attack = Mathf.RoundToInt(record.attack * scale);
+            return record;
+        }
+
         /// <summary>
         /// 적 체력·공격에 회차 배율을 곱한 새 목록. 배율이 1이면 받은 목록을 그대로 돌려준다.
         /// 전투를 만드는 쪽(BattleDemo)에서 적 목록을 만든 직후 한 번 부르면 된다.

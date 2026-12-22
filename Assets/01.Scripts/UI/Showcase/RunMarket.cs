@@ -102,7 +102,7 @@ namespace GameLab.UI
         bool Unavailable(BagItem item,bool sale)=>show.Run && !sale && show.Run.PendingEffect(item.Record);
         void ConnectGrids(bool active)
         {
-            if(!active)show.inventory.CancelTrade();
+            if(!active)receipt.Cancel();
             Hook(bag.grid,stock,PlaceOwned);
             Hook(stock,bag.grid,PlaceGoods);
             void Hook(BagGrid src,BagGrid dst,Action<BagItem,BagItem> place){
@@ -139,14 +139,13 @@ namespace GameLab.UI
             show.inventory.LiftSound();
             bool sell=v.owner==bag.grid;
             var item=v.entry.source;
-            title.text=NameOf(item);
-            body.text=Effect(item);
-            status.color=Ready;
-            balance.text=(sell?"판매가    ":"구매가    ")+shelf.Price(item)+" G";
-            if(sell)status.text=item.Bottles>0?"회복약을 다 쓰면 판매할 수 있어요.":"가방 안에서 정리하거나 끌어서 판매하세요.";
-            else if(Unavailable(item,false)){status.color=Blocked;status.text="전투 효과 준비 중 · 구매 불가";}
-            else if(shelf.Price(item)>wallet){status.color=Blocked;status.text=(shelf.Price(item)-wallet)+" G 더 필요해요.";}
-            else status.text="구매할 물건을 가방에 놓으세요.";
+            Detail(item);
+            int amount=shelf.Price(item);
+            string help=sell?"가방 안에서 옮기거나 진열대에 놓으세요.":"살 물건을 가방에 놓으세요.";
+            string error=sell && item.Bottles>0?"회복약을 다 쓰면 판매할 수 있어요.":
+                Unavailable(item,sell)?"전투 효과 준비 중 · 구매 불가":
+                !sell && amount>wallet?$"{amount-wallet} G 더 필요해요.":null;
+            Quote(sell?"판매가":"구매가",amount+" G",error??help,error!=null);
         }
         void StopMove(BagItemView v,bool valid)
         {
@@ -169,7 +168,9 @@ namespace GameLab.UI
             Choose(item,sale,pose);
             if(!ReadyToTrade)return;
             var pending=offer;
-            show.inventory.AskTrade(item,sale,offer.Amount,yes=>{
+            show.tooltip.Hide();
+            receipt.transform.SetParent(show.root.popupLayer,false);
+            receipt.Ask(show.root,item,show.inventory.library.Find(item)?.sprite,sale,offer.Amount,wallet,yes=>{
                 if(pending!=offer || !show)return;
                 if(yes)show.Run.Trade();
                 else Idle();

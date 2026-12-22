@@ -17,15 +17,22 @@ namespace GameLab.UI
         public const float Duration=2.24f;
         float reveal=1, shade=1, curtain, time=-1;
 
+        ThreadBadge thread;
         RectTransform banner, awards;
         Vector2 bannerHome, awardsHome;
         Vector3 bannerScale;
 
         public void Bind(string caption,Vector3Int chests,string xp)
         {
+            Bind(caption,chests,xp,null,0,false,false);
+        }
+
+        internal void Bind(string caption,Vector3Int chests,string xp,UiRoot root,long delta,bool boss,bool first)
+        {
             if(levelUp)levelUp.gameObject.SetActive(false);
+            if(thread)thread.gameObject.SetActive(false);
             title.text=caption;
-            // 등급별 묶음과 경험치만 가운데 정렬
+            // 실제로 받은 보상만 가운데 정렬
             const float gap=28;
             float width=0;
             for(int i=0;i<counts.Length;i++){
@@ -44,6 +51,12 @@ namespace GameLab.UI
                 experience.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,experience.preferredWidth+4);
                 width+=experience.rectTransform.rect.width+gap;
             }
+            float threadWidth=0;
+            if(delta>0){
+                if(!thread)thread=ThreadBadge.Create("ThreadAward",earnings.transform);
+                threadWidth=thread.Award(root,delta,boss,first);
+                width+=threadWidth+gap;
+            }
             float half=Mathf.Max(0,width-gap)*.5f;
             float left=-half;
             foreach(var label in counts){
@@ -53,7 +66,8 @@ namespace GameLab.UI
                 left+=icon.rect.width+label.rectTransform.rect.width+gap;
             }
             var line=experience.rectTransform;
-            line.anchoredPosition=new Vector2(half-line.rect.width*.5f,line.anchoredPosition.y);
+            line.anchoredPosition=new Vector2(left+line.rect.width*.5f,line.anchoredPosition.y);
+            if(delta>0)thread.Position(half-threadWidth*.5f,line.anchoredPosition.y);
             ruleStart=width>0?half*earnings.transform.localScale.x+26:0;
             SetVerticesDirty();
         }
@@ -67,6 +81,7 @@ namespace GameLab.UI
                 awardsHome=awards.anchoredPosition;
                 bannerScale=banner.localScale;
             }
+            if(thread && thread.gameObject.activeSelf)thread.Sample(seconds,reduced);
             time=reduced?-1:seconds;
             float t=reduced?1:seconds;
             float appear=unfold.Evaluate(Mathf.Clamp01(t/.48f));

@@ -12,14 +12,15 @@ namespace GameLab.UI
         static readonly Color ivory = new Color(1, .966f, .857f);
         Color hue;
         VertexHelper vh;
-        float age, push, seconds, impact, stamp;
+        float age, push, seconds, impact, stamp, waveRadius;
         int rank;
 
-        internal void Arrive(float elapsed, float pan)
+        internal void Arrive(float elapsed, float pan, float radius)
         {
             phase = Phase.Arrival;
             age = elapsed;
             push = pan;
+            waveRadius = radius;
             SetVerticesDirty();
         }
 
@@ -278,6 +279,80 @@ namespace GameLab.UI
             Star(moon + new Vector2(-14 + lane * 32, 99 - lane * 198), 11, ice, .46f * Burn((lane - .5f) * 4), .72f);
         }
 
+        // 1080 × 720 원화에서 금속 테두리 안쪽까지의 거리
+        const float Left = -309.6f, Right = 736.4f, Top = 187, Bottom = -499;
+
+        void TraceEdge(Vector2 normal, float inset, Vector2 along, float span)
+        {
+            float d = waveRadius * waveRadius - inset * inset;
+            if (d <= 0) return;
+            float x = Mathf.Sqrt(d);
+            if (x > span + 105) return;
+            float tip = Ease(0, 85, x) * (1 - Ease(span - 26, span + 21, x));
+            Vector2 p = normal * inset + along * x;
+            var tone = Color.Lerp(ice, cream, Ease(0, span, x));
+            Star(p, 16, ivory, tip * .82f, age * .38f);
+            Spot(p, 43, tone, tip * .22f);
+            for (int i = 0; i < 10; i++)
+            {
+                float offset = 10 * i;
+                if (x < offset) break;
+                float position = x - offset;
+                if (position > span) continue;
+                float light = (1 - i * .1f) * Ease(0, 32, position) * (1 - Ease(span - 31, span, position));
+                var q = p - along * offset;
+                Streak(q, along * 12.5f, 2.4f, cream, .54f * light);
+                Streak(q, along * 13.5f, 11f, tone, .079f * light);
+            }
+        }
+
+        void WakeCorner(float x, float y)
+        {
+            var p = new Vector2(x, y);
+            float distance = waveRadius - p.magnitude;
+            if (distance < -63 || distance > 217) return;
+            float shine = Ease(-60, 15, distance) * (1 - Ease(15, 211, distance)) * (1 - Ease(1.81f, 2.015f, age));
+            Star(p, 17 + shine * 9, cream, shine, -.34f + .57f * shine);
+            Spot(p, 46, cream, shine * .171f);
+        }
+
+        void Unseal()
+        {
+            if (waveRadius <= 128 || age >= 2.015f) return;
+            TraceEdge(Vector2.up, Top, Vector2.left, -Left);
+            TraceEdge(Vector2.up, Top, Vector2.right, Right);
+            TraceEdge(Vector2.down, -Bottom, Vector2.left, -Left);
+            TraceEdge(Vector2.down, -Bottom, Vector2.right, Right);
+            TraceEdge(Vector2.left, -Left, Vector2.up, Top);
+            TraceEdge(Vector2.left, -Left, Vector2.down, -Bottom);
+            TraceEdge(Vector2.right, Right, Vector2.up, Top);
+            TraceEdge(Vector2.right, Right, Vector2.down, -Bottom);
+            WakeCorner(Left + 11, Top - 11);
+            WakeCorner(Right - 11, Top - 11);
+            WakeCorner(Left + 11, Bottom + 11);
+            WakeCorner(Right - 11, Bottom + 11);
+
+            // 빛이 지나갈 때만 잔광 표시
+            float tail = 1 - Ease(1.78f, 2.015f, age);
+            for (int i = 0; i < 143; ++i)
+            {
+                float seed = Hash(39 * i + 73);
+                float x = Mathf.Lerp(Left, Right, seed);
+                float y = Mathf.Lerp(Bottom, Top, Hash(113 * i + 92));
+                var p = new Vector2(x, y);
+                float offset = waveRadius - p.magnitude;
+                if (offset < -29 || offset > 186 || p.sqrMagnitude < 25281) continue;
+                float life = Sat((offset + 29) / 215);
+                float shine = tail * Ease(0, .19f, life) * (1 - Ease(.19f, 1, life));
+                float variance = Hash(i * 11 + 89);
+                var tone = i % 3 == 0 ? cream : ice;
+                var drift = p.normalized * (6 + 19 * variance) + Vector2.up * 9;
+                p += drift * life;
+                if (i % 9 == 3) Star(p, 7 + 5 * variance, tone, shine * .69f, seed + life * .8f);
+                else Streak(p, drift * .119f, 1.1f + variance * 1.6f, tone, shine * .62f);
+            }
+        }
+
         void Opening(float t, float pan)
         {
 
@@ -375,7 +450,8 @@ namespace GameLab.UI
                     if (i % 6 == 0) Star(pos, 6 + u * 8, cream, e * .77f, v + i);
                     else Spot(pos, 2.2f + u * 1.9f, ice, e * .78f);
                 }
-                float u1 = Ease(1.16f, 1.59f, t);
+                Unseal();
+                float u1 = Ease(1.23f, 1.747f, t);
                 for (int i = -1; i < 2; i += 2)
                     Star(new Vector2(213.4f + 451 * i * u1, -175.4f), 13, cream, .88f * Mathf.Sin(u1 * 3.1415926f), .07f);
             }

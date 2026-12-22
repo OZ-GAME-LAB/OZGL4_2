@@ -25,6 +25,7 @@ namespace GameLab.UI
     {
         public string key;
         public RectTransform anchor;
+        public bool usePrefabLayout;
         public Image graphic;
         public TMP_Text[] texts;
         public UiControl control;
@@ -34,6 +35,17 @@ namespace GameLab.UI
             var rect=data.rect;
             anchor.gameObject.SetActive(true);
             anchor.SetAsLastSibling();
+            if(usePrefabLayout)
+            {
+                // 시설 전용 프리팹의 배치와 장식 유지
+                if(control)
+                {
+                    control.command=data.command;
+                    ButtonFinish.SetAvailable(control.button,!data.disabled);
+                    if(texts.Length>0 && data.labels.Length>0)texts[0].text=data.labels[0].text;
+                }
+                return;
+            }
             Place(anchor,rect);
             if(control){
                 control.command=data.command;

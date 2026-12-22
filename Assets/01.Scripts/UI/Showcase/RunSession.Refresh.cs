@@ -43,14 +43,13 @@ namespace GameLab.UI
         internal bool ReplaceGoods(RunSession run)
         {
             if (!interactive || !show || !counter.gameObject.activeInHierarchy || shelf==null ||
-                player.IsExpanding || show.root.HasModal) return false;
+                player.IsExpanding || receipt.Pending) return false;
             var next = run.OpenStock(shelf);
-            if (next == null) { Idle(); note.text="새로 진열할 상품이 없어요."; return false; }
+            if (next == null) { Idle("새로 진열할 상품이 없어요."); return false; }
             Clear();
             shelf = next;
             Draw();
-            Idle();
-            note.text="상품을 새로 채웠어요.";
+            Idle("상품을 새로 채웠어요.");
             return true;
         }
     }

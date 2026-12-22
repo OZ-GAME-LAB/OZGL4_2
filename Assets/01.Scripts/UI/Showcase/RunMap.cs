@@ -442,7 +442,7 @@ namespace GameLab.UI
 
         void PresentMap()
         {
-            routes.Present(Page, map, Root.reduceMotion);
+            routes.Present(Page, map, Root.reduceMotion, Endless ? loop : 0);
             OfferDiscovery();
         }
 
@@ -472,7 +472,7 @@ namespace GameLab.UI
             var labels = Widget(key).texts;
             for (int i = 0; i < Math.Min(labels.Length, values.Length); i++) labels[i].text = values[i];
         }
-        internal void Present(UiPanel panelView, MapController source, bool still)
+        internal void Present(UiPanel panelView, MapController source, bool still, int loop = 0)
         {
             page = panelView;
             int floor = source.Current?.Floor ?? 0;
@@ -513,7 +513,10 @@ namespace GameLab.UI
             }
             Display(source, SelectNode, still);
             Button(2, "선택 위치", "center", Selected != null);
-            SetLabels("panel_j-header_0", floor > 0 ? $"제{floor}층   /   {map.Data.FloorCount}층" : "던전 입구", "탐험 지도");
+            string location = floor > 0 ? $"제{floor}층" : "던전 입구";
+            string caption = loop > 0 ? $"{loop}회차   ·   {location}" :
+                floor > 0 ? $"{location}   /   {map.Data.FloorCount}층" : location;
+            SetLabels("panel_j-header_0", caption, "탐험 지도");
         }
 
         void SelectNode(MapNode node)
