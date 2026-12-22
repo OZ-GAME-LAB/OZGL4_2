@@ -10,7 +10,8 @@ using UnityEngine.Events;
 ///
 /// 규칙 (수치는 Inspector 에서 조정)
 /// - 해금: 일반 진행(투기장 밖)에서 중간보스 전투를 이기면 열린다 (IsUnlocked / Unlocked 이벤트). 잠겨 있으면 StartArena 가 거절한다.
-/// - 상대: 1전 일반 무리 → 2전 엘리트 → 3전 중간보스 (기본값. 몬스터 시트 7라운드에 세 등급 무리가 모두 있다).
+/// - 상대: 1전 일반 → 2전 엘리트 → 3전 중간보스 (기본값). 전투마다 몬스터 무리 시트에서 그 등급(grade)의 무리를
+///   라운드와 상관없이 무작위로 하나 고른다.
 /// - 최대 3연승. 3전을 모두 이기면 Cleared 로 끝난다.
 /// - 연속 전투: 이기면 바로 다음 전투가 열린다 (결과 버튼 BattleDemo.Finish 다음 프레임).
 /// - 전투 사이에 HP 를 회복하지 않는다. MP 채우기·방어도 초기화는 평소처럼 전투 턴 규칙이 한다.
@@ -29,13 +30,11 @@ using UnityEngine.Events;
 /// </summary>
 public sealed class ArenaRun : MonoBehaviour
 {
-    /// <summary>투기장 한 판의 상대 (층 = 몬스터 시트 라운드, 등급)</summary>
+    /// <summary>투기장 한 판의 상대 등급. 이 등급의 몬스터 무리 중 하나가 무작위로 나온다</summary>
     [Serializable]
     public struct Fight
     {
-        [Tooltip("몬스터 시트 라운드(층). 이 라운드의 해당 등급 무리가 나온다")]
-        [Min(0)] public int round;
-        [Tooltip("몬스터 등급")]
+        [Tooltip("몬스터 무리 등급 (일반 / 엘리트 / 중간보스 / 최종보스). 이 등급 무리 중 하나가 무작위로 나온다")]
         public MonsterGrade grade;
     }
 
@@ -78,12 +77,12 @@ public sealed class ArenaRun : MonoBehaviour
     [SerializeField] private BattleChestDropper chestDropper;
 
     [Header("규칙")]
-    [Tooltip("연속으로 치를 전투 상대. 위에서부터 차례로 싸운다 (기본: 일반 → 엘리트 → 중간보스, 모두 7라운드)")]
+    [Tooltip("연속으로 치를 전투 상대 등급. 위에서부터 차례로 싸운다 (기본: 일반 → 엘리트 → 중간보스)")]
     [SerializeField] private List<Fight> fights = new List<Fight>
     {
-        new Fight { round = 7, grade = MonsterGrade.Normal },
-        new Fight { round = 7, grade = MonsterGrade.Elite },
-        new Fight { round = 7, grade = MonsterGrade.MidBoss },
+        new Fight { grade = MonsterGrade.Normal },
+        new Fight { grade = MonsterGrade.Elite },
+        new Fight { grade = MonsterGrade.MidBoss },
     };
     [Tooltip("최대 연승 수. 전투 목록이 더 길어도 이 수만큼만 싸운다")]
     [SerializeField, Range(1, MaxWinsLimit)] private int maxWins = MaxWinsLimit;
@@ -144,6 +143,12 @@ public sealed class ArenaRun : MonoBehaviour
 
     /// <summary>지금 몇 번째 전투인지 (1부터. 도전 전이면 0)</summary>
     public int CurrentFight { get; private set; }
+
+    /// <summary>지금 전투에 나온 몬스터 무리 ID (시트 MonsterGroup. 무리를 못 골랐으면 0)</summary>
+    public int CurrentGroupId { get; private set; }
+
+    /// <summary>지금 전투에 나온 몬스터 무리 이름 (UI 의 상대 이름 표시용)</summary>
+    public string CurrentGroupName { get; private set; } = string.Empty;
 
     /// <summary>이번 도전의 전체 전투 수 (전투 목록과 최대 연승 수 중 작은 값)</summary>
     public int FightCount => Mathf.Min(fights.Count, maxWins);
@@ -340,8 +345,25 @@ public sealed class ArenaRun : MonoBehaviour
     {
         Fight fight = fights[CurrentFight];
         CurrentFight++;
-        Debug.Log($"[ArenaRun] {CurrentFight}/{FightCount} 번째 전투 ({fight.round}층 {fight.grade})", this);
-        battleDemo.Begin(fight.round, fight.grade);
+
+        // 그 등급의 무리 중 하나를 라운드와 상관없이 무작위로 고른다
+        var dm = DataManager.Instance;
+        if (dm != null && dm.TryPickMonsterGroup(fight.grade, out MonsterGroupRecord group))
+        {
+            CurrentGroupId = group.id;
+            CurrentGroupName = group.displayName;
+            Debug.Log($"[ArenaRun] {CurrentFight}/{FightCount} 번째 전투 ({fight.grade} · 무리 {group.id} {group.displayName})", this);
+            battleDemo.BeginGroup(group.id, fight.grade, group.minRound);
+        }
+        else
+        {
+            // 그 등급 무리가 시트에 없으면 스포너 기본 무리로 대신 싸운다
+            CurrentGroupId = 0;
+            CurrentGroupName = string.Empty;
+            Debug.LogWarning($"[ArenaRun] {fight.grade} 등급 몬스터 무리가 없어 스포너 기본 무리로 전투합니다. 시트 MonsterGroup 탭을 확인하세요.", this);
+            battleDemo.Begin(0, fight.grade);
+        }
+
         FightStarted?.Invoke(CurrentFight, fight.grade);
         fightStarted?.Invoke(CurrentFight);
     }

@@ -150,6 +150,15 @@ public sealed class BattleDemo : MonoBehaviour
         StartBattle(round, grade, stage.BuildFor(round, grade));
     }
 
+    // 몬스터 무리 ID 를 정해 전투를 시작한다. 투기장처럼 등급별 무리를 미리 골라 둔 곳에서 쓴다.
+    // round 는 전투 정보(BattleSetup)에만 들어가고 무리 선택에는 쓰지 않는다.
+    public void BeginGroup(int groupId, MonsterGrade grade, int round = 0)
+    {
+        if (!enabled) return;
+        EndCurrentBattle();
+        StartBattle(round, grade, stage.BuildGroup(groupId));
+    }
+
     // 적 목록으로 진행을 만들고 무대·화면을 연결한 뒤 시작한다.
     // 몬스터가 하나도 없으면 Inspector 의 enemyHP / enemyAttack 으로 된 가상의 적 하나와 싸운다.
     private void StartBattle(int round, MonsterGrade grade, List<EnemySpec> enemies)
