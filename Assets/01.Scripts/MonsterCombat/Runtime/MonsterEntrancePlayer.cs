@@ -14,7 +14,7 @@ namespace OZGL4.Monsters
         readonly Vector3 origin;
         readonly float scale;
         readonly KnightVeil knight;
-        readonly List<(SkinnedMeshRenderer skin, Material original, Material veil, bool hidden)> parts = new();
+        readonly List<(Renderer skin, Material original, Material veil, bool hidden)> parts = new();
         static readonly int Phase = Shader.PropertyToID("_Phase");
         static readonly int Root = Shader.PropertyToID("_Root");
         static readonly int Space = Shader.PropertyToID("_VeilSpace");
@@ -51,8 +51,10 @@ namespace OZGL4.Monsters
                 wingDust = new DragonWingDust(view.transform, art, slot);
             knight = view.GetComponent<KnightVeil>();
             if (knight) knight.BeginEntry(view);
-            foreach (var skin in view.Model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            foreach (var skin in view.Model.GetComponentsInChildren<Renderer>())
             {
+                // 비행 전 대기 중에는 뼈에 붙인 드래곤 장식도 몸체와 함께 숨긴다.
+                if (skin is not SkinnedMeshRenderer && (!art || skin is not MeshRenderer)) continue;
                 if (!skin.enabled || !skin.sharedMaterial) continue;
                 Material veil = null;
                 if (data.dissolve)
