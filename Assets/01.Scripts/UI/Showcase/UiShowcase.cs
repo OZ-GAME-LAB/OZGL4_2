@@ -244,6 +244,8 @@ namespace GameLab.UI
         {
             panel.transform.SetParent(root.screens,false);
             panel.Render(data.layout);
+            if (panel.screenId=="result" && panel.GetComponentInChildren<EndingStill>(true) is EndingStill still)
+                still.Show(null);
             if(panel.screenId=="title" && panel.TryGetComponent<TitleMenu>(out var home))
                 home.Present(this,data);
             if(panel.screenId=="expand"){

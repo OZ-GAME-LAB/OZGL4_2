@@ -91,16 +91,27 @@ namespace GameLab.UI
         void ShowEnding()
         {
             if(story?.Final==null || ui.Current!="result")return;
-            var (ending,title,words)=story.Final switch{
-                "hunger" when story.Survived=>("생환","왼손","“……종이만요.”"),
+            PresentEnding(ui,story.Survived ? "survivor" : story.Final);
+        }
+
+        internal static void PresentEnding(UiShowcase owner, string path)
+        {
+            var (ending,title,words)=path switch{
+                "survivor"=>("생환","왼손","“……종이만요.”"),
                 "hunger"=>("포식","첫 종이 울릴 때","“오른쪽.”"),
                 "release"=>("해방","한 땀","“아뇨. 거긴 그대로 둬 주세요.”"),
                 _=>("우정","빵 두 개","“빵 두 개 주세요.”")
             };
-            SetLabels("panel_vellum_0","던전 클리어    ·    "+ending,title,words);
-            if(story.Final!="hunger" || story.Survived)return;
-            var scene=ui.samples.Resolve("result/loss");
-            var room=Widget("room_journey_0");
+            var panel=owner.currentPanel;
+            var fields=panel.Find("panel_vellum_0").texts;
+            fields[0].text="던전 클리어    ·    "+ending;
+            fields[1].text=title;
+            fields[2].text=words;
+            var room=panel.Find("room_journey_0");
+            var still=panel.GetComponentInChildren<EndingStill>(true);
+            if(still)still.Show(path);
+            if(path!="hunger")return;
+            var scene=owner.samples.Resolve("result/loss");
             if(scene?.layout==null || room==null || !room.graphic)return;
             foreach(var art in scene.layout)
                 if(art.key==room.key && art.sprite)room.graphic.sprite=art.sprite;
