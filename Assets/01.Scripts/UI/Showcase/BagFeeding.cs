@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace GameLab.UI
 {
-    // 드래그 연출 전용. 소유권, 수량, 능력치 유지
+    // 지퍼에 놓은 물건만 드래그 종료 시점에 버린다. 이후에는 외형과 대사만 쓴다.
     [System.Serializable]
     internal sealed class BagFeeding
     {
@@ -20,15 +20,17 @@ namespace GameLab.UI
         BagItemView source;
         BagItem item;
         ItemAppearance meal;
+        string line;
         float eager, startSwallow, opening, watch, priorT, originalSize;
         Vector2 led, origin;
         Quaternion startTilt;
-        bool zipped, swallowing, watching, weapon, drink;
+        bool zipped, swallowing, watching, offered, weapon, drink;
         int voice;
 
         static readonly int Flight = Shader.PropertyToID("_Flight");
         static readonly int Gate = Shader.PropertyToID("_GateSpec");
         static readonly int Pulse = Shader.PropertyToID("_PulseSpec");
+        const float OpenThreshold=.28f;
         float Tempo => weapon ? 1.22f : drink ? .963f : 1;
         RectTransform Layer => desk.Show.root.dragLayer;
         Vector2 Center(Component c)
@@ -45,9 +47,12 @@ namespace GameLab.UI
         }
         static float Swing(float time,float speed,float fall)=>time<0?0:Mathf.Sin(time*speed)*Mathf.Exp(-time*fall);
 
-        bool Allowed => desk && desk.Show && buddy && !buddy.Stitched && buddy.isActiveAndEnabled &&
-            desk.Show.Current=="bag" && !desk.Sorting && !desk.Expanding &&
-            !desk.Show.root.HasModal && !desk.Show.root.reduceMotion;
+        bool Allowed => desk && desk.isActiveAndEnabled && desk.Show && desk.CanFeed &&
+            buddy && buddy.isActiveAndEnabled && buddy==desk.Show.Bag && !buddy.Stitched && !buddy.Folded &&
+            !buddy.Arriving && !(buddy.Direction && buddy.Direction.Busy) &&
+            !desk.Show.root.HasModal && !desk.Show.root.IsBlocked;
+        bool HasSource => source && source.isActiveAndEnabled && item!=null && source.entry?.source==item;
+        bool Edible => item.CanRemove && item.Record.category!=ItemCategory.Event;
 
         internal void Begin(InventoryDesk owner,BagItemView view,ItemAppearance art)
         {
@@ -56,7 +61,8 @@ namespace GameLab.UI
                 !owner.Lifted || !owner.Lifted.isActiveAndEnabled || !owner.Lifted.model.Visible)return;
             desk=owner;
             buddy=owner.Show.Bag;
-            if(!Allowed || !buddy.face || !buddy.face.jaw || view.entry?.source==null){
+            if(!Allowed || !buddy.face || !buddy.face.jaw || view.entry?.source==null ||
+                owner.Model.Find(view.entry.source.Uid)!=view.entry.source){
                 buddy=null;
                 desk=null;
                 return;
@@ -80,8 +86,9 @@ namespace GameLab.UI
 
         internal bool Offer(BagItemView view,PointerEventData e)
         {
-            if(!watching || view!=source || !Allowed || eager<.28f || view.entry?.source!=item ||
-                !desk.Lifted || !desk.Lifted.model.Visible)return false;
+            if(!watching || view!=source || !Allowed || !HasSource ||
+                !desk.Lifted || !desk.Lifted.model.Visible || buddy.face.HitsEye(e.position) ||
+                (Edible && eager<OpenThreshold))return false;
             var jaw=buddy.face.jaw.rectTransform;
             if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(jaw,e.position,e.pressEventCamera,out var point))return false;
             var q=point-jaw.rect.center;
@@ -89,38 +96,72 @@ namespace GameLab.UI
             origin=Center(desk.Lifted)-Center(jaw);
             originalSize=desk.Lifted.Length;
             startTilt=desk.Lifted.Rotation;
-            swallowing=true;
+            offered=true;
+            return true;
+        }
+
+        internal void End(BagItemView view,bool valid)
+        {
             watching=false;
+            if(!offered)return;
+            offered=false;
+            if(!valid || !Allowed || desk.Show.root.CapturesGameInput || view!=source ||
+                !HasSource || desk.Model.Find(item.Uid)!=item){
+                Cancel();
+                return;
+            }
+            line=MealLine(item);
+            if(!Edible){
+                FinishMeal();
+                return;
+            }
+
+            // Remove가 Changed를 알리면 Refresh가 같은 프레임에 원래 뷰를 다른 물건에 재사용한다.
+            var inventory=desk.Model;
+            var target=item;
+            source=null;
+            item=null;
+            if(!inventory.Remove(target) || !Allowed){
+                Cancel();
+                return;
+            }
+            Debug.Assert(inventory.Find(target.Uid)==null);
+            if(desk.Show.root.reduceMotion){
+                FinishMeal();
+                return;
+            }
+            swallowing=true;
             priorT=-1;
             startSwallow=Time.unscaledTime;
             morsel.transform.SetParent(Layer,false);
             crumbs.transform.SetParent(Layer,false);
             morsel.gameObject.SetActive(true);
-            return true;
         }
 
-        internal void End(BagItemView view)
+        void FinishMeal()
         {
-            watching=false;
-            if(swallowing && source==view)source.SetCarried(true);
+            var speaker=buddy;
+            var text=line;
+            Cancel();
+            if(speaker && !string.IsNullOrEmpty(text))speaker.MealComment(text);
         }
 
         internal void Cancel()
         {
-            if(swallowing && source && source.entry?.source==item)source.SetCarried(false);
             if(buddy && buddy.face && buddy.face.jaw && buddy.face.jaw.material==lipMat)
-            buddy.face.jaw.material=original;
+                buddy.face.jaw.material=original;
             if(swallowing){
                 if(morsel){morsel.gameObject.SetActive(false);morsel.transform.SetParent(desk.transform,false);}
                 if(crumbs){crumbs.gameObject.SetActive(false);crumbs.transform.SetParent(desk.transform,false);}
             }
             if(lipMat)lipMat.SetVector(Flight,Vector4.zero);
-            watching=swallowing=zipped=false;
+            watching=swallowing=offered=zipped=false;
             watch=eager=opening=0;
             led=Vector2.zero;
             source=null;
             item=null;
             meal=null;
+            line=null;
             buddy=null;
             desk=null;
         }
@@ -144,10 +185,11 @@ namespace GameLab.UI
         internal void Tick(float delta)
         {
             if(ReferenceEquals(desk,null))return;
-            if(!Allowed || !source || !source.isActiveAndEnabled || source.entry?.source!=item || (!watching && !swallowing && watch<.001f)){
+            if(!Allowed || !swallowing && (!HasSource || !watching && watch<.001f)){
                 Cancel();
                 return;
             }
+            if(!swallowing && !Edible)return;
             delta=Mathf.Clamp(delta,0,.055f);
             float now=Time.unscaledTime;
             var jaw=buddy.face.jaw;
@@ -158,6 +200,14 @@ namespace GameLab.UI
             var icon2=dragging?Center(desk.Lifted):p0;
             Vector2 offset=Vector2.Lerp(icon2,buddy.grid.PointerCenter,.80f)-p0;
             float reach=dragging?1-Smooth(36,131,new Vector2(offset.x,offset.y*1.10f).magnitude):0;
+            if(desk.Show.root.reduceMotion){
+                if(swallowing){FinishMeal();return;}
+                eager=reach;
+                opening=eager>=OpenThreshold?.67f:0;
+                buddy.face.ShowMeal(buddy.face.Pose,opening);
+                lipMat.SetVector(Flight,new Vector4(0,opening,0,0));
+                return;
+            }
             if(!swallowing){
                 eager=Mathf.Lerp(eager,reach,1-Mathf.Exp(-delta*17.5f));
                 watch=Mathf.Lerp(watch,dragging?1:0,1-Mathf.Exp(-delta*13));
@@ -268,7 +318,76 @@ namespace GameLab.UI
                 crumbs.rectTransform.localPosition=newPos;
                 crumbMat.SetVector(Flight,new Vector4(2,a+.011f,drink?.62f:weapon&&t<.65f?.48f:.86f,0));
             }
-            if(t>=1.65f)Cancel();
+            if(t>=1.65f)FinishMeal();
         }
+
+        static string MealLine(BagItem item) => item.Record.id switch
+        {
+            11001 => "네 엄지 닿던 데만 반질반질하네.",
+            11002 => "나 입 다물면 안에서 비 와.",
+            11003 => "어디 갔지? …아, 넘어갔다.",
+            11004 => "쟤도 나 쳐다봤어. 아, 나구나.",
+            11005 => "불 끄는 법부터 읽을걸.",
+            11006 => "나 이제 웃으면 무섭겠다.",
+            11007 => "얘 또 살아나면 네가 꺼내.",
+            11008 => "눈 감아도 달이 떠.",
+            11009 => "지퍼까지 딸려 들어갈 뻔했잖아.",
+            11010 => "나 입 벌리고 있었잖아.",
+            11011 => "띵. 이거 내 입술 소리야.",
+            11012 => "방금 딸깍한 거 너지?",
+            11013 => "다 넘어갔… 아야!",
+            11014 => "재는 좀 털고 주지. 콜록.",
+            11015 => "턱 좀 잡아 줘. 아직 울려.",
+            11016 => "내 금니는 캐지 마.",
+            Gauntlet.Id when item.Awakened => "손가락 좀 빌려 줘. 딱 한 번만.",
+            Gauntlet.Id when item.Kills>=Gauntlet.MaxKills => "나랑도 하나 해. 무리 안 하겠다고.",
+            Gauntlet.Id when item.Kills>=Gauntlet.IronKills => "이걸 끼고 내 등을 두드린 거야?",
+            Gauntlet.Id => "너 엄지 또 쓸렸지. 손 줘 봐.",
+
+            12001 => "가시 꼈어. 웃으면 보여?",
+            12002 => "우는 거 아냐. 짜서 그래.",
+            12003 => "너 방금 웃었지. 다 비쳤어.",
+            12004 => "눈 두 개로 하나 이기니까 좋냐?",
+            12005 => "아깝다. 이 위에 빵 구울걸.",
+            12006 => "어흥. …웃지 좀 마.",
+            12007 => "나 웃으면 딱 이 모양이지?",
+
+            13001 => "안 매워. 물 좀 줘.",
+            13002 => "요만한 게 맵긴 또 맵네.",
+            13003 => "아으. 이 시려.",
+            13004 => "어? 끝에 가니까 달다.",
+            13005 => "이건 좀 녹여 먹을래.",
+            13006 => "풀 냄새가 네 등에서 나는 줄 알았어.",
+            13007 => "……물.",
+            13008 => "지퍼 좀 녹여 줘. 혀 붙었어.",
+            13009 => "왕은 맨날 이런 거 먹어?",
+            13010 => "줬어? 언제?",
+            13011 => "하나는 네 거였어? …어쩌지.",
+            13012 => "나 한 번만 씹었는데. …는데.",
+            13013 => "입이 안 닫혀. 잠깐… 됐다.",
+            13014 => "너도 봤어? 안에 색이 세 개야.",
+
+            14001 => "병은 다음부터 네가 먹어.",
+            14002 => "왜 네가 입맛을 다시는데?",
+            14003 => "업혀. 오늘은 내가 너 멜게.",
+            14004 => "……너 글자 읽을 줄 알지?",
+            14005 => "잠깐만. 앞머리 좀 치워 봐. 후우.",
+
+            15001 => "콩닥. …난 또 내가 설렌 줄 알았네.",
+            15002 => "나 입 다물고 휘파람 분다. 들어 봐.",
+            15003 => "딸꾹질이 옆으로 나와.",
+            15004 => "왼쪽으로 삼켰는데 오른쪽으로 올라와.",
+            15005 => "반대쪽 주머니로 나올 줄 알았어.",
+            15006 => "꺼졌나 보려고 살짝 불었거든. 근데…",
+            15007 => "네가 잠들면 끌게.",
+            15008 when item.Bottles>0 => "약은 네가 먹어. 난 주머니 먹을게.",
+            15008 => "나도 저만할 땐 주머니였어.",
+            15009 => "여섯 나왔어. …넌 못 봤잖아.",
+            15010 => "혀를 어디다 둬야 되지?",
+
+            16001 => "이거 내가 씹으면 내가 갚아?",
+            16002 => "그건 상인한테 내밀어야지.",
+            _ => null
+        };
     }
 }

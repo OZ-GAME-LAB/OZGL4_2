@@ -13,6 +13,8 @@ namespace GameLab.UI
         Vector2 placedAt,lastPointer,previousSize,previousPosition;
         float emptyAgain,hurtAgain;
         float lastTouch,battleSpeech;
+        float mealTime;
+        string lastMealLine;
         int pokes;
         bool Poked=>Expression is BagExpression.Flinch or BagExpression.Protest or BagExpression.Sulk;
 
@@ -53,6 +55,7 @@ namespace GameLab.UI
         void ResetPerformance()
         {
             EndExpression();
+            lastMealLine=null;
             if(battleSpeech>0){Say("",true);battleSpeech=0;}
             face.ResetPose();
             quiet=dragTime=0;
@@ -86,6 +89,7 @@ namespace GameLab.UI
         void EndExpression()
         {
             treasure=null;
+            mealTime=0;
             JourneySpeaking=false;
             remark=Remark.None;
             Expression=BagExpression.None;
@@ -96,6 +100,15 @@ namespace GameLab.UI
             speechAnchor.anchoredPosition=previousPosition;
             speechAnchor.gameObject.SetActive(false);
             face.Say("",speech,true);
+        }
+
+        internal void MealComment(string text)
+        {
+            if(aside || Expression!=BagExpression.None || text==lastMealLine || Direction && Direction.Busy)return;
+            Comment(text,null);
+            if(!aside)return;
+            lastMealLine=text;
+            mealTime=1.8f;
         }
 
         void Comment(string text,AudioClip voice)
@@ -195,6 +208,14 @@ namespace GameLab.UI
             if(Stitched){QuietWatch(dt,reduced);return;}
             if(!Poked && InStoryBattle){BattlePerformance(dt,reduced);return;}
             if(Admiring(dt,reduced))return;
+            if(mealTime>0){
+                if(!face.Speaking)mealTime-=dt;
+                if(root.CapturesGameInput || Folded || mealTime<=0)EndExpression();
+                else{
+                    face.Tick(dt,reduced,new BagPose{gaze=face.Aim()},true);
+                    return;
+                }
+            }
             if(JourneySpeaking){
                 if(!AtCounter || Folded || root.CapturesGameInput || grid.IsDragging ||
                    Owner.tooltip && Owner.tooltip.panel.gameObject.activeInHierarchy)EndExpression();
