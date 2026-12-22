@@ -40,7 +40,7 @@ namespace GameLab.UI
                     break;
                 case "forge":
                     forge.Open(ui,item??lastForged,Wallet.Gold,false);
-                    Button(2,forged?UiShowcase.MapReturnCaption:"휴식처로","forge-back");
+                    Button(2,OpeningEnchant?(forged?"던전 입장":"강화 없이 출발"):forged?UiShowcase.MapReturnCaption:"휴식처로","forge-back");
                     break;
                 case "map":PresentMap();break;
             }
@@ -48,6 +48,11 @@ namespace GameLab.UI
         void LeaveForge()
         {
             if(forge.Busy)return;
+            if(OpeningEnchant)
+            {
+                if(!ui.visits || !ui.visits.Depart(DepartEnchant)) DepartEnchant();
+                return;
+            }
             if(forged)Depart();
             else ui.Show("rest");
         }
@@ -70,14 +75,14 @@ namespace GameLab.UI
                     if(forge.Busy)return true;
                     if(key=="forge-back"){LeaveForge();return true;}
                     if(key!="forge")break;
-                    if(Attempts<=0 || !forge.CanSubmit(Wallet.Gold))return true;
+                    if(Attempts<=0 || !forge.CanSubmit(Wallet.Gold) || !CanEnchant(forge.Selected))return true;
                     var chosen=forge.Selected;
                     if(!Bag.TryEnhance(chosen,InventoryActions.MaxEnhancement)){forge.Reject();return true;}
                     lastForged=chosen;
                     Attempts--;
-                    Button(2,UiShowcase.MapReturnCaption,"forge-back");
+                    Button(2,OpeningEnchant?"던전 입장":UiShowcase.MapReturnCaption,"forge-back");
                     forge.Complete(Wallet.Gold);
-                    AfterForge();
+                    if(!OpeningEnchant)AfterForge();
                     return true;
             }
             return false;

@@ -76,21 +76,24 @@ namespace GameLab.UI
             ui.Show("title");
         }
 
-        void NewGame()
+        void BeginAdventure(bool endless, AdventurePreparation saved)
         {
+            Endless = false;
             ui.Park();
             if(terminal){combat.Finish();terminal=false;}
             finishRoom=recover=null;
             won=0;
             resolving=false;
             ui.testBag.Close();
-            Bag.ResetGrid(initialCells);
+            PrepareBag(endless, saved);
             foreach(var item in initialItems)Bag.TryAddAt(item.data,item.cell,out _);
+            RememberGear();
             Level.ResetLevel();
             Wallet.WithdrawUpTo(Wallet.Gold);
             Wallet.Deposit(startMoney);
             ResetServices();
             RestartStory();
+            if (Endless) story = null;
             if(map.Data==null || map.Current!=null)map.Generate(0);
             flow.NewGame();
             ui.Show("village");
@@ -279,6 +282,7 @@ namespace GameLab.UI
 
         void ToTitle()
         {
+            Endless = false;
             if(terminal){terminal=false;combat.Finish();}
             ui.Show("title");
         }
@@ -354,7 +358,7 @@ namespace GameLab.UI
                 case "village":
                     SetLabels("panel_j-stats_0","체력",$"{player.CurrentHp} / {player.MaxHp}",
                         "최대 마나",player.MaxMp.ToString(),"수납칸",$"{Bag.UsedCount} / {Bag.OpenCount}");
-                    Button(4,"던전 입장","go:map");
+                    Button(4,preparation.Enchant && !enchantOffered ? "출발 전 마력 부여" : "던전 입장","go:map");
                     break;
                 case "rest":
                     SetLabels("panel_j-stats_0","현재 체력",$"{player.CurrentHp} / {player.MaxHp}",
@@ -401,7 +405,7 @@ namespace GameLab.UI
             // 지연 입력의 연습 화면 진입 차단
             if(id=="start" && screen!="title" && screen!="opening")return true;
             if(screen=="result"){
-                if(id=="new")NewGame();
+                if(id=="new")BeginAdventure(Endless, preparation);
                 if(id=="go:title")ToTitle();
                 return true;
             }
@@ -415,6 +419,7 @@ namespace GameLab.UI
                 if(id=="variant:start"){ToTitle();return true;}
                 return false;
             }
+            if(screen=="village" && id=="go:map" && OfferEnchant())return true;
             if(screen=="reward")return true;
             if(screen=="rest" && id=="rest"){Depart(true);return true;}
             if(screen=="event" && id=="leave"){Depart();return true;}

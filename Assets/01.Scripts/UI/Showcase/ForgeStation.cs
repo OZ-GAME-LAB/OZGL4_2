@@ -31,7 +31,7 @@ namespace GameLab.UI
 
         public int Price => show && show.Run ? 0 : previewFee;
         internal bool Busy=>remaining>0;
-        static bool Eligible(BagItem item)=>item!=null && ItemLinks.CanEnhance(item.Record) && item.Enhancement<Limit;
+        bool Eligible(BagItem item)=>item!=null && (!show.Run || show.Run.CanEnchant(item)) && ItemLinks.CanEnhance(item.Record) && item.Enhancement<Limit;
 
         public void Open(UiShowcase owner,BagItem preferred,int gold,bool fromBag)
         {
@@ -190,6 +190,8 @@ namespace GameLab.UI
                 if(left==0 && !has){card.title.text="마력 부여를 마쳤어요.";card.note.text="지도로 돌아가세요.";}
                 if(has)card.note.text=busy?"장비에 마력을 부여했어요.":left==0?"이곳에서 마력 부여를 마쳤어요.":max?"다른 장비를 골라 보세요.":left==1?"마력을 부여하면 이곳에서 체력을 회복할 수 없어요.":$"남은 횟수 {left}회  ·  마력을 부여하면 회복할 수 없어요.";
             }
+            if(show.Run && show.Run.OpeningEnchant)
+                card.note.text=Spent?"마력 부여를 마쳤어요. 던전에 입장하세요.":"검과 방패 중 하나에 마력을 부여할 수 있어요.";
             submit.control.Refresh();
             if(!Busy && (Spent || resultSample))
                 card.FinishActions(show.currentPanel.Find("control_j-btn_2"),submit);
