@@ -10,6 +10,10 @@ using UnityEngine.Events;
 ///
 /// 규칙 (수치는 Inspector 에서 조정)
 /// - 해금: 일반 진행(투기장 밖)에서 중간보스 전투를 이기면 열린다 (IsUnlocked / Unlocked 이벤트). 잠겨 있으면 StartArena 가 거절한다.
+///   기본은 그 런에서만 열린다 (persistUnlock 끔). 새 런이 시작되면 다시 잠긴다.
+/// - 입장: 한 런에 한 번 (oncePerRun). 완주·그만두기·패배 어느 쪽으로 끝나도 그 런에서는 다시 못 들어간다.
+///   새 런 시작(PlayerStatus.StatusReset, GameFlow.NewGame 에서 불림) 또는 ResetForNewRun() 으로 다시 들어갈 수 있다.
+///   UI 버튼은 CanEnter / AvailabilityChanged 로 켜고 끈다.
 /// - 상대: 1전 일반 → 2전 엘리트 → 3전 중간보스 (기본값). 전투마다 몬스터 무리 시트에서 그 등급(grade)의 무리를
 ///   라운드와 상관없이 무작위로 하나 고른다.
 /// - 최대 3연승. 3전을 모두 이기면 Cleared 로 끝난다.
@@ -18,13 +22,14 @@ using UnityEngine.Events;
 /// - 한 번이라도 지면 그 자리에서 끝난다 (Failed). Retreat() 로 중간에 그만두면 그때까지의 승리로 끝난다 (Retreated).
 /// - 기록: 이번 도전 승리(Wins), 최고 기록(BestWins), 누적 승리(TotalWins). 최고·누적은 PlayerPrefs 에 저장.
 /// - 보상: 투기장 전투 중에는 전투마다 나오는 상자(BattleChestDropper)를 막고, 도전이 끝난 뒤 승리 수만큼 한 번에 준다.
-///   누적 지급: 1승 이상 골드, 2승 이상 아이템 1개 추가, 3승 무기 1개 추가 (수치·등급은 Inspector).
+///   승리 수별 보상 목록(winRewards): Element 0 = 1승, 1 = 2승, 2 = 3승. 이긴 수까지의 보상을 모두 더해서 준다.
+///   기본값: 1승 골드 30 / 2승 Tier2 무작위 아이템 / 3승 Tier3 무작위 무기 (Inspector 에서 골드·아이템 종류·등급·ID·개수 조정).
 ///   완주(Cleared)·그만두기(Retreated)는 보상을 주고, 패배(Failed, 쓰러짐)는 주지 않는다.
 ///   결과는 RewardsGranted 이벤트로 알려 UI 가 보상 창을 띄울 수 있게 한다.
 ///
 /// 연결
 /// - 같은 씬의 BattleDemo 를 넣는다 (BattleChestDropper 는 비우면 씬에서 찾는다).
-/// - UI 의 투기장 버튼: Unlocked 이벤트(또는 IsUnlocked)로 버튼을 켜고, OnClick 에 StartArenaButton() 을 연결한다.
+/// - UI 의 투기장 버튼: AvailabilityChanged 이벤트(또는 CanEnter)로 버튼을 켜고 끄고, OnClick 에 StartArenaButton() 을 연결한다.
 /// - 투기장 중에는 BattleDemo 의 won / lost UnityEvent(지도 쪽)를 막고, 끝나면 Ended 와 cleared / failed 를 부른다.
 /// - 지도 투기장 이벤트(RunFlow, 한승범)는 StartArena() · Running · StopArena() · Ended(bool, int) 를 쓴다. 이 이름들은 유지한다.
 /// </summary>
@@ -66,6 +71,41 @@ public sealed class ArenaRun : MonoBehaviour
         public readonly List<ItemData> Failed = new List<ItemData>();
     }
 
+    /// <summary>끝 보상 아이템 종류</summary>
+    public enum RewardItemKind
+    {
+        /// <summary>그 등급의 아이템 중 무작위 1개 (소모품·이벤트 아이템 제외)</summary>
+        RandomItem,
+        /// <summary>그 등급의 무기 중 무작위 1개</summary>
+        RandomWeapon,
+        /// <summary>아이템 ID 로 정한 아이템</summary>
+        SpecificItem,
+    }
+
+    /// <summary>끝 보상 아이템 한 줄 (종류, 등급 또는 ID, 개수)</summary>
+    [Serializable]
+    public struct RewardItem
+    {
+        [Tooltip("RandomItem = 등급 무작위 아이템(소모품·이벤트 제외) / RandomWeapon = 등급 무작위 무기 / SpecificItem = 아이템 ID 지정")]
+        public RewardItemKind kind;
+        [Tooltip("RandomItem · RandomWeapon 일 때 고를 등급")]
+        public ItemTier tier;
+        [Tooltip("SpecificItem 일 때 줄 아이템 ID (아이템 시트 id)")]
+        public int itemId;
+        [Tooltip("몇 개 줄지 (무작위 종류는 개수만큼 따로 뽑는다)")]
+        [Min(1)] public int count;
+    }
+
+    /// <summary>승리 수 한 단계의 보상 (골드 + 아이템 목록)</summary>
+    [Serializable]
+    public sealed class WinReward
+    {
+        [Tooltip("이 승리 수에 도달하면 주는 골드")]
+        [Min(0)] public int gold;
+        [Tooltip("이 승리 수에 도달하면 주는 아이템 목록")]
+        public List<RewardItem> items = new List<RewardItem>();
+    }
+
     /// <summary>투기장에서 이길 수 있는 최대 연승 수</summary>
     public const int MaxWinsLimit = 3;
 
@@ -92,19 +132,19 @@ public sealed class ArenaRun : MonoBehaviour
     [Header("해금 (중간보스 클리어)")]
     [Tooltip("켜면 중간보스를 이기기 전에는 StartArena 가 거절한다")]
     [SerializeField] private bool requireUnlock = true;
-    [Tooltip("켜면 해금 상태를 PlayerPrefs 에 저장해 게임을 다시 켜도 유지한다. 끄면 이번 실행 동안만 유지")]
-    [SerializeField] private bool persistUnlock = true;
+    [Tooltip("켜면 해금 상태를 PlayerPrefs 에 저장해 새 런·게임 재시작 후에도 유지한다. 끄면 그 런에서만 열리고 새 런이 시작되면 다시 잠긴다")]
+    [SerializeField] private bool persistUnlock = false;
     [SerializeField] private string unlockedKey = "Arena.Unlocked";
 
-    [Header("끝 보상 (승리 수만큼 누적 지급)")]
+    [Header("입장 제한")]
+    [Tooltip("켜면 한 런에 한 번만 들어갈 수 있다 (완주·그만두기·패배 모두 1회 사용). 끄면 해금돼 있는 동안 몇 번이든 들어간다 (테스트용)")]
+    [SerializeField] private bool oncePerRun = true;
+
+    [Header("끝 보상 (Element 0 = 1승, 1 = 2승, 2 = 3승)")]
     [Tooltip("끄면 ArenaRun 은 보상을 주지 않는다 (지도 이벤트 RunFlow 가 따로 보상을 줄 때 끈다)")]
     [SerializeField] private bool grantEndRewards = true;
-    [Tooltip("1승 이상이면 주는 골드")]
-    [SerializeField, Min(0)] private int rewardGold = 30;
-    [Tooltip("2승 이상이면 주는 아이템 등급 (소모품·이벤트 아이템 제외)")]
-    [SerializeField] private ItemTier rewardItemTier = ItemTier.Tier2;
-    [Tooltip("3승이면 주는 무기 등급")]
-    [SerializeField] private ItemTier rewardWeaponTier = ItemTier.Tier3;
+    [Tooltip("승리 수별 보상. Element 0 = 1번 이겼을 때, 1 = 2번, 2 = 3번. 끝날 때 이긴 수까지의 보상을 모두 더해서 준다 (예: 2승이면 0 + 1)")]
+    [SerializeField] private List<WinReward> winRewards = DefaultWinRewards();
 
     [Header("기록 (PlayerPrefs 키)")]
     [SerializeField] private string bestWinsKey = "Arena.BestWins";
@@ -113,6 +153,8 @@ public sealed class ArenaRun : MonoBehaviour
     [Header("UI 연결용 UnityEvent")]
     [Tooltip("투기장이 해금됨 (UI 의 투기장 버튼 켜기)")]
     [SerializeField] private UnityEvent unlocked;
+    [Tooltip("지금 들어갈 수 있는지가 바뀜 (true = 입장 가능). 투기장 버튼의 interactable / SetActive 에 연결")]
+    [SerializeField] private UnityEvent<bool> availabilityChanged;
     [Tooltip("전투가 시작됨 (몇 번째 전투, 1부터)")]
     [SerializeField] private UnityEvent<int> fightStarted;
     [Tooltip("한 판 이길 때마다 (지금까지 이긴 횟수)")]
@@ -134,6 +176,12 @@ public sealed class ArenaRun : MonoBehaviour
 
     /// <summary>투기장이 해금됐는지 (requireUnlock 을 끄면 항상 true)</summary>
     public bool IsUnlocked => !requireUnlock || unlockedNow || (persistUnlock && PlayerPrefs.GetInt(unlockedKey, 0) == 1);
+
+    /// <summary>이번 런에서 투기장에 이미 들어갔는지 (새 런이 시작되면 false 로 돌아간다. 저장하지 않음)</summary>
+    public bool UsedThisRun { get; private set; }
+
+    /// <summary>지금 투기장에 들어갈 수 있는지 (해금됨 + 이번 런에 아직 안 들어감 + 도전 중 아님). 투기장 버튼 켜기용</summary>
+    public bool CanEnter => IsUnlocked && !(oncePerRun && UsedThisRun) && !Running;
 
     /// <summary>이번 도전에서 이긴 횟수</summary>
     public int Wins { get; private set; }
@@ -180,6 +228,9 @@ public sealed class ArenaRun : MonoBehaviour
     /// <summary>진행 상태가 바뀜</summary>
     public event Action<ArenaState> StateChanged;
 
+    /// <summary>지금 들어갈 수 있는지(CanEnter)가 바뀜</summary>
+    public event Action<bool> AvailabilityChanged;
+
     /// <summary>전투가 시작됨 (몇 번째 전투 1부터, 상대 등급)</summary>
     public event Action<int, MonsterGrade> FightStarted;
 
@@ -201,6 +252,15 @@ public sealed class ArenaRun : MonoBehaviour
     // 해금 판정을 위해 지켜보는 일반 전투
     private BattleController watchedBattle;
 
+    // 새 런 시작을 알아채려고 StatusReset 을 구독 중인 플레이어
+    private PlayerStatus hookedPlayer;
+
+    // 도전 시작 때 ArenaRun 이 직접 부른 ResetStatus 는 새 런으로 치지 않기 위한 표시
+    private bool resettingPlayerForArena;
+
+    // 마지막으로 UI 에 알린 입장 가능 여부 (같은 값이면 다시 알리지 않는다)
+    private bool? lastAvailable;
+
     private void Awake()
     {
         if (!chestDropper) chestDropper = FindAnyObjectByType<BattleChestDropper>();
@@ -209,6 +269,14 @@ public sealed class ArenaRun : MonoBehaviour
     private void OnEnable()
     {
         if (battleDemo != null) battleDemo.BattleStarted += OnAnyBattleStarted;
+        HookPlayer();
+    }
+
+    private void Start()
+    {
+        // 플레이어는 실행 중에 생성되므로 모든 Awake 가 끝난 뒤 한 번 더 찾는다
+        HookPlayer();
+        NotifyAvailability();
     }
 
     private void OnDisable()
@@ -217,6 +285,55 @@ public sealed class ArenaRun : MonoBehaviour
         if (Running) StopArena();
         if (battleDemo != null) battleDemo.BattleStarted -= OnAnyBattleStarted;
         UnwatchBattle();
+        UnhookPlayer();
+    }
+
+    // ───────────── 새 런 감지 ─────────────
+
+    // 플레이어의 StatusReset(새 게임 시작 때 GameFlow.NewGame → ResetStatus 에서 불림)을 구독한다
+    private void HookPlayer()
+    {
+        PlayerStatus target = playerStatus != null ? playerStatus : FindAnyObjectByType<PlayerStatus>();
+        if (target == hookedPlayer) return;
+        UnhookPlayer();
+        hookedPlayer = target;
+        if (hookedPlayer != null) hookedPlayer.StatusReset += OnPlayerStatusReset;
+    }
+
+    private void UnhookPlayer()
+    {
+        if (hookedPlayer != null) hookedPlayer.StatusReset -= OnPlayerStatusReset;
+        hookedPlayer = null;
+    }
+
+    // 플레이어 상태가 처음으로 돌아감 = 새 런 시작. 투기장이 직접 부른 초기화는 무시한다
+    private void OnPlayerStatusReset()
+    {
+        if (resettingPlayerForArena) return;
+        ResetForNewRun();
+    }
+
+    /// <summary>
+    /// 새 런 시작 처리: 이번 런 입장 기록을 지우고, 해금을 저장하지 않는 설정이면 해금도 다시 잠근다.
+    /// 플레이어 StatusReset 으로 자동으로 불린다. 다른 새 게임 코드에서 직접 불러도 된다.
+    /// </summary>
+    public void ResetForNewRun()
+    {
+        if (Running) StopArena();
+        UsedThisRun = false;
+        if (!persistUnlock) unlockedNow = false;
+        Wins = 0;
+        CurrentFight = 0;
+        SetState(ArenaState.Idle);
+        NotifyAvailability();
+    }
+
+    /// <summary>이번 런 입장 기록만 지운다 (테스트용. 해금 상태는 그대로)</summary>
+    [ContextMenu("투기장 재입장 초기화")]
+    public void ResetEntry()
+    {
+        UsedThisRun = false;
+        NotifyAvailability();
     }
 
     // ───────────── 해금 ─────────────
@@ -236,6 +353,7 @@ public sealed class ArenaRun : MonoBehaviour
         Debug.Log("[ArenaRun] 중간보스 클리어 → 투기장 해금", this);
         Unlocked?.Invoke();
         unlocked?.Invoke();
+        NotifyAvailability();
     }
 
     /// <summary>해금을 되돌린다 (테스트용). 저장된 해금 기록도 지운다.</summary>
@@ -245,6 +363,7 @@ public sealed class ArenaRun : MonoBehaviour
         unlockedNow = false;
         PlayerPrefs.DeleteKey(unlockedKey);
         PlayerPrefs.Save();
+        NotifyAvailability();
     }
 
     // 새 전투가 열릴 때마다 불림: 투기장 밖의 전투면 승패를 지켜본다
@@ -276,7 +395,7 @@ public sealed class ArenaRun : MonoBehaviour
     /// <summary>UI 버튼 OnClick 연결용 (반환값 없는 StartArena)</summary>
     public void StartArenaButton() => StartArena();
 
-    /// <summary>투기장 도전을 시작한다. 첫 전투를 바로 연다. 잠겨 있거나 설정이 비어 있으면 false.</summary>
+    /// <summary>투기장 도전을 시작한다. 첫 전투를 바로 연다. 잠겨 있거나, 이번 런에 이미 들어갔거나, 설정이 비어 있으면 false.</summary>
     public bool StartArena()
     {
         if (battleDemo == null)
@@ -294,9 +413,25 @@ public sealed class ArenaRun : MonoBehaviour
             Debug.LogWarning("[ArenaRun] 아직 투기장이 잠겨 있습니다. 중간보스를 먼저 이기세요.", this);
             return false;
         }
+        if (oncePerRun && UsedThisRun)
+        {
+            Debug.LogWarning("[ArenaRun] 이번 런에서는 이미 투기장에 들어갔습니다. 새 런에서 다시 들어갈 수 있습니다.", this);
+            return false;
+        }
         if (Running) StopArena();
 
-        if (resetPlayerOnStart && playerStatus != null) playerStatus.ResetStatus();
+        // 이번 런 입장 1회 사용 (완주·그만두기·패배 모두 여기서 소모된다)
+        UsedThisRun = true;
+        HookPlayer();
+
+        PlayerStatus player = playerStatus != null ? playerStatus : hookedPlayer;
+        if (resetPlayerOnStart && player != null)
+        {
+            // 투기장이 부른 초기화는 새 런 감지에 걸리지 않게 막아 둔다
+            resettingPlayerForArena = true;
+            try { player.ResetStatus(); }
+            finally { resettingPlayerForArena = false; }
+        }
 
         // 투기장 전투는 해금 판정 대상이 아니다
         UnwatchBattle();
@@ -438,25 +573,100 @@ public sealed class ArenaRun : MonoBehaviour
 
     // ───────────── 끝 보상 ─────────────
 
-    // 승리 수만큼 누적으로 보상을 준다: 1승 이상 골드, 2승 이상 아이템, 3승 무기
+    // 기본 승리 수별 보상: 1승 골드 30 / 2승 Tier2 무작위 아이템 / 3승 Tier3 무작위 무기
+    private static List<WinReward> DefaultWinRewards()
+    {
+        return new List<WinReward>
+        {
+            new WinReward { gold = 30 },
+            new WinReward { gold = 80, items = { new RewardItem { kind = RewardItemKind.RandomItem, tier = ItemTier.Tier2, count = 1 } } },
+            new WinReward { gold = 150, items = { new RewardItem { kind = RewardItemKind.RandomWeapon, tier = ItemTier.Tier3, count = 1 } } },
+        };
+    }
+
+    // 컴포넌트를 처음 붙이거나 Reset 할 때 기본 보상을 채운다
+    private void Reset()
+    {
+        winRewards = DefaultWinRewards();
+    }
+
+    // Inspector 값 확인: 보상 목록이 비면 기본값으로 채우고, 최대 연승보다 짧으면 경고한다
+    private void OnValidate()
+    {
+        if (winRewards == null || winRewards.Count == 0) winRewards = DefaultWinRewards();
+        if (winRewards.Count < FightCount)
+            Debug.LogWarning($"[ArenaRun] 끝 보상 목록({winRewards.Count}개)이 최대 연승({FightCount})보다 짧습니다. 없는 승리 수는 보상이 없습니다.", this);
+    }
+
+    // 승리 수만큼 누적으로 보상을 준다: Element 0 ~ (wins - 1) 의 골드·아이템을 모두 더해서 지급
     private Rewards GrantRewards(int wins)
     {
         var result = new Rewards { Wins = wins };
+        int count = Mathf.Min(wins, winRewards != null ? winRewards.Count : 0);
 
-        // 골드: BattleDemo 의 이번 판 지갑에 넣는다
-        if (rewardGold > 0 && battleDemo != null && battleDemo.Gold != null)
+        // 골드: 도달한 승리 수까지의 골드를 합쳐 한 번에 넣는다
+        int gold = 0;
+        for (int i = 0; i < count; i++)
+            if (winRewards[i] != null) gold += winRewards[i].gold;
+        if (gold > 0 && battleDemo != null && battleDemo.Gold != null)
         {
-            battleDemo.Gold.Deposit(rewardGold);
-            result.Gold = rewardGold;
+            // BattleDemo 의 이번 판 지갑 (RunSession 과 같은 지갑)
+            battleDemo.Gold.Deposit(gold);
+            result.Gold = gold;
         }
-        else if (rewardGold > 0)
+        else if (gold > 0)
             Debug.LogWarning("[ArenaRun] 골드 지갑(BattleDemo.Gold)이 없어 골드 보상을 건너뜁니다.", this);
 
-        if (wins >= 2) GiveRandomItem(rewardItemTier, weaponOnly: false, result);
-        if (wins >= 3) GiveRandomItem(rewardWeaponTier, weaponOnly: true, result);
+        // 아이템: 도달한 승리 수까지의 아이템 줄을 차례로 지급
+        for (int i = 0; i < count; i++)
+        {
+            if (winRewards[i] == null || winRewards[i].items == null) continue;
+            foreach (var entry in winRewards[i].items)
+                GiveRewardItem(entry, result);
+        }
 
-        Debug.Log($"[ArenaRun] 끝 보상 · 골드 {result.Gold}, 아이템 {result.Items.Count}개, 자리 없음 {result.Failed.Count}개", this);
+        Debug.Log($"[ArenaRun] 끝 보상 ({wins}승) · 골드 {result.Gold}, 아이템 {result.Items.Count}개, 자리 없음 {result.Failed.Count}개", this);
         return result;
+    }
+
+    // 보상 아이템 한 줄을 개수만큼 지급한다
+    private void GiveRewardItem(RewardItem entry, Rewards result)
+    {
+        int times = Mathf.Max(1, entry.count);
+        for (int n = 0; n < times; n++)
+        {
+            switch (entry.kind)
+            {
+                case RewardItemKind.RandomItem:
+                    GiveRandomItem(entry.tier, weaponOnly: false, result);
+                    break;
+                case RewardItemKind.RandomWeapon:
+                    GiveRandomItem(entry.tier, weaponOnly: true, result);
+                    break;
+                case RewardItemKind.SpecificItem:
+                    GiveSpecificItem(entry.itemId, result);
+                    break;
+            }
+        }
+    }
+
+    // 아이템 ID 로 정한 아이템을 가방에 넣는다
+    private void GiveSpecificItem(int itemId, Rewards result)
+    {
+        var dm = DataManager.Instance;
+        var bag = PlayerBag.Instance;
+        if (dm == null || bag == null)
+        {
+            Debug.LogWarning("[ArenaRun] DataManager 또는 PlayerBag 이 없어 아이템 보상을 건너뜁니다.", this);
+            return;
+        }
+        if (!dm.TryGetItem(itemId, out ItemData item) || item == null)
+        {
+            Debug.LogWarning($"[ArenaRun] 아이템 ID {itemId} 가 아이템 시트에 없습니다.", this);
+            return;
+        }
+        if (bag.TryAddItem(item)) result.Items.Add(item);
+        else result.Failed.Add(item);
     }
 
     // tier 등급에서 아이템 하나를 무작위로 골라 가방에 넣는다 (weaponOnly = 무기만, 아니면 소모품·이벤트 아이템 제외)
@@ -490,6 +700,17 @@ public sealed class ArenaRun : MonoBehaviour
         if (State == next) return;
         State = next;
         StateChanged?.Invoke(next);
+        NotifyAvailability();
+    }
+
+    // 입장 가능 여부(CanEnter)가 지난번 알림과 달라졌을 때만 UI 에 알린다
+    private void NotifyAvailability()
+    {
+        bool now = CanEnter;
+        if (lastAvailable.HasValue && lastAvailable.Value == now) return;
+        lastAvailable = now;
+        AvailabilityChanged?.Invoke(now);
+        availabilityChanged?.Invoke(now);
     }
 
     // 이번 도전 승리 수가 최고 기록보다 크면 저장한다

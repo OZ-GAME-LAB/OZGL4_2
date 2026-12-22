@@ -131,6 +131,7 @@ GameObject:
   - component: {fileID: 173003}
   - component: {fileID: 173004}
   - component: {fileID: 173005}
+  - component: {fileID: 173006}
   m_Layer: 0
   m_Name: BattleDemo
   m_TagString: Untagged
@@ -243,6 +244,70 @@ MonoBehaviour:
   hud: {fileID: 1848240216}
   fillLight: {fileID: 754569043}
   rimLight: {fileID: 115148596}
+--- !u!114 &173006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 173001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56328138dabd40eea021d63bb8d604eb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArenaRun
+  battleDemo: {fileID: 173003}
+  playerStatus: {fileID: 112368091}
+  chestDropper: {fileID: 654425929}
+  fights:
+  - grade: 0
+  - grade: 1
+  - grade: 2
+  maxWins: 3
+  resetPlayerOnStart: 0
+  requireUnlock: 1
+  persistUnlock: 1
+  unlockedKey: Arena.Unlocked
+  oncePerRun: 0
+  grantEndRewards: 1
+  winRewards:
+  - gold: 30
+    items: []
+  - gold: 80
+    items:
+    - kind: 0
+      tier: 1
+      itemId: 0
+      count: 1
+  - gold: 150
+    items:
+    - kind: 1
+      tier: 2
+      itemId: 0
+      count: 1
+  bestWinsKey: Arena.BestWins
+  totalWinsKey: Arena.TotalWins
+  unlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  availabilityChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  fightStarted:
+    m_PersistentCalls:
+      m_Calls: []
+  fightWon:
+    m_PersistentCalls:
+      m_Calls: []
+  cleared:
+    m_PersistentCalls:
+      m_Calls: []
+  failed:
+    m_PersistentCalls:
+      m_Calls: []
+  rewardsGranted:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &910000
 GameObject:
   m_ObjectHideFlags: 0
@@ -1295,7 +1360,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerStatus
   _maxHp: 100
-  _maxMp: 3
+  _startMaxMp: 3
+  _maxMpLimit: 10
 --- !u!114 &112368092
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7336,12 +7402,8 @@ MonoBehaviour:
   gameFlow: {fileID: 1565148296}
   player: {fileID: 112368091}
   restHealRatio: 0.3
-  randomHealAmount: 15
-  randomDamageAmount: 15
+  randomEvents: []
   randomBattleRewardMultiplier: 1.3
-  healWeight: 1
-  damageWeight: 1
-  battleWeight: 1
   eventScreen: {fileID: 1952141634}
   placeholder: {fileID: 0}
 --- !u!4 &1389749416
@@ -7815,6 +7877,7 @@ MonoBehaviour:
   hint: {fileID: 1630939700}
   origin: {fileID: 301731818}
   originCaption: {fileID: 1810394825}
+  mapHalfWidth: 500
 --- !u!222 &1534027328
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -8800,6 +8863,7 @@ MonoBehaviour:
   combat: {fileID: 173003}
   battlePanel: {fileID: 1377795604}
   meters: {fileID: 759934224}
+  arena: {fileID: 0}
 --- !u!114 &1725630212
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9712,7 +9776,6 @@ MonoBehaviour:
   layouts: {fileID: 11400000, guid: 691de54d693a56343bcfe05e13b48852, type: 2}
   route: battle
   itemLibrary: {fileID: 11400000, guid: 4fa4bf01c19fcfc4386ced3bc26ee8c6, type: 2}
-  rageSettings: {fileID: 0}
   playerName: "\uBAA8\uD5D8\uAC00"
   hideOverheadBars: 1
   headHeight: 2
