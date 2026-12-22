@@ -98,7 +98,10 @@ namespace GameLab.UI
                     skin.SetPropertyBlock(metal);
                 }
             }
-            Place(stages.For(setup.Round));
+            // 세 경기 모두 같은 경기장에 남는다. 일반 전투와 F3 미리보기의 순서는 그대로다.
+            var ring=stages.arena;
+            Place(ring!=null && ring.prefab && TryGetComponent<ArenaRun>(out var arena) && arena.Running
+                ? ring : stages.For(setup.Round));
         }
 
         void Place(BattleStageSet.Layout next)

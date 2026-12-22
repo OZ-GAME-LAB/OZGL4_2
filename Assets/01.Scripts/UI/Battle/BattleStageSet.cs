@@ -44,6 +44,7 @@ namespace GameLab.UI
         }
 
         public Layout[] regular;
+        public Layout arena;
         public Shader groundMarker;
         public MonsterLook tierOne, tierTwo, tierThree, midBossLook, finalBossLook;
         public Material darkArmor;
