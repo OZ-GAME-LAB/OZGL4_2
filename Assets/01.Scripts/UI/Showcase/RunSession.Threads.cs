@@ -21,7 +21,8 @@ namespace GameLab.UI
         ThreadWallet pendingWallet;
         readonly Queue<(ThreadJournal record, ThreadWallet wallet)> deferred = new();
         long shownThreads;
-        ThreadBadge threadMap, roundNotice;
+        ThreadBadge roundNotice;
+        int arenaVictories;
         int showLoop;
 
         long UnshownThreads()
@@ -46,21 +47,9 @@ namespace GameLab.UI
         {
             if (ui.active.screen != "map") return;
             redrawEventMap = false;
-            if (!Endless || journal == null || hud == null || !Threads.Available)
-            {
-                if (threadMap) threadMap.gameObject.SetActive(false);
-                return;
-            }
-            if (!threadMap) threadMap = ThreadBadge.Create("ThreadBalance", hud.anchor);
-            if (layout)
-            {
-                // 지도 삽화보다 위에 표시. 헤더 이동과 함께 툴팁도 이동
-                hud.anchor.anchoredPosition += Vector2.left * 131;
-                hud.anchor.SetAsLastSibling();
-            }
-            threadMap.gameObject.SetActive(true);
-            long delta = UnshownThreads();
-            threadMap.ShowBalance(Root, Threads.Balance, journal, delta);
+            if (!Endless || journal == null || hud == null || !journey) return;
+            if (layout) hud.anchor.SetAsLastSibling();
+            journey.ShowThreads(Threads,journal,Threads.Available ? UnshownThreads() : 0);
             if (showLoop>0 && Page.TryGetComponent<MapAscent>(out var arrival))
                 arrival.Play(Root,showLoop,RunMode.EnemyScale);
             showLoop = 0;
@@ -89,6 +78,7 @@ namespace GameLab.UI
             redrawEventMap = false;
             arenaNode = null;
             shownThreads = 0;
+            arenaVictories = 0;
             showLoop = 0;
             nextSave = 0;
         }
@@ -177,7 +167,11 @@ namespace GameLab.UI
         {
             if (!CurrentJournal() || wins <= 0 || wins > 3) return;
             arenaNode = map.Current;
-            if (journal.Arena(Floor, wins, () => ArenaRoll(wins))) SaveThreads();
+            if (journal.Arena(Floor, wins, () => ArenaRoll(wins)))
+            {
+                arenaVictories++;
+                SaveThreads();
+            }
         }
 
         void AwardFloor(BattleSetup setup = null)

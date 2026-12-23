@@ -177,6 +177,11 @@ namespace GameLab.UI
                 if(!inventory.Expanding)inventory.Expand();
                 return;
             }
+            if(rehearsal && route=="battle/menu"){
+                if(!remember || !InBattle)Show("battle");
+                Show("settings",true);
+                return;
+            }
             var next=samples.Resolve(route);
             if(next==null)return;
             // Opening a raw sample in the workbench keeps its test controls.
@@ -186,7 +191,7 @@ namespace GameLab.UI
             if(!remember){history.Clear();returnPick=null;pauseState=null;}
             else if(active!=null&&active.screen=="reward"&&next.screen=="bag")returnPick=chosen;
             if(remember && active!=null && route!=active.route){
-                if(route=="battle/menu" && InBattle){
+                if(InBattle && (route=="battle/menu" || rehearsal && next.screen=="settings")){
                     pauseState=new PauseState(Current,selection,Target,EnemyCount,Bag.Folded);
                 }else if(active.screen!=next.screen){
                     // 하위 화면에서 돌아올 때 원본 아이템만 다시 조회
@@ -211,7 +216,11 @@ namespace GameLab.UI
             bool navigate=!first && next.screen!=active.screen;
             bool filterTab=!first && !navigate && next.screen=="codex";
             string query=filterTab?currentPanel.search.text:"";
-            if(next.screen=="settings" && (first || navigate))settingsSnapshot=(root.muted,root.volume,fullscreen);
+            if(rehearsal && next.screen=="settings")openingOptions=true;
+            if(next.screen=="settings" && (first || navigate)){
+                settingsSnapshot=(root.muted,root.volume,fullscreen);
+                openingOptions=true;
+            }
             if(next.screen=="forge" && (history.Count==0 || active?.screen is not ("bag" or "settings")))forgeFromBag=false;
             var panel=System.Array.Find(panels,p=>p.screenId==next.screen);
             var fire=!root.reduceMotion && active?.screen=="rest" && next.screen=="forge"
@@ -299,6 +308,7 @@ namespace GameLab.UI
             if(InBattle){Show("battle/menu",true);return;}
             if(active.screen=="settings"){
                 (root.muted,root.volume,fullscreen)=settingsSnapshot;
+                if(rehearsal && pauseState!=null){ResumePreview();return;}
                 if(!CanReturn){Show(StartRoute);return;}
             }
             if(Current=="title/exit"){Show("title",true);return;}
@@ -316,6 +326,8 @@ namespace GameLab.UI
             if(Touring && !presenting)StopTour();
             if(victory){if(command=="claim")ContinueVictory();return;}
             if(root.IsBlocked||string.IsNullOrWhiteSpace(command))return;
+            if(rehearsal && command=="journal"){PreviewJournal();return;}
+            if(rehearsal && command=="apply" && active.screen=="settings")CommitOptions(false);
             if(command=="organize" && inventory){
                 Show("bag",true);
                 inventory.Organize();
@@ -327,7 +339,7 @@ namespace GameLab.UI
             if(command=="pause" && (!InBattle || Current=="battle/menu" || resultAt>=0))return;
             if(command=="apply" && active.screen=="settings")settingsSnapshot=(root.muted,root.volume,fullscreen);
             if(command=="start" && !Run && active.screen=="title" && currentPanel.TryGetComponent<TitleMenu>(out var menu)){
-                menu.Choose(()=>{ResetPreview();Show("dialogue");});
+                menu.Choose(()=>{ResetPreview();Show(rehearsal?"village":"dialogue");});
                 return;
             }
             if(command=="start" && active.screen=="title" || command=="new" && active.screen=="result")ResetPreview();
@@ -353,7 +365,7 @@ namespace GameLab.UI
                 case "pause": dest="battle/menu";break;
                 case "road":dest="map";break;
                 case "next":dest="title";break;
-                case "start":dest=active.mode=="again"?"village":"dialogue";break;
+                case "start":dest=rehearsal || active.mode=="again"?"village":"dialogue";break;
                 case "replay":dest="opening";break;
                 case "loaded":dest="title";break;
                 case "retry":dest="loading";break;
@@ -362,7 +374,7 @@ namespace GameLab.UI
                 case "skip":dest="map/camp";break;
                 case "forge":dest="forge/done";break;
                 case "rest":dest="rest/full";break;
-                case "new":dest=active.mode=="loss"?"dialogue/after":"village";break;
+                case "new":dest=!rehearsal && active.mode=="loss"?"dialogue/after":"village";break;
                 case "trade":dest=active.mode=="sell"?"shop":"shop/sell";break;
                 case "route":dest=arg=="3"?"map/camp":arg=="6"?"map/boss":"map";break;
                 case "travel":dest=active.mode=="boss"?"enemy/final":active.mode=="camp"?"rest":"battle";break;

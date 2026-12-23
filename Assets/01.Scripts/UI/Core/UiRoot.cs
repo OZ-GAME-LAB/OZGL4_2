@@ -30,8 +30,25 @@ namespace GameLab.UI
         Coroutine fade;
         internal InventorySoundSet.Feedback Feedback { get; private set; }
 
+        const string CostPreference="GameLab.UI.Battle.ManaCost";
+        const string TipPreference="GameLab.UI.Battle.ItemTips";
+        internal bool ShowManaCosts {get;private set;}
+        internal bool BattleItemTips {get;private set;}
+        internal void CommitBattleOptions(bool costs, bool tips, bool remember)
+        {
+            if(ShowManaCosts==costs && BattleItemTips==tips) return;
+            ShowManaCosts=costs;
+            BattleItemTips=tips;
+            if(!remember) return;
+            PlayerPrefs.SetInt(CostPreference,costs?1:0);
+            PlayerPrefs.SetInt(TipPreference,tips?1:0);
+            PlayerPrefs.Save();
+        }
+
         void Awake()
         {
+            ShowManaCosts=PlayerPrefs.GetInt(CostPreference,0)==1;
+            BattleItemTips=PlayerPrefs.GetInt(TipPreference,1)==1;
             var sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);
             if(sounds)Feedback=sounds.feedback;
         }
@@ -134,6 +151,7 @@ namespace GameLab.UI
             if(inputBlocker)inputBlocker.gameObject.SetActive(false);
             fade=null;
         }
+
         public void ResetView(){
             while(HasModal)CloseModal();
             SetDrag(null);SetTarget(null);

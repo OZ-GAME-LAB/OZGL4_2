@@ -15,7 +15,7 @@ namespace GameLab.UI
             if(!accents)return;
             if(accents.transform.parent!=root.screens)accents.rectTransform.SetParent(root.screens,false);
             var hud=currentPanel.Find("panel_j-hud_0");
-            accents.Bind(hud?.anchor,previewHP/48f,previewXP/100f);
+            accents.Bind(previewHud?null:hud?.anchor,previewHP/48f,previewXP/100f);
         }
 
         void BeginCue(PreviewFeedback.Cue kind,RectTransform anchor,RectTransform start,float duration)
@@ -29,7 +29,7 @@ namespace GameLab.UI
         {
             inventory.PlayConfirmation();
             if(root.reduceMotion)return;
-            balanceLabel=currentPanel.Find("panel_j-hud_0").texts[5];
+            balanceLabel=previewHud?previewHud.gold:currentPanel.Find("panel_j-hud_0").texts[5];
             previousBalance=gold-delta;
             cueTime=0;
             cueLength=.34f;

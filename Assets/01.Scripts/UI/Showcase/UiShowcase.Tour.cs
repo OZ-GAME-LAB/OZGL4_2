@@ -59,17 +59,23 @@ namespace GameLab.UI
         {
             bool reset=false;
             while(true){
-                Handle("start");yield return 2.5f;
-                Handle("dialogue");yield return 2.6f;
-                Show("village");yield return 2.4f;
+                // 자동 진행 중에는 모드 선택 창에서 입력을 기다리지 않는다.
+                if(rehearsal)ResetPreview();
+                else{
+                    Handle("start");yield return 2.5f;
+                    Handle("dialogue");yield return 2.6f;
+                }
+                if(Current!="village")Show("village");
+                yield return 2.4f;
                 Show("bag",true);
                 if(reset)inventory.ResetBag();
+                if(rehearsal)inventory.Organize();
                 yield return 3;
                 Back();yield return .82f;
                 Show("codex",true);yield return 2.6f;
                 browser.Choose("item:3");yield return 2.6f;
                 Back();yield return .75f;
-                Show("explore");yield return 2.1f;
+                if(!rehearsal){Show("explore");yield return 2.1f;}
                 Show("map");yield return 2.5f;
                 Show("battle");yield return 2.2f;
                 Show("battle/aim");yield return 1.35f;
@@ -109,8 +115,12 @@ namespace GameLab.UI
                 Show("forge");yield return 2.35f;
                 Handle("forge");yield return 3.4f;
                 Show("map/boss");yield return 2;
-                Show("enemy/final");yield return 2.8f;
-                FinishBattle();yield return 3.1f;
+                if(rehearsal)Show("result");
+                else{
+                    Show("enemy/final");yield return 2.8f;
+                    FinishBattle();
+                }
+                yield return 3.1f;
                 Show(StartRoute);reset=true;yield return 3;
             }
         }

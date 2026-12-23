@@ -186,7 +186,7 @@ namespace GameLab.UI
             ui.Park();
             if (meters) meters.Unbind();
             BattleLabels();
-            ShowCommands();
+            battlePanel.battle.SetJourney(Endless,loop);
             if(battlePanel.battle.turnBanner)
                 battlePanel.battle.turnBanner.Bind(battle,combat.GetComponent<OZGL4.Monsters.ChaTierView>(),battlePanel,Root);
             BeginSequence(BossShot.Intro);
@@ -215,26 +215,6 @@ namespace GameLab.UI
             if(menuFrame!=Time.frameCount)BattleButton("pause");
         }
 
-        void ShowCommands()
-        {
-            foreach(var data in ui.samples.Resolve("battle").layout)
-                if(data.command is "sound" or "pause")battlePanel.Find(data.key).Apply(data,battlePanel.style);
-            SoundState();
-            // var w=battlePanel.Find("hud_readout_0");
-            // // 실전 전용 마나 안내 한 줄
-            // w.anchor.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,130.8f);
-            // UiWidget.Place(w.graphic.rectTransform,new Rect(Vector2.zero,w.anchor.rect.size));
-            // ButtonSurface.Fit(w.graphic);
-            // var line=w.texts[5];
-            // line.gameObject.SetActive(true);
-            // line.font=w.texts[4].font;
-            // line.fontStyle=TMPro.FontStyles.Normal;
-            // HudLayout.Forecast(w,battlePanel.battle.forecastIcon,true);
-            // InspectCost(null);
-        }
-
-        void SoundState()=>battlePanel.battle.ShowSound(Root.muted);
-
         // void InspectCost(BagEntry entry)
         // {
             // inspectedGear=entry;
@@ -258,7 +238,6 @@ namespace GameLab.UI
         void BattleButton(string key)
         {
             if(!fighting || resolving || Root.IsBlocked)return;
-            if(key=="sound"){Root.muted=!Root.muted;SoundState();}
             if(key!="pause")return;
             if(battle==null || battle.Phase!=BattlePhase.PlayerTurn)return;
             menuFrame=Time.frameCount;
@@ -275,7 +254,6 @@ namespace GameLab.UI
             ui.Park();
             battlePanel.gameObject.SetActive(true);
             inMenu=false;
-            SoundState();
             fighting=true;
             // InspectCost(null);
             battlePanel.battle.Guide?.Inspect(null);
@@ -482,18 +460,56 @@ namespace GameLab.UI
             w.control.command=command;
             ButtonFinish.SetAvailable(w.control.button,enabled);
         }
+        JourneyHud journey;
+        AdventureJournal logbook;
+
         void Status()
         {
             var hud=Widget("panel_j-hud_0");
-            if(hud==null || !hud.anchor.gameObject.activeInHierarchy){
-                if (meters) meters.Unbind();
-                return;
+            // 전환 효과가 이전 눈금을 다시 연결해도 새 상태 표시줄과 겹치지 않게 한다.
+            if (meters)
+            {
+                meters.Unbind();
+                meters.enabled=false;
+            }
+            if(hud==null || !hud.anchor.gameObject.activeInHierarchy) { journey=null; return; }
+
+            // 화면별 헤더 전환과 클리핑은 원래 앵커에서 유지한다.
+            journey=hud.anchor.GetComponentInChildren<JourneyHud>(true);
+            if (!journey)
+                journey=Instantiate(Resources.Load<JourneyHud>("GameLab/JourneyHud"),hud.anchor,false);
+            UiWidget.Place(hud.anchor,new Rect(642,64,1190,122));
+            if (hud.graphic) hud.graphic.enabled=false;
+            foreach(var t in hud.texts) if(t) t.enabled=false;
+            foreach(var key in new[]{"control_j-btn_0","control_j-btn_1"})
+            {
+                var w=Widget(key);
+                if (w?.control && w.control.command is "go:bag" or "go:settings") w.anchor.gameObject.SetActive(false);
             }
             var xp=Level.IsMaxLevel?"최대 레벨":$"{Level.Exp} / {Level.ExpToNext}";
-            SetLabels(hud.key,"모험가","Lv. "+Level.Level,$"{player.CurrentHp} / {player.MaxHp}",xp,
-                "경험치",Wallet.Gold+" G");
-            if(meters)meters.Bind(hud.anchor,player.CurrentHp/(float)Mathf.Max(1,player.MaxHp),
-                Level.IsMaxLevel?1:Level.Exp/(float)Mathf.Max(1,Level.ExpToNext));
+            journey.Bind(ui,Endless,"Lv. "+Level.Level,$"{player.CurrentHp} / {player.MaxHp}",
+                player.CurrentHp/(float)Mathf.Max(1,player.MaxHp),xp,
+                Level.IsMaxLevel?1:Level.Exp/(float)Mathf.Max(1,Level.ExpToNext),Wallet.Gold);
+            if (Endless) journey.ShowThreads(Threads,journal,0);
+        }
+
+        void OpenJournal()
+        {
+            if(!journey || !journey.isActiveAndEnabled || Root.CapturesGameInput) return;
+            if(!logbook)
+                logbook=Instantiate(Resources.Load<AdventureJournal>("GameLab/AdventureJournal"),Root.popupLayer,false);
+            string place=ui.active.screen switch
+            {
+                "village"=>"성문 앞 광장",
+                "shop"=>"상점",
+                "forge"=>"마력 부여",
+                _=>"탐험 지도"
+            };
+            string mode=Endless?$"무한 모드   ·   {loop}회차":"스토리 모드";
+            bool before=Floor==0 && (ui.active.screen=="village" || OpeningEnchant);
+            string progress=before?"출발 준비":Floor>0?$"제{Floor}층":"던전 입구";
+            logbook.Present(Root,Endless,mode,progress+"   ·   "+place,journey,won,kills,
+                arenaVictories,player.MaxMp,Bag.OpenCount,journal,before);
         }
 
         internal void Present(BagItem item,bool selling)
@@ -506,6 +522,13 @@ namespace GameLab.UI
                 case "village":
                     SetLabels("panel_j-stats_0","체력",$"{player.CurrentHp} / {player.MaxHp}",
                         "최대 마나",player.MaxMp.ToString(),"수납칸",$"{Bag.UsedCount} / {Bag.OpenCount}");
+                    var codex=Widget("control_j-btn_3");
+                    if (codex?.control && codex.control.command=="go:codex")
+                    {
+                        codex.anchor.gameObject.SetActive(false);
+                        var enter=Widget("control_j-btn_4").anchor;
+                        enter.anchoredPosition=new Vector2(enter.anchoredPosition.x,-730);
+                    }
                     Button(4,preparation.Enchant && !enchantOffered ? "출발 전 마력 부여" : "던전 입장","go:map");
                     break;
                 case "rest":
@@ -536,7 +559,6 @@ namespace GameLab.UI
                     break;
                 case "settings":
                     PresentRetire();
-                    if(ui.active.mode=="display")SetLabels("panel_vellum_0",null,null,null,Aspect());
                     break;
                 case "map":
                     PresentService(item,selling);
@@ -549,7 +571,7 @@ namespace GameLab.UI
             }
         }
 
-        static string Aspect()
+        internal static string Aspect()
         {
             int x=Screen.width,y=Screen.height;
             if(x==0||y==0)return "";
@@ -571,7 +593,11 @@ namespace GameLab.UI
                 return true;
             }
             if(screen=="settings"){
-                if(id=="apply"){ui.ApplyDisplay();if(inMenu){Resume();return true;}}
+                if(id=="apply"){
+                    ui.CommitOptions(!PracticeRun);
+                    ui.ApplyDisplay();
+                    if(inMenu){Resume();return true;}
+                }
                 return false;
             }
             if(screen=="title"){
@@ -592,7 +618,9 @@ namespace GameLab.UI
                 if(!resolving)ui.Back();
                 return true;
             }
-            return ServiceCommand(id);
+            if (ServiceCommand(id)) return true;
+            if (id=="journal") { OpenJournal(); return true; }
+            return false;
         }
 
         internal bool Back()

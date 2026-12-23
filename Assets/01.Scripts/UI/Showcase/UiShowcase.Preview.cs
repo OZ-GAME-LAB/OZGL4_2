@@ -59,8 +59,9 @@ namespace GameLab.UI
 
         internal string ReturnCaption(string fallback)
         {
-            if(!Run)return fallback;
-            if(Run.InBattleMenu)return "전투 계속";
+            if(rehearsal && pauseState!=null)return "전투 계속";
+            if(!Run && !rehearsal)return fallback;
+            if(Run && Run.InBattleMenu)return "전투 계속";
             if(!CanReturn)return fallback;
             return samples.Resolve(history.Peek().route)?.screen switch{
                 "shop"=>"상점으로", "forge"=>"마력 부여로", "map"=>MapReturnCaption,
@@ -68,12 +69,22 @@ namespace GameLab.UI
             };
         }
 
-        bool settingsPending;
+        bool settingsPending,openingOptions;
+        GameOptions options;
+        internal void CommitOptions(bool remember)
+        {
+            if(options && options.isActiveAndEnabled)options.Commit(remember);
+        }
         void SettingsReturn(bool refresh=false)
         {
-            var pending=settingsSnapshot!=(root.muted,root.volume,fullscreen);
+            var pending=settingsSnapshot!=(root.muted,root.volume,fullscreen) || (options && options.Changed);
             if(!refresh && pending==settingsPending)return;
             settingsPending=pending;
+            if(options)
+            {
+                options.ShowReturn(pending?"변경 취소":ReturnCaption("돌아가기"));
+                return;
+            }
             var button=currentPanel.Find("control_j-btn_3");
             button.texts[0].text=pending?"변경 취소":ReturnCaption("뒤로");
         }
@@ -86,6 +97,19 @@ namespace GameLab.UI
                     option.graphic.GetComponent<OptionIndicator>()?.Display(state);
             }
             if(active.screen=="settings"){
+                if(Run || rehearsal)
+                {
+                    if(!options)
+                    {
+                        options=currentPanel.GetComponentInChildren<GameOptions>(true);
+                        if(!options)options=Instantiate(Resources.Load<GameOptions>("GameLab/GameOptions"),currentPanel.transform,false);
+                        openingOptions=true;
+                    }
+                    options.Bind(this,openingOptions,fullscreen,RunSession.Aspect());
+                    openingOptions=false;
+                    SettingsReturn(true);
+                    return;
+                }
                 SettingsReturn(true);
                 Set("control_enable-fx_0",!root.muted);
                 Set("control_screen-switch_0",fullscreen);
@@ -97,8 +121,14 @@ namespace GameLab.UI
                 Set("control_fullscreen_0",fullscreen);
                 Set("control_menu-audio_0",!root.muted);
                 currentPanel.battle.ShowSound(root.muted);
+                if(rehearsal && currentPanel.Find("hud_turn-stamp_0")!=null){
+                    currentPanel.battle.OpenSettings=OpenPreviewSettings;
+                    currentPanel.battle.SetJourney(rehearsal.EndlessPreview,1);
+                }
             }
         }
+
+        void OpenPreviewSettings() => Handle("pause");
 
         void PresentChoice()
         {
@@ -159,6 +189,11 @@ namespace GameLab.UI
                 currentPanel.GetComponentInChildren<RestGauge>(true).Display(hp,48-hp,48);
             }
             if(active.screen=="village"){
+                if(rehearsal && currentPanel.Find("control_j-btn_3") is {control:{command:"go:codex"}} duplicate){
+                    duplicate.anchor.gameObject.SetActive(false);
+                    var enter=currentPanel.Find("control_j-btn_4").anchor;
+                    enter.anchoredPosition=new Vector2(enter.anchoredPosition.x,-730);
+                }
                 var stats=currentPanel.Find("panel_j-stats_0").texts;
                 stats[1].text=previewHP+" / 48";
                 stats[2].text="최대 마나";
@@ -172,7 +207,7 @@ namespace GameLab.UI
             }
             if(InBattle){
                 var player=currentPanel.Find("hud_traveller_0");
-                if(player!=null)player.texts[1].text="LV. "+testLevel.Level.ToString("00");
+                if(player!=null)player.texts[1].text="Lv. "+testLevel.Level;
                 if(player!=null && player.anchor.gameObject.activeSelf){
                     int hp=active.mode=="danger" && int.TryParse(player.texts[2].text,out var low)?low:previewHP;
                     int.TryParse(player.texts[4].text,out int block);
@@ -185,10 +220,46 @@ namespace GameLab.UI
             if(merchant)merchant.Open(this,Current=="shop/poor"?3:gold,active.mode=="sell",Current=="shop/poor");
         }
 
+        JourneyHud previewHud;
+        AdventureJournal previewBook;
+
+        void PreviewJournal()
+        {
+            if(!previewHud || !previewHud.isActiveAndEnabled || root.CapturesGameInput)return;
+            if(!previewBook)previewBook=Instantiate(Resources.Load<AdventureJournal>("GameLab/AdventureJournal"),root.popupLayer,false);
+            var place=active.screen switch{
+                "village"=>"성문 앞 광장", "shop"=>"상점", "forge"=>"마력 부여", _=>"탐험 지도"
+            };
+            bool start=active.screen=="village";
+            var floor=rehearsal.map.Current?.Floor??0;
+            var progress=start?"출발 준비":floor>0?$"제{floor}층":"던전 입구";
+            bool endless=rehearsal.EndlessPreview;
+            previewBook.Present(root,endless,endless?"무한 모드   ·   1회차":"스토리 모드",
+                progress+"   ·   "+place,previewHud,wins,0,0,active.limit>0?active.limit:3,
+                testBag.Inventory.OpenCount,rehearsal.Records,start);
+        }
+
         void PresentWallet()
         {
+            previewHud=null;
             var hud=currentPanel.Find("panel_j-hud_0");
             if(hud==null || !hud.anchor.gameObject.activeSelf)return;
+            if(rehearsal){
+                previewHud=hud.anchor.GetComponentInChildren<JourneyHud>(true);
+                if(!previewHud)previewHud=Instantiate(Resources.Load<JourneyHud>("GameLab/JourneyHud"),hud.anchor,false);
+                UiWidget.Place(hud.anchor,new Rect(642,64,1190,122));
+                if(hud.graphic)hud.graphic.enabled=false;
+                foreach(var label in hud.texts)if(label)label.enabled=false;
+                foreach(var key in new[]{"control_j-btn_0","control_j-btn_1"}){
+                    var button=currentPanel.Find(key);
+                    if(button?.control && button.control.command is "go:bag" or "go:settings")
+                        button.anchor.gameObject.SetActive(false);
+                }
+                previewHud.Bind(this,rehearsal.EndlessPreview,"Lv. "+testLevel.Level,
+                    previewHP+" / 48",previewHP/48f,previewXP+" / 100",previewXP/100f,Current=="shop/poor"?3:gold);
+                if(rehearsal.EndlessPreview)previewHud.ShowThreads(rehearsal.Wallet,rehearsal.Records,0);
+                return;
+            }
             hud.texts[1].text="Lv. "+testLevel.Level;
             hud.texts[2].text=previewHP+" / 48";
             hud.texts[3].text=previewXP+" / 100";

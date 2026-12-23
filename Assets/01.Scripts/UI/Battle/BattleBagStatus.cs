@@ -95,7 +95,7 @@ namespace GameLab.UI
             }
 
             // ㄱ자와 T자도 실제로 차지한 칸의 오른쪽 모서리에 배치
-            static Vector2 Corner(BagEntry item,Vector2 area,Vector2 step,bool top,float inset)
+            internal static Vector2 Corner(BagEntry item,Vector2 area,Vector2 step,bool top,float inset)
             {
                 var point=area*.5f-Vector2.one*inset;
                 if(!top)point.y=-point.y;
@@ -167,6 +167,29 @@ namespace GameLab.UI
         BagGrid grid;
         UiRoot root;
         readonly Dictionary<BagItemView,Stamp> stars=new();
+        readonly Dictionary<BagItemView,ManaCostBadge> prices=new();
+        ManaCostBadge badgeTemplate;
+
+        void Price(BagItemView view,bool show,bool above)
+        {
+            if(!show && prices.Count==0)return;
+            prices.TryGetValue(view,out var price);
+            if(!show || view.entry.cost<0){
+                if(price && price.gameObject.activeSelf)price.gameObject.SetActive(false);
+                return;
+            }
+            if(!price){
+                if(!badgeTemplate)badgeTemplate=Resources.Load<ManaCostBadge>("GameLab/ManaCostBadge");
+                price=prices[view]=Object.Instantiate(badgeTemplate,view.transform,false);
+            }
+            var area=((RectTransform)view.transform).rect.size;
+            var at=Stamp.Corner(view.entry,area,view.owner.CellStep,above,3);
+            // 분노나 사용 표시가 있는 무기에 주사위 효과도 붙으면 윗모서리는 별이 차지한다.
+            if(above && current.items.ContainsKey(view.entry.source) && current.lucky.ContainsKey(view.entry.source))
+                at.y-=21*Mathf.Clamp(view.owner.Pitch/49,.83f,1)+1;
+            float scale=Mathf.Min(1,Mathf.Min(view.owner.Pitch-6,area.x-5)/42);
+            price.Show(view.entry.cost,at,scale,above);
+        }
         Material echoInk,flightInk;
         BagItem traveller;
         int echo,previousEcho,travelCount;
@@ -239,7 +262,11 @@ namespace GameLab.UI
                 var item=view.entry?.source;
                 slots.TryGetValue(view,out var stamp);
                 stars.TryGetValue(view,out var star);
-                if(!visible || !view.isActiveAndEnabled || item==null){
+                bool ready=visible && view.isActiveAndEnabled && item!=null;
+                bool priced=ready && root && root.ShowManaCosts && !showingRelay;
+                bool occupied=priced && (current.items.ContainsKey(item) || current.lucky.ContainsKey(item));
+                Price(view,priced,occupied);
+                if(!ready){
                     stamp?.Hide();
                     star?.Hide();
                     continue;
@@ -315,6 +342,8 @@ namespace GameLab.UI
             slots.Clear();
             foreach(var star in stars.Values)star.Release();
             stars.Clear();
+            foreach(var price in prices.Values)if(price)Object.Destroy(price.gameObject);
+            prices.Clear();
             if(echoBar){echoBar.gameObject.SetActive(false);echoBar.material=null;}
             if(flight){flight.gameObject.SetActive(false);flight.material=null;}
             Object.Destroy(echoInk);
