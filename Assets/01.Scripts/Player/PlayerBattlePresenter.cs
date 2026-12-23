@@ -317,6 +317,11 @@ public class PlayerBattlePresenter : MonoBehaviour
         _battle.PlayerGuarded += HandlePlayerGuarded;
         _battle.PlayerHealed += HandlePlayerHealed;
         _battle.BattleEnded += HandleBattleEnded;
+
+        if (_battle.Pack != null)
+        {
+            _battle.Pack.Triggered += HandleItemTriggered;
+        }
     }
 
     private void UnbindBattle()
@@ -330,6 +335,12 @@ public class PlayerBattlePresenter : MonoBehaviour
         _battle.PlayerGuarded -= HandlePlayerGuarded;
         _battle.PlayerHealed -= HandlePlayerHealed;
         _battle.BattleEnded -= HandleBattleEnded;
+
+        if (_battle.Pack != null)
+        {
+            _battle.Pack.Triggered -= HandleItemTriggered;
+        }
+
         _battle = null;
     }
 
@@ -362,6 +373,23 @@ public class PlayerBattlePresenter : MonoBehaviour
 
         _playerEffects.PlayItemUse();
         _playerEffects.Play(PlayerEffectType.Heal);
+    }
+
+    private void HandleItemTriggered(BagItem item, IReadOnlyList<BagItem> links, ItemLinks.ProjectilePath path)
+    {
+        if (_playerEffects == null || item.Record.category != ItemCategory.Consumable)
+        {
+            return;
+        }
+
+        if (item.Record.Effect == EffectKey.Mana)
+        {
+            _playerEffects.Play(PlayerEffectType.ManaRestored);
+        }
+        else if (item.Record.Effect == EffectKey.Boost)
+        {
+            _playerEffects.Play(PlayerEffectType.BuffApplied);
+        }
     }
 
     private void HandleBattleEnded(bool isWon)
