@@ -83,12 +83,12 @@ namespace OZGL4.BattleCore
 
         // ───────────── 전투 진행이 부르는 것 ─────────────
 
-        /// <summary>플레이어가 주는 피해를 등록된 피해 보정(강화 등)에 차례로 통과시킨다</summary>
+        /// <summary>플레이어가 주는 피해를 등록된 피해 보정(강화 등)에 차례로 통과시킨 뒤 영구 강화의 직격 피해 비율을 더한다</summary>
         public int ModifyPlayerDamage(int damage)
         {
             foreach (var receiver in AllReceivers())
                 if (receiver is IPlayerDamageModifier modifier) damage = modifier.ModifyPlayerDamage(damage);
-            return Math.Max(0, damage);
+            return Math.Max(0, OZGL4.Growth.RunGrowth.BoostDamage(damage));
         }
 
         /// <summary>플레이어 턴 시작을 턴 알림을 원하는 수신기에 전한다</summary>

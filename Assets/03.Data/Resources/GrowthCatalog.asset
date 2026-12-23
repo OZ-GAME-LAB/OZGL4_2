@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d1f0b7c93e84a52b8c4e7a1f5203d96, type: 3}
+  m_Name: GrowthCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Growth.GrowthCatalog
+  screen: {fileID: 1262455011125250809, guid: 55f8e6db57bf71c4682a540fc705c1f3, type: 3}
+  upgrades:
+  - type: 0
+    baseValue: 100
+    valuePerRank: 4
+    costs: 
+    firstCost: 4
+    costGrowth: 2
+  - type: 1
+    baseValue: 0
+    valuePerRank: 5
+    costs: 
+    firstCost: 8
+    costGrowth: 3
+  - type: 2
+    baseValue: 0
+    valuePerRank: 10
+    costs: 
+    firstCost: 6
+    costGrowth: 2
+  - type: 3
+    baseValue: 0
+    valuePerRank: 1
+    costs: 080000000e00000016000000
+    firstCost: 0
+    costGrowth: 0
+  - type: 4
+    baseValue: 12
+    valuePerRank: 1
+    costs: 060000000c00000012000000
+    firstCost: 0
+    costGrowth: 0
+  - type: 5
+    baseValue: 3
+    valuePerRank: 1
+    costs: 1e000000
+    firstCost: 0
+    costGrowth: 0
+  - type: 6
+    baseValue: 0
+    valuePerRank: 1
+    costs: 18000000
+    firstCost: 0
+    costGrowth: 0
+  - type: 7
+    baseValue: 0
+    valuePerRank: 10
+    costs: 060000000a0000000e000000
+    firstCost: 0
+    costGrowth: 0
+  unlocks:
+  - memo: "\uAC15\uCCA0 \uC11D\uAD81"
+    itemId: 11012
+    price: 12
+  - memo: "\uC1C4\uB3C4 \uCCA0\uD1F4"
+    itemId: 11013
+    price: 12
+  - memo: "\uAD11\uB9E5 \uACE1\uAD2D\uC774"
+    itemId: 11016
+    price: 12
+  - memo: "\uC30D\uD64D\uC625"
+    itemId: 13011
+    price: 12
+  - memo: "\uB9E5\uB3D9 \uCF54\uC5B4"
+    itemId: 15001
+    price: 12
+  - memo: "\uBD88\uC0AC\uC870\uC758 \uB3C4\uB07C"
+    itemId: 11007
+    price: 20
+  - memo: "\uC6D4\uAD11\uC758 \uC9C0\uD321\uC774"
+    itemId: 11008
+    price: 20
+  - memo: "\uC131\uBB38 \uD30C\uC1C4\uB9DD\uCE58"
+    itemId: 11010
+    price: 20
+  - memo: "\uC0AC\uC790\uC655\uC758 \uAC00\uBA74"
+    itemId: 12006
+    price: 20
+  - memo: "\uCE7C\uB0A0 \uB8F0\uB81B"
+    itemId: 15010
+    price: 20
