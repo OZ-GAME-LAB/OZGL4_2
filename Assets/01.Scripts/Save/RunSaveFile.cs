@@ -16,7 +16,20 @@ namespace OZGL4.Save
 
         readonly string path, temp, backup;
 
-        public RunSaveFile() : this(Path.Combine(Application.persistentDataPath, FileName)) { }
+        public RunSaveFile() : this(Path.Combine(SaveDirectory, FileName)) { }
+
+        static string SaveDirectory
+        {
+            get
+            {
+#if UNITY_EDITOR
+                // 전찬우 · 에디터의 재시작 검사에서만 별도 폴더를 지정해 플레이어의 저장을 보호한다.
+                return UnityEditor.SessionState.GetString("GameLab.RunSave.TestDirectory", Application.persistentDataPath);
+#else
+                return Application.persistentDataPath;
+#endif
+            }
+        }
 
         internal RunSaveFile(string path)
         {
@@ -55,27 +68,14 @@ namespace OZGL4.Save
             foreach (string file in new[] { path, backup })
             {
                 RunSaveData data = Parse(file);
+                if (data != null && data.finished) return null;
                 if (data != null && accept(data)) return data;
             }
             return null;
         }
 
-        /// <summary>판이 끝났을 때 지운다. 원래 파일을 마지막에 지워 백업만 남는 경우를 막는다</summary>
-        public bool Delete()
-        {
-            try
-            {
-                File.Delete(backup);
-                File.Delete(temp);
-                File.Delete(path);
-                return true;
-            }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-            {
-                Debug.LogWarning("[RunSave] 끝난 판의 저장을 지우지 못했습니다. " + e.Message);
-                return false;
-            }
-        }
+        // 전찬우 · 끝난 판은 종료 표시를 남겨 이전 지도 백업으로 다시 시작하지 않게 한다.
+        public bool MarkFinished() => Write(new RunSaveData { finished = true });
 
         static RunSaveData Parse(string file)
         {

@@ -14,6 +14,7 @@ namespace OZGL4.Save
         public const int CurrentVersion = 1;
 
         public int version = CurrentVersion;
+        public bool finished; // 전찬우 · 종료된 판이면 이전 백업도 이어서 열지 않는다.
 
         // 판 종류. practice 는 F1 개발 도구를 쓴 연습 판
         public bool endless, practice;

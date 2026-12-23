@@ -13,7 +13,7 @@ namespace OZGL4.Save
     /// 지도 화면에 있을 때의 상태만 저장한다. 다음 칸을 고를 수 있게 된 순간과, 지도에서 가방이나 골드가 바뀐 뒤에 쓴다.
     /// 전투, 상점, 이벤트 도중에 꺼지면 그 칸에 들어가기 전의 지도로 돌아가 다음 칸을 다시 고른다.
     /// 종료 신호를 기다리지 않고 그때그때 파일에 쓰므로 강제 종료에도 마지막 저장이 남는다.
-    /// 쓰러지거나 최종 클리어하거나 모험을 포기하면 저장을 지운다.
+    /// 쓰러지거나 최종 클리어하거나 모험을 포기하면 종료 상태를 기록한다.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(200)]
@@ -25,6 +25,10 @@ namespace OZGL4.Save
 
         // 저장에 실패했을 때 다시 시도하는 간격(초)
         const float RetrySeconds = 2f;
+
+        // 전찬우 · 실게임 두 씬만 시작할 때 한 번 이어서 진행한다. 테스트 씬은 수동 불러오기를 유지한다.
+        [SerializeField, Tooltip("진행 중인 모험이 있으면 시작할 때 마지막 지도에서 자동으로 이어갑니다.")]
+        bool resumeOnStart;
 
         [Tooltip("타이틀에 만든 이어하기 버튼. 이어 할 저장이 있을 때만 켜진다. 비워 두면 HasSavedRun 을 직접 읽어 켜고 끈다")]
         [SerializeField] GameObject continueButton;
@@ -62,11 +66,14 @@ namespace OZGL4.Save
             ShowButton();
             for (int frame = 0; frame < MaxWaitFrames; frame++)
             {
+                if (!TryGetComponent(out UiShowcase found))
+                    found = FindFirstObjectByType<UiShowcase>(FindObjectsInactive.Include);
+                if (found && found.root && found.Run && found.Run.SaveSourcesReady)
+                {
+                    Connect(found);
+                    yield break;
+                }
                 yield return null;
-                var found = FindFirstObjectByType<UiShowcase>(FindObjectsInactive.Include);
-                if (!found || !found.root || !found.Run || !found.Run.SaveSourcesReady) continue;
-                Connect(found);
-                yield break;
             }
             Debug.LogWarning("[RunSave] 이 씬에서 게임 UI 를 찾지 못해 자동 저장을 사용하지 않습니다.", this);
         }
@@ -80,6 +87,13 @@ namespace OZGL4.Save
             session.player.HpChanged += StatusChanged;
             session.combat.Gold.Changed += GoldChanged;
             session.SaveBag.Changed += MarkDirty;
+
+            if (resumeOnStart && session.Route == "title")
+            {
+                atTitle = true;
+                offered = file.Read(data => !data.practice && session.CanRestore(data));
+                ContinueSavedRun();
+            }
         }
 
         void OnDestroy()
@@ -110,12 +124,15 @@ namespace OZGL4.Save
             if (title != atTitle) { atTitle = title; TitleChanged(); }
             if (title) return;
 
-            // 결과가 정해진 판은 다시 이어 할 수 없게 지운다
+            // 전찬우 · F1 연습 도중에는 일반 판의 마지막 지도와 종료 여부를 바꾸지 않는다.
+            if (resumeOnStart && session.IsPracticeRun) return;
+
+            // 결과가 정해진 판은 다시 이어 할 수 없게 기록한다
             if (session.RunOver)
             {
                 if (owned && Time.unscaledTime >= nextTry)
                 {
-                    if (file.Delete()) { owned = false; written = null; }
+                    if (file.MarkFinished()) { owned = false; written = null; }
                     else nextTry = Time.unscaledTime + RetrySeconds;
                 }
                 return;
@@ -151,7 +168,13 @@ namespace OZGL4.Save
         // 정상 종료나 앱 전환 때 아직 쓰지 않은 변화를 한 번 더 저장한다
         void Flush()
         {
-            if (session && file != null && dirty && !session.RunOver && session.CanCheckpoint) SaveOnMap();
+            if (!session || file == null || (resumeOnStart && session.IsPracticeRun)) return;
+            if (session.RunOver)
+            {
+                if (owned && file.MarkFinished()) owned = false;
+                return;
+            }
+            if (dirty && session.CanCheckpoint) SaveOnMap();
         }
 
         void OnApplicationQuit() => Flush();
@@ -163,7 +186,7 @@ namespace OZGL4.Save
         {
             owned = false;
             written = null;
-            offered = atTitle ? file.Read(session.CanRestore) : null;
+            offered = atTitle && !resumeOnStart ? file.Read(session.CanRestore) : null;
             ShowButton();
         }
 

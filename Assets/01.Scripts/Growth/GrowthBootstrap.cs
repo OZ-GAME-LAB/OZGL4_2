@@ -9,6 +9,8 @@ namespace OZGL4.Growth
     /// 이 컴포넌트가 없는 씬은 강화가 없는 상태로 진행된다.
     /// 실게임 UI(UiShowcase + RunSession)가 있는 씬에 하나만 두고, Catalog 와 Ui 칸을 인스펙터에서 직접 할당한다.
     /// </summary>
+    // 전찬우 · 모험 준비(100) 후 자동 복원(200) 전에 강화와 아이템 필터를 연결한다.
+    [DefaultExecutionOrder(150)]
     [DisallowMultipleComponent]
     [AddComponentMenu("OZGL4/Growth Bootstrap")]
     public sealed class GrowthBootstrap : MonoBehaviour
@@ -33,10 +35,12 @@ namespace OZGL4.Growth
             // 플레이어는 플레이를 시작한 뒤 생성되어 RunSession 에 들어오므로 그때까지 기다린다
             for (int frame = 0; frame < MaxWaitFrames; frame++)
             {
+                if (ui.root && ui.root.popupLayer && ui.Run && ui.Run.player)
+                {
+                    Connect(ui.Run);
+                    yield break;
+                }
                 yield return null;
-                if (!ui.root || !ui.root.popupLayer || !ui.Run || !ui.Run.player) continue;
-                Connect(ui.Run);
-                yield break;
             }
             Debug.LogWarning("[Growth] Ui 칸의 게임 UI 에 RunSession 이나 플레이어가 준비되지 않아 영구 강화를 연결하지 않습니다.", this);
         }

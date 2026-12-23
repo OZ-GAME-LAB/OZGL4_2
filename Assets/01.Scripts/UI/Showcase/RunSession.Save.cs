@@ -114,6 +114,7 @@ namespace GameLab.UI
             var all = new List<MapNode>(count);
             foreach (var node in save.nodes)
             {
+                if (node == null) return false;
                 // 칸은 1층부터 빠짐없이 이어져 있어야 한다
                 if (node.floor == result.FloorCount + 1) result.Floors.Add(new List<MapNode>());
                 if (node.floor < 1 || node.floor != result.FloorCount || !Enum.IsDefined(typeof(NodeType), node.type)) return false;
@@ -141,6 +142,10 @@ namespace GameLab.UI
         /// <summary>이 저장으로 판을 열 수 있는지. 지금 판과 가방에는 손대지 않는다</summary>
         internal bool CanRestore(RunSaveData data)
         {
+            // 전찬우 · 자동 진입 전에 복원에 필요한 목록까지 확인해야 손상된 본문 대신 백업을 열 수 있다.
+            if (data == null || data.finished || data.story?.read == null || data.story.heard == null ||
+                data.growth?.locked == null || data.threads?.amounts == null ||
+                data.bag?.items == null || data.bag.items.Any(entry => entry == null)) return false;
 #if !UNITY_EDITOR && !DEVELOPMENT_BUILD
             if (data.practice) return false;
 #endif
@@ -222,6 +227,7 @@ namespace GameLab.UI
             map.RestoreRun(savedMap, current);
 
             Endless = data.endless;
+            ObserveBagAwards();
             ui.Show("map");
             return true;
         }
