@@ -110,6 +110,18 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         OnStatusReset();
     }
 
+    // 저장된 판을 이어 할 때 체력과 마나를 저장된 값으로 맞춘다. 피격이나 회복으로 취급하지 않는다
+    internal void RestoreRun(int hp, int maxHp, int mp, int maxMp)
+    {
+        _maxHp = maxHp;
+        _currentHp = hp;
+        _currentMaxMp = maxMp;
+        _currentMp = mp;
+        _currentBlock = 0;
+        OnHpChanged();
+        OnMpChanged();
+        OnBlockChanged();
+    }
 
     public void TakeDamage(int amount)
     {

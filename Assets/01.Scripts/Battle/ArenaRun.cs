@@ -358,6 +358,17 @@ public sealed class ArenaRun : MonoBehaviour
         NotifyAvailability();
     }
 
+    /// <summary>이번 런에서 해금했는지 (판 저장용)</summary>
+    internal bool UnlockedThisRun => unlockedNow;
+
+    /// <summary>저장된 판의 해금과 입장 기록으로 맞춘다. 해금 이벤트는 다시 부르지 않는다</summary>
+    internal void RestoreRun(bool wasUnlocked, bool used)
+    {
+        unlockedNow = wasUnlocked;
+        UsedThisRun = used;
+        NotifyAvailability();
+    }
+
     /// <summary>이번 런 입장 기록만 지운다 (테스트용. 해금 상태는 그대로)</summary>
     [ContextMenu("투기장 재입장 초기화")]
     public void ResetEntry()

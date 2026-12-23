@@ -49,6 +49,24 @@ namespace OZGL4.Growth
             if (player.IncreaseMaxMp(ledger.SavedBonus(MemoryUpgrade.Mana)) > 0) player.RefillMp();
         }
 
+        /// <summary>이번 판의 강화 효과와 잠긴 아이템을 저장용으로 꺼낸다</summary>
+        internal static OZGL4.Save.GrowthSaveState CaptureRun()
+        {
+            var ids = new int[locked.Count];
+            locked.CopyTo(ids);
+            return new OZGL4.Save.GrowthSaveState { damage = DamagePercent, stagger = StaggerPercent, luck = LuckPercent, locked = ids };
+        }
+
+        /// <summary>저장된 판을 시작할 때의 강화 효과로 되돌린다. 그 뒤에 산 강화는 다음 새 판부터 적용된다</summary>
+        internal static void RestoreRun(OZGL4.Save.GrowthSaveState save)
+        {
+            Clear();
+            DamagePercent = save.damage;
+            StaggerPercent = save.stagger;
+            LuckPercent = save.luck;
+            locked.UnionWith(save.locked);
+        }
+
         /// <summary>직격 피해에 강화 비율을 더한다. 소수점은 올림</summary>
         public static int BoostDamage(int damage)
         {
