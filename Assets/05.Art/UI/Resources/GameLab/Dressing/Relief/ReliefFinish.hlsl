@@ -133,15 +133,24 @@ float3 gaze(float3 col,float2 p){
  float u=clamp((p.x-392.)/260.,0.,1.);
  float span=4.*u*(1.-u);
  float top=lerp(333.,325.,u)-30.*span-3.2*sin(6.283185*u-3.45);
- float low=lerp(333.,325.,u)+38.4*span+1.7*sin(u*6.283185);
- float alpha=smoothstep(0.,3.,min(p.y-top,low-p.y));
+ float low=lerp(333.,325.,u)+39.4*span+1.7*sin(u*6.283185);
+ float alpha=smoothstep(-1.2,1.1,min(p.y-top,low-p.y));
  if(alpha<.001)return col;
  float2 pp=p-eye.xy;
  float d=length(pp-float2(521.5,331.));
  float l=length(e);
- float2 whiteP=float2((x<0.?469.:574.)+clamp(.16*x,-8.,8.),clamp(p.y,301.,361.));
- float3 sclera=lerp(sampleArt(whiteP),col,smoothstep(48.,54.,l));
- float3 iris=sampleArt(pp);
+ float2 whiteP=float2((x<0.?469.:574.)+clamp(.16*x,-8.,8.),clamp(p.y,312.,348.));
+ float3 sclera=lerp(sampleArt(whiteP),col,smoothstep(49.,55.,l));
+ // Looking up exposes the part of the iris painted under the rim. Follow
+ // the same radius into visible amber instead of dragging the rim along.
+ float v=saturate((pp.x-392.)/260.);
+ float arc=4.*v*(1.-v);
+ float hi=lerp(333.,325.,v)-30.*arc-3.2*sin(6.283185*v-3.45);
+ float lo=lerp(333.,325.,v)+38.4*arc+1.7*sin(v*6.283185);
+ float2 at=pp-float2(521.5,331.);
+ float2 radial=normalize(float2(at.x<0.?-1.:1.,(at.y<0.?-1.:1.)*(.38+.009*abs(at.x)+.042*sin(.63*at.x))));
+ float3 amber=sampleArt(float2(521.5,331.)+radial*d);
+ float3 iris=lerp(amber,sampleArt(pp),smoothstep(2.,6.,min(pp.y-hi,lo-pp.y)));
  float3 c=lerp(iris,sclera,smoothstep(46.5,48.5,d));
  c*=.83+.17*smoothstep(0.,13.,p.y-top);
  c+=float3(1.,.72,.32)*(.17*light*crown)*exp(-sq((pp.x-516.)/27.)-sq((pp.y-355.)/17.));
@@ -152,10 +161,15 @@ float3 gaze(float3 col,float2 p){
  float crease=smoothstep(-6.,3.,p.y-lidEdge);
  c*=.69+.31*crease;
  if(close>.001){
-  float3 leather=sampleArt(float2(clamp(p.x,381.,664.),top-8.-(lidEdge-p.y)*.041));
+  // Sample leather grain in two dimensions, as on the other four lids.
+  // Stretching a strip from the upper seam also stretched gold highlights.
+  float2 uv=float2(x*.04,(p.y-top-.24*close*(low-top))*.11);
+  float grain=.59*noiseAt(uv*3.15)+.29*noiseAt(uv*6.62)+.12*noiseAt(uv*15.4);
+  float3 leather=float3(.129,.238,.247)*lerp(.59,1.32,grain);
   float s=max(.0,lidEdge-p.y);
   float3 lid=leather*(.71+.23*smoothstep(2.,11.,s));
-  lid+=float3(.032,.066,.064)*exp(-sq((s-8.)/8.));
+  lid+=float3(.078,.098,.097)*exp(-sq((s-6.)/5.));
+  lid*=.37+.63*smoothstep(.4,6.,p.y-top);
   lid*=.52+.48*smoothstep(.35,4.,abs(p.y-lidEdge));
   c=lerp(c,lid,1.-smoothstep(-.8,.8,p.y-lidEdge));
  }
