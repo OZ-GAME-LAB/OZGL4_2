@@ -8,7 +8,7 @@ namespace OZGL4.Save
 {
     /// <summary>
     /// 진행 중인 판의 자동 저장과 타이틀의 이어하기.
-    /// 씬의 빈 오브젝트에 직접 붙인 씬에서만 동작한다. 실게임 UI(UiShowcase + RunSession)가 있는 씬에 하나만 둔다.
+    /// 씬의 빈 오브젝트에 직접 붙인 씬에서만 동작한다. 실게임 UI(UiShowcase + RunSession)가 있는 씬에 하나만 두고, Ui 와 Continue Button 칸을 인스펙터에서 직접 할당한다.
     ///
     /// 지도 화면에 있을 때의 상태만 저장한다. 다음 칸을 고를 수 있게 된 순간과, 지도에서 가방이나 골드가 바뀐 뒤에 쓴다.
     /// 전투, 상점, 이벤트 도중에 꺼지면 그 칸에 들어가기 전의 지도로 돌아가 다음 칸을 다시 고른다.
@@ -20,11 +20,14 @@ namespace OZGL4.Save
     [AddComponentMenu("OZGL4/Run Autosave")]
     public sealed class RunAutosave : MonoBehaviour
     {
-        // UI 준비를 기다리는 최대 프레임 수
+        // 플레이어 생성을 기다리는 최대 프레임 수
         const int MaxWaitFrames = 120;
 
         // 저장에 실패했을 때 다시 시도하는 간격(초)
         const float RetrySeconds = 2f;
+
+        [Tooltip("이 씬의 게임 UI (UiShowcase 와 RunSession 이 붙은 Run UI 오브젝트)")]
+        [SerializeField] UiShowcase ui;
 
         [Tooltip("타이틀에 만든 이어하기 버튼. 이어 할 저장이 있을 때만 켜진다. 비워 두면 HasSavedRun 을 직접 읽어 켜고 끈다")]
         [SerializeField] GameObject continueButton;
@@ -34,7 +37,6 @@ namespace OZGL4.Save
 
         static RunAutosave active;
 
-        UiShowcase ui;
         RunSession session;
         RunSaveFile file;
 
@@ -50,7 +52,7 @@ namespace OZGL4.Save
         bool atTitle;
         RunSaveData offered;
 
-        // UI 와 플레이어가 준비되면 한 번 연결한다
+        // 할당된 칸을 확인하고, 플레이어가 준비되면 한 번 연결한다
         IEnumerator Start()
         {
             if (active && active != this)
@@ -60,22 +62,31 @@ namespace OZGL4.Save
             }
             active = this;
             ShowButton();
+            if (!HasRequiredSlots()) yield break;
+
+            // 플레이어는 플레이를 시작한 뒤 생성되어 RunSession 에 들어오므로 그때까지 기다린다
             for (int frame = 0; frame < MaxWaitFrames; frame++)
             {
                 yield return null;
-                var found = FindFirstObjectByType<UiShowcase>(FindObjectsInactive.Include);
-                if (!found || !found.root || !found.Run || !found.Run.SaveSourcesReady) continue;
-                Connect(found);
+                if (!ui.root || !ui.Run || !ui.Run.SaveSourcesReady) continue;
+                Connect(ui.Run);
                 yield break;
             }
-            Debug.LogWarning("[RunSave] 이 씬에서 게임 UI 를 찾지 못해 자동 저장을 사용하지 않습니다.", this);
+            Debug.LogWarning("[RunSave] Ui 칸의 게임 UI 에 RunSession 이나 플레이어가 준비되지 않아 자동 저장을 사용하지 않습니다.", this);
         }
 
-        void Connect(UiShowcase showcase)
+        // 비어 있는 칸을 콘솔에 알린다. Ui 가 비어 있으면 저장하지 않고, 버튼이 비어 있으면 저장은 그대로 한다
+        bool HasRequiredSlots()
+        {
+            if (!ui) Debug.LogError("[RunSave] Run Autosave 의 Ui 칸이 비어 있어 자동 저장을 사용하지 않습니다. 씬의 Run UI 오브젝트를 넣어 주세요.", this);
+            if (!continueButton) Debug.LogWarning("[RunSave] Run Autosave 의 Continue Button 칸이 비어 있습니다. 저장은 되지만 이어하기 버튼은 켜지지 않습니다.", this);
+            return ui;
+        }
+
+        void Connect(RunSession run)
         {
             file = new RunSaveFile();
-            ui = showcase;
-            session = showcase.Run;
+            session = run;
             session.map.AvailableChanged += PathsChanged;
             session.player.HpChanged += StatusChanged;
             session.combat.Gold.Changed += GoldChanged;
@@ -194,6 +205,7 @@ namespace OZGL4.Save
         {
             string problem = null;
             if (!Application.isPlaying) problem = "플레이를 시작한 뒤 타이틀 화면에서 눌러 주세요.";
+            else if (!ui) problem = "Run Autosave 의 Ui 칸이 비어 있습니다. 플레이를 끄고 씬의 Run UI 오브젝트를 넣어 주세요.";
             else if (!session) problem = "아직 게임 UI 와 연결되지 않았습니다. 컴포넌트가 켜져 있는지 확인하고 잠시 뒤 다시 눌러 주세요.";
             else if (!atTitle) problem = "타이틀 화면에서만 불러올 수 있습니다.";
             else if (offered == null) problem = "불러올 저장이 없습니다. 지도 화면까지 한 번 가면 저장됩니다.";
