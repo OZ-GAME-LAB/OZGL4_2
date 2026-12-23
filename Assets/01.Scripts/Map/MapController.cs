@@ -70,6 +70,15 @@ namespace Dungeon
             RefreshAvailable();
         }
 
+        /// <summary>저장된 지도와 위치로 되돌리고, 이어진 다음 칸을 고를 수 있게 한다</summary>
+        internal void RestoreRun(MapData data, MapNode current)
+        {
+            Data = data;
+            Current = current;
+            MapGenerated?.Invoke(Data);
+            RefreshAvailable();
+        }
+
         public bool CanSelect(MapNode node) => available.Contains(node);
 
         public bool Select(MapNode node)

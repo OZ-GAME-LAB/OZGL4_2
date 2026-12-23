@@ -90,6 +90,8 @@ namespace GameLab.UI
             var pools=new List<(ItemData item,int weight)>[3];
             foreach(var item in database.AllItems){
                 if(!item)continue;
+                // 해금하지 않은 아이템은 상자에서 제외
+                if(!CanStock(item))continue;
                 var data=item.Data;
                 if(data.category==ItemCategory.Event || data.width<1 || data.height<1 ||
                    !ItemSupplyTable.Loot(data.id,out int grade,out int weight) ||
@@ -101,6 +103,8 @@ namespace GameLab.UI
 
             // 첫 바퀴에 상자마다 한 개씩. 같은 등급은 한 줄에서 순서대로 꺼내 중복 방지.
             int count=Math.Max(empty.Length,rewardRoll.Next(3,6)-rewards.Sum(c=>c.items.Length));
+            // 영구 강화의 행운: 확률에 따라 전리품 하나 추가
+            if(OZGL4.Growth.RunGrowth.RollLuck(rewardRoll))count++;
             int start=rewardRoll.Next(empty.Length);
             var draws=new Queue<ItemData>[pools.Length];
             for(int i=0;i<empty.Length;i++){

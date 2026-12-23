@@ -21,6 +21,8 @@ public class PlayerStatus : MonoBehaviour, IDamageable
     public event Action StatusReset;
 
     private int _currentHp;
+    // 새 게임을 시작할 때 되돌아갈 기본 최대 체력
+    private int _startMaxHp;
     private int _currentMp;
     private int _currentMaxMp;
     private int _currentBlock;
@@ -67,6 +69,7 @@ public class PlayerStatus : MonoBehaviour, IDamageable
 
     private void Awake()
     {
+        _startMaxHp = _maxHp;
         _currentHp = _maxHp;
         _currentMaxMp = _startMaxMp;
         _currentMp = _currentMaxMp;
@@ -89,6 +92,12 @@ public class PlayerStatus : MonoBehaviour, IDamageable
 
     public void ResetStatus()
     {
+        // 지난 판에 늘어난 최대 체력을 기본값으로 되돌린다
+        if (_startMaxHp > 0)
+        {
+            _maxHp = _startMaxHp;
+        }
+
         _currentHp = _maxHp;
         // 12/20 전찬우 · 이전 판 최대 마나가 남지 않도록 최대치부터 초기화 · AI 검토 시 사용자에게 공유
         // _currentMp = _startMaxMp;
@@ -101,6 +110,18 @@ public class PlayerStatus : MonoBehaviour, IDamageable
         OnStatusReset();
     }
 
+    // 저장된 판을 이어 할 때 체력과 마나를 저장된 값으로 맞춘다. 피격이나 회복으로 취급하지 않는다
+    internal void RestoreRun(int hp, int maxHp, int mp, int maxMp)
+    {
+        _maxHp = maxHp;
+        _currentHp = hp;
+        _currentMaxMp = maxMp;
+        _currentMp = mp;
+        _currentBlock = 0;
+        OnHpChanged();
+        OnMpChanged();
+        OnBlockChanged();
+    }
 
     public void TakeDamage(int amount)
     {
@@ -143,6 +164,20 @@ public class PlayerStatus : MonoBehaviour, IDamageable
 
         _currentHp = Mathf.Min(_currentHp + amount, _maxHp);
         OnHpChanged();
+    }
+
+    // 이번 판의 최대 체력을 늘리고 늘어난 만큼 체력도 채운다. 실제로 늘어난 양을 돌려준다
+    public int IncreaseMaxHp(int amount)
+    {
+        if (IsDead || amount <= 0)
+        {
+            return 0;
+        }
+
+        _maxHp += amount;
+        _currentHp += amount;
+        OnHpChanged();
+        return amount;
     }
 
     public bool CanUseMp(int amount)

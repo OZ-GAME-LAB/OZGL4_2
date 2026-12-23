@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Dungeon;
+using OZGL4.BattleCore;
+using OZGL4.Growth;
+using OZGL4.Save;
+using UnityEngine;
+
+namespace GameLab.UI
+{
+    // 진행 중인 판의 상태를 저장 데이터로 만들고, 저장 데이터로 판을 다시 연다. 파일과 저장 시점은 RunAutosave 담당
+    public sealed partial class RunSession
+    {
+        internal BagInventory SaveBag => Bag;
+        internal bool SaveSourcesReady => initialCells != null && player && map && combat && combat.Gold != null && ui.testBag;
+        internal bool IsPracticeRun => PracticeRun;
+        internal bool ReadingStory => Reading;
+        internal int ThreadRevision => journal?.Revision ?? 0;
+
+        // 결과가 정해진 판. 패배는 결과 화면이 뜨기 전의 연출 중에도 끝난 것으로 본다
+        internal bool RunOver => terminal || (fighting || resolving) && battle != null && battle.Phase == BattlePhase.Lost;
+
+        // 지도에서 다음 칸을 고르는 중이라 판 전체를 그대로 저장할 수 있는 상태
+        internal bool CanCheckpoint => Route == "map" && !terminal && !resolving && finishRoom == null &&
+            !Reading && !routes.Entering && map.Available.Count > 0;
+
+        // 지도 화면에 있을 때(CanCheckpoint)만 부른다
+        internal RunSaveData CaptureRun()
+        {
+            return new RunSaveData
+            {
+                endless = Endless,
+                practice = PracticeRun,
+                loop = loop,
+                reachedLoop = reachedLoop,
+                reachedFloor = reachedFloor,
+                previousLoop = previousLoop,
+                previousFloor = previousFloor,
+                won = won,
+                kills = kills,
+                fightNumber = fightNumber,
+                firstFightNumber = firstFightNumber,
+                hp = player.CurrentHp,
+                maxHp = player.MaxHp,
+                mp = player.CurrentMp,
+                maxMp = player.MaxMp,
+                level = Level.Level,
+                exp = Level.Exp,
+                gold = Wallet.Gold,
+                extraCells = preparation.ExtraCells,
+                freeRefreshes = preparation.FreeRefreshes,
+                enchant = preparation.Enchant,
+                refreshesLeft = RefreshesLeft,
+                arenaUnlocked = arena && arena.UnlockedThisRun,
+                arenaUsed = arena && arena.UsedThisRun,
+                map = CaptureMap(map.Data, map.Current),
+                bag = Bag.CaptureRun(),
+                growth = RunGrowth.CaptureRun(),
+                threads = CaptureThreads(),
+                story = CaptureStory()
+            };
+        }
+
+        internal ThreadSave CaptureThreads()
+        {
+            var save = journal?.Capture() ?? new ThreadSave();
+            save.awardedLoop = awardedLoop;
+            return save;
+        }
+
+        StorySave CaptureStory()
+        {
+            var save = story?.Capture() ?? new StorySave();
+            save.heard = heard.Select(stop => (int)stop).ToArray();
+            save.lastStop = lastStop;
+            save.seenBlood = seenBlood;
+            return save;
+        }
+
+        // ───────────── 지도 ─────────────
+
+        // 투기장 길처럼 진행 중에 바뀐 칸도 있으므로 시드가 아니라 칸 전체를 저장한다
+        static MapSave CaptureMap(MapData data, MapNode current)
+        {
+            var all = data.Floors.SelectMany(row => row).ToList();
+            var index = new Dictionary<MapNode, int>();
+            for (int i = 0; i < all.Count; i++) index[all[i]] = i;
+            return new MapSave
+            {
+                seed = data.Seed,
+                current = current != null ? index[current] : -1,
+                nodes = all.Select(node => new NodeSave
+                {
+                    floor = node.Floor,
+                    lane = node.Lane,
+                    type = (int)node.Type,
+                    visited = node.Visited,
+                    next = node.Next.Select(n => index[n]).ToArray()
+                }).ToArray()
+            };
+        }
+
+        /// <summary>저장된 칸으로 지도를 다시 만든다. 층이나 연결이 맞지 않으면 false</summary>
+        static bool BuildMap(MapSave save, out MapData data, out MapNode current)
+        {
+            data = null;
+            current = null;
+            if (save?.nodes == null || save.nodes.Length == 0) return false;
+            int count = save.nodes.Length;
+            if (save.current < -1 || save.current >= count) return false;
+
+            var result = new MapData { Seed = save.seed };
+            var all = new List<MapNode>(count);
+            foreach (var node in save.nodes)
+            {
+                // 칸은 1층부터 빠짐없이 이어져 있어야 한다
+                if (node.floor == result.FloorCount + 1) result.Floors.Add(new List<MapNode>());
+                if (node.floor < 1 || node.floor != result.FloorCount || !Enum.IsDefined(typeof(NodeType), node.type)) return false;
+                var made = new MapNode { Floor = node.floor, Lane = node.lane, Type = (NodeType)node.type, Visited = node.visited };
+                result.Floors[node.floor - 1].Add(made);
+                all.Add(made);
+            }
+            for (int i = 0; i < count; i++)
+                foreach (int next in save.nodes[i].next ?? Array.Empty<int>())
+                {
+                    if (next < 0 || next >= count || all[next].Floor != all[i].Floor + 1) return false;
+                    all[i].Next.Add(all[next]);
+                }
+
+            var from = save.current >= 0 ? all[save.current] : null;
+            // 고를 수 있는 다음 칸이 없으면 이어 할 수 없다
+            if ((from != null ? from.Next : result.Floors[0]).Count == 0) return false;
+            data = result;
+            current = from;
+            return true;
+        }
+
+        // ───────────── 이어하기 ─────────────
+
+        /// <summary>이 저장으로 판을 열 수 있는지. 지금 판과 가방에는 손대지 않는다</summary>
+        internal bool CanRestore(RunSaveData data)
+        {
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+            if (data.practice) return false;
+#endif
+            if (data.hp < 1 || data.maxHp < data.hp || data.maxMp < 1 || data.mp < 0 || data.mp > data.maxMp ||
+                data.level < 1 || data.exp < 0 || data.gold < 0 || data.loop < 1 ||
+                data.endless && string.IsNullOrEmpty(data.threads.run)) return false;
+            return BuildMap(data.map, out _, out _) && TrialBag().RestoreRun(data.bag, FindGear);
+        }
+
+        // 저장된 배치를 미리 놓아 보는 가방
+        BagInventory TrialBag()
+        {
+            var trial = new BagInventory { MaxWidth = Bag.MaxWidth, MaxHeight = Bag.MaxHeight, ExpansionBatch = Bag.ExpansionBatch };
+            trial.PlacementRules.AddRange(Bag.PlacementRules);
+            return trial;
+        }
+
+        static ItemData FindGear(int id) =>
+            DataManager.Instance && DataManager.Instance.TryGetItem(id, out var item) ? item : null;
+
+        /// <summary>
+        /// 타이틀에서 저장된 판을 지도 화면으로 연다.
+        /// 열 수 없으면 아무것도 바꾸지 않고 false
+        /// </summary>
+        internal bool ContinueRun(RunSaveData data)
+        {
+            if (!isActiveAndEnabled || initialCells == null || Route != "title" || Root.CapturesGameInput ||
+                !CanRestore(data) || !BuildMap(data.map, out var savedMap, out var current)) return false;
+
+            // 복원이 끝날 때까지 스토리 판으로 두어 새 무한 판의 강화와 엘리트 배치가 끼어들지 않게 한다
+            Endless = false;
+            ui.Park();
+            ClearTerminal();
+            RunMode.BeginStory();
+            RestoreWallet(data.practice);
+            finishRoom = recover = null;
+            arenaTitle = arenaBody = null;
+            resolving = false;
+            ui.testBag.Close();
+
+            // 출발 전 마력 부여는 이미 지나간 단계
+            enchantOffered = true;
+            OpeningEnchant = false;
+            Attempts = 0;
+            starterGear = Array.Empty<BagItem>();
+            preparation = new AdventurePreparation(data.extraCells, data.freeRefreshes, data.enchant);
+            RefreshesLeft = data.refreshesLeft;
+
+            Bag.RestoreRun(data.bag, FindGear);
+            Level.RestoreRun(data.level, data.exp);
+            Wallet.WithdrawUpTo(Wallet.Gold);
+            Wallet.Deposit(data.gold);
+            ResetServices();
+            RestoreStory(data);
+            RestoreThreads(data);
+
+            StartRecords();
+            loop = data.loop;
+            reachedLoop = data.reachedLoop;
+            reachedFloor = data.reachedFloor;
+            previousLoop = data.previousLoop;
+            previousFloor = data.previousFloor;
+            won = data.won;
+            kills = data.kills;
+            fightNumber = data.fightNumber;
+            firstFightNumber = data.firstFightNumber;
+
+            // 플레이어와 투기장을 새 판 상태로 만든 뒤 저장된 값을 얹는다
+            flow.NewGame();
+            if (data.endless)
+            {
+                RunMode.BeginEndless();
+                while (RunMode.Loop < data.loop) RunMode.NextLoop();
+            }
+            // 영구 강화를 연결한 씬에서만 강화 효과를 되돌린다
+            if (Unlocks is RunItemFilter) RunGrowth.RestoreRun(data.growth);
+            player.RestoreRun(data.hp, data.maxHp, data.mp, data.maxMp);
+            if (arena) arena.RestoreRun(data.arenaUnlocked, data.arenaUsed);
+            map.RestoreRun(savedMap, current);
+
+            Endless = data.endless;
+            ui.Show("map");
+            return true;
+        }
+
+        // 연습 판은 연습용 재봉실로, 일반 판은 실제 재봉실로 잇는다
+        void RestoreWallet(bool practice)
+        {
+            Threads = ThreadWallet.Shared;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            mutedStory = null;
+            silentStart = false;
+            if (practice) Practice();
+#endif
+        }
+
+        void RestoreStory(RunSaveData data)
+        {
+            RestartStory();
+            if (data.story.active)
+            {
+                story.Restore(data.story);
+                DressBag();
+            }
+            else story = null;
+            EndlessOutfit = data.endless ? BagCloset.Read(readOutfit()) : null;
+            heard.UnionWith(data.story.heard.Select(stop => (Stop)stop));
+            lastStop = data.story.lastStop;
+            seenBlood = data.story.seenBlood;
+        }
+
+        void RestoreThreads(RunSaveData data)
+        {
+            NewJournal();
+            if (!data.endless) return;
+            journal = new ThreadJournal(data.threads, Threads);
+            // 저장 뒤에 이번 회차의 재봉실을 받았으면 회차 기록도 거기에 맞춘다
+            awardedLoop = journal.Loop > data.threads.loop ? data.loop : data.threads.awardedLoop;
+            shownThreads = journal.Earned;
+        }
+    }
+}

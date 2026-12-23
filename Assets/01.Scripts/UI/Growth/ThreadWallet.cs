@@ -82,6 +82,15 @@ namespace GameLab.UI
             return Commit(next);
         }
 
+        // 마지막으로 지급한 층과 투기장 승수. 이어하는 판이 같은 보상을 다시 주지 않게 확인할 때 쓴다
+        internal void ReadLastReward(out string mapId, out int floor, out string arenaId, out int win)
+        {
+            mapId = current?.mapId;
+            floor = current?.floor ?? 0;
+            arenaId = current?.arenaId;
+            win = current?.win ?? 0;
+        }
+
         bool Commit(Account next)
         {
             if (Revision == long.MaxValue) return false;

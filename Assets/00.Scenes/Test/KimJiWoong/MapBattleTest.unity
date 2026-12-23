@@ -132,6 +132,7 @@ GameObject:
   - component: {fileID: 173004}
   - component: {fileID: 173005}
   - component: {fileID: 173006}
+  - component: {fileID: 173007}
   m_Layer: 0
   m_Name: BattleDemo
   m_TagString: Untagged
@@ -166,7 +167,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2728aa92a7764088a904eefd00886070, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _playerStatus: {fileID: 112368091}
+  _playerStatus: {fileID: 0}
   enemyHP: 40
   attack: 5
   blockAmount: 5
@@ -223,7 +224,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2d3544ed251562f439628cf5be6ae721, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.ChaTierView
-  player: {fileID: 112368090}
+  player: {fileID: 0}
   ground: {fileID: 1376125121}
 --- !u!114 &173005
 MonoBehaviour:
@@ -253,12 +254,36 @@ MonoBehaviour:
   m_GameObject: {fileID: 173001}
   m_Enabled: 1
   m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59de5a9e22d849d392918c89fcea438f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BattleChestDropper
+  combat: {fileID: 173003}
+  session: {fileID: 1725630211}
+  normalChest: 1
+  eliteChest: 2
+  midBossChest: 3
+  finalBossChest: 0
+  maxChests: 4
+  goldByGrade: {x: 0, y: 0, z: 0}
+  normalExperience: 6
+  eliteExperience: 10
+  midBossExperience: 15
+  finalBossExperience: 0
+--- !u!114 &173007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 173001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 56328138dabd40eea021d63bb8d604eb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArenaRun
   battleDemo: {fileID: 173003}
-  playerStatus: {fileID: 112368091}
-  chestDropper: {fileID: 654425929}
+  playerStatus: {fileID: 0}
+  chestDropper: {fileID: 173006}
   fights:
   - grade: 0
   - grade: 1
@@ -266,9 +291,9 @@ MonoBehaviour:
   maxWins: 3
   resetPlayerOnStart: 0
   requireUnlock: 1
-  persistUnlock: 1
+  persistUnlock: 0
   unlockedKey: Arena.Unlocked
-  oncePerRun: 0
+  oncePerRun: 1
   grantEndRewards: 1
   winRewards:
   - gold: 30
@@ -328,7 +353,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &910001
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1238,99 +1263,14 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 112368090}
-  - component: {fileID: 112368089}
-  - component: {fileID: 112368088}
-  - component: {fileID: 112368087}
   - component: {fileID: 112368091}
-  - component: {fileID: 112368093}
-  - component: {fileID: 112368092}
   m_Layer: 0
-  m_Name: Player
+  m_Name: PlayerSpawner
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!136 &112368087
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 112368086}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 0.5
-  m_Height: 2
-  m_Direction: 1
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!23 &112368088
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 112368086}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &112368089
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 112368086}
-  m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!4 &112368090
 Transform:
   m_ObjectHideFlags: 0
@@ -1340,8 +1280,8 @@ Transform:
   m_GameObject: {fileID: 112368086}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.046252657, z: 0, w: 0.9989298}
-  m_LocalPosition: {x: 2.1052332, y: 0.8545071, z: -5.473837}
-  m_LocalScale: {x: 0.85, y: 0.85, z: 0.85}
+  m_LocalPosition: {x: 2.1052332, y: 0.09, z: -5.473837}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 974646135}
@@ -1356,47 +1296,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 112368086}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9e44b756436297e4da51fe5e43b68387, type: 3}
+  m_Script: {fileID: 11500000, guid: 463527bd2dd09214cae1ea53103dc5f8, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerStatus
-  _maxHp: 100
-  _startMaxMp: 3
-  _maxMpLimit: 10
---- !u!114 &112368092
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 112368086}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9aef176c0d8d25544adf01ab6338f784, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerBag
-  startWidth: 4
-  startHeight: 3
-  cellsPerLevel: 3
-  maxWidth: 7
-  maxHeight: 6
-  playerLevel: {fileID: 112368093}
-  startingItemIds: f92a0000e12e0000
-  keepBetweenScenes: 0
---- !u!114 &112368093
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 112368086}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 05b99f02af5f5be4098ecf207788b2f7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerLevel
-  startLevel: 1
-  expToNextLevel: 0a000000140000001e00000028000000
-  maxLevel: 5
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSpawner
+  _playerPrefab: {fileID: 3274851736033236924, guid: 74834591d1dc39f48bbf02b7c908b156, type: 3}
+  _spawnPoint: {fileID: 112368090}
 --- !u!1 &115148595
 GameObject:
   m_ObjectHideFlags: 0
@@ -2855,6 +2759,51 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!1 &359092216
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 359092218}
+  - component: {fileID: 359092217}
+  m_Layer: 0
+  m_Name: RunAutosave
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &359092217
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 359092216}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a625ce7ca509224fa09c4f4ef8240f1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Save.RunAutosave
+  continueButton: {fileID: 0}
+--- !u!4 &359092218
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 359092216}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &374689690 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2541090696575909316, guid: 9b03a71c7792f8140a0db739445f75e7, type: 3}
@@ -4038,62 +3987,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 687277397}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &654425928
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 654425930}
-  - component: {fileID: 654425929}
-  m_Layer: 0
-  m_Name: ChestDropper
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &654425929
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 654425928}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 59de5a9e22d849d392918c89fcea438f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BattleChestDropper
-  combat: {fileID: 173003}
-  session: {fileID: 1725630211}
-  normalChest: 1
-  eliteChest: 2
-  midBossChest: 3
-  finalBossChest: 0
-  maxChests: 4
-  goldByGrade: {x: 0, y: 0, z: 0}
-  normalExperience: 6
-  eliteExperience: 10
-  midBossExperience: 15
-  finalBossExperience: 0
---- !u!4 &654425930
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 654425928}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &669605370
 GameObject:
@@ -5988,7 +5881,7 @@ Transform:
   m_GameObject: {fileID: 974646134}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.3, z: 0}
+  m_LocalPosition: {x: 0, y: 1.7, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6134,6 +6027,50 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1003267801}
   m_CullTransparentMesh: 1
+--- !u!1 &1044156659
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1044156661}
+  - component: {fileID: 1044156660}
+  m_Layer: 0
+  m_Name: Growth
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1044156660
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1044156659}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3123b3aa4ffc8e943a36f2e45f124685, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Growth.GrowthBootstrap
+--- !u!4 &1044156661
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1044156659}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!225 &1049594355 stripped
 CanvasGroup:
   m_CorrespondingSourceObject: {fileID: 7265448691341531905, guid: 9c6aee9b5b0d3a14eaeff4302ee38a43, type: 3}
@@ -7028,7 +6965,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d7f43dc3be011347851b8ef0e8e94b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BagGridDemoView
-  bag: {fileID: 112368092}
+  bag: {fileID: 0}
   font: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   cellSize: 64
   cellGap: 4
@@ -7400,10 +7337,17 @@ MonoBehaviour:
   map: {fileID: 2092815230}
   mapRoot: {fileID: 2092815229}
   gameFlow: {fileID: 1565148296}
-  player: {fileID: 112368091}
+  player: {fileID: 0}
+  battle: {fileID: 0}
   restHealRatio: 0.3
-  randomEvents: []
+  randomEvents:
+  - {fileID: 11400000, guid: 1e6fa9f0c12d4780ad0437be568fdcb3, type: 2}
+  - {fileID: 11400000, guid: 961397f68a204132884ced19e82595a7, type: 2}
+  - {fileID: 11400000, guid: b541c33c58ef476189c792b60c6188ef, type: 2}
   randomBattleRewardMultiplier: 1.3
+  useOwnEventScreen: 1
+  endlessScalePerLoop: 0.25
+  testEndless: 0
   eventScreen: {fileID: 1952141634}
   placeholder: {fileID: 0}
 --- !u!4 &1389749416
@@ -7960,7 +7904,7 @@ MonoBehaviour:
   - {fileID: 1582707069}
   - {fileID: 145111675}
   battle: {fileID: 173003}
-  player: {fileID: 112368091}
+  player: {fileID: 0}
 --- !u!4 &1565148297
 Transform:
   m_ObjectHideFlags: 0
@@ -8459,13 +8403,29 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1227691327}
     m_Modifications:
+    - target: {fileID: 12648961382248288, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4292079871
+      objectReference: {fileID: 0}
+    - target: {fileID: 12648961382248288, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 47175232263210896, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4292079871
+      objectReference: {fileID: 0}
+    - target: {fileID: 47175232263210896, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 762775657998587524, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_fontSizeMin
       value: 27.540003
       objectReference: {fileID: 0}
     - target: {fileID: 762775657998587524, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4291422975
+      value: 4292145663
       objectReference: {fileID: 0}
     - target: {fileID: 762775657998587524, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -8489,7 +8449,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3546130959598909366, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4291422975
+      value: 4292145663
       objectReference: {fileID: 0}
     - target: {fileID: 3546130959598909366, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -8593,7 +8553,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5645511236809974290, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4291422975
+      value: 4292145663
       objectReference: {fileID: 0}
     - target: {fileID: 5645511236809974290, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -8605,7 +8565,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7687969014864668886, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4291422975
+      value: 4292145663
       objectReference: {fileID: 0}
     - target: {fileID: 7687969014864668886, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -8792,10 +8752,11 @@ MonoBehaviour:
   basePrice: 12
   tierStep: 8
   consumablePrice: 8
+  enableDeveloperTools: 1
   lootStage: {fileID: 1945910172}
   lootMaterial: {fileID: 2100000, guid: 722d8a011832e174d831cc30d88200a9, type: 2}
   useTestRewards: 0
-  randomizeTestChests: 1
+  randomizeTestChests: 0
   normal:
     grade: 1
     title: "\uB098\uBB34 \uC0C1\uC790"
@@ -8855,15 +8816,22 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 59edd92caed58a149a1177f39cf9c462, type: 3}
     - {fileID: 8300000, guid: 3b3a4239a19e818429265b2cc1ada2c6, type: 3}
   upgradesPerRest: 1
+  eventExtra: {x: 0, y: 1}
+  eliteExtra: {x: 2, y: 4}
+  midBossExtra: {x: 3, y: 4}
+  finalBossExtra: {x: 6, y: 7}
+  firstWin: {x: 1, y: 2}
+  secondWin: {x: 2, y: 3}
+  thirdWin: {x: 3, y: 4}
   ui: {fileID: 1725630212}
   flow: {fileID: 1565148296}
   rooms: {fileID: 1389749415}
   map: {fileID: 2092815230}
-  player: {fileID: 112368091}
+  player: {fileID: 0}
   combat: {fileID: 173003}
   battlePanel: {fileID: 1377795604}
   meters: {fileID: 759934224}
-  arena: {fileID: 0}
+  arena: {fileID: 173007}
 --- !u!114 &1725630212
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8902,8 +8870,8 @@ MonoBehaviour:
   useArena: 0
   samples: {fileID: 11400000, guid: 691de54d693a56343bcfe05e13b48852, type: 2}
   inventory: {fileID: 1250560341}
-  testBag: {fileID: 112368092}
-  testLevel: {fileID: 112368093}
+  testBag: {fileID: 0}
+  testLevel: {fileID: 0}
   startInInventory: 0
   repeat: 0
   hideControls: 1
@@ -9766,7 +9734,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleHudBridge
   battleDemo: {fileID: 173003}
-  playerStatus: {fileID: 112368091}
+  playerStatus: {fileID: 0}
   worldCamera: {fileID: 330585545}
   playerHead: {fileID: 0}
   hudPanel: {fileID: 1377795604}
@@ -10226,10 +10194,10 @@ SceneRoots:
   - {fileID: 596243705}
   - {fileID: 115158037}
   - {fileID: 382256906}
+  - {fileID: 1044156661}
+  - {fileID: 359092218}
   - {fileID: 173002}
   - {fileID: 1565148297}
-  - {fileID: 654425930}
-  - {fileID: 1725630213}
   - {fileID: 860119823}
   - {fileID: 1376125120}
   - {fileID: 112368090}
@@ -10237,3 +10205,4 @@ SceneRoots:
   - {fileID: 1389749416}
   - {fileID: 921572946}
   - {fileID: 2024496855}
+  - {fileID: 1725630213}

@@ -70,6 +70,14 @@ public class PlayerLevel : MonoBehaviour
         ExpChanged?.Invoke(Exp, ExpToNext);
     }
 
+    /// <summary>저장된 판의 레벨과 경험치로 맞춘다. 레벨업 보상은 다시 주지 않는다</summary>
+    internal void RestoreRun(int level, int exp)
+    {
+        Level = level;
+        Exp = exp;
+        ExpChanged?.Invoke(Exp, ExpToNext);
+    }
+
     // 인스펙터 우클릭 메뉴: 플레이 중 레벨업을 바로 시험할 때 사용
     [ContextMenu("테스트/레벨업 1회")]
     private void DebugLevelUp() => AddExp(ExpToNext - Exp);

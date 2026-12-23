@@ -28,9 +28,14 @@ namespace OZGL4.Monsters
             return copy;
         }
 
+        // 영구 강화로 더해진 그로기 중 아직 1이 되지 않은 나머지 (100 = 1)
+        private int staggerCarry;
+
         public bool AddStagger(int value)
         {
             if (value <= 0 || Exposed) return false;
+            // 영구 강화의 그로기 누적 비율 적용
+            value += OZGL4.Growth.RunGrowth.ExtraStagger(value, ref staggerCarry);
             Stagger = Math.Min(Threshold,Stagger+value);
             if (Stagger < Threshold) return false;
             Exposed = SkipAction = true;

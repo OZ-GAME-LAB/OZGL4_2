@@ -37,6 +37,69 @@ namespace GameLab.UI
         bool saving;
         internal int Completed { get; private set; }
         internal long Earned { get; private set; }
+        internal int Loop => loop;
+
+        internal ThreadJournal() { }
+
+        // 저장된 판의 기록을 잇는다. 저장 뒤에 재봉실을 받은 층은 재봉실 쪽 기록에 맞춰 다시 주지 않는다
+        internal ThreadJournal(OZGL4.Save.ThreadSave save, ThreadWallet wallet)
+        {
+            run = save.run;
+            loop = save.loop;
+            lastFloor = save.lastFloor;
+            arenaFloor = save.arenaFloor;
+            lastWin = save.lastWin;
+            Completed = save.completed;
+            Earned = save.earned;
+            for (int i = 0; i < amounts.Length && i < save.amounts.Length; i++) amounts[i] = save.amounts[i];
+
+            wallet.ReadLastReward(out string mapId, out int floor, out string arenaId, out int win);
+            if (Matches(mapId, 2, out var map))
+            {
+                Advance(map[0]);
+                if (map[0] == loop) lastFloor = Math.Max(lastFloor, floor);
+            }
+            if (Matches(arenaId, 3, out var match))
+            {
+                Advance(match[0]);
+                if (match[0] == loop && match[1] >= arenaFloor)
+                {
+                    lastWin = match[1] > arenaFloor ? win : Math.Max(lastWin, win);
+                    arenaFloor = match[1];
+                }
+            }
+
+            void Advance(int to)
+            {
+                if (to <= loop) return;
+                loop = to;
+                lastFloor = arenaFloor = lastWin = 0;
+            }
+        }
+
+        // 지급 번호가 이 판의 것이면 뒤에 붙은 회차와 층을 숫자로 돌려준다
+        bool Matches(string id, int parts, out int[] numbers)
+        {
+            numbers = new int[parts - 1];
+            var split = (id ?? "").Split(':');
+            if (split.Length != parts || split[0] != run) return false;
+            for (int i = 0; i < numbers.Length; i++)
+                if (!int.TryParse(split[i + 1], out numbers[i])) return false;
+            return true;
+        }
+
+        internal OZGL4.Save.ThreadSave Capture() => new OZGL4.Save.ThreadSave
+        {
+            run = run,
+            loop = loop,
+            lastFloor = lastFloor,
+            arenaFloor = arenaFloor,
+            lastWin = lastWin,
+            completed = Completed,
+            earned = Earned,
+            amounts = (long[])amounts.Clone()
+        };
+
         internal long Amount(ThreadSource source) => amounts[(int)source];
         internal bool Pending => pending.Count != 0;
         internal ThreadGrant Last { get; private set; }
