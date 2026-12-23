@@ -5982,6 +5982,50 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1003267801}
   m_CullTransparentMesh: 1
+--- !u!1 &1044156659
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1044156661}
+  - component: {fileID: 1044156660}
+  m_Layer: 0
+  m_Name: Growth
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1044156660
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1044156659}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3123b3aa4ffc8e943a36f2e45f124685, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Growth.GrowthBootstrap
+--- !u!4 &1044156661
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1044156659}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!225 &1049594355 stripped
 CanvasGroup:
   m_CorrespondingSourceObject: {fileID: 7265448691341531905, guid: 9c6aee9b5b0d3a14eaeff4302ee38a43, type: 3}
@@ -8314,13 +8358,29 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1227691327}
     m_Modifications:
+    - target: {fileID: 12648961382248288, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4292079871
+      objectReference: {fileID: 0}
+    - target: {fileID: 12648961382248288, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 47175232263210896, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4292079871
+      objectReference: {fileID: 0}
+    - target: {fileID: 47175232263210896, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 762775657998587524, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_fontSizeMin
       value: 27.540003
       objectReference: {fileID: 0}
     - target: {fileID: 762775657998587524, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4291422975
+      value: 4292145663
       objectReference: {fileID: 0}
     - target: {fileID: 762775657998587524, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -8344,7 +8404,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3546130959598909366, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4291422975
+      value: 4292145663
       objectReference: {fileID: 0}
     - target: {fileID: 3546130959598909366, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -8448,7 +8508,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5645511236809974290, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4291422975
+      value: 4292145663
       objectReference: {fileID: 0}
     - target: {fileID: 5645511236809974290, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -8460,7 +8520,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7687969014864668886, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4291422975
+      value: 4292145663
       objectReference: {fileID: 0}
     - target: {fileID: 7687969014864668886, guid: 16e3c5a5cc6ffa24e9d9fce3c9141ee3, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -10089,6 +10149,7 @@ SceneRoots:
   - {fileID: 596243705}
   - {fileID: 115158037}
   - {fileID: 382256906}
+  - {fileID: 1044156661}
   - {fileID: 173002}
   - {fileID: 1565148297}
   - {fileID: 860119823}

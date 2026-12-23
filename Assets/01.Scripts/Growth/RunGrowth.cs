@@ -24,9 +24,9 @@ namespace OZGL4.Growth
 
         static readonly HashSet<int> locked = new HashSet<int>();
 
-        // 플레이 모드에 들어갈 때 지난 플레이 값을 지운다
+        // 강화와 잠금이 없는 상태로 되돌린다. 플레이 모드에 들어갈 때도 불린다
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Clear()
+        internal static void Clear()
         {
             DamagePercent = StaggerPercent = LuckPercent = 0;
             locked.Clear();
