@@ -11,9 +11,6 @@ namespace OZGL4.Growth
     [CreateAssetMenu(menuName = "OZGL4/Growth Catalog", fileName = "GrowthCatalog")]
     public sealed class GrowthCatalog : ScriptableObject
     {
-        /// <summary>Resources.Load 로 찾을 때 쓰는 이름</summary>
-        public const string ResourceName = "GrowthCatalog";
-
         /// <summary>강화 한 종류의 비용과 효과</summary>
         [Serializable]
         public sealed class Upgrade
