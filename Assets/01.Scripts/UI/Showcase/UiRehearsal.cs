@@ -24,6 +24,8 @@ namespace GameLab.UI
         [SerializeField] ArenaRun.WinReward[] prizes;
         ArenaBoard board;
 
+        internal ThreadWallet Wallet { get; } = new ThreadWallet("", _=>{});
+
         internal void ResetMap() => reset = true;
 
         internal void Travel()

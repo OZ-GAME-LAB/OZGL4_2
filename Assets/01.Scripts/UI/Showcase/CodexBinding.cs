@@ -38,6 +38,7 @@ namespace GameLab.UI
         public void Close(Action next)
         {
             if(Busy)return;
+            if(TryGetComponent<CodexUnlocks>(out var unlocks) && unlocks.CancelPending())return;
             if(!root || root.reduceMotion || !material || !material.shader.isSupported){next();return;}
             Begin(true,next);
         }

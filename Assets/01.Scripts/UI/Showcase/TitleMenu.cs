@@ -11,7 +11,7 @@ namespace GameLab.UI
     {
         [SerializeField] AdventureGate choices;
         [SerializeField] MemoryLoom growth;
-        [SerializeField] Button upgrade, wardrobe;
+        [SerializeField] Button upgrade, wardrobe, codex;
         [SerializeField] CanvasGroup menu;
         [SerializeField] RectTransform scenery, compass;
         [SerializeField] Image logo;
@@ -30,6 +30,7 @@ namespace GameLab.UI
         {
             upgrade.onClick.AddListener(Upgrade);
             wardrobe.onClick.AddListener(Dress);
+            if(codex)codex.onClick.AddListener(OpenCodex);
             play.ClickSound = choose;
         }
 
@@ -60,6 +61,13 @@ namespace GameLab.UI
         {
             if (!ui || ui.root.CapturesGameInput || !menu.interactable) return;
             MemoryLoom.ForTitle(ui, growth).Show();
+        }
+
+        void OpenCodex()
+        {
+            if(!ui || ui.root.CapturesGameInput || !menu.interactable || ui.currentPanel.gameObject!=gameObject)return;
+            ui.root.PlayButton();
+            ui.Show("codex",true);
         }
 
         void Dress()
