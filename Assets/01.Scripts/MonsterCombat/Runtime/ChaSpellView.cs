@@ -31,6 +31,8 @@ namespace OZGL4.Monsters
         readonly ChaTierView stage;
         KnightVeil knight;
         KnightShadow shadow;
+        TreantStrike treant;
+        bool playingTreant;
         const int LeadIn = 14;
         MonsterSpeedProfile.Motion variant;
         int speed;
@@ -76,6 +78,16 @@ namespace OZGL4.Monsters
             released = false;
             onImpact = key is Key.Attack or Key.HeavyAttack ? impact : null;
             home = aimed = view.Facing.rotation;
+            if (performance && !performance.clip && stage && profile.treantVfx)
+            {
+                if (treant == null || !treant.Matches(profile.treantVfx))
+                {
+                    treant?.Release();
+                    treant = new TreantStrike(stage, profile.treantVfx);
+                }
+                playingTreant = treant.Bind(view, performance);
+            }
+            if (performance && !performance.clip && !playingTreant) performance = null;
             allyTurn = AllyTurn.Prepare(stage ? stage.transform : null, unit, view, ally, key);
             if (performance && unit.TryGetComponent<FishmanRelic>(out var relic) && relic.Matches(performance))
                 fishSpell = new FishmanSpell(relic, stage, unit);
@@ -108,6 +120,8 @@ namespace OZGL4.Monsters
             if (knight) knight.Finish();
             knight = null;
             shadow?.Clear();
+            if (playingTreant) treant.Clear();
+            playingTreant = false;
             performance = null;
             profile = null;
             variant = null;
@@ -161,6 +175,7 @@ namespace OZGL4.Monsters
             fishSpell?.Close();
             fishSpell = null;
             shadow?.Dispose();
+            treant?.Release();
             glow.Dispose();
         }
 
@@ -276,7 +291,7 @@ namespace OZGL4.Monsters
         {
             var p = performance;
             // 시간 누적 오차로 적중 직전 자세를 두 번 보여 주는 것을 막는다.
-            float rate = p.clip.frameRate;
+            float rate = playingTreant ? profile.treantVfx.frameRate : p.clip.frameRate;
             float next = Mathf.Min(p.Last, elapsed * rate);
             float nearest = Mathf.Round(next);
             if (Mathf.Abs(next - nearest) < .001f) next = nearest;
@@ -301,9 +316,21 @@ namespace OZGL4.Monsters
                 radius = Vector3.Dot(player.bounds.center - contactPoint, delta.normalized);
             }
             var offset = p.Offset(frame, delta, radius, view.Model.transform.lossyScale.y);
-            float weight = p.HasBakedFootwork ? 1 : Ease(0, 6) * (1 - Ease(p.Last - 7, p.Last));
-            view.SamplePresentation(null, 0, 0, p.clip, frame / p.clip.frameRate, weight, offset,
-                airborne: p.Flying && offset.y > .001f);
+            if (playingTreant)
+            {
+                // 지하 구간까지 베이크한 높이를 사용해 일반 지면 보정이 잠행을 취소하지 않게 한다.
+                if (frame == 0) treant.Prepare(p, view, delta, radius, view.Model.transform.lossyScale.y);
+                var position = view.transform.position + offset;
+                position.y = stage.GroundAt(view.transform.position) + offset.y;
+                view.Facing.position = position;
+                treant.Sample(frame);
+            }
+            else
+            {
+                float weight = p.HasBakedFootwork ? 1 : Ease(0, 6) * (1 - Ease(p.Last - 7, p.Last));
+                view.SamplePresentation(null, 0, 0, p.clip, frame / rate, weight, offset,
+                    airborne: p.Flying && offset.y > .001f);
+            }
             allyTurn?.Pose();
             fishSpell?.Pose(frame);
             if (action == Key.Attack)
@@ -323,6 +350,11 @@ namespace OZGL4.Monsters
                 var notify = onImpact;
                 onImpact = null;
                 notify();
+            }
+            if (playingTreant)
+            {
+                treant.Draw(p, frame, player.bounds.center);
+                return;
             }
             glow.Begin();
             if (herald && herald.DrawSeal(stage, frame * VariantFrames / p.Last))
