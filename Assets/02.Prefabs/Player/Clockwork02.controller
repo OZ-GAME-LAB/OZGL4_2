@@ -84,7 +84,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: GuardBreak
-  m_Speed: 2.5
+  m_Speed: 3.85
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: -6426025377835771239}
@@ -33437,7 +33437,7 @@ AnimatorStateTransition:
   m_Mute: 0
   m_IsExit: 0
   serializedVersion: 3
-  m_TransitionDuration: 0.045
+  m_TransitionDuration: 0.036
   m_TransitionOffset: 0
   m_ExitTime: 0.75
   m_HasExitTime: 0
@@ -33633,7 +33633,7 @@ AnimatorStateTransition:
   m_Mute: 0
   m_IsExit: 0
   serializedVersion: 3
-  m_TransitionDuration: 0.045
+  m_TransitionDuration: 0.029
   m_TransitionOffset: 0
   m_ExitTime: 0.75
   m_HasExitTime: 0
@@ -33658,7 +33658,7 @@ AnimatorStateTransition:
   m_Mute: 0
   m_IsExit: 0
   serializedVersion: 3
-  m_TransitionDuration: 0.045
+  m_TransitionDuration: 0.036
   m_TransitionOffset: 0
   m_ExitTime: 0.75
   m_HasExitTime: 0

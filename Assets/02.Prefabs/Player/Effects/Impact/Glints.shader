@@ -1,0 +1,66 @@
+Shader "GameLab/Combat/Glints"
+{
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent+38" "RenderType"="Transparent" "IgnoreProjector"="True" }
+        Pass
+        {
+            Tags { "LightMode"="SRPDefaultUnlit" }
+            ZWrite Off Cull Off Blend One OneMinusSrcAlpha
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            struct Input { float4 vertex : POSITION; half4 color : COLOR; float4 uv : TEXCOORD0; };
+            struct Varyings { float4 vertex : SV_POSITION; half4 color : COLOR; float4 uv : TEXCOORD0; };
+
+            Varyings vert(Input v)
+            {
+                Varyings o;
+                o.vertex = TransformObjectToHClip(v.vertex.xyz);
+                o.uv = v.uv;
+                o.color = v.color;
+                return o;
+            }
+
+            half4 frag(Varyings i) : SV_Target
+            {
+                float2 p = i.uv.xy;
+                half3 dye = i.color.rgb;
+                half a = i.color.a;
+                half3 pale = lerp(dye, half3(.92,.95,1), .64);
+                half shine = i.uv.w;
+                // The player uses a softer, tinted edge. Weapon sparks retain their original profile.
+                if (i.uv.z > 1.5)
+                {
+                    half taper = smoothstep(.0,.68,p.x) * smoothstep(.0,.13,1 - p.x);
+                    half y = p.y / (.58 + .42 * taper);
+                    half core = exp2(-24 * y * y);
+                    half silk = exp2(-5.8 * y * y);
+                    half sheen = saturate(1 - 6 * abs(p.x - .76));
+                    half3 color = dye * (silk * .94 + core * .68);
+                    color += lerp(dye, half3(.98,1,1), .62) * core * (.6 + sheen * 1.4);
+                    return half4(color * a * taper, 0);
+                }
+                if (i.uv.z < .5)
+                {
+                    half tip = saturate((1 - p.x) * 9) * smoothstep(.03,.62,p.x);
+                    float y = p.y * p.y;
+                    half core = exp2(-20 * y);
+                    half veil = exp2(-4.7 * y);
+                    return half4((pale * (1.9 + shine) * core + dye * .42 * veil) * a * tip, 0);
+                }
+                // Subpixel white centre and a much fainter coloured halo.
+                p.x = p.x * 2 - 1;
+                float r = dot(p,p);
+                half pin = exp2(-26 * r);
+                half halo = exp2(-5.4 * r) * saturate(1 - r);
+                half twinkle = shine * shine;
+                half3 hot = lerp(dye, half3(1,.97,1), .32 + .48 * twinkle);
+                half3 radiance = hot * pin * (2.27 + 3.88 * twinkle) + dye * halo * (.21 + .36 * twinkle);
+                return half4(radiance * a, 0);
+            }
+            ENDHLSL
+        }
+    }
+}

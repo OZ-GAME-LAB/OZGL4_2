@@ -18,8 +18,10 @@ namespace OZGL4.Monsters
         internal readonly struct PlayerHit
         {
             internal readonly int hp, block, damage;
-            internal PlayerHit(PlayerStatus status, int loss)
+            internal readonly MonsterUnit attacker;
+            internal PlayerHit(PlayerStatus status, int loss, MonsterUnit attacker)
             {
+                this.attacker = attacker;
                 hp = status.CurrentHp;
                 block = status.CurrentBlock;
                 damage = loss;
@@ -211,7 +213,7 @@ namespace OZGL4.Monsters
             PlayerHit? hit = null;
             if (action == MonsterActionKey.Attack && Tracks(current))
             {
-                hit = new PlayerHit(vitals, damage);
+                hit = new PlayerHit(vitals, damage, unit);
                 pendingHits++;
             }
             if (action == MonsterActionKey.Attack && unit.ResolvedAction == MonsterActionKey.HeavyAttack &&

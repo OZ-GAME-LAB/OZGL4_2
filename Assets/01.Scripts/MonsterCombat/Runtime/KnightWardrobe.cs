@@ -18,6 +18,7 @@ namespace OZGL4.Monsters
         readonly Transform hips, weapon;
         readonly Transform[] feet = new Transform[2];
         readonly Pose[] stance = new Pose[2];
+        readonly Vector3[] kneePole = new Vector3[2];
         readonly Vector3[] centers = new Vector3[3];
         readonly Mesh cape;
         readonly Material blade;
@@ -27,7 +28,7 @@ namespace OZGL4.Monsters
         readonly float scale;
         internal float Scale => scale;
 
-        Vector3 pelvis, drift;
+        Vector3 pelvis, drift, startHips, startDrift;
         bool planted;
         DrawSlash slash;
         FlameTrail flame;
@@ -115,15 +116,30 @@ namespace OZGL4.Monsters
             return copy;
         }
 
-        public void CaptureStance()
+        public void CaptureStance(bool repeating)
         {
-            pelvis = hips.position;
-            for (int i = 0; i < 2; i++)
-                stance[i] = new Pose(feet[i].position, feet[i].rotation);
+            // 12/25 전찬우 · 연타 때 발과 골반 기준점은 유지하고 현재 반동에서 이어 간다.
+            startHips = hips.position;
+            startDrift = drift;
+            if (repeating && planted) return;
+            pelvis = startHips;
+            // 12/25 전찬우 · 맞기 전 무릎 방향을 발과 함께 기억한다. AI 검토 시 역관절 수정 내용 공유
+            for (int i = 0; i < feet.Length; i++)
+            {
+                var foot = feet[i];
+                var knee = foot.parent;
+                var hip = knee.parent;
+                stance[i] = new Pose(foot.position, foot.rotation);
+                var axis = foot.position - hip.position;
+                var pole = Vector3.ProjectOnPlane(knee.position - hip.position, axis);
+                var forward = view.Facing.forward;
+                kneePole[i] = pole.sqrMagnitude > .0001f * axis.sqrMagnitude && Vector3.Dot(pole, forward) > 0
+                    ? pole.normalized : forward;
+            }
             planted = true;
         }
 
-        public void Recoil(float f)
+        public void Recoil(float f, float weight)
         {
             if (!planted)
                 return;
@@ -138,10 +154,11 @@ namespace OZGL4.Monsters
             int k = Mathf.Min((int)row, data.recoil.Length - 2);
             Vector3 Sample(Vector3[] keys) => Vector3.Lerp(keys[k], keys[k + 1], row - k) * (scale / ReferenceScale);
             var mix = Mathf.SmoothStep(0, 1, f / .014f) * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.986f, 1, f)));
-            hips.position = Vector3.Lerp(hips.position, pelvis + view.Facing.rotation * Sample(data.recoil), mix);
+            var recoil = Vector3.Lerp(hips.position, pelvis + view.Facing.rotation * Sample(data.recoil), mix);
+            hips.position = Vector3.Lerp(startHips, recoil, weight);
             for (int i = 0; i < 2; i++)
-                MonsterFooting.Bend(feet[i], stance[i].position, stance[i].rotation);
-            drift = Sample(data.clothForce);
+                MonsterFooting.Bend(feet[i], stance[i].position, stance[i].rotation, kneePole[i]);
+            drift = Vector3.Lerp(startDrift, Sample(data.clothForce), weight);
         }
 
         public void Refresh(float fade, Vector4 root, Vector4 space, int frame, float time, float energy, ChaSpellGlow glow)

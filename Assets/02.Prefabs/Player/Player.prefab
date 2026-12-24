@@ -5379,33 +5379,33 @@ MonoBehaviour:
   _defaultAnchor: {fileID: 8991527254560156979}
   _effectSlotList:
   - _type: 5
-    _prefab: {fileID: 3997604194918634227, guid: 68998d4bc1ca2ae42ba9ca9ddaf2fea9, type: 3}
+    _prefab: {fileID: 4537496621741065385, guid: 96120e7bf2a7a2d4b9868661b5d29712, type: 3}
     _anchor: {fileID: 0}
     _duration: 0.6
   - _type: 1
-    _prefab: {fileID: 7590412530253569739, guid: cead006555dcf6a459dc78743f6f6f98, type: 3}
+    _prefab: {fileID: 4537496621741065385, guid: 96120e7bf2a7a2d4b9868661b5d29712, type: 3}
     _anchor: {fileID: 0}
     _duration: 1.2
   - _type: 9
-    _prefab: {fileID: 2231152218975910866, guid: 0128885b09449054bbd4334a117cf314, type: 3}
+    _prefab: {fileID: 4537496621741065385, guid: 96120e7bf2a7a2d4b9868661b5d29712, type: 3}
     _anchor: {fileID: 0}
     _duration: 1.2
   - _type: 6
-    _prefab: {fileID: 7097511429127742099, guid: fc92c4aa99cdd5f4ca4a0167a1842b5d, type: 3}
+    _prefab: {fileID: 4537496621741065385, guid: 96120e7bf2a7a2d4b9868661b5d29712, type: 3}
     _anchor: {fileID: 0}
     _duration: 1.2
   - _type: 4
-    _prefab: {fileID: 3487436258657442148, guid: d99fa7e8c653e8941afdc394c6328a65, type: 3}
+    _prefab: {fileID: 4537496621741065385, guid: 96120e7bf2a7a2d4b9868661b5d29712, type: 3}
     _anchor: {fileID: 0}
     _duration: 0.5
   - _type: 2
-    _prefab: {fileID: 7593504791696441157, guid: 3f413b7093ea02844a4a7b3cea0625c0, type: 3}
+    _prefab: {fileID: 4537496621741065385, guid: 96120e7bf2a7a2d4b9868661b5d29712, type: 3}
     _anchor: {fileID: 0}
     _duration: 0.9
   _statusEffectSlotList: []
   _defaultBuffLoopPrefab: {fileID: 0}
   _defaultDebuffLoopPrefab: {fileID: 0}
-  _isLoggingEmptySlot: 1
+  _isLoggingEmptySlot: 0
 --- !u!114 &5891319624210990179
 MonoBehaviour:
   m_ObjectHideFlags: 0

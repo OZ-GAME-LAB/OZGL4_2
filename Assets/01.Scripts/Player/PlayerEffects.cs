@@ -189,7 +189,10 @@ public class PlayerEffects : MonoBehaviour
         PlayHit(blockedAmount, hpDamage);
     }
 
-    public void PlayHit(int blockedAmount, int hpDamage)
+    public void PlayHit(int blockedAmount, int hpDamage) => PlayHit(blockedAmount, hpDamage, false);
+
+    // 전투에서 접촉광을 그릴 때도 전용 보호막과 파손 동작은 유지한다.
+    internal void PlayHit(int blockedAmount, int hpDamage, bool hasContact)
     {
         if (blockedAmount > 0)
         {
@@ -197,12 +200,12 @@ public class PlayerEffects : MonoBehaviour
             if (!lucia || !lucia.TryPlayBarrier(hpDamage > 0))
             {
                 var spellblade = GetComponentInChildren<SpellbladeEffects>();
-                if (!spellblade || !spellblade.TryPlayBarrier(hpDamage > 0))
+                if ((!spellblade || !spellblade.TryPlayBarrier(hpDamage > 0)) && !hasContact)
                     Play(PlayerEffectType.GuardHit);
             }
         }
 
-        if (hpDamage > 0)
+        if (hpDamage > 0 && !hasContact)
         {
             Play(PlayerEffectType.Damaged);
         }
@@ -246,6 +249,8 @@ public class PlayerEffects : MonoBehaviour
         }
 
         instance.SetActive(false);
+        if (instance.TryGetComponent<GameLab.UI.PlayerResponse>(out var response))
+            response.Bind(slot.Type, transform);
 
         running = new RunningEffect();
         running.Instance = instance;

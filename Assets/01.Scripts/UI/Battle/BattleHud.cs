@@ -161,8 +161,10 @@ namespace GameLab.UI
         public void ShowValue(BattleValue kind,int amount,Vector2 origin,bool minimal){
             if(amount<=0)return;
             string text=kind switch {
-                BattleValue.Hurt=>"-"+amount,BattleValue.Heal=>"+"+amount,
-                BattleValue.Block=>"<size=54%>방어</size> +"+amount,_=>amount.ToString()};
+                BattleValue.Hurt=>"-"+amount,
+                BattleValue.Heal=>"체력 +"+amount,
+                BattleValue.Mana=>"마나 +"+amount,
+                BattleValue.Block=>"방어 +"+amount,_=>amount.ToString()};
             numbers.Show(kind,text,origin,minimal,Color.white);
         }
         internal int DisplayedHp { get; private set; }

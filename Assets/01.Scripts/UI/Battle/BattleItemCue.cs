@@ -77,6 +77,7 @@ namespace GameLab.UI
         void Clear()
         {
             swinging=null;
+            worldContact=false;
             spellbladeSwing=false;
             if(InfiniteStrike)infinity?.EndStrike();
             strikeMana=0;

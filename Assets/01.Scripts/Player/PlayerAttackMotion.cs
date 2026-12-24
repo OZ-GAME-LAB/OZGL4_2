@@ -13,6 +13,7 @@ public class PlayerAttackMotion : MonoBehaviour
     // [SerializeField] private float _stopDistance = 1.2f; // 이동시 몬스터와 벌어지는 거리
     [SerializeField, Min(0f), Tooltip("몬스터 앞면에서 멈출 거리 (검 길이와 검격 여유 포함)")]
     private float _stopDistance = 1.95f;
+    private const float SpellbladeStopDistance = 1.60f;
     [SerializeField, Range(0f, 1f)] private float _attackStartRatio = 0.6f; // 공격 모션 시작 시간
 
     [Header("대기 한도")]
@@ -311,7 +312,7 @@ public class PlayerAttackMotion : MonoBehaviour
         toTarget.y = 0f;
         float distance = toTarget.magnitude;
 
-        float reach = _playerAnimation.Spellblade ? Mathf.Min(_stopDistance, 1.08f) : _stopDistance;
+        float reach = _playerAnimation.Spellblade ? Mathf.Min(_stopDistance, SpellbladeStopDistance) : _stopDistance;
         if (distance <= reach)
         {
             return homePosition;

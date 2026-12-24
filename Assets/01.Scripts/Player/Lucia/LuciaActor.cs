@@ -81,16 +81,32 @@ public sealed class LuciaActor : MonoBehaviour
     readonly System.Random gestures = new();
     static readonly int DiveState = Animator.StringToHash("Base Layer.AttackDive");
 
-    bool? nextDive;
+    [SerializeField, Tooltip("켜면 근접 공격 두 번에 찌르기와 내려찍기가 한 번씩 나옵니다.")]
+    bool enableDive = false;
+    bool? firstDive, nextDive;
+
+    // 타격점 계산과 실제 재생에서 같은 동작을 사용한다. 순서는 재생할 때만 넘긴다.
+    bool? PendingDive()
+    {
+        if (!enableDive) return null;
+        if (!actor || actor.runtimeAnimatorController is AnimatorOverrideController || !actor.HasState(0, DiveState))
+            return null;
+        if (nextDive.HasValue) return nextDive;
+        firstDive ??= gestures.Next(2) == 1;
+        return firstDive;
+    }
+
+    internal bool WillDive => PendingDive() == true;
 
     // 전용 동작 비교 씬은 고른 클립을 그대로 재생한다.
     internal bool TryPlayDive()
     {
-        if (!actor || actor.runtimeAnimatorController is AnimatorOverrideController || !actor.HasState(0, DiveState))
-            return false;
+        var selected = PendingDive();
+        if (!selected.HasValue) return false;
 
         // 두 번의 근접 공격마다 찌르기와 내려찍기의 순서를 섞는다.
-        bool dive = nextDive ?? (gestures.Next(2) == 1);
+        bool dive = selected.Value;
+        firstDive = null;
         nextDive = nextDive.HasValue ? null : !dive;
         if (!dive) return false;
         actor.ResetTrigger("Attack");

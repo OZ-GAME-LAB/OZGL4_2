@@ -114,17 +114,21 @@ public sealed class SpellbladeActor : MonoBehaviour
         aimRotation = direction;
     }
 
-    // x는 클립 진행률, y는 해당 구간의 재생 배율. 검 끝이 가장 빠른 .34에서 판정한다.
+    // 도약할 때 가속하고, 허리를 낮춰 검을 모은 뒤 한 번에 벤다.
+    // 명중 직후에 짧게 감속하고 몸이 검을 따라 돌아가도록 한다.
     static readonly AnimationCurve Tempo = new AnimationCurve(
-        new Keyframe(0, .90f), new Keyframe(.083f, .83f),
-        new Keyframe(.161f, .582f), new Keyframe(.196f, .541f),
-        new Keyframe(.221f, .655f), new Keyframe(.259f, .47f),
-        new Keyframe(.286f, .56f), new Keyframe(.316f, .826f),
-        new Keyframe(.337f, .743f), new Keyframe(.362f, .536f),
-        new Keyframe(.408f, .69f), new Keyframe(.454f, .855f),
-        new Keyframe(.522f, .73f), new Keyframe(.578f, .71f),
-        new Keyframe(.628f, .768f), new Keyframe(.701f, .53f),
-        new Keyframe(.746f, .657f), new Keyframe(.855f, .85f));
+        new Keyframe(0, 1.35f), new Keyframe(.054f, 1.42f),
+        new Keyframe(.159f, .936f, -3.2f, -3.2f), new Keyframe(.205f, .744f, -6f, -6f),
+        new Keyframe(.225f, .57996f, -9.2428f, -1.8f), new Keyframe(.259f, 0.5440f, -1.7f, -1.7f),
+        new Keyframe(.28f, 0.398f, -3.6f, -3.6f), new Keyframe(.287f, .375f, 0f, 6f), new Keyframe(.313f, 1.115f, 10f, 10f),
+        new Keyframe(.326f, 1.16f), new Keyframe(.34f, .81f, -24f, -24f),
+        new Keyframe(.351f, .435f), new Keyframe(.358f, .446f, 3f, 3f),
+        new Keyframe(.384f, .76f, 4f, 4f), new Keyframe(.402f, .723f),
+        new Keyframe(.437f, .533f), new Keyframe(.46f, .661f, 9f, 9f),
+        new Keyframe(.502f, .91f), new Keyframe(.555f, .821f, -1.5f, -1.5f),
+        new Keyframe(.624f, .74f, -.6f, -.6f), new Keyframe(.702f, .703f),
+        new Keyframe(.764f, .612f), new Keyframe(.833f, .886f),
+        new Keyframe(.89f, .939f));
 
     // 발을 구르고 가속한 뒤 마지막 한 걸음은 짧게 끊는다. 후퇴는 착지 전에 감속한다.
     static readonly AnimationCurve Travel = new AnimationCurve(

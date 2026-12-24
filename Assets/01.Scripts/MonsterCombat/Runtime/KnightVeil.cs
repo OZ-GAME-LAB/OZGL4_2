@@ -49,8 +49,8 @@ namespace OZGL4.Monsters
         }
 
         internal void EndEntry() => Entering = false;
-        internal void CaptureStance() => wardrobe?.CaptureStance();
-        internal void Recoil(float time) => wardrobe?.Recoil(time);
+        internal void CaptureStance(bool repeating) => wardrobe?.CaptureStance(repeating);
+        internal void Recoil(float time, float weight) => wardrobe?.Recoil(time, weight);
         internal Vector3 FootCenter() => wardrobe?.FootCenter() ?? transform.position;
         internal bool DrawSeal(ChaTierView stage,float frame) => wardrobe?.DrawSeal(stage,frame) ?? false;
         internal void EndSeal() => wardrobe?.Reset();

@@ -27,6 +27,7 @@ public class PlayerAnimation : MonoBehaviour
     public event Action BattleStartFinished;
 
     private Animator _animator;
+    internal Animator VisualAnimator => _animator;
     private bool _isBattleOver;
     private bool _isStatusReactionEnabled = true;
 

@@ -17,11 +17,18 @@ namespace GameLab.UI
             hit?.Invoke();
         }
 
+        internal bool Flushing { get; private set; }
+
         internal void FinishSequence()
         {
-            Land();
-            while(chain.Count>0)chain.Dequeue().hit?.Invoke();
-            FlushUnclaimed();
+            Flushing = true;
+            try
+            {
+                Land();
+                while(chain.Count>0)chain.Dequeue().hit?.Invoke();
+                FlushUnclaimed();
+            }
+            finally { Flushing = false; }
             chainHead=null;
             routed=false;
             predecessors.Clear();

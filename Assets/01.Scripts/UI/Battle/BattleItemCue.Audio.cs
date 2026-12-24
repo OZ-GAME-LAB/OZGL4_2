@@ -14,6 +14,7 @@ namespace GameLab.UI
             public AudioClip latch, wheel, fire, aura, prayer, glint, shroud, ice, wave, curse;
             public AudioClip bass, bell, ring, gleam, brass;
         }
+        internal BattleImpact Impacts { get; set; }
         ItemSounds clips => root && root.style && root.style.sounds && root.style.sounds.items?.blade
             ? root.style.sounds.items : null;
         struct Note
@@ -42,6 +43,7 @@ namespace GameLab.UI
             var s=clips;
             if(s==null){if(fallback)root.Play(fallback);return;}
             float hit=ContactAt;
+            bool contact = Impacts?.HasWeaponAudio == true;
             var key=entry.source.Record.Effect;
             if(gems.Count>0)At(.052f,diceLink?s.die:s.bell,diceLink?.39f:.26f);
             switch(gesture)
@@ -70,10 +72,12 @@ namespace GameLab.UI
                         11010 or 11015=>s.maul,11016=>s.axe,Gauntlet.Id=>s.gust,11013=>s.chain,_=>s.blade};
                     var impact=Id switch{11006=>s.arrowHit,11007=>s.axeHit,11010 or 11015 or Gauntlet.Id=>s.heavyHit,11016=>s.steel,
                         11013=>s.chainHit,11004=>s.steel,_=>s.slice};
-                    At(spellbladeSwing?hit*.816f:Heavy?.014f:Max(.012f,hit-.18f),swing,Heavy?.67f:.78f);
+                    float sweep = spellbladeSwing ? .816f : Id is 11010 or 11015 or 11007 or 11016 ? .59f :
+                        Id is 11006 or 11013 ? .77f : .716f;
+                    At(hit*sweep,swing,contact?.55f:Heavy?.67f:.78f);
                     if(Id==11015)At(hit+.038f,s.ring,.27f);
                     if(key==EffectKey.SiegeHammer)At(.006f,s.bass,.33f);
-                    At(spellbladeSwing?hit*.93f:hit-.032f,impact,Heavy?.94f:.57f);
+                    if (!contact) At(hit,impact,Heavy?.94f:.57f);
                     break;
                 case Gesture.Shot:
                     At(exchangeShot?Launch*.21f:0,bow?s.draw:s.lockBolt,bow?.34f:.53f);
@@ -81,11 +85,12 @@ namespace GameLab.UI
                     if(passageTime>0)
                         At(passageTime-.034f,passage switch{
                             ItemLinks.Passage.Burn=>s.ember,ItemLinks.Passage.Stagger=>s.arc,_=>s.gust},.49f);
-                    At(exchangeShot?hit:hit-.034f,s.arrowHit,.86f);
+                    if (!contact) At(hit,s.arrowHit,.86f);
                     break;
                 case Gesture.Guard:
                     At(.01f,Id switch{12007=>s.brass,13010=>s.air,_=>s.gust},.44f);
-                    At(hit-.034f,Id switch{12001=>s.buckler,12007 or 13010=>s.ring,_=>s.steel},.76f);
+                    if (Id==12001 && Impacts?.Sound("Brace") is { } brace) At(hit,brace,.84f);
+                    else At(hit-.034f,Id switch{12001=>s.buckler,12007 or 13010=>s.ring,_=>s.steel},.76f);
                     break;
                 case Gesture.Pulse:At(0,s.bolt,.6f);break;
                 case Gesture.Spin:At(0,s.wheel,.52f);At(.017f,s.die,.52f);At(.416f,s.latch,.44f);break;
@@ -104,7 +109,7 @@ namespace GameLab.UI
                         At(hit-.03f,s.buckler,.44f);
                     }else if(family==Family.Magic){
                         At(0,Id==11005?s.page:s.kindle,.4f);
-                        At(hit-.06f,s.fire,.72f);
+                        At(hit-.06f,s.fire,contact?.47f:.72f);
                     }else if(family==Family.Heal || key==EffectKey.Moonwell){
                         At(.014f,key==EffectKey.Moonwell?s.wave:s.tonic,.41f);
                         At(hit-.082f,key==EffectKey.Moonwell?s.gleam:s.prayer,.4f);

@@ -30,6 +30,7 @@ public class PlayerBattlePresenter : MonoBehaviour
     private BattleDemo _battleDemo;
     private ChaTierView _hitSource;
     private BattleController _battle;
+    internal event System.Action<MonsterUnit, int, int> Struck;
     private readonly Queue<PendingHit> _pendingHitQueue = new Queue<PendingHit>();
     private bool _isDeathPending;
     private bool _isEnabled;
@@ -197,6 +198,19 @@ public class PlayerBattlePresenter : MonoBehaviour
         float contactHeight = luciaMelee
             ? Mathf.Clamp(hit.y - origin.y, .65f, .92f)
             : Mathf.Clamp(hit.y - origin.y, .82f, 1.28f);
+        bool bossContact = _playerAnimation && (_playerAnimation.Lucia || spellbladeContact) &&
+            unit.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
+        if (bossContact)
+        {
+            if (style != AttackStyle.Melee) contactHeight = Mathf.Clamp(hit.y - origin.y, .82f, 1.65f);
+            else if (spellbladeContact) contactHeight = 1.02f;
+        }
+        // 마검사 근접만 청룡의 주둥이와 정예 어인의 방패 앞면을 구분한다.
+        bool bladeMelee = spellbladeContact && style == AttackStyle.Melee;
+        var profile = bladeMelee ? unit.GetComponent<MonsterSpeedProfile>() : null;
+        bool longBody = profile && profile.dragonVfx;
+        bool guardGear = profile && profile.contactMeshes?.Length > 0 && unit.TryGetComponent<FishmanRelic>(out _);
+        var bodyFront = float.PositiveInfinity;
         var nearest = float.PositiveInfinity;
         using var skinsLease = UnityEngine.Pool.ListPool<SkinnedMeshRenderer>.Get(out var skins);
         using var verticesLease = UnityEngine.Pool.ListPool<Vector3>.Get(out var vertices);
@@ -206,13 +220,24 @@ public class PlayerBattlePresenter : MonoBehaviour
             if (!skin.enabled || !skin.sharedMesh || !skin.gameObject.activeSelf) continue;
             if (unit.gameObject.activeInHierarchy && !skin.gameObject.activeInHierarchy) continue;
             if (!_contactMesh) _contactMesh = new Mesh { name = "Melee contact" };
-            // 루시아는 적 선택과 같은 좌표계에서 측정해 모델 배율이 두 번 반영되지 않게 한다.
-            skin.BakeMesh(_contactMesh, useScale: luciaMelee);
+            // 보스와 루시아의 검은 localToWorldMatrix에서 모델 배율을 한 번만 반영한다.
+            skin.BakeMesh(_contactMesh, useScale: luciaMelee || bossContact);
             _contactMesh.GetVertices(vertices);
             var toStrike = frame * skin.localToWorldMatrix;
+            bool body = guardGear && System.Array.IndexOf(profile.contactMeshes, skin.name) >= 0;
             for (int i = 0; i < vertices.Count; i++)
             {
                 var point = toStrike.MultiplyPoint3x4(vertices[i]);
+                if (bossContact)
+                {
+                    // 몸통 아래 빈틈 너머의 꼬리나 높이 든 날개를 찍지 않도록 검끝 주변만 쓴다.
+                    float side = Mathf.Abs(point.x);
+                    float height = Mathf.Abs(point.y - contactHeight);
+                    if (side > .92f || height > .62f) continue;
+                    float offset = Mathf.Max(0, side - .28f) * .78f + Mathf.Max(0, height - .19f) * .82f;
+                    nearest = Mathf.Min(nearest, point.z + offset);
+                    continue;
+                }
                 if (luciaMelee)
                 {
                     // 방패 끝이 검의 경계를 넘나들 때도 정지 위치가 튀지 않게 한다.
@@ -226,18 +251,38 @@ public class PlayerBattlePresenter : MonoBehaviour
                 if (Mathf.Abs(point.x) > .65f || point.y < .35f || point.y > 1.9f) continue;
                 if (spellbladeContact && (Mathf.Abs(point.x) > .28f || Mathf.Abs(point.y - contactHeight) > .18f)) continue;
                 nearest = Mathf.Min(nearest, point.z);
+                if (body) bodyFront = Mathf.Min(bodyFront, point.z);
             }
+        }
+        if (bossContact)
+        {
+            if (!float.IsFinite(nearest)) return hit;
+            float reach = Mathf.Clamp(nearest + .045f, 0f, axis.magnitude);
+            return origin + forward * reach + Vector3.up * contactHeight;
         }
         if (luciaMelee && float.IsFinite(nearest))
         {
-            // 섬광은 검이 표면을 살짝 통과한 지점에서 터뜨린다.
-            return origin + forward * Mathf.Clamp(nearest + .09f, 0f, axis.magnitude) + Vector3.up * contactHeight;
+            // 섬광과 루시아의 이동은 같은 점을 쓴다. 기사 갑옷과 청룡 주둥이의 여백만 줄인다.
+            float inset = .09f;
+            if (unit.TryGetComponent<KnightVeil>(out _))
+            {
+                if (_playerAnimation.Lucia.WillDive) inset += .40f;
+            }
+            else if (unit.TryGetComponent<MonsterSpeedProfile>(out var model) && model.dragonVfx &&
+                     !_playerAnimation.Lucia.WillDive)
+            {
+                inset += .32f;
+            }
+            return origin + forward * Mathf.Clamp(nearest + inset, 0f, axis.magnitude) + Vector3.up * contactHeight;
         }
         if (spellbladeContact)
         {
             float depth = axis.magnitude;
             if (!float.IsFinite(nearest)) nearest = depth;
-            if (unit.Grade == MonsterGrade.Normal) nearest = Mathf.Max(nearest, depth - .32f);
+            if (unit.Grade == MonsterGrade.Normal && !longBody) nearest = Mathf.Max(nearest, depth - .32f);
+            // 방패 두께만큼 여유를 두되, 앞으로 뻗은 창끝을 타격점으로 삼지 않는다.
+            if (guardGear && float.IsFinite(bodyFront))
+                nearest = Mathf.Max(nearest, bodyFront - .26f);
             return origin + forward * Mathf.Clamp(nearest + .055f, 0f, depth) + Vector3.up * contactHeight;
         }
         if (!float.IsFinite(nearest)) return hit;
@@ -497,7 +542,8 @@ public class PlayerBattlePresenter : MonoBehaviour
         }
 
         PendingHit pending = _pendingHitQueue.Dequeue();
-        PlayHit(pending.BlockedAmount, pending.HpDamage);
+        PlayHit(pending.BlockedAmount, pending.HpDamage, Struck != null);
+        Struck?.Invoke(hit.attacker, pending.BlockedAmount, pending.HpDamage);
 
         if (_isDeathPending && _pendingHitQueue.Count == 0)
         {
@@ -517,7 +563,7 @@ public class PlayerBattlePresenter : MonoBehaviour
         }
     }
 
-    private void PlayHit(int blockedAmount, int hpDamage)
+    private void PlayHit(int blockedAmount, int hpDamage, bool hasContact = false)
     {
         if (_playerAnimation != null)
         {
@@ -526,7 +572,7 @@ public class PlayerBattlePresenter : MonoBehaviour
 
         if (_playerEffects != null)
         {
-            _playerEffects.PlayHit(blockedAmount, hpDamage);
+            _playerEffects.PlayHit(blockedAmount, hpDamage, hasContact);
         }
     }
 

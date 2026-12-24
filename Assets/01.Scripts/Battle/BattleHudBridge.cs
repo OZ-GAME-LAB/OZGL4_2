@@ -285,6 +285,12 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (hud != null)
         {
             BuildAnchors(battle);
+            if (playerPresenter && uiRoot && hud.itemCue && bound.Pack != null)
+            {
+                impacts = new BattleImpact(transform, worldCamera ? worldCamera : Camera.main, uiRoot, playerPresenter);
+                hud.itemCue.Impacts = impacts;
+                playerPresenter.Struck += ShowBlockedStrike;
+            }
             hud.Attach(worldCamera != null ? worldCamera : Camera.main, anchors);
             // 12/18 전찬우 수정 · 통합 씬의 명패와 행동 정보 연결
             // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
@@ -317,7 +323,15 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         // queuedInputQueue.Clear();
         if (bound == null) return;
         // 12/19 전찬우 · 이전 전투의 타격 연출과 발동 구독이 다음 전투에 남지 않도록 정리 · AI 검토 시 사용자에게 공유
-        if (hud && hud.itemCue) hud.itemCue.FinishSequence();
+        if (hud && hud.itemCue)
+        {
+            hud.itemCue.Impacts = null;
+            hud.itemCue.FinishSequence();
+        }
+        if (playerPresenter) playerPresenter.Struck -= ShowBlockedStrike;
+        impacts?.Dispose();
+        impacts = null;
+        struckSlots.Clear();
         pendingImpacts.Clear();
         if (bound.Pack!=null) bound.Pack.Triggered-=OnTriggered;
         bound.Changed -= Refresh;
@@ -553,6 +567,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         if (hud == null || damage <= 0) return;
         // 12/19 전찬우 · 사망 처리는 지연 없이 유지하고 아이템 피격만 연출에 맞춰 대기 · AI 검토 시 사용자에게 공유
+        if (Recording && impacts != null && !struckSlots.Contains(slot)) struckSlots.Add(slot);
         if (Recording && hp>0) QueueDamage(slot,damage,hp);
         else PresentDamage(slot,damage);
     }
@@ -587,6 +602,15 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (hud != null) hud.ShowValue(BattleValue.Block, amount, PlayerValueOrigin(), Minimal);
     }
 
+    // 전부 흡수한 타격만 짧게 알린다. 일부 피해를 받았을 때는 HP 손실 한 줄만 표시한다.
+    private const float BlockTextLift = 66f; // 방어막이 가장 커지는 순간에도 글자 아래 여백을 둔다.
+
+    private void ShowBlockedStrike(OZGL4.Monsters.MonsterUnit attacker, int blocked, int hpDamage)
+    {
+        if (blocked > 0 && hpDamage == 0 && hud && hud.isActiveAndEnabled)
+            hud.Impact("막기", PlayerValueOrigin() + Vector2.up * BlockTextLift, new Color32(170, 218, 255, 255), Minimal);
+    }
+
     // 플레이어 피격 (PlayerStatus 이벤트): HP 가 깎인 만큼 피해 숫자
     private void OnPlayerDamaged(int blocked, int hpDamage)
     {
@@ -600,6 +624,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (bound == null || hud == null) return;
         // 12/18 전찬우 수정 · 반사 피해는 즉시, 적 공격은 접촉 시 표시
         if (DelayPlayerHit) return;
+        ShowBlockedStrike(null, blocked, hpDamage);
         hud.ShowValue(BattleValue.Hurt, hpDamage, PlayerValueOrigin(), Minimal);
         if (bag != null && hpDamage > 0) bag.React(BagReaction.Hurt);
     }
@@ -613,7 +638,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         hud.Guide?.EnemyResult(true, hit.damage);
         if (hit.damage <= 0) return;
         hud.ShowValue(BattleValue.Hurt, hit.damage, PlayerValueOrigin(), Minimal);
-        if (bag) bag.React(BagReaction.Hurt);
+        // 피격음은 접촉 시점에 한 번만 낸다. 가방의 표정과 반동은 유지한다.
+        if (bag) bag.React(BagReaction.Hurt, impacts == null);
     }
 
     // 회복: 플레이어 쪽에 회복 숫자
@@ -994,6 +1020,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             if (playerPresenter && data.category == ItemCategory.Weapon && match.Pack.Preview(item, slot).Valid &&
                 playerPresenter.TryPlayItemAttack(match, slot, UseNow, item.Data.AttackStyle))
             {
+                impacts?.PrepareAttack(item.Data.AttackStyle);
                 if (cue && ItemLinks.Direct(item)) cue.BeginSwing(item, match.Pack.Predict(item, slot), playerPresenter, item.Awakened ? playerStatus.CurrentMp : 0);
                 return;
             }

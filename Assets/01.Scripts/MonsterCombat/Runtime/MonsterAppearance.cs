@@ -192,6 +192,11 @@ namespace OZGL4.Monsters
             float rest = 1 - actionWeight;
             for (int i = 0; i < tracks.Length; i++)
             {
+                if (hitTiming != null && (i == hitReserve || i == hitReserve + 1))
+                {
+                    mixer.SetInputWeight(i, 0);
+                    continue;
+                }
                 var clip = tracks[i].GetAnimationClip();
                 float mix = 0;
                 if (clip == idle) mix = rest * (1 - travelWeight);
@@ -226,6 +231,16 @@ namespace OZGL4.Monsters
         internal bool Reacting => pose == Pose.Hit || pose == Pose.Death;
 
         KnightVeil knight;
+        AnimationCurve hitTiming;
+        int hitTrack, hitReserve;
+        float hitBlend, hitStop;
+
+        // 12/25 전찬우 · 첫 반동이 보인 뒤 피격 자세만 잠깐 유지한다. 전투 시계와 종료 시각은 유지한다.
+        internal void HoldReaction(float seconds)
+        {
+            if (pose == Pose.Hit && !IsGroggy && graph.IsValid())
+                hitStop = Mathf.Max(hitStop, seconds);
+        }
 
         void OnEnable()
         {
@@ -249,6 +264,15 @@ namespace OZGL4.Monsters
                 foreach (var clip in speedProfile.Clips())
                     if (clip && !all.Contains(clip)) all.Add(clip);
                 clips = all.ToArray();
+            }
+            // 12/25 전찬우 · 연타 중에도 직전 피격 자세를 유지한다. AI 검토 시 사용자에게 전환 방식 공유
+            hitTrack = (int)Pose.Hit;
+            hitReserve = clips.Length;
+            hitTiming = directModel ? MonsterHitTiming.For(this, knight, hit) : null;
+            if (hitTiming != null)
+            {
+                System.Array.Resize(ref clips, hitReserve + 2);
+                clips[hitReserve] = clips[hitReserve + 1] = hit;
             }
             previous = new float[clips.Length];
             originalPosition = facing.localPosition;
@@ -339,8 +363,27 @@ namespace OZGL4.Monsters
             if (IsGroggy && !dead) return;
             IsGroggy = false;
             if (dead) SetCharging(false);
-            else if (knight && pose != Pose.Hit) knight.CaptureStance();
-            if (graph.IsValid()) Set(dead ? Pose.Death : Pose.Hit);
+            if (!graph.IsValid()) return;
+            if (!dead)
+            {
+                bool repeating = pose == Pose.Hit;
+                if (knight) knight.CaptureStance(repeating);
+                hitBlend = blendSeconds;
+                if (hitTiming != null)
+                {
+                    // 그래프의 시계는 수동이다. 앞선 자세는 그 시각에 두고 빈 트랙으로 다음 타격을 시작한다.
+                    hitTrack = (int)Pose.Hit;
+                    float remaining = mixer.GetInputWeight(hitTrack);
+                    for (int i = hitReserve; i < hitReserve + 2; i++)
+                    {
+                        float weight = mixer.GetInputWeight(i);
+                        remaining += weight;
+                        if (weight < mixer.GetInputWeight(hitTrack)) hitTrack = i;
+                    }
+                    hitBlend = repeating || remaining > 0 ? .095f : .08f;
+                }
+            }
+            Set(dead ? Pose.Death : Pose.Hit);
         }
 
         // 스포너가 즉시 비활성화한 경우에만 외형을 분리해 기존 사망 그래프로 재생한다.
@@ -383,16 +426,19 @@ namespace OZGL4.Monsters
         void Set(Pose next)
         {
             pose = next;
+            hitStop = 0;
             elapsed = transition = 0;
             for (int i = 0; i < tracks.Length; i++) previous[i] = mixer.GetInputWeight(i);
         }
 
         void Sample(float time)
         {
-            float weight = Mathf.SmoothStep(0, 1, transition / blendSeconds);
+            int target = pose == Pose.Hit ? hitTrack : (int)pose;
+            float duration = pose == Pose.Hit ? hitBlend : blendSeconds;
+            float weight = Mathf.SmoothStep(0, 1, transition / duration);
             for (int i = 0; i < tracks.Length; i++)
-                mixer.SetInputWeight(i, Mathf.Lerp(previous[i], i == (int)pose ? 1 : 0, weight));
-            tracks[(int)pose].SetTime(time);
+                mixer.SetInputWeight(i, Mathf.Lerp(previous[i], i == target ? 1 : 0, weight));
+            tracks[target].SetTime(time);
             facing.localPosition = originalPosition;
             graph.Evaluate(0);
             if (IsGroggy) ApplyGroggy();
@@ -509,7 +555,9 @@ namespace OZGL4.Monsters
             if (graph.IsValid() && (pose == Pose.Move || pose == Pose.Attack)) Set(Pose.Idle);
         }
 
-        void LateUpdate()
+        void LateUpdate() => AdvancePose(Time.deltaTime);
+
+        void AdvancePose(float delta)
         {
             if (!graph.IsValid()) return;
             if (Dying && DefeatTime is float seconds)
@@ -518,10 +566,10 @@ namespace OZGL4.Monsters
                 Sample(Mathf.Min(seconds, death.length - .0001f));
                 return;
             }
-            elapsed += Time.deltaTime;
+            elapsed += delta;
             if (charging)
             {
-                chargingTime += Time.deltaTime;
+                chargingTime += delta;
                 if (lightMesh)
                 {
                     float pulse = .5f - .5f * Mathf.Cos(5.6f * chargingTime);
@@ -530,19 +578,23 @@ namespace OZGL4.Monsters
                 }
             }
             if (pose == Pose.Hit && elapsed >= hit.length) Set(charging ? Pose.Charge : Pose.Idle);
-            transition += Time.deltaTime;
+            transition += delta;
+            if (pose == Pose.Hit)
+                transition = PlayerHitStop.PoseTime(elapsed, hitStop, .05f);
             float length = tracks[(int)pose].GetAnimationClip().length;
             float stride = elapsed * PlaybackRate * Mathf.Clamp(speed / 4, .8f, 1.8f) % length;
-            Sample(pose switch
+            float time = pose switch
             {
                 Pose.Attack => attackTime,
                 Pose.Move => reverse ? length - stride : stride,
-                Pose.Hit or Pose.Death => Mathf.Min(elapsed, length - .0001f),
+                Pose.Hit => Mathf.Min(hitTiming?.Evaluate(transition) ?? transition, length - .0001f),
+                Pose.Death => Mathf.Min(elapsed, length - .0001f),
                 Pose.Charge => .08f + Mathf.SmoothStep(0, 1, chargingTime / ChargePoseTime)
                               * (1.18f + .12f * Mathf.Sin(chargingTime * 4)),
                 _ => elapsed % length
-            });
-            if (knight) knight.Recoil(pose == Pose.Hit ? elapsed / length : -1);
+            };
+            Sample(time);
+            if (knight) knight.Recoil(pose == Pose.Hit ? time / length : -1, mixer.GetInputWeight(hitTrack));
             // 12/22 전찬우 · 기사 반동 유지 및 임시 사망 모델 회수 · AI 검토 시 사용자에게 공유
             // if (hideAfterDeath && elapsed >= length) gameObject.SetActive(false);
             if (hideAfterDeath && elapsed >= length) EndDefeat();

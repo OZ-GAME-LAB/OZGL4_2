@@ -12,6 +12,8 @@ public sealed partial class BattleHudBridge
     readonly Dictionary<int,int> pendingImpacts = new();
     readonly List<int> affected = new(3);
     BattleItemCue recording;
+    BattleImpact impacts;
+    readonly List<int> struckSlots = new(3);
     int aim, echo, lastMp, refillTurn;
     readonly Dictionary<BagItem,int> charges = new();
     bool detonated;
@@ -57,6 +59,7 @@ public sealed partial class BattleHudBridge
                 if (anchor.feet && anchor.feet.TryGetComponent<MonsterUnit>(out var unit))
                     unit.ItemHit = null;
             recording = null;
+            struckSlots.Clear();
             charges.Clear();
             affected.Clear();
             detonated = false;
@@ -91,11 +94,36 @@ public sealed partial class BattleHudBridge
     {
         var cue = hud.itemCue;
         var key = item.Record.Effect;
+        // 영약은 더 센 강화만 유지하므로 중첩을 뜻하는 덧셈 표시는 쓰지 않는다.
+        if (key == EffectKey.Boost)
+        {
+            if (Recording) cue.OnImpact(ShowBoost);
+            else ShowBoost();
+        }
         if (!Recording && recording) recording.FlushUnclaimed();
         if (!Recording || key is EffectKey.PulseCore or EffectKey.BladeWheel)
         {
             cue.PlayItem(item,links,path);
             return;
+        }
+        // 사망한 적도 마지막 접촉은 표시한다. 조준만 했거나 상태만 바꾼 적은 제외한다.
+        if (struckSlots.Count > 0)
+        {
+            var targets = new BattleImpact.Target[struckSlots.Count];
+            for (int i = 0; i < struckSlots.Count; i++)
+            {
+                int slot = struckSlots[i];
+                var unit = battleDemo.Stage.GetUnit(slot);
+                bool stagger = bound.Pack.Condition(slot).Exposed && unit &&
+                    unit.TryGetComponent<MonsterAppearance>(out var model) && !model.IsGroggy;
+                targets[i] = new BattleImpact.Target(unit, slot == aim, bound.GetEnemy(slot).IsDead, stagger);
+            }
+            struckSlots.Clear();
+            cue.OnImpact(() => {
+                if (!cue || !cue.isActiveAndEnabled || cue.Flushing || impacts == null) return;
+                if (impacts.HasBurst) cue.MarkContact();
+                impacts.Strike(item, targets);
+            });
         }
         if (key == EffectKey.MassWeaken)
         {
@@ -147,8 +175,23 @@ public sealed partial class BattleHudBridge
             Refresh();
     }
 
+    void ShowBoost()
+    {
+        if (hud && hud.isActiveAndEnabled)
+            hud.Impact("공격 강화", PlayerValueOrigin(), new Color32(255, 213, 133, 255), Minimal);
+    }
+
     void TrackRefill(int current)
     {
+        // 아이템이 실제로 채운 양만 띄운다. 턴 시작 자동 충전과 마나 소모는 제외한다.
+        if (Recording && current > lastMp)
+        {
+            int restored = current - lastMp;
+            recording.OnImpact(() => {
+                if (hud && hud.isActiveAndEnabled)
+                    hud.ShowValue(BattleValue.Mana, restored, PlayerValueOrigin(), Minimal);
+            });
+        }
         // if (bound?.Pack != null && bound.Turn>1 && current-lastMp>3 && bound.Pack.ManaRefill>3)
         // 등불의 추가 회복으로 마나가 실제로 늘어난 턴에만 발동 연출을 예약한다
         if (bound?.Pack != null && bound.Pack.LanternCharging && current>lastMp)

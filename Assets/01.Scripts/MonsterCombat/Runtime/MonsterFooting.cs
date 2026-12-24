@@ -176,14 +176,14 @@ namespace OZGL4.Monsters
 
 
         // 원래 무릎 방향과 두 뼈 길이를 보존하면서 발목을 목표에 맞춘다.
-        internal static void Bend(Transform tip, Vector3 target, Quaternion rotation)
+        internal static void Bend(Transform tip, Vector3 target, Quaternion rotation, Vector3? pole = null)
         {
             var knee = tip.parent;
             var hip = knee.parent;
             var upper = knee.position - hip.position;
             var lower = tip.position - knee.position;
             var axis = target - hip.position;
-            var bend = Vector3.ProjectOnPlane(upper, axis);
+            var bend = Vector3.ProjectOnPlane(pole ?? upper, axis);
             if (bend.sqrMagnitude < 1e-8f || axis.sqrMagnitude < 1e-8f) return;
             float a = upper.magnitude, b = lower.magnitude;
             float distance = Mathf.Clamp(axis.magnitude, Mathf.Abs(a - b) + .00001f, a + b);
