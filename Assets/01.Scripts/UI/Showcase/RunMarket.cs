@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
@@ -100,29 +99,6 @@ namespace GameLab.UI
     public sealed partial class MerchantCounter
     {
         bool Unavailable(BagItem item,bool sale)=>show.Run && !sale && show.Run.PendingEffect(item.Record);
-        void ConnectGrids(bool active)
-        {
-            if(!active)receipt.Cancel();
-            Hook(bag.grid,stock,PlaceOwned);
-            Hook(stock,bag.grid,PlaceGoods);
-            void Hook(BagGrid src,BagGrid dst,Action<BagItem,BagItem> place){
-                if(active){
-                    src.TradePartner=dst;
-                    src.CanDrop=(item,at,shape)=>Fits(src,item,at,shape);
-                    src.DragStarted+=StartMove;
-                    src.DragFinished+=StopMove;
-                    src.Placed+=place;
-                }else{
-                    src.CancelDrag();
-                    src.TradePartner=null;
-                    src.CanDrag=false;
-                    src.CanDrop=null;
-                    src.DragStarted-=StartMove;
-                    src.DragFinished-=StopMove;
-                    src.Placed-=place;
-                }
-            }
-        }
         bool Fits(BagGrid src,BagItem item,Vector2Int at,ItemRecord shape)
         {
             var target=src.PreviewGrid;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -58,16 +59,8 @@ namespace GameLab.UI
             bag.Configure(false,new Rect(492f,121.2f,336f,88.8f),"","가방 정리","",true);
             bag.fold.interactable=false;
             bag.ask.interactable=true;
-            bag.Requested+=BagAction;
-            bag.grid.CanDrag=stock.CanDrag=show.Run;
-            if(show.Run)ConnectGrids(true);
             bag.grid.FitAllCells=stock.FitAllCells=true;
-            bag.grid.Chosen+=Sell;
-            stock.Chosen+=Buy;
-            bag.grid.Inspected+=Inspect;
-            stock.Inspected+=Inspect;
-            bag.grid.CellClicked+=ClearAt;
-            stock.CellClicked+=ClearAt;
+            SetInputActive(true);
             submit=panel.Find("control_j-btn_5");
             panel.Find("control_j-btn_4").anchor.SetAsLastSibling();
             submit.anchor.SetAsLastSibling();
@@ -91,18 +84,52 @@ namespace GameLab.UI
             Clear();
             if(!show)return;
             show.tooltip.Hide();
-            if(show.Run)ConnectGrids(false);
+            if(show.Run)receipt.Cancel();
+            SetInputActive(false);
             receipt.transform.SetParent(transform,false);
-            bag.Requested-=BagAction;
-            bag.grid.Chosen-=Sell;
-            stock.Chosen-=Buy;
-            bag.grid.Inspected-=Inspect;
-            stock.Inspected-=Inspect;
-            bag.grid.CellClicked-=ClearAt;
-            stock.CellClicked-=ClearAt;
             counter.gameObject.SetActive(false);
             show=null;
         }
+
+        void SetInputActive(bool active)
+        {
+            if(active)bag.Requested+=BagAction;
+            else bag.Requested-=BagAction;
+
+            Connect(bag.grid,stock,Sell,PlaceOwned);
+            Connect(stock,bag.grid,Buy,PlaceGoods);
+
+            void Connect(BagGrid grid,BagGrid partner,Action<string> choose,Action<BagItem,BagItem> place)
+            {
+                if(active){
+                    grid.Chosen+=choose;
+                    grid.Inspected+=Inspect;
+                    grid.CellClicked+=ClearAt;
+                    grid.CanDrag=show.Run;
+                    if(!grid.CanDrag)return;
+
+                    grid.TradePartner=partner;
+                    grid.CanDrop=(item,at,shape)=>Fits(grid,item,at,shape);
+                    grid.DragStarted+=StartMove;
+                    grid.DragFinished+=StopMove;
+                    grid.Placed+=place;
+                }else{
+                    grid.Chosen-=choose;
+                    grid.Inspected-=Inspect;
+                    grid.CellClicked-=ClearAt;
+                    if(!show.Run)return;
+
+                    grid.CancelDrag();
+                    grid.TradePartner=null;
+                    grid.CanDrag=false;
+                    grid.CanDrop=null;
+                    grid.DragStarted-=StartMove;
+                    grid.DragFinished-=StopMove;
+                    grid.Placed-=place;
+                }
+            }
+        }
+
         void BagAction(string cmd){if(cmd=="action")show.Handle("organize");}
         void ClearAt(Vector2Int pos)=>Idle();
         internal void RestoreSelection(BagItem item,bool selling)
