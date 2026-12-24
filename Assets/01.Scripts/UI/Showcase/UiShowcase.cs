@@ -217,28 +217,50 @@ namespace GameLab.UI
             var fire=!root.reduceMotion && active?.screen=="rest" && next.screen=="forge"
                 ?panel.GetComponentInChildren<ForgeArrival>(true):null;
             var camp=fire && fire.Ready?currentPanel.GetComponent<CanvasGroup>():null;
-            BeforeChange();root.ResetView();
-            if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
-            if(currentPanel && !camp)currentPanel.gameObject.SetActive(false);
-            active=next;clock=0;
-            currentPanel=panel;
-            RenderScreen(currentPanel,active);
-            var binding=navigate && active.screen=="codex"?currentPanel.GetComponent<CodexBinding>():null;
-            bool openingShop=rehearsal && !hadBag && !root.reduceMotion && next.screen=="shop" && previous!="settings";
-            if(navigate && active.screen!="reward" && !binding && !camp && !openingShop)root.ShowTransition();
-            searchQuery=query;
+            // 휴식처는 마력 부여 입장 연출이 끝날 때까지 이전 패널을 함께 보여 준다.
+            ReplacePanel(panel, next, keepPrevious: camp);
+
+            var binding = navigate && active.screen == "codex" ? currentPanel.GetComponent<CodexBinding>() : null;
+            bool openingShop = rehearsal && !hadBag && !root.reduceMotion && next.screen == "shop" && previous != "settings";
+            if (navigate && active.screen != "reward" && !binding && !camp && !openingShop) root.ShowTransition();
+            searchQuery = query;
             AfterChange();
-            if(Run){PresentOptions();Run.Present(item,selling);}
+
+            if (Run)
+            {
+                PresentOptions();
+                Run.Present(active.screen, item, selling);
+            }
             else PresentPreview();
+
             ShowPlace(previous);
-            if(camp){fire.Begin(this,camp);return;}
-            if(binding)binding.Open(root);
-            else if((navigate || first) && currentPanel.TryGetComponent<UiEntrance>(out var entrance))
+            if (camp) { fire.Begin(this, camp); return; }
+            PlayEntrance(binding, navigate || first, hadBag, openingShop);
+        }
+
+        void ReplacePanel(UiPanel panel, UiExample next, bool keepPrevious)
+        {
+            BeforeChange();
+            root.ResetView();
+            if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
+            if (currentPanel && !keepPrevious) currentPanel.gameObject.SetActive(false);
+
+            active = next;
+            clock = 0;
+            currentPanel = panel;
+            RenderScreen(currentPanel, active);
+        }
+
+        void PlayEntrance(CodexBinding binding, bool entering, bool hadBag, bool openingShop)
+        {
+            if (binding) binding.Open(root);
+            else if (entering && currentPanel.TryGetComponent<UiEntrance>(out var entrance))
                 entrance.Play(root);
+
             // 상점 첫 진입은 지도와 동기화. 정리·거래·성장 전환 시 재등장 방지
-            if(!Routes || root.reduceMotion || hadBag)return;
-            if(rehearsal && (!merchant || openingShop) && rehearsal.PresentArrival(this,merchant,VisibleBag))return;
-            if(!merchant && VisibleBag && !VisibleBag.Folded)Routes.gate.Welcome(VisibleBag,.085f);
+            if (!Routes || root.reduceMotion || hadBag) return;
+            if (rehearsal && (!merchant || openingShop) && rehearsal.PresentArrival(this, merchant, VisibleBag)) return;
+            if (!merchant && VisibleBag && !VisibleBag.Folded) Routes.gate.Welcome(VisibleBag, .085f);
         }
         internal void RenderScreen(UiPanel panel,UiExample data)
         {

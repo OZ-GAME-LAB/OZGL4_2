@@ -505,10 +505,10 @@ namespace GameLab.UI
                 arenaVictories,player.MaxMp,Bag.OpenCount,journal,before);
         }
 
-        internal void Present(BagItem item,bool selling)
+        internal void Present(string screen, BagItem item, bool selling)
         {
             Status();
-            switch(ui.active.screen){
+            switch(screen){
                 case "title":
                     if(!Page.TryGetComponent<TitleMenu>(out _))AddDressing();
                     break;
@@ -554,12 +554,16 @@ namespace GameLab.UI
                     PresentRetire();
                     break;
                 case "map":
-                    PresentService(item,selling);
+                    PresentMap();
                     PresentBalance(Widget("panel_j-hud_0"));
                     break;
-                case "shop":case "forge":
-                    SetLabels("panel_j-header_0",Endless ? $"{loop}회차   ·   "+(Floor==0?"던전 입구":$"제{Floor}층") : Floor==0?"던전 입구":$"제{Floor}층   /   {map.Data.FloorCount}층");
-                    PresentService(item,selling);
+                case "shop":
+                    PresentServiceHeader();
+                    PresentShop(item, selling);
+                    break;
+                case "forge":
+                    PresentServiceHeader();
+                    PresentForge(item);
                     break;
             }
         }
@@ -600,7 +604,7 @@ namespace GameLab.UI
             if(screen=="event" && id=="leave"){Depart();return RunCommandResult.Handled;}
             if (screen == "bag" && id == "action" && !Bag.IsExpanding && !ui.inventory.Sorting)
                 return resolving ? RunCommandResult.Handled : RunCommandResult.Back;
-            if (ServiceCommand(id)) return RunCommandResult.Handled;
+            if (ServiceCommand(screen, id)) return RunCommandResult.Handled;
             if (id=="journal") { OpenJournal(); return RunCommandResult.Handled; }
             return RunCommandResult.ContinueInUi;
         }

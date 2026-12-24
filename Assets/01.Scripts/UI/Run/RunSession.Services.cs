@@ -30,22 +30,27 @@ namespace GameLab.UI
             ui.Show("shop");
         }
 
-        void PresentService(BagItem item,bool selling)
+        void PresentServiceHeader()
         {
-            switch(ui.active.screen)
-            {
-                case "shop":
-                    market.Open(ui,Wallet.Gold,false,false);
-                    market.PresentRefresh(RefreshesLeft);
-                    market.RestoreSelection(item,selling);
-                    break;
-                case "forge":
-                    forge.Open(ui,item??lastForged,Wallet.Gold,false);
-                    Button(2,OpeningEnchant?(forged?"던전 입장":"강화 없이 출발"):forged?UiShowcase.MapReturnCaption:"휴식처로 돌아가기","forge-back");
-                    break;
-                case "map":PresentMap();break;
-            }
+            SetLabels("panel_j-header_0",Endless ? $"{loop}회차   ·   "+(Floor==0?"던전 입구":$"제{Floor}층") : Floor==0?"던전 입구":$"제{Floor}층   /   {map.Data.FloorCount}층");
         }
+
+        void PresentShop(BagItem item, bool selling)
+        {
+            market.Open(ui, Wallet.Gold, false, false);
+            market.PresentRefresh(RefreshesLeft);
+            market.RestoreSelection(item, selling);
+        }
+
+        void PresentForge(BagItem item)
+        {
+            forge.Open(ui, item ?? lastForged, Wallet.Gold, false);
+            var caption = OpeningEnchant
+                ? (forged ? "던전 입장" : "강화 없이 출발")
+                : (forged ? UiShowcase.MapReturnCaption : "휴식처로 돌아가기");
+            Button(2, caption, "forge-back");
+        }
+
         void LeaveForge()
         {
             if(forge.Busy)return;
@@ -58,9 +63,9 @@ namespace GameLab.UI
             else ui.Show("rest");
         }
 
-        bool ServiceCommand(string key)
+        bool ServiceCommand(string screen, string key)
         {
-            switch(ui.active.screen){
+            switch(screen){
                 case "map":return MapCommand(key);
                 case "shop":
                     if(key=="trade"){Trade();return true;}
