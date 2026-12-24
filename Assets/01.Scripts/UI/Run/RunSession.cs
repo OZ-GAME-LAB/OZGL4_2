@@ -439,20 +439,10 @@ namespace GameLab.UI
         }
 
         UiWidget Widget(string key)=>Page.Find(key);
-        void SetLabels(string key,params string[] values)
-        {
-            var w=Widget(key);
-            if(w==null)return;
-            for(int i=0;i<Math.Min(w.texts.Length,values.Length);i++)
-                if(values[i]!=null)w.texts[i].text=values[i];
-        }
-        void Button(int index,string text,string command,bool enabled=true)
-        {
-            var w=Widget("control_j-btn_"+index);
-            w.texts[0].text=text;
-            w.control.command=command;
-            ButtonFinish.SetAvailable(w.control.button,enabled);
-        }
+        void SetLabels(string key, params string[] values) => RunRoomView.SetLabels(Page, key, values);
+        void Button(int index, string text, string command, bool enabled = true) =>
+            RunRoomView.Button(Page, index, text, command, enabled);
+
         JourneyHud journey;
         AdventureJournal logbook;
 
@@ -513,23 +503,11 @@ namespace GameLab.UI
                     if(!Page.TryGetComponent<TitleMenu>(out _))AddDressing();
                     break;
                 case "village":
-                    SetLabels("panel_j-stats_0","체력",$"{player.CurrentHp} / {player.MaxHp}",
-                        "최대 마나",player.MaxMp.ToString(),"수납칸",$"{Bag.UsedCount} / {Bag.OpenCount}");
-                    var codex=Widget("control_j-btn_3");
-                    if (codex?.control && codex.control.command=="go:codex")
-                    {
-                        codex.anchor.gameObject.SetActive(false);
-                        var enter=Widget("control_j-btn_4").anchor;
-                        enter.anchoredPosition=new Vector2(enter.anchoredPosition.x,-730);
-                    }
-                    Button(4,preparation.Enchant && !enchantOffered ? "출발 전 마력 부여" : "던전 입장","go:map");
+                    RunRoomView.Village(Page, player.CurrentHp, player.MaxHp, player.MaxMp,
+                        Bag.UsedCount, Bag.OpenCount, preparation.Enchant && !enchantOffered);
                     break;
                 case "rest":
-                    SetLabels("panel_j-stats_0","현재 체력",$"{player.CurrentHp} / {player.MaxHp}",
-                        "회복량","+"+restAmount,"휴식 후",(player.CurrentHp+restAmount).ToString());
-                    Page.GetComponentInChildren<RestGauge>(true).Display(player.CurrentHp,restAmount,player.MaxHp);
-                    Button(0,"마력 부여","go:forge");
-                    Button(1,restAmount>0?"휴식하기":"그냥 지나가기","rest");
+                    RunRoomView.Rest(Page, player.CurrentHp, player.MaxHp, restAmount);
                     break;
                 case "event":
                     // 투기장: 결과 창. 투기장 글이 있을 때만 쓰고, 아래 기존 길가 이벤트 화면은 그대로
