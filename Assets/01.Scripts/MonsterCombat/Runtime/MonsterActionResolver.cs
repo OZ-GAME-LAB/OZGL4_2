@@ -294,6 +294,7 @@ namespace OZGL4.Monsters
             var step = Resolve(s);
             if (step == null) return false;
             var a = step.Action;
+            s.Unit.ResolvedActionBlocked = false;
             s.Unit.ResolvedAction = s.Released ? Key.HeavyAttack : a.key;
             string result;
             // 12/18 전찬우 · 봉인된 적의 다음 자기 강화나 방어 한 번 차단 · AI 검토 시 사용자에게 공유
@@ -301,6 +302,7 @@ namespace OZGL4.Monsters
             if (!step.Strike && condition.SealBuff && a.key is Key.SelfBuff or Key.ReflectBuff or Key.Defend)
             {
                 condition.SealBuff = false;
+                s.Unit.ResolvedActionBlocked = true;
                 Log?.Invoke("올빼미 가면 · 강화 차단");
                 return true;
             }

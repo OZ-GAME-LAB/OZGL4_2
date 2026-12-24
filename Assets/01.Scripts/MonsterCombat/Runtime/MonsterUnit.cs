@@ -51,6 +51,7 @@ namespace OZGL4.Monsters
 
         // 피해량만으로 구분할 수 없는 행동을 알린다. 단일 대상이 없으면 null이다.
         internal MonsterActionKey ResolvedAction { get; set; }
+        internal bool ResolvedActionBlocked { get; set; }
         internal event System.Action<MonsterUnit, MonsterActionKey, MonsterUnit> PresentationRequested;
 
         internal void NotifyPresentation(MonsterActionKey action, MonsterUnit recipient) =>

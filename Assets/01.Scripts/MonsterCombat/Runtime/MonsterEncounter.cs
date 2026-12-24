@@ -49,6 +49,7 @@ namespace OZGL4.Monsters
         readonly MonsterTurnPlanner[] slots;
         readonly MonsterActionResolver battle;
         readonly Receiver receiver;
+        readonly EncounterBossPattern[] patterns;
         Phase phase;
         Step pending;
         public int Round => battle.Round;
@@ -75,6 +76,16 @@ namespace OZGL4.Monsters
             receiver = new Receiver(player, gold);
             slots = spawned.Select(x => new MonsterTurnPlanner(x.Unit, data, x.MonsterId, true)).ToArray();
             if (slots.Any(s => s.Unit.BattleAttached)) throw new InvalidOperationException("이미 등록된 몬스터");
+            if (testRoll == null)
+            {
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    var pattern = EncounterBossPattern.Attach(slots[i], data, player);
+                    if (pattern == null) continue;
+                    patterns ??= new EncounterBossPattern[slots.Length];
+                    patterns[i] = pattern;
+                }
+            }
             battle = new MonsterActionResolver(slots, receiver, testRoll);
             foreach (var s in slots) s.Unit.BattleAttached = true;
             try { battle.BeginAttached(); }
@@ -148,6 +159,10 @@ namespace OZGL4.Monsters
             phase = Phase.Applying;
             receiver.AfterRefill();
             if (phase == Phase.Closed) return false;
+            // Read the outgoing turn before CompleteRound clears stagger and the forced-turn flag.
+            if (patterns != null)
+                for (int i = 0; i < patterns.Length; i++)
+                    patterns[i]?.Observe(battle.Round, battle.Conditions[i].SkipAction, battle.ForceEndRequested);
             battle.CompleteRound();
             phase = Phase.Player;
             return true;

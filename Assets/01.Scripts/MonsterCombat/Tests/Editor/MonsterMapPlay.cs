@@ -9,7 +9,7 @@ namespace OZGL4.MonsterTest.Editor
     public static class MonsterMapPlay
     {
         const string Key = "OZGL4.MonsterTest.MapMotion";
-        const string Path = "Assets/00.Scenes/Test/etc/TestScene/MapBattleTest.unity";
+        const string Path = "Assets/00.Scenes/Test/CHA/CHA_BuildScene.unity";
 
         static MonsterMapPlay()
         {
@@ -20,7 +20,7 @@ namespace OZGL4.MonsterTest.Editor
                 SessionState.EraseBool(Key);
                 if (SceneManager.GetActiveScene().path == Path)
                     new GameObject("Monster Motion Test").AddComponent<MonsterMapMotionTest>();
-                else Debug.LogError("MapBattleTest 씬을 확인하세요.");
+                else Debug.LogError("CHA_BuildScene 씬을 확인하세요.");
             };
         }
 

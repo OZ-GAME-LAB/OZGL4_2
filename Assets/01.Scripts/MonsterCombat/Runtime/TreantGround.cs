@@ -5,7 +5,7 @@ using static UnityEngine.Mathf;
 namespace OZGL4.Monsters
 {
     // 한 전투에 메시 두 개를 재사용한다. 암편과 뿌리는 불투명, 흙먼지와 파편은 투명 패스다.
-    internal sealed class TreantGround
+    internal sealed partial class TreantGround
     {
         sealed class Surface
         {

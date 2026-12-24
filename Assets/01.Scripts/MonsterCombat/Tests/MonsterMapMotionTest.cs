@@ -33,7 +33,10 @@ namespace OZGL4.MonsterTest
             yield return null;
             var flow = FindFirstObjectByType<GameFlow>();
             flow.NewGame();
-            flow.ShowBattle();
+            var ui = FindFirstObjectByType<GameLab.UI.UiShowcase>();
+            if (ui) ui.Park();
+            // 테스트가 직접 편성을 만들기 때문에 팀 전투를 중복 시작하지 않고 무대만 연다.
+            flow.ShowArenaStage();
             yield return null;
             var demo = FindFirstObjectByType<BattleDemo>(FindObjectsInactive.Include);
             using var refs = new SerializedObject(demo);
@@ -43,7 +46,8 @@ namespace OZGL4.MonsterTest
             Block = refs.FindProperty("blockAmount").intValue;
             Attack = refs.FindProperty("attack").intValue;
             var button = (Button)refs.FindProperty("turnEndButton").objectReferenceValue;
-            button.GetComponentInParent<Canvas>(true).gameObject.SetActive(false);
+            if (button && button.GetComponentInParent<Canvas>(true) is Canvas controls)
+                controls.gameObject.SetActive(false);
             foreach (var field in new[] { "enemyBar", "playerBar" })
                 if (refs.FindProperty(field).objectReferenceValue is OverheadHealthBar bar)
                     bar.gameObject.SetActive(false);

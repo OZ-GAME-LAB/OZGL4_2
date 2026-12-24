@@ -42,6 +42,7 @@ namespace OZGL4.Monsters
         readonly List<GameObject> defeats = new();
         ChaSpellView spells;
         DragonPlayback dragon;
+        TreantGuardPlayback boss;
         MonsterMotion motion;
         Collider target;
         Coroutine playback;
@@ -88,6 +89,8 @@ namespace OZGL4.Monsters
             current = null;
             foreach (var unit in models.Keys)
                 if (unit) unit.PresentationRequested -= QueueAction;
+            boss?.Dispose();
+            boss = null;
             dragon?.Dispose();
             dragon = null;
             spells?.Cancel();
@@ -181,6 +184,7 @@ namespace OZGL4.Monsters
             if (!unit || unit.IsDead) return;
             if (step.PlayerDamage <= 0)
             {
+                if (unit.ResolvedActionBlocked) return;
                 var key = unit.ResolvedAction;
                 // Attack and Heal already arrive through the hit or presentation path.
                 if (unit.TryGetComponent<MonsterSpeedProfile>(out var dragonProfile) &&
@@ -190,7 +194,8 @@ namespace OZGL4.Monsters
                     return;
                 }
                 if (key is MonsterActionKey.Defend or MonsterActionKey.SelfBuff &&
-                    unit.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.Select(key, 0) != null)
+                    unit.TryGetComponent<MonsterSpeedProfile>(out var profile) &&
+                    (profile.Select(key, 0) != null || (key == MonsterActionKey.Defend && profile.leafGuard)))
                     Enqueue(unit, key, null, 0);
                 return;
             }
@@ -240,6 +245,7 @@ namespace OZGL4.Monsters
                 entrances[i].Finish();
                 entrances.RemoveAt(i);
             }
+            boss?.Tick();
             dragon?.Tick();
             spells?.Tick();
             if (formation) formation.Follow(activeView, entrances.Count > 0);
@@ -283,6 +289,15 @@ namespace OZGL4.Monsters
                     view.ActionFeet = feet;
                     if (activeHit.HasValue) StrikeStarting?.Invoke(); // 12/22 신영준 추가 막기 타이밍 
                     view.TryGetComponent<MonsterSpeedProfile>(out var profile);
+                    if (action == MonsterActionKey.Defend && profile && profile.leafGuard)
+                    {
+                        boss ??= new TreantGuardPlayback(this);
+                        if (boss.Begin(unit, view, profile))
+                        {
+                            while (boss != null && boss.Playing) yield return null;
+                            continue;
+                        }
+                    }
                     if (profile && profile.CastFor(action) is { } cast)
                     {
                         dragon ??= new DragonPlayback(transform);
