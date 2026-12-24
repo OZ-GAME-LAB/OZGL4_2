@@ -17,6 +17,7 @@ namespace OZGL4.Monsters
         [SerializeField] internal MonsterEntrance entrance;
         [SerializeField] internal AllyTurnMotion supportTurn;
         [SerializeField] internal DragonVfx dragonVfx;
+        [SerializeField] internal TreantVfx treantVfx;
         [SerializeField] DragonCast[] dragonCasts;
 
         internal DragonCast CastFor(MonsterActionKey key)
@@ -51,6 +52,7 @@ namespace OZGL4.Monsters
 
         internal MonsterPerformance Performance(MonsterActionKey key)
         {
+            if (treantVfx && treantVfx.Find(key) is { } track) return track.motion;
             if (performances == null) return null;
             foreach (var performance in performances)
                 if (performance && performance.clip && performance.action == key) return performance;

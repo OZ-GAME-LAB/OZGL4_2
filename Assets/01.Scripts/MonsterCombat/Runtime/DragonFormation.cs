@@ -30,6 +30,12 @@ namespace OZGL4.Monsters
         BattleHud hud;
         internal void Track(int slot, MonsterAppearance view, DragonVfx art)
         {
+            if (!art)
+            {
+                // 지상 보스의 명패는 소환 지점에 두고, 선택 원과 외형은 원래 동작을 따른다.
+                slots.Add(new Station { slot = slot, pivot = view.Facing, rest = view.transform.position, ready = true });
+                return;
+            }
             var rig = DragonPlayback.Resolve(view.Facing, art.rig);
             if (rig == null)
                 return;
@@ -42,7 +48,7 @@ namespace OZGL4.Monsters
                 return;
             foreach (var at in slots)
             {
-                if (!at.pivot || !at.pivot.gameObject.activeInHierarchy)
+                if (!at.hips || !at.chest || !at.pivot || !at.pivot.gameObject.activeInHierarchy)
                     continue;
                 if (!at.ready)
                 {

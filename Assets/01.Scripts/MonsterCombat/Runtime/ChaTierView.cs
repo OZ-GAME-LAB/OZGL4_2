@@ -126,10 +126,11 @@ namespace OZGL4.Monsters
                 BindGroggy(battle, enemy.Slot, unit, view);
                 if (player) view.Face(player.position);
                 models[unit] = (hands, role, MonsterFooting.ActionIK.Bind(view.Model));
-                if (view.TryGetComponent<MonsterSpeedProfile>(out var layout) && layout.dragonVfx)
+                var art = view.TryGetComponent<MonsterSpeedProfile>(out var layout) ? layout.dragonVfx : null;
+                if (art || unit.Grade == MonsterGrade.MidBoss)
                 {
                     if (!formation) formation = gameObject.AddComponent<DragonFormation>();
-                    formation.Track(enemy.Slot,view,layout.dragonVfx);
+                    formation.Track(enemy.Slot, view, art);
                 }
                 var entry = MonsterEntrancePlayer.Begin(view, height, enemy.Slot);
                 if (entry != null) entrances.Add(entry);
