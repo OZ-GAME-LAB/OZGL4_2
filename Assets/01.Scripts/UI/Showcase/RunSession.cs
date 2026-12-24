@@ -77,8 +77,6 @@ namespace GameLab.UI
             if(arena)arena.Ended += ArenaEnded;
             battlePanel.ActionRequested += BattleButton;
             battlePanel.battle.OpenSettings=BattleSettings;
-            // battlePanel.battle.InspectCost=InspectCost;
-            // battlePanel.battle.CostChanged=UpdateCost;
         }
 
         void OnDisable()
@@ -106,8 +104,6 @@ namespace GameLab.UI
             if(arena)arena.Ended -= ArenaEnded;
             battlePanel.ActionRequested -= BattleButton;
             battlePanel.battle.OpenSettings=null;
-            // battlePanel.battle.InspectCost=null;
-            // battlePanel.battle.CostChanged=null;
             if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
             if(battle!=null){battle.BattleEnded-=BattleEnded;battle.EnemyActed-=WarnBeforeStrike;}
         }
@@ -225,31 +221,11 @@ namespace GameLab.UI
 
         internal bool InBattleMenu=>inMenu;
         int menuFrame=-1;
-        // BagEntry inspectedGear;
         void BattleSettings()
         {
             if(menuFrame!=Time.frameCount)BattleButton("pause");
         }
 
-        // void InspectCost(BagEntry entry)
-        // {
-            // inspectedGear=entry;
-            // UpdateCost();
-        // }
-        // void UpdateCost()
-        // {
-            // if(!fighting || !battlePanel.gameObject.activeInHierarchy)return;
-            // var line=battlePanel.Find("hud_readout_0").texts[5];
-            // var entry=inspectedGear;
-            // bool shortfall=entry!=null && player.CurrentMp<entry.cost;
-            // line.color=shortfall?new Color32(255,164,130,255):Root.style.theme.brass;
-            // if(entry==null){
-                // line.text="적 클릭으로 대상 변경    ·    아이템 클릭으로 사용";
-                // return;
-            // }
-            // string cost=entry.cost<0?"":shortfall?$"마나 {entry.cost} 필요":$"마나 {entry.cost}";
-            // line.text=$"{entry.title}   {cost}   {entry.detail}";
-        // }
 
         void BattleButton(string key)
         {
@@ -271,7 +247,6 @@ namespace GameLab.UI
             battlePanel.gameObject.SetActive(true);
             inMenu=false;
             fighting=true;
-            // InspectCost(null);
             battlePanel.battle.Guide?.Inspect(null);
         }
 
