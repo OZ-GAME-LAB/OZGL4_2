@@ -13,6 +13,7 @@ namespace GameLab.UI
         public GameObject recordRows, empty;
         public TMP_Text emptyTitle, emptyCopy;
         public UiControl close;
+        [SerializeField] HudTrim portrait;
         UiRoot root;
 
         void Awake() => close.Clicked+=_=>root.CloseModal();
@@ -23,7 +24,8 @@ namespace GameLab.UI
             root=owner;
             chapter.text=mode;
             location.text=place;
-            hero.text="모험가   "+hud.level.text;
+            var title=portrait && hud.portrait ? portrait.ShowPortrait(hud.portrait.Adventurer) : "모험가";
+            hero.text=title+"   "+hud.level.text;
             life.text=hud.life.text;
             experience.text=hud.experience.text;
             gold.text=hud.gold.text;

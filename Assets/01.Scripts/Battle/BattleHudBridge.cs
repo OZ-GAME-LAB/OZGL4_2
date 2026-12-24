@@ -493,7 +493,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         int block = playerStatus.CurrentBlock;
 
         UiWidget traveller = panel.Find("hud_traveller_0");
-        if (traveller != null) SetText(traveller, 0, playerName);
+        if (traveller != null) SetText(traveller, 0, hud ? hud.ShowAdventurer(playerStatus, playerName) : playerName);
         if (hud != null) hud.ShowStatus(hp, maxHp, block, lastHp >= 0 ? Mathf.Max(lastHp, hp) : hp);
         lastHp = hp;
 

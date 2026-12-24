@@ -11,6 +11,9 @@ namespace OZGL4.BattleCore
         readonly BattleController battle;
         readonly BagInventory bag;
         readonly PlayerStatus actor;
+        readonly int adventurer;
+        bool coreWeapon, spellSpent, drained;
+        int recovered;
         readonly MonsterEncounter enemies;
         readonly HashSet<BagItem> spent = new();
         readonly HashSet<BagItem> first = new();
@@ -61,6 +64,8 @@ namespace OZGL4.BattleCore
             battle=owner;
             bag=inventory;
             actor=player;
+            adventurer = Dungeon.RunMode.Endless && player && player.TryGetComponent(out PlayerAnimation visual)
+                ? visual.Adventurer : 1;
             enemies=encounter;
             rolls=new Dictionary<BagItem,BagItem>();
             pickLinks=new HashSet<BagItem>();
@@ -93,6 +98,7 @@ namespace OZGL4.BattleCore
             spent.Clear();
             first.Clear();
             BeginGrowth();
+            coreWeapon=spellSpent=drained=false;
             coreUsed=wheelUsed=guarded=solar=silver=false;
             swordBonus=twinBonus=flailBonus=piercing=boosted=false;
             mark=previousSlot=-1;
@@ -127,6 +133,12 @@ namespace OZGL4.BattleCore
         internal void BeforeEnemy()
         {
             lastHit=lastShield=0;
+            if (adventurer == 2 && coreWeapon && actor.CanUseMp(1))
+            {
+                coreWeapon = false;
+                actor.UseMp(1);
+                battle.ItemBlock(5);
+            }
             foreach (var target in battle.Enemies)
             {
                 if (target.IsDead) continue;

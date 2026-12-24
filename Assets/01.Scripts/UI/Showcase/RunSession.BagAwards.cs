@@ -90,7 +90,10 @@ namespace GameLab.UI
         {
             if (!Endless && ui.Current=="result" && story?.Final != null)
                 Milestone(story.Survived ? "survivor" : story.Final);
-            AfterBagAwards(() => { if (retry) BeginAdventure(Endless, preparation); else ToTitle(); });
+            int number = Endless && player.TryGetComponent(out PlayerAnimation visual) ? visual.Adventurer : 1;
+            AfterBagAwards(() => {
+                if (!retry || !BeginAdventure(Endless, preparation, number)) ToTitle();
+            });
         }
 
         // These counters only drive presentation. They never change the wardrobe or saved outfit.

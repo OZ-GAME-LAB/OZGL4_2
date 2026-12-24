@@ -12,6 +12,34 @@ namespace GameLab.UI
         public Texture2D source;
         public override Texture mainTexture => source ? source : Texture2D.whiteTexture;
 
+        int adventurer;
+        internal int Adventurer => adventurer;
+        internal static int NumberOf(PlayerStatus player) =>
+            player && player.TryGetComponent(out PlayerAnimation visual) ? visual.Adventurer : 1;
+
+        internal string ShowPortrait(int number)
+        {
+            var (asset, title) = number switch
+            {
+                2 => ("Clockwork02", "기계기사"),
+                3 => ("Spellblade03", "마검사"),
+                4 => ("Lucia04", "서큐버스"),
+                _ => ("Adventurer01", "모험가")
+            };
+            if (number != adventurer)
+            {
+                var picture = Resources.Load<Texture2D>("GameLab/Adventurers/" + asset);
+                if (picture)
+                {
+                    adventurer = number;
+                    source = picture;
+                    SetMaterialDirty();
+                    SetVerticesDirty();
+                }
+            }
+            return title;
+        }
+
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
@@ -102,8 +130,16 @@ namespace GameLab.UI
                 case Kind.Portrait:
                 case Kind.Sun:
                     bool sun = kind == Kind.Sun;
-                    float cx = sun ? .127f : .25f, cy = sun ? .5f : .25f;
-                    float rx = sun ? .119f : .25f, ry = rx*source.width/source.height;
+                    // 전신 원화(1024×1536) 왼쪽 위에서 잰 얼굴 중심과 원형 프레임 반경
+                    var (px, py, radius) = adventurer switch
+                    {
+                        2 => (516f, 162f, 147f),
+                        3 => (534f, 171f, 122f),
+                        4 => (504f, 153f, 148f),
+                        _ => (534f, 151f, 134f)
+                    };
+                    float cx = sun ? .127f : px/1024, cy = sun ? .5f : py/1536;
+                    float rx = sun ? .119f : radius/1024, ry = rx*source.width/source.height;
                     Point(w*.5f,h*.5f,cx,cy,white);
                     for(int i=0;i<64;i++)
                     {

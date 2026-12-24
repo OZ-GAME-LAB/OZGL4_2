@@ -141,7 +141,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   kind: 7
-  source: {fileID: 2800000, guid: a16ac6b263426764b90466f62e3fa8d9, type: 3}
+  source: {fileID: 2800000, guid: 4ca710adc79aa1e47866049afb942719, type: 3}
 --- !u!1 &1720904720251860403
 GameObject:
   m_ObjectHideFlags: 0
@@ -418,6 +418,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.CombatReadout
   healthFill: {fileID: 4121938068605318416}
+  portrait: {fileID: 954517056319401680}
 --- !u!1 &2733460305700278297
 GameObject:
   m_ObjectHideFlags: 0

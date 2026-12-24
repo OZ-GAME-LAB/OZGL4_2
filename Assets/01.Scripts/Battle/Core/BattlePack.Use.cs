@@ -239,6 +239,7 @@ namespace OZGL4.BattleCore
                 StrikeMana=step.Awakened?cost:0;
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links);
                 var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost);
+                if (core && step.Record.category == ItemCategory.Weapon) coreWeapon = true;
                 if (projection != null)
                 {
                     if (projection.CompleteStep(new StepForecast(node, step, cost, links, path), echo, enemies)) break;

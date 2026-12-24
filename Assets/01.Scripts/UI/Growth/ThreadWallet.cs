@@ -14,7 +14,7 @@ namespace GameLab.UI
             public int version;
             public long balance, revision;
             public string growth, mapId, arenaId;
-            public int floor, win;
+            public int floor, win, adventurers;
             public Account Copy() => (Account)MemberwiseClone();
         }
 
@@ -48,6 +48,22 @@ namespace GameLab.UI
                     Debug.LogError("재봉실을 불러오지 못해 저장을 중단했어요.");
                 }
             }
+        }
+
+        public const int AdventurerPrice = 60;
+
+        // 기존 계정에는 비트가 없으므로 모험가만 처음부터 사용 가능하다.
+        public bool OwnsAdventurer(int number) => number == 1 ||
+            (number is >= 2 and <= 4 && Available && (current.adventurers & (1 << number)) != 0);
+
+        internal bool TryUnlockAdventurer(int number, long expectedRevision)
+        {
+            if (number is < 2 or > 4 || !Available || Revision != expectedRevision ||
+                OwnsAdventurer(number) || Balance < AdventurerPrice) return false;
+            var next = current.Copy();
+            next.balance -= AdventurerPrice;
+            next.adventurers |= 1 << number;
+            return Commit(next);
         }
 
         // 편집 시작 때 읽은 버전과 비교. 무료 변경도 구매 결과와 함께 저장.

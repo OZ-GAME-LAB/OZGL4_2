@@ -168,6 +168,11 @@ namespace OZGL4.BattleCore
             projection = outcome;
             battle = live.battle;
             actor = live.actor;
+            adventurer = live.adventurer;
+            coreWeapon = live.coreWeapon;
+            spellSpent = live.spellSpent;
+            drained = live.drained;
+            recovered = live.recovered;
             enemies = live.enemies;
             bag = live.bag;
             spent.UnionWith(live.spent);

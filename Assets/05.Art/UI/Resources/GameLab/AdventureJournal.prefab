@@ -1177,7 +1177,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   kind: 7
-  source: {fileID: 2800000, guid: a16ac6b263426764b90466f62e3fa8d9, type: 3}
+  source: {fileID: 2800000, guid: 4ca710adc79aa1e47866049afb942719, type: 3}
 --- !u!1 &1981858430502660428
 GameObject:
   m_ObjectHideFlags: 0
@@ -2059,6 +2059,7 @@ MonoBehaviour:
   emptyTitle: {fileID: 1753480608657539397}
   emptyCopy: {fileID: 751423043238900879}
   close: {fileID: 7574185573719526311}
+  portrait: {fileID: 852937626314478467}
 --- !u!1 &4039694047016083403
 GameObject:
   m_ObjectHideFlags: 0

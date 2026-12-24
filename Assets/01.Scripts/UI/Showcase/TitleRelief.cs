@@ -8,7 +8,7 @@ namespace GameLab.UI
     public sealed class TitleRelief : MaskableGraphic
     {
         public enum Shape { Dial, Thread, Weave, Start, Line, Star, Lock, Autumn, Motes,
-            Twilight, Crossroads, Valley, Tower, Night, Shine, Gleam, Hoop, Chevron }
+            Twilight, Crossroads, Valley, Tower, Night, Shine, Gleam, Hoop, Chevron, Trait }
         public Shape shape;
         public Image logo;
         public override Texture mainTexture => logo && logo.sprite ? logo.sprite.texture : base.mainTexture;
@@ -90,6 +90,14 @@ namespace GameLab.UI
             }
             switch(shape)
             {
+                case Shape.Trait:
+                    for (int sign=-1; sign<=1; sign+=2)
+                    {
+                        Vector2 side=Vector2.right*sign;
+                        Bar(side*39, side*w, 1.15f, Fade(sun,.92f), Fade(sun,0));
+                        Dot(side*38, 2.4f, sun);
+                    }
+                    break;
                 case Shape.Twilight:
                     Gradient(0,.19f,0x08091b,.21f,.56f);
                     Gradient(.19f,.32f,0x08091b,.56f,.44f);

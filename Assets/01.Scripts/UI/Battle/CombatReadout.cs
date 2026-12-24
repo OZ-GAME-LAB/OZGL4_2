@@ -5,6 +5,7 @@ namespace GameLab.UI
     public sealed class CombatReadout : MonoBehaviour
     {
         public RectTransform healthFill;
+        [SerializeField] internal HudTrim portrait;
         internal void Bind(BattleHud hud)
         {
             if (healthFill && healthFill.parent==transform)

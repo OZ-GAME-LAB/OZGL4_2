@@ -27,6 +27,13 @@ namespace GameLab.UI
         [SerializeField] internal BattleItemTip itemTip;
         UiRoot owner;
         CombatReadout readout;
+        internal string ShowAdventurer(PlayerStatus player, string defaultName)
+        {
+            if (!readout || !readout.portrait) return defaultName;
+            int number = HudTrim.NumberOf(player);
+            var title = readout.portrait.ShowPortrait(number);
+            return number == 1 ? defaultName : title;
+        }
         TurnReadout turn;
         internal bool ItemTips => !owner || owner.BattleItemTips;
 

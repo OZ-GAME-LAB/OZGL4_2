@@ -127,8 +127,11 @@ namespace GameLab.UI
             ui.Show("title");
         }
 
-        void BeginAdventure(bool endless, AdventurePreparation saved)
+        bool BeginAdventure(bool endless, AdventurePreparation saved, int number = 1)
         {
+            if (!endless) number = 1;
+            if (endless && (Threads == null || !Threads.OwnsAdventurer(number) || !CanEquip(number, saved))) return false;
+            PlayerAnimation.SelectAdventurer(player, number);
             Endless = false;
             ui.Park();
             ClearTerminal();
@@ -140,7 +143,11 @@ namespace GameLab.UI
             resolving=false;
             ui.testBag.Close();
             PrepareBag(endless, saved);
-            foreach(var item in initialItems)Bag.TryAddAt(item.data,item.cell,out _);
+            if (!EquipStarter(Bag, number))
+            {
+                ToTitle();
+                return false;
+            }
             RememberGear();
             Level.ResetLevel();
             Wallet.WithdrawUpTo(Wallet.Gold);
@@ -158,7 +165,16 @@ namespace GameLab.UI
             // 출발할 때 이전 모드의 특수 칸을 물려받지 않고 지도를 원래 시드로 복원
             map.Generate(map.Data!=null && map.Current==null ? map.Data.Seed : 0);
             flow.NewGame();
+            // StatusReset에서 영구 강화가 적용됐다. 새 판에만 직업별 차이를 더한다.
+            if (number != 1)
+            {
+                var kit = AdventurerKit.For(number);
+                int hp = player.MaxHp + kit.Health;
+                int mp = Mathf.Min(player.MaxMpLimit, player.MaxMp + kit.Mana);
+                player.RestoreRun(hp, hp, mp, mp);
+            }
             ui.Show("village");
+            return true;
         }
 
         void EnterBattle(BattleController next)

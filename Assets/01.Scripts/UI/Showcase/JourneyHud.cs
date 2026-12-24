@@ -12,6 +12,8 @@ namespace GameLab.UI
         public CanvasGroup balanceTip;
         public TMP_Text level, mode, life, experience, gold, threads, gain;
         public RawImage modeSymbol;
+        [SerializeField] internal HudTrim portrait;
+        [SerializeField] TMP_Text hero;
         public RectTransform healthBar, expBar;
         public CanvasGroup notice;
         public AudioClip glint;
@@ -51,6 +53,7 @@ namespace GameLab.UI
                            string exp, float progress, int coins)
         {
             ui=owner;
+            if (portrait && hero) hero.text=portrait.ShowPortrait(HudTrim.NumberOf(ui.Run ? ui.Run.player : null));
             mode.text=endless?"무한":"스토리";
             modeSymbol.uvRect=new Rect(endless ? .25f:.5f,0,.25f,1f/3);
             level.text=rank;

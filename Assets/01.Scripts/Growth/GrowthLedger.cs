@@ -193,7 +193,7 @@ namespace OZGL4.Growth
         /// <summary>출발 전 준비 (추가 칸, 무료 교체, 초기 마력 부여)</summary>
         public AdventurePreparation ReadPreparation() => new AdventurePreparation(
             SavedBonus(MemoryUpgrade.BagCells), SavedBonus(MemoryUpgrade.ShopRefresh),
-            SavedBonus(MemoryUpgrade.Enchant) > 0);
+            SavedBonus(MemoryUpgrade.Enchant) > 0, SavedBonus(MemoryUpgrade.Health), SavedBonus(MemoryUpgrade.Mana));
 
         // 데이터에서 최대 단계를 줄여도 화면과 효과가 최대 단계를 넘지 않게 한다
         int RankOf(GrowthSave save, MemoryUpgrade type)

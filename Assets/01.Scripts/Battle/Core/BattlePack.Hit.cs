@@ -19,7 +19,7 @@ namespace OZGL4.BattleCore
             public int TotalStagger => stagger + path.ExtraStagger;
             public bool pierce,magic,bowBonus;
             internal bool twin;
-            internal bool amber;
+            internal bool amber, spellBonus;
             public bool resonates;
             public int strength;
             public bool combo;
@@ -69,6 +69,12 @@ namespace OZGL4.BattleCore
             if (plus && d.id==11003 && fresh && enemies.Guarded(slot)) hit.stagger+=2;
             if (!ItemLinks.LeavesEcho(item))
             {
+                if (adventurer == 3 && !spellSpent && echo > 0 && d.category == ItemCategory.Weapon &&
+                    item.Data.AttackStyle == AttackStyle.Melee)
+                {
+                    hit.stagger += 2;
+                    hit.spellBonus = true;
+                }
                 hit.power+=3*echo;
                 if (echoPlus) hit.stagger+=2;
             }
@@ -138,6 +144,10 @@ namespace OZGL4.BattleCore
             bool exposed=canMine && Condition(slot).Exposed;
             bool guard=enemies.Guarded(slot);
             bool maker=ItemLinks.LeavesEcho(item);
+            // 화살이 닿기 전의 체력을 쓴다. 화상, 연쇄, 반사 피해는 이 경로에 포함되지 않는다.
+            bool thirst = adventurer == 4 && !drained && recovered < 6 &&
+                d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow &&
+                battle.GetEnemy(slot) is EnemyState victim && (projection?.Targets[slot].Hp ?? victim.Hp) < victim.MaxHp;
             if (projection != null) ProjectHit(slot, hit.damage);
             else
             {
@@ -145,6 +155,19 @@ namespace OZGL4.BattleCore
                 // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
                 hit.damage=applied;
                 battle.ItemDamage(slot,applied);
+            }
+            spellSpent |= hit.spellBonus;
+            if (thirst && hit.damage > 0)
+            {
+                int hp = projection?.Hp ?? actor.CurrentHp;
+                int heal = Math.Min(Math.Min(2, 6 - recovered), Math.Min(hit.damage, actor.MaxHp - hp));
+                if (hp > 0 && heal > 0)
+                {
+                    drained = true;
+                    if (projection == null) battle.ItemHeal(heal);
+                    else projection.Hp += heal;
+                    recovered += (projection?.Hp ?? actor.CurrentHp) - hp;
+                }
             }
             links.AddRange(hit.links);
             // 곡괭이는 홍옥·녹옥의 다른 무기 몫을 남김
