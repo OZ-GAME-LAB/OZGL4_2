@@ -149,7 +149,9 @@ public sealed partial class BattleHudBridge
 
     void TrackRefill(int current)
     {
-        if (bound?.Pack != null && bound.Turn>1 && current-lastMp>3 && bound.Pack.ManaRefill>3)
+        // if (bound?.Pack != null && bound.Turn>1 && current-lastMp>3 && bound.Pack.ManaRefill>3)
+        // 등불의 추가 회복으로 마나가 실제로 늘어난 턴에만 발동 연출을 예약한다
+        if (bound?.Pack != null && bound.Pack.LanternCharging && current>lastMp)
             refillTurn = bound.Turn;
         lastMp = current;
     }
