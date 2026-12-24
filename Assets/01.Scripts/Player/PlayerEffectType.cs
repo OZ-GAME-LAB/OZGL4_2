@@ -9,5 +9,6 @@ public enum PlayerEffectType
     GuardHit,
     BuffApplied,
     DebuffApplied,
-    AttackImpact
+    AttackImpact,
+    ManaRestored
 }

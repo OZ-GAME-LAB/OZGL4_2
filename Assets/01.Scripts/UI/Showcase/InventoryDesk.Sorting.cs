@@ -260,7 +260,9 @@ namespace GameLab.UI
             flight.Pose(tossRotation * Quaternion.Euler(0, -36 * bob, -54 * smooth), 5, size, art, 28 * (1 - p));
             if (toss < .276f && toss + dt >= .276f)
             {
-                Show.root.Play(sounds.discard);
+                // Show.root.Play(sounds.discard);
+                // 버리는 소리 재생, 소리가 없으면 소리 없이 진행
+                if (sounds) Show.root.Play(sounds.discard);
                 shownCount = binItems.Count;
                 bumpTime = sinceOpen;
                 Caption();

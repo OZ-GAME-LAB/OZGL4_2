@@ -23,7 +23,7 @@ namespace OZGL4.BattleCore
     /// - 상태 효과: Statuses(BattleStatusRelay)가 아이템·외부에서 건 상태를 플레이어·몬스터 쪽 수신기에 넘긴다.
     ///
     /// 한 턴 순서
-    /// 1. 플레이어 턴 시작: MP 채우기, 방어도 0 → 적 쪽에 알림 (마나 감소 등)
+    /// 1. 플레이어 턴 시작: MP 채우기, 방어도 0 → 적 쪽에 알림 (마나 감소 등) → 달샘 등불 추가 회복
     /// 2. 공격(MP 1) / 방어(MP 1) 를 원하는 만큼
     /// 3. 턴 종료 → 적 쪽이 몬스터 행동을 하나씩 실행 → 승패 확인 → 1로
     /// </summary>
@@ -365,11 +365,15 @@ namespace OZGL4.BattleCore
             // player.RefillMp();
             // player.ResetBlock();
             if (Pack == null || Turn == 1) player.RefillMp();
-            else player.RestoreMp(Pack.ManaRefill);
+            // else player.RestoreMp(Pack.ManaRefill);
+            // 기본 마나 회복. 달샘 등불의 추가 회복은 적의 마나 감소가 끝난 뒤에 따로 적용한다
+            else player.RestoreMp(Pack.BaseManaRefill);
             int keep = Pack?.CarryBlock ?? 0;
             player.ResetBlock();
             if (keep > 0) player.AddBlock(keep);
             enemySide.OnPlayerTurnStarted();
+            // 달샘 등불: 적이 깎은 마나를 되돌릴 수 있도록 마나 감소 뒤에 추가 회복 (최대 MP 까지, 첫 턴 제외)
+            if (Turn > 1) Pack?.RestoreLanternMana(player);
             Statuses.NotifyPlayerTurnStarted(Turn);
             // 12/18 전찬우 · 턴 시작 알림 전에 가방의 턴당 사용 제한 초기화 · AI 검토 시 사용자에게 공유
             Pack?.BeginTurn();

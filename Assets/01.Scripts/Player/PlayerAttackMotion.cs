@@ -24,11 +24,14 @@ public class PlayerAttackMotion : MonoBehaviour
     [SerializeField] private PlayerStatus _playerStatus;
     [SerializeField] private PlayerEffects _playerEffects;
     [SerializeField] private Transform _moveRoot;
+    [SerializeField] private PlayerProjectileEffect _projectileEffect;
+    [SerializeField] private PlayerSwordEffect _swordEffect;
 
     public event Action<Vector3> AttackImpacted;
 
     private bool _isAttacking;
     private bool _isImpactReceived;
+    private bool _isImpactApplied;
     // 12/20 전찬우 · 타격 신호에서 이번 공격만 한 번 처리 · AI 검토 시 사용자에게 공유
     private Action _onContact;
     private Vector3 _targetPoint;
@@ -54,6 +57,16 @@ public class PlayerAttackMotion : MonoBehaviour
         if (_playerEffects == null)
         {
             _playerEffects = GetComponent<PlayerEffects>();
+        }
+
+        if (_projectileEffect == null)
+        {
+            _projectileEffect = GetComponent<PlayerProjectileEffect>();
+        }
+
+        if (_swordEffect == null)
+        {
+            _swordEffect = GetComponent<PlayerSwordEffect>();
         }
 
         if (_moveRoot == null)
@@ -106,6 +119,7 @@ public class PlayerAttackMotion : MonoBehaviour
 
         _isAttacking = true;
         _isImpactReceived = false;
+        _isImpactApplied = false;
         _isFinishReceived = false;
         _attackStyle = style;
 
@@ -129,6 +143,11 @@ public class PlayerAttackMotion : MonoBehaviour
             _targetPoint = targetPoint;
             _onContact = onContact;
 
+            if (style == AttackStyle.Melee && _swordEffect != null)
+            {
+                _swordEffect.StartSwing();
+            }
+
             try
             {
                 // await DashAsync(homePosition, attackPosition, token);
@@ -143,6 +162,7 @@ public class PlayerAttackMotion : MonoBehaviour
                 // 12/20 전찬우 · 이벤트 누락 시에만 대기 한도 적용 · AI 검토 시 사용자에게 공유
                 // RaiseAttackImpacted(targetPoint);
                 if (!_isImpactReceived) HandleAttackImpacted();
+                await WaitProjectileAsync(token);
                 await WaitFinishAsync(token);
                 // await ReturnAsync(attackPosition, homePosition, token);
                 if (!step && !lucia) await ReturnAsync(attackPosition, homePosition, attackRotation, homeRotation, token);
@@ -176,6 +196,11 @@ public class PlayerAttackMotion : MonoBehaviour
                 {
                     step.EndStep();
                     if (style != AttackStyle.Melee) step.RestoreSword();
+                }
+
+                if (_swordEffect != null)
+                {
+                    _swordEffect.StopSwing();
                 }
 
                 _onContact = null;
@@ -303,8 +328,54 @@ public class PlayerAttackMotion : MonoBehaviour
         // 12/20 전찬우 · 다음 Update까지 기다리지 않고 검격 프레임에 판정 · AI 검토 시 사용자에게 공유
         if (!_isAttacking || _isImpactReceived || _attackToken.IsCancellationRequested || !isActiveAndEnabled) return;
         _isImpactReceived = true;
-        var contact = _onContact;
+
+        if (CanLaunchProjectile())
+        {
+            _projectileEffect.Launch(_attackStyle, _targetPoint);
+            return;
+        }
+
+        ApplyImpact();
+    }
+
+    private bool CanLaunchProjectile()
+    {
+        return _attackStyle != AttackStyle.Melee
+            && !_playerAnimation.Spellblade && !_playerAnimation.Lucia
+            && _projectileEffect != null
+            && _projectileEffect.isActiveAndEnabled;
+    }
+
+    private async UniTask WaitProjectileAsync(CancellationToken cancellationToken)
+    {
+        if (_isImpactApplied || _attackStyle == AttackStyle.Melee || _projectileEffect == null)
+        {
+            return;
+        }
+
+        while (_projectileEffect.IsFlying)
+        {
+            await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+        }
+
+        // 투사체를 쏘지 못해 이미 처리했다면 두 번 처리하지 않음
+        if (_isImpactApplied == false)
+        {
+            ApplyImpact();
+        }
+    }
+
+    private void ApplyImpact()
+    {
+        _isImpactApplied = true;
+        Action contact = _onContact;
         _onContact = null;
+
+        if (_attackStyle == AttackStyle.Melee && _swordEffect != null)
+        {
+            _swordEffect.PlayHit(_targetPoint);
+        }
+
         RaiseAttackImpacted(_targetPoint);
         contact?.Invoke();
     }
