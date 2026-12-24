@@ -189,7 +189,8 @@ namespace GameLab.UI
                     Cut(2,Ink(0x5c321c),bronze,Ink(0x2a120a));
                     Cut(5,Ink(0xd99854),hot,Ink(0x985924));
                     Cut(6,Ink(0x874319),Ink(0x9c5021),Ink(0x4b250e));
-                    Bar(new(-w+23,b-8),new(w-23,b-8),2,Fade(sun,.25f),Fade(sun,.25f));
+                    // 게임 시작은 글자 양쪽의 선만 살리고 테두리 안쪽의 겹선은 생략한다.
+                    // Bar(new(-w+23,b-8),new(w-23,b-8),2,Fade(sun,.25f),Fade(sun,.25f));
                     for(int s=-1;s<=1;s+=2)
                         Bar(new(115*s,0),new(181*s,0),1.2f,Fade(sun,.76f),Fade(sun,0));
                     break;

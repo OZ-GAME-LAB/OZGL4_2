@@ -6745,6 +6745,7 @@ GameObject:
   - component: {fileID: 4904752039364729931}
   - component: {fileID: 779628614779538968}
   - component: {fileID: 9014424343696877442}
+  - component: {fileID: 4467611216553765206}
   m_Layer: 0
   m_Name: Save
   m_TagString: Untagged
@@ -6856,6 +6857,19 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &4467611216553765206
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3353305824170387623}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 882363f0c3b2bda4ba1404ea71c84fbf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.ButtonSurface
+  caption: {fileID: 3993469306311312456}
 --- !u!1 &3361837978080464576
 GameObject:
   m_ObjectHideFlags: 0
@@ -8914,6 +8928,7 @@ GameObject:
   - component: {fileID: 3564214819205795393}
   - component: {fileID: 6872613266371702347}
   - component: {fileID: 6942815527726058620}
+  - component: {fileID: 9166560841162689133}
   m_Layer: 0
   m_Name: "\uACC4\uC18D \uAFB8\uBBF8\uAE30"
   m_TagString: Untagged
@@ -9024,6 +9039,19 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &9166560841162689133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4510711901430351284}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 882363f0c3b2bda4ba1404ea71c84fbf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.ButtonSurface
+  caption: {fileID: 4907519425275722035}
 --- !u!1 &4551266329625929187
 GameObject:
   m_ObjectHideFlags: 0
@@ -13706,6 +13734,7 @@ GameObject:
   - component: {fileID: 936886330935704994}
   - component: {fileID: 15081450602596489}
   - component: {fileID: 6285406392976012024}
+  - component: {fileID: 5716797633954900950}
   m_Layer: 0
   m_Name: "\uC800\uC7A5\uD558\uC9C0 \uC54A\uACE0 \uB098\uAC00\uAE30"
   m_TagString: Untagged
@@ -13816,6 +13845,19 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &5716797633954900950
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7095713203459747080}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 882363f0c3b2bda4ba1404ea71c84fbf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.ButtonSurface
+  caption: {fileID: 7718503580433884208}
 --- !u!1 &7106942478519189684
 GameObject:
   m_ObjectHideFlags: 0

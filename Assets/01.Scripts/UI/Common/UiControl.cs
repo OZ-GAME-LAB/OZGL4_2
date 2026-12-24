@@ -18,37 +18,46 @@ namespace GameLab.UI
         public Color normal=Color.white;
         bool hovered,focused,pressed;
         internal System.Func<bool> CanPress;
-        float scale=1;
         UiRoot root;
         ButtonFinish finish;
-        TMP_Text[] captions;
+        ButtonMotion motion;
         public event System.Action<UiControl> Clicked,Pointed;
         void Awake(){
             root=GetComponentInParent<UiRoot>();
             TryGetComponent(out finish);
             button.onClick.AddListener(Click);
-            captions=GetComponentsInChildren<TMP_Text>(true);
+            // The title has its own lettering, side rules and sweep.
+            if(!TryGetComponent<SilkLight>(out _))
+                motion=new ButtonMotion(this,button,frame,visual,root);
         }
         void Click(){
-            if((root && root.IsBlocked) || CanPress?.Invoke()==false)return;
+            if((root && root.IsBlocked) || !button.IsInteractable() || CanPress?.Invoke()==false)return;
+            motion?.Confirm();
             if(root)root.PlayButton(ClickSound);
             Clicked?.Invoke(this);
         }
         public void OnPointerEnter(PointerEventData d){hovered=true;Refresh();Pointed?.Invoke(this);}
-        public void OnPointerExit(PointerEventData d){hovered=pressed=false;Refresh();}
+        public void OnPointerExit(PointerEventData d){
+            if(pressed && d.pointerPress==gameObject)d.eligibleForClick=false;
+            hovered=pressed=false;Refresh();
+        }
         public void OnPointerDown(PointerEventData d){
             if(d.button!=PointerEventData.InputButton.Left)return;
-            if(CanPress?.Invoke()==false){d.eligibleForClick=false;return;}
+            if(!button.IsInteractable() || root && root.IsBlocked || CanPress?.Invoke()==false){d.eligibleForClick=false;return;}
+            motion?.PressAt(d);
             pressed=true;
             Refresh();
         }
-        public void OnPointerUp(PointerEventData d){pressed=false;Refresh();}
+        public void OnPointerUp(PointerEventData d){
+            if(d.button!=PointerEventData.InputButton.Left)return;
+            pressed=false;Refresh();
+        }
         public void OnSelect(BaseEventData d){focused=d is not PointerEventData;Refresh();}
         public void OnDeselect(BaseEventData d){focused=pressed=false;Refresh();}
         void OnEnable(){root=GetComponentInParent<UiRoot>();Refresh();}
         void OnDisable(){
-            pressed=hovered=focused=false;scale=1;
-            SetScale(Vector3.one);
+            pressed=hovered=focused=false;
+            motion?.Clear();
             if(frame && frame.sprite && button && button.transition==Selectable.Transition.None)frame.canvasRenderer.SetColor(Color.white);
         }
         public void Refresh(){
@@ -63,28 +72,9 @@ namespace GameLab.UI
                 frame.CrossFadeColor(light?new Color(1.27f,1.19f,1.09f):Color.white,
                     !active || root&&root.reduceMotion?0:pressed?.055f:.14f,true,true);
             }
-            scale=!active||root&&root.reduceMotion?1:pressed?style.feedback.pressScale:highlight?style.feedback.focusScale:1;
             if(frame)frame.color=normal*(!active?new Color(.62f,.58f,.58f,.85f):pressed?new Color(.78f,.7f,.61f):Color.white);
             if(label)label.color=highlight?Color.white:style.theme.text;
-            if(Application.isPlaying && isActiveAndEnabled){StopAllCoroutines();StartCoroutine(Tween());}
-        }
-        void SetScale(Vector3 value){
-            if(visual)visual.localScale=value;
-            // A text-only tab has an empty art slot. Keep its hit area stationary.
-            if(captions==null)return;
-            bool textOnly=!frame || !frame.enabled || !frame.sprite;
-            foreach(var t in captions)
-                if(t && t.transform.parent==transform && t.transform!=visual)
-                    t.rectTransform.localScale=textOnly?value:Vector3.one;
-        }
-        System.Collections.IEnumerator Tween(){
-            Vector3 from=visual.localScale;
-            float sec=pressed?.065f:Mathf.Clamp(style.motion.hover,.115f,.165f);
-            for(float t=0;t<sec;t+=Time.unscaledDeltaTime){
-                if(Mathf.Approximately(from.x,scale)||root&&root.reduceMotion)break;
-                SetScale(Vector3.LerpUnclamped(from,Vector3.one*scale,style.motion.ease.Evaluate(t/sec)));yield return null;
-            }
-            SetScale(Vector3.one*scale);
+            if(Application.isPlaying && isActiveAndEnabled)motion?.Set(active&&(hovered||focused),pressed);
         }
     }
 }

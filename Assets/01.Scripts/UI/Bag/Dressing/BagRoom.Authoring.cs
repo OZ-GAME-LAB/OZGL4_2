@@ -253,6 +253,7 @@ namespace GameLab.UI
             saveText=Label(saveButton.transform,"무한 모드에 저장",160.5f,36,300,62,25,"FFF0CC",true);
             savedMark=Engrave(saveButton.transform,Mark.Check,108,37,25,"FFDEA0");
             save=Click(saveButton);
+            saveButton.gameObject.AddComponent<ButtonSurface>().caption=saveText;
             Hover(save,Trim(saveButton.transform,BagTrim.Style.Pool,160,37,396,86,"FFC35D"));
         }
         RectTransform Screen(string title,string tint,out Button outside)
@@ -286,8 +287,9 @@ namespace GameLab.UI
             Label(box.transform,"지금 돌아가면 저장하지 않은 꾸미기가 사라져.",386,156,675,62,24);
             Button Command(string words,float x,Sprite face){
                 var hit=Ink(box.transform,x,263,300,74,"FFFFFF");hit.name=words;hit.sprite=face;
-                Label(hit.transform,words,150,36,277,54,23,"FFF0CA");
+                var caption=Label(hit.transform,words,150,36,277,54,23,"FFF0CA");
                 var btn=Click(hit);Hover(btn,Trim(hit.transform,BagTrim.Style.Pool,150,36,418,103,"FFB855"));
+                hit.gameObject.AddComponent<ButtonSurface>().caption=caption;
                 return btn;
             }
             discard=Command("저장하지 않고 나가기",228,FindArt("Kit2secondary.278.74"));

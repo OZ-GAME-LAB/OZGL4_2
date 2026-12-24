@@ -4544,7 +4544,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 882363f0c3b2bda4ba1404ea71c84fbf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.ButtonSurface
-  caption: {fileID: 0}
+  caption: {fileID: 9180756521667553488}
 --- !u!114 &7375798908254904745
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6758,7 +6758,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 882363f0c3b2bda4ba1404ea71c84fbf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.ButtonSurface
-  caption: {fileID: 0}
+  caption: {fileID: 8843550608747196726}
 --- !u!114 &1880350435505764258
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7620,11 +7620,13 @@ MonoBehaviour:
   widgets:
   - key: background_scene_0
     anchor: {fileID: 3325290280134726177}
+    usePrefabLayout: 0
     graphic: {fileID: 347087140658768054}
     texts: []
     control: {fileID: 0}
   - key: room_journey_0
     anchor: {fileID: 1372286030118066494}
+    usePrefabLayout: 0
     graphic: {fileID: 2786834406225825924}
     texts:
     - {fileID: 108224847647570565}
@@ -7632,6 +7634,7 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_j-header_0
     anchor: {fileID: 5705680984066268973}
+    usePrefabLayout: 0
     graphic: {fileID: 1984321646044079525}
     texts:
     - {fileID: 6815608578627353290}
@@ -7639,6 +7642,7 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_j-hud_0
     anchor: {fileID: 8814825913582123034}
+    usePrefabLayout: 0
     graphic: {fileID: 2325343425241618600}
     texts:
     - {fileID: 77749252812098828}
@@ -7650,24 +7654,28 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: control_j-btn_0
     anchor: {fileID: 4949346150873502875}
+    usePrefabLayout: 0
     graphic: {fileID: 4311378564931179144}
     texts:
     - {fileID: 8304969469573167707}
     control: {fileID: 3041769222298054795}
   - key: control_j-btn_1
     anchor: {fileID: 1608692928131627795}
+    usePrefabLayout: 0
     graphic: {fileID: 7577783966204181760}
     texts:
     - {fileID: 8002829574389605759}
     control: {fileID: 8703819076222213891}
   - key: control_j-btn_4
     anchor: {fileID: 6170518202403538681}
+    usePrefabLayout: 0
     graphic: {fileID: 3087391761487593706}
     texts:
     - {fileID: 7098273251891144685}
     control: {fileID: 4268006689335272169}
   - key: control_j-btn_5
     anchor: {fileID: 7392320031403334675}
+    usePrefabLayout: 0
     graphic: {fileID: 1867938351617350144}
     texts:
     - {fileID: 191297145773898535}

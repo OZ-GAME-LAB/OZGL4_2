@@ -95,7 +95,9 @@ namespace GameLab.UI
             g.type=Image.Type.Sliced;
             g.pixelsPerUnitMultiplier=.84f;
             text=Label(g.transform,name,w/2,h/2,w-24,h-4,font);
-            return Click(g);
+            var button=Click(g);
+            if(!pattern.StartsWith("ring."))g.gameObject.AddComponent<ButtonSurface>().caption=text;
+            return button;
         }
         Tab Menu(Transform p,string line,float x,float y,float w,float h,float size){
             var field=Trim(p,BagTrim.Style.Pool,x,y,w,h,"C48A4008");field.name=line;
