@@ -1,4 +1,3 @@
-using System.Linq;
 using UnityEngine;
 
 // 3번 모험가의 장비와 애니메이션 이벤트만 담당한다. 전투와 가방은 기존 플레이어가 소유한다.
@@ -35,8 +34,7 @@ public sealed class SpellbladeActor : MonoBehaviour
     static readonly int Slash = Animator.StringToHash("Attack");
     static readonly int Magic = Animator.StringToHash("AttackMagic");
     PlayerAnimation host;
-    Renderer[] hidden;
-    Behaviour[] paused;
+    PlayerModelVisibility visibility;
     Vector3 releasePosition, arrivalPosition;
     Quaternion releaseRotation;
     bool fired;
@@ -210,18 +208,11 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (active && active.gameObject.activeSelf) return;
 
         var original = player.GetComponent<Animator>();
-        var visible = player.GetComponentsInChildren<Renderer>(true).Where(r =>
-            (r is SkinnedMeshRenderer || r is MeshRenderer) && !r.forceRenderingOff &&
-            (!active || !r.transform.IsChildOf(active.transform)) &&
-            !r.GetComponentInParent<ParticleSystem>(true)).ToArray();
-        var cloth = player.GetComponentsInChildren<MagicaCloth2.MagicaCloth>(true)
-            .Where(c => c.enabled && (!active || !c.transform.IsChildOf(active.transform))).ToArray();
+        var previous = new PlayerModelVisibility(player, active);
         if (!active) active = Instantiate(prefab, player.transform, false);
         active.host = player.GetComponent<PlayerAnimation>();
-        active.hidden = visible;
-        active.paused = cloth;
-        foreach (var c in cloth) c.enabled = false;
-        foreach (var r in visible) r.forceRenderingOff = true;
+        active.visibility = previous;
+        previous.Hide();
         original.enabled = false;
         active.gameObject.SetActive(true);
         active.host.SetVisualAnimator(active.GetComponent<Animator>());
@@ -234,8 +225,7 @@ public sealed class SpellbladeActor : MonoBehaviour
         gameObject.SetActive(false);
         original.enabled = true;
         host.SetVisualAnimator(original);
-        foreach (var r in hidden) if (r) r.forceRenderingOff = false;
-        foreach (var c in paused) if (c) c.enabled = true;
+        visibility.Restore();
     }
 
     static Vector3 Top(float amount) => Vector3.Lerp(new Vector3(0,.592f,-.303f), new Vector3(0,.461f,-.412f), amount);

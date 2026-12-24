@@ -1,4 +1,3 @@
-using System.Linq;
 using UnityEngine;
 
 [RequireComponent(typeof(Animator))]
@@ -8,8 +7,7 @@ public sealed class ClockworkActor : MonoBehaviour
 
     PlayerAnimation host;
     Animator actor;
-    Renderer[] hidden;
-    Behaviour[] paused;
+    PlayerModelVisibility visibility;
 
     internal static void Select(PlayerStatus player, ClockworkActor model)
     {
@@ -23,12 +21,7 @@ public sealed class ClockworkActor : MonoBehaviour
         if (current && current.gameObject.activeSelf) return;
 
         var original = player.GetComponent<Animator>();
-        var visible = player.GetComponentsInChildren<Renderer>(true).Where(r =>
-            (r is SkinnedMeshRenderer || r is MeshRenderer) && !r.forceRenderingOff &&
-            (!current || !r.transform.IsChildOf(current.transform)) &&
-            !r.GetComponentInParent<ParticleSystem>(true)).ToArray();
-        var cloth = player.GetComponentsInChildren<MagicaCloth2.MagicaCloth>(true)
-            .Where(c => c.enabled && (!current || !c.transform.IsChildOf(current.transform))).ToArray();
+        var previous = new PlayerModelVisibility(player, current);
 
         if (!current)
         {
@@ -37,10 +30,8 @@ public sealed class ClockworkActor : MonoBehaviour
         }
         current.host = player.GetComponent<PlayerAnimation>();
         current.actor = current.GetComponent<Animator>();
-        current.hidden = visible;
-        current.paused = cloth;
-        foreach (var c in cloth) c.enabled = false;
-        foreach (var r in visible) r.forceRenderingOff = true;
+        current.visibility = previous;
+        previous.Hide();
         original.enabled = false;
         current.gameObject.SetActive(true);
         current.host.SetVisualAnimator(current.actor);
@@ -52,8 +43,7 @@ public sealed class ClockworkActor : MonoBehaviour
         var original = host.GetComponent<Animator>();
         original.enabled = true;
         host.SetVisualAnimator(original);
-        foreach (var r in hidden) if (r) r.forceRenderingOff = false;
-        foreach (var c in paused) if (c) c.enabled = true;
+        visibility.Restore();
     }
 
     public void OnAttackImpacted() => host?.OnAttackImpacted();

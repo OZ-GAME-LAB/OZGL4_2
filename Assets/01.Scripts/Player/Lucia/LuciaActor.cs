@@ -1,4 +1,3 @@
-using System.Linq;
 using UnityEngine;
 
 // 전투 판정과 가방은 기존 플레이어가 맡고, 4번 프리팹에는 연출만 둔다.
@@ -12,8 +11,7 @@ public sealed class LuciaActor : MonoBehaviour
     Animator actor;
     LuciaMagic magic;
     LuciaMovement movement;
-    Renderer[] hidden;
-    Behaviour[] paused;
+    PlayerModelVisibility visibility;
 
     internal static void Select(PlayerStatus player, LuciaActor model)
     {
@@ -27,12 +25,7 @@ public sealed class LuciaActor : MonoBehaviour
         if (current && current.gameObject.activeSelf) return;
 
         var original = player.GetComponent<Animator>();
-        var visible = player.GetComponentsInChildren<Renderer>(true).Where(r =>
-            (r is SkinnedMeshRenderer || r is MeshRenderer) && !r.forceRenderingOff &&
-            (!current || !r.transform.IsChildOf(current.transform)) &&
-            !r.GetComponentInParent<ParticleSystem>(true)).ToArray();
-        var cloth = player.GetComponentsInChildren<MagicaCloth2.MagicaCloth>(true)
-            .Where(c => c.enabled && (!current || !c.transform.IsChildOf(current.transform))).ToArray();
+        var previous = new PlayerModelVisibility(player, current);
 
         if (!current)
         {
@@ -44,10 +37,8 @@ public sealed class LuciaActor : MonoBehaviour
         current.host = player.GetComponent<PlayerAnimation>();
         current.actor = current.GetComponent<Animator>();
         current.magic = current.GetComponent<LuciaMagic>();
-        current.hidden = visible;
-        current.paused = cloth;
-        foreach (var c in cloth) c.enabled = false;
-        foreach (var r in visible) r.forceRenderingOff = true;
+        current.visibility = previous;
+        previous.Hide();
         original.enabled = false;
         current.gameObject.SetActive(true);
         current.host.SetVisualAnimator(current.actor);
@@ -59,8 +50,7 @@ public sealed class LuciaActor : MonoBehaviour
         var original = host.GetComponent<Animator>();
         original.enabled = true;
         host.SetVisualAnimator(original);
-        foreach (var r in hidden) if (r) r.forceRenderingOff = false;
-        foreach (var c in paused) if (c) c.enabled = true;
+        visibility.Restore();
     }
 
     // 전투 층을 바꾸면 이전 지형은 비활성화되고 새 지형이 생성된다.
