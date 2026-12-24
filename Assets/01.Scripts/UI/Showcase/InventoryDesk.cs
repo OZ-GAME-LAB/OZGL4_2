@@ -75,34 +75,10 @@ namespace GameLab.UI
                     w.anchor.gameObject.SetActive(false);
             show.Bag.Say("",true);
             show.Bag.fold.interactable=false;
-            Grid.Chosen+=Choose;
-            Grid.Inspected+=Hover;
-            Grid.Placed+=Drop;
-            Grid.Returned+=PutBack;
-            Grid.DiscardRequested+=DiscardFromGrid;
             discardPrompt.transform.SetParent(Show.root.popupLayer,false);
-            Grid.CellClicked+=Toggle;
-            Grid.Wheel+=Rotate;
-            Grid.PreviewRotated+=TurnSound;
-            Grid.DragStarted+=Begin;
-            Grid.OfferDrop=feeding.Offer;
-            Grid.DragFinished+=End;
-            Grid.CanDrop=CanDrop;
-            Grid.FitAllCells=true;
+            SetGridInput(true);
             links.rectTransform.SetParent(Grid.content,false);
-            if(show.Current=="bag/range" || show.Current=="bag/full"){
-                previousTarget=Target;
-                Target=new PracticeTarget();
-                example=new BagInventory{MaxWidth=MaxColumns,MaxHeight=MaxRows};
-                example.ResetGrid(show.active.cells);
-                foreach(var entry in show.active.items)
-                    if(entry.definition)example.TryAddAt(entry.definition,entry.position,out _);
-                if(show.Current=="bag/range"){
-                    foreach(var item in example.Items)
-                        if(item.Record.category==ItemCategory.Gem)example.TryMove(item,new Vector2Int(0,1));
-                }
-                Actions=new InventoryActions(example,Target);
-            }
+            if(show.Current is "bag/range" or "bag/full")OpenExample();
             Model.Changed+=Refresh;
             bound=true;
             if(example!=null){
@@ -137,32 +113,71 @@ namespace GameLab.UI
             Grid.CancelDrag();
             links.Display(Grid,null,true);
             links.rectTransform.SetParent(transform,false);
-            Grid.Chosen-=Choose;
-            Grid.Inspected-=Hover;
-            Grid.Placed-=Drop;
-            Grid.Returned-=PutBack;
-            Grid.DiscardRequested-=DiscardFromGrid;
-            Grid.CellClicked-=Toggle;
-            Grid.Wheel-=Rotate;
-            Grid.PreviewRotated-=TurnSound;
-            Grid.DragStarted-=Begin;
-            Grid.OfferDrop=null;
-            feeding.Cancel();
-            Grid.DragFinished-=End;
-            Grid.CanDrop=null;
-            Grid.FitAllCells=false;
+            SetGridInput(false);
             Model.Changed-=Refresh;
-            if(example!=null){
-                example=null;
-                Target=previousTarget;
-                previousTarget=null;
-                Selected=null;
-                Actions=new InventoryActions(Live,Target);
-            }
+            if(example!=null)CloseExample();
             Show.tooltip.Hide();
             bound=false;
             Show.testBag.Close();
             gameObject.SetActive(false);
+        }
+
+        void SetGridInput(bool active)
+        {
+            var grid=Grid;
+            if(active){
+                grid.Chosen+=Choose;
+                grid.Inspected+=Hover;
+                grid.Placed+=Drop;
+                grid.Returned+=PutBack;
+                grid.DiscardRequested+=DiscardFromGrid;
+                grid.CellClicked+=Toggle;
+                grid.Wheel+=Rotate;
+                grid.PreviewRotated+=TurnSound;
+                grid.DragStarted+=Begin;
+                grid.OfferDrop=feeding.Offer;
+                grid.DragFinished+=End;
+                grid.CanDrop=CanDrop;
+            }else{
+                grid.Chosen-=Choose;
+                grid.Inspected-=Hover;
+                grid.Placed-=Drop;
+                grid.Returned-=PutBack;
+                grid.DiscardRequested-=DiscardFromGrid;
+                grid.CellClicked-=Toggle;
+                grid.Wheel-=Rotate;
+                grid.PreviewRotated-=TurnSound;
+                grid.DragStarted-=Begin;
+                grid.OfferDrop=null;
+                feeding.Cancel();
+                grid.DragFinished-=End;
+                grid.CanDrop=null;
+            }
+            grid.FitAllCells=active;
+        }
+
+        void OpenExample()
+        {
+            previousTarget=Target;
+            Target=new PracticeTarget();
+            example=new BagInventory{MaxWidth=MaxColumns,MaxHeight=MaxRows};
+            example.ResetGrid(Show.active.cells);
+            foreach(var entry in Show.active.items)
+                if(entry.definition)example.TryAddAt(entry.definition,entry.position,out _);
+            if(Show.Current=="bag/range"){
+                foreach(var item in example.Items)
+                    if(item.Record.category==ItemCategory.Gem)example.TryMove(item,new Vector2Int(0,1));
+            }
+            Actions=new InventoryActions(example,Target);
+        }
+
+        void CloseExample()
+        {
+            example=null;
+            Target=previousTarget;
+            previousTarget=null;
+            Selected=null;
+            Actions=new InventoryActions(Live,Target);
         }
 
         void BindControls()
