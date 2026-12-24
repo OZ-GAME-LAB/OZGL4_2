@@ -29,6 +29,8 @@ namespace GameLab.UI
         public Chest[] extraMid, extraFinal;
         [Header("상자별 골드 미지정 시 등급별 임시값")]
         public Vector3Int defaultGold=new(10,22,36);
+        [Tooltip("가방에 맥동 코어가 있을 때 전투 전리품에 관이 나올 확률(%)")]
+        [Range(0,100)] public int pipeChance=75;
         public RunChest coffer;
         public RunCoin coin;
         public RunLootAudio lootAudio=new();
@@ -106,6 +108,9 @@ namespace GameLab.UI
             // 영구 강화의 행운: 확률에 따라 전리품 하나 추가
             if(OZGL4.Growth.RunGrowth.RollLuck(rewardRoll))count++;
             int start=rewardRoll.Next(empty.Length);
+            // 가방에 맥동 코어가 있으면 pipeChance 확률로 전리품 한 자리를 관으로 채움. 관이 들어간 상자의 다음 상자부터 나머지를 채움
+            int pipeChest=PlacePipe(empty,pools);
+            if(pipeChest>=0){start=(pipeChest+1)%empty.Length;count--;}
             var draws=new Queue<ItemData>[pools.Length];
             for(int i=0;i<empty.Length;i++){
                 int grade=empty[i].grade-1;
@@ -122,6 +127,33 @@ namespace GameLab.UI
                 count--;
             }
             if(count>0)Debug.LogWarning($"상자에 넣을 수 있는 전리품이 {count}개 부족합니다.",this);
+        }
+
+        // 맥동 코어 연계 전리품. 직선관·꺾임관·갈림관 중 하나를 가중치로 뽑아 상자에 넣고 그 상자의 순번을 반환.
+        // 가방에 코어가 없거나 넣을 수 있는 관이 없으면 -1.
+        // 확률 판정에 실패하면 관을 일반 추첨 후보에서도 모두 빼고 -1. 그 전투에는 관이 나오지 않아 pipeChance가 최종 확률이 된다.
+        // 관은 자기 등급 이상의 상자에만 들어가고, 그중 등급이 가장 낮은 상자를 고른다.
+        int PlacePipe(Chest[] empty,List<(ItemData item,int weight)>[] pools)
+        {
+            if(!Bag.Items.Any(i=>i.Record.Effect==EffectKey.PulseCore))return -1;
+            var pipes=pools.Take(empty.Max(c=>c.grade)).Where(p=>p!=null).SelectMany(p=>p)
+                .Where(e=>ItemLinks.IsPipe(e.item.Data.Effect)).ToArray();
+            if(pipes.Length==0)return -1;
+            if(rewardRoll.Next(100)>=pipeChance){
+                foreach(var pool in pools)pool?.RemoveAll(e=>ItemLinks.IsPipe(e.item.Data.Effect));
+                return -1;
+            }
+
+            var pipe=ItemSupplyTable.Draw(pipes,rewardRoll).First();
+            // 같은 관이 일반 추첨에서 또 나오지 않도록 후보에서 제외
+            foreach(var pool in pools)pool?.RemoveAll(e=>e.item==pipe);
+
+            ItemSupplyTable.Loot(pipe.Data.id,out int grade,out _);
+            int lowest=empty.Where(c=>c.grade>=grade).Min(c=>c.grade);
+            var slots=Enumerable.Range(0,empty.Length).Where(i=>empty[i].grade==lowest).ToArray();
+            int index=slots[rewardRoll.Next(slots.Length)];
+            empty[index].items=new[]{pipe};
+            return index;
         }
 
         void StartReward()
