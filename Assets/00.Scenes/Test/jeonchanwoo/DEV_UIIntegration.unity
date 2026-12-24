@@ -1233,7 +1233,7 @@ GameObject:
   m_Component:
   - component: {fileID: 45124115}
   m_Layer: 0
-  m_Name: -----------
+  m_Name: "\u2500\u2500 UI \u2500\u2500"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2786,7 +2786,7 @@ GameObject:
   m_Component:
   - component: {fileID: 382256906}
   m_Layer: 0
-  m_Name: -----------
+  m_Name: "\u2500\u2500 \uC804\uD22C \u2500\u2500"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6307,7 +6307,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1110947527}
   m_Layer: 0
-  m_Name: -----------
+  m_Name: "\u2500\u2500 \uAC8C\uC784 \uC9C4\uD589 \u2500\u2500"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -10108,24 +10108,24 @@ SceneRoots:
   - {fileID: 330585546}
   - {fileID: 410087041}
   - {fileID: 832575519}
+  - {fileID: 860119823}
+  - {fileID: 1376125120}
   - {fileID: 1110947527}
   - {fileID: 8261115440244908078}
+  - {fileID: 2092815227}
+  - {fileID: 1565148297}
+  - {fileID: 1389749416}
   - {fileID: 45124115}
   - {fileID: 1582707073}
   - {fileID: 145111676}
   - {fileID: 461052648}
   - {fileID: 328810669}
-  - {fileID: 2092815227}
   - {fileID: 596243705}
   - {fileID: 115158037}
+  - {fileID: 701749374}
+  - {fileID: 1725630213}
   - {fileID: 382256906}
   - {fileID: 173002}
-  - {fileID: 1565148297}
-  - {fileID: 860119823}
-  - {fileID: 1376125120}
   - {fileID: 112368090}
-  - {fileID: 701749374}
-  - {fileID: 1389749416}
   - {fileID: 921572946}
   - {fileID: 2024496855}
-  - {fileID: 1725630213}
