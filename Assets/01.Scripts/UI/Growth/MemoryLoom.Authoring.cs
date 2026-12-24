@@ -145,9 +145,9 @@ namespace GameLab.UI
             Trim(page,BagTrim.Style.Pool,389,944,800,114,"0F0805EB");
             var asset=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02.Prefabs/UI/02_TalkingBag/PF_TalkingBag.prefab");
             var copy=(GameObject)PrefabUtility.InstantiatePrefab(asset,scene);
-            library=AssetDatabase.LoadAssetAtPath<InventoryLibrary>("Assets/03.Data/UI/Showcase/InventoryLibrary.asset");
+            library=AssetDatabase.LoadAssetAtPath<InventoryLibrary>("Assets/03.Data/UI/InventoryLibrary.asset");
             bag=copy.GetComponent<TalkingBag>();
-            bag.grid.itemPrefab=AssetDatabase.LoadAssetAtPath<BagItemView>("Assets/02.Prefabs/UI/99_Showcase/PF_InventoryItem.prefab");
+            bag.grid.itemPrefab=AssetDatabase.LoadAssetAtPath<BagItemView>("Assets/02.Prefabs/UI/10_Bag/PF_InventoryItem.prefab");
             var br=(RectTransform)copy.transform;
             br.SetParent(page,false);Place(br,389,575,480,691.2f);br.localScale=Vector3.one*(511f/480);
             if(!copy.TryGetComponent<CanvasGroup>(out var guard))guard=copy.AddComponent<CanvasGroup>();

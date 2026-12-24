@@ -113,7 +113,7 @@ namespace GameLab.UI
             stage=Area(page,"Fitting",SeatX,556,480,691.2f);
             var copy=(GameObject)PrefabUtility.InstantiatePrefab(Required<GameObject>(Original),scene);
             bag=copy.GetComponent<TalkingBag>();
-            bag.grid.itemPrefab=Required<BagItemView>("Assets/02.Prefabs/UI/99_Showcase/PF_InventoryItem.prefab");
+            bag.grid.itemPrefab=Required<BagItemView>("Assets/02.Prefabs/UI/10_Bag/PF_InventoryItem.prefab");
             var rt=(RectTransform)copy.transform;
             rt.SetParent(stage,false);Place(rt,240,345.6f,480,691.2f);rt.localScale=Vector3.one;
             copy.SetActive(true);

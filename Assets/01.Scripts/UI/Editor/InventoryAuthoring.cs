@@ -12,9 +12,9 @@ namespace GameLab.UI
     // The checked-in prefabs and library are the single source for the showcase.
     public static class InventoryAuthoring
     {
-        public const string PanelPath="Assets/02.Prefabs/UI/99_Showcase/PF_InventoryDesk.prefab";
-        const string ItemPath="Assets/02.Prefabs/UI/99_Showcase/PF_InventoryItem.prefab";
-        public const string LibraryPath="Assets/03.Data/UI/Showcase/InventoryLibrary.asset";
+        public const string PanelPath="Assets/02.Prefabs/UI/10_Bag/PF_InventoryDesk.prefab";
+        const string ItemPath="Assets/02.Prefabs/UI/10_Bag/PF_InventoryItem.prefab";
+        public const string LibraryPath="Assets/03.Data/UI/InventoryLibrary.asset";
         const string Art="Assets/05.Art/UI/Inventory2D/";
         static RectTransform Box(Transform parent,string name,float x,float y,float w,float h)
         {
