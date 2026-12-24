@@ -8,15 +8,17 @@ namespace GameLab.UI
         {
             if (!merchant || !merchant.ReadyToTrade) return;
             var request = currentPanel.requests;
-            int delta = merchant.Delta;
             if (!request.Request(UiIntent.Trade, Current, merchant.RequestKey)) return;
-            bool success = merchant.Confirm(gold, !refuseNext);
+            var order = merchant.BeginTrade(gold);
+            BagItem received = null;
+            bool success = order != null && !refuseNext && order.Commit(gold, out received);
             refuseNext = false;
+            if (success) gold += order.Delta;
+            if (order != null) merchant.FinishTrade(gold, received);
             if (success)
             {
-                gold += delta;
                 PresentWallet();
-                PlayTrade(delta);
+                PlayTrade(order.Delta);
             }
             request.Reply(request.Current.ticket, success);
         }

@@ -91,14 +91,31 @@ namespace GameLab.UI
         bool trading;
         internal void Trade()
         {
-            if(trading || ui.Current!="shop" || !market.ReadyToTrade)return;
+            if(trading || ui.Current!="shop")return;
             trading=true;
             try{
-                int change=market.Delta;
-                var kind=market.Selected.Record.category;
-                if(!market.Confirm(Wallet.Gold,Wallet.Gold+change>=0))return;
-                if(change<0)Wallet.WithdrawUpTo(-change);
-                else Wallet.Deposit(change);
+                var order = market.BeginTrade(Wallet.Gold);
+                if (order == null) return;
+
+                int change = order.Delta;
+                var kind = order.Item.Record.category;
+                if (order.WeaponExchange)
+                {
+                    int count = order.ExchangeWeapons(NewWeapons());
+                    market.FinishExchange(count);
+                    if (count == 0) return;
+                }
+                else
+                {
+                    if (!order.Commit(Wallet.Gold, out var received))
+                    {
+                        market.FinishTrade(Wallet.Gold, null);
+                        return;
+                    }
+                    if (change < 0) Wallet.WithdrawUpTo(-change);
+                    else Wallet.Deposit(change);
+                    market.FinishTrade(Wallet.Gold, received);
+                }
                 AtMarket(change,kind);
                 Status();
                 Root.Play(Root.style.sounds.select);

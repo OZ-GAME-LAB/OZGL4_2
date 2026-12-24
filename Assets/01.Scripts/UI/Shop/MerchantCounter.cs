@@ -27,8 +27,7 @@ namespace GameLab.UI
         public BagItem Selected=>offer?.Item;
         public BagItem Destination=>offer?.Placement;
         public bool Selling=>offer?.Selling==true;
-        bool Exchange=>Selling && Selected?.Record.Effect==EffectKey.ArenaToken;
-        internal int Delta=>Exchange?0:offer?.Delta??0;
+        internal int Delta=>offer?.Delta??0;
         internal string RequestKey=>(Selling?"sell/":"buy/")+Selected.Uid;
         readonly List<BagEntry> entries=new();
         UiShowcase show;
@@ -281,7 +280,7 @@ namespace GameLab.UI
             offer=new MerchantStock.Offer(shelf,player,item,sell,pose);
             Detail(item);
             Highlight(null);
-            if(Exchange){
+            if(offer.WeaponExchange){
                 Quote("소지 골드",wallet+" G","판매한 장비는 그대로 남아요.");
                 Submit("무기 교체",interactive && show.Run);
                 return;
@@ -332,29 +331,36 @@ namespace GameLab.UI
             pose.position=rt.position+grid.content.TransformVector(pose.localRotation*(Vector3)(appearance.offset*grid.Pitch));
         }
         internal bool ReadyToTrade=>offer!=null && submit.control.button.IsInteractable();
-        internal bool Confirm(int funds,bool accepted)
+        internal MerchantStock.Offer BeginTrade(int funds)
         {
-            if(!ReadyToTrade)return false;
-            if(Exchange){
-                if(!accepted || !show.Run)return false;
-                int count=shelf.Exchange(player,Selected,show.Run.NewWeapons());
-                Draw();
-                Idle(count==0?"지금은 바꿀 수 있는 무기가 없어요.":$"무기 {count}개를 새로 꺼냈어요.");
-                return count>0;
-            }
-            bool sold=Selling;
-            Submit("거래 중",false);
-            if(!accepted||wallet!=funds||!offer.Commit(funds,out var received)){
+            if (!ReadyToTrade) return null;
+            if (offer.WeaponExchange) return offer;
+            Submit("거래 중", false);
+            if (wallet == funds) return offer;
+            FinishTrade(funds, null);
+            return null;
+        }
+
+        internal void FinishExchange(int count)
+        {
+            Draw();
+            Idle(count == 0 ? "지금은 바꿀 수 있는 무기가 없어요." : $"무기 {count}개를 새로 꺼냈어요.");
+        }
+
+        internal void FinishTrade(int balance, BagItem received)
+        {
+            if (received == null)
+            {
                 Draw();
                 Idle("거래가 취소됐어요. 물건을 다시 골라 주세요.");
-                return false;
+                return;
             }
-            wallet+=offer.Delta;
+            bool sold = Selling;
+            wallet = balance;
             Draw();
-            Idle(sold?"판매했어요.":"가방에 넣었어요.");
-            Highlight(null,received);
-            if(!sold)bag.Received(received);
-            return true;
+            Idle(sold ? "판매했어요." : "가방에 넣었어요.");
+            Highlight(null, received);
+            if (!sold) bag.Received(received);
         }
     }
 }

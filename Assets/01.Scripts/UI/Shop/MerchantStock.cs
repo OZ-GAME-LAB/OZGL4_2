@@ -131,7 +131,13 @@ namespace GameLab.UI
             public readonly int Amount;
             public bool Available=>from.Find(Item.Uid)==Item && Item.Enhancement==rank
                 && !from.IsExpanding && draft!=null && draft.CanFinish;
-            public int Delta=>Selling?Amount:-Amount;
+            public bool WeaponExchange => Selling && Item.Record.Effect == EffectKey.ArenaToken;
+            public int Delta => WeaponExchange ? 0 : Selling ? Amount : -Amount;
+
+            public int ExchangeWeapons(ItemData[] alternatives)
+            {
+                return WeaponExchange ? shop.Exchange(from, Item, alternatives) : 0;
+            }
 
             public Offer(MerchantStock shop,BagInventory player,BagItem item,bool selling,BagItem pose=null)
             {
@@ -162,7 +168,7 @@ namespace GameLab.UI
             public bool Commit(int gold,out BagItem received)
             {
                 received=null;
-                if(!Available || gold+Delta<0 || !draft.Commit(out _))return false;
+                if(WeaponExchange || !Available || gold+Delta<0 || !draft.Commit(out _))return false;
                 var added=to.ItemAt(Placement.OccupiedCells().First());
                 if(!from.Remove(Item)){
                     to.Remove(added);
