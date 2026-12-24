@@ -141,8 +141,13 @@ namespace GameLab.UI
         // ───────────── 이어하기 ─────────────
 
         /// <summary>이 저장으로 판을 열 수 있는지. 지금 판과 가방에는 손대지 않는다</summary>
-        internal bool CanRestore(RunSaveData data)
+        internal bool CanRestore(RunSaveData data) => TryPrepareRestore(data, out _, out _);
+
+        // 이어하기에서도 다시 검사하고, 그때 검증한 지도와 현재 칸을 바로 사용한다.
+        bool TryPrepareRestore(RunSaveData data, out MapData savedMap, out MapNode current)
         {
+            savedMap = null;
+            current = null;
             // 전찬우 · 자동 진입 전에 복원에 필요한 목록까지 확인해야 손상된 본문 대신 백업을 열 수 있다.
             if (data == null || data.finished || data.story?.read == null || data.story.heard == null ||
                 data.growth?.locked == null || data.threads?.amounts == null ||
@@ -153,7 +158,11 @@ namespace GameLab.UI
             if (data.hp < 1 || data.maxHp < data.hp || data.maxMp < 1 || data.mp < 0 || data.mp > data.maxMp ||
                 data.level < 1 || data.exp < 0 || data.gold < 0 || data.loop < 1 ||
                 data.endless && (string.IsNullOrEmpty(data.threads.run) || !PlayerAnimation.Available(data.adventurer))) return false;
-            return BuildMap(data.map, out _, out _) && TrialBag().RestoreRun(data.bag, FindGear);
+            if (!BuildMap(data.map, out var mapData, out var node) || !TrialBag().RestoreRun(data.bag, FindGear)) return false;
+
+            savedMap = mapData;
+            current = node;
+            return true;
         }
 
         // 저장된 배치를 미리 놓아 보는 가방
@@ -174,7 +183,7 @@ namespace GameLab.UI
         internal bool ContinueRun(RunSaveData data)
         {
             if (!isActiveAndEnabled || initialCells == null || Route != "title" || Root.CapturesGameInput ||
-                !CanRestore(data) || !BuildMap(data.map, out var savedMap, out var current)) return false;
+                !TryPrepareRestore(data, out var savedMap, out var current)) return false;
 
             // 복원이 끝날 때까지 스토리 판으로 두어 새 무한 판의 강화와 엘리트 배치가 끼어들지 않게 한다
             Endless = false;
