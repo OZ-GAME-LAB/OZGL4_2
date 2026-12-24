@@ -39,7 +39,7 @@ namespace GameLab.UI
         }
 
         bool CanTest() => !Root.CapturesGameInput && !Reading && !Opening && !resolving && !inMenu &&
-            !ui.EditingSearch && !Bag.IsExpanding && (Route is "title" or "village" ||
+            !ui.EditingSearch && !Bag.IsExpanding && (Route == "title" ||
             Route == "map" && !routes.Entering || fighting && battle.Phase == BattlePhase.PlayerTurn);
 
         void CloseTools()
@@ -174,7 +174,7 @@ namespace GameLab.UI
                 Key(9,"해금 목록 예시",()=>loom.PreviewUnlocks());
 #endif
             if (atTitle) Key(10,"무한 모드 준비 테스트",()=>BeginEndless(new AdventurePreparation(3,3,true)));
-            if (onMap || Route == "village")
+            if (onMap)
             {
                 var entries = ui.inventory.library.entries;
                 int n = entries.Length;

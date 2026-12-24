@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -66,38 +65,7 @@ namespace GameLab.UI
         public bool Endless { get; private set; }
         public int RefreshesLeft { get; private set; }
 
-        internal bool OpeningEnchant { get; private set; }
-        bool enchantOffered;
-        BagItem[] starterGear = Array.Empty<BagItem>();
-
-        internal bool CanEnchant(BagItem item) => !OpeningEnchant || Array.IndexOf(starterGear, item) >= 0;
-
-        bool OfferEnchant()
-        {
-            if (!preparation.Enchant || enchantOffered || fightNumber != firstFightNumber || Floor > 0) return false;
-            enchantOffered = true;
-            if (!starterGear.Any(it => Bag.Find(it.Uid)==it && it.Enhancement < InventoryActions.MaxEnhancement)) return false;
-            OpeningEnchant = true;
-            Attempts = 1;
-            lastForged = null;
-            ui.Show("forge");
-            return true;
-        }
-
         int firstFightNumber;
-        void RememberGear()
-        {
-            firstFightNumber = fightNumber;
-            starterGear = Bag.Items.Where(x => ItemLinks.CanEnhance(x.Record)).ToArray();
-        }
-
-        void DepartEnchant()
-        {
-            OpeningEnchant = false;
-            Attempts = 0;
-            lastForged = null;
-            ui.Show("map");
-        }
 
         public bool BeginEndless(AdventurePreparation saved) => BeginEndless(saved, 1);
 
@@ -140,11 +108,10 @@ namespace GameLab.UI
 
         void PrepareBag(bool endless, AdventurePreparation saved)
         {
-            enchantOffered = OpeningEnchant = false;
-            Attempts = 0;
             Endless = endless;
             preparation = endless ? saved : default;
             RefreshesLeft = preparation.FreeRefreshes;
+            ExtraEnchants = preparation.Enchant ? 1 : 0;
             Bag.ResetGrid(preparation.StartCells(initialCells, Bag.MaxWidth, Bag.MaxHeight));
         }
     }

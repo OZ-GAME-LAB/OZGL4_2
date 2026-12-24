@@ -107,6 +107,7 @@ namespace GameLab.UI
             }
             for(int k=0;k<rows.Length;k++){
                 int i=k;
+                rows[k].name.text = MemoryText.Names[i];
                 Listen(rows[k].pick,()=>{
                     if(i==selected || ShowingItems)return;
                     Root.PlayButton(turn);

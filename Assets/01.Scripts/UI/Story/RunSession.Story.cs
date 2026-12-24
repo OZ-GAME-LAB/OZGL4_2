@@ -50,6 +50,14 @@ namespace GameLab.UI
             dialogue.Begin(this,story,floor,()=>{GiveBagTime(12);after?.Invoke();});
         }
 
+        internal event System.Action FirstBattleReady;
+
+        void FirstBattle()
+        {
+            FirstBattleReady?.Invoke();
+            map.Select(map.Available[0]);
+        }
+
         void BeginTravel()
         {
             var node=routes.Selected;

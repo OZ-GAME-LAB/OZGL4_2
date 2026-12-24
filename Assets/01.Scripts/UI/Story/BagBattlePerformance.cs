@@ -197,7 +197,7 @@ namespace GameLab.UI
             }
             bool low=Owner.LowHealth;
             bool dry=run.player.MaxMp>0 && run.player.CurrentMp==0;
-            bool free=!Arriving && !Folded && !grid.IsDragging && run.CanSpeakInBattle;
+            bool free=!run.Guiding && !Arriving && !Folded && !grid.IsDragging && run.CanSpeakInBattle;
             safeTime=free?safeTime+dt:0;
             dryTime=free && dry && !aside && !face.Speaking?dryTime+dt:0;
             waitForRemark-=dt;

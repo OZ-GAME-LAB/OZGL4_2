@@ -33,7 +33,7 @@ namespace GameLab.UI
         void PresentRetire()
         {
             bool show = Endless && !terminal && !inMenu && !resolving && !fighting && finishRoom == null &&
-                !OpeningEnchant && (!arena || !arena.Running);
+                (!arena || !arena.Running);
             if (!show) { if (retire) retire.gameObject.SetActive(false); return; }
             if (!retire)
                 retire = Instantiate(Resources.Load<AdventureRetire>("GameLab/AdventureRetire"), Page.transform, false);

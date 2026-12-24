@@ -190,7 +190,7 @@ namespace OZGL4.Growth
             return (int)Math.Min(int.MaxValue, data.Value(RankOf(save, type)) - data.baseValue);
         }
 
-        /// <summary>출발 전 준비 (추가 칸, 무료 교체, 초기 마력 부여)</summary>
+        /// <summary>출발 전 준비 (추가 칸, 무료 교체, 휴식처 마력 부여 추가 횟수)</summary>
         public AdventurePreparation ReadPreparation() => new AdventurePreparation(
             SavedBonus(MemoryUpgrade.BagCells), SavedBonus(MemoryUpgrade.ShopRefresh),
             SavedBonus(MemoryUpgrade.Enchant) > 0, SavedBonus(MemoryUpgrade.Health), SavedBonus(MemoryUpgrade.Mana));

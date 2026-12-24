@@ -18,10 +18,12 @@ public sealed class GameFlow : MonoBehaviour
         ShowTitle();
     }
 
-    public void NewGame()
+    public void NewGame() => NewGame(showMap: true);
+
+    internal void NewGame(bool showMap)
     {
         player.ResetStatus();
-        ShowMap();
+        Show(title: false, map: showMap, inBattle: false);
     }
 
     public void ShowTitle()

@@ -121,6 +121,10 @@ namespace GameLab.UI
             keycap.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));
             arrow.gameObject.SetActive(!string.IsNullOrEmpty(shortcut));arrow.text=cancel?"×":"→";
         }
+        internal void GuideLine(string line){
+            Say(line);
+            battleSpeech=0;
+        }
         public void Say(string line,bool instant=false){
             if(aside || Poked && !spoken)EndExpression();
             bool visible=!Stitched && !string.IsNullOrWhiteSpace(line);

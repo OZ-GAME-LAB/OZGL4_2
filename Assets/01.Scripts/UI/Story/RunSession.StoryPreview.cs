@@ -47,7 +47,7 @@ namespace GameLab.UI
 
         void StartChapter(int floor,int route)
         {
-            NewGame();
+            if (!BeginAdventure(false, default, preview: true)) return;
             void Replay(int n,params int[] choices)
             {
                 int i=0;

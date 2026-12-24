@@ -56,7 +56,7 @@ namespace Dungeon
     /// </summary>
     public static class MapGenerator
     {
-        public static MapData Generate(int seed, MapRules rules, int? midBossFloor = null)
+        public static MapData Generate(int seed, MapRules rules, int? midBossFloor = null, bool storyStart = false)
         {
             // UnityEngine.Random은 전역 상태라 다른 코드가 호출하면 결과가 바뀐다 → System.Random 사용
             var rng = new System.Random(seed);
@@ -96,7 +96,7 @@ namespace Dungeon
             {
                 int segmentEnd = b - 1;
                 if (segmentEnd >= segmentStart)
-                    DrawPaths(segmentStart, segmentEnd, columns, rules.pathCount, rng, floors, GetOrCreate);
+                    DrawPaths(segmentStart, segmentEnd, columns, rules.pathCount, rng, floors, GetOrCreate, storyStart && segmentStart == 1);
                 segmentStart = b + 1;
             }
 
@@ -127,16 +127,16 @@ namespace Dungeon
         // ───────────── 길 그리기 ─────────────
 
         private static void DrawPaths(int fromFloor, int toFloor, int columns, int pathCount, System.Random rng,
-            Dictionary<int, MapNode>[] floors, Func<int, int, MapNode> getOrCreate)
+            Dictionary<int, MapNode>[] floors, Func<int, int, MapNode> getOrCreate, bool storyStart)
         {
             int firstStart = -1;
             var steps = new List<int>(3);
 
             for (int p = 0; p < pathCount; p++)
             {
-                // 시작 열: 첫 두 길은 서로 다른 곳에서 출발 (슬더슬 규칙)
-                int lane = rng.Next(columns);
-                if (p == 1 && columns > 1)
+                // 스토리만 중앙의 한 전투에서 출발해 2층에서 갈라진다.
+                int lane = storyStart ? columns / 2 : rng.Next(columns);
+                if (!storyStart && p == 1 && columns > 1)
                     while (lane == firstStart) lane = rng.Next(columns);
                 if (p == 0) firstStart = lane;
 
@@ -147,7 +147,13 @@ namespace Dungeon
                     steps.Clear();
                     for (int d = -1; d <= 1; d++)
                         if (lane + d >= 0 && lane + d < columns) steps.Add(d);
-                    Shuffle(steps, rng);
+                    if (storyStart && f == 1)
+                    {
+                        int direction = steps[p % steps.Count];
+                        steps.Clear();
+                        steps.Add(direction);
+                    }
+                    else Shuffle(steps, rng);
 
                     int nextLane = lane;   // 직진은 절대 엇갈리지 않으므로 마지막 대안
                     foreach (int d in steps)

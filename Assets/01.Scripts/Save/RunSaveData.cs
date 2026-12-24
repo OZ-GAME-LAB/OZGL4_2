@@ -30,6 +30,9 @@ namespace OZGL4.Save
         // 출발할 때 확정된 준비 강화와 남은 무료 새로고침
         public int extraCells, freeRefreshes, refreshesLeft;
         public bool enchant;
+        // 이전 저장은 이미 출발할 때 기회를 받았으므로 기본값 0을 유지한다.
+        public int extraEnchants;
+        public bool beforeFirstBattle;
 
         // 투기장 해금과 이번 판 입장 여부
         public bool arenaUnlocked, arenaUsed;

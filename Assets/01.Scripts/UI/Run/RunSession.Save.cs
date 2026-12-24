@@ -25,7 +25,7 @@ namespace GameLab.UI
         internal bool CanCheckpoint => Route == "map" && !terminal && !resolving && finishRoom == null &&
             !Reading && !routes.Entering && map.Available.Count > 0;
 
-        // 지도 화면에 있을 때(CanCheckpoint)만 부른다
+        // 지도에서 또는 첫 대화를 마치고 전투 칸에 들어가기 직전에 부른다.
         internal RunSaveData CaptureRun()
         {
             return new RunSaveData
@@ -52,6 +52,8 @@ namespace GameLab.UI
                 extraCells = preparation.ExtraCells,
                 freeRefreshes = preparation.FreeRefreshes,
                 enchant = preparation.Enchant,
+                extraEnchants = ExtraEnchants,
+                beforeFirstBattle = !Endless && map.Current == null && map.Available.Count == 1 && story?.Read(1) == true,
                 refreshesLeft = RefreshesLeft,
                 arenaUnlocked = arena && arena.UnlockedThisRun,
                 arenaUsed = arena && arena.UsedThisRun,
@@ -160,6 +162,9 @@ namespace GameLab.UI
                 data.endless && (string.IsNullOrEmpty(data.threads.run) || !PlayerAnimation.Available(data.adventurer))) return false;
             if (!BuildMap(data.map, out var mapData, out var node) || !TrialBag().RestoreRun(data.bag, FindGear)) return false;
 
+            if (data.beforeFirstBattle && (data.endless || node != null || !data.story.active ||
+                !data.story.read.Contains(1) || mapData.Floors[0].Count != 1 || mapData.Floors[0][0].Type != NodeType.Fight))
+                return false;
             savedMap = mapData;
             current = node;
             return true;
@@ -196,11 +201,7 @@ namespace GameLab.UI
             resolving = false;
             ui.testBag.Close();
 
-            // 출발 전 마력 부여는 이미 지나간 단계
-            enchantOffered = true;
-            OpeningEnchant = false;
-            Attempts = 0;
-            starterGear = Array.Empty<BagItem>();
+            ExtraEnchants = data.endless && data.enchant ? Mathf.Clamp(data.extraEnchants, 0, 1) : 0;
             preparation = new AdventurePreparation(data.extraCells, data.freeRefreshes, data.enchant);
             RefreshesLeft = data.refreshesLeft;
 
@@ -224,7 +225,7 @@ namespace GameLab.UI
             firstFightNumber = data.firstFightNumber;
 
             // 플레이어와 투기장을 새 판 상태로 만든 뒤 저장된 값을 얹는다
-            flow.NewGame();
+            flow.NewGame(showMap: !data.beforeFirstBattle);
             if (data.endless)
             {
                 RunMode.BeginEndless();
@@ -239,7 +240,8 @@ namespace GameLab.UI
 
             Endless = data.endless;
             ObserveBagAwards();
-            ui.Show("map");
+            if (data.beforeFirstBattle) map.Select(map.Available[0]);
+            else ui.Show("map");
             return true;
         }
 

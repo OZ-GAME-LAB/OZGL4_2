@@ -172,6 +172,7 @@ namespace GameLab.UI
         }
         public void Show(string route, bool remember=false)
         {
+            if (Run && route == "village") route = "map";
             if(Touring && !presenting)StopTour();
             if(remember && inventory && (route=="expand" || route=="expand/storage")){
                 if(!LiveBag)Show("bag",true);

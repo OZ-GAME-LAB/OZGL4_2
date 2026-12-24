@@ -22,6 +22,18 @@ namespace GameLab.UI
         internal static ThreadBadge Create(string prefab, Transform parent) =>
             Instantiate(Resources.Load<ThreadBadge>("GameLab/" + prefab), parent, false);
 
+        // 재봉실과 마력 부여의 수량 설명은 같은 패널을 쓴다. 지갑과 획득 연출은 복제하지 않는다.
+        internal static RectTransform CreateBalanceTip(Transform parent, out TMP_Text heading, out TMP_Text breakdown)
+        {
+            var source = Resources.Load<ThreadBadge>("GameLab/ThreadBalance");
+            var panel = Instantiate(source.tip, parent, false);
+            panel.gameObject.SetActive(false);
+            panel.alpha = 1;
+            heading = panel.transform.GetChild(source.summary.transform.GetSiblingIndex()).GetComponent<TMP_Text>();
+            breakdown = panel.transform.GetChild(source.detail.transform.GetSiblingIndex()).GetComponent<TMP_Text>();
+            return (RectTransform)panel.transform;
+        }
+
         internal float Award(UiRoot root, long delta, bool boss)
         {
             gameObject.SetActive(true);

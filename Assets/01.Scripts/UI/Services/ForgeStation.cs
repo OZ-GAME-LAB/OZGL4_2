@@ -36,7 +36,7 @@ namespace GameLab.UI
 
         public int Price => show && show.Run ? 0 : previewFee;
         internal bool Busy=>remaining>0;
-        bool Eligible(BagItem item)=>item!=null && (!show.Run || show.Run.CanEnchant(item)) && ItemLinks.CanEnhance(item.Record) && item.Enhancement<Limit;
+        bool Eligible(BagItem item)=>item!=null && ItemLinks.CanEnhance(item.Record) && item.Enhancement<Limit;
 
         public void Open(UiShowcase owner,BagItem preferred,int gold,bool fromBag)
         {
@@ -170,9 +170,7 @@ namespace GameLab.UI
                 portrait.rectTransform.sizeDelta=Vector2.one*size;
                 InventoryRadiance.Apply(portrait,Library.Effect(rank,show.root.reduceMotion));
                 string category=ItemText.Type(data);
-                card.category.text=UsesAttempts && Attempts>0
-                    ?$"{category}   <color=#987952>·</color>   마력 부여 {Attempts}회 가능"
-                    :category;
+                card.category.text=category;
                 card.title.text=data.displayName+(rank>0?"  <color=#F4C57C>+"+rank+"</color>":"");
                 card.current.text=result?"부여 전":rank==0?"현재":"현재   +"+rank;
                 card.next.text=result?"부여 완료   +"+rank:"부여 후   +"+(rank+1);
@@ -195,14 +193,14 @@ namespace GameLab.UI
             submit.control.button.interactable=compare && !poor;
             if(UsesAttempts){
                 int left=Attempts;
+                string kind=has ? card.category.text+"   <color=#987952>·</color>   " : "";
+                card.category.text=$"{kind}<link=enchant>마력 부여 {left}회</link>";
                 submit.control.button.interactable=compare && left>0;
                 submit.texts[0].text=busy?"부여 완료":left==0?"횟수 소진":max?"최대 단계":has?"마력 부여":"부여 불가";
                 if(left==0 && !has){card.title.text="마력 부여를 마쳤어요.";card.note.text="지도로 돌아가세요.";}
                 if(has)card.note.text=busy?"장비에 마력을 부여했어요.":left==0?"이곳에서 마력 부여를 마쳤어요.":
                     max?"다른 장비를 골라 보세요.":"마력을 부여하면 이곳에서 휴식할 수 없어요.";
             }
-            if(show.Run && show.Run.OpeningEnchant)
-                card.note.text=Spent?"마력 부여를 마쳤어요. 던전에 입장하세요.":"검과 방패 중 하나에 마력을 부여할 수 있어요.";
             submit.control.Refresh();
             if(!Busy && (Spent || resultSample))
                 card.FinishActions(show.currentPanel.Find("control_j-btn_2"),submit);

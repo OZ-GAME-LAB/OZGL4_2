@@ -10,7 +10,7 @@ namespace OZGL4.Save
     /// 진행 중인 판의 자동 저장과 타이틀의 이어하기.
     /// 씬의 빈 오브젝트에 직접 붙인 씬에서만 동작한다. 실게임 UI(UiShowcase + RunSession)가 있는 씬에 하나만 둔다.
     ///
-    /// 지도 화면에 있을 때의 상태만 저장한다. 다음 칸을 고를 수 있게 된 순간과, 지도에서 가방이나 골드가 바뀐 뒤에 쓴다.
+    /// 스토리 첫 대화가 끝날 때 전투 직전 상태를 저장하고, 이후에는 지도에서 저장한다. 다음 칸을 고를 수 있게 된 순간과, 지도에서 가방이나 골드가 바뀐 뒤에 쓴다.
     /// 전투, 상점, 이벤트 도중에 꺼지면 그 칸에 들어가기 전의 지도로 돌아가 다음 칸을 다시 고른다.
     /// 종료 신호를 기다리지 않고 그때그때 파일에 쓰므로 강제 종료에도 마지막 저장이 남는다.
     /// 쓰러지거나 최종 클리어하거나 모험을 포기하면 종료 상태를 기록한다.
@@ -83,6 +83,7 @@ namespace OZGL4.Save
             file = new RunSaveFile();
             ui = showcase;
             session = showcase.Run;
+            session.FirstBattleReady += SaveOpening;
             session.map.AvailableChanged += PathsChanged;
             session.player.HpChanged += StatusChanged;
             session.combat.Gold.Changed += GoldChanged;
@@ -100,6 +101,7 @@ namespace OZGL4.Save
         {
             if (active == this) active = null;
             if (!session) return;
+            session.FirstBattleReady -= SaveOpening;
             session.map.AvailableChanged -= PathsChanged;
             if (session.player) session.player.HpChanged -= StatusChanged;
             if (session.combat) session.combat.Gold.Changed -= GoldChanged;
@@ -147,21 +149,29 @@ namespace OZGL4.Save
             else if (owned && written != null && threadRevision != session.ThreadRevision) SaveThreads();
         }
 
+        void SaveOpening()
+        {
+            if (resumeOnStart && session.IsPracticeRun) return;
+            if (atTitle) { atTitle = false; TitleChanged(); }
+            Write(session.CaptureRun());
+        }
+
         void SaveOnMap() => Write(session.CaptureRun());
 
         // 재봉실은 지급 즉시 영구 저장되므로, 이미 받은 층이라는 기록만 판 저장에 바로 덧붙인다
         void SaveThreads()
         {
             written.threads = session.CaptureThreads();
-            Write(written);
+            Write(written, threadsOnly: true);
         }
 
-        void Write(RunSaveData data)
+        void Write(RunSaveData data, bool threadsOnly = false)
         {
             if (!file.Write(data)) { dirty = true; nextTry = Time.unscaledTime + RetrySeconds; return; }
             written = data;
             owned = true;
-            dirty = false;
+            // 귀환 연출 중에는 이전 지도에 재봉실만 반영한다. 새 위치와 장비를 저장할 예약은 남긴다.
+            if (!threadsOnly) dirty = false;
             threadRevision = session.ThreadRevision;
         }
 

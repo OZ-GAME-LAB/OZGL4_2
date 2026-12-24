@@ -6,29 +6,17 @@ namespace GameLab.UI
     // 진행 상태를 보관하지 않고 현재 패널에 전달받은 값만 표시한다.
     internal static class RunRoomView
     {
-        internal static void Village(UiPanel page, int hp, int maxHp, int maxMp,
-            int usedCells, int openCells, bool offerEnchant)
-        {
-            SetLabels(page, "panel_j-stats_0", "체력", $"{hp} / {maxHp}",
-                "최대 마나", maxMp.ToString(), "수납칸", $"{usedCells} / {openCells}");
-
-            var codex = page.Find("control_j-btn_3");
-            if (codex?.control && codex.control.command == "go:codex")
-            {
-                codex.anchor.gameObject.SetActive(false);
-                var enter = page.Find("control_j-btn_4").anchor;
-                enter.anchoredPosition = new Vector2(enter.anchoredPosition.x, -730);
-            }
-            Button(page, 4, offerEnchant ? "출발 전 마력 부여" : "던전 입장", "go:map");
-        }
-
-        internal static void Rest(UiPanel page, int hp, int maxHp, int amount)
+        internal static TMPro.TMP_Text Rest(UiPanel page, int hp, int maxHp, int amount, int attempts)
         {
             SetLabels(page, "panel_j-stats_0", "현재 체력", $"{hp} / {maxHp}",
                 "회복량", "+" + amount, "휴식 후", (hp + amount).ToString());
             page.GetComponentInChildren<RestGauge>(true).Display(hp, amount, maxHp);
+            var choice = page.Find("control_j-btn_0").anchor;
+            var count = choice.Find("Panel/Action").GetComponent<TMPro.TMP_Text>();
+            count.text = $"<link=enchant>{attempts}회</link>";
             Button(page, 0, "마력 부여", "go:forge");
             Button(page, 1, amount > 0 ? "휴식하기" : "그냥 지나가기", "rest");
+            return count;
         }
 
         internal static void SetLabels(UiPanel page, string key, params string[] values)

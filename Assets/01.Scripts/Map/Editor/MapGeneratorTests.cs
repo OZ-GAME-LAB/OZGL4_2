@@ -43,6 +43,24 @@ namespace Dungeon.Tests
         }
 
         [Test]
+        public void 스토리_첫_전투가_끝나면_2층에서_길을_고른다()
+        {
+            var rules = new MapRules();
+            for (int seed = 0; seed < 100; seed++)
+            {
+                var story = MapGenerator.Generate(seed, rules, storyStart: true);
+                Assert.IsEmpty(MapValidator.Validate(story, rules), $"시드 {seed}");
+                Assert.AreEqual(1, story.Floors[0].Count);
+                var first = story.Floors[0][0];
+                Assert.AreEqual(NodeType.Fight, first.Type);
+                Assert.AreEqual(rules.columns / 2, first.Lane);
+                Assert.That(first.Next.Count, Is.InRange(2, 3));
+                CollectionAssert.AreEquivalent(story.Floors[1], first.Next);
+                Assert.GreaterOrEqual(MapGenerator.Generate(seed, rules).Floors[0].Count, 2);
+            }
+        }
+
+        [Test]
         public void 같은_시드면_같은_지도()
         {
             var rules = new MapRules();
@@ -106,7 +124,7 @@ namespace Dungeon.Tests
         }
 
         [Test]
-        public void 모든_칸_종류가_나온다()
+        public void 기본_지도에는_일반_칸과_보스만_나온다()
         {
             var rules = new MapRules();
             var seen = new HashSet<NodeType>();
@@ -114,8 +132,10 @@ namespace Dungeon.Tests
                 foreach (var floor in MapGenerator.Generate(seed, rules).Floors)
                     foreach (var node in floor) seen.Add(node.Type);
 
-            foreach (NodeType type in System.Enum.GetValues(typeof(NodeType)))
-                Assert.IsTrue(seen.Contains(type), $"{MapValidator.TypeName(type)} 칸이 200판 동안 한 번도 안 나옴");
+            // 투기장과 엘리트는 기본 지도를 만든 뒤 무한 모드의 ChallengePaths가 배치한다.
+            CollectionAssert.AreEquivalent(new[] {
+                NodeType.Fight, NodeType.Random, NodeType.Rest, NodeType.Shop, NodeType.MidBoss, NodeType.FinalBoss
+            }, seen);
         }
 
         [Test]
@@ -154,23 +174,26 @@ namespace Dungeon.Tests
         {
             var rules = new MapRules();
             var map = MapGenerator.Generate(7, rules);
-            // 6층(보스와 상관없는 층)에서 Lane 이 붙어 있는 두 칸을 찾아 X자 선을 추가
-            var floor = map.Floors[5];
-            var above = map.Floors[6];
-            for (int i = 0; i + 1 < floor.Count; i++)
+            // 7층은 중간 보스 한 칸이다. 일반 층에서 대각선 두 개를 그릴 자리를 찾는다.
+            for (int f = 0; f + 1 < map.FloorCount; f++)
             {
-                var left = floor[i];
-                var right = floor[i + 1];
-                if (right.Lane != left.Lane + 1) continue;
-                var upLeft = above.Find(n => n.Lane == left.Lane);
-                var upRight = above.Find(n => n.Lane == right.Lane);
-                if (upLeft == null || upRight == null) continue;
-                left.Next.Add(upRight);
-                right.Next.Add(upLeft);
-                Assert.IsNotEmpty(MapValidator.Validate(map, rules));
-                return;
+                var floor = map.Floors[f];
+                var above = map.Floors[f + 1];
+                for (int i = 0; i + 1 < floor.Count; i++)
+                {
+                    var left = floor[i];
+                    var right = floor[i + 1];
+                    if (right.Lane != left.Lane + 1) continue;
+                    var upLeft = above.Find(n => n.Lane == left.Lane);
+                    var upRight = above.Find(n => n.Lane == right.Lane);
+                    if (upLeft == null || upRight == null) continue;
+                    left.Next.Add(upRight);
+                    right.Next.Add(upLeft);
+                    Assert.IsTrue(MapValidator.Validate(map, rules).Exists(error => error.Contains("엇갈림")));
+                    return;
+                }
             }
-            Assert.Inconclusive("이 시드에서는 X자 선을 만들 자리가 없음");
+            Assert.Fail("이 시드에서는 X자 선을 만들 자리가 없음");
         }
     }
 }

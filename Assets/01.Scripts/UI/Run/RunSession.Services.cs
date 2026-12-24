@@ -8,7 +8,12 @@ namespace GameLab.UI
     {
         [Header("휴식처 강화")]
         [Min(1)] public int upgradesPerRest=1;
-        public int Attempts {get;private set;}
+        int restEnchants;
+        float nextEnchant;
+        internal int ExtraEnchants { get; private set; }
+        public int Attempts => restEnchants + ExtraEnchants;
+        TMPro.TMP_Text restCount, enchantHeading, enchantBreakdown;
+        RectTransform enchantTip;
         BagItem lastForged;
         bool forged=>lastForged!=null;
         MerchantCounter market;
@@ -18,10 +23,43 @@ namespace GameLab.UI
             market=Array.Find(ui.panels,p=>p.screenId=="shop").GetComponent<MerchantCounter>();
             forge=Array.Find(ui.panels,p=>p.screenId=="forge").GetComponent<ForgeStation>();
             market.ResetStock();
+            restEnchants=0;
             lastForged=null;
         }
 
-        void BeginRest(){Attempts=Mathf.Max(1,upgradesPerRest);lastForged=null;}
+        void BeginRest()
+        {
+            restEnchants = Mathf.Max(1, upgradesPerRest);
+            nextEnchant = 0;
+            lastForged = null;
+        }
+
+        void HideEnchantTip()
+        {
+            if (enchantTip && enchantTip.gameObject.activeSelf) enchantTip.gameObject.SetActive(false);
+        }
+
+        void CheckEnchantTip()
+        {
+            var label = Route switch { "rest" => restCount, "forge" => forge.card.category, _ => null };
+            if (!label || !label.isActiveAndEnabled || label.textInfo.linkCount == 0 ||
+                Root.CapturesGameInput || forge.Busy || UnityEngine.InputSystem.Mouse.current is not { } mouse ||
+                TMPro.TMP_TextUtilities.FindIntersectingLink(label, mouse.position.ReadValue(), null) < 0)
+            {
+                HideEnchantTip();
+                return;
+            }
+            if (!enchantTip)
+                enchantTip = ThreadBadge.CreateBalanceTip(Root.tooltipLayer, out enchantHeading, out enchantBreakdown);
+            if (!enchantTip.gameObject.activeSelf)
+            {
+                enchantHeading.text = $"마력 부여     {Attempts}회";
+                enchantBreakdown.text = $"휴식처 기본   {restEnchants}회\n영구 강화   +{ExtraEnchants}회";
+                enchantTip.gameObject.SetActive(true);
+                enchantTip.SetAsLastSibling();
+            }
+            BattleItemTip.PlaceByPointer(enchantTip, label.canvas, label.rectTransform);
+        }
 
         void EnterShop(MapNode node,Action leave)
         {
@@ -45,20 +83,13 @@ namespace GameLab.UI
         void PresentForge(BagItem item)
         {
             forge.Open(ui, item ?? lastForged, Wallet.Gold, false);
-            var caption = OpeningEnchant
-                ? (forged ? "던전 입장" : "강화 없이 출발")
-                : (forged ? UiShowcase.MapReturnCaption : "휴식처로 돌아가기");
+            var caption = forged ? UiShowcase.MapReturnCaption : "휴식처로 돌아가기";
             Button(2, caption, "forge-back");
         }
 
         void LeaveForge()
         {
             if(forge.Busy)return;
-            if(OpeningEnchant)
-            {
-                if(!ui.visits || !ui.visits.Depart(DepartEnchant)) DepartEnchant();
-                return;
-            }
             if(forged)Depart();
             else ui.Show("rest");
         }
@@ -75,14 +106,18 @@ namespace GameLab.UI
                     if(forge.Busy)return true;
                     if(key=="forge-back"){LeaveForge();return true;}
                     if(key!="forge")break;
-                    if(Attempts<=0 || !forge.CanSubmit(Wallet.Gold) || !CanEnchant(forge.Selected))return true;
+                    if(finishRoom==null || Attempts<=0 || Time.unscaledTime < nextEnchant || !forge.CanSubmit(Wallet.Gold))return true;
                     var chosen=forge.Selected;
                     if(!Bag.TryEnhance(chosen,InventoryActions.MaxEnhancement)){forge.Reject();return true;}
+                    // 연출을 건너뛸 때도 한 번의 더블 클릭으로 두 횟수를 쓰지 않는다.
+                    nextEnchant = Time.unscaledTime + .3f;
+                    bool first = !forged;
                     lastForged=chosen;
-                    Attempts--;
-                    Button(2,OpeningEnchant?"던전 입장":UiShowcase.MapReturnCaption,"forge-back");
+                    if (restEnchants > 0) restEnchants--;
+                    else ExtraEnchants--;
+                    Button(2,UiShowcase.MapReturnCaption,"forge-back");
                     forge.Complete(Wallet.Gold);
-                    if(!OpeningEnchant)AfterForge();
+                    if(first)AfterForge();
                     return true;
             }
             return false;

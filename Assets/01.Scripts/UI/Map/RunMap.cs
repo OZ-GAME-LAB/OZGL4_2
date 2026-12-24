@@ -451,6 +451,8 @@ namespace GameLab.UI
     {
         public RunMap routes;
 
+        float travelAfter;
+
         void PresentMap()
         {
             routes.Present(Page, map, Root.reduceMotion, Endless ? loop : 0);
@@ -462,6 +464,7 @@ namespace GameLab.UI
             if (routes.Entering) return true;
             if (command == "center") { routes.Center(); return true; }
             if (command != "travel") return false;
+            if (Time.unscaledTime < travelAfter) return true;
             if (routes.Selected?.Type == NodeType.Arena) ShowInvitation();
             else BeginTravel();
             return true;

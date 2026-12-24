@@ -83,6 +83,8 @@ namespace GameLab.UI
 
         void OnDisable()
         {
+            HideEnchantTip();
+            StopGuide(false);
             StopObservingAwards();
             presentingAwards=false;
             EndAside();
@@ -125,7 +127,7 @@ namespace GameLab.UI
             ui.Show("title");
         }
 
-        bool BeginAdventure(bool endless, AdventurePreparation saved, int number = 1)
+        bool BeginAdventure(bool endless, AdventurePreparation saved, int number = 1, bool preview = false)
         {
             if (!endless) number = 1;
             if (endless && (Threads == null || !Threads.OwnsAdventurer(number) || !CanEquip(number, saved))) return false;
@@ -146,7 +148,7 @@ namespace GameLab.UI
                 ToTitle();
                 return false;
             }
-            RememberGear();
+            firstFightNumber = fightNumber;
             Level.ResetLevel();
             Wallet.WithdrawUpTo(Wallet.Gold);
             Wallet.Deposit(startMoney);
@@ -161,8 +163,9 @@ namespace GameLab.UI
             StartRecords();
             ObserveBagAwards();
             // 출발할 때 이전 모드의 특수 칸을 물려받지 않고 지도를 원래 시드로 복원
-            map.Generate(map.Data!=null && map.Current==null ? map.Data.Seed : 0);
-            flow.NewGame();
+            bool openingStory = story != null && !preview;
+            map.Generate(map.Data!=null && map.Current==null ? map.Data.Seed : 0, openingStory);
+            flow.NewGame(showMap: !openingStory);
             // StatusReset에서 영구 강화가 적용됐다. 새 판에만 직업별 차이를 더한다.
             if (number != 1)
             {
@@ -171,7 +174,13 @@ namespace GameLab.UI
                 int mp = Mathf.Min(player.MaxMpLimit, player.MaxMp + kit.Mana);
                 player.RestoreRun(hp, hp, mp, mp);
             }
-            ui.Show("village");
+            if (openingStory) ReadStory(1, FirstBattle);
+            else if (!preview)
+            {
+                // 모험가 확정 버튼을 연달아 눌러도 1층으로 바로 이동하지 않는다.
+                travelAfter = Time.unscaledTime + .35f;
+                ui.Show("map");
+            }
             return true;
         }
 
@@ -204,6 +213,7 @@ namespace GameLab.UI
             if(battlePanel.battle.turnBanner)
                 battlePanel.battle.turnBanner.Bind(battle,combat.GetComponent<OZGL4.Monsters.ChaTierView>(),battlePanel,Root);
             BeginSequence(BossShot.Intro);
+            StartGuide();
         }
 
         void BattleLabels()
@@ -256,6 +266,7 @@ namespace GameLab.UI
         {
             if(inMenu)Resume();
             if(resolving || !fighting)return;
+            StopGuide(true);
             CloseBattleRecord();
             resolving=true;
             fighting=false;
@@ -430,6 +441,7 @@ namespace GameLab.UI
         {
             if(finishRoom==null)return;
             var complete=heal?recover:finishRoom;
+            restEnchants=0;
             finishRoom=recover=null;
             if (arenaBody == null) AwardFloor();
             // 투기장: 결과 창을 닫을 때 투기장 글을 지운다
@@ -483,14 +495,13 @@ namespace GameLab.UI
                 logbook=Instantiate(Resources.Load<AdventureJournal>("GameLab/AdventureJournal"),Root.popupLayer,false);
             string place=ui.active.screen switch
             {
-                "village"=>"성문 앞 광장",
                 "shop"=>"상점",
                 "forge"=>"마력 부여",
                 _=>"탐험 지도"
             };
             string mode=Endless?$"무한 모드   ·   {loop}회차":"스토리 모드";
-            bool before=Floor==0 && (ui.active.screen=="village" || OpeningEnchant);
-            string progress=before?"출발 준비":Floor>0?$"제{Floor}층":"던전 입구";
+            bool before=Floor==0;
+            string progress=before?"던전 입구":$"제{Floor}층";
             logbook.Present(Root,Endless,mode,progress+"   ·   "+place,journey,won,kills,
                 arenaVictories,player.MaxMp,Bag.OpenCount,journal,before);
         }
@@ -502,12 +513,8 @@ namespace GameLab.UI
                 case "title":
                     if(!Page.TryGetComponent<TitleMenu>(out _))AddDressing();
                     break;
-                case "village":
-                    RunRoomView.Village(Page, player.CurrentHp, player.MaxHp, player.MaxMp,
-                        Bag.UsedCount, Bag.OpenCount, preparation.Enchant && !enchantOffered);
-                    break;
                 case "rest":
-                    RunRoomView.Rest(Page, player.CurrentHp, player.MaxHp, restAmount);
+                    restCount = RunRoomView.Rest(Page, player.CurrentHp, player.MaxHp, restAmount, Attempts);
                     break;
                 case "event":
                     // 투기장: 결과 창. 투기장 글이 있을 때만 쓰고, 아래 기존 길가 이벤트 화면은 그대로
@@ -576,8 +583,8 @@ namespace GameLab.UI
                 if(id=="variant:start"){ToTitle();return RunCommandResult.Handled;}
                 return RunCommandResult.ContinueInUi;
             }
-            if(screen=="village" && id=="go:map" && OfferEnchant())return RunCommandResult.Handled;
             if(screen=="reward")return RunCommandResult.Handled;
+            if(id=="go:forge" && (screen!="rest" || finishRoom==null))return RunCommandResult.Handled;
             if(screen=="rest" && id=="rest"){Depart(true);return RunCommandResult.Handled;}
             if(screen=="event" && id=="leave"){Depart();return RunCommandResult.Handled;}
             if (screen == "bag" && id == "action" && !Bag.IsExpanding && !ui.inventory.Sorting)
@@ -621,6 +628,8 @@ namespace GameLab.UI
 #endif
             RetryThreads();
             JourneyTick();
+            UpdateGuide();
+            CheckEnchantTip();
             if(Reading)return;
             if(Opening){
                 if(Keyboard.current?.escapeKey.wasPressedThisFrame==true)ui.Loot.SkipOpening();

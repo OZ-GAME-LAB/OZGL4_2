@@ -58,10 +58,12 @@ namespace Dungeon
                 ? floor : rules.midBossFloorNumber;
         }
 
-        public void Generate(int newSeed)
+        public void Generate(int newSeed) => Generate(newSeed, false);
+
+        internal void Generate(int newSeed, bool storyStart)
         {
             int useSeed = newSeed != 0 ? newSeed : Environment.TickCount;
-            Data = MapGenerator.Generate(useSeed, rules, ResolveMidBossFloor());
+            Data = MapGenerator.Generate(useSeed, rules, ResolveMidBossFloor(), storyStart);
             Current = null;
 
             if (logMap) Debug.Log(ToText(Data));
