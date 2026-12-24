@@ -23,6 +23,37 @@ namespace GameLab.UI
         bool finalApproach,fromMarketRoad;
         static readonly string[] Visits={"battle","event","shop","rest","enemy/elite","enemy","enemy/final"};
 
+        // 공용 화면 이동으로 이어지는 명령은 false를 반환한다.
+        bool HandlePreviewCommand(string command)
+        {
+            switch (command)
+            {
+                case "journal" when rehearsal:
+                    PreviewJournal();
+                    return true;
+                case "apply" when rehearsal && active.screen == "settings":
+                    CommitOptions(false);
+                    break;
+                case "go:map" when visits:
+                    return visits.Depart(() => Show("map/camp"));
+                case "start" when active.screen == "title":
+                    if (currentPanel.TryGetComponent<TitleMenu>(out var menu))
+                    {
+                        menu.Choose(() => { ResetPreview(); Show(rehearsal ? "village" : "dialogue"); });
+                        return true;
+                    }
+                    ResetPreview();
+                    break;
+                case "new" when active.screen == "result":
+                    ResetPreview();
+                    break;
+                case "restart" when Current == "battle/menu":
+                    RestartPreview();
+                    return true;
+            }
+            return false;
+        }
+
         void ResetPreview()
         {
             foreach(var panel in panels)

@@ -295,8 +295,9 @@ namespace GameLab.UI
         public void Back()
         {
             if(!Run && forge && forge.Busy)return;
-            if(Run && active?.screen=="settings")(root.muted,root.volume,fullscreen)=settingsSnapshot;
-            if(Run && Run.Back())return;
+            if (active?.screen == "settings")
+                (root.muted, root.volume, fullscreen) = settingsSnapshot;
+            if (Run && Run.Back()) return;
             if(active.screen=="codex" && currentPanel.TryGetComponent<CodexBinding>(out var binding)){
                 binding.Close(LeaveJournal);
                 return;
@@ -307,8 +308,7 @@ namespace GameLab.UI
             if(Current=="battle/menu"){ResumePreview();return;}
             if(InBattle){Show("battle/menu",true);return;}
             if(active.screen=="settings"){
-                (root.muted,root.volume,fullscreen)=settingsSnapshot;
-                if(rehearsal && pauseState!=null){ResumePreview();return;}
+                if(!Run && rehearsal && pauseState!=null){ResumePreview();return;}
                 if(!CanReturn){Show(StartRoute);return;}
             }
             if(Current=="title/exit"){Show("title",true);return;}
@@ -321,29 +321,25 @@ namespace GameLab.UI
         }
         public void Handle(string command)
         {
-            if(!Run && (forge && forge.Busy || Loot?.Opening==true))return;
-            if(Run && (root.IsBlocked || string.IsNullOrEmpty(command) || Run.Command(command)))return;
+            if (Run)
+            {
+                if (root.IsBlocked || string.IsNullOrEmpty(command) || Run.Command(command)) return;
+            }
+            else if ((forge && forge.Busy) || Loot?.Opening == true) return;
+
             if(Touring && !presenting)StopTour();
             if(victory){if(command=="claim")ContinueVictory();return;}
             if(root.IsBlocked||string.IsNullOrWhiteSpace(command))return;
-            if(rehearsal && command=="journal"){PreviewJournal();return;}
-            if(rehearsal && command=="apply" && active.screen=="settings")CommitOptions(false);
+            if (!Run && HandlePreviewCommand(command)) return;
             if(command=="organize" && inventory){
                 Show("bag",true);
                 inventory.Organize();
                 return;
             }
             if(command=="go:forge" && visits && visits.ToFont())return;
-            if(!Run && command=="go:map" && visits && visits.Depart(()=>Show("map/camp")))return;
             if(active.screen=="codex" && command=="go:village" || active.screen=="settings" && command=="go:title"){Back();return;}
             if(command=="pause" && (!InBattle || Current=="battle/menu" || resultAt>=0))return;
             if(command=="apply" && active.screen=="settings")settingsSnapshot=(root.muted,root.volume,fullscreen);
-            if(command=="start" && !Run && active.screen=="title" && currentPanel.TryGetComponent<TitleMenu>(out var menu)){
-                menu.Choose(()=>{ResetPreview();Show(rehearsal?"village":"dialogue");});
-                return;
-            }
-            if(command=="start" && active.screen=="title" || command=="new" && active.screen=="result")ResetPreview();
-            if(command=="restart" && Current=="battle/menu"){RestartPreview();return;}
             if(currentPanel.TryGetComponent<UiEntrance>(out var entrance))entrance.Finish();
             lastAction=command;
             if(!command.StartsWith("target:")&&command!="action")Request?.Invoke(command);
