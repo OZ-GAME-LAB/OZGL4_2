@@ -7,6 +7,61 @@ namespace GameLab.UI
 {
     internal static class MarketCatalog
     {
+        // 직전 진열에 없던 상품을 우선한다. 교체할 수 없으면 기존 재고를 유지한다.
+        internal static bool TrySelect(ItemData[] pool, int wanted, float progress, System.Random rng,
+            MerchantStock previous, out ItemData[] goods, out ItemData[] recommendations)
+        {
+            IEnumerable<ItemData> Order(IGrouping<ItemCategory, ItemData> group) => group.Key switch
+            {
+                ItemCategory.Weapon => ItemSupplyTable.Weapons(group, progress, rng),
+                ItemCategory.Gem or ItemCategory.Armor or ItemCategory.Support => ShelfOrder(group, progress, rng),
+                _ => group
+            };
+
+            // 각 분류에서 하나씩 번갈아 진열. 연계 후보까지 같은 추첨 순서 사용.
+            var ordered = pool.OrderBy(_ => rng.Next()).GroupBy(x => x.Data.category)
+                .SelectMany(g => Order(g).Select((data, index) => (data, index)))
+                .OrderBy(p => p.index).Select(p => p.data).ToArray();
+            if (previous != null)
+            {
+                // 이미 구매해서 비어 있는 칸도 직전 진열 목록에 포함
+                var fresh = ordered.Where(x => !previous.WasDisplayed(x)).ToArray();
+                if (fresh.Length == 0 && previous.RemainingProducts >= Mathf.Min(wanted, ordered.Length))
+                {
+                    goods = recommendations = null;
+                    return false;
+                }
+                if (fresh.Length >= wanted) ordered = fresh;
+                else ordered = ordered.OrderBy(previous.WasDisplayed).ToArray();
+            }
+            goods = ordered.Take(Mathf.Max(1, wanted)).ToArray();
+            recommendations = previous == null ? ordered : ordered.Where(x => !previous.WasDisplayed(x)).ToArray();
+            return true;
+        }
+
+        // 보스 직전까지 1·2·3티어 가중치 6:3:1 → 1:3:6. 품목 수가 많은 티어도 같은 기준으로 추첨
+        static IEnumerable<ItemData> ShelfOrder(IEnumerable<ItemData> shuffled,float progress,System.Random rng)
+        {
+            int low=Mathf.RoundToInt(Mathf.Lerp(60,10,progress));
+            var tiers=shuffled.GroupBy(x=>x.Data.tier).Select(group=>(
+                weight:group.Key switch { ItemTier.Tier1=>low,ItemTier.Tier2=>30,_=>70-low },
+                stock:new Queue<ItemData>(group))).ToArray();
+            int total=tiers.Sum(t=>t.weight);
+            while(total>0)
+            {
+                int n=rng.Next(total);
+                foreach(var tier in tiers)
+                {
+                    if(tier.stock.Count==0)continue;
+                    n-=tier.weight;
+                    if(n>=0)continue;
+                    yield return tier.stock.Dequeue();
+                    if(tier.stock.Count==0)total-=tier.weight;
+                    break;
+                }
+            }
+        }
+
         // 후반 진열 목록에서 한 자리만 보정. 이미 나온 연계 상품은 그대로 둔다.
         internal static ItemData PreferLink(ItemData[] ordered, ItemData[] goods, BagInventory bag,
             int gold, Func<ItemData,int> price, Func<ItemRecord,bool> unavailable)

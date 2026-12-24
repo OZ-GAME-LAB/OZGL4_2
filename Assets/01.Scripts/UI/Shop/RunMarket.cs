@@ -1,5 +1,4 @@
 using System.Linq;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace GameLab.UI
@@ -38,29 +37,6 @@ namespace GameLab.UI
             .Where(e => e.item && e.sprite && e.item.Data.category == ItemCategory.Weapon && CanStock(e.item))
             .Select(e => e.item), ShopProgress, marketRoll).ToArray();
 
-        // 보스 직전까지 1·2·3티어 가중치 6:3:1 → 1:3:6. 품목 수가 많은 티어도 같은 기준으로 추첨
-        static IEnumerable<ItemData> ShelfOrder(IEnumerable<ItemData> shuffled,float progress,System.Random rng)
-        {
-            int low=Mathf.RoundToInt(Mathf.Lerp(60,10,progress));
-            var tiers=shuffled.GroupBy(x=>x.Data.tier).Select(group=>(
-                weight:group.Key switch { ItemTier.Tier1=>low,ItemTier.Tier2=>30,_=>70-low },
-                stock:new Queue<ItemData>(group))).ToArray();
-            int total=tiers.Sum(t=>t.weight);
-            while(total>0)
-            {
-                int n=rng.Next(total);
-                foreach(var tier in tiers)
-                {
-                    if(tier.stock.Count==0)continue;
-                    n-=tier.weight;
-                    if(n>=0)continue;
-                    yield return tier.stock.Dequeue();
-                    if(tier.stock.Count==0)total-=tier.weight;
-                    break;
-                }
-            }
-        }
-
         internal MerchantStock OpenStock(MerchantStock previous = null)
         {
             bool later=Floor>=largerShopFloor;
@@ -69,28 +45,8 @@ namespace GameLab.UI
             if (previous == null) Bag.ReleasePacts();
             var pool=ui.inventory.library.entries.Where(e=>e.item && e.sprite && e.item.Data.category!=ItemCategory.Event && CanStock(e.item))
                 .Select(e=>e.item).ToArray();
-            float progress = ShopProgress;
-            IEnumerable<ItemData> Order(IGrouping<ItemCategory, ItemData> group) => group.Key switch
-            {
-                ItemCategory.Weapon => ItemSupplyTable.Weapons(group, progress, marketRoll),
-                ItemCategory.Gem or ItemCategory.Armor or ItemCategory.Support => ShelfOrder(group, progress, marketRoll),
-                _ => group
-            };
-
-            // 각 분류에서 하나씩 번갈아 진열. 연계 후보까지 같은 추첨 순서 사용.
-            var ordered = pool.OrderBy(_ => marketRoll.Next()).GroupBy(x => x.Data.category)
-                .SelectMany(g => Order(g).Select((data, index) => (data, index)))
-                .OrderBy(p => p.index).Select(p => p.data).ToArray();
-            if (previous != null)
-            {
-                // 이미 구매해서 비어 있는 칸도 직전 진열 목록에 포함
-                var fresh = ordered.Where(x => !previous.WasDisplayed(x)).ToArray();
-                if (fresh.Length == 0 && previous.RemainingProducts >= Mathf.Min(wanted,ordered.Length)) return null;
-                if (fresh.Length >= wanted) ordered = fresh;
-                else ordered = ordered.OrderBy(previous.WasDisplayed).ToArray();
-            }
-            var goods = ordered.Take(Mathf.Max(1, wanted)).ToArray();
-            var recommendations = previous == null ? ordered : ordered.Where(x => !previous.WasDisplayed(x)).ToArray();
+            if (!MarketCatalog.TrySelect(pool, wanted, ShopProgress, marketRoll, previous,
+                    out var goods, out var recommendations)) return null;
             var linked = later ? MarketCatalog.PreferLink(recommendations, goods, Bag, Wallet.Gold, Retail, PendingEffect) : null;
             return new MerchantStock(goods, Bag, Retail, side, linked, previous);
         }
