@@ -8,26 +8,27 @@ namespace OZGL4.Save
 {
     /// <summary>
     /// 진행 중인 판의 자동 저장과 타이틀의 이어하기.
-    /// 씬의 빈 오브젝트에 직접 붙인 씬에서만 동작한다. 실게임 UI(UiShowcase + RunSession)가 있는 씬에 하나만 두고, Ui 와 Continue Button 칸을 인스펙터에서 직접 할당한다.
+    /// 씬의 빈 오브젝트에 직접 붙인 씬에서만 동작한다. 실게임 UI(UiShowcase + RunSession)가 있는 씬에 하나만 둔다.
     ///
     /// 지도 화면에 있을 때의 상태만 저장한다. 다음 칸을 고를 수 있게 된 순간과, 지도에서 가방이나 골드가 바뀐 뒤에 쓴다.
     /// 전투, 상점, 이벤트 도중에 꺼지면 그 칸에 들어가기 전의 지도로 돌아가 다음 칸을 다시 고른다.
     /// 종료 신호를 기다리지 않고 그때그때 파일에 쓰므로 강제 종료에도 마지막 저장이 남는다.
-    /// 쓰러지거나 최종 클리어하거나 모험을 포기하면 저장을 지운다.
+    /// 쓰러지거나 최종 클리어하거나 모험을 포기하면 종료 상태를 기록한다.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(200)]
     [AddComponentMenu("OZGL4/Run Autosave")]
     public sealed class RunAutosave : MonoBehaviour
     {
-        // 플레이어 생성을 기다리는 최대 프레임 수
+        // UI 준비를 기다리는 최대 프레임 수
         const int MaxWaitFrames = 120;
 
         // 저장에 실패했을 때 다시 시도하는 간격(초)
         const float RetrySeconds = 2f;
 
-        [Tooltip("이 씬의 게임 UI (UiShowcase 와 RunSession 이 붙은 Run UI 오브젝트)")]
-        [SerializeField] UiShowcase ui;
+        // 전찬우 · 실게임 두 씬만 시작할 때 한 번 이어서 진행한다. 테스트 씬은 수동 불러오기를 유지한다.
+        [SerializeField, Tooltip("진행 중인 모험이 있으면 시작할 때 마지막 지도에서 자동으로 이어갑니다.")]
+        bool resumeOnStart;
 
         [Tooltip("타이틀에 만든 이어하기 버튼. 이어 할 저장이 있을 때만 켜진다. 비워 두면 HasSavedRun 을 직접 읽어 켜고 끈다")]
         [SerializeField] GameObject continueButton;
@@ -37,6 +38,7 @@ namespace OZGL4.Save
 
         static RunAutosave active;
 
+        UiShowcase ui;
         RunSession session;
         RunSaveFile file;
 
@@ -52,7 +54,7 @@ namespace OZGL4.Save
         bool atTitle;
         RunSaveData offered;
 
-        // 할당된 칸을 확인하고, 플레이어가 준비되면 한 번 연결한다
+        // UI 와 플레이어가 준비되면 한 번 연결한다
         IEnumerator Start()
         {
             if (active && active != this)
@@ -62,35 +64,36 @@ namespace OZGL4.Save
             }
             active = this;
             ShowButton();
-            if (!HasRequiredSlots()) yield break;
-
-            // 플레이어는 플레이를 시작한 뒤 생성되어 RunSession 에 들어오므로 그때까지 기다린다
             for (int frame = 0; frame < MaxWaitFrames; frame++)
             {
+                if (!TryGetComponent(out UiShowcase found))
+                    found = FindFirstObjectByType<UiShowcase>(FindObjectsInactive.Include);
+                if (found && found.root && found.Run && found.Run.SaveSourcesReady)
+                {
+                    Connect(found);
+                    yield break;
+                }
                 yield return null;
-                if (!ui.root || !ui.Run || !ui.Run.SaveSourcesReady) continue;
-                Connect(ui.Run);
-                yield break;
             }
-            Debug.LogWarning("[RunSave] Ui 칸의 게임 UI 에 RunSession 이나 플레이어가 준비되지 않아 자동 저장을 사용하지 않습니다.", this);
+            Debug.LogWarning("[RunSave] 이 씬에서 게임 UI 를 찾지 못해 자동 저장을 사용하지 않습니다.", this);
         }
 
-        // 비어 있는 칸을 콘솔에 알린다. Ui 가 비어 있으면 저장하지 않고, 버튼이 비어 있으면 저장은 그대로 한다
-        bool HasRequiredSlots()
-        {
-            if (!ui) Debug.LogError("[RunSave] Run Autosave 의 Ui 칸이 비어 있어 자동 저장을 사용하지 않습니다. 씬의 Run UI 오브젝트를 넣어 주세요.", this);
-            if (!continueButton) Debug.LogWarning("[RunSave] Run Autosave 의 Continue Button 칸이 비어 있습니다. 저장은 되지만 이어하기 버튼은 켜지지 않습니다.", this);
-            return ui;
-        }
-
-        void Connect(RunSession run)
+        void Connect(UiShowcase showcase)
         {
             file = new RunSaveFile();
-            session = run;
+            ui = showcase;
+            session = showcase.Run;
             session.map.AvailableChanged += PathsChanged;
             session.player.HpChanged += StatusChanged;
             session.combat.Gold.Changed += GoldChanged;
             session.SaveBag.Changed += MarkDirty;
+
+            if (resumeOnStart && session.Route == "title")
+            {
+                atTitle = true;
+                offered = file.Read(data => !data.practice && session.CanRestore(data));
+                ContinueSavedRun();
+            }
         }
 
         void OnDestroy()
@@ -121,12 +124,15 @@ namespace OZGL4.Save
             if (title != atTitle) { atTitle = title; TitleChanged(); }
             if (title) return;
 
-            // 결과가 정해진 판은 다시 이어 할 수 없게 지운다
+            // 전찬우 · F1 연습 도중에는 일반 판의 마지막 지도와 종료 여부를 바꾸지 않는다.
+            if (resumeOnStart && session.IsPracticeRun) return;
+
+            // 결과가 정해진 판은 다시 이어 할 수 없게 기록한다
             if (session.RunOver)
             {
                 if (owned && Time.unscaledTime >= nextTry)
                 {
-                    if (file.Delete()) { owned = false; written = null; }
+                    if (file.MarkFinished()) { owned = false; written = null; }
                     else nextTry = Time.unscaledTime + RetrySeconds;
                 }
                 return;
@@ -162,7 +168,13 @@ namespace OZGL4.Save
         // 정상 종료나 앱 전환 때 아직 쓰지 않은 변화를 한 번 더 저장한다
         void Flush()
         {
-            if (session && file != null && dirty && !session.RunOver && session.CanCheckpoint) SaveOnMap();
+            if (!session || file == null || (resumeOnStart && session.IsPracticeRun)) return;
+            if (session.RunOver)
+            {
+                if (owned && file.MarkFinished()) owned = false;
+                return;
+            }
+            if (dirty && session.CanCheckpoint) SaveOnMap();
         }
 
         void OnApplicationQuit() => Flush();
@@ -174,7 +186,7 @@ namespace OZGL4.Save
         {
             owned = false;
             written = null;
-            offered = atTitle ? file.Read(session.CanRestore) : null;
+            offered = atTitle && !resumeOnStart ? file.Read(session.CanRestore) : null;
             ShowButton();
         }
 
@@ -205,7 +217,6 @@ namespace OZGL4.Save
         {
             string problem = null;
             if (!Application.isPlaying) problem = "플레이를 시작한 뒤 타이틀 화면에서 눌러 주세요.";
-            else if (!ui) problem = "Run Autosave 의 Ui 칸이 비어 있습니다. 플레이를 끄고 씬의 Run UI 오브젝트를 넣어 주세요.";
             else if (!session) problem = "아직 게임 UI 와 연결되지 않았습니다. 컴포넌트가 켜져 있는지 확인하고 잠시 뒤 다시 눌러 주세요.";
             else if (!atTitle) problem = "타이틀 화면에서만 불러올 수 있습니다.";
             else if (offered == null) problem = "불러올 저장이 없습니다. 지도 화면까지 한 번 가면 저장됩니다.";
