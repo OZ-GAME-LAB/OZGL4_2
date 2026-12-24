@@ -290,7 +290,8 @@ namespace GameLab.UI
             Show.tooltip.Hide();
             unpacked.Clear();
             foreach(var it in arrangement.Owned)if(!arrangement.Contains(it))unpacked.Add(it);
-            IReadOnlyList<BagItem> items=Reward?groundItems:unpacked;
+            bool reward = Reward;
+            IReadOnlyList<BagItem> items = reward ? groundItems : unpacked;
             landing.gameObject.SetActive(true);
             int pages=Mathf.Max(1,(items.Count+picks.Length-1)/picks.Length);
             trayPage=Mathf.Clamp(trayPage,0,pages-1);
@@ -303,36 +304,43 @@ namespace GameLab.UI
                 int slot=trayPage*picks.Length+i;
                 var it=slot<items.Count?items[slot]:null;
                 picks[i].Present(it,it==null?null:library.Present(it,Show.root.reduceMotion),
-                    it!=null && arrangement.Contains(it),Reward && taken>=arrangement.Limit && IndexOf(arrangement.Offers,it)>=0);
+                    it!=null && arrangement.Contains(it),reward && taken>=arrangement.Limit && IndexOf(arrangement.Offers,it)>=0);
             }
             if(!Stage)Stage=InventoryDropStage.Create(library.dropStage);
             Stage.SetView(viewport,landing,false);
             Stage.Present(picks,count,floor.rect.size,Show.root.reduceMotion);
-            counter.text=!Reward?$"꺼낸 물건   {unpacked.Count}개":
-                Show.Run?$"챙긴 전리품   {taken}개":sampleTray && sampleLimit==0?$"전리품    {taken}개 선택":$"선택    {taken}  /  {arrangement.Limit}";
             switchTray.gameObject.SetActive(false);
-            bool empty=Reward && taken==0;
-            trayDiscard.gameObject.SetActive(!Reward);
-            ButtonFinish.SetAvailable(trayDiscard, !Reward && Model.Items.Count>0);
-            skip.GetComponentInChildren<TMP_Text>(true).text=Show.Run && Reward?"다음으로":unpacked.Count>0?"이대로 이동":"모두 두고 가기";
-            randomDrop.gameObject.SetActive(sampleTray && Reward);
-            ButtonFinish.SetAvailable(randomDrop, empty && !arrangement.HasUnpacked);
-            ButtonFinish.SetAvailable(confirm, Reward?taken>0:arrangement.CanFinish);
-            acceptText.text=arrangement.DiscardCount>0?"변경 확정":Reward?"획득 확정":"정리 완료";
-            if(Reward)acceptText.text=taken+"개 획득 확정";
-            string mode=sampleTray && Reward?"F6 가방   ·   F7 전체   ·   F8 랜덤   ·   F9 혼합     |     ":"";
-            guidance.text=mode+(arrangement.HasUnpacked?"꺼낸 물건을 모두 다시 담아야 확정할 수 있습니다.":
-                arrangement.DiscardCount>0?$"버릴 아이템 {arrangement.DiscardCount}개   ·   Esc 취소":
-                "드래그 중 휠 또는 R 회전   ·   Esc 취소");
-            if(Reward){
-                int left=unpacked.Count+arrangement.Offers.Count-taken;
-                guidance.text=mode+(unpacked.Count>0?$"바닥에 내 물건 {unpacked.Count}개가 있어요.":
-                    taken>0 && left>0?$"바닥에 남은 {left}개는 두고 갑니다.":"드래그 중 휠 또는 R 회전   ·   Esc 취소");
-            }
-            if(Reward)Show.Loot?.LootHeader();
-            PresentTrayActions(Show.Loot?.Opening==true);
-        }
+            trayDiscard.gameObject.SetActive(!reward);
+            ButtonFinish.SetAvailable(trayDiscard, !reward && Model.Items.Count>0);
+            skip.GetComponentInChildren<TMP_Text>(true).text = Show.Run && reward ? "다음으로" : unpacked.Count>0 ? "이대로 이동" : "모두 두고 가기";
+            randomDrop.gameObject.SetActive(sampleTray && reward);
+            ButtonFinish.SetAvailable(randomDrop, reward && taken==0 && !arrangement.HasUnpacked);
+            ButtonFinish.SetAvailable(confirm, reward ? taken>0 : arrangement.CanFinish);
+            acceptText.text = reward ? $"{taken}개 획득 확정" : arrangement.DiscardCount>0 ? "변경 확정" : "정리 완료";
 
+            const string controlsHint = "드래그 중 휠 또는 R 회전   ·   Esc 취소";
+            var loot = Show.Loot;
+            if (!reward)
+            {
+                counter.text = $"꺼낸 물건   {unpacked.Count}개";
+                guidance.text = arrangement.HasUnpacked ? "꺼낸 물건을 모두 다시 담아야 확정할 수 있습니다." :
+                    arrangement.DiscardCount>0 ? $"버릴 아이템 {arrangement.DiscardCount}개   ·   Esc 취소" : controlsHint;
+            }
+            else if (loot != null)
+            {
+                loot.LootHeader();
+            }
+            else
+            {
+                counter.text = Show.Run ? $"챙긴 전리품   {taken}개" :
+                    sampleTray && sampleLimit==0 ? $"전리품    {taken}개 선택" : $"선택    {taken}  /  {arrangement.Limit}";
+                string mode = sampleTray ? "F6 가방   ·   F7 전체   ·   F8 랜덤   ·   F9 혼합     |     " : "";
+                int left = arrangement.Offers.Count - taken;
+                guidance.text = mode + (unpacked.Count>0 ? $"바닥에 내 물건 {unpacked.Count}개가 있어요." :
+                    taken>0 && left>0 ? $"바닥에 남은 {left}개는 두고 갑니다." : controlsHint);
+            }
+            PresentTrayActions(loot?.Opening == true);
+        }
         internal void PresentTrayActions(bool opening)
         {
             if(!Sorting)return;
@@ -342,45 +350,47 @@ namespace GameLab.UI
             pageNumber.gameObject.SetActive(paging);
             if(onBench){PresentBench();return;}
             int taken=arrangement.Taken;
-            bool loot=Reward && !sampleTray;
+            bool loot = Reward && !sampleTray;
+            var run = Show.Loot;
+            bool goldOnly = loot && !opening && run?.GoldOnly == true && unpacked.Count == 0;
             var bag=Show.Bag;
-            if(loot)bag.SetStatus(opening?"상자 여는 중":$"담은 물건 {taken}개");
+            if (loot)
+            {
+                if (!goldOnly) bag.SetStatus(opening ? "상자 여는 중" : $"담은 물건 {taken}개");
+            }
             else{
                 bag.SetAction(opening?"상자 여는 중":"선택 취소","");
                 bag.action.button.interactable=true;
                 bag.action.Refresh();
             }
-            cancel.gameObject.SetActive(loot && !opening);
+            bool canReset = loot && (floorMoved || ChangedCount() > 0);
+            bool reserveResetSpace = loot && (!goldOnly || canReset);
+            cancel.gameObject.SetActive(reserveResetSpace && !opening);
             skip.gameObject.SetActive(!opening && Reward && taken==0);
             confirm.gameObject.SetActive(!opening && (!Reward || taken>0));
             if(loot){
                 cancel.GetComponentInChildren<TMP_Text>(true).text="배치 초기화";
-                ButtonFinish.SetAvailable(cancel, floorMoved || ChangedCount()>0);
+                ButtonFinish.SetAvailable(cancel, canReset);
             }
             var home=(RectTransform)cancel.transform;
             float center=((RectTransform)guidance.transform).anchoredPosition.x;
             home.anchoredPosition=new Vector2(center-150,home.anchoredPosition.y);
             var primary=(RectTransform)(skip.gameObject.activeSelf?skip:confirm).transform;
-            primary.anchoredPosition=new Vector2(center+(loot?150:0),home.anchoredPosition.y);
+            primary.anchoredPosition=new Vector2(center+(reserveResetSpace?150:0),home.anchoredPosition.y);
             trayNote.gameObject.SetActive(!opening);
             if(opening)guidance.text="클릭 또는 Esc로 건너뛰기";
-            else if(loot && Show.Loot?.GoldOnly==true && unpacked.Count==0)
+            else if (goldOnly)
             {
-                var run=Show.Loot;
-                bag.SetStatus(run.HasCoins ? $"보상  {run.OfferedGold} G" : "수령 완료");
-                trayNote.text=run.HasCoins ? "금화를 누르거나 가방에 넣으세요." : $"골드 {run.OfferedGold} G를 챙겼습니다.";
-                guidance.text=run.HasCoins ? "다음으로 넘어가도 금화는 자동으로 챙깁니다." : "";
-                if(!floorMoved && ChangedCount()==0)
-                {
-                    cancel.gameObject.SetActive(false);
-                    primary.anchoredPosition=new Vector2(center,home.anchoredPosition.y);
-                }
+                bool hasCoins = run.HasCoins;
+                bag.SetStatus(hasCoins ? $"보상  {run.OfferedGold} G" : "수령 완료");
+                trayNote.text = hasCoins ? "금화를 누르거나 가방에 넣으세요." : $"골드 {run.OfferedGold} G를 챙겼습니다.";
+                guidance.text = hasCoins ? "다음으로 넘어가도 금화는 자동으로 챙깁니다." : "";
             }
-            else if(Show.Loot!=null && !Show.Loot.HasCoins)guidance.text=unpacked.Count>0?
-                $"바닥에 내 물건 {unpacked.Count}개가 있어요. 떠나기 전에 다시 챙기세요.":
+            else if (run != null && !run.HasCoins) guidance.text = unpacked.Count>0 ?
+                $"바닥에 내 물건 {unpacked.Count}개가 있어요. 떠나기 전에 다시 챙기세요." :
                 "바닥에 남은 물건은 두고 갑니다.";
-            else if(Show.Loot!=null)guidance.text=unpacked.Count>0?
-                $"바닥에 내 물건 {unpacked.Count}개가 있어요. 남은 금화는 이동할 때 챙깁니다.":
+            else if (run != null) guidance.text = unpacked.Count>0 ?
+                $"바닥에 내 물건 {unpacked.Count}개가 있어요. 남은 금화는 이동할 때 챙깁니다." :
                 "금화는 클릭하거나 가방에 놓으세요. 남은 금화는 이동할 때 챙깁니다.";
         }
         void PutBack(string id)=>PutBack(id,null);
