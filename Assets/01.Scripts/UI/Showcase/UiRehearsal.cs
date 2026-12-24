@@ -24,6 +24,11 @@ namespace GameLab.UI
         [SerializeField] ArenaRun.WinReward[] prizes;
         ArenaBoard board;
 
+        // 관리 씬의 모드 전환은 실제 저장 데이터와 분리한다.
+        public bool EndlessPreview { get; private set; }
+        internal ThreadWallet Wallet { get; } = new ThreadWallet("", _=>{});
+        internal ThreadJournal Records { get; } = new ThreadJournal();
+
         internal void ResetMap() => reset = true;
 
         internal void Travel()
@@ -42,10 +47,47 @@ namespace GameLab.UI
         }
 
 #if UNITY_EDITOR
+        [SerializeField] OZGL4.Growth.GrowthCatalog codexCatalog;
+        int grants;
+
+        // 실제 해금 가격과 판정만 공유하고 기록은 이 관리 씬의 지갑에만 남긴다.
+        void Start()
+        {
+            if (!codexCatalog || !codexCatalog.screen || !TryGetComponent<UiShowcase>(out var owner) || owner.Run) return;
+            var ledger = new OZGL4.Growth.GrowthLedger(codexCatalog, () => Wallet);
+            MemoryLoom.Bind(owner, codexCatalog.screen, ledger);
+        }
+
         public void PreviewChallenge(UiShowcase owner,string example)
         {
             if(!owner || owner.Run || owner.root.CapturesGameInput) return;
             ui=owner;
+            if(example=="codexCredit"){
+                if (ui.FromTitle && ui.active.screen=="codex" && codexCatalog)
+                    Wallet.Reward("codex-preview",++grants,false,20);
+                return;
+            }
+            if(example is "titleCodex" or "runCodex"){
+                ui.Show(example=="titleCodex"?"title":"village");
+                ui.Show("codex",true);
+                return;
+            }
+            if(example is "story" or "endless" or "infiniteFight"){
+                EndlessPreview=example!="story";
+                ui.Show(example=="infiniteFight"?"battle":"village");
+                return;
+            }
+            if(example=="journal"){
+                if(ui.Current is not ("village" or "map" or "shop" or "forge"))ui.Show("village");
+                if(!ui.root.IsBlocked)ui.Handle("journal");
+                return;
+            }
+            if(example=="audio"){
+                ui.Show("settings");
+                ui.currentPanel.GetComponentInChildren<GameOptions>().Tab(1);
+                return;
+            }
+            if(example is "loop" or "arena" or "round")EndlessPreview=true;
             if (example=="record")
             {
                 ui.Show("title");
@@ -61,6 +103,8 @@ namespace GameLab.UI
             if (example=="round")
             {
                 ui.Show("battle");
+                // 바로 연 대진표가 화면 전환 중 입력 차단에 걸리지 않게 한다.
+                ui.root.ResetView();
                 ShowBoard(2);
                 return;
             }

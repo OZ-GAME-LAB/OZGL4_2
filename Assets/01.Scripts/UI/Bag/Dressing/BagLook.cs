@@ -13,6 +13,8 @@ namespace GameLab.UI
         internal readonly Vector2[] pins;
         internal readonly float strip, button;
         internal bool Articulated => id is "light" or "dark" or "myth" or "cosmos" or "witch";
+        internal int Grade => Articulated ? 2 : id is "base" or "bin" or "shroom" or "oven" or "loom" or "oak" or "scale" or "letter" ? 0 : 1;
+        internal string GradeName => Grade switch { 0 => "일반", 1 => "희귀", _ => "전설" };
         internal string Art => (Articulated?BagRelief.Folder:Path)+id;
         internal bool Custom => strip > 0;
         internal const string Path = "GameLab/Dressing/";

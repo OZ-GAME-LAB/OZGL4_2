@@ -8621,6 +8621,7 @@ GameObject:
   - component: {fileID: 1725630213}
   - component: {fileID: 1725630212}
   - component: {fileID: 1725630211}
+  - component: {fileID: 1725630214}
   m_Layer: 0
   m_Name: Run UI
   m_TagString: Untagged
@@ -8788,6 +8789,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1725630214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1725630210}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3123b3aa4ffc8e943a36f2e45f124685, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Growth.GrowthBootstrap
+  catalog: {fileID: 11400000, guid: a3c85e21d7f64b0e9f12640bd8e7c5a4, type: 2}
+  ui: {fileID: 1725630212}
 --- !u!224 &1785519707 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7719228752154846453, guid: c320587f1ae54404cbed24373da1cbe2, type: 3}

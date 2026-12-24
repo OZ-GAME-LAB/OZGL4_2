@@ -82,6 +82,8 @@ namespace GameLab.UI
                 throw new InvalidOperationException("영구 강화 창을 닫은 뒤 연결하세요.");
             view.growth=system;
             view.unlocks=items??system as IItemUnlocks;
+            // GrowthBootstrap replaces Run.Unlocks with its run snapshot after binding.
+            owner.AccountUnlocks=view.unlocks;
             if(owner.Run)owner.Run.Unlocks=view.unlocks;
             return view;
         }

@@ -9,6 +9,13 @@ namespace GameLab.UI
         BagItem smithItem;
         bool forgeFromBag;
         ItemBrowser browser;
+        internal IItemUnlocks AccountUnlocks { get; set; }
+        string CodexSource => history.Count>0 ? samples.Resolve(history.Peek().route)?.screen : null;
+        internal bool FromTitle => CodexSource=="title";
+        internal string CodexOrigin => CodexSource switch {
+            "title"=>"타이틀", "village"=>"마을", "map"=>"탐험 지도",
+            "shop"=>"상점", "forge"=>"마력 부여", "rest"=>"휴식처", _=>"모험"
+        };
         public ItemTooltip tooltip;
         bool fullscreen;
         string eventChoice,chosen,returnPick;
@@ -61,7 +68,10 @@ namespace GameLab.UI
             forge=currentPanel.GetComponent<ForgeStation>();
             merchant=currentPanel.GetComponent<MerchantCounter>();
             browser=currentPanel.GetComponent<ItemBrowser>();
-            if(browser)browser.Display(active.mode,0,searchQuery);
+            if(browser){
+                if(browser.unlocks)browser.unlocks.Enter(this);
+                browser.Display(active.mode,0,searchQuery);
+            }
             if(currentPanel.search){
                 currentPanel.search.restoreOriginalTextOnEscape=false;
                 currentPanel.search.onEndEdit.AddListener(SearchEnded);

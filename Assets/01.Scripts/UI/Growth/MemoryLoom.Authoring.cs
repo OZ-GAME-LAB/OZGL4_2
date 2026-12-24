@@ -19,6 +19,7 @@ namespace GameLab.UI
             var ui=FindFirstObjectByType<UiShowcase>(FindObjectsInactive.Include);
             var asset=AssetDatabase.LoadAssetAtPath<GameObject>(Path);
             if(!ui || !ui.root || !ui.root.popupLayer || !asset) return;
+            if(ui.GetComponent<OZGL4.Growth.GrowthBootstrap>())return;
             if(ui.root.popupLayer.GetComponentInChildren<MemoryLoom>(true)) return;
             Bind(ui,asset.GetComponent<MemoryLoom>(),new MemoryDraft());
         }

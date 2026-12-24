@@ -25,7 +25,10 @@ namespace GameLab.UI
         [SerializeField] Sprite soundOn, soundOff;
         [SerializeField] UiControl tooltipToggle;
         [SerializeField] internal BattleItemTip itemTip;
-        internal bool ItemTips { get; private set; } = true;
+        UiRoot owner;
+        CombatReadout readout;
+        TurnReadout turn;
+        internal bool ItemTips => !owner || owner.BattleItemTips;
 
         internal void ShowSound(bool muted)
         {
@@ -35,18 +38,14 @@ namespace GameLab.UI
             sound.Refresh();
         }
 
-        void ToggleItemTips(UiControl button)
-        {
-            ItemTips=!ItemTips;
-            button.label.text=ItemTips?"툴팁 끄기":"툴팁 켜기";
-        }
-
         internal BattleGuide Guide { get; private set; }
+        internal event System.Action<BagItem> ItemCommitted;
+        internal void ReportItem(BagItem item) => ItemCommitted?.Invoke(item);
         internal void BindGuide(OZGL4.BattleCore.BattleController battle, PlayerStatus player, EncounterEnemySide source)
         {
             ReleaseGuide();
             if(symbols?.plate && player){
-                if(tooltipToggle)tooltipToggle.gameObject.SetActive(true);
+                if(tooltipToggle)tooltipToggle.gameObject.SetActive(false);
                 Guide=new BattleGuide(this,battle,player,source,enemyLabels);
                 InspectCost=Guide.Inspect;
                 CostChanged=Guide.Refresh;
@@ -109,7 +108,7 @@ namespace GameLab.UI
             ShowCount(bindings==null?0:bindings.Length);
         }
         void Awake(){
-            if(tooltipToggle)tooltipToggle.Clicked+=ToggleItemTips;
+            owner=GetComponentInParent<UiRoot>();
             intents=GetComponent<BattleIntentView>();
             occupied=new Rect[plates.Length];
             heads=new Rect[plates.Length];
@@ -160,12 +159,58 @@ namespace GameLab.UI
             numbers.Show(kind,text,origin,minimal,Color.white);
         }
         internal int DisplayedHp { get; private set; }
-        internal void ArrangeStatus(UiWidget hero){
-            hero.anchor.anchoredPosition+=new Vector2(58,-13);
-            for(int i=0;i<5;i++){
-                var anchor=hero.texts[i].rectTransform;
-                anchor.anchoredPosition=new Vector2(anchor.anchoredPosition.x,i<2?-13:-57);
+        static void ReadoutLine(TMP_Text label, Rect rect, float size, TextAlignmentOptions align=TextAlignmentOptions.MidlineLeft)
+        {
+            UiWidget.Place(label.rectTransform,rect);
+            label.alignment=align;
+            label.fontSize=label.fontSizeMax=size;
+            label.fontSizeMin=size*.76f;
+            label.enableAutoSizing=true;
+            label.textWrappingMode=TextWrappingModes.NoWrap;
+            label.color=new Color32(255,239,207,255);
+        }
+
+        internal void ArrangeStatus(UiWidget hero)
+        {
+            UiWidget.Place(hero.anchor,new Rect(640,879,562,124));
+            if(hero.graphic)hero.graphic.enabled=false;
+            if(!readout)
+            {
+                var old=hero.anchor.GetComponentInChildren<BattleRibbon>(true);
+                if(old)old.enabled=false;
+                readout=Instantiate(Resources.Load<CombatReadout>("GameLab/CombatReadout"),hero.anchor,false);
+                readout.transform.SetAsFirstSibling();
             }
+            if(!owner)owner=GetComponentInParent<UiRoot>();
+            readout.Bind(this);
+            ReadoutLine(hero.texts[0],new Rect(160,10,92,36),27);
+            ReadoutLine(hero.texts[1],new Rect(257,15,90,30),20);
+            hero.texts[1].color=new Color32(233,191,133,255);
+            ReadoutLine(hero.texts[2],new Rect(195,49,58,34),26);
+            ReadoutLine(hero.texts[3],new Rect(258,51,83,32),20);
+            ReadoutLine(hero.texts[4],new Rect(433,49,65,34),24);
+            lifeTrail.anchoredPosition=new Vector2(159,-98);
+            lifeTrail.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,339);
+        }
+
+        internal void SetJourney(bool endless,int loop)
+        {
+            if(!owner)owner=GetComponentInParent<UiRoot>();
+            var stamp=panel.Find("hud_turn-stamp_0");
+            UiWidget.Place(stamp.anchor,new Rect(1344,59,487,82));
+            if(stamp.graphic)stamp.graphic.enabled=false;
+            if(tooltipToggle)tooltipToggle.gameObject.SetActive(false);
+            panel.Find("control_sound_0")?.anchor.gameObject.SetActive(false);
+            panel.Find("control_pause_0")?.anchor.gameObject.SetActive(false);
+            if(!turn)
+            {
+                turn=Instantiate(Resources.Load<TurnReadout>("GameLab/TurnReadout"),stamp.anchor,false);
+                turn.transform.SetAsFirstSibling();
+            }
+            ReadoutLine(stamp.texts[0],new Rect(205,10,100,29),18);
+            stamp.texts[0].color=new Color32(240,199,139,255);
+            ReadoutLine(stamp.texts[1],new Rect(101,34,193,38),27);
+            turn.Bind(this,endless,loop);
         }
 
         public void ShowStatus(int hp,int maxHp,int block,int previousHp){
@@ -439,7 +484,6 @@ namespace GameLab.UI
         }
         // void OnDestroy()=>numbers?.Release();
         void OnDestroy(){
-            if(tooltipToggle)tooltipToggle.Clicked-=ToggleItemTips;
             ReleaseGuide();
             MonsterFocus?.Release();
             groundMarker?.Release();

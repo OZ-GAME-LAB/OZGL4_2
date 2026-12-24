@@ -438,11 +438,15 @@ namespace GameLab.UI
         }
         void End(BagItemView view,bool valid)
         {
+            var dragged=view.entry?.source;
             FinishLift();
-            feeding.End(view);
-            Dragged?.Invoke(Get(view.entry.id),false);
+            feeding.End(view,valid);
+            Dragged?.Invoke(dragged,false);
             if(!valid){HighlightLinks(Selected);Note("원래 자리에 두었습니다.");}
         }
+        internal bool CanFeed => bound && Show.testBag.IsOpen && !committing && !Sorting && !Expanding && example==null &&
+            Show.Current=="bag" && (!Show.Run || Show.Run.Route=="bag") && !Grid.TradePartner;
+
         bool CanDrop(BagItem item,Vector2Int pos,ItemRecord record)
         {
             return !Expanding && (Model.CanPlace(record,pos,item) || (!Sorting && Model.CanFill(item,Model.ItemAt(pos))));

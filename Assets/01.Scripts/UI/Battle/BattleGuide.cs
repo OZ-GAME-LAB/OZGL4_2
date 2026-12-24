@@ -140,6 +140,7 @@ namespace GameLab.UI
 
         public void Used(BagItem item)
         {
+            status.ReportItem(item);
             var data=item.Record;
             quietUntil=Time.unscaledTime+(data.Effect is EffectKey.PulseCore or EffectKey.BladeWheel?1.25f:.56f);
             if(data.category==ItemCategory.Consumable)inspected=null;

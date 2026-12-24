@@ -14,6 +14,9 @@ namespace GameLab.UI
         public Image[] icons,marks;
         public Image portrait;
         public CodexInspection inspection;
+        public CodexUnlocks unlocks;
+        public GameObject searchFrame, tierFrame;
+        internal Image SelectedIcon=>icons[selected%PageSize];
         public ItemShapeGlyph footprint;
         public Sprite bookmark;
         public Button previous,next;
@@ -51,6 +54,26 @@ namespace GameLab.UI
             }
         }
 
+        // Alternate field widths leave space for the title's locked-items filter.
+        internal void LayoutSearch(bool withFilter)
+        {
+            var field=panel.Find("control_item-search_0");
+            var rank=panel.Find("control_tier_0");
+            float width=withFilter?316:457, height=withFilter?43:55;
+            UiWidget.Place(field.anchor,new Rect(withFilter?269:256.5f,324.5f-height/2,width,height));
+            UiWidget.Place(rank.anchor,new Rect(withFilter?599:711,324.5f-height/2,withFilter?151:206,height));
+            field.graphic.enabled=!withFilter;
+            rank.graphic.enabled=!withFilter;
+            searchFrame.SetActive(withFilter);
+            tierFrame.SetActive(withFilter);
+            UiWidget.Place(field.texts[0].rectTransform,new Rect(15,0,width-30,height));
+            UiWidget.Place(rank.texts[0].rectTransform,new Rect(withFilter?4:16,0,withFilter?111:161,height));
+            rank.texts[0].alignment=withFilter?TextAlignmentOptions.Midline:TextAlignmentOptions.MidlineLeft;
+            field.texts[0].fontSize=rank.texts[0].fontSize=withFilter?20:22;
+            if(tally)UiWidget.Place(tally.rectTransform,new Rect(withFilter?599:711,303,withFilter?151:206,43));
+        }
+
+        internal void Refilter()=>Display(section,activeTier,panel.search.text,CurrentId);
         internal void Search(string query)=>Display(section,activeTier,query,CurrentId);
 
         internal void CycleTier()
@@ -86,6 +109,7 @@ namespace GameLab.UI
             {
                 var d=art.item.Data;
                 if(category.HasValue && category.Value!=d.category)continue;
+                if(unlocks && unlocks.LockedOnly && !unlocks.IsLocked(d.id))continue;
                 if(d.displayName.IndexOf(filter,StringComparison.OrdinalIgnoreCase)<0)continue;
                 int rank=ItemText.ShowTier(d)?(int)d.tier+1:0;
                 if(rank!=0)tierMask|=1<<rank;
@@ -118,19 +142,27 @@ namespace GameLab.UI
             if(p<0 || p*PageSize>=Total)return;
             page=p;
             selected=p*PageSize;
-            Render();
+            RenderSelection();
         }
         public bool Choose(string command)
         {
             if(!command.StartsWith("item:") || !int.TryParse(command.Substring(5),out int i))return false;
             if(i>=0 && i<PageSize && page*PageSize+i<Total){
                 selected=page*PageSize+i;
-                Render();
+                RenderSelection();
             }
             return true;
         }
+        void RenderSelection()
+        {
+            // 연출이 끝나기 전에 선택을 바꿔도 해금한 항목은 잠금 목록에서 뺀다.
+            if(unlocks && unlocks.LockedOnly && unlocks.Revealing)Refilter();
+            else Render();
+        }
+        internal void RefreshPage()=>Render();
         void Render()
         {
+            if(unlocks)unlocks.reveal.Stop();
             if(bookmark){
                 var close=panel.Find("control_j-btn_5");
                 close.control.normal=Color.white;
@@ -168,7 +200,11 @@ namespace GameLab.UI
                 w.texts[0].color=chosen?new Color32(255,222,155,255):new Color32(247,236,216,255);
                 w.texts[1].color=!ItemText.ShowTier(data)?new Color32(212,190,153,255):
                     (int)data.tier switch {1=>new Color32(169,210,234,255),2=>new Color32(253,196,111,255),_=>new Color32(227,209,181,255)};
-                icons[slot].rectTransform.localScale=Vector3.one*art.catalogScale;
+                float ratio=art.sprite.rect.height/art.sprite.rect.width;
+                float scale=ratio>1.35f?.9f:ratio>1.05f?.94f:.97f;
+                if(art.catalogScale>1.04f)scale=.9f;
+                icons[slot].rectTransform.localScale=Vector3.one*(art.catalogScale*scale);
+                if(unlocks)unlocks.Card(slot,data.id);
                 w.graphic.enabled=false;
                 marks[slot].gameObject.SetActive(chosen);
                 icons[slot].sprite=art.sprite;
@@ -176,6 +212,7 @@ namespace GameLab.UI
                 w.texts[1].text=data.category==ItemCategory.Consumable?"1회용":ItemText.ShowTier(data)?ItemText.Tier(data):ItemText.Category(data);
             }
             ShowDetails();
+            if(unlocks)unlocks.Render();
         }
 
         void ShowDetails()
@@ -185,7 +222,7 @@ namespace GameLab.UI
             detail.anchor.gameObject.SetActive(Total>0);
             stats.anchor.gameObject.SetActive(Total>0);
             var entry=Total>0?results[selected]:null;
-            bool visible=inspection && inspection.Present(entry);
+            bool visible=inspection && inspection.Present(entry,unlocks && unlocks.IsLocked(CurrentId));
             portrait.gameObject.SetActive(!visible && entry!=null);
             if(entry==null){
                 detail.texts[0].text="";

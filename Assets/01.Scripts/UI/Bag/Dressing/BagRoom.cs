@@ -103,6 +103,9 @@ namespace GameLab.UI
         internal void Bind(RunSession owner)
         {
             run=owner;root=owner.ui.root;
+            var replay=category.gameObject.AddComponent<Button>();
+            replay.targetGraphic=category;
+            replay.onClick.AddListener(()=>{if(!jewelry)run.ReplayBagAward(Current);});
             skinCount.text=BagLook.All.Length.ToString();
             charmCount.text=BagLook.Trinkets.Length.ToString();
             LoadCharms(out charms,out ring);
@@ -321,7 +324,7 @@ namespace GameLab.UI
         }
         void Update()
         {
-            if(!bag||draft==null)return;
+            if(!bag||draft==null||run.ShowingBagAward)return;
             ScrollShelf(Time.unscaledDeltaTime);
             if(sky.enabled==root.reduceMotion)sky.enabled=!root.reduceMotion;
             if(sky.enabled&&(shadowClock+=Time.unscaledDeltaTime)>=1f/30){
@@ -416,13 +419,19 @@ namespace GameLab.UI
             if(jewelry)Tab(false);
             var words=Current.quips;
             int next=(quip+1)%words.Length;
-            if(!rig.Sound((BagAcoustics.Cue)((int)BagAcoustics.Cue.Reply+next)))return;
+            if (!Reply(rig,next)) return;
             quip=next;
             caption.text=words[quip];
-            rig.Tug(Current.id=="survivor"?.32f:.88f);
-            if(Current.id=="survivor")return;
-            // Glance at the fitting the bag is talking about before looking back.
-            (float x,float y,float hold)=Current.id switch {
+        }
+
+        // Both views use the same voice, response and focus point for a given line.
+        internal static bool Reply(BagAdornment model,int next)
+        {
+            if(!model.Sound((BagAcoustics.Cue)((int)BagAcoustics.Cue.Reply+next)))return false;
+            var look=model.look;
+            model.Tug(look.id=="survivor"?.32f:.88f);
+            if(look.id=="survivor")return true;
+            (float x,float y,float hold)=look.id switch {
                 "base"=>(-.81f,.44f,.53f), "bread"=>(-.58f,.71f,.6f),
                 "release"=>(.8f,.16f,.83f), "hunger"=>(-.67f,-.12f,.72f),
                 "void"=>(.66f,-.57f,.61f), "bin"=>(-.48f,-.82f,.41f),
@@ -435,9 +444,20 @@ namespace GameLab.UI
                 "letter"=>(-.79f,-.28f,.57f), "watch"=>(.19f,-.86f,.58f),
                 "eclipse"=>(-.31f,-.83f,.72f), _=>(.35f,.7f,.46f)
             };
-            if(next==2&&!Current.Articulated){x*=-.62f;y*=-.71f;}
-            bag.face.Look(new Vector2(x,y),hold);
+            if(next==2&&!look.Articulated){x*=-.62f;y*=-.71f;}
+            model.bag.face.Look(new Vector2(x,y),hold);
+            return true;
         }
+
+        // The award borrows only the folded fitting model. Nothing in the saved outfit is touched.
+        internal TalkingBag CreateAwardBag(Transform parent) => Instantiate(bag,parent,false);
+
+        internal static (float zoom,float hem) AwardFit(BagLook look)
+        {
+            var f=FitInfo.For(look.id);
+            return (Mathf.Min((look.Grade==0?673:look.Grade==1?692:725)/f.width,565/f.folded),f.hem);
+        }
+
         void Tab(bool accessories)
         {
             root.PlayButton();
@@ -543,10 +563,12 @@ namespace GameLab.UI
                 nameLabel.text=item<0?"빈 고리":BagLook.Trinkets[item];
                 caption.text=look.title+"   ·   "+(pin+1)+"번 고리";
             }else{
-                category.text=IsEnding(look)?look.group+" 엔딩":"";
+                category.text=look.GradeName+(IsEnding(look)?"  ·  "+look.group+" 엔딩":"")+"     획득 연출 보기  ›";
                 nameLabel.text=look.title;
                 caption.text=look.quips[quip%look.quips.Length];
             }
+            category.raycastTarget=!jewelry;
+            category.GetComponent<Button>().interactable=!jewelry;
             bool closed=bag.Folded,source=closed&&category.text.Length>0;
             category.gameObject.SetActive(source);
             float cy=closed?(source?126:95):65;

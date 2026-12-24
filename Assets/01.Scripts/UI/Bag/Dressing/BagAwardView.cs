@@ -1,0 +1,308 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+using UnityEngine.Video;
+
+namespace GameLab.UI
+{
+    // The film carries the set and legendary prologue. The folded bag acts on top of the set.
+    internal sealed class BagAwardView : MonoBehaviour
+    {
+        internal const string Folder = BagLook.Path + "Awards/";
+        [SerializeField] internal RectTransform page;
+        [SerializeField] internal RawImage picture;
+        [SerializeField] internal VideoPlayer player;
+        [SerializeField] internal AudioSource sound;
+        [SerializeField] internal Button advance;
+        [SerializeField] internal TMP_Text prompt;
+        [SerializeField] internal CanvasGroup heading;
+        [SerializeField] internal CanvasGroup[] medals = new CanvasGroup[3];
+        [SerializeField] internal Image[] icons = new Image[3];
+        [SerializeField] internal TMP_Text[] names = new TMP_Text[3];
+
+        UiRoot root;
+        TalkingBag actor;
+        CanvasGroup body;
+        BagAdornment rig;
+        BagAcoustics voice;
+        BagLook skin;
+        TMP_Text line;
+        int phrase;
+        float zoom, hem, gain;
+        bool landed, replied;
+        const float ReplyAt = .94f;
+        Sprite[] charms;
+        Sprite ring;
+        Texture2D still;
+        float wait, reveal, lastTime, stepTime, fallbackTime;
+        bool fallback;
+        int opened, pressed;
+        bool finished, closing, ended;
+
+        internal void Show(UiRoot owner, BagLook look, int[] fresh)
+        {
+            if (charms == null)
+            {
+                BagAdornment.LoadCharms(out charms, out ring);
+                advance.onClick.AddListener(Advance);
+                player.errorReceived += Failed;
+                player.loopPointReached += Ended;
+            }
+            root = owner;
+            opened = pressed = Time.frameCount;
+            finished = ended = closing = false;
+            wait = lastTime = stepTime = fallbackTime = 0;
+            fallback = false;
+            reveal = look.Grade switch { 0 => .28f, 1 => .68f, _ => 2.2f };
+            var key = Folder + look.id;
+            still = Resources.Load<Texture2D>(key + "_still");
+            player.clip = root.reduceMotion ? null : Resources.Load<VideoClip>(key);
+            sound.outputAudioMixerGroup = root.voice ? root.voice.outputAudioMixerGroup : null;
+            sound.volume = gain = root.muted ? 0 : Mathf.Clamp01(root.volume) * (root.style && root.style.sounds ? root.style.sounds.volume : 1);
+            picture.texture = null;
+            picture.color = Color.black;
+            heading.gameObject.SetActive(fresh.Length > 0);
+            for (int i = 0; i < medals.Length; i++)
+            {
+                medals[i].gameObject.SetActive(i < fresh.Length);
+                if (i >= fresh.Length) continue;
+                int slot = fresh[i];
+                icons[i].sprite = charms[slot];
+                names[i].text = BagLook.Trinkets[slot];
+                ((RectTransform)medals[i].transform).anchoredPosition = new Vector2(446 + (i - (fresh.Length-1)*.5f)*259, -783);
+            }
+            prompt.text = "건너뛰기";
+            Display(-1);
+            root.OpenModal(gameObject, advance.gameObject, Advance);
+            Fit();
+            Dress(look);
+            if (root.reduceMotion) Reveal();
+            else if (!player.clip) Fallback();
+            else { player.SetTargetAudioSource(0,sound); player.Play(); }
+        }
+
+        void Fit()
+        {
+            var size = ((RectTransform)transform).rect.size;
+            page.localScale = Vector3.one * Mathf.Min(size.x/1920, size.y/1080);
+        }
+
+        void OnRectTransformDimensionsChange()
+        {
+            if (page && isActiveAndEnabled) Fit();
+        }
+
+        void Display(float time)
+        {
+            heading.alpha = Mathf.InverseLerp(.66f,1.01f,time);
+            for (int i=0; i<medals.Length; i++)
+            {
+                float age = Mathf.Max(0, time-.78f-.155f*i);
+                medals[i].alpha = 1-Mathf.Pow(1-Mathf.Clamp01(age/.44f),4);
+                icons[i].rectTransform.localEulerAngles = Vector3.forward *
+                    ((i==0?-12:12)*Mathf.Sin(age*12)*Mathf.Exp(-2.75f*age));
+            }
+        }
+
+        void Failed(VideoPlayer sender, string reason)
+        {
+            ended = true;
+            Debug.LogWarning("가방 획득 배경 영상을 재생할 수 없습니다. " + reason, this);
+        }
+
+        void Ended(VideoPlayer sender) => ended = true;
+        void Reveal()
+        {
+            finished = true;
+            voice.StopReply();
+            actor.face.target=null;
+            PlaceBag(1);
+            line.maxVisibleCharacters = int.MaxValue;
+            picture.texture = still;
+            picture.color = Color.white;
+            player.Stop();
+            sound.Stop();
+            Display(10);
+            prompt.text = "확인";
+            if (!still) closing = true;
+        }
+
+        void Advance()
+        {
+            if (closing || pressed == Time.frameCount || Time.frameCount <= opened+1 || root.IsBlocked) return;
+            pressed = Time.frameCount;
+            if (!finished) Reveal();
+            else closing = true;
+        }
+
+        void Update()
+        {
+            if (!root || root.IsBlocked || root.NavigationScope && root.NavigationScope != transform) return;
+            var keys = Keyboard.current;
+            if (closing)
+            {
+                if (Time.frameCount <= pressed || Pointer.current?.press.isPressed == true ||
+                    keys?.enterKey.isPressed == true || keys?.spaceKey.isPressed == true ||
+                    keys?.escapeKey.isPressed == true || Gamepad.current?.buttonSouth.isPressed == true) return;
+                root.CloseModal();
+                return;
+            }
+            if (keys?.spaceKey.wasPressedThisFrame == true || keys?.escapeKey.wasPressedThisFrame == true ||
+                keys?.enterKey.wasPressedThisFrame == true) Advance();
+            if (finished) return;
+            if (root.reduceMotion) { Reveal(); return; }
+            float dt = Time.frameCount == opened ? 0 : Mathf.Min(.1f,Time.unscaledDeltaTime);
+            if (fallback)
+            {
+                fallbackTime += dt;
+                if (fallbackTime >= 2.95f) Reveal();
+                else Present(still, reveal + fallbackTime);
+                return;
+            }
+
+            var elapsed = (float)player.time;
+            if (elapsed > lastTime) { wait = 0; lastTime = elapsed; }
+            else wait += dt;
+            if (ended || wait > (player.isPrepared ? .65f : 3f) ||
+                (player.isPrepared && player.length > 0 && elapsed >= player.length-.12))
+            {
+                if (lastTime < reveal + 2.7f) Fallback();
+                else Reveal();
+                return;
+            }
+            if (!player.texture || player.frame < 0) return;
+
+            // Some decoders deliver the first frame but leave Play paused. Only
+            // in that case advance the existing decoder at its own frame rate.
+            if (player.isPaused && player.canStep && player.frameRate > 0)
+            {
+                float period = 1f / player.frameRate;
+                stepTime = Mathf.Min(stepTime + dt, 2 * period);
+                if (stepTime >= period)
+                {
+                    player.StepForward();
+                    stepTime -= period;
+                }
+            }
+            else stepTime = 0;
+            Present(player.texture,elapsed);
+        }
+
+        void Fallback()
+        {
+            if (!still) { Reveal(); return; }
+            fallback = true;
+            fallbackTime = Mathf.Max(0, lastTime - reveal);
+            player.Stop();
+            sound.Stop();
+            Present(still, reveal + fallbackTime);
+        }
+
+        void Dress(BagLook look)
+        {
+            if (!actor)
+            {
+                var room=Resources.Load<BagRoomArt>(BagLook.Path+"Room").dressing;
+                actor=room.CreateAwardBag(page);
+                actor.transform.SetSiblingIndex(picture.transform.GetSiblingIndex()+1);
+                body=actor.GetComponent<CanvasGroup>();
+                if (!body) body=actor.gameObject.AddComponent<CanvasGroup>();
+                body.interactable=body.blocksRaycasts=false;
+                rig=actor.gameObject.AddComponent<BagAdornment>();
+                rig.bag=actor;
+                rig.root=root;
+                rig.trinket=charms;
+                rig.hoop=ring;
+                rig.picked=_=>{}; // The fitting copy borrows its charms from this view.
+                line=Instantiate(prompt,page,false);
+                line.name="Reply";
+                line.rectTransform.anchoredPosition=new Vector2(446,-552);
+                line.rectTransform.sizeDelta=new Vector2(708,62);
+                line.fontSize=31;
+                line.color=new Color32(255,235,210,255);
+            }
+
+            skin=look;
+            (zoom,hem)=BagRoom.AwardFit(look);
+            landed=replied=false;
+            body.alpha=0;
+            actor.Configure(true,new Rect(0,0,290,65),"","","",true);
+            actor.action.gameObject.SetActive(false);
+            actor.face.ResetPose();
+            rig.Mount(look,look.initial);
+            voice=actor.GetComponent<BagAcoustics>();
+            phrase=look.id switch { "oak"=>1, "cosmos"=>2, _=>0 };
+            var words=look.quips[phrase];
+            line.text=look.id is "release" or "survivor" ? words : "“"+words+"”";
+            line.maxVisibleCharacters=0;
+        }
+
+        void Present(Texture frame, float elapsed)
+        {
+            picture.color=Color.white;
+            picture.texture=frame;
+            float t=elapsed-reveal;
+            Display(t);
+            if(t>=ReplyAt && !replied)
+            {
+                replied=true;
+                actor.face.target=null;
+                BagRoom.Reply(rig,phrase);
+            }
+            // Keep the text in place while the syllables appear.
+            float speaking=Mathf.Clamp01((t-ReplyAt+.03f)/.88f);
+            line.maxVisibleCharacters=Mathf.CeilToInt(line.text.Length*speaking);
+            float duck=Mathf.SmoothStep(0,1,(t-ReplyAt+.2f)/.2f)*Mathf.SmoothStep(1,0,(t-ReplyAt-1.12f)/.38f);
+            sound.volume=gain*(1-.58f*duck);
+            PlaceBag(t);
+        }
+
+        void PlaceBag(float t)
+        {
+            bool legend=skin.Articulated;
+            float age=t-(legend ? .04f : skin.Grade==0 ? .30f : .38f);
+            float f=finished ? 1 : legend ? Mathf.InverseLerp(-.08f,.18f,t) : Mathf.InverseLerp(-.49f,-.06f,age);
+            body.alpha=Mathf.SmoothStep(0,1,f);
+            if(f<=0) return;
+            if(!landed && age>=0 && !finished)
+            {
+                landed=true;
+                rig.Tug(-1.18f);
+                if(!replied && heading.gameObject.activeSelf)actor.face.target=icons[0].rectTransform;
+            }
+
+            // Move the whole model only during its arrival. TalkingBag and BagAdornment
+            // retain ownership of the leather, gaze, blink, breathing and swinging charms.
+            float fall=legend || finished ? 0 : 1-Mathf.Clamp01((age+.49f)/.49f);
+            float spring=Mathf.Max(age,0);
+            float bounce=finished ? 0 : Mathf.Sin(spring*16)*Mathf.Exp(-5.8f*spring);
+            float roll=6*fall+2.3f*bounce;
+            float size=zoom*(1-(skin.Grade==1?.17f:0)*fall*fall);
+            var model=(RectTransform)actor.transform;
+            model.localScale=Vector3.one*size;
+            model.localRotation=Quaternion.Euler(0,0,roll);
+            var offset=model.localRotation*new Vector3(0,(hem-model.rect.yMax)*size);
+            float y=(skin.Grade==0?215:126)*fall+26*Mathf.Abs(bounce);
+            model.anchoredPosition=new Vector2(1291+offset.x,-816+y+offset.y);
+        }
+
+        void OnDisable()
+        {
+            if (!player) return;
+            if (actor) actor.face.target=null;
+            if (voice) voice.StopReply();
+            player.Stop();
+            player.clip = null;
+            picture.texture = null;
+            still = null;
+            sound.Stop();
+        }
+
+        void OnDestroy()
+        {
+            if (charms != null) foreach (var charm in charms) if (charm) Destroy(charm);
+            if (ring) Destroy(ring);
+        }
+    }
+}
