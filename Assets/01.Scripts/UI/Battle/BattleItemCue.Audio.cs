@@ -70,18 +70,18 @@ namespace GameLab.UI
                         11010 or 11015=>s.maul,11016=>s.axe,Gauntlet.Id=>s.gust,11013=>s.chain,_=>s.blade};
                     var impact=Id switch{11006=>s.arrowHit,11007=>s.axeHit,11010 or 11015 or Gauntlet.Id=>s.heavyHit,11016=>s.steel,
                         11013=>s.chainHit,11004=>s.steel,_=>s.slice};
-                    At(Heavy?.014f:Max(.012f,hit-.18f),swing,Heavy?.67f:.78f);
+                    At(spellbladeSwing?hit*.816f:Heavy?.014f:Max(.012f,hit-.18f),swing,Heavy?.67f:.78f);
                     if(Id==11015)At(hit+.038f,s.ring,.27f);
                     if(key==EffectKey.SiegeHammer)At(.006f,s.bass,.33f);
-                    At(hit-.032f,impact,Heavy?.94f:.57f);
+                    At(spellbladeSwing?hit*.93f:hit-.032f,impact,Heavy?.94f:.57f);
                     break;
                 case Gesture.Shot:
-                    At(0,bow?s.draw:s.lockBolt,bow?.34f:.53f);
-                    At(Launch-.03f,bow?s.bow:s.crossbow,.94f);
+                    At(exchangeShot?Launch*.21f:0,bow?s.draw:s.lockBolt,bow?.34f:.53f);
+                    At(Launch-(exchangeShot?.003f:.03f),bow?s.bow:s.crossbow,.94f);
                     if(passageTime>0)
                         At(passageTime-.034f,passage switch{
                             ItemLinks.Passage.Burn=>s.ember,ItemLinks.Passage.Stagger=>s.arc,_=>s.gust},.49f);
-                    At(hit-.034f,s.arrowHit,.86f);
+                    At(exchangeShot?hit:hit-.034f,s.arrowHit,.86f);
                     break;
                 case Gesture.Guard:
                     At(.01f,Id switch{12007=>s.brass,13010=>s.air,_=>s.gust},.44f);

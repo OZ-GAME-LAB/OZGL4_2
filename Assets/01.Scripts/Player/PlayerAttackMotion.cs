@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -110,7 +110,11 @@ public class PlayerAttackMotion : MonoBehaviour
         _attackStyle = style;
 
         Vector3 homePosition = _moveRoot.position;
-        Vector3 attackPosition = style == AttackStyle.Melee
+        var lucia = _playerAnimation.Lucia;
+        var step = _playerAnimation.Spellblade;
+        if (step && style == AttackStyle.Melee) targetPoint.y = homePosition.y + 1.02f;
+        if (step) step.Target = targetPoint;
+        Vector3 attackPosition = !lucia && style == AttackStyle.Melee
             ? CalculateAttackPosition(homePosition, targetPoint)
             : homePosition;
         // 12/20 전찬우 · 선택한 적을 향해 돌진 후 원래 방향으로 복귀 · AI 검토 시 사용자에게 공유
@@ -128,22 +132,50 @@ public class PlayerAttackMotion : MonoBehaviour
             try
             {
                 // await DashAsync(homePosition, attackPosition, token);
-                await DashAsync(homePosition, attackPosition, homeRotation, attackRotation, token);
+                if (step || lucia)
+                {
+                    if (step) step.StartStep(_moveRoot, attackPosition, attackRotation);
+                    else lucia.BeginAim(_moveRoot, targetPoint, attackRotation, style);
+                    _playerAnimation.PlayAttack(_attackStyle);
+                }
+                else await DashAsync(homePosition, attackPosition, homeRotation, attackRotation, token);
                 await WaitImpactAsync(token);
                 // 12/20 전찬우 · 이벤트 누락 시에만 대기 한도 적용 · AI 검토 시 사용자에게 공유
                 // RaiseAttackImpacted(targetPoint);
                 if (!_isImpactReceived) HandleAttackImpacted();
                 await WaitFinishAsync(token);
                 // await ReturnAsync(attackPosition, homePosition, token);
-                await ReturnAsync(attackPosition, homePosition, attackRotation, homeRotation, token);
+                if (!step && !lucia) await ReturnAsync(attackPosition, homePosition, attackRotation, homeRotation, token);
+                else
+                {
+                    // 다음 입력이 무기 교체나 착지 끝의 블렌드를 끊지 않도록 한다.
+                    float remaining = .2f;
+                    while (remaining > 0 && (step ? step.ReturningToIdle : lucia && lucia.ReturningToIdle))
+                    {
+                        remaining -= Time.deltaTime;
+                        await UniTask.Yield(PlayerLoopTiming.Update, token);
+                    }
+                }
             }
             finally
             {
-                if (_moveRoot != null)
+                if (lucia)
+                {
+                    // 루시아는 자체 이동곡선을 사용한다. 선택 방향은 복귀할 때도 유지한다.
+                    if (_moveRoot) _moveRoot.position = homePosition;
+                    lucia.EndAim();
+                }
+                else if (_moveRoot != null)
                 {
                     // 12/20 전찬우 · 공격 취소 시에도 원래 위치와 방향 복구 · AI 검토 시 사용자에게 공유
                     // _moveRoot.position = homePosition;
-                    _moveRoot.SetPositionAndRotation(homePosition, homeRotation);
+                    var finish = step && step.HasFocus && !token.IsCancellationRequested ? attackRotation : homeRotation;
+                    _moveRoot.SetPositionAndRotation(homePosition, finish);
+                }
+                if (step)
+                {
+                    step.EndStep();
+                    if (style != AttackStyle.Melee) step.RestoreSword();
                 }
 
                 _onContact = null;
@@ -161,16 +193,17 @@ public class PlayerAttackMotion : MonoBehaviour
         bool isAttackStarted = false;
         float elapsed = 0f;
 
-        while (elapsed < _dashDuration)
+        float duration = _dashDuration;
+        while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
-            float progress = Mathf.Clamp01(elapsed / _dashDuration);
+            float progress = Mathf.Clamp01(elapsed / duration);
             // _moveRoot.position = Vector3.LerpUnclamped(fromPosition, toPosition, EaseOutCubic(progress));
             float blend = EaseOutCubic(progress);
             _moveRoot.SetPositionAndRotation(Vector3.LerpUnclamped(fromPosition, toPosition, blend),
                 Quaternion.SlerpUnclamped(fromRotation, toRotation, blend));
 
-            if (isAttackStarted == false && progress >= _attackStartRatio)
+            if (!isAttackStarted && progress >= _attackStartRatio)
             {
                 isAttackStarted = true;
                 _playerAnimation.PlayAttack(_attackStyle);
@@ -195,10 +228,11 @@ public class PlayerAttackMotion : MonoBehaviour
     {
         float elapsed = 0f;
 
-        while (elapsed < _returnDuration)
+        float duration = _returnDuration;
+        while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
-            float progress = Mathf.Clamp01(elapsed / _returnDuration);
+            float progress = Mathf.Clamp01(elapsed / duration);
             // _moveRoot.position = Vector3.LerpUnclamped(fromPosition, toPosition, EaseInOutQuad(progress));
             float blend = EaseInOutQuad(progress);
             _moveRoot.SetPositionAndRotation(Vector3.LerpUnclamped(fromPosition, toPosition, blend),
@@ -214,7 +248,11 @@ public class PlayerAttackMotion : MonoBehaviour
     {
         float elapsed = 0f;
 
-        while (_isImpactReceived == false && elapsed < _impactTimeout)
+        // 활을 먼저 꺼낸 뒤 발사한다. 교체 도중 기존 대기 한도가 판정을 앞당기지 않게 한다.
+        float timeout = _playerAnimation.Spellblade && _attackStyle == AttackStyle.Ranged
+            ? Mathf.Max(_impactTimeout, SpellbladeActor.ShotSeconds * SpellbladeActor.RangedImpact + .45f)
+            : _impactTimeout;
+        while (_isImpactReceived == false && elapsed < timeout)
         {
             elapsed += Time.deltaTime;
             await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
@@ -230,7 +268,12 @@ public class PlayerAttackMotion : MonoBehaviour
     {
         float elapsed = 0f;
 
-        while (_isFinishReceived == false && elapsed < _finishTimeout)
+        float timeout = _playerAnimation.Lucia || _playerAnimation.Spellblade ? 1.2f : _finishTimeout;
+        if (_playerAnimation.Spellblade && _attackStyle == AttackStyle.Melee)
+            timeout = 1.55f;
+        if (_playerAnimation.Spellblade && _attackStyle == AttackStyle.Ranged)
+            timeout = SpellbladeActor.ShotSeconds * (1f - SpellbladeActor.RangedImpact) + .45f;
+        while (_isFinishReceived == false && elapsed < timeout)
         {
             elapsed += Time.deltaTime;
             await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
@@ -243,13 +286,14 @@ public class PlayerAttackMotion : MonoBehaviour
         toTarget.y = 0f;
         float distance = toTarget.magnitude;
 
-        if (distance <= _stopDistance)
+        float reach = _playerAnimation.Spellblade ? Mathf.Min(_stopDistance, 1.08f) : _stopDistance;
+        if (distance <= reach)
         {
             return homePosition;
         }
 
         Vector3 direction = toTarget / distance;
-        Vector3 attackPosition = targetPoint - direction * _stopDistance;
+        Vector3 attackPosition = targetPoint - direction * reach;
         attackPosition.y = homePosition.y;
         return attackPosition;
     }
@@ -272,7 +316,7 @@ public class PlayerAttackMotion : MonoBehaviour
 
     private void RaiseAttackImpacted(Vector3 targetPoint)
     {
-        if (_playerEffects != null)
+        if (_playerEffects != null && !_playerAnimation.Lucia)
         {
             _playerEffects.PlayAt(PlayerEffectType.AttackImpact, targetPoint);
         }

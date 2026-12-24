@@ -143,7 +143,7 @@ public class PlayerBattlePresenter : MonoBehaviour
             _weaponVisual.Equip(style);
         }
 
-        _attackMotion.PlayAttackAsync(MeleeContact(unit), _destroyToken, onContact, style).Forget();
+        _attackMotion.PlayAttackAsync(MeleeContact(unit, style), _destroyToken, onContact, style).Forget();
         return true;
     }
 
@@ -166,8 +166,8 @@ public class PlayerBattlePresenter : MonoBehaviour
         if (_attackMotion.IsAttacking || cancellationToken.IsCancellationRequested)
             return UniTask.CompletedTask;
 
-        Vector3 targetPoint = MeleeContact(unit);
         AttackStyle style = _weaponVisual != null ? _weaponVisual.CurrentStyle : AttackStyle.Melee;
+        Vector3 targetPoint = MeleeContact(unit, style);
         return _attackMotion.PlayAttackAsync(targetPoint, cancellationToken, null, style);
     }
 
@@ -179,7 +179,7 @@ public class PlayerBattlePresenter : MonoBehaviour
         if (_contactMesh) Destroy(_contactMesh);
     }
 
-    private Vector3 MeleeContact(MonsterUnit unit)
+    private Vector3 MeleeContact(MonsterUnit unit, AttackStyle style)
     {
         var origin = transform.position;
         var target = unit.transform.position;
@@ -190,6 +190,13 @@ public class PlayerBattlePresenter : MonoBehaviour
         // 검이 지나갈 폭과 높이 안에서만 검사. 바깥쪽 날개와 꼬리 제외
         var forward = axis.normalized;
         var frame = Matrix4x4.TRS(origin, Quaternion.LookRotation(forward), Vector3.one).inverse;
+        // 3번은 창끝이나 꼬리의 최단점 대신 타격 높이에서 몸통 앞면을 찾는다.
+        bool spellbladeContact = _playerAnimation && _playerAnimation.Spellblade;
+        // 루시아는 찌르기와 내려찍기의 검 끝이 만나는 높이를 기준으로 삼는다.
+        bool luciaMelee = style == AttackStyle.Melee && _playerAnimation && _playerAnimation.Lucia;
+        float contactHeight = luciaMelee
+            ? Mathf.Clamp(hit.y - origin.y, .65f, .92f)
+            : Mathf.Clamp(hit.y - origin.y, .82f, 1.28f);
         var nearest = float.PositiveInfinity;
         using var skinsLease = UnityEngine.Pool.ListPool<SkinnedMeshRenderer>.Get(out var skins);
         using var verticesLease = UnityEngine.Pool.ListPool<Vector3>.Get(out var vertices);
@@ -199,15 +206,39 @@ public class PlayerBattlePresenter : MonoBehaviour
             if (!skin.enabled || !skin.sharedMesh || !skin.gameObject.activeSelf) continue;
             if (unit.gameObject.activeInHierarchy && !skin.gameObject.activeInHierarchy) continue;
             if (!_contactMesh) _contactMesh = new Mesh { name = "Melee contact" };
-            skin.BakeMesh(_contactMesh, useScale: false);
+            // 루시아는 적 선택과 같은 좌표계에서 측정해 모델 배율이 두 번 반영되지 않게 한다.
+            skin.BakeMesh(_contactMesh, useScale: luciaMelee);
             _contactMesh.GetVertices(vertices);
             var toStrike = frame * skin.localToWorldMatrix;
             for (int i = 0; i < vertices.Count; i++)
             {
                 var point = toStrike.MultiplyPoint3x4(vertices[i]);
+                if (luciaMelee)
+                {
+                    // 방패 끝이 검의 경계를 넘나들 때도 정지 위치가 튀지 않게 한다.
+                    // 검의 축에서 멀수록 뒤로 물러나는 거리를 줄인다.
+                    float side = Mathf.Max(0f, Mathf.Abs(point.x) - .45f);
+                    float vertical = Mathf.Max(0f, Mathf.Abs(point.y - contactHeight) - .48f);
+                    float offset = side * .5f + vertical * .55f;
+                    nearest = Mathf.Min(nearest, point.z + offset);
+                    continue;
+                }
                 if (Mathf.Abs(point.x) > .65f || point.y < .35f || point.y > 1.9f) continue;
+                if (spellbladeContact && (Mathf.Abs(point.x) > .28f || Mathf.Abs(point.y - contactHeight) > .18f)) continue;
                 nearest = Mathf.Min(nearest, point.z);
             }
+        }
+        if (luciaMelee && float.IsFinite(nearest))
+        {
+            // 섬광은 검이 표면을 살짝 통과한 지점에서 터뜨린다.
+            return origin + forward * Mathf.Clamp(nearest + .09f, 0f, axis.magnitude) + Vector3.up * contactHeight;
+        }
+        if (spellbladeContact)
+        {
+            float depth = axis.magnitude;
+            if (!float.IsFinite(nearest)) nearest = depth;
+            if (unit.Grade == MonsterGrade.Normal) nearest = Mathf.Max(nearest, depth - .32f);
+            return origin + forward * Mathf.Clamp(nearest + .055f, 0f, depth) + Vector3.up * contactHeight;
         }
         if (!float.IsFinite(nearest)) return hit;
 

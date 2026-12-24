@@ -72,9 +72,12 @@ namespace GameLab.UI
             base.OnDisable();
         }
 
+        bool spellbladeSwing;
+        bool exchangeShot => spellbladeSwing && gesture==Gesture.Shot;
         void Clear()
         {
             swinging=null;
+            spellbladeSwing=false;
             if(InfiniteStrike)infinity?.EndStrike();
             strikeMana=0;
             consumedEcho=spentRage=0;
@@ -278,9 +281,23 @@ namespace GameLab.UI
             if(swinging)
             {
                 if(!swinging.IsPlayingAction){Clear();return;}
-                // 돌진 중에도 아이콘을 살짝 들고, 이후 검을 휘두르는 진행률에 맞춰 가속
-                var lead=Min(.18f,elapsed/ContactAt+Time.deltaTime*2f);
-                elapsed=ContactAt*Lerp(lead,.99f,swinging.SwingProgress);
+                float progress=swinging.SwingProgress;
+                if(exchangeShot)
+                {
+                    // 교체하는 동안에는 아이콘만 들어 올린다. 발사와 착탄은 활 동작에 맞춘다.
+                    float release=SpellbladeActor.Release/SpellbladeActor.RangedImpact;
+                    float lift=Launch*.16f;
+                    if(progress<.53f)elapsed=lift*Clamp01(progress/.175f);
+                    else if(progress<release)elapsed=Lerp(lift,Launch,InverseLerp(.53f,release,progress));
+                    else elapsed=Lerp(Launch,ContactAt-.0001f,InverseLerp(release,1,progress));
+                }
+                else if(spellbladeSwing && gesture==Gesture.Blade && !InfiniteStrike)
+                    elapsed=ContactAt*Min(.99f,progress);
+                else
+                {
+                    var lead=Min(.18f,elapsed/ContactAt+Time.deltaTime*2f);
+                    elapsed=ContactAt*Lerp(lead,.99f,progress);
+                }
             }
             else elapsed+=Time.unscaledDeltaTime;
             if(accepted && elapsed>=ContactAt)Land();

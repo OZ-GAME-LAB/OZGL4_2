@@ -1,0 +1,728 @@
+using System.Linq;
+using UnityEngine;
+
+// 3번 모험가의 장비와 애니메이션 이벤트만 담당한다. 전투와 가방은 기존 플레이어가 소유한다.
+[DefaultExecutionOrder(150)]
+[RequireComponent(typeof(Animator))]
+public sealed class SpellbladeActor : MonoBehaviour
+{
+    public Transform sword, bow, arrow;
+    public SkinnedMeshRenderer limbs;
+    public LineRenderer cord;
+    public Transform chest, leftGrip, rightGrip, nockHand;
+    internal const float ShotSeconds = 2.7f;
+    public const float Release = 1.24f / ShotSeconds;
+    internal const float MeleeImpact = .34f;
+    internal const float MagicImpact = .50f;
+    SpellbladeEffects effects;
+    internal const float RangedImpact = 1.39f / ShotSeconds;
+    internal Vector3? Target { get; set; }
+    const float BowScale = .92f;
+    static readonly int Ranged = Animator.StringToHash("AttackRanged");
+    static readonly int Buff = Animator.StringToHash("Buff");
+    static readonly int Hit = Animator.StringToHash("Hit");
+    static readonly int GuardBreak = Animator.StringToHash("GuardBreak");
+    static readonly int ShieldUse = Animator.StringToHash("ShieldUse");
+    static readonly int GuardReady = Animator.StringToHash("GuardReady");
+    static readonly int GuardHit = Animator.StringToHash("GuardHit");
+    static readonly int Victory = Animator.StringToHash("Victory");
+    static readonly int Style = Animator.StringToHash("WeaponStyle");
+    static readonly int Opening = Animator.StringToHash("BattleStart");
+    static readonly int Idle = Animator.StringToHash("Idle");
+    Animator actor;
+    Transform hips, forearm, drawWrist, shoulder, bowShoulder, bowElbow, bowWrist;
+    static readonly int Fall = Animator.StringToHash("Die");
+    static readonly int Slash = Animator.StringToHash("Attack");
+    static readonly int Magic = Animator.StringToHash("AttackMagic");
+    PlayerAnimation host;
+    Renderer[] hidden;
+    Behaviour[] paused;
+    Vector3 releasePosition, arrivalPosition;
+    Quaternion releaseRotation;
+    bool fired;
+
+    // 회전 베기와 후방 회피는 한 클립으로 재생한다.
+    Transform mover;
+    Vector3 origin, contact;
+    Quaternion facing, aimRotation;
+
+    Transform selected;
+    Quaternion neutral, turnFrom, turnTo;
+    float turnTime, turnLength;
+    bool focused;
+    float toeAngleL, toeAngleR, stepL, stepR, weightShift;
+
+    internal bool HasFocus => focused && selected;
+
+    internal void Focus(Transform enemy)
+    {
+        if (!host) return;
+        if (!enemy)
+        {
+            selected = null;
+            if (focused && !mover) host.transform.rotation = neutral;
+            focused = false;
+            turnLength = 0;
+            toeAngleL = toeAngleR = stepL = stepR = 0f;
+            return;
+        }
+        if (!focused) neutral = host.transform.rotation;
+        if (focused && selected == enemy) return;
+        focused = true;
+        selected = enemy;
+        if (!mover) BeginTurn();
+    }
+
+    void BeginTurn()
+    {
+        if (!selected || !host) return;
+        var aim = Vector3.ProjectOnPlane(selected.position - host.transform.position,Vector3.up);
+        if (aim.sqrMagnitude < .01f) return;
+        turnFrom = host.transform.rotation;
+        turnTo = Quaternion.LookRotation(aim);
+        turnTime = 0;
+        float delta = Quaternion.Angle(turnFrom,turnTo);
+        turnLength = delta < .1f ? 0f : Mathf.Clamp(.137f + delta*.0047f, .18f, .46f);
+    }
+
+    // 축발을 먼저 고정하고, 반대 발이 체중을 받은 다음에 따라 돌린다.
+    void FaceSelection()
+    {
+        stepL = stepR = toeAngleL = toeAngleR = weightShift = 0;
+        if (!host || turnLength <= 0) return;
+        turnTime += Time.deltaTime;
+        float t = Mathf.Clamp01(turnTime/turnLength);
+        var angle = Mathf.DeltaAngle(turnFrom.eulerAngles.y,turnTo.eulerAngles.y);
+        float body = Ramp(.025f,.975f,t);
+        host.transform.rotation = Quaternion.Slerp(turnFrom,turnTo,body);
+        float lead = Ramp(0,.57f,t), trail = Ramp(.43f,1f,t);
+        float lift = Mathf.Min(.034f,.00126f*Mathf.Abs(angle));
+        weightShift = .69f * lift * Mathf.Sin(Mathf.PI*t);
+        float l = angle>0 ? trail : lead, r = angle>0 ? lead : trail;
+        stepL = lift*Mathf.Pow(4*l*(1-l), 1.55f);
+        stepR = lift*Mathf.Pow(4*r*(1-r), 1.55f);
+        toeAngleL = angle*(l-body);
+        toeAngleR = angle*(r-body);
+        if (t>=1) turnLength=0;
+    }
+
+    internal void StartStep(Transform root, Vector3 destination, Quaternion direction)
+    {
+        turnLength = 0;
+        mover = root;
+        origin = root.position;
+        contact = destination;
+        facing = root.rotation;
+        aimRotation = direction;
+    }
+
+    // x는 클립 진행률, y는 해당 구간의 재생 배율. 검 끝이 가장 빠른 .34에서 판정한다.
+    static readonly AnimationCurve Tempo = new AnimationCurve(
+        new Keyframe(0, .90f), new Keyframe(.083f, .83f),
+        new Keyframe(.161f, .582f), new Keyframe(.196f, .541f),
+        new Keyframe(.221f, .655f), new Keyframe(.259f, .47f),
+        new Keyframe(.286f, .56f), new Keyframe(.316f, .826f),
+        new Keyframe(.337f, .743f), new Keyframe(.362f, .536f),
+        new Keyframe(.408f, .69f), new Keyframe(.454f, .855f),
+        new Keyframe(.522f, .73f), new Keyframe(.578f, .71f),
+        new Keyframe(.628f, .768f), new Keyframe(.701f, .53f),
+        new Keyframe(.746f, .657f), new Keyframe(.855f, .85f));
+
+    // 발을 구르고 가속한 뒤 마지막 한 걸음은 짧게 끊는다. 후퇴는 착지 전에 감속한다.
+    static readonly AnimationCurve Travel = new AnimationCurve(
+        new Keyframe(.035f, 0f),
+        new Keyframe(.092f, .103f, 3.55f, 3.55f),
+        new Keyframe(.164f, .494f, 5.96f, 5.96f),
+        new Keyframe(.23f, .812f, 2.63f, 2.63f),
+        new Keyframe(.279f, .902f, 1.17f, 1.17f),
+        new Keyframe(.311f, .964f, 2.1f, 2.1f),
+        new Keyframe(.34f, 1f),
+        new Keyframe(.54f, 1f),
+        new Keyframe(.59f, .837f, -5.3f, -5.3f),
+        new Keyframe(.65f, .436f, -6.47f, -6.47f),
+        new Keyframe(.721f, .078f, -3.05f, -3.05f),
+        new Keyframe(.776f, 0f));
+    static readonly Vector2 RearToe = new Vector2(.204f, -.225f);
+
+    // 조준할 때 뒷발을 축으로 삼는다. 앞발이 떠 있을 때만 몸의 방향을 바꾼다.
+    static float FacingStep(int state, float t)
+    {
+        if (state == Ranged) return Window(t * ShotSeconds, .31f, .83f, 1.66f, 2.20f);
+        return Window(t, .024f, .314f, .62f, .891f);
+    }
+
+    void Pivot(int state, float t)
+    {
+        if (!mover) return;
+        float stride = FacingStep(state,t);
+        float orient = state == Ranged ? Ramp(.021f,.30f,t) : Ramp(.012f,.288f,t);
+        var turn = Quaternion.Slerp(facing, aimRotation, orient);
+        var offset = new Vector3(RearToe.x, 0, RearToe.y) * transform.lossyScale.y;
+        var anchor = origin + facing * offset;
+        mover.SetPositionAndRotation(Vector3.Lerp(origin,anchor - turn * offset,stride), turn);
+    }
+
+    float baseSpeed;
+    bool pacing;
+    void StopTempo()
+    {
+        if (pacing && actor) actor.speed = baseSpeed;
+        pacing = false;
+    }
+    void OnDisable() => StopTempo();
+
+    internal bool ReturningToIdle => actor && actor.isActiveAndEnabled &&
+        (actor.IsInTransition(0) || actor.GetCurrentAnimatorStateInfo(0).shortNameHash != Idle);
+
+    internal void EndStep()
+    {
+        StopTempo();
+        mover = null;
+        if (focused) BeginTurn();
+    }
+
+    void Pace(float rate)
+    {
+        if (!pacing) { baseSpeed = actor.speed; pacing = true; }
+        actor.speed = baseSpeed * rate;
+    }
+
+    void Step(float time)
+    {
+        if (!mover) return;
+        Pace(Tempo.Evaluate(time));
+        float turn = Ramp(0,.133f,time);
+        mover.SetPositionAndRotation(Vector3.Lerp(origin,contact,Travel.Evaluate(time)),
+            Quaternion.Slerp(facing,aimRotation,turn));
+    }
+
+    public static SpellbladeActor Model => Resources.Load<SpellbladeActor>("Spellblade03");
+
+    public static void Select(PlayerStatus player, SpellbladeActor prefab)
+    {
+        if (!player) return;
+        var active = player.GetComponentInChildren<SpellbladeActor>(true);
+        if (!prefab)
+        {
+            if (active && active.gameObject.activeSelf) active.Restore();
+            return;
+        }
+        if (active && active.gameObject.activeSelf) return;
+
+        var original = player.GetComponent<Animator>();
+        var visible = player.GetComponentsInChildren<Renderer>(true).Where(r =>
+            (r is SkinnedMeshRenderer || r is MeshRenderer) && !r.forceRenderingOff &&
+            (!active || !r.transform.IsChildOf(active.transform)) &&
+            !r.GetComponentInParent<ParticleSystem>(true)).ToArray();
+        var cloth = player.GetComponentsInChildren<MagicaCloth2.MagicaCloth>(true)
+            .Where(c => c.enabled && (!active || !c.transform.IsChildOf(active.transform))).ToArray();
+        if (!active) active = Instantiate(prefab, player.transform, false);
+        active.host = player.GetComponent<PlayerAnimation>();
+        active.hidden = visible;
+        active.paused = cloth;
+        foreach (var c in cloth) c.enabled = false;
+        foreach (var r in visible) r.forceRenderingOff = true;
+        original.enabled = false;
+        active.gameObject.SetActive(true);
+        active.host.SetVisualAnimator(active.GetComponent<Animator>());
+    }
+
+    void Restore()
+    {
+        Focus(null);
+        var original = host.GetComponent<Animator>();
+        gameObject.SetActive(false);
+        original.enabled = true;
+        host.SetVisualAnimator(original);
+        foreach (var r in hidden) if (r) r.forceRenderingOff = false;
+        foreach (var c in paused) if (c) c.enabled = true;
+    }
+
+    static Vector3 Top(float amount) => Vector3.Lerp(new Vector3(0,.592f,-.303f), new Vector3(0,.461f,-.412f), amount);
+    static Vector3 Bottom(float amount) => Vector3.Lerp(new Vector3(0,-.599f,-.286f), new Vector3(0,-.475f,-.400f), amount);
+
+    void Awake()
+    {
+        actor = GetComponent<Animator>();
+        leftFoot = new Foot(actor,true);
+        rightFoot = new Foot(actor,false);
+        effects = GetComponent<SpellbladeEffects>();
+        hips = actor.GetBoneTransform(HumanBodyBones.Hips);
+        forearm = actor.GetBoneTransform(HumanBodyBones.RightLowerArm);
+        shoulder = actor.GetBoneTransform(HumanBodyBones.RightUpperArm);
+        bowShoulder = actor.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+        bowElbow = actor.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+        bowWrist = actor.GetBoneTransform(HumanBodyBones.LeftHand);
+        drawWrist = actor.GetBoneTransform(HumanBodyBones.RightHand);
+        bow.localScale = Vector3.one * BowScale;
+    }
+    public void OnAttackImpacted() => host?.OnAttackImpacted();
+    public void OnAttackFinished()
+    {
+        RestoreSword();
+        host?.OnAttackFinished();
+    }
+
+    internal void RestoreSword()
+    {
+        if (!host) return;
+        actor.SetFloat(Style, 0);
+        if (host.TryGetComponent<PlayerWeaponVisual>(out var visual))
+            visual.Equip(AttackStyle.Melee);
+    }
+    public void OnBattleStartFinished() => host?.OnBattleStartFinished();
+
+    public void PlayBuff() => PlayItem(Buff);
+    internal void PlayShieldUse() => PlayItem(ShieldUse);
+
+    void PlayItem(int key)
+    {
+        if (!actor || !actor.isActiveAndEnabled || !actor.HasState(0,key)) return;
+        int from = (actor.IsInTransition(0) ? actor.GetNextAnimatorStateInfo(0) : actor.GetCurrentAnimatorStateInfo(0)).shortNameHash;
+        if (from == Idle || from == Buff || from == ShieldUse)
+            actor.CrossFadeInFixedTime(key, key == ShieldUse ? .096f : .105f, 0, 0f);
+    }
+
+    static float Window(float t, float a, float b, float c, float d) =>
+        Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a,b,t)) *
+        Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(c,d,t));
+
+    // 장비 포인트가 바뀔 때만 양손을 손잡이에 붙인다. 팔꿈치가 뒤집히지 않게 굽힘 방향을 함께 준다.
+    static void Reach(Transform upper, Transform elbow, Transform wrist, Transform grip,
+        Vector3 point, Quaternion rotation, Vector3 pole, float weight)
+    {
+        if (weight <= 0) return;
+        var wristRotation = rotation * Quaternion.Inverse(grip.rotation) * wrist.rotation;
+        var end = point - rotation * (Quaternion.Inverse(grip.rotation) * (grip.position - wrist.position));
+        var reach = end - upper.position;
+        var u = elbow.position - upper.position;
+        var v = wrist.position - elbow.position;
+        float len = Mathf.Clamp(reach.magnitude, Mathf.Abs(u.magnitude - v.magnitude) + .001f, u.magnitude + v.magnitude - .00025f);
+        var dir = reach.normalized;
+        float lead = (u.sqrMagnitude + len * len - v.sqrMagnitude) / (2 * len);
+        var bend = Vector3.ProjectOnPlane(pole, dir).normalized;
+        var joint = dir * lead + bend * Mathf.Sqrt(Mathf.Max(0, u.sqrMagnitude - lead * lead));
+        var oldUpper = upper.localRotation;
+        var oldElbow = elbow.localRotation;
+        var oldWrist = wrist.localRotation;
+        upper.rotation = Quaternion.FromToRotation(u, joint) * upper.rotation;
+        elbow.rotation = Quaternion.FromToRotation(wrist.position - elbow.position, dir * len - joint) * elbow.rotation;
+        wrist.rotation = wristRotation;
+        upper.localRotation = Quaternion.Slerp(oldUpper, upper.localRotation, weight);
+        elbow.localRotation = Quaternion.Slerp(oldElbow, elbow.localRotation, weight);
+        wrist.localRotation = Quaternion.Slerp(oldWrist, wrist.localRotation, weight);
+    }
+
+    void Imbue(float t)
+    {
+        float focus = Window(t, .043f, .371f, .562f, .944f);
+        if (focus <= 0) return;
+        var root = transform.rotation;
+        var center = chest.position;
+        float scale = transform.lossyScale.y;
+        var guard = center + root * new Vector3(.142f, -.143f, .326f) * scale;
+        var direction = root * new Vector3(-.29f, .86f, .383f).normalized;
+        var turn = Quaternion.FromToRotation(-rightGrip.up, direction) * rightGrip.rotation;
+        Reach(shoulder, forearm, drawWrist, rightGrip, guard, turn, root * new Vector3(.65f,-1f,-.24f), focus);
+        float slide = Ramp(.256f,.63f,t);
+        var palm = guard + (direction * (.14f + .17f*slide) - transform.right*.094f) * scale;
+        Reach(bowShoulder, bowElbow, bowWrist, leftGrip, palm, leftGrip.rotation,
+            root * new Vector3(-.65f,-1f,-.2f), focus);
+    }
+    // P09 장화의 뒤축과 앞코, 안쪽과 바깥쪽 모서리. 발목 본 기준 좌표다.
+    sealed class Foot
+    {
+        readonly Transform hip, knee, ankle, toe;
+        readonly float mirror;
+        Vector3 target, bend;
+        Quaternion rotation;
+        float upper, lower;
+        public float gap;
+        public Vector3 Thigh => hip.position;
+
+        public Foot(Animator a, bool left)
+        {
+            hip = a.GetBoneTransform(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+            knee = a.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
+            ankle = a.GetBoneTransform(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
+            toe = a.GetBoneTransform(left ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes);
+            mirror = left ? 1f : -1f;
+        }
+
+        public void Measure(SpellbladeActor rig, Vector2 mark, float weight, float scale, float turn, Vector3 pelvisAxis)
+        {
+            // 골반 이동 전의 무릎 평면과 발끝이 가리키는 방향을 보존한다.
+            var limb = ankle.position - hip.position;
+            var raw = Vector3.ProjectOnPlane(knee.position - hip.position, limb);
+            var foot = Vector3.ProjectOnPlane(toe ? toe.position-ankle.position : pelvisAxis, Vector3.up);
+            var ahead = foot.sqrMagnitude > .00016f ? foot.normalized : pelvisAxis;
+            if (Mathf.Abs(turn) > .001f) ahead = Quaternion.AngleAxis(turn,Vector3.up)*ahead;
+            var stable = (ahead*.72f + pelvisAxis*.28f).normalized;
+            var source = raw.sqrMagnitude > .00001f ? raw.normalized : stable;
+            bend = Vector3.Lerp(source,stable,weight);
+            rotation = ankle.rotation;
+            if (Mathf.Abs(turn) > .001f) rotation = Quaternion.AngleAxis(turn,Vector3.up)*rotation;
+            var drift = rig.transform.TransformPoint(new Vector3(mark.x, 0, mark.y)) - (toe ? toe.position : ankle.position);
+            drift.y = 0;
+            var slide = Vector3.ClampMagnitude(drift, .177f * scale) * weight;
+            target = ankle.position + slide;
+            if (toe && Mathf.Abs(turn) > .001f)
+                target += (Quaternion.AngleAxis(turn,Vector3.up) * (ankle.position-toe.position)) - (ankle.position-toe.position);
+            upper = Vector3.Distance(hip.position, knee.position);
+            lower = Vector3.Distance(knee.position, ankle.position);
+            float sole = float.PositiveInfinity;
+            void Edge(float x, float y, float z)
+            {
+                var p = target + rotation * new Vector3(x * mirror, y, z) * scale;
+                sole = Mathf.Min(sole, p.y - rig.Floor(p));
+            }
+            Edge(.041f,.136f,.001f);
+            Edge(-.046f,.134f,.003f);
+            Edge(.022f,.052f,.081f);
+            Edge(-.019f,.063f,.073f);
+            Edge(.002f,.174f,-.074f);
+            Edge(-.026f,.172f,-.044f);
+            Edge(.025f,.172f,-.044f);
+            gap = sole;
+        }
+
+        public float Place(float height, float scale)
+        {
+            target.y += height - gap;
+            var d = hip.position - target;
+            float reach = upper + lower - .008f * scale;
+            return Mathf.Sqrt(Mathf.Max(0, reach * reach - d.x*d.x - d.z*d.z)) - d.y;
+        }
+
+        public void Solve()
+        {
+            var axis = (target - hip.position).normalized;
+            var pivot = Vector3.ProjectOnPlane(bend, axis);
+            if (pivot.sqrMagnitude < 1e-9f || upper < .001f || lower < .001f) return;
+            float span = Mathf.Clamp(Vector3.Distance(hip.position,target), Mathf.Abs(upper-lower)+.0001f, upper+lower-.0001f);
+            float along = (upper*upper - lower*lower + span*span)/(2*span);
+            var joint = axis*along + pivot.normalized*Mathf.Sqrt(Mathf.Max(0,upper*upper-along*along));
+            hip.rotation = Quaternion.FromToRotation(knee.position - hip.position, joint) * hip.rotation;
+            knee.rotation = Quaternion.FromToRotation(ankle.position - knee.position, axis*span - joint) * knee.rotation;
+            ankle.rotation = rotation;
+        }
+    }
+
+    Foot leftFoot, rightFoot;
+    Terrain floor;
+
+    float Floor(Vector3 point)
+    {
+        if (floor && floor.isActiveAndEnabled) return floor.SampleHeight(point) + floor.transform.position.y;
+        return transform.position.y - .02f;
+    }
+
+    static float Ramp(float a, float b, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a,b,t));
+
+    static Vector2 SpinMark(Vector2 mark,float angle)
+    {
+        var p = Quaternion.AngleAxis(angle,Vector3.up) * new Vector3(mark.x,0,mark.y);
+        return new Vector2(p.x,p.z);
+    }
+
+    void Footwork(int key, float t)
+    {
+        if (!host || key == Fall || !hips) return;
+        if (!floor || !floor.isActiveAndEnabled) floor = Terrain.activeTerrain;
+        float scale = transform.lossyScale.y;
+        bool melee = key == Slash;
+        var left = new Vector2(-.276f, .212f);
+        var right = RearToe;
+        float pin = key == Idle || key == Opening || key == Victory || key == ShieldUse || key == Buff || key == Magic ||
+            key == GuardReady || key == GuardHit || key == GuardBreak || key == Hit ? 1 : 0;
+        float liftL = 0;
+        if (key == Ranged)
+        {
+            // 검을 넣는 동안 앞발을 옮기고, 활을 걸고 나서 원래 보폭을 회복한다.
+            float stride = FacingStep(key, t);
+            left += new Vector2(.191f, .065f) * stride;
+            liftL = .054f * 4 * stride * (1 - stride);
+            pin = 1;
+        }
+        // 피격 시 뒷발에 무게를 싣고 앞발만 들었다 내려놓는다.
+        if (key == Hit || key == GuardBreak)
+        {
+            float flinch = key == GuardBreak ? Window(t,.12f,.265f,.314f,.57f) : Window(t, .016f, .20f, .244f, .595f);
+            left += new Vector2(-.063f, .017f) * flinch;
+            liftL = .048f * flinch;
+        }
+        if (key == Magic && mover)
+        {
+            float stride = FacingStep(key, t);
+            float amount = Mathf.Clamp01(Quaternion.Angle(facing, aimRotation) / 25f);
+            liftL = .036f * 4 * stride * (1 - stride) * amount;
+        }
+        if (key == Idle && actor.IsInTransition(0))
+        {
+            int from = actor.GetCurrentAnimatorStateInfo(0).shortNameHash;
+            if (from != Opening && from != ShieldUse && from != Ranged && from != Buff && from != Magic && from != GuardHit && from != GuardReady && from != GuardBreak && from != Hit)
+                pin = Ramp(0, .95f, actor.GetAnimatorTransitionInfo(0).normalizedTime);
+        }
+        // 발은 지면에 둔 채 골반과 상체만 타격 방향으로 관성을 이어간다.
+        float follow = melee ? Window(t,.326f,.383f,.397f,.483f) : 0;
+        if (Mathf.Abs(toeAngleL)>.001f) left = SpinMark(left,toeAngleL);
+        if (Mathf.Abs(toeAngleR)>.001f) right = SpinMark(right,toeAngleR);
+        var pelvisAxis = Vector3.Cross(rightFoot.Thigh - leftFoot.Thigh,Vector3.up).normalized;
+        leftFoot.Measure(this,left,pin,scale,toeAngleL,pelvisAxis);
+        rightFoot.Measure(this,right,pin,scale,toeAngleR,pelvisAxis);
+        float low = Mathf.Min(leftFoot.gap, rightFoot.gap);
+        float air = 0;
+        if (melee)
+        {
+            // 도약과 뒤로 뛰는 동안만 양발이 뜬다. 이동이 끝나는 순간에 맞춰 착지한다.
+            float advance = Window(t,.036f,.172f,.211f,.337f);
+            float evade = Window(t,.541f,.629f,.662f,.776f);
+            air = Mathf.Max(advance*.121f, evade*.132f)*scale;
+            if (advance > 0 || evade > 0) air = Mathf.Max(air,low);
+        }
+        float planted = air - .002f * scale;
+        float toeFree = 1f-pin;
+        float l = planted + scale*(liftL + stepL) + Mathf.Max(0,leftFoot.gap-low-.024f*scale)*toeFree;
+        float r = planted + scale*stepR + Mathf.Max(0,rightFoot.gap-low-.024f*scale)*toeFree;
+        if (melee)
+        {
+            l -= Mathf.Min(Mathf.Max(0,l-planted),.124f*scale*Window(t,.516f,.60f,.705f,.785f));
+            r -= (r-planted)*.355f*Window(t,.798f,.836f,.852f,.886f);
+        }
+        hips.position += transform.forward * (.058f * scale * follow);
+        float ceiling = Mathf.Min(leftFoot.Place(l,scale),rightFoot.Place(r,scale));
+        float desired = planted-low;
+        if (!melee)
+        {
+            // 급격한 높이 변화는 완화하되, 어느 다리도 완전히 펴져서 뒤집히지 않게 한다.
+            float minHip = key == GuardReady || key == GuardHit || key == GuardBreak ? .814f : .842f;
+            desired = Mathf.Max(desired,transform.position.y+minHip*scale-hips.position.y);
+        }
+        else
+        {
+            // 착지 후 원본의 빠른 기립을 완화한다. 양발이 닿은 뒤 골반을 서서히 올린다.
+            float settle = Window(t,.726f,.778f,.852f,.907f);
+            float recover = Mathf.Lerp(.662f,.879f,Ramp(.775f,.8605f,t));
+            float baseY = transform.position.y + scale * recover;
+            desired = Mathf.Lerp(desired,baseY-hips.position.y,settle);
+        }
+        float rise = Mathf.Min(desired,ceiling);
+        if (melee) rise -= scale*.031f*Window(t,.001f,.062f,.071f,.112f);
+        rise -= weightShift * scale;
+        hips.position += Vector3.up * rise;
+        leftFoot.Solve();
+        rightFoot.Solve();
+
+    }
+
+    // P09 견갑의 궤적에 맞춘 양팔 회전. 가슴 기준으로 왼팔과 오른팔의 위팔, 아래팔, 손을 차례로 저장한다.
+    [SerializeField, HideInInspector] Quaternion[] exchange;
+
+    void ExchangeArms(float sec)
+    {
+        const int stride = 6;
+        if (exchange == null || exchange.Length < stride * 2) return;
+        float weight = Window(sec, 0, .072f, 2.606f, 2.696f);
+        if (weight <= 0) return;
+        int last = exchange.Length / stride - 1;
+        float sample = Mathf.Clamp01(sec / ShotSeconds) * last;
+        int frame = Mathf.Min((int)sample, last - 1);
+        var basis = chest.rotation;
+        void Apply(Transform bone, int slot)
+        {
+            int index = frame * stride + slot;
+            var q = Quaternion.Slerp(exchange[index], exchange[index + stride], sample - frame);
+            bone.rotation = Quaternion.Slerp(bone.rotation, basis * q, weight);
+        }
+        Apply(bowShoulder, 0);
+        Apply(bowElbow, 1);
+        Apply(bowWrist, 2);
+        Apply(shoulder, 3);
+        Apply(forearm, 4);
+        Apply(drawWrist, 5);
+    }
+
+    // 손이 등 위의 손잡이에 닿을 때만 무기의 기준점을 바꾼다.
+    void SwapAndDraw(float sec, Quaternion mount)
+    {
+        ExchangeArms(sec);
+        var root = transform.rotation;
+        float unit = chest.lossyScale.y;
+        // 화살을 보낸 뒤 활 끝이 앞다리를 지날 때 손과 활을 함께 앞으로 보낸다.
+        float clear = Window(sec,1.496f,1.716f,1.757f,1.949f);
+        if (clear > 0)
+            Reach(bowShoulder,bowElbow,bowWrist,leftGrip,
+                leftGrip.position+transform.forward*(.042f*unit),leftGrip.rotation,
+                bowElbow.position-bowShoulder.position,clear);
+        var seat = chest.position + mount * new Vector3(.212f,.215f,-.202f) * unit;
+        var seatRotation = mount * Quaternion.Euler(0,0,-36f);
+        float carry = Window(sec, .423f, .493f, 2.12f, 2.20f);
+        sword.SetPositionAndRotation(Vector3.Lerp(rightGrip.position,seat,carry),
+            Quaternion.Slerp(rightGrip.rotation,seatRotation,carry));
+
+        var back = new Vector3(-.077f,-.138f,-.258f);
+        var socket = new Vector3(-.207f,.126f,-.192f);
+        float draw = Window(sec, .338f,.555f,2.127f,2.32f);
+        var anchor = chest.position + mount * Vector3.Lerp(back, socket, draw) * unit;
+        var strap = mount * Quaternion.Euler(0,0,34f) * Quaternion.Euler(0,-90f,0);
+        float hand = Window(sec, .504f,.556f,2.11f,2.166f);
+        float outstretched = Window(sec, .557f,.929f,1.68f,2.118f);
+        float aim = Window(sec,.785f,1.106f,1.263f,1.53f);
+        var forward = Target.HasValue ? Target.Value-leftGrip.position : transform.forward;
+        if (forward.sqrMagnitude < .001f) forward = transform.forward;
+        var aimRotation = Quaternion.LookRotation(forward,root * new Vector3(-.168f,1f,0));
+        var raised = root * Quaternion.Euler(7f,-13f,18f);
+        var aimBow = Quaternion.Slerp(raised,aimRotation,aim);
+        var gripRotation = Quaternion.Slerp(strap,aimBow,outstretched);
+        // 활 아래쪽이 허벅지 바깥으로 지나가게 한다. 조준을 시작하면 이 회전은 끝난다.
+        float arc = Window(sec,.455f,.672f,.779f,.971f) + Window(sec,1.546f,1.799f,1.981f,2.177f);
+        var tilt = Quaternion.Euler(-13f*arc,14f*arc,-25f*arc);
+        gripRotation = root * tilt * Quaternion.Inverse(root) * gripRotation;
+        gripRotation = Quaternion.AngleAxis(-6.5f*clear,transform.right) * gripRotation;
+        var releaseClearance = transform.right * (.022f * unit * Window(sec,2.118f,2.203f,2.235f,2.32f));
+        bow.SetPositionAndRotation(Vector3.Lerp(anchor,leftGrip.position,hand)-releaseClearance,gripRotation);
+    }
+
+    void LateUpdate()
+    {
+        var from = actor.GetCurrentAnimatorStateInfo(0);
+        var state = actor.IsInTransition(0) ? actor.GetNextAnimatorStateInfo(0) : from;
+        int key = state.shortNameHash;
+        FaceSelection();
+        if (key == Slash) Step(state.normalizedTime);
+        else
+        {
+            // 활을 등에서 꺼낼 때만 가속한다. 시위를 당기기 전에 원래 배속으로 돌아온다.
+            float seconds = state.normalizedTime * ShotSeconds;
+            if (key == Ranged && mover && seconds < .77f)
+                Pace(1f + .225f * Window(seconds, 0f, .108f, .515f, .77f));
+            else StopTempo();
+            if (key == Ranged || key == Magic) Pivot(key, state.normalizedTime);
+        }
+        float style = actor.GetFloat(Style);
+        Footwork(key, state.normalizedTime);
+        // 활을 걸고 검을 내리는 마지막 구간은 대기 자세와 겹쳐 재생한다.
+        if (key == Idle && from.shortNameHash == Ranged && from.normalizedTime > .9f)
+            ExchangeArms(from.normalizedTime * ShotSeconds);
+        float recoil = 0;
+        if (key == Idle && from.shortNameHash == Slash)
+            recoil = 1 - Ramp(.10f, .79f, actor.GetAnimatorTransitionInfo(0).normalizedTime);
+        Pose(key, state.normalizedTime, style, recoil);
+        if (!effects) return;
+        effects.Reaction(key);
+        effects.UpdateBarrier(key == ShieldUse, state.normalizedTime);
+        var action = key == Slash ? SpellbladeEffects.Action.Blade :
+            key == Ranged ? SpellbladeEffects.Action.Arrow :
+            key == Magic ? SpellbladeEffects.Action.Spell :
+            key == Buff ? SpellbladeEffects.Action.Charge : SpellbladeEffects.Action.None;
+        float impact = key == Ranged ? RangedImpact : key == Magic ? MagicImpact : MeleeImpact;
+        effects.Draw(action, state.normalizedTime, state.length, impact);
+    }
+
+    // 손잡이가 반동에 밀려 머리나 망토를 파고들지 않도록 어깨부터 가볍게 연다.
+    void SwordArm(int state, float time)
+    {
+        Vector3 change;
+        if (state == GuardHit || state == GuardBreak) change = new Vector3(.04f, 0, .086f) * Window(time, .026f,.115f,.242f,.408f);
+        else if (state == Hit) change = new Vector3(.09f, 0, -.035f) * Window(time, .416f,.684f,.845f,.937f);
+        else if (state == Magic)
+        {
+            change = new Vector3(.06f, 0, -.059f) * Window(time,0,.084f,.844f,.977f);
+            change += new Vector3(.066f, 0, .063f) * Window(time,.218f,.429f,.529f,.738f);
+        }
+        else if (state == Slash) change = new Vector3(.102f, 0, -.026f) * Window(time,.66f,.726f,.753f,.818f);
+        else return;
+        if (change.sqrMagnitude < .0000001f) return;
+        var arm = rightGrip.position - shoulder.position;
+        var open = Quaternion.FromToRotation(arm, arm + transform.TransformVector(change));
+        shoulder.rotation = open * shoulder.rotation;
+    }
+
+    public void Pose(int state, float time, float style) => Pose(state,time,style,0);
+
+    void Pose(int state, float time, float style, float recoil)
+    {
+        bool shooting = state == Ranged;
+        float sec = time * ShotSeconds;
+        var mount = chest.rotation;
+        if (hips)
+        {
+            var spine = (chest.position - hips.position).normalized;
+            mount = Quaternion.FromToRotation(chest.up, Vector3.Slerp(chest.up, spine, .64f)) * mount;
+        }
+        if (shooting)
+            SwapAndDraw(sec, mount);
+        else
+        {
+            if (state == Buff) Imbue(time);
+            else SwordArm(state, time);
+            sword.SetPositionAndRotation(rightGrip.position, rightGrip.rotation);
+            // 검을 든 채 베거나 주문을 쓸 때 아래쪽 활끝과 시위가 팔과 허리 뒤로 지나간다.
+            float sweep = state == Slash ? Window(time,0f,.092f,.43f,.59f) : 0;
+            float landing = state == Slash ? Window(time,.48f,.605f,.952f,1f) : recoil;
+            float cast = state == Magic ? Window(time,.32f,.44f,.56f,.70f) : 0;
+            float fall = state == Fall ? Window(time,0,.026f,.123f,.23f) : 0;
+            var strap = mount * Quaternion.Euler(0,0,34f+37f*fall);
+            var anchor = new Vector3(-.077f + .011f*fall, -.138f + .07f*fall,
+                -.258f - .08f*fall - .047f*sweep - .016f*cast - .044f*landing);
+            bow.SetPositionAndRotation(chest.position + mount * anchor * chest.lossyScale.y,
+                strap * Quaternion.Euler(8f*sweep + 4f*cast + 21f*fall,-90f,0));
+        }
+
+        var pull = shooting ? Window(sec, .777f, .927f, 1.24f, 1.279f) : 0;
+        var hand = bow.InverseTransformPoint(nockHand.position);
+        // 활시위 양쪽 길이의 합이 일정하게 유지되도록 활대 변형량을 구한다.
+        var rest = new Vector3(0, -.0035f, -.2945f);
+        var notch = new Vector3(.012f, .002f, .014f);
+        var center = Vector3.Lerp(rest, hand + notch, pull);
+        float low = 0f, high = 1f;
+        if (pull > 0f)
+        {
+            for (int i = 0; i < 9; i++)
+            {
+                var k = (low + high) * .5f;
+                float span = (Top(k) - center).magnitude + (Bottom(k) - center).magnitude;
+                if (span > 1.19112f) low = k;
+                else high = k;
+            }
+        }
+        var drawn = low;
+        limbs.SetBlendShapeWeight(0,drawn*100);
+        var top = Top(drawn);
+        var bottom = Bottom(drawn);
+        if (shooting && sec > 1.279f)
+        {
+            float t = sec-1.279f;
+            center.z += .028f*Mathf.Sin(t*165f)*Mathf.Exp(-t*33f);
+        }
+        cord.SetPosition(0,top);
+        cord.SetPosition(1,center);
+        cord.SetPosition(2,bottom);
+        bool loose = shooting && time >= Release;
+        if (!loose) fired = false;
+        arrow.gameObject.SetActive(shooting && sec >= .80f && time < RangedImpact);
+        if (!arrow.gameObject.activeSelf) return;
+        if (!fired)
+        {
+            var p = bow.TransformPoint(center);
+            var dir = bow.TransformPoint(.022f,.041f,.036f) - p;
+            if (Target.HasValue)
+                dir = Vector3.Slerp(dir, (Target.Value-p).normalized * dir.magnitude, Ramp(.971f,1.171f,sec));
+            arrow.SetPositionAndRotation(p,Quaternion.LookRotation(dir, bow.up));
+            if (loose)
+            {
+                // 날아간 화살은 이후 손목 회전과 무관하게 타격 이벤트에 맞춰 표적에 도착한다.
+                releasePosition = p;
+                var target = Target ?? p + arrow.forward * (4f * transform.lossyScale.y);
+                var flight = target - p;
+                releaseRotation = flight.sqrMagnitude > .0001f ? Quaternion.LookRotation(flight, bow.up) : arrow.rotation;
+                float length = .779f * arrow.lossyScale.z;
+                arrivalPosition = target - releaseRotation * Vector3.forward * Mathf.Min(length, flight.magnitude);
+                fired = true;
+            }
+        }
+        if (loose)
+            arrow.SetPositionAndRotation(Vector3.Lerp(releasePosition, arrivalPosition,
+                Mathf.InverseLerp(Release, RangedImpact, time)), releaseRotation);
+    }
+}

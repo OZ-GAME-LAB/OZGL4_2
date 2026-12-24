@@ -142,6 +142,17 @@ namespace GameLab.UI
         {
             status.ReportItem(item);
             var data=item.Record;
+            if (data.Effect == EffectKey.Boost && player)
+            {
+                if (player.TryGetComponent(out PlayerAnimation visual) && visual.Lucia) visual.Lucia.PlayBuff();
+                else player.GetComponentInChildren<SpellbladeActor>()?.PlayBuff();
+            }
+            else if (player && data.Effect is (EffectKey.Block or EffectKey.Crescent) &&
+                     player.TryGetComponent(out PlayerAnimation shieldUser))
+            {
+                if (shieldUser.Lucia) shieldUser.Lucia.PlayShieldUse();
+                else if (shieldUser.Spellblade) shieldUser.Spellblade.PlayShieldUse();
+            }
             quietUntil=Time.unscaledTime+(data.Effect is EffectKey.PulseCore or EffectKey.BladeWheel?1.25f:.56f);
             if(data.category==ItemCategory.Consumable)inspected=null;
             Refresh();

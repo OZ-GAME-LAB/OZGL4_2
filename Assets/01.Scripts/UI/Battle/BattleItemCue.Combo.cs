@@ -31,7 +31,7 @@ namespace GameLab.UI
         {
             if (!isActiveAndEnabled || !bag || bag.Folded) return;
             FinishSequence();
-            StartCue(item,preview.links,preview.path,null,0,0,false,mana);
+            StartCue(item,preview.links,preview.path,null,0,0,false,mana,actor);
             if (accepted && bound) swinging=actor;
         }
 
@@ -95,7 +95,7 @@ namespace GameLab.UI
             StartCue(item,links,path,hit,echo,rage,fire,mana);
         }
 
-        void StartCue(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana)
+        void StartCue(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,PlayerBattlePresenter actor=null)
         {
             Prepare(item);
             if (!bound){hit?.Invoke();return;}
@@ -125,6 +125,7 @@ namespace GameLab.UI
                     break;
                 }
             }
+            spellbladeSwing = actor && actor.TryGetComponent<PlayerAnimation>(out var anim) && anim.Spellblade;
             Resolve(true,false,true,path);
             if(accepted){
                 consumedEcho=echo;

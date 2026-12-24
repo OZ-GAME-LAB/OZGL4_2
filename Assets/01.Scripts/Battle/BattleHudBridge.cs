@@ -759,14 +759,28 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     private void ApplyTargetFocus()
     {
         int index = IndexOf(targetSlot);
+        FocusPlayer(targetSlot);
         if (hud != null) hud.Focus(index, index >= 0);
         if (bag != null) bag.face.target = hud != null && index >= 0 ? hud.plates[index] : null;
+    }
+
+    // 클릭, 도발, 사망에 따른 자동 선택을 같은 방향 전환 경로로 보낸다.
+    private void FocusPlayer(int slot)
+    {
+        if (!playerStatus || !playerStatus.TryGetComponent<PlayerAnimation>(out var pose) ||
+            (!pose.Spellblade && !pose.Lucia)) return;
+
+        var enemy = slot >= 0 && battleDemo && battleDemo.Stage != null ? battleDemo.Stage.GetUnit(slot) : null;
+        var target = enemy ? enemy.transform : null;
+        if (pose.Spellblade) pose.Spellblade.Focus(target);
+        else pose.Lucia.Focus(target);
     }
 
     // 대상 선택을 비우고 표시를 끈다 (전투 끝·HUD 내릴 때)
     private void ClearTarget()
     {
         targetSlot = -1;
+        FocusPlayer(-1);
         if (hud != null) hud.Focus(0, false);
         if (bag != null) bag.face.target = null;
     }

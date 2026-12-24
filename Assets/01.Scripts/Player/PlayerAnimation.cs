@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 
 [RequireComponent(typeof(Animator))]
@@ -29,6 +29,43 @@ public class PlayerAnimation : MonoBehaviour
     private Animator _animator;
     private bool _isBattleOver;
     private bool _isStatusReactionEnabled = true;
+
+    internal SpellbladeActor Spellblade { get; private set; }
+    internal LuciaActor Lucia { get; private set; }
+
+    internal ClockworkActor Clockwork { get; private set; }
+
+    internal static bool Available(int number) => number switch
+    {
+        1 => true,
+        2 => ClockworkActor.Model,
+        3 => SpellbladeActor.Model,
+        4 => LuciaActor.Model,
+        _ => false
+    };
+
+    internal static void SelectAdventurer(PlayerStatus player, int number)
+    {
+        if (!player) return;
+        if (number != 2) ClockworkActor.Select(player, null);
+        if (number != 3) SpellbladeActor.Select(player, null);
+        if (number != LuciaActor.Number) LuciaActor.Select(player, null);
+        if (number == 2) ClockworkActor.Select(player, ClockworkActor.Model);
+        if (number == 3) SpellbladeActor.Select(player, SpellbladeActor.Model);
+        if (number == LuciaActor.Number) LuciaActor.Select(player, LuciaActor.Model);
+    }
+
+    internal int Adventurer => Clockwork ? 2 : Lucia ? LuciaActor.Number : Spellblade ? 3 : 1;
+
+    public void SetVisualAnimator(Animator animator)
+    {
+        Clockwork = animator.GetComponent<ClockworkActor>();
+        Lucia = animator.GetComponent<LuciaActor>();
+        Spellblade = animator.GetComponent<SpellbladeActor>();
+        _animator = animator;
+        _animator.Rebind();
+        _animator.Update(0f);
+    }
 
     private void Awake()
     {
@@ -73,23 +110,25 @@ public class PlayerAnimation : MonoBehaviour
             var state = _animator.IsInTransition(0)
                 ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
 
+            if (Lucia) return LuciaMagic.SwingProgress(state);
             if (state.shortNameHash == _attackRangedStateHash)
             {
-                return Mathf.Clamp01(state.normalizedTime / _rangedImpactRatio);
+                return Mathf.Clamp01(state.normalizedTime / (Spellblade ? SpellbladeActor.RangedImpact : _rangedImpactRatio));
             }
 
             if (state.shortNameHash == _attackMagicStateHash)
             {
-                return Mathf.Clamp01(state.normalizedTime / _magicImpactRatio);
+                return Mathf.Clamp01(state.normalizedTime / (Spellblade ? SpellbladeActor.MagicImpact : _magicImpactRatio));
             }
 
-            return state.shortNameHash == _attackHash ? Mathf.Clamp01(state.normalizedTime * (45f / 14f)) : 0f;
+            return state.shortNameHash == _attackHash ? Mathf.Clamp01(state.normalizedTime / (Spellblade ? SpellbladeActor.MeleeImpact : 14f / 45f)) : 0f;
         }
     }
 
     public void SetWeaponStyle(AttackStyle style)
     {
-        _animator.SetFloat(_weaponStyleHash, (float)style);
+        // 마검사의 활 교체는 사격 클립에 포함된다. 대기와 피격에는 검을 든다.
+        _animator.SetFloat(_weaponStyleHash, Spellblade ? 0f : (float)style);
     }
 
     public void PlayAttack(AttackStyle style = AttackStyle.Melee)
@@ -105,9 +144,11 @@ public class PlayerAnimation : MonoBehaviour
         {
             int stateHash = style == AttackStyle.Ranged ? _attackRangedStateHash : _attackMagicStateHash;
             _animator.ResetTrigger(_attackHash);
-            _animator.CrossFadeInFixedTime(stateHash, 0.05f, 0, 0f);
+            _animator.CrossFadeInFixedTime(stateHash, Spellblade ? .12f : .05f, 0, 0f);
             return;
         }
+
+        if (Lucia && Lucia.TryPlayDive()) return;
 
         // 12/20 전찬우 · 등장·피격 중 첫 공격 신호 지연 방지 · AI 검토 시 사용자에게 공유
         // _animator.SetTrigger(_attackHash);
@@ -144,7 +185,12 @@ public class PlayerAnimation : MonoBehaviour
             return;
         }
 
-        _animator.CrossFadeInFixedTime(_guardReadyStateHash, 0.15f, 0, 0f);
+        if (Spellblade)
+        {
+            var state = _animator.IsInTransition(0) ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
+            if (state.shortNameHash == _guardReadyStateHash) return;
+        }
+        _animator.CrossFadeInFixedTime(_guardReadyStateHash, .15f, 0, 0f);
     }
 
     public void PlayHit(int blockedAmount, int hpDamage)
@@ -172,6 +218,13 @@ public class PlayerAnimation : MonoBehaviour
             return;
         }
 
+        if (Spellblade)
+        {
+            _animator.ResetTrigger(_guardHitHash);
+            _animator.ResetTrigger(_guardBreakHash);
+            _animator.SetTrigger(hpDamage > 0 ? _guardBreakHash : _guardHitHash);
+            return;
+        }
         _animator.SetTrigger(_guardHitHash);
 
         if (hpDamage > 0)

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -193,7 +193,13 @@ public class PlayerEffects : MonoBehaviour
     {
         if (blockedAmount > 0)
         {
-            Play(PlayerEffectType.GuardHit);
+            var lucia = GetComponentInChildren<LuciaMagic>();
+            if (!lucia || !lucia.TryPlayBarrier(hpDamage > 0))
+            {
+                var spellblade = GetComponentInChildren<SpellbladeEffects>();
+                if (!spellblade || !spellblade.TryPlayBarrier(hpDamage > 0))
+                    Play(PlayerEffectType.GuardHit);
+            }
         }
 
         if (hpDamage > 0)

@@ -31,7 +31,7 @@ namespace GameLab.UI
             for(int i=0;i<contacts.Count;i++){
                 Vector2 at=rectTransform.InverseTransformPoint(contacts[i]);
                 float size=i==0?65:49;
-                var light=tint;
+                var light=spellbladeSwing && !ignited && Id!=Gauntlet.Id ? SpellbladeEffects.ContactLight : tint;
                 if(gesture==Gesture.Shot && passage!=ItemLinks.Passage.None)light=GateTint;
                 if(Id==11007 || Id==11014)light=new Color32(255,136,59,255);
                 if(Id==11009 && i>0){
