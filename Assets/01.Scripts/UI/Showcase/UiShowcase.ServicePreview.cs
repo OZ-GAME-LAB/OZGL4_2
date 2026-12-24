@@ -27,7 +27,7 @@ namespace GameLab.UI
         {
             if(!LiveBag || item==null || testBag.Inventory.Find(item.Uid)!=item)return;
             smithItem=item;
-            if(history.Count>0 && samples.Resolve(history.Peek().route)?.screen=="forge"){Back();return;}
+            if(PreviousScreen=="forge"){Back();return;}
             forgeFromBag=true;
             Show("forge",true);
         }

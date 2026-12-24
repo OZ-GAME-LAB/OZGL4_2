@@ -10,9 +10,8 @@ namespace GameLab.UI
         bool forgeFromBag;
         ItemBrowser browser;
         internal IItemUnlocks AccountUnlocks { get; set; }
-        string CodexSource => history.Count>0 ? samples.Resolve(history.Peek().route)?.screen : null;
-        internal bool FromTitle => CodexSource=="title";
-        internal string CodexOrigin => CodexSource switch {
+        internal bool FromTitle => PreviousScreen=="title";
+        internal string CodexOrigin => PreviousScreen switch {
             "title"=>"타이틀", "village"=>"마을", "map"=>"탐험 지도",
             "shop"=>"상점", "forge"=>"마력 부여", "rest"=>"휴식처", _=>"모험"
         };

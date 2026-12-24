@@ -55,6 +55,7 @@ namespace GameLab.UI
         [Range(.25f,2f)] public float speed=1;
         readonly Stack<(string route,BagItem item,bool selling)> history=new();
         public bool CanReturn=>history.Count>0;
+        string PreviousScreen => CanReturn ? samples.Resolve(history.Peek().route)?.screen : null;
         public void DemonstrateShape(){
             if(!Bag)return;
             Show("battle");
@@ -188,17 +189,7 @@ namespace GameLab.UI
             if(next.screen=="bag"){
                 if(active?.screen!="reward")PracticeTools=!Run && !remember;
             }else if(next.screen!="reward")PracticeTools=false;
-            if(!remember){history.Clear();returnPick=null;pauseState=null;}
-            else if(active!=null&&active.screen=="reward"&&next.screen=="bag")returnPick=chosen;
-            if(remember && active!=null && route!=active.route){
-                if(InBattle && (route=="battle/menu" || rehearsal && next.screen=="settings")){
-                    pauseState=new PauseState(Current,selection,Target,EnemyCount,Bag.Folded);
-                }else if(active.screen!=next.screen){
-                    // 하위 화면에서 돌아올 때 원본 아이템만 다시 조회
-                    var item=merchant?merchant.Selected:forge?forge.Selected:null;
-                    history.Push((active.route,item,merchant && merchant.Selling));
-                }
-            }
+            RecordReturn(route, next, remember);
             Switch(next);
         }
         public TalkingBag VisibleBag => merchant ? merchant.bag : forge ? forge.bag : Bag;
@@ -221,7 +212,7 @@ namespace GameLab.UI
                 settingsSnapshot=(root.muted,root.volume,fullscreen);
                 openingOptions=true;
             }
-            if(next.screen=="forge" && (history.Count==0 || active?.screen is not ("bag" or "settings")))forgeFromBag=false;
+            if(next.screen=="forge" && (!CanReturn || active?.screen is not ("bag" or "settings")))forgeFromBag=false;
             var panel=System.Array.Find(panels,p=>p.screenId==next.screen);
             var fire=!root.reduceMotion && active?.screen=="rest" && next.screen=="forge"
                 ?panel.GetComponentInChildren<ForgeArrival>(true):null;
@@ -265,6 +256,30 @@ namespace GameLab.UI
             }
             panel.gameObject.SetActive(true);
         }
+        void RecordReturn(string route, UiExample next, bool remember)
+        {
+            if (!remember)
+            {
+                history.Clear();
+                returnPick = null;
+                pauseState = null;
+                return;
+            }
+            if (active == null) return;
+            if (active.screen == "reward" && next.screen == "bag") returnPick = chosen;
+            if (route == active.route) return;
+            if (InBattle && (route == "battle/menu" || rehearsal && next.screen == "settings"))
+            {
+                pauseState = new PauseState(Current, selection, Target, EnemyCount, Bag.Folded);
+                return;
+            }
+            if (active.screen == next.screen) return;
+
+            // 복귀할 때 원래 아이템이 아직 가방이나 진열대에 있는지 다시 확인한다.
+            var item = merchant ? merchant.Selected : forge ? forge.Selected : null;
+            history.Push((active.route, item, merchant && merchant.Selling));
+        }
+
         void ReturnToPrevious()
         {
             var previous=history.Pop();
@@ -272,7 +287,7 @@ namespace GameLab.UI
         }
         void LeaveJournal()
         {
-            if(history.Count>0)ReturnToPrevious();
+            if(CanReturn)ReturnToPrevious();
             else Show("village");
         }
         internal void Park()
@@ -320,7 +335,7 @@ namespace GameLab.UI
                 if(!CanReturn){Show(StartRoute);return;}
             }
             if(Current=="title/exit"){Show("title",true);return;}
-            if(history.Count>0){
+            if(CanReturn){
                 ReturnToPrevious();
                 if(active.screen=="reward"&&returnPick!=null){chosen=returnPick;Choice("pick:"+chosen);returnPick=null;}
                 return;
