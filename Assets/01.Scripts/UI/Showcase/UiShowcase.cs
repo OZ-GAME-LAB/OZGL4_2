@@ -290,14 +290,22 @@ namespace GameLab.UI
 
         internal void SampleVictory(){if(victory)victory.Sample(clock,root.reduceMotion);}
         internal void SyncDisplay(){fullscreen=Screen.fullScreen;}
-        internal void ApplyDisplay(){if(!Application.isEditor)Screen.fullScreen=fullscreen;}
+
+        internal void HandleRunEscape()
+        {
+            if (EditingSearch || inventory.CancelPrompt() || root.Cancel()) return;
+            if (Current == "bag" && inventory.ClearSelection()) return;
+            if (Current == "shop" && merchant && merchant.Deselect()) return;
+            Back();
+        }
 
         public void Back()
         {
             if(!Run && forge && forge.Busy)return;
             if (active?.screen == "settings")
                 (root.muted, root.volume, fullscreen) = settingsSnapshot;
-            if (Run && Run.Back()) return;
+            if (Run && Run.Back(Current, active?.screen)) return;
+            if (active == null) return;
             if(active.screen=="codex" && currentPanel.TryGetComponent<CodexBinding>(out var binding)){
                 binding.Close(LeaveJournal);
                 return;

@@ -58,12 +58,6 @@ namespace GameLab.UI
             else ui.Show("rest");
         }
 
-        bool ServiceBack()
-        {
-            if(ui.active.screen!="forge")return false;
-            LeaveForge();
-            return true;
-        }
         bool ServiceCommand(string key)
         {
             switch(ui.active.screen){

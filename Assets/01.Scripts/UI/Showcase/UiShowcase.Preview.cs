@@ -102,7 +102,22 @@ namespace GameLab.UI
 
         bool settingsPending,openingOptions;
         GameOptions options;
-        internal void CommitOptions(bool remember)
+        static string Aspect()
+        {
+            int x=Screen.width,y=Screen.height;
+            if(x==0||y==0)return "";
+            int a=x,b=y;
+            while(b!=0)(a,b)=(b,a%b);
+            return $"{x/a} : {y/a}";
+        }
+
+        internal void ApplyRunOptions(bool remember)
+        {
+            CommitOptions(remember);
+            if (!Application.isEditor) Screen.fullScreen = fullscreen;
+        }
+
+        void CommitOptions(bool remember)
         {
             if(options && options.isActiveAndEnabled)options.Commit(remember);
         }
@@ -136,7 +151,7 @@ namespace GameLab.UI
                         if(!options)options=Instantiate(Resources.Load<GameOptions>("GameLab/GameOptions"),currentPanel.transform,false);
                         openingOptions=true;
                     }
-                    options.Bind(this,openingOptions,fullscreen,RunSession.Aspect());
+                    options.Bind(this,openingOptions,fullscreen,Aspect());
                     openingOptions=false;
                     SettingsReturn(true);
                     return;

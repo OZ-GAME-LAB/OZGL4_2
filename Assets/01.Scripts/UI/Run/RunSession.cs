@@ -564,15 +564,6 @@ namespace GameLab.UI
             }
         }
 
-        internal static string Aspect()
-        {
-            int x=Screen.width,y=Screen.height;
-            if(x==0||y==0)return "";
-            int a=x,b=y;
-            while(b!=0)(a,b)=(b,a%b);
-            return $"{x/a} : {y/a}";
-        }
-
         internal RunCommandResult Command(string id)
         {
             if(ShowingBagAward || Reading || Root.HasModal || Root.Dragging || Opening)return RunCommandResult.Handled;
@@ -588,8 +579,7 @@ namespace GameLab.UI
             // 일반 설정은 적용 후 공통 UI에서 스냅샷을 갱신하고 이전 화면으로 돌아간다.
             if(screen=="settings"){
                 if(id=="apply"){
-                    ui.CommitOptions(!PracticeRun);
-                    ui.ApplyDisplay();
+                    ui.ApplyRunOptions(!PracticeRun);
                     if(inMenu){Resume();return RunCommandResult.Handled;}
                 }
                 return RunCommandResult.ContinueInUi;
@@ -615,19 +605,30 @@ namespace GameLab.UI
             return RunCommandResult.ContinueInUi;
         }
 
-        internal bool Back()
+        internal bool Back(string route, string screen)
         {
-            if(ShowingBagAward || Reading)return true;
-            if(inMenu){Resume();return true;}
-            if(ui.Current=="result" || ui.Current=="result/loss"){
-                if (!HoldReport()) ExitReport(false);
-                return true;
+            if (ShowingBagAward || Reading) return true;
+            if (inMenu) { Resume(); return true; }
+            switch (route)
+            {
+                case "result":
+                case "result/loss":
+                    if (!HoldReport()) ExitReport(false);
+                    return true;
+                case "event/done":
+                case "shop":
+                    Depart();
+                    return true;
+                case "map":
+                case "rest":
+                case "reward":
+                    return true;
+                case "bag" when resolving && !ui.inventory.Expanding && !ui.inventory.Sorting:
+                    return true;
             }
-            if(ui.Current=="event/done"){Depart();return true;}
-            if(ui.Current=="shop"){Depart();return true;}
-            if(ui.Current=="map" || ui.Current=="rest" || ui.Current=="reward")return true;
-            if(resolving && ui.Current=="bag" && !ui.inventory.Expanding && !ui.inventory.Sorting)return true;
-            return ServiceBack();
+            if (screen != "forge") return false;
+            LeaveForge();
+            return true;
         }
 
         void Update()
@@ -650,11 +651,7 @@ namespace GameLab.UI
                 ui.currentPanel.film.Input(Keyboard.current);
                 return;
             }
-            if(Keyboard.current?.escapeKey.wasPressedThisFrame!=true || ui.EditingSearch)return;
-            if(ui.inventory.CancelPrompt() || Root.Cancel())return;
-            if(ui.Current=="bag" && ui.inventory.ClearSelection())return;
-            if(ui.Current=="shop" && Page.GetComponent<MerchantCounter>().Deselect())return;
-            ui.Back();
+            if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) ui.HandleRunEscape();
         }
     }
 }
