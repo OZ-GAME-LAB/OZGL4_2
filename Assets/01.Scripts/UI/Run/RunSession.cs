@@ -9,6 +9,8 @@ using UnityEngine.EventSystems;
 
 namespace GameLab.UI
 {
+    internal enum RunCommandResult { Handled, ContinueInUi, Back }
+
     // 실게임 UI 연결
     [DefaultExecutionOrder(100)]
     public sealed partial class RunSession : MonoBehaviour
@@ -571,47 +573,46 @@ namespace GameLab.UI
             return $"{x/a} : {y/a}";
         }
 
-        internal bool Command(string id)
+        internal RunCommandResult Command(string id)
         {
-            if(ShowingBagAward || Reading || Root.HasModal || Root.Dragging || Opening)return true;
-            if(ui.active==null)return true;
+            if(ShowingBagAward || Reading || Root.HasModal || Root.Dragging || Opening)return RunCommandResult.Handled;
+            if(ui.active==null)return RunCommandResult.Handled;
             var screen=ui.active.screen;
             // 지연 입력의 연습 화면 진입 차단
-            if(id=="start" && screen!="title" && screen!="opening")return true;
+            if(id=="start" && screen!="title" && screen!="opening")return RunCommandResult.Handled;
             if(screen=="result"){
-                if (HoldReport()) return true;
+                if (HoldReport()) return RunCommandResult.Handled;
                 if(id=="new" || id=="go:title")ExitReport(id=="new");
-                return true;
+                return RunCommandResult.Handled;
             }
+            // 일반 설정은 적용 후 공통 UI에서 스냅샷을 갱신하고 이전 화면으로 돌아간다.
             if(screen=="settings"){
                 if(id=="apply"){
                     ui.CommitOptions(!PracticeRun);
                     ui.ApplyDisplay();
-                    if(inMenu){Resume();return true;}
+                    if(inMenu){Resume();return RunCommandResult.Handled;}
                 }
-                return false;
+                return RunCommandResult.ContinueInUi;
             }
             if(screen=="title"){
                 if(id=="start"){
                     if(Page.TryGetComponent<TitleMenu>(out var menu))menu.Choose(NewGame);
                     else ChooseMode();
-                    return true;
+                    return RunCommandResult.Handled;
                 }
-                if(id=="exit"){flow.Quit();return true;}
-                if(id=="variant:start"){ToTitle();return true;}
-                return false;
+                if(id=="exit"){flow.Quit();return RunCommandResult.Handled;}
+                if(id=="variant:start"){ToTitle();return RunCommandResult.Handled;}
+                return RunCommandResult.ContinueInUi;
             }
-            if(screen=="village" && id=="go:map" && OfferEnchant())return true;
-            if(screen=="reward")return true;
-            if(screen=="rest" && id=="rest"){Depart(true);return true;}
-            if(screen=="event" && id=="leave"){Depart();return true;}
-            if(screen=="bag" && id=="action" && !Bag.IsExpanding && !ui.inventory.Sorting){
-                if(!resolving)ui.Back();
-                return true;
-            }
-            if (ServiceCommand(id)) return true;
-            if (id=="journal") { OpenJournal(); return true; }
-            return false;
+            if(screen=="village" && id=="go:map" && OfferEnchant())return RunCommandResult.Handled;
+            if(screen=="reward")return RunCommandResult.Handled;
+            if(screen=="rest" && id=="rest"){Depart(true);return RunCommandResult.Handled;}
+            if(screen=="event" && id=="leave"){Depart();return RunCommandResult.Handled;}
+            if (screen == "bag" && id == "action" && !Bag.IsExpanding && !ui.inventory.Sorting)
+                return resolving ? RunCommandResult.Handled : RunCommandResult.Back;
+            if (ServiceCommand(id)) return RunCommandResult.Handled;
+            if (id=="journal") { OpenJournal(); return RunCommandResult.Handled; }
+            return RunCommandResult.ContinueInUi;
         }
 
         internal bool Back()

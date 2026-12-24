@@ -323,7 +323,13 @@ namespace GameLab.UI
         {
             if (Run)
             {
-                if (root.IsBlocked || string.IsNullOrEmpty(command) || Run.Command(command)) return;
+                if (root.IsBlocked || string.IsNullOrEmpty(command)) return;
+                switch (Run.Command(command))
+                {
+                    case RunCommandResult.Handled: return;
+                    case RunCommandResult.Back: Back(); return;
+                    case RunCommandResult.ContinueInUi: break;
+                }
             }
             else if ((forge && forge.Busy) || Loot?.Opening == true) return;
 
