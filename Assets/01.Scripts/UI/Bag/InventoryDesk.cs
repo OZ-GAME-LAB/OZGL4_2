@@ -26,12 +26,13 @@ namespace GameLab.UI
         }
         public Sample[] samples;
         public UiShowcase Show { get; private set; }
-        BagInventory example;
-        PracticeTarget previousTarget;
-        BagInventory Live => example??Show.testBag.Inventory;
+        ExampleBag example;
+        PracticeTarget practiceTarget;
+        InventoryActions liveActions;
+        BagInventory Live => example?.Inventory ?? Show.testBag.Inventory;
         public BagInventory Model => arrangement?.Grid ?? Live;
-        public InventoryActions Actions { get; private set; }
-        public PracticeTarget Target { get; private set; }
+        public InventoryActions Actions => trayActions ?? example?.Actions ?? liveActions;
+        public PracticeTarget Target => example?.Target ?? practiceTarget;
         public const int MaxColumns=7, MaxRows=6;
         public const int MaxSlots=MaxColumns*MaxRows;
         public bool Expanding => Show && Model.IsExpanding;
@@ -53,7 +54,7 @@ namespace GameLab.UI
             Show=owner;
             if(!initialized)BindControls();
             discardPrompt.transform.SetParent(Show.root.popupLayer,false);
-            Actions=new InventoryActions(Live,null);
+            liveActions=new InventoryActions(Live,null);
         }
 
         public void Attach(UiShowcase show)
@@ -78,7 +79,8 @@ namespace GameLab.UI
             discardPrompt.transform.SetParent(Show.root.popupLayer,false);
             SetGridInput(true);
             links.rectTransform.SetParent(Grid.content,false);
-            if(show.Current is "bag/range" or "bag/full")OpenExample();
+            if(show.Current is "bag/range" or "bag/full")
+                example = new ExampleBag(show.active, show.Current == "bag/range");
             Model.Changed+=Refresh;
             bound=true;
             if(example!=null){
@@ -90,7 +92,7 @@ namespace GameLab.UI
             }
             else if(Show.Run){
                 Selected=null;
-                Actions=new InventoryActions(Live,null);
+                liveActions=new InventoryActions(Live,null);
                 Refresh();
                 Page(0);
             }
@@ -115,7 +117,11 @@ namespace GameLab.UI
             links.rectTransform.SetParent(transform,false);
             SetGridInput(false);
             Model.Changed-=Refresh;
-            if(example!=null)CloseExample();
+            if (example != null)
+            {
+                example = null;
+                Selected = null;
+            }
             Show.tooltip.Hide();
             bound=false;
             Show.testBag.Close();
@@ -156,28 +162,25 @@ namespace GameLab.UI
             grid.FitAllCells=active;
         }
 
-        void OpenExample()
+        // 미리보기에서만 사용한다. 원래 가방의 대상과 동작은 교체하지 않는다.
+        sealed class ExampleBag
         {
-            previousTarget=Target;
-            Target=new PracticeTarget();
-            example=new BagInventory{MaxWidth=MaxColumns,MaxHeight=MaxRows};
-            example.ResetGrid(Show.active.cells);
-            foreach(var entry in Show.active.items)
-                if(entry.definition)example.TryAddAt(entry.definition,entry.position,out _);
-            if(Show.Current=="bag/range"){
-                foreach(var item in example.Items)
-                    if(item.Record.category==ItemCategory.Gem)example.TryMove(item,new Vector2Int(0,1));
-            }
-            Actions=new InventoryActions(example,Target);
-        }
+            internal readonly BagInventory Inventory = new() { MaxWidth = MaxColumns, MaxHeight = MaxRows };
+            internal readonly PracticeTarget Target = new();
+            internal readonly InventoryActions Actions;
 
-        void CloseExample()
-        {
-            example=null;
-            Target=previousTarget;
-            previousTarget=null;
-            Selected=null;
-            Actions=new InventoryActions(Live,Target);
+            internal ExampleBag(UiExample sample, bool showRange)
+            {
+                Inventory.ResetGrid(sample.cells);
+                foreach (var entry in sample.items)
+                    if (entry.definition) Inventory.TryAddAt(entry.definition, entry.position, out _);
+                if (showRange)
+                {
+                    foreach (var item in Inventory.Items)
+                        if (item.Record.category == ItemCategory.Gem) Inventory.TryMove(item, new Vector2Int(0, 1));
+                }
+                Actions = new InventoryActions(Inventory, Target);
+            }
         }
 
         void BindControls()
@@ -222,8 +225,8 @@ namespace GameLab.UI
             afterExpansion=false;
             afterGrowth=null;
             Model.ResetGrid(4,3);
-            Target=new PracticeTarget();
-            Actions=new InventoryActions(Model,Target);
+            practiceTarget = new PracticeTarget();
+            liveActions = new InventoryActions(Model, practiceTarget);
             // 자료에 있는 네 종류. 검의 오른쪽에 붉은 보석을 둔다.
             void Put(int i,int x,int y) => Model.TryAddAt(library.entries[i].item,new Vector2Int(x,y),out _);
             Put(0,0,0);Put(13,1,0);Put(3,2,0);Put(24,3,2);

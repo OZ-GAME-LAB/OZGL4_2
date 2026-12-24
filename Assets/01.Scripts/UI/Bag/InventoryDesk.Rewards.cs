@@ -66,7 +66,7 @@ namespace GameLab.UI
             picks=wide;
         }
         BagInventory.Arrangement arrangement;
-        InventoryActions originalActions;
+        InventoryActions trayActions;
         BagItem heldOffer;
         bool exclaimed;
         internal bool ShowingPrize(BagItem item)=>Sorting && (heldOffer==item || heldOffer==null && arrangement.Contains(item));
@@ -163,8 +163,7 @@ namespace GameLab.UI
             exclaimed=false;
             Live.Changed+=SourceChanged;
             Model.Changed+=Refresh;
-            originalActions=Actions;
-            Actions=new InventoryActions(Model,Target);
+            trayActions = new InventoryActions(Model, Target);
             if(Selected!=null)Selected=Model.Find(Selected.Uid);
             floorMoved=false;
             resolved=onResolved;
@@ -207,8 +206,7 @@ namespace GameLab.UI
             groundItems.Clear();
             unpacked.Clear();
             resolved=null;
-            Actions=originalActions;
-            originalActions=null;
+            trayActions = null;
             Live.Changed+=Refresh;
             controls.SetActive(true);
             if(Stage)Stage.Close();
