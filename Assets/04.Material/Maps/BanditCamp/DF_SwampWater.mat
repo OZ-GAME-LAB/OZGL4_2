@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: DF_SwampWater
+  m_Shader: {fileID: 4800000, guid: 17d6b0ec2c139c54f82f4c05f935d489, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseColorTexture:
+        m_Texture: {fileID: 2800000, guid: 04113a751bac935449bb8c71f739c896, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: 04113a751bac935449bb8c71f739c896, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalA:
+        m_Texture: {fileID: 2800000, guid: bd06a120efe587649820546e56ce8fdf, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalB:
+        m_Texture: {fileID: 2800000, guid: f0262ab2fc22da04992523c873987ac7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BaseColorEnabled: 1
+    - _BaseColorStrength: 1
+    - _DeepOpacity: 1
+    - _DepthContrast: 5.85
+    - _DepthDistance: 2
+    - _DepthEnabled: 1
+    - _DepthFadeDistance: 1.12
+    - _FlowSpeed: 4.29
+    - _FresnelPower: 5.84
+    - _NormalBEnabled: 1
+    - _NormalBlend: 0.83
+    - _NormalStrength: 0.872
+    - _NormalStrengthA: 0.81
+    - _NormalStrengthB: 0.79
+    - _Opacity: 1
+    - _Roughness: 1
+    - _ShallowOpacity: 0.924
+    - _ShoreIntensity: 0.26
+    - _ShoreNoiseStrength: 0.55
+    - _ShoreOpacity: 0.583
+    - _ShoreSoftness: 0.802
+    - _ShoreWidth: 0.63
+    - _ShorelineEnabled: 1
+    - _Smoothness: 0.898
+    - _SpecularStrength: 0.364
+    - _Tiling: 6.51
+    m_Colors:
+    - _BaseColorOffset: {r: 0.1, g: 0.1, b: 0, a: 0}
+    - _BaseColorScrollSpeed: {r: 0.001, g: 0.001, b: 0, a: 0}
+    - _BaseColorTiling: {r: 0.1, g: 0.1, b: 0, a: 0}
+    - _BaseColorTint: {r: 0.33143747, g: 0.6981132, b: 0.32007825, a: 1}
+    - _Color: {r: 0, g: 0, b: 0, a: 1}
+    - _DeepColor: {r: 0.41966248, g: 0.4641509, b: 0.35292983, a: 1}
+    - _FresnelColor: {r: 0.30332157, g: 0.4188679, b: 0.20153075, a: 1}
+    - _ShallowColor: {r: 0.38470733, g: 0.4716981, b: 0.19490921, a: 1}
+    - _ShoreColor: {r: 0.10971697, g: 0.19999999, b: 0.07962262, a: 1}
+    - _ShoreNoiseScrollSpeed: {r: 0, g: 0, b: 0, a: 0}
+    - _ShoreNoiseTiling: {r: 1, g: 1, b: 0, a: 0}
+    - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+    - _SpecularColor: {r: 0.12452829, g: 0.12452829, b: 0.12452829, a: 1}
+    - _SpeedA: {r: 0.015, g: 0.009, b: 0, a: 0}
+    - _SpeedB: {r: -0.011, g: 0.017, b: 0, a: 0}
+    - _TilingA: {r: 0.18, g: 0.18, b: 0, a: 0}
+    - _TilingB: {r: 0.31, g: 0.31, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

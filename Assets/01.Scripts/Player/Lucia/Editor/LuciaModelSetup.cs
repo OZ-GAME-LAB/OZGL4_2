@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 // 선택한 모델의 아바타와 물리 설정은 유지하고 전투용 프리팹과 검수 씬을 따로 만든다.
 public static class LuciaModelSetup
 {
-    const string Template = "Assets/ThirdParty/Characters/Ready/Lucia/Lucia.prefab";
+    const string Template = "Assets/02.Prefabs/Characters/Lucia/Lucia.prefab";
     const string Battle = "Assets/00.Scenes/Test/jeonchanwoo/LuciaBattle.unity";
     const string Menu = "Tools/Lucia/Create Battle Variant";
 
