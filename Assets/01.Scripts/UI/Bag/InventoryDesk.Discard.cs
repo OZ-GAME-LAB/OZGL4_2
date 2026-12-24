@@ -12,10 +12,13 @@ namespace GameLab.UI
         public Image[] promptIcons;
         public TMP_Text promptOverflow;
 
+        enum PromptAction { None, Discard, ResetLayout, LeaveLoot }
+
+        PromptAction promptAction;
         BagItem discardTarget;
-        bool choosingDiscard,leavingLoot,resettingLoot;
+        bool choosingDiscard;
         TMP_Text promptQuestion,acceptLabel,cancelLabel;
-        public bool LeavingLoot=>leavingLoot && discardPrompt.activeSelf && Show.root.HasModal;
+        public bool LeavingLoot => promptAction == PromptAction.LeaveLoot && discardPrompt.activeSelf && Show.root.HasModal;
 
         void BindDiscard()
         {
@@ -48,10 +51,19 @@ namespace GameLab.UI
             return true;
         }
 
+        void OpenPrompt(PromptAction action, int count, BagItem item = null)
+        {
+            Show.tooltip.Hide();
+            promptAction = action;
+            discardTarget = item;
+            PreviewItems(item, count);
+            Show.root.OpenModal(discardPrompt, discardCancel.gameObject);
+        }
+
         void CloseDiscard()
         {
             if (discardPrompt.activeSelf && Show.root.HasModal) Show.root.CloseModal();
-            leavingLoot=resettingLoot=false;
+            promptAction = PromptAction.None;
             discardTarget = null;
             SetDiscardMode(false);
         }
@@ -81,7 +93,7 @@ namespace GameLab.UI
                 image.sprite = sprite ? sprite : item.Data.Icon;
                 image.enabled = image.sprite;
             }
-            if(resettingLoot){
+            if (promptAction == PromptAction.ResetLayout){
                 foreach(var item in arrangement.Offers)if(arrangement.Contains(item))Add(item);
                 foreach(var item in arrangement.Owned)if(Moved(item))Add(item);
             }
@@ -115,17 +127,12 @@ namespace GameLab.UI
             if(!Reward){ResetTray();return;}
             int changed=ChangedCount();
             if(changed==0 && !floorMoved)return;
-            resettingLoot=true;
-            leavingLoot=false;
-            discardTarget=null;
-            Show.tooltip.Hide();
             discardName.text="배치 초기화";
-            PreviewItems(null,changed);
             promptQuestion.text="가방과 전리품 배치를 되돌릴까요?";
             discardHint.text="이미 챙긴 금화는 그대로 남습니다.";
             cancelLabel.text="취소";
             acceptLabel.text="초기화";
-            Show.root.OpenModal(discardPrompt,discardCancel.gameObject);
+            OpenPrompt(PromptAction.ResetLayout, changed);
         }
 
         void AskToLeave()
@@ -133,16 +140,12 @@ namespace GameLab.UI
             if(!Reward || committing || Show.root.CapturesGameInput)return;
             int left=arrangement.Offers.Count-arrangement.Taken;
             if(left==0 && unpacked.Count==0){CommitTray();return;}
-            leavingLoot=true;
-            discardTarget=null;
-            Show.tooltip.Hide();
             discardName.text=unpacked.Count>0?$"내 물건 {unpacked.Count}개    ·    전리품 {left}개":$"남은 전리품 {left}개";
-            PreviewItems(null, unpacked.Count + left);
             promptQuestion.text=Show.Run?"바닥에 남은 아이템은 모두 사라집니다.":"바닥에 있는 아이템은 모두 사라집니다.";
             discardHint.text=Show.Loot?.HasCoins==true?"금화는 모두 챙깁니다. 이대로 이동할까요?":"가방에 담은 물건만 챙겨서 이동할까요?";
             cancelLabel.text="다시 살펴보기";
             acceptLabel.text="이대로 이동";
-            Show.root.OpenModal(discardPrompt,discardCancel.gameObject);
+            OpenPrompt(PromptAction.LeaveLoot, unpacked.Count + left);
         }
 
         void AskDiscard(BagItem item)
@@ -154,34 +157,29 @@ namespace GameLab.UI
                 SetDiscardMode(false);
                 Note("클릭해서 담거나 원하는 칸으로 끌어 놓으세요.");
             }
-            Show.tooltip.Hide();
-            leavingLoot=false;
             promptQuestion.text="이 아이템을 버릴까요?";
             cancelLabel.text="취소";
             acceptLabel.text="버리기";
-            discardTarget = item;
-            PreviewItems(item, 1);
             discardName.text = item.Record.displayName + (item.Enhancement > 0 ? " +" + item.Enhancement : "")
                 + $"  <size=65%> ·   {Count(item)}칸</size>";
             discardHint.text = Sorting ? "변경을 확정하기 전까지 취소할 수 있습니다." : "버리면 되돌릴 수 없습니다.";
-            Show.root.OpenModal(discardPrompt, discardCancel.gameObject);
+            OpenPrompt(PromptAction.Discard, 1, item);
         }
 
         void ConfirmDiscard()
         {
             if (!discardPrompt.activeSelf || !Show.root.HasModal) return;
-            if(resettingLoot){
-                CloseDiscard();
-                ResetTray();
-                return;
-            }
-            if(LeavingLoot){
-                CloseDiscard();
-                CommitTray();
-                return;
-            }
+            var action = promptAction;
             var item = discardTarget;
             CloseDiscard();
+
+            switch (action)
+            {
+                case PromptAction.ResetLayout: ResetTray(); return;
+                case PromptAction.LeaveLoot: CommitTray(); return;
+                case PromptAction.Discard: break;
+                default: return;
+            }
             if (item == null || Model.Find(item.Uid) != item || Expanding || committing) return;
             if (Sorting)
             {
