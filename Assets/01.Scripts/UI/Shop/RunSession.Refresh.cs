@@ -13,9 +13,13 @@ namespace GameLab.UI
         internal bool RefreshMarket()
         {
             if (Route != "shop" || trading || RefreshesLeft <= 0 || Root.CapturesGameInput ||
-                !market.isActiveAndEnabled || !market.ReplaceGoods(this)) return false;
+                !market.TryGetRefreshStock(out var current)) return false;
+
+            var next = OpenStock(current);
+            if (!market.ReplaceGoods(next)) return false;
+
             RefreshesLeft--;
-            market.PresentRefresh(this);
+            market.PresentRefresh(RefreshesLeft);
             Root.PlayButton();
             return true;
         }
@@ -25,9 +29,9 @@ namespace GameLab.UI
     {
         Button refresh;
         TMP_Text refreshLabel;
-        internal void PresentRefresh(RunSession run)
+        internal void PresentRefresh(int remaining)
         {
-            if (!refresh && run.RefreshesLeft > 0)
+            if (!refresh && remaining > 0)
             {
                 var template = Resources.Load<Button>("GameLab/ShopRefresh");
                 if (!template) return;
@@ -36,15 +40,19 @@ namespace GameLab.UI
                 refresh.onClick.AddListener(() => { if (show && show.Run) show.Run.RefreshMarket(); });
             }
             if (!refresh) return;
-            refresh.gameObject.SetActive(run.RefreshesLeft > 0);
-            refreshLabel.text = $"무료 교체   {run.RefreshesLeft}회";
+            refresh.gameObject.SetActive(remaining > 0);
+            refreshLabel.text = $"무료 교체   {remaining}회";
         }
 
-        internal bool ReplaceGoods(RunSession run)
+        internal bool TryGetRefreshStock(out MerchantStock current)
         {
-            if (!interactive || !show || !counter.gameObject.activeInHierarchy || shelf==null ||
-                player.IsExpanding || receipt.Pending) return false;
-            var next = run.OpenStock(shelf);
+            current = shelf;
+            return isActiveAndEnabled && interactive && show && counter.gameObject.activeInHierarchy &&
+                   current != null && !player.IsExpanding && !receipt.Pending;
+        }
+
+        internal bool ReplaceGoods(MerchantStock next)
+        {
             if (next == null) { Idle("새로 진열할 상품이 없어요."); return false; }
             Clear();
             shelf = next;
