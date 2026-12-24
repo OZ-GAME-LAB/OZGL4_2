@@ -29,6 +29,7 @@ namespace GameLab.UI
         Color fogTint, sky;
         FogMode fogMode;
         bool fog, awakeScene, walking, departing;
+        bool blockingInput;
         float density, age, departure, pulseTime;
         int area;
         public bool Busy => walking || departing;
@@ -91,11 +92,19 @@ namespace GameLab.UI
             if (curtain) curtain.alpha = 1;
             curtain = null;
         }
+        // 지도에 입력 차단을 넘긴 뒤에도 시설 배경은 복귀 연출이 끝날 때까지 남는다.
+        void SetInputBlocked(bool blocked)
+        {
+            if (blockingInput == blocked) return;
+            blockingInput = blocked;
+            if (ui && root && root.inputBlocker) root.inputBlocker.gameObject.SetActive(blocked);
+        }
+
         void OnDisable()
         {
             if (!awakeScene) return;
             StopAllCoroutines();
-            if (Busy && ui && root) root.inputBlocker.gameObject.SetActive(false);
+            SetInputBlocked(false);
             ClearCurtain();
             awakeScene = walking = departing = false;
             foreach (var b in paused) if (b) b.enabled = true;
@@ -173,7 +182,7 @@ namespace GameLab.UI
         IEnumerator Travel()
         {
             walking = true;
-            root.inputBlocker.gameObject.SetActive(true);
+            SetInputBlocked(true);
             root.PlayAccent(guidingSpark, 1);
             var old = ui.currentPanel.GetComponent<CanvasGroup>();
             area = 1;
@@ -182,7 +191,7 @@ namespace GameLab.UI
                 if (old) old.alpha = 1 - Smooth(.04f, .46f, age);
                 yield return null;
             }
-            root.inputBlocker.gameObject.SetActive(false);
+            SetInputBlocked(false);
             ui.Show("forge", true);
             if (old) { old.gameObject.SetActive(false); old.alpha = 1; }
             walking = false;
@@ -198,7 +207,7 @@ namespace GameLab.UI
         {
             departing = true;
             departure = 0;
-            root.inputBlocker.gameObject.SetActive(true);
+            SetInputBlocked(true);
             var page = ui.currentPanel;
             var fade = page.GetComponent<CanvasGroup>();
             var gate = ui.Routes.gate;
@@ -251,7 +260,7 @@ namespace GameLab.UI
                 if (book) { book.localScale = scale; book.localRotation = rotation; }
                 if (lid && lid.Playing) lid.Finish();
                 if (fade) fade.alpha = 1;
-                if (root) root.inputBlocker.gameObject.SetActive(false);
+                SetInputBlocked(false);
             }
             finish();
             if (ui.active.screen != "map") { departing = false; yield break; }
