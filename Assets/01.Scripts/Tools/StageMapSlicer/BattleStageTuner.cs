@@ -50,11 +50,10 @@ namespace GameLab.Tools.StageMapSlicer
         }
 
         // internal void Bind(BattleStageDirector owner, BattleStageSet.Layout layout, Terrain floor, Transform player)
-        internal void Bind(BattleStageDirector owner, BattleStageSet.Layout layout, Terrain floor, Transform player, float distance)
+        internal void Bind(BattleStageDirector owner, BattleStageSet.Layout layout, Terrain floor, Transform player, int layoutIndex)
         {
             director = owner;
-            var set = owner.stages;
-            index = set.IndexOf(layout);
+            index = layoutIndex;
             var spawner = owner.catalog.source;
             hud = owner.hud;
             view = owner.view;
@@ -93,7 +92,7 @@ namespace GameLab.Tools.StageMapSlicer
             initial = new Frame {
                 scale = 1, pitch = layout.pitch, yaw = Mathf.DeltaAngle(0, layout.yaw),
                 // range = layout.range, fov = layout.fov, rise = layout.rise, pan = layout.pan
-                range = distance, fov = layout.fov, rise = layout.rise, pan = layout.pan
+                range = layout.range, fov = layout.fov, rise = layout.rise, pan = layout.pan
             };
             key = "GameLab.StageView.2." + Hash128.Compute(Application.dataPath + gameObject.scene.path +
                 layout.prefab.name + origin.ToString("F4") + JsonUtility.ToJson(initial));

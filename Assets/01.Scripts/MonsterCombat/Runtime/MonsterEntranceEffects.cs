@@ -4,7 +4,7 @@ using Object = UnityEngine.Object;
 
 namespace OZGL4.Monsters
 {
-    // 시안의 물보라, 소환진, 착지 먼지. 한 개체당 면과 빛을 각각 하나의 메시로 모은다.
+    // 물보라, 기사 등장 입자, 착지 먼지. 한 개체당 면과 빛을 각각 하나의 메시로 모은다.
     internal sealed class MonsterEntranceEffects : System.IDisposable
     {
         static readonly float[] RippleTimes = { 2, 11, 17, 40, 45, 50 };
@@ -57,7 +57,7 @@ namespace OZGL4.Monsters
                     Water(frame, power);
                     break;
                 case MonsterEntrance.Style.Seal:
-                    Seal(frame, power);
+                    KnightSparks(frame, power);
                     break;
                 case MonsterEntrance.Style.Gale:
                     Gale(frame);
@@ -197,61 +197,26 @@ namespace OZGL4.Monsters
                     Dot(from, .21f, sea, .27f * fade);
             }
         }
-        void Seal(float f, float power)
+        // 흑기사 등장 시 바닥 문양 없이 몸을 따라 오르는 입자와 빛만 남긴다.
+        void KnightSparks(float f, float power)
         {
+            if (power <= .001f) return;
             var at = up * .022f;
-            float rev = Ease(0, 20, f);
-            float clash = Pulse(45, 52, 54, 72, f);
-            if (clash > 0)
+            for (int j = 0; j < 44; j++)
             {
-                float t = Ease(44, 72, f);
-                for (int j = 0; j < 7; j++)
-                    Arc(at, j * .8976f - .21f + t * .22f, .60f, .19f + .90f * t, .014f * (1 - t), ice, .55f * clash, 0, 14);
-
+                float t = Mathf.Repeat(f * .011f * (.64f + Scatter(j)) + Scatter(72 + j), 1);
+                var axis = Radial(j * 2.4f - f * .016f);
+                var spot = at + axis * (.73f - .43f * t + .17f * Scatter(j * 2 + 7)) + up * (t * (.84f + Scatter(j + 60)));
+                float o = power * Pulse(0, .18f, .58f, 1, t);
+                Line(spot, spot - up * (.035f + Scatter(j + 20) * .16f), .006f, ice, .7f * o);
+                Dot(spot, .059f, foam, o * .72f);
+                if (j % 3 == 0)
+                    Dot(spot, .52f, violet, .16f * o);
             }
-            if (power > .001f)
+            for (int j = 0; j < 13; j++)
             {
-                float rad = .45f + .44f * rev - .04f * clash;
-                for (int j = 0; j < 16; j++)
-                {
-                    float angle = 2 * Mathf.PI * j / 16 - f * .009f;
-                    float core = rad * .63f;
-                    float env = power * (.44f + .22f * Mathf.Cos(j * 1.71f + f * .16f));
-                    Arc(at, angle, .27f, core, .0065f, ice, env, 0, 10);
-                    var pt = at + Radial(angle) * rad * .80f;
-                    var h = Radial(angle + 1.57f) * .024f;
-                    var d = Radial(angle) * .039f;
-                    Quad(pt - d, pt + h, pt + d, pt - h, foam, env, .58f);
-                }
-                Arc(at, 0, Mathf.PI * 2, .001f, rad, new Color(.16f, .08f, .37f), power * .45f);
-                for (int j = 0; j < 8; j++)
-                {
-                    float a = j * Mathf.PI * .25f + f * .011f;
-                    Arc(at, a, .69f, rad, .015f, ice, power, 0, 12);
-                    Arc(at, a + .02f, .72f, rad - .062f, .008f, violet, power, 0, 12);
-                    float phi = a - .013f;
-                    var mark = Radial(phi) * rad + at;
-                    Line(mark, at + Radial(phi + .18f) * (rad - .25f), .016f, ice, power);
-                    Line(mark, at + Radial(phi - .18f) * (rad - .25f), .016f, ice, power);
-                    Dot(mark, .14f, ice, power * .73f);
-                }
-                Dot(at, 1.97f, violet, .32f * power);
-                for (int j = 0; j < 44; j++)
-                {
-                    float t = Mathf.Repeat(f * .011f * (.64f + Scatter(j)) + Scatter(72 + j), 1);
-                    var axis = Radial(j * 2.4f - f * .016f);
-                    var spot = at + axis * (.73f - .43f * t + .17f * Scatter(j * 2 + 7)) + up * (t * (.84f + Scatter(j + 60)));
-                    float o = power * Pulse(0, .18f, .58f, 1, t);
-                    Line(spot, spot - up * (.035f + Scatter(j + 20) * .16f), .006f, ice, .7f * o);
-                    Dot(spot, .059f, foam, o * .72f);
-                    if (j % 3 == 0)
-                        Dot(spot, .52f, violet, .16f * o);
-                }
-                for (int j = 0; j < 13; j++)
-                {
-                    float a = j * 2.4f + f * .02f;
-                    Dot(at + Radial(a) * (.34f + .4f * Scatter(j)) + up * (.12f + Scatter(j + 20) * .33f), .92f, new Color(.24f, .16f, .46f), power * .27f);
-                }
+                float a = j * 2.4f + f * .02f;
+                Dot(at + Radial(a) * (.34f + .4f * Scatter(j)) + up * (.12f + Scatter(j + 20) * .33f), .92f, new Color(.24f, .16f, .46f), power * .27f);
             }
         }
         void Gale(float f)

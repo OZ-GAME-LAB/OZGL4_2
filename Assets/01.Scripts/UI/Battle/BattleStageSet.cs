@@ -14,6 +14,36 @@ namespace GameLab.UI
             public Vector2 player, solo;
             public Vector2[] pair, trio;
 
+            // 원본은 맵 전환과 F3 선택에 사용한다. 배치 보정은 매번 원본에서 한 번만 계산한다.
+            internal Layout ForBattle(float amount, float lift, Vector2 shift, int count)
+            {
+                var frame = (Layout)MemberwiseClone();
+                float gap = Mathf.Lerp(1f, .70f, amount);
+                frame.pitch = pitch - 6f * amount + 1f;
+                frame.range = range * Mathf.Lerp(1f, .76f, amount);
+                frame.pan = pan * gap - .63f * amount;
+                frame.rise = rise * gap + lift;
+                frame.player = player * gap;
+                frame.solo = solo * gap;
+
+                // 맵의 대열 중심을 기준으로 카메라에 가까운 쪽까지 같은 간격으로 펼친다.
+                // 큰 적에 필요한 추가 간격은 배치할 때 발밑 반경에 따라 더한다.
+                if (count == 2)
+                {
+                    var center = (pair[0] + pair[1]) * (.5f * gap) + Offset(shift.x, shift.y);
+                    var step = Offset(1.46f, -.76f);
+                    frame.pair = new[] { center - step, center + step };
+                }
+                else if (count == 3)
+                {
+                    var center = (trio[0] + trio[1] + trio[2]) * (gap / 3f) + Offset(shift.x, shift.y);
+                    var step = Offset(2.70f, -1.08f);
+                    // 원근 때문에 넓어 보이는 오른쪽 간격을 가운데 몬스터로 조금 보정한다.
+                    frame.trio = new[] { center - step, center + Offset(.10f, .06f), center + step };
+                }
+                return frame;
+            }
+
             // 전투 기준점에 대한 XZ 위치
             public Vector2 Slot(int count, int index) =>
                 count == 1 ? solo : count == 2 ? pair[index] : trio[index];

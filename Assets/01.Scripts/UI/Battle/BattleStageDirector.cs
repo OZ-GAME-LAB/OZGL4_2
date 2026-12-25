@@ -24,6 +24,7 @@ namespace GameLab.UI
         StageLightingSettings active;
         BattleStageSet.Layout layout;
         BattleStageSet.MonsterLook look;
+        float framing, lift;
         MaterialPropertyBlock metal;
         static readonly int Smoothness = Shader.PropertyToID("_Smoothness");
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
@@ -61,12 +62,14 @@ namespace GameLab.UI
         void Begin(BattleController battle)
         {
             var setup = battle.Setup;
-            look = setup.Grade switch
+            (look, framing, lift) = setup.Grade switch
             {
-                MonsterGrade.MidBoss => stages.midBossLook,
-                MonsterGrade.FinalBoss => stages.finalBossLook,
-                _ => setup.Round >= catalog.tierThreeStart ? stages.tierThree :
-                    setup.Round >= catalog.tierTwoStart ? stages.tierTwo : stages.tierOne
+                // 큰 적은 덜 당기고, 중간 보스는 명패 아래로 머리가 보이도록 시선을 높인다.
+                MonsterGrade.MidBoss => (stages.midBossLook, .70f, .78f),
+                MonsterGrade.FinalBoss => (stages.finalBossLook, .50f, 0f),
+                _ when setup.Round >= catalog.tierThreeStart => (stages.tierThree, 1f, 0f),
+                _ when setup.Round >= catalog.tierTwoStart => (stages.tierTwo, .82f, 0f),
+                _ => (stages.tierOne, 1f, 0f)
             };
             // 배경·지형에 보조광이 번지지 않도록 렌더링 레이어 분리
             uint layer = (uint)fillLight.renderingLayerMask;
@@ -119,11 +122,16 @@ namespace GameLab.UI
             var terrain = active.GetComponentInChildren<Terrain>();
             actors.ground = terrain.transform;
             hud.SetGround(terrain, stages.groundMarker, look);
-            // layout.Frame(view);
-            // 발밑 반경에 비례해 전후 간격과 카메라 후퇴량 조절
+            // 기본 구도를 잡은 다음 발밑 반경에 따른 여유 거리를 더한다.
             float extra = Mathf.Clamp(look.radius - .85f, 0, 1.5f);
-            float distance = layout.range + extra * 1.64f;
-            layout.Frame(view, distance);
+            bool ring = layout == stages.arena;
+            var shift = new Vector2(0f, ring ? .76f : .30f);
+            var frame = layout.ForBattle(framing, lift, shift, demo.Stage.Spawned.Count);
+            // 투기장의 낮은 시점에서도 보스 머리 위에 명패가 들어갈 자리를 둔다.
+            if (ring && demo.Battle.Setup.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss)
+                frame.rise += .65f;
+            frame.range += extra * 1.64f;
+            frame.Frame(view, frame.range);
 
             Vector3 Point(Vector2 at, float height)
             {
@@ -138,7 +146,7 @@ namespace GameLab.UI
             // player.position = Point(layout.player + layout.Offset(-.4f, -.44f) * extra, .85f);
             // 12/20 전찬우 · 맵별 시작 위치 복구, 플레이어 발 기준 접지 · AI 검토 시 사용자에게 공유
             float footOffset = player.TryGetComponent<PlayerBattlePresenter>(out _) ? .02f : .85f;
-            player.position = Point(layout.player + layout.Offset(-.4f, -.44f) * extra, footOffset);
+            player.position = Point(frame.player + frame.Offset(-.4f, -.44f) * extra, footOffset);
             var group = demo.Stage.Spawned;
             var center = Vector3.zero;
             for (int i = 0; i < group.Count; i++)
@@ -150,7 +158,7 @@ namespace GameLab.UI
                     2 => layout.Offset((i - .5f) * .86f, .6f),
                     _ => layout.Offset((i - 1) * .5f, .5f)
                 };
-                var position = Point(layout.Slot(group.Count, i) + spread * extra, .88f);
+                var position = Point(frame.Slot(group.Count, i) + spread * extra, .88f);
                 group[i].Instance.transform.parent.position = position;
                 center += position;
             }
@@ -159,7 +167,7 @@ namespace GameLab.UI
 #if UNITY_EDITOR
             if (!tuner) tuner = gameObject.AddComponent<BattleStageTuner>();
             // tuner.Bind(this, layout, terrain, player);
-            tuner.Bind(this, layout, terrain, player, distance);
+            tuner.Bind(this, frame, terrain, player, stages.IndexOf(layout));
 #endif
         }
 #if UNITY_EDITOR
