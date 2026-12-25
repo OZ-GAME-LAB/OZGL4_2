@@ -321,7 +321,7 @@ namespace GameLab.UI
             if(t>=1.65f)FinishMeal();
         }
 
-        static string MealLine(BagItem item) => item.Record.id switch
+        internal static string MealLine(BagItem item) => item.Record.id switch
         {
             11001 => "네 엄지 닿던 데만 반질반질하네.",
             11002 => "나 입 다물면 안에서 비 와.",

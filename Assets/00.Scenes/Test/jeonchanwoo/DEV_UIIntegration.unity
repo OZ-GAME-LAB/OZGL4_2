@@ -8623,6 +8623,7 @@ GameObject:
   - component: {fileID: 1725630211}
   - component: {fileID: 1725630214}
   - component: {fileID: 1725630215}
+  - component: {fileID: 1725630216}
   m_Layer: 0
   m_Name: Run UI
   m_TagString: Untagged
@@ -8818,6 +8819,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Save.RunAutosave
   resumeOnStart: 1
   continueButton: {fileID: 0}
+--- !u!114 &1725630216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1725630210}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9f850510ca7f2045a4c2d5c3306e6ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UnknownRoad
+  prefab: {fileID: 672145409865192739, guid: 313199d1f093ece42841f38a38d758d5, type: 3}
 --- !u!224 &1785519707 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7719228752154846453, guid: c320587f1ae54404cbed24373da1cbe2, type: 3}

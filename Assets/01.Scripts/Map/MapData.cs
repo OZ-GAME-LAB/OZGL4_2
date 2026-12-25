@@ -23,6 +23,7 @@ namespace Dungeon
         public int Floor;  //층수. 1층부터 시작함
         public int Lane;   // 라인(가지)
         public NodeType Type;
+        public int RoadEvent; // 미지의 길 재등장 방지. 0은 기존 지도와 미방문 칸
         public bool Visited; //방문한곳
         public readonly List<MapNode> Next = new List<MapNode>(); //이어진 다음 층 칸
 

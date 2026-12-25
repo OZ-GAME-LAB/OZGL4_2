@@ -99,6 +99,7 @@ namespace GameLab.UI
                     lane = node.Lane,
                     type = (int)node.Type,
                     visited = node.Visited,
+                    roadEvent = node.RoadEvent,
                     next = node.Next.Select(n => index[n]).ToArray()
                 }).ToArray()
             };
@@ -121,7 +122,7 @@ namespace GameLab.UI
                 // 칸은 1층부터 빠짐없이 이어져 있어야 한다
                 if (node.floor == result.FloorCount + 1) result.Floors.Add(new List<MapNode>());
                 if (node.floor < 1 || node.floor != result.FloorCount || !Enum.IsDefined(typeof(NodeType), node.type)) return false;
-                var made = new MapNode { Floor = node.floor, Lane = node.lane, Type = (NodeType)node.type, Visited = node.visited };
+                var made = new MapNode { Floor = node.floor, Lane = node.lane, Type = (NodeType)node.type, Visited = node.visited, RoadEvent = node.roadEvent };
                 result.Floors[node.floor - 1].Add(made);
                 all.Add(made);
             }

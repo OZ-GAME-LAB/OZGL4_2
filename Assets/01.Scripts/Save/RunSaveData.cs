@@ -60,6 +60,7 @@ namespace OZGL4.Save
     public sealed class NodeSave
     {
         public int floor, lane, type;
+        public int roadEvent;
         public bool visited;
 
         // 이어진 다음 층 칸의 번호

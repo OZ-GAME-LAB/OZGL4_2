@@ -132,14 +132,25 @@ namespace GameLab.UI
             shade.anchorMin = Vector2.zero;
             shade.anchorMax = Vector2.one;
             tools.AddComponent<Image>().color = new Color(0,0,0,.6f);
-            var pad = Rect("F1",shade,0,0,800,630);
+            var road = GetComponent<UnknownRoad>();
+            bool roadTools = road && road.Ready && (Route == "map" || Route == "title");
+            var pad = Rect("F1",shade,roadTools ? -193 : 0,0,800,630);
+            RectTransform events = null;
+            if (roadTools)
+            {
+                events = Rect("Road tests", shade, 413, 0, 370, 630);
+                events.gameObject.AddComponent<Image>().color = new Color32(36,25,27,253);
+                Label(Rect("Road title",events,0,265,342,48),"미지의 길",28);
+                Label(Rect("Road info",events,0,213,345,53),"새 연습 지도에서 시작합니다.",18);
+            }
             pad.gameObject.AddComponent<Image>().color = new Color32(29,23,28,253);
             Label(Rect("Title",pad,0,265,750,48),"개발 도구     /     "+Route+"     /     F1 닫기",26);
             Label(Rect("Info",pad,0,212,770,44),notice ?? "기능을 사용하면 이번 판의 재봉실은 저장되지 않아요.",19);
             GameObject focus = null;
             void Key(int i,string text,Action action,bool ok=true,bool stay=false,bool cheat=true)
             {
-                var cell = Rect(text,pad,-248+i%3*248,146-i/3*68,234,54);
+                var cell = i < 18 ? Rect(text,pad,-248+i%3*248,146-i/3*68,234,54)
+                    : Rect(text,events,0,146-(i-18)*65,314,52);
                 cell.gameObject.AddComponent<Image>().color = new Color32(97,68,48,255);
                 var button = cell.gameObject.AddComponent<Button>();
                 button.interactable = ok;
@@ -189,6 +200,16 @@ namespace GameLab.UI
                 Key(15,"이전",()=>toolPage--,toolPage>0,true,false);
                 Key(16,"아이템  "+(toolPage+1)+" / "+((n+5)/6),()=>{},false);
                 Key(17,"다음",()=>toolPage++,6*(toolPage+1)<n,true,false);
+            }
+            if (roadTools)
+            {
+                for (int i=0; i<6; i++)
+                {
+                    var kind = (RoadKind)(i+1);
+                    Key(18+i, RoadView.TitleOf(kind), () => TestRoad(road, kind), true, false, false);
+                }
+                if (roadReturn != null && onMap && PracticeRun)
+                    Key(24,"원래 모험으로",ReturnFromRoad,true,false,false);
             }
             Root.OpenModal(tools,focus,CloseTools);
         }

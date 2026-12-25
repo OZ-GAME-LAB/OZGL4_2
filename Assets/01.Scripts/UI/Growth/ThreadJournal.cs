@@ -117,7 +117,8 @@ namespace GameLab.UI
             var grant = draw();
             lastFloor = floor;
             Completed++;
-            pending.Enqueue(($"{run}:{loop}", floor, grant));
+            // 금실 실패도 완료한 층이다. 0개는 지갑의 지급 대기열에 넣지 않는다.
+            if (grant.Total > 0) pending.Enqueue(($"{run}:{loop}", floor, grant));
             return true;
         }
 

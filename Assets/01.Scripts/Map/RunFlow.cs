@@ -76,6 +76,7 @@ namespace Dungeon
         public event System.Action<MapNode, System.Action> ShopRequested;
         public event System.Action<MapNode, int, System.Action, System.Action> RestRequested;
         public event System.Action<int, System.Action> RandomResultRequested;
+        internal System.Func<MapNode, bool> TryRoadEvent;
 
         /// <summary>
         /// 2026-12-18 한승범 | 랜덤 칸 결과 표시 요청 (제목·글·변화량 전부).
@@ -165,7 +166,7 @@ namespace Dungeon
                     break;
 
                 case NodeType.Random:
-                    ResolveRandom(node);
+                    if (TryRoadEvent?.Invoke(node) != true) ResolveRandom(node);
                     break;
 
                 case NodeType.Shop:
