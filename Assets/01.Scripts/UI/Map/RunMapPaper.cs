@@ -9,6 +9,10 @@ namespace GameLab.UI
         public Texture2D parchment;
         public override Texture mainTexture => parchment ? parchment : Texture2D.whiteTexture;
 
+        // 탁자가 종이 끝을 덮을 때는 원화와 그림자를 한 번만 합성한다.
+        internal bool HasDesk { get; set; }
+        float RightFade(float u) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(HasDesk ? .92f : .765f, .994f, u));
+
         const float Width = 1460;
         const int Columns = 72;
         const int Steps = 32;
@@ -90,7 +94,7 @@ namespace GameLab.UI
                 float b = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.072f, .83f, t));
                 sections[x] = new Section {
                     x = Mathf.Lerp(left, right, u),
-                    alpha = 1 - (1 - compact) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.765f, .994f, u)),
+                    alpha = 1 - (1 - compact) * RightFade(u),
                     top = new Coil(mid + size + 9, h + 48, a, size),
                     bottom = new Coil(mid - size - 9, -48, b, size)
                 };
@@ -136,7 +140,7 @@ namespace GameLab.UI
                     v = py / area.height;
                     shade = Mathf.Max(Shadow(s.top.axis - py, s.top.radius), Shadow(py - s.bottom.axis, s.bottom.radius));
                 }
-                float right = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.765f, .994f, u));
+                float right = RightFade(u);
                 float sky = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.72f, .99f, v));
                 float foot = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.16f, 0, v));
                 float edge = Mathf.Max(right, Mathf.Max(.92f * sky, .85f * foot));

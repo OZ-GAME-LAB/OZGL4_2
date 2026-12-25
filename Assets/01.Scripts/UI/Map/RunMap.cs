@@ -182,18 +182,23 @@ namespace GameLab.UI
             pin.control.gameObject.SetActive(true);
             pin.control.button.interactable = pin.available;
             pin.group.blocksRaycasts = pin.available;
-            var style = MapStyle;
-            pin.badge.sprite = node.Type switch {
-                NodeType.Arena when style && style.arenaSeal => style.arenaSeal,
-                NodeType.Elite when style && style.eliteSeal => style.eliteSeal,
-                _ => symbols[(uint)node.Type < symbols.Length ? (int)node.Type : 0]
-            };
+            pin.badge.sprite = SymbolFor(node);
             pin.control.normal = Color.white;
             pin.control.Refresh();
             pin.badge.color = pin.available || pin.here ? Color.white :
                 node.Visited ? new Color32(201, 170, 139, 255) : new Color32(165, 145, 119, 255);
             pin.strip.color = pin.here ? new Color32(106, 242, 228, 255) : Color.white;
             pin.label.text = pin.here ? $"{node.Floor}층  현재 위치" : $"{node.Floor}층  {NameOf(node.Type)}";
+        }
+
+        Sprite SymbolFor(MapNode node)
+        {
+            var style = MapStyle;
+            return node.Type switch {
+                NodeType.Arena when style && style.arenaSeal => style.arenaSeal,
+                NodeType.Elite when style && style.eliteSeal => style.eliteSeal,
+                _ => symbols[(uint)node.Type < symbols.Length ? (int)node.Type : 0]
+            };
         }
 
         public void Display(MapController source, Action<MapNode> pick, bool reduceMotion)
@@ -490,6 +495,11 @@ namespace GameLab.UI
         internal void Present(UiPanel panelView, MapController source, bool still, int loop = 0)
         {
             page = panelView;
+            if (!accent.destination)
+            {
+                var desk = page.GetComponentInChildren<RoadDesk>(true);
+                if (desk) desk.Attach(paper, accent);
+            }
             int floor = source.Current?.Floor ?? 0;
             foreach (var w in page.widgets)
                 if (w.key.StartsWith("control_pin_") || w.key == "room_journey_0")
@@ -503,7 +513,9 @@ namespace GameLab.UI
             panel.graphic.enabled = false;
             const float axis = RunMapLayout.Axis;
             const float width = RunMapLayout.InfoWidth;
-            UiWidget.Place(panel.anchor, new Rect(axis - width * .5f, RunMapLayout.InfoTop, width, 256));
+            // 삽화는 고정하고 문양 아래의 설명과 입장 버튼은 프리팹의 문양 위치를 따라 이동한다.
+            float top = accent.destination ? accent.BadgeY + 65 : RunMapLayout.InfoTop;
+            UiWidget.Place(panel.anchor, new Rect(axis - width * .5f, top, width, 256));
             for (int i = 0; i < 3; i++)
             {
                 var t = panel.texts[i];
@@ -514,20 +526,18 @@ namespace GameLab.UI
                     new Color32(255, 239, 203, 255) : new Color32(229, 212, 191, 255);
                 t.lineSpacing = i == 2 ? 14 : 0;
                 t.textWrappingMode = TextWrappingModes.NoWrap;
-                float y = i == 0 ? 0 : i == 1 ? 43 : 141;
+                float y = i == 0 ? 0 : i == 1 ? 43 : 122;
                 float height = i == 0 ? 32 : i == 1 ? 76 : 94;
                 UiWidget.Place(t.rectTransform, new Rect(0, y, width, height));
             }
-            for (int i = 2; i <= 3; i++)
-            {
-                var widget = Widget("control_j-btn_" + i);
-                var button = widget.anchor;
-                float offset = (button.rect.width + RunMapLayout.ButtonGap) * .5f;
-                button.anchoredPosition = new Vector2(axis + (i == 2 ? -offset : offset), button.anchoredPosition.y);
-                widget.control.ClickSound = i == 2 ? gate.waypoint : gate.depart;
-            }
+            Widget("control_j-btn_2").anchor.gameObject.SetActive(false);
+            var enter = Widget("control_j-btn_3");
+            const float buttonWidth = 344, buttonHeight = 82;
+            UiWidget.Place(enter.anchor, new Rect(axis - buttonWidth * .5f, top + 236, buttonWidth, buttonHeight));
+            UiWidget.Place(enter.control.visual, new Rect(0, 0, buttonWidth, buttonHeight));
+            UiWidget.Place(enter.texts[0].rectTransform, new Rect(16, 0, buttonWidth - 32, buttonHeight));
+            enter.control.ClickSound = gate.depart;
             Display(source, SelectNode, still);
-            Button(2, "선택 위치", "center", Selected != null);
             string location = floor > 0 ? $"제{floor}층" : "던전 입구";
             string caption = loop > 0 ? $"{loop}회차   ·   {location}" :
                 floor > 0 ? $"{location}   /   {map.Data.FloorCount}층" : location;
@@ -536,6 +546,11 @@ namespace GameLab.UI
 
         void SelectNode(MapNode node)
         {
+            if (accent.destination)
+            {
+                accent.destination.sprite = node == null ? null : SymbolFor(node);
+                accent.destination.enabled = accent.destination.sprite;
+            }
             Button(3, node == null ? "입장" : node.Type == NodeType.Arena ? "도전 정보" : $"{node.Floor}층 입장", "travel", map.CanSelect(node));
             if (node == null)
             {
@@ -556,7 +571,7 @@ namespace GameLab.UI
             LayoutLanes();   // [한승범 2026-12-18] 추가
             // [한승범 2026-12-18] 변경: 전 "node.Lane == 0 ? 왼쪽 : node.Lane == 1 ? 가운데 : 오른쪽" (3열 고정) → 가운데 열 기준
             string side = node.Lane < laneCenter - .01f ? "왼쪽 길" : node.Lane > laneCenter + .01f ? "오른쪽 길" : "가운데 길";
-            SetLabels("panel_vellum_0", $"제{node.Floor}층   /   {side}", RunMap.NameOf(node.Type), detail);
+            SetLabels("panel_vellum_0", $"제{node.Floor}층   ·   {side}", NameOf(node.Type), detail);
         }
 
     }

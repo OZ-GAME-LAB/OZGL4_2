@@ -9,12 +9,21 @@ namespace GameLab.UI
     public sealed class RunMapAccent : MaskableGraphic
     {
         public RunMapVista vista;
+        internal Image destination;
+        internal float BadgeY => -destination.rectTransform.anchoredPosition.y;
         float time, fade, arrival;
         bool still;
         static readonly Color Gilt = new Color32(246, 191, 99, 255);
 
         public void Sample(float age, float visibility, float turn, bool reduce)
         {
+            if (destination && destination.isActiveAndEnabled)
+            {
+                float show = turn * Mathf.Clamp01(1 - vista.Phase * 2);
+                destination.canvasRenderer.SetAlpha(show);
+                float scale = reduce ? 1 : Mathf.Lerp(.85f, 1, show);
+                destination.rectTransform.localScale = new Vector3(scale, scale, 1);
+            }
             if (still && reduce && visibility == fade && arrival == turn) return;
             still = reduce;
             time = reduce ? 0 : age;
@@ -33,8 +42,10 @@ namespace GameLab.UI
             if (travel < .5f)
             {
                 float a = arrival * Mathf.Clamp01(1 - travel * 2);
-                var center = rectTransform.rect.min + new Vector2(RunMapLayout.Axis, rectTransform.rect.height - RunMapLayout.Divider);
-                Rule(mesh, center, a);
+                bool badge = destination && destination.isActiveAndEnabled;
+                float depth = badge ? BadgeY : RunMapLayout.Divider;
+                var center = rectTransform.rect.min + new Vector2(RunMapLayout.Axis, rectTransform.rect.height - depth);
+                Rule(mesh, center, a, badge);
                 if (!still) Sparks(mesh, a);
             }
             if (fade <= 0) return;
@@ -146,16 +157,25 @@ namespace GameLab.UI
             RunMapInk.Lozenge(mesh, p, Vector2.right, size * .82f, 1.3f, light);
         }
 
-        void Rule(VertexHelper mesh, Vector2 center, float alpha)
+        void Rule(VertexHelper mesh, Vector2 center, float alpha, bool badge)
         {
             Color c = Gilt;
             c.a = alpha;
-            RunMapInk.Lozenge(mesh, center, Vector2.up, 6, 5, c);
-            RunMapInk.Lozenge(mesh, center, Vector2.up, 3.5f, 2.5f, new Color(.24f, .11f, .07f, alpha));
+            if (badge)
+            {
+                RunMapInk.Disc(mesh, center, 62, new Color(.09f, .029f, .013f, alpha), 0, 44);
+                for (int side = -1; side <= 1; side += 2)
+                    RunMapInk.Lozenge(mesh, center + Vector2.right * (side * 51), Vector2.right, 6, 3, c);
+            }
+            else
+            {
+                RunMapInk.Lozenge(mesh, center, Vector2.up, 6, 5, c);
+                RunMapInk.Lozenge(mesh, center, Vector2.up, 3.5f, 2.5f, new Color(.24f, .11f, .07f, alpha));
+            }
             for (int i = 0; i < 34; i++)
             {
                 c.a = alpha * (.8f - i * .023f);
-                var delta = Vector2.right * (10 + i * 6);
+                var delta = Vector2.right * ((badge ? 57 : 10) + i * 6);
                 RunMapInk.Line(mesh, center + delta, center + delta + Vector2.right * 6, 1.2f, c);
                 RunMapInk.Line(mesh, center - delta, center - delta - Vector2.right * 6, 1.2f, c);
             }
