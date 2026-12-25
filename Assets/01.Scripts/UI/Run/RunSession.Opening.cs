@@ -59,8 +59,7 @@ namespace GameLab.UI
             var header = ui.currentPanel.Find("panel_j-header_0").texts;
             header[0].text = string.IsNullOrEmpty(area) ? caption : area + "   /   " + caption;
             header[1].text = "전리품";
-            ui.inventory.counter.text = GoldOnly ? $"보상  {OfferedGold} G     ·     보유  {balance()} G" :
-                $"챙긴 물건  {ui.inventory.Taken} / {System.Linq.Enumerable.Sum(rewards, r => r.items.Length)}     ·     보유  {balance()} G";
+            ui.inventory.ShowFloorCount(balance());
         }
 
         internal bool Collect(int index)

@@ -35,7 +35,7 @@ namespace GameLab.UI
             // UiWidget.Apply brings even the full-screen backdrop to the front on each visit.
             wardrobe.transform.SetAsLastSibling();
             wardrobe.gameObject.SetActive(true);
-            foreach(var t in wardrobe.GetComponentsInChildren<TMP_Text>(true))if(t.name!="Shortcut")t.text="가방꾸미기";
+            foreach(var t in wardrobe.GetComponentsInChildren<TMP_Text>(true))if(t.name!="Shortcut")t.text="가방 꾸미기";
             wardrobe.command="dressing";
             wardrobe.Refresh();
             var place=sample.anchor.anchoredPosition;
@@ -326,6 +326,15 @@ namespace GameLab.UI
         {
             if(!bag||draft==null||run.ShowingBagAward)return;
             ScrollShelf(Time.unscaledDeltaTime);
+            if(pinFlash>0){
+                pinFlash=Still?0:Mathf.Max(0,pinFlash-Time.unscaledDeltaTime);
+                float light=Mathf.Sin(Mathf.PI*pinFlash/.48f);
+                for(int i=0;i<pinRims.Length;i++){
+                    float pulse=i==pin && jewelry ? light : 0;
+                    pinRims[i].rectTransform.localScale=Vector3.one*(1+.06f*pulse);
+                    tagNumbers[i].rectTransform.localScale=Vector3.one*(1+.23f*pulse);
+                }
+            }
             if(sky.enabled==root.reduceMotion)sky.enabled=!root.reduceMotion;
             if(sky.enabled&&(shadowClock+=Time.unscaledDeltaTime)>=1f/30){
                 sky.seconds+=shadowClock;shadowClock=0;
@@ -464,9 +473,11 @@ namespace GameLab.UI
             jewelry=accessories;Draw();
             Reveal(Array.IndexOf(BagLook.All,Current));
         }
+        float pinFlash;
         void SelectPin(int index)
         {
             if(index<0||index>=draft.Slots.Length)return;
+            if(index!=pin && !Still)pinFlash=.48f;
             pin=index;Tab(true);
         }
         void Pick(int i)

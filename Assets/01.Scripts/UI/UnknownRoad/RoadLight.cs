@@ -193,9 +193,9 @@ namespace GameLab.UI
                 }
                 Star(vh, last, 16 + 7 * Mathf.Sin(5 * t), Color.white);
             }
-            if (!result && kind is RoadKind.Well or RoadKind.Gems)
+            if (!result && kind == RoadKind.Well)
             {
-                var p = new Vector2(at.x, kind == RoadKind.Well ? 566 : 552);
+                var p = new Vector2(at.x, 566);
                 Line(vh, p - Vector2.right * 109, p, 2, Fade(Gold, 0), Gold);
                 Line(vh, p + Vector2.right * 109, p, 2, Fade(Gold, 0), Gold);
                 Star(vh, p, 11, Color.white);

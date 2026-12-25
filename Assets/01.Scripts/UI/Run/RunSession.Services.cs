@@ -152,6 +152,7 @@ namespace GameLab.UI
                 }
                 AtMarket(change,kind);
                 Status();
+                if(journey)journey.TradeChange(change);
                 Root.Play(Root.style.sounds.select);
             }
             finally{trading=false;}

@@ -34,7 +34,8 @@ namespace GameLab.UI
         internal BagItem Gear => equipment[chosen];
         internal int Color => stones[chosen];
         internal int Matches => stones.Count(x => x == Color);
-        internal int Price => Matches == 3 ? 66 : Matches == 2 ? 22 : 10;
+        internal static int PrizeGold(int matches) => matches == 3 ? 66 : matches == 2 ? 22 : 10;
+        internal int Price => PrizeGold(Matches);
         internal int Prize => Gems[Color, Matches - 1];
         static readonly int[] Costs = { 10, 15, 25 };
         internal int Purse { get; private set; } = 40;

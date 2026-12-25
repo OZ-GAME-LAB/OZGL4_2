@@ -39,13 +39,14 @@ namespace GameLab.UI
                 case "start" when active.screen == "title":
                     if (currentPanel.TryGetComponent<TitleMenu>(out var menu))
                     {
-                        menu.Choose(() => { ResetPreview(); Show(rehearsal ? "village" : "dialogue"); });
+                        menu.Choose(() => { ResetPreview(); if(rehearsal)rehearsal.PreviewChallenge(this,"story"); else Show("dialogue"); });
                         return true;
                     }
                     ResetPreview();
                     break;
                 case "new" when active.screen == "result":
                     ResetPreview();
+                    if(rehearsal){rehearsal.PreviewChallenge(this,"story");return true;}
                     break;
                 case "restart" when Current == "battle/menu":
                     RestartPreview();
@@ -233,6 +234,7 @@ namespace GameLab.UI
                 stats[3].text="+"+(48-hp);
                 stats[5].text="48";
                 currentPanel.GetComponentInChildren<RestGauge>(true).Display(hp,48-hp,48);
+                currentPanel.Find("control_j-btn_1").texts[0].text=hp==48?"휴식처 나가기":"휴식하기";
             }
             if(active.screen=="village"){
                 if(rehearsal && currentPanel.Find("control_j-btn_3") is {control:{command:"go:codex"}} duplicate){
@@ -246,10 +248,12 @@ namespace GameLab.UI
                 stats[3].text=active.limit.ToString();
                 stats[5].text=testBag.Inventory.UsedCount+" / "+testBag.Inventory.OpenCount;
             }
-            if(active.screen=="result" && wins>0){
+            if(active.screen=="result"){
+                RunRoomView.Button(currentPanel,1,"새 게임","new");
                 var stats=currentPanel.Find("panel_j-stats_0").texts;
-                stats[3].text=wins+"회";
-                stats[5].text=gold+" G";
+                stats[0].text="도달 구간";
+                stats[1].text=active.mode=="loss"?"7층":"15층";
+                if(wins>0){stats[3].text=wins+"회";stats[5].text=gold+" G";}
             }
             if(InBattle){
                 var player=currentPanel.Find("hud_traveller_0");

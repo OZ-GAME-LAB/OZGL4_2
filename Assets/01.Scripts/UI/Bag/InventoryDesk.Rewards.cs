@@ -46,7 +46,17 @@ namespace GameLab.UI
         public bool Sorting => arrangement != null;
         public InventoryDropStage Stage {get;private set;}
         public bool OnGround => Sorting;
-        internal int Taken=>arrangement?.Taken??0;
+        [SerializeField] TMP_Text lootBalance;
+
+        internal void ShowFloorCount(int? gold)
+        {
+            lootBalance.gameObject.SetActive(gold.HasValue);
+            counter.rectTransform.anchoredPosition = new Vector2(gold.HasValue ? 375 : 487.2f, 4);
+            if (gold.HasValue) lootBalance.text = $"보유   {gold.Value:N0} G";
+            counter.text = gold.HasValue || Reward ? $"{FloorCount}개 남음" : $"꺼낸 물건   {unpacked.Count}개";
+        }
+
+        internal int FloorCount => arrangement==null ? 0 : arrangement.Offers.Count-arrangement.Taken+unpacked.Count;
         bool Reward => Sorting && (arrangement.Offers.Count>0 || Show.Run && resolved!=null);
         readonly List<BagItem> unpacked = new();
         // Floor indices are visual only. The arrangement keeps the original reward order.
@@ -322,7 +332,7 @@ namespace GameLab.UI
             var loot = Show.Loot;
             if (!reward)
             {
-                counter.text = $"꺼낸 물건   {unpacked.Count}개";
+                ShowFloorCount(null);
                 guidance.text = arrangement.HasUnpacked ? "꺼낸 물건을 모두 다시 담아야 확정할 수 있습니다." :
                     arrangement.DiscardCount>0 ? $"버릴 아이템 {arrangement.DiscardCount}개   ·   Esc 취소" : controlsHint;
             }
@@ -332,8 +342,7 @@ namespace GameLab.UI
             }
             else
             {
-                counter.text = Show.Run ? $"챙긴 전리품   {taken}개" :
-                    sampleTray && sampleLimit==0 ? $"전리품    {taken}개 선택" : $"선택    {taken}  /  {arrangement.Limit}";
+                ShowFloorCount(null);
                 string mode = sampleTray ? "F6 가방   ·   F7 전체   ·   F8 랜덤   ·   F9 혼합     |     " : "";
                 int left = arrangement.Offers.Count - taken;
                 guidance.text = mode + (unpacked.Count>0 ? $"바닥에 내 물건 {unpacked.Count}개가 있어요." :

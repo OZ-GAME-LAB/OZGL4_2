@@ -1,7 +1,6 @@
 using System;
 using OZGL4.BattleCore;
 using OZGL4.Monsters;
-using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -91,12 +90,6 @@ namespace GameLab.UI
         DepthOfField focus;
         Light key, edge, heat, bounce;
         BossParticles particles;
-        TMP_Text line;
-        string oldText;
-        RectTransform parent;
-        Vector2 size, location;
-        Vector3 previousScale;
-        Color oldColor;
 
         Vector3 World(float x, float y, float z) => origin + basis * new Vector3(x, y, z);
         Vector3 Local(Transform joint) => Quaternion.Inverse(basis) * (joint.position - origin);
@@ -163,23 +156,6 @@ namespace GameLab.UI
             Lighting();
             if (ending) rig.SetActive(false);
             camera.nearClipPlane = .08f;
-            if (!ending && run.battlePanel.battle.turnBanner)
-            {
-                // 기존 턴 제목을 컷 안에서만 한 줄 자막으로 사용한다.
-                line = run.battlePanel.battle.turnBanner.title;
-                var rt = line.rectTransform;
-                parent = (RectTransform)rt.parent;
-                previousScale = rt.localScale;
-                size = rt.sizeDelta;
-                location = rt.anchoredPosition;
-                oldText = line.text;
-                oldColor = line.color;
-                rt.SetParent(root.screens,false);
-                rt.localScale = Vector3.one * 1.17f;
-                rt.sizeDelta = new Vector2(760,82);
-                rt.anchoredPosition = Vector2.down * (((RectTransform)root.screens).rect.height * .37f);
-                line.text = "";
-            }
         }
 
         internal bool Revealed { get; private set; }
@@ -247,15 +223,6 @@ namespace GameLab.UI
                 if (shot == BossShot.Fall) body.EndDefeat();
                 else if (!body.Reacting) body.SamplePresentation(null,0,0,null,0,0,Vector3.zero);
             }
-            if (line && parent)
-            {
-                line.rectTransform.SetParent(parent,false);
-                line.rectTransform.localScale = previousScale;
-                line.rectTransform.sizeDelta = size;
-                line.rectTransform.anchoredPosition = location;
-                line.text = oldText;
-                line.color = oldColor;
-            }
             if (blocked && root && root.inputBlocker) root.inputBlocker.gameObject.SetActive(false);
             if (showHud && run && run.isActiveAndEnabled && run.battlePanel) run.battlePanel.gameObject.SetActive(true);
             if (rig) { rig.SetActive(false); Destroy(rig); }
@@ -306,13 +273,6 @@ namespace GameLab.UI
             focus = profile.Add<DepthOfField>();
             focus.mode.Override(DepthOfFieldMode.Gaussian);
             focus.gaussianMaxRadius.Override(1.35f);
-        }
-
-        void Caption(string words,float a)
-        {
-            if (!line) return;
-            line.text = words;
-            line.color = new Color(1,.94f,.79f,a);
         }
 
         void Frame(Vector3 eye,Vector3 at,float fov,float roll=0,float shock=0,float exit=0)

@@ -62,8 +62,15 @@ namespace GameLab.UI
         {
             if(!owner || owner.Run || owner.root.CapturesGameInput) return;
             ui=owner;
+            if(example=="growth"){
+                if (!codexCatalog || !codexCatalog.screen) return;
+                ui.Show("title");
+                ui.root.ResetView();
+                MemoryLoom.ForTitle(ui,codexCatalog.screen).Show();
+                return;
+            }
             if(example=="codexCredit"){
-                if (ui.FromTitle && ui.active.screen=="codex" && codexCatalog)
+                if (codexCatalog && (ui.Current=="title" || ui.FromTitle && ui.active.screen=="codex"))
                     Wallet.Reward("codex-preview",++grants,false,20);
                 return;
             }
@@ -74,7 +81,8 @@ namespace GameLab.UI
             }
             if(example is "story" or "endless" or "infiniteFight"){
                 EndlessPreview=example!="story";
-                ui.Show(example=="infiniteFight"?"battle":"village");
+                reset=true;
+                ui.Show(example=="infiniteFight"?"battle":"map");
                 return;
             }
             if(example=="journal"){

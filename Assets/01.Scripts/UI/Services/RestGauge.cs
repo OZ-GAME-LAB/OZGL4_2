@@ -6,6 +6,8 @@ namespace GameLab.UI
     [DisallowMultipleComponent]
     public sealed class RestGauge : MaskableGraphic
     {
+        [SerializeField] TMPro.TMP_Text fullMessage;
+        [SerializeField] GameObject nextArrow;
         public TMPro.TMP_Text currentLabel, nextLabel, gainLabel, capacityLabel;
         [SerializeField] int health=38, heal=10, maximum=48;
 
@@ -14,6 +16,12 @@ namespace GameLab.UI
             maximum=Mathf.Max(1,capacity);
             health=Mathf.Clamp(current,0,maximum);
             heal=Mathf.Clamp(recovery,0,maximum-health);
+            bool full=health==maximum;
+            fullMessage.gameObject.SetActive(full);
+            nextArrow.SetActive(!full);
+            foreach(var label in new[]{currentLabel,nextLabel,gainLabel,capacityLabel})
+                if(label)label.gameObject.SetActive(!full);
+            enabled=!full;
             if(currentLabel)
             {
                 currentLabel.text=health.ToString();

@@ -31,22 +31,26 @@ namespace GameLab.UI
         internal InventorySoundSet.Feedback Feedback { get; private set; }
 
         const string CostPreference="GameLab.UI.Battle.ManaCost";
+        const string MotionPreference="GameLab.UI.ReduceMotion";
         const string TipPreference="GameLab.UI.Battle.ItemTips";
         internal bool ShowManaCosts {get;private set;}
         internal bool BattleItemTips {get;private set;}
-        internal void CommitBattleOptions(bool costs, bool tips, bool remember)
+        internal void CommitOptions(bool costs, bool tips, bool reduce, bool remember)
         {
-            if(ShowManaCosts==costs && BattleItemTips==tips) return;
+            if(ShowManaCosts==costs && BattleItemTips==tips && reduceMotion==reduce) return;
             ShowManaCosts=costs;
             BattleItemTips=tips;
+            reduceMotion=reduce;
             if(!remember) return;
             PlayerPrefs.SetInt(CostPreference,costs?1:0);
             PlayerPrefs.SetInt(TipPreference,tips?1:0);
+            PlayerPrefs.SetInt(MotionPreference,reduce?1:0);
             PlayerPrefs.Save();
         }
 
         void Awake()
         {
+            reduceMotion=PlayerPrefs.GetInt(MotionPreference,reduceMotion?1:0)==1;
             ShowManaCosts=PlayerPrefs.GetInt(CostPreference,0)==1;
             BattleItemTips=PlayerPrefs.GetInt(TipPreference,1)==1;
             var sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);

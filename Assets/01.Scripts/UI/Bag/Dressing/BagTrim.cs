@@ -6,7 +6,7 @@ namespace GameLab.UI
     // Vector bevels and falloff use the standard UI material so the gallery mask also clips the rim.
     internal sealed class BagTrim : MaskableGraphic
     {
-        internal enum Style { Inlay, Pool, Rule, Wash, Flare, Ripple, Veil, Filament, Socket, Hairline, Row, Sky }
+        internal enum Style { Inlay, Pool, Rule, Wash, Flare, Ripple, Veil, Filament, Socket, Hairline, Row, Sky, Ribbon, Band }
         [SerializeField] internal Style style;
         internal bool lit;
         [SerializeField] internal float radius=7;
@@ -27,11 +27,23 @@ namespace GameLab.UI
                 mesh.AddTriangle(a,b,b+n);
                 mesh.AddTriangle(a,b+n,a+n);
             }
+            if(style==Style.Ribbon){
+                void Tab(float x,float y,Color c){
+                    Pt(-x,y,c);Pt(x,y,c);Pt(x,-y,c);Pt(0,5-y,c);Pt(-x,-y,c);
+                    int n=mesh.currentVertCount-5;
+                    mesh.AddTriangle(n,n+1,n+3);
+                    mesh.AddTriangle(n+1,n+2,n+3);
+                    mesh.AddTriangle(n,n+3,n+4);
+                }
+                Tab(w,h,new Color32(242,202,128,255));
+                Tab(w-1.2f,h-1.2f,color);
+                return;
+            }
             if(style==Style.Sky){
                 Stars(mesh,mid,w,h,seconds);
                 return;
             }
-            if(style==Style.Veil||style==Style.Filament||style==Style.Row){
+            if(style==Style.Band||style==Style.Veil||style==Style.Filament||style==Style.Row){
                 // Horizontal ink stops. The gradient ends before it reaches the displayed bag.
                 int last=-1;
                 void Stop(float u,Color a){
@@ -40,7 +52,10 @@ namespace GameLab.UI
                     if(last>=0)Band(last,last+1,2);
                     last=n;
                 }
-                if(style==Style.Veil){
+                if(style==Style.Band){
+                    var end=color;end.a=0;
+                    Stop(0,end);Stop(.24f,color);Stop(.76f,color);Stop(1,end);
+                }else if(style==Style.Veil){
                     Stop(0,new Color32(6,6,13,240));Stop(.305f,new Color32(10,11,20,230));
                     Stop(.61f,new Color32(9,10,21,208));Stop(.762f,new Color32(9,8,20,117));
                     Stop(1,new Color32(9,8,20,0));

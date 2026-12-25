@@ -15,7 +15,7 @@ namespace GameLab.UI
             var count = choice.Find("Panel/Action").GetComponent<TMPro.TMP_Text>();
             count.text = $"<link=enchant>{attempts}회</link>";
             Button(page, 0, "마력 부여", "go:forge");
-            Button(page, 1, amount > 0 ? "휴식하기" : "그냥 지나가기", "rest");
+            Button(page, 1, amount > 0 ? "휴식하기" : "휴식처 나가기", "rest");
             return count;
         }
 

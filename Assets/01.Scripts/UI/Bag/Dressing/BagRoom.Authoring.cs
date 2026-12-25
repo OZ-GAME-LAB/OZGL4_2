@@ -86,7 +86,7 @@ namespace GameLab.UI
             header.Apply(layout,Required<UiStyle>("Assets/03.Data/UI/UiStyle.asset"));
             header.anchor.localScale=src.anchor.localScale;
             header.texts[0].text="무한 모드 전용";
-            header.texts[1].text="가방꾸미기";
+            header.texts[1].text="가방 꾸미기";
             Trim(page,BagTrim.Style.Pool,1701,64,232,72,"090812A3");
             back=Link(page,"돌아가기",Mark.Back,1701,64,190,38,25);
         }

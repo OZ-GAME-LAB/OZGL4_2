@@ -33,7 +33,20 @@ namespace GameLab.UI
                 var p = Point(pin.node);
                 if (Mathf.Abs(p.y) > half + 64) continue;
                 bool focus = pin.node == selected;
-                Stamp(mesh, p, pin.rect.localScale.x * pin.badge.rectTransform.rect.width * .49f, pin.available, pin.here, focus);
+                float scale = pin.rect.localScale.x;
+                Stamp(mesh, p, scale * pin.badge.rectTransform.rect.width * .49f, pin.available, pin.here, focus);
+                if (focus)
+                {
+                    float alpha = pin.group.alpha * pin.label.alpha;
+                    var center = p + pin.caption.anchoredPosition * scale;
+                    var span = Vector2.right * (pin.caption.rect.width * .5f * scale);
+                    float height = pin.caption.rect.height * scale;
+                    RunMapInk.Line(mesh, center - span, center + span, height, Fade(Ink, alpha));
+                    var inset = span - Vector2.right * 2 * scale;
+                    RunMapInk.Line(mesh, center - inset, center + inset, height - 4 * scale, Fade(Rim, alpha));
+                    RunMapInk.Lozenge(mesh, center - span, Vector2.right, 6 * scale, 9 * scale, Fade(Ink, alpha));
+                    RunMapInk.Lozenge(mesh, center - span, Vector2.right, 4 * scale, 6 * scale, Fade(Gold, alpha));
+                }
             }
         }
 

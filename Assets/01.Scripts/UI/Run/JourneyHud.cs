@@ -18,7 +18,17 @@ namespace GameLab.UI
         public CanvasGroup notice;
         public AudioClip glint;
         UiShowcase ui;
-        float remaining;
+        float remaining, tradeTime;
+        [SerializeField] TMP_Text tradeAmount;
+
+        internal void TradeChange(int delta)
+        {
+            if(delta==0)return;
+            tradeAmount.text=delta.ToString("+0;−0;0");
+            tradeAmount.color=delta>0?new Color32(173,233,204,255):new Color32(255,184,142,255);
+            tradeTime=1.32f;
+            tradeAmount.gameObject.SetActive(true);
+        }
 
         void Awake()
         {
@@ -83,6 +93,11 @@ namespace GameLab.UI
 
         void Update()
         {
+            if(tradeTime>0){
+                tradeTime=Mathf.Max(0,tradeTime-Time.unscaledDeltaTime);
+                tradeAmount.alpha=ui.root.reduceMotion?1:Mathf.Min(1,tradeTime/.35f,(1.32f-tradeTime)/.13f);
+                if(tradeTime==0)tradeAmount.gameObject.SetActive(false);
+            }
             if (remaining<=0) return;
             remaining=balanceTip.alpha>0 ? 0 : remaining-Time.unscaledDeltaTime;
             notice.alpha=Mathf.Clamp01(remaining*4);
@@ -90,7 +105,8 @@ namespace GameLab.UI
 
         void OnDisable()
         {
-            remaining=0;
+            remaining=tradeTime=0;
+            if(tradeAmount)tradeAmount.gameObject.SetActive(false);
             if(notice) notice.alpha=0;
         }
     }

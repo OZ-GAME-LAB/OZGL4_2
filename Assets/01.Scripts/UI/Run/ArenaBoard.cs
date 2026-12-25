@@ -17,7 +17,7 @@ namespace GameLab.UI
             public GameObject focus;
         }
 
-        [SerializeField] RectTransform sheet;
+        [SerializeField] RectTransform sheet, seal;
         [SerializeField] CanvasGroup fade;
         [SerializeField] TMP_Text title, place, balance, health, stakes, detail, forward, back;
         [SerializeField] Button proceed, leave;
@@ -28,6 +28,7 @@ namespace GameLab.UI
         Action<bool> choose;
         bool between;
         float open;
+        TMP_Text nextMark;
 
         void Awake()
         {
@@ -77,7 +78,12 @@ namespace GameLab.UI
             choose=resolve;
             between=pause;
             open=0;
+            nextMark=null;
             place.text=pause ? $"투기장    /    {wins}승" : $"제{floor}층    /    연속 전투";
+            float span=place.GetPreferredValues(place.text).x;
+            const float gap=18;
+            seal.anchoredPosition=new Vector2(-(span+gap)*.5f,232);
+            place.rectTransform.anchoredPosition=new Vector2((seal.rect.width+gap)*.5f,232);
             title.text=pause ? "계속 도전할까요?" : "투기장";
             health.text=$"현재 체력    {hp} / {maxHp}";
             int gold=0;
@@ -93,9 +99,11 @@ namespace GameLab.UI
                 row.emblem.sprite=grade==MonsterGrade.Elite?elite:grade==MonsterGrade.Normal?normal:boss;
                 row.stage.text=$"{i+1}전    {name}";
                 row.prize.text=Prize(reward(i));
+                row.mark.rectTransform.localScale=Vector3.one;
                 row.mark.text=i<wins?"승리":i==wins?"다음 경기":"";
                 row.mark.color=i<wins ? new Color32(129,220,190,255) : new Color32(253,206,120,255);
                 row.focus.SetActive(i==wins);
+                if(i==wins) nextMark=row.mark;
                 if (i<wins) gold+=reward(i)?.gold??0;
             }
             balance.text=pause ? $"모은 상자 {wins}개   ·   {gold} G 포함" : "승리할 때마다 상자 한 개";
@@ -130,6 +138,11 @@ namespace GameLab.UI
         }
         void Draw()
         {
+            if(nextMark) {
+                float pulse=root.reduceMotion?0:Mathf.Sin(Mathf.PI*Mathf.Clamp01((open-.32f)/.66f));
+                nextMark.color=Color.Lerp(new Color32(253,206,120,255),Color.white,pulse);
+                nextMark.rectTransform.localScale=Vector3.one*(1+.08f*pulse);
+            }
             float t=root.reduceMotion?1:Mathf.Clamp01(open/.32f);
             float ease=1-Mathf.Pow(1-t,3);
             var area=((RectTransform)transform).rect.size;

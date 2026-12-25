@@ -285,6 +285,7 @@ GameObject:
   - component: {fileID: 9138457165683273746}
   - component: {fileID: 7893115117996796791}
   - component: {fileID: 4024541226566946853}
+  - component: {fileID: 2049054188373023854}
   m_Layer: 0
   m_Name: Amber
   m_TagString: Untagged
@@ -349,6 +350,22 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &2049054188373023854
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 792815484346455522}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b74291c799336b04f907fefc2adb46f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
+  vertical: 0
+  vignette: 0
+  start: 0.2
+  end: 0.2
 --- !u!1 &811847979405948652
 GameObject:
   m_ObjectHideFlags: 0
@@ -688,6 +705,7 @@ GameObject:
   - component: {fileID: 1775327148423508139}
   - component: {fileID: 9172116589953650159}
   - component: {fileID: 5751334991640403786}
+  - component: {fileID: 4795574190354228945}
   m_Layer: 0
   m_Name: fx-halo
   m_TagString: Untagged
@@ -711,8 +729,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -175, y: 0}
-  m_SizeDelta: {x: 334, y: 156}
+  m_AnchoredPosition: {x: -138, y: 0}
+  m_SizeDelta: {x: 260, y: 156}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &9172116589953650159
 CanvasRenderer:
@@ -745,10 +763,26 @@ MonoBehaviour:
   m_Texture: {fileID: 2800000, guid: 269bcb3fd5fc1314d8f6192e5fc80372, type: 3}
   m_UVRect:
     serializedVersion: 2
-    x: 0
+    x: 0.22155689
     y: 0
-    width: 1
+    width: 0.7784431
     height: 1
+--- !u!114 &4795574190354228945
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1407584445733130957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b74291c799336b04f907fefc2adb46f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
+  vertical: 0
+  vignette: 0
+  start: 0.4123077
+  end: 0
 --- !u!1 &1588044736036726717
 GameObject:
   m_ObjectHideFlags: 0
@@ -1066,7 +1100,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 850748dd8bafdde4183b7aef791241e5, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 347b7aca143a3a648a6501e7c2187d1d, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1527,7 +1561,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -183, y: 233}
-  m_SizeDelta: {x: 67, y: 67}
+  m_SizeDelta: {x: 61, y: 61}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7420267950090140283
 CanvasRenderer:
@@ -1604,7 +1638,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -310, y: 0}
+  m_AnchoredPosition: {x: -332, y: 0}
   m_SizeDelta: {x: 580, y: 540}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &2955362407135079498
@@ -2435,6 +2469,7 @@ GameObject:
   - component: {fileID: 7708625445594120592}
   - component: {fileID: 3038081864110834662}
   - component: {fileID: 6554496608038245759}
+  - component: {fileID: 8179633300721770718}
   m_Layer: 0
   m_Name: Amber
   m_TagString: Untagged
@@ -2499,6 +2534,22 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8179633300721770718
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5014761506704055300}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b74291c799336b04f907fefc2adb46f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
+  vertical: 0
+  vignette: 0
+  start: 0.2
+  end: 0.2
 --- !u!1 &5064634683616199280
 GameObject:
   m_ObjectHideFlags: 0
@@ -2804,6 +2855,7 @@ GameObject:
   - component: {fileID: 1734993256673500302}
   - component: {fileID: 8412180886351428319}
   - component: {fileID: 5378237855583092643}
+  - component: {fileID: 6717262837175672884}
   m_Layer: 0
   m_Name: "\uC5F0\uBB34\uC7A5"
   m_TagString: Untagged
@@ -2828,7 +2880,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 30}
-  m_SizeDelta: {x: 584, y: 329}
+  m_SizeDelta: {x: 536, y: 302}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8412180886351428319
 CanvasRenderer:
@@ -2868,6 +2920,22 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &6717262837175672884
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5796543449342663894}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b74291c799336b04f907fefc2adb46f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
+  vertical: 0
+  vignette: 1
+  start: 0
+  end: 0
 --- !u!1 &5813585730582940231
 GameObject:
   m_ObjectHideFlags: 0
@@ -3715,6 +3783,7 @@ GameObject:
   - component: {fileID: 3283002731745678625}
   - component: {fileID: 6281195933574682423}
   - component: {fileID: 8073539759993492767}
+  - component: {fileID: 3647769429057751497}
   m_Layer: 0
   m_Name: Amber
   m_TagString: Untagged
@@ -3779,6 +3848,22 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &3647769429057751497
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7436243225000600252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b74291c799336b04f907fefc2adb46f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
+  vertical: 0
+  vignette: 0
+  start: 0.2
+  end: 0.2
 --- !u!1 &8013383997754426402
 GameObject:
   m_ObjectHideFlags: 0
@@ -3927,6 +4012,7 @@ GameObject:
   - component: {fileID: 3419472256523686010}
   - component: {fileID: 636950593393198901}
   - component: {fileID: 3380531864666373238}
+  - component: {fileID: 2515050310943244388}
   m_Layer: 0
   m_Name: fx-halo
   m_TagString: Untagged
@@ -3950,8 +4036,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -175, y: 0}
-  m_SizeDelta: {x: 334, y: 156}
+  m_AnchoredPosition: {x: -138, y: 0}
+  m_SizeDelta: {x: 260, y: 156}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &636950593393198901
 CanvasRenderer:
@@ -3984,10 +4070,26 @@ MonoBehaviour:
   m_Texture: {fileID: 2800000, guid: 269bcb3fd5fc1314d8f6192e5fc80372, type: 3}
   m_UVRect:
     serializedVersion: 2
-    x: 0
+    x: 0.22155689
     y: 0
-    width: 1
+    width: 0.7784431
     height: 1
+--- !u!114 &2515050310943244388
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8039729170341976255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b74291c799336b04f907fefc2adb46f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
+  vertical: 0
+  vignette: 0
+  start: 0.4123077
+  end: 0
 --- !u!1 &8183853857798902368
 GameObject:
   m_ObjectHideFlags: 0
@@ -4136,6 +4238,7 @@ GameObject:
   - component: {fileID: 7910245069605261713}
   - component: {fileID: 1960842931060121524}
   - component: {fileID: 7322550111867219580}
+  - component: {fileID: 6486019433476899403}
   m_Layer: 0
   m_Name: fx-halo
   m_TagString: Untagged
@@ -4159,8 +4262,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -175, y: 0}
-  m_SizeDelta: {x: 334, y: 156}
+  m_AnchoredPosition: {x: -138, y: 0}
+  m_SizeDelta: {x: 260, y: 156}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1960842931060121524
 CanvasRenderer:
@@ -4193,10 +4296,26 @@ MonoBehaviour:
   m_Texture: {fileID: 2800000, guid: 269bcb3fd5fc1314d8f6192e5fc80372, type: 3}
   m_UVRect:
     serializedVersion: 2
-    x: 0
+    x: 0.22155689
     y: 0
-    width: 1
+    width: 0.7784431
     height: 1
+--- !u!114 &6486019433476899403
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8227429869032858480}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b74291c799336b04f907fefc2adb46f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
+  vertical: 0
+  vignette: 0
+  start: 0.4123077
+  end: 0
 --- !u!1 &8385444803510890705
 GameObject:
   m_ObjectHideFlags: 0
@@ -4265,7 +4384,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: e2e3da165eac449429f271aaa9c3579a, type: 3}
+  m_Sprite: {fileID: 21300000, guid: fae4da47c4ff5f94889471ccea64eb22, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4384,6 +4503,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.ArenaBoard
   sheet: {fileID: 8967832987756355393}
+  seal: {fileID: 5712302659033889004}
   fade: {fileID: 6894199395435179888}
   title: {fileID: 2495318461758263443}
   place: {fileID: 584610414781428975}
@@ -4609,6 +4729,6 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 306, y: 0}
+  m_AnchoredPosition: {x: 332, y: 0}
   m_SizeDelta: {x: 538, y: 540}
   m_Pivot: {x: 0.5, y: 0.5}

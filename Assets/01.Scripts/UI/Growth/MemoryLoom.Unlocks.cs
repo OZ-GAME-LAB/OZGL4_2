@@ -67,7 +67,6 @@ namespace GameLab.UI
             nextPage.interactable = pageIndex + 1 < pages;
             summary.text = listed.Count == 0 ? "해금할 아이템이 없어요." : $"해금 완료   {owned} / {listed.Count}";
             notice.text = plan.Dirty ? "강화를 먼저 적용하거나 취소해 주세요." : "해금한 아이템은 무한 모드에서 등장해요.";
-            pending.text = plan.Dirty ? $"재봉실  {plan.Spent}개 사용" : "아이템별로 구매해요.";
             for (int i=0; i<listings.Length; ++i)
             {
                 int index = pageIndex*listings.Length+i;
@@ -132,7 +131,7 @@ namespace GameLab.UI
         {
             pendingItem = 0;
             CancelEdit();
-            plan = growth.BeginEdit();
+            BeginDraft();
             if (plan == null || !plan.Valid(HasCatalogue))
             {
                 CancelEdit();

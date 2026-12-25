@@ -16,6 +16,8 @@ namespace GameLab.UI
         public TMP_Text progress, balance, amount, action, remainder, notice, lockedCount;
         public RectTransform accountLabels;
         public GameObject[] locks;
+        [SerializeField] RectTransform unlockedMark;
+        void HideMark(){if(unlockedMark)unlockedMark.gameObject.SetActive(false);}
         public Material monochrome;
         public CodexReveal reveal;
 
@@ -92,6 +94,12 @@ namespace GameLab.UI
                 book.Refilter();
                 return;
             }
+            if(rewarded!=0 && unlockedMark.gameObject.activeSelf){
+                float progress=Mathf.Clamp01((Time.unscaledTime-finished+1.6f)/.94f);
+                if(progress>=1)HideMark();
+                else if(!ui.root.reduceMotion)
+                    unlockedMark.localScale=Vector3.one*(1+.16f*Mathf.Sin(Mathf.PI*Mathf.Min(1,progress*2)));
+            }
             if(rewarded!=0 && Time.unscaledTime>=finished){
                 rewarded=0;
                 book.Refilter();
@@ -107,6 +115,7 @@ namespace GameLab.UI
             closed.Clear();
             title=changed=false;
             pending=rewarded=0;
+            HideMark();
             if(reveal)reveal.Stop();
         }
 
@@ -120,6 +129,7 @@ namespace GameLab.UI
 
         internal void Render()
         {
+            HideMark();
             pending=rewarded=0;
             account.transform.parent.SetAsLastSibling();
             int current=book.CurrentId;
@@ -215,6 +225,15 @@ namespace GameLab.UI
                 lockedCount.gameObject.SetActive(false);
                 rewarded=id;
                 finished=Time.unscaledTime+1.6f;
+                int slot=System.Array.IndexOf(book.icons,book.SelectedIcon);
+                if(slot>=0 && slot<locks.Length){
+                    var spot=(RectTransform)locks[slot].transform;
+                    unlockedMark.SetParent(spot.parent,false);
+                    unlockedMark.anchorMin=spot.anchorMin;unlockedMark.anchorMax=spot.anchorMax;
+                    unlockedMark.anchoredPosition=spot.anchoredPosition;
+                    unlockedMark.localScale=Vector3.one;
+                    unlockedMark.gameObject.SetActive(true);
+                }
                 Footer(complete);
                 if(!ui.root.reduceMotion)
                     reveal.Play(book.SelectedIcon,book.inspection.renderer3D,book.portrait,monochrome);

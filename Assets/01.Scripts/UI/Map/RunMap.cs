@@ -153,7 +153,8 @@ namespace GameLab.UI
             CenterAt(c.visual, Vector2.zero, new Vector2(104, 104));
             CenterAt(pin.caption, new Vector2(0, -80), new Vector2(174, 40));
             CenterAt(pin.label.rectTransform, new Vector2(0, -80), new Vector2(166, 38));
-            pin.label.enableAutoSizing = false;
+            pin.label.enableAutoSizing = true;
+            pin.label.fontSizeMin = 18;
             pin.label.fontSize = 20;
             pin.label.alignment = TextAlignmentOptions.Midline;
             pin.label.textWrappingMode = TextWrappingModes.NoWrap;
@@ -422,15 +423,15 @@ namespace GameLab.UI
                 float scale = pin.available ? .94f : pin.here ? .93f : .82f;
                 pin.rect.localScale = Vector3.one * (scale * pinScale);   // [한승범 2026-12-18] 변경: 전 "Vector3.one * scale" → 칸이 좁으면 크기도 줄임
                 pin.badge.rectTransform.sizeDelta = Vector2.one * (104 * zoom / scale);
-                pin.label.color = focus ? new Color32(255, 218, 142, 255) :
+                pin.label.fontSizeMax = pin.available ? Mathf.Clamp(20f / (scale * pinScale), 22f, 25f) : 20f;
+                pin.label.color = focus ? new Color32(62, 34, 16, 255) :
                     pin.here ? new Color32(172, 255, 238, 255) : new Color32(255, 239, 208, 255);
                 shown *= Edge(p.y);
                 // 출구에 닿은 명패가 테두리에 잘리기 전에 감쇠
                 float caption = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(73, 113, p.y + rectTransform.rect.height * .5f));
                 pin.label.alpha = caption;
-                var plate = pin.strip.color;
-                plate.a = caption;
-                pin.strip.color = plate;
+                // 선택한 이름표는 길과 같은 메시로 그리고 기존 터치 영역은 유지한다.
+                pin.strip.color = new Color(1, 1, 1, focus ? 0 : caption);
                 pin.group.alpha = shown * (pin.here || pin.available ? 1 : pin.node.Visited ? .9f : .8f);
                 pin.group.blocksRaycasts = shown > .5f && pin.available;
             }

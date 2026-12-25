@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace GameLab.UI
 {
-    // 탭을 이동해도 편집 값은 유지하고, 적용할 때만 전투 표시 설정을 저장한다.
+    // 탭을 이동해도 편집 값은 유지하고, 적용할 때만 표시 설정을 저장한다.
     public sealed class GameOptions : MonoBehaviour
     {
         public UiControl[] tabs, switches;
@@ -14,9 +14,9 @@ namespace GameLab.UI
         public TMP_Text volumeText, ratio;
         public Sprite tabOn, tabOff, enabledSprite, disabledSprite;
         UiShowcase ui;
-        bool costs, tips;
+        bool costs, tips, reduce;
         int active;
-        internal bool Changed => costs!=ui.root.ShowManaCosts || tips!=ui.root.BattleItemTips;
+        internal bool Changed => costs!=ui.root.ShowManaCosts || tips!=ui.root.BattleItemTips || reduce!=ui.root.reduceMotion;
 
         void Awake()
         {
@@ -29,6 +29,7 @@ namespace GameLab.UI
             switches[1].Clicked+=_=>{ tips=!tips; Paint(switches[1],tips); };
             switches[2].Clicked+=_=>ui.Handle("enable-fx");
             switches[3].Clicked+=_=>ui.Handle("screen");
+            switches[4].Clicked+=_=>{ reduce=!reduce; Paint(switches[4],reduce); };
             cancel.Clicked+=_=>ui.Back();
             apply.Clicked+=_=>ui.Handle("apply");
             volume.onValueChanged.AddListener(v=>
@@ -52,12 +53,14 @@ namespace GameLab.UI
             {
                 costs=ui.root.ShowManaCosts;
                 tips=ui.root.BattleItemTips;
+                reduce=ui.root.reduceMotion;
                 Tab(ui.active.mode switch { "display"=>2, "keys"=>3, _=>0 });
             }
             Paint(switches[0],costs);
             Paint(switches[1],tips);
             Paint(switches[2],!ui.root.muted);
             Paint(switches[3],fullscreen);
+            Paint(switches[4],reduce);
             volume.SetValueWithoutNotify(Mathf.RoundToInt(ui.root.volume*100));
             volumeText.text=Mathf.RoundToInt(volume.value)+"%";
             ratio.text=aspect;
@@ -84,6 +87,6 @@ namespace GameLab.UI
         }
 
         internal void ShowReturn(string text) => cancel.label.text=text;
-        internal void Commit(bool remember) => ui.root.CommitBattleOptions(costs,tips,remember);
+        internal void Commit(bool remember) => ui.root.CommitOptions(costs,tips,reduce,remember);
     }
 }

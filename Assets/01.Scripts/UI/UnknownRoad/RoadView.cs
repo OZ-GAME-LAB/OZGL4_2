@@ -40,6 +40,12 @@ namespace GameLab.UI
         public RawImage spool;
         public Pick[] gems, lamps, seals;
         public Offer kept, possible;
+        [SerializeField] Offer[] gemRewards;
+        [SerializeField] RectTransform gemPrizes;
+        [SerializeField] Image[] gemChecks;
+        [SerializeField] Image[] gemFocus;
+        [SerializeField] TMP_Text[] gemOdds;
+        [SerializeField] TMP_Text threadLoss;
         public GameObject ledger;
         public TMP_Text terms;
         public RoadAtlas atlas;
@@ -100,7 +106,7 @@ namespace GameLab.UI
             bag.Owner = run.ui;
             bag.gameObject.SetActive(!sign);
             for (int i = 0; i < pages.Length; i++) pages[i].SetActive(k == i);
-            ledger.SetActive(e.kind is Gems or Well);
+            ledger.SetActive(e.kind == Well);
             backdrop.texture = scenes[k];
             backdrop.color = sign ? new Color32(32, 19, 20, 255) : Color.white;
             backdrop.uvRect = new Rect(0, 0, 1, 1);
@@ -222,10 +228,13 @@ namespace GameLab.UI
             Position(summary, center, sign ? 530 : e.kind == Enchant ? 695 : 764);
             summary.gameObject.SetActive(e.done);
             Position(footer, center, sign ? (e.done ? 633 : 891) : 966);
-            footer.text = e.Paid > 0 ? $"{Gold($"보유 골드 -{e.Paid} G")}     ·     경험치 +6" :
+            footer.text = e.Paid > 0 ? $"{Gold($"내 골드 −{e.Paid} G")}     ·     경험치 +6" :
                 e.gold > 0 ? $"{Gold($"+{e.gold} G")}     ·     경험치 +6" : "경험치 +6";
-            footer.gameObject.SetActive(e.done || e.kind is not (Gems or Well));
-            note.gameObject.SetActive(!e.done && e.kind != Enchant);
+            footer.gameObject.SetActive(e.done || e.kind != Well);
+            if(!e.done && e.kind==Gems)footer.text="경험치 +6";
+            gemPrizes.gameObject.SetActive(e.kind==Gems && !e.done);
+            threadLoss.gameObject.SetActive(e.kind==Thread && !e.done);
+            note.gameObject.SetActive(!e.done && e.kind is not (Enchant or Gems));
             note.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, sign ? 610 : 1081);
             Position(note, center, sign ? 682 : e.kind == Thread ? 783 : e.kind == Meal ? 777 : 805);
             switch (e.kind)
@@ -252,7 +261,7 @@ namespace GameLab.UI
             bag.grid.Highlight(selected.Uid.ToString());
             int from = e.done ? e.before : selected.Enhancement;
             int to = e.done ? selected.Enhancement : from + 1;
-            story.text = e.done ? "장비에 깃든 마력이 한층 선명해졌습니다." : $"가방에서 장비를 고르거나, {Gold("무작위로")} 한 개에 마력을 부여하세요.";
+            story.text = e.done ? "장비에 깃든 마력이 한층 선명해졌습니다." : "가방에서 장비를 고르세요.";
             treasure.sprite = Art.Find(selected)?.sprite ?? selected.Data.Icon;
             treasure.material = Art.Effect(selected.Enhancement, Root.reduceMotion);
             gearChoice.text = e.done ? "마력 부여 완료" : "직접 고르면";
@@ -260,13 +269,15 @@ namespace GameLab.UI
             ranks.text = $"+{from}    →    {Gold("+" + to)}";
             var diff = ItemText.Forge(selected, from, 0);
             stat.text = e.done ? ItemText.Summary(selected) : $"{diff.before}  →  {Gold(diff.after)}";
-            count.text = e.done ? "" : $"무작위 후보    {e.equipment.Count}개";
+            count.text = e.done ? "" : "무작위 후보";
+            var capped = e.equipment.Any(i=>i.Enhancement==2);
+            bool compact=e.equipment.Count>4 || e.equipment.Count(i=>i.Enhancement==2)>2;
             options.text = e.done ? "" : string.Join("    ·    ", e.equipment.Take(4).Select(i =>
-                i.Record.displayName + (i.Enhancement > 0 ? " +" + i.Enhancement : ""))) +
+                i.Record.displayName + (i.Enhancement==2 && !compact ? Gold("  +2 → +3") : ""))) +
                 (e.equipment.Count > 4 ? $"    외 {e.equipment.Count - 4}개" : "");
-            odds.text = e.done ? "" : $"각 1/{e.equipment.Count}    ·    +2 장비는 +3까지 오릅니다. +3 장비는 제외됩니다.";
-            leftLabel.text = "선택한 장비 +1";
-            rightLabel.text = "무작위 장비 1개 +2";
+            odds.text = !e.done && capped && compact ? "최대 +3" : "";
+            leftLabel.text = "선택한 장비   +1";
+            rightLabel.text = "무작위 장비   +2";
         }
 
         void Pull()
@@ -285,7 +296,10 @@ namespace GameLab.UI
                 else gains[i].text = e.done ? "" : $"{n = RoadEncounter.More(n)}개";
             }
             if (e.done) return;
-            note.text = $"성공하면 {Gold(RoadEncounter.More(e.threads) + "개")}     ·     <color=#FFAF86>실패하면 이번에 감은 {e.threads}개를 모두 잃습니다.</color>";
+            note.text = $"성공하면  {Gold(RoadEncounter.More(e.threads) + "개")}";
+            Position(note,1107,783);
+            note.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,240);
+            threadLoss.text=$"실패하면  {e.threads}개 잃음";
             leftLabel.text = $"{e.threads}개 챙기기";
             rightLabel.text = $"금실 당기기    {RoadEncounter.Odds[e.turns]}%";
         }
@@ -303,23 +317,33 @@ namespace GameLab.UI
         void Bet()
         {
             story.text = e.done ? e.jackpot ? "세 보석이 같은 빛으로 물들었습니다!" : $"남겨 둔 {Colors[e.Color]}과 같은 색이 {e.Matches}개입니다."
-                : $"하나를 남기고 두 개를 다시 뽑을 수 있습니다. {Gold("남긴 색만")} 셉니다.";
-            int crown = RoadEncounter.Gems[e.Color, 2], weapon = RoadEncounter.Gems[e.Color, 3];
+                : "남길 보석을 고르세요.";
             for (int i = 0; i < 3; i++)
             {
                 var pick = gems[i];
                 bool match = e.done ? e.stones[i] == e.Color : i == e.chosen;
                 pick.art.sprite = Icon(RoadEncounter.Gems[e.stones[i], 2]);
                 pick.light.enabled = match;
+                bool keptGem = match && !e.done;
+                gemChecks[i].enabled = keptGem;
+                pick.label.margin = keptGem ? new Vector4(24, 0, 0, 0) : Vector4.zero;
                 pick.label.color = match ? Honey : Ivory;
-                pick.label.text = Colors[e.stones[i]] + (match && !e.done ? "    ·    남기기" : "");
+                pick.label.text = Colors[e.stones[i]];
+                if (e.done) continue;
+
+                var prize = gemRewards[i];
+                bool current = e.Matches == i + 1;
+                gemFocus[i].enabled = current;
+                prize.caption.text = (current ? "현재 " : "") + (i + 1) + "개";
+                prize.caption.color = current ? new Color32(255, 221, 160, 255) : new Color32(226, 195, 157, 255);
+                prize.first.sprite = Icon(RoadEncounter.Gems[e.Color, i]);
+                if (i == 2) prize.second.sprite = Icon(RoadEncounter.Gems[e.Color, 3]);
+                prize.name.text = $"{RoadEncounter.PrizeGold(i + 1)} G";
+                prize.name.color = current ? new Color32(255, 229, 169, 255) : new Color32(255, 224, 173, 255);
+                gemOdds[i].gameObject.SetActive(false);
             }
-            terms.text = e.done ? "" : "한 개면 조각과 10 G     ·     두 개면 보석과 22 G     ·     세 개면 장비까지";
-            ShowOffer(kept, e.Prize, 0, "지금 챙기면", e.Price);
-            ShowOffer(possible, crown, weapon, "세 개를 맞히면", 66);
             leftLabel.text = "지금 챙기기";
             rightLabel.text = "두 개 다시 뽑기";
-            note.text = $"경험치 +6      ·      다시 뽑은 둘 다 {Colors[e.Color]}일 확률 {Gold("1/9")}    ·    하나만 4/9    ·    없음 4/9";
         }
 
         void Eat()
@@ -352,9 +376,9 @@ namespace GameLab.UI
             ShowOffer(possible, 15007, 13001, "불이 붙으면", Mathf.Max(0, e.Purse - e.NextCost));
             if (e.done) return;
             note.text = e.FromWallet == 0
-                ? $"주운 40 G에서 10 → 15 → 25 G 순서로 던집니다. 마지막엔 보유 골드 {Gold("10 G")}도 씁니다."
+                ? "샘에서 주운 골드로 던집니다. 마지막 시도에는 내 골드 10 G도 필요합니다."
                 : right.interactable
-                    ? $"샘에서 주운 {e.Purse} G와 {Gold($"보유 골드 {e.FromWallet} G")}를 던집니다. 실패하면 돌려받지 못합니다."
+                    ? $"샘에서 주운 {e.Purse} G    +    <color=#FFB087>내 골드 {e.FromWallet} G</color>      ·      실패하면 모두 잃습니다."
                     : $"보유 골드가 {e.FromWallet - run.combat.Gold.Gold} G 부족합니다. 남은 {e.Purse} G를 챙기세요.";
             leftLabel.text = $"{e.Purse} G 챙기기";
             rightLabel.text = right.interactable ? $"{e.NextCost} G 던지기" : "골드 부족";

@@ -68,7 +68,8 @@ namespace GameLab.UI
             internal Image face;
             internal TMP_Text name,number;
             internal BagShelfFocus focus;
-            internal BagTrim frame;
+            internal RawImage frame;
+            internal BagTrim divider;
             internal RectTransform selected;
             internal Image[] pendants;
             internal int state=-1;
@@ -160,9 +161,13 @@ namespace GameLab.UI
                     int mark=(site+1)*2+(active?1:0);
                     if(row.state==mark)continue;
                     row.state=mark;
-                    row.frame.lit=active;row.frame.SetVerticesDirty();
-                    row.face.color=C(active?"432A17C9":"10111FD1");
-                    row.name.color=C(active?"FFECC4":"F2DFBE");
+                    bool equipped=site>=0;
+                    row.frame.uvRect = equipped ? new Rect(441f/1024,386f/768,412f/1024,378f/768)
+                                                : new Rect(9f/1024,386f/768,412f/1024,378f/768);
+                    // 남색 가방 카드의 아치와 별은 살리고 장식 바탕만 무채색에 가깝게 맞춘다.
+                    row.frame.color=equipped?Color.white:C("FFDF91");
+                    row.divider.enabled=!equipped;
+                    row.name.color=C(equipped?"FFECC4":"F8E8CE");
                     row.selected.gameObject.SetActive(active);
                     row.number.transform.parent.gameObject.SetActive(site>=0);
                     if(site>=0)row.number.text=(site+1).ToString();
@@ -195,24 +200,26 @@ namespace GameLab.UI
         Cell Card(int index,bool future)
         {
             if(!jewelry)return Portrait(index,future);
-            float step=ShelfWidth/CharmColumns,w=step-12,h=Row-10;
+            float step=ShelfWidth/CharmColumns,w=step-9,h=Row-8;
             var row=new Cell();
-            var cell=row.face=Ink(cards,step*(.5f+index%CharmColumns),Row*(.5f+index/CharmColumns),w,h,"10111FD1");
+            var cell=row.face=Ink(cards,step*(.5f+index%CharmColumns),Row*(.5f+index/CharmColumns),w,h,"00000000");
             var p=cell.transform;
             float half=w*.5f;
             var button=Click(cell,()=>Pick(index));
             var focus=cell.gameObject.AddComponent<BagShelfFocus>();
             focus.room=this;focus.row=index/CharmColumns;
             cell.name=BagLook.Trinkets[index];
-            Trim(p,BagTrim.Style.Pool,half,68,w*1.27f,h*1.42f,"B77B3D46");
-            row.frame=Trim(p,BagTrim.Style.Socket,half,h*.5f,w,h,"FFFFFF");
-            var edge=row.selected=Area(p,"Selected",w-17,17,34,34);
-            Engrave(edge,Mark.Star,17,17,20,"FFE09B");
-            var art=Ink(p,half,51,62,80,"FFFFFF");art.preserveAspect=true;art.sprite=charms[index];art.name="Pendant";
-            row.name=Label(p,cell.name,half,112,w-8,34,18.5f,"EDD4B0");
-            var tag=Ink(p,22,21,27,27,"170D08").transform;
-            Trim(tag,BagTrim.Style.Hairline,13.5f,13.5f,27,27,"B08651");
-            row.number=Label(tag,"",13.5f,13,25,26,17,"FFDC99",true);
+            row.frame=Texture(p,borders,half,h*.5f,w,h);
+            Trim(p,BagTrim.Style.Pool,half,56,122,112,"DDA8621E");
+            var art=Ink(p,half,51,60,80,"FFFFFF");art.preserveAspect=true;art.sprite=charms[index];art.name="Pendant";
+            // 착용 테두리에 그려진 장식선 아래로 모든 이름의 기준선을 맞춘다.
+            row.divider=Trim(p,BagTrim.Style.Rule,half,105,115,1.5f,"E6AF6B85");
+            row.name=Label(p,cell.name,half,120,w-18,26,16,"F8E8CE");
+            row.name.enableAutoSizing=true;
+            var tag=Trim(p,BagTrim.Style.Ribbon,26,31,22,32,"683219").transform;
+            row.number=Label(tag,"",11,13,21,23,15,"FFE7B6");
+            row.selected=Area(p,"Selected",w-22,25,16,16);
+            Engrave(row.selected,Mark.Star,8,8,13,"FFE09B");
             var drag=cell.gameObject.AddComponent<CharmDrag>();drag.room=this;drag.charm=index;
             Hover(button,Trim(p,BagTrim.Style.Pool,half,h*.5f,w*1.25f,h*1.4f,"FFCF86"));
             return row;

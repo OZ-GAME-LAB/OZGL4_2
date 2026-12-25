@@ -10,7 +10,7 @@ namespace GameLab.UI
         readonly int[] widths={1280,1600,1920,2560,2560}, heights={720,900,1080,1440,1080};
         int resolution=2,index=-1,section;
         static string Caption(UiExample row)=>row.route switch{
-            "settings"=>"게임 설정", "battle/menu"=>"전투 중 설정", _=>row.caption
+            "result"=>"스토리 클리어", "result/loss"=>"사망", "settings"=>"게임 설정", "battle/menu"=>"전투 중 설정", _=>row.caption
         };
         string selectedRoute=UiShowcase.StartRoute;
         UiExample[] batchRows;
@@ -18,7 +18,7 @@ namespace GameLab.UI
         bool previousFromTitle;
         bool TitleBook => show.active.screen=="codex" && show.currentPanel.TryGetComponent<CodexUnlocks>(out var unlocks) && unlocks.account.activeSelf;
         static bool Development(UiExample row) =>
-            row.screen is "dialogue" or "opening" or "loading" or "explore" or "expand" or "enemy" ||
+            row.screen is "village" or "dialogue" or "opening" or "loading" or "explore" or "expand" or "enemy" ||
             row.route is "title/en" or "title/again" || row.screen=="bag" && row.route!="bag";
         bool ShowingDevelopment => section==sections.Length-1;
         void ShowExample(UiExample row,bool development=false,bool fromTitle=false)
@@ -35,11 +35,12 @@ namespace GameLab.UI
                 show.Show(row.route,true);
             }else show.Show(row.route);
         }
-        readonly string[] sections={"기본 화면","01 디자인 기준","02 공용 부품","03 가방 정리","04 전투 HUD","05 탐험과 지도","06 보상과 성장","07 마을과 상점","08 설정과 팝업","09 타이틀","10 효과 갤러리","개발용 예시"};
+        readonly string[] sections={"기본 화면","01 디자인 기준","02 공용 부품","03 가방 정리","04 전투 HUD","05 탐험과 지도","06 보상과 성장","07 상점과 마력 부여","08 설정과 팝업","09 타이틀","10 효과 갤러리","11 모험 결과","참고 · 이전 화면과 개발용 예시"};
         static bool Matches(int n,string screen)=>n switch{
             1 or 2 or 10=>false,3=>screen=="bag"||screen=="dialogue",
             4=>screen=="battle"||screen=="enemy",5=>screen=="map"||screen=="explore"||screen=="event"||screen=="rest",
-            6=>screen=="reward"||screen=="expand"||screen=="result",7=>screen=="village"||screen=="shop"||screen=="forge"||screen=="codex",
+            6=>screen=="reward"||screen=="expand",7=>screen=="village"||screen=="shop"||screen=="forge"||screen=="codex",
+            11=>screen=="result",
             8=>screen=="settings"||screen=="battle",9=>screen=="title"||screen=="opening"||screen=="loading",
             _=>true
         };
@@ -130,17 +131,18 @@ namespace GameLab.UI
                     {
                         using(new EditorGUILayout.HorizontalScope()){
                             Choice("타이틀 도감","titleCodex");Choice("모험 중 도감","runCodex");
-                            using(new EditorGUI.DisabledScope(!TitleBook))
+                            Choice("영구 강화","growth");
+                            using(new EditorGUI.DisabledScope(!TitleBook && show.Current!="title"))
                                 Choice("연습용 재봉실 +20","codexCredit");
                         }
                         using(new EditorGUILayout.HorizontalScope()){
-                            Choice("스토리","story");Choice("무한","endless");Choice("무한 전투","infiniteFight");
+                            Choice("스토리 첫 지도","story");Choice("무한 첫 지도","endless");Choice("무한 전투","infiniteFight");
                             Choice("소리 설정","audio");
                             using(new EditorGUI.DisabledScope(show.active.screen is not ("village" or "shop" or "forge" or "map")))
                                 Choice("모험 일지","journal");
                         }
                         using(new EditorGUILayout.HorizontalScope()){
-                            Choice("최고 기록","record");Choice("회차 전환","loop");Choice("엘리트","elite");
+                            Choice("무한 최고 기록","record");Choice("회차 전환","loop");Choice("엘리트","elite");
                             Choice("투기장","arena");Choice("2승 정산","round");
                         }
                         using(new EditorGUILayout.HorizontalScope()){

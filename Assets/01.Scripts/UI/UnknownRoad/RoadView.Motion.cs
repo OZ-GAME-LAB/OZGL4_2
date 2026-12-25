@@ -22,7 +22,7 @@ namespace GameLab.UI
             Thread => new Vector2(1245, 393),
             Meal => new Vector2(1245, 425),
             Well => new Vector2(915 + e.chosen * 220, 395),
-            Gems => new Vector2(929 + e.chosen * 316, 395),
+            Gems => Vector2.Scale(((RectTransform)gems[e.chosen].button.transform.parent).anchoredPosition, new Vector2(1, -1)),
             _ => atlas.Focus
         };
 
@@ -39,7 +39,15 @@ namespace GameLab.UI
 
         void Update()
         {
-            if (e == null || Root.reduceMotion) return;
+            if (e == null) return;
+            if (e.kind==Gems && !e.done && gemPrizes.gameObject.activeInHierarchy){
+                var mouse=UnityEngine.InputSystem.Mouse.current;
+                bool show=!busy && (UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject==right.gameObject ||
+                    mouse!=null && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)right.transform,mouse.position.ReadValue(),rightLabel.canvas.worldCamera));
+                if(gemOdds[0].gameObject.activeSelf!=show)
+                    foreach(var hint in gemOdds)hint.gameObject.SetActive(show);
+            }
+            if(Root.reduceMotion)return;
             clock += Time.unscaledDeltaTime;
             if (busy) return;
             float wave = Mathf.Sin(clock * 2.4f);
@@ -236,6 +244,11 @@ namespace GameLab.UI
             {
                 controls.alpha = Ease(t);
                 if (e.done) Scale(summary, .93f + .07f * Ease(t));
+                if(pull && !e.done){
+                    float light=Sine(t);
+                    threadLoss.color=Color.Lerp(new Color32(255,175,134,255),Color.white,light);
+                    Scale(leftLabel,1+.06f*light);
+                }
             });
             Enable();
         }

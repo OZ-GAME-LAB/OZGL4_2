@@ -212,13 +212,13 @@ namespace GameLab.UI
                 card.art.material=sealedCard?lockedPortrait:null;
             }
             const int cost=ThreadWallet.AdventurerPrice;
-            caption.text=!equipped?"장비 준비 중":owns?"모험 시작":CanPay?$"{cost}개로 해금":
-                selectedWallet?.Available==true?$"재봉실 {cost-selectedWallet.Balance}개 부족":"재봉실 확인 불가";
-            spool.gameObject.SetActive(!owns && equipped && CanPay);
+            caption.text=!equipped?"장비 준비 중":owns?"모험 시작":
+                selectedWallet?.Available==true?$"{cost}개로 해금":"재봉실 확인 불가";
+            spool.gameObject.SetActive(!owns && equipped && selectedWallet?.Available==true);
             float buttonCenter=((RectTransform)depart.transform).rect.width*.5f;
             if(spool.gameObject.activeSelf) AlignPair(spool.rectTransform,caption,buttonCenter,11);
             else caption.rectTransform.anchoredPosition=new Vector2(buttonCenter,caption.rectTransform.anchoredPosition.y);
-            balance.text=!owns && selectedWallet?.Available==true?$"보유 재봉실   {selectedWallet.Balance}개":"";
+            balance.text=!owns && selectedWallet?.Available==true?$"보유   {selectedWallet.Balance}개":"";
             Confirming(false);
         }
 
@@ -357,7 +357,7 @@ namespace GameLab.UI
                 start?.Invoke();
                 return;
             }
-            if(!run){ui.Show("village");return;}
+            if(!run){if(ui.rehearsal)ui.rehearsal.PreviewChallenge(ui,"endless");else ui.Show("village");return;}
             if (!run.BeginEndless(extras, picked + 1) && ui.Current=="title") Show(ui,start);
         }
 

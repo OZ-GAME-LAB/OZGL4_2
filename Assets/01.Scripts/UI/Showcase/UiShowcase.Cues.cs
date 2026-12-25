@@ -28,6 +28,7 @@ namespace GameLab.UI
         void PlayTrade(int delta)
         {
             inventory.PlayConfirmation();
+            if(previewHud)previewHud.TradeChange(delta);
             if(root.reduceMotion)return;
             balanceLabel=previewHud?previewHud.gold:currentPanel.Find("panel_j-hud_0").texts[5];
             previousBalance=gold-delta;

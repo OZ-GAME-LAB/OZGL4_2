@@ -83,7 +83,7 @@ namespace GameLab.UI
                 EffectKey.RemedyPouch=>$"작은 회복약  {item.Bottles} / {d.value}병\n전투 중 누르면 한 병을 마십니다.",
                 EffectKey.Crescent=>$"이번 턴에 방패를 먼저 썼다면\n방어도를 {d.value} 더 얻습니다.",
                 EffectKey.Flail=>$"지난 턴에 막은 피해만큼 첫 타격이\n강해집니다. 최대 +{(plus?6:4)}까지 적용됩니다.",
-                EffectKey.SealBuff=>"선택한 적이 이번 턴에 받는 첫 강화를 막습니다.",
+                EffectKey.SealBuff=>"선택한 적이 이번 턴에 받는\n첫 강화를 막습니다.",
                 EffectKey.MassWeaken=>$"이번 턴에 모든 적의 공격력을\n{amount} 낮춥니다.",
                 EffectKey.Burn=>$"{d.duration}턴 동안 화상 피해를 {amount}씩 줍니다.\n이미 불붙은 적을 맞히면 양옆 적도\n{(plus?3:2)}턴 동안 불이 붙습니다.",
                 _=>d.id switch {

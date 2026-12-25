@@ -64,7 +64,6 @@ namespace GameLab.UI
             else
                 Frame(new Vector3(2,2,9),new Vector3(0,2.4f,.1f),40,exit:Ease(5.6f,6.4f,t));
 
-            Caption("주먹 온다! 숙여!",Ease(2.58f,2.72f,t)*(1-Ease(3.87f,4.04f,t)));
             particles.Air(t,origin,.77f*(1-Ease(5,6,t)),false);
             last=t;
         }
@@ -122,7 +121,6 @@ namespace GameLab.UI
                     new Vector3(0,2.05f+1.1f*fold,3.5f),46-7*retreat,-3*(1-retreat),
                     .14f*tail, Ease(5.63f,6.4f,t));
             }
-            Caption("불 뿜는다! 엎드려!",Ease(1.49f,1.64f,t)*(1-Ease(2.98f,3.13f,t)));
             particles.Air(t,World(0,0,4.7f),(.15f+glow*.68f+.7f*exhale)*(1-Ease(5.1f,6.15f,t)),true);
             particles.Fire(mouth,axis,t,glow,fire,(.15f+9*exhale)*tail);
             if(Crossed(3.08f)) particles.Impact(footL.position,3.08f,.59f,true);

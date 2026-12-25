@@ -48,6 +48,18 @@ namespace GameLab.UI
         [SerializeField] InventoryLibrary library;
         IMemoryGrowth growth;
         MemoryGrowthView plan;
+        readonly MemoryOffer[] applied = new MemoryOffer[8];
+        [SerializeField] GameObject totalCost;
+        [SerializeField] TMP_Text totalPrice;
+        float returnedAt = -1;
+
+        void BeginDraft()
+        {
+            plan=growth.BeginEdit();
+            if(plan!=null && plan.Valid(HasCatalogue))
+                for(int i=0;i<applied.Length;i++)applied[i]=plan[i];
+            returnedAt=-1;
+        }
         UiShowcase ui;
         UiRoot Root=>ui.root;
         int tab,selected;
@@ -144,7 +156,7 @@ namespace GameLab.UI
             if(!isActiveAndEnabled || !ui || Root.CapturesGameInput || ui.Current!="title")return;
             CancelEdit();
             if(growth!=null){
-                plan=growth.BeginEdit();
+                BeginDraft();
                 if(plan==null || !plan.Valid(true)){
                     CancelEdit();Toast("강화 정보를 불러오지 못했습니다.");return;
                 }
@@ -190,6 +202,7 @@ namespace GameLab.UI
                 description.text="강화 조건을 다시 확인해 주세요.";
                 return false;
             }
+            if(next.Spent<plan.Spent) returnedAt=Time.unscaledTime;
             plan=next;
             return true;
         }
@@ -233,8 +246,12 @@ namespace GameLab.UI
         void Refresh(bool changed)
         {
             bool dirty=plan!=null && plan.Dirty;
-            wallet.text=plan!=null?plan.Remaining.ToString():ThreadWallet.Shared.Balance.ToString();
-            pending.text=plan!=null?"사용할 재봉실     "+plan.Spent:"";
+            wallet.text=$"{plan?.Balance??ThreadWallet.Shared.Balance:N0}개";
+            pending.gameObject.SetActive(dirty);
+            pending.text=dirty?$"→    {plan.Remaining:N0}개":"";
+            totalCost.SetActive(dirty);
+            totalPrice.text=dirty?plan.Spent.ToString("N0"):"";
+            applyText.rectTransform.anchoredPosition=new Vector2(dirty?95:151,-34.5f);
             undo.interactable=apply.interactable=dirty;
             applyText.alpha=dirty?1:.5f;
             undo.targetGraphic.color=dirty?parchment:soft;
@@ -256,17 +273,18 @@ namespace GameLab.UI
             bool full=offer.Limit>0 && offer.Rank>=offer.Limit;
             bool available=plan!=null && !offer.Locked && !full;
             bool enough=available && plan.Remaining>=offer.Price;
-            level.text=plan==null?"무한 모드 전용":offer.Locked?"잠김":full?"강화 완료":
+            level.text=plan==null?"무한 모드 전용":offer.Locked?"잠김":full?(offer.Pending?"적용 시 최대":"강화 완료"):
                 offer.Limit==0?"단계 제한 없음":"최대 "+offer.Limit+"단계";
-            line.SetActive(available);
-            current.gameObject.SetActive(!available);
+            line.SetActive(available && !offer.Pending);
+            current.gameObject.SetActive(!available || offer.Pending);
             before.text=plan!=null?MemoryText.Format(selected,offer.Current):"";
             after.text=available?MemoryText.Format(selected,offer.Next):"";
-            current.text=plan==null?"강화 준비 중":before.text;
+            current.text=plan==null?"강화 준비 중":offer.Pending?
+                $"<color=#E8D7BF>현재 {MemoryText.Format(selected,applied[selected].Current)}</color>    →    적용 후 {before.text}":before.text;
             inc.interactable=enough;
             dec.interactable=offer.Pending && !offer.Locked;
             cost.SetActive(available);
-            price.text=plan==null?"준비 중":offer.Locked?"잠김":full?"최대 단계":enough?"한 단계 추가":"재봉실 부족";
+            price.text=plan==null?"준비 중":offer.Locked?"잠김":full?(offer.Pending?$"{offer.Rank-applied[selected].Rank}단계 예정":"최대 단계"):enough?"한 단계 추가":"재봉실 부족";
             price.rectTransform.anchoredPosition=new Vector2(available?101:146,-33);
             fee.text=available?offer.Price.ToString():"";
             fee.color=enough?lit:Ink("F2AE86");
@@ -365,6 +383,12 @@ namespace GameLab.UI
             float pop=still?1:Mathf.Clamp01((Time.unscaledTime-pressed)/.48f);
             room.alpha=Mathf.SmoothStep(0,1,age/.32f);
             motes.Tick(age);
+            float refund=still?1:Mathf.Clamp01((Time.unscaledTime-returnedAt)/.54f);
+            float flash=Mathf.Sin(Mathf.PI*refund);
+            wallet.color=Color.Lerp(parchment,Color.white,flash);
+            pending.color=Color.Lerp(lit,Color.white,flash);
+            totalPrice.color=Color.Lerp(lit,Color.white,flash);
+            pending.rectTransform.localScale=wallet.rectTransform.localScale=Vector3.one*(1+.046f*flash);
             if(ShowingItems)return;
             float settle=Mathf.Pow(1-swap,3);
             float kick=Mathf.Sin(pop*Mathf.PI)*(1-pop);
