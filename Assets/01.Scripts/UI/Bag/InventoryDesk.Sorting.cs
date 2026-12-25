@@ -74,7 +74,7 @@ namespace GameLab.UI
                 {
                     var ui = Show;
                     ui.Back();
-                    if (sounds) ui.root.PlayAccent(sounds.confirm, .85f);
+                    ui.root.PlayAccent(sounds && sounds.confirm ? sounds.confirm : ui.root.style?.sounds?.select, .85f);
                 }
             }
             else
@@ -261,8 +261,9 @@ namespace GameLab.UI
             if (toss < .276f && toss + dt >= .276f)
             {
                 // Show.root.Play(sounds.discard);
-                // 버리는 소리 재생, 소리가 없으면 소리 없이 진행
-                if (sounds) Show.root.Play(sounds.discard);
+                // 12/25 전찬우 · 전용 음원이 없는 환경은 일반 버리기와 같은 효과음 사용. AI 검토 시 사용자에게 공유
+                // if (sounds) Show.root.Play(sounds.discard);
+                PlayBag(sounds ? sounds.discard : null, Show.root.style?.sounds?.hit);
                 shownCount = binItems.Count;
                 bumpTime = sinceOpen;
                 Caption();

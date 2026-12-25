@@ -98,7 +98,9 @@ namespace GameLab.UI
             Graphics.ExecuteCommandBuffer(commands);
             if(!sounded && t>=(ClosingNow?.66f:.19f)){
                 sounded=true;
-                root.Play(ClosingNow?closeSound:openSound);
+                var clip = ClosingNow ? closeSound : openSound;
+                var shared = root.style?.sounds?.items;
+                root.Play(clip ? clip : ClosingNow ? shared?.latch : shared?.page);
             }
         }
         public void Finish()
