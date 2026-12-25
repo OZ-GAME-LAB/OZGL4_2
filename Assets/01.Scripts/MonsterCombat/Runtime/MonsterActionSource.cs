@@ -66,6 +66,7 @@ namespace OZGL4.Monsters
         }
 
         internal bool Has(Key key) => actions.Values.Any(a => a.key == key);
+        internal MonsterActionRecord ById(int id) => actions[id];
         internal MonsterActionRecord ByKey(Key key) => actions.Values.Single(a => a.key == key);
 
         static bool Valid(MonsterActionRecord a)

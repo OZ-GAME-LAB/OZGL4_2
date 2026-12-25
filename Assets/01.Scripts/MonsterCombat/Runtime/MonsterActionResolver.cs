@@ -37,6 +37,7 @@ namespace OZGL4.Monsters
         internal readonly MonsterCondition[] Conditions;
         readonly IMonsterActionReceiver player;
         readonly Func<float> roll;
+        EncounterTeamPattern teamPattern;
         MonsterEffectState effects;
         Step pending;
         int cursor;
@@ -97,6 +98,7 @@ namespace OZGL4.Monsters
         public void Restart()
         {
             Round = 0;
+            teamPattern?.Reset();
             // 12/18 전찬우 · 재시작 시 이전 전투의 상태 효과 제거 · AI 검토 시 사용자에게 공유
             for (int i=0;i<Conditions.Length;i++) Conditions[i] = new MonsterCondition();
             effects = default;
@@ -113,6 +115,8 @@ namespace OZGL4.Monsters
         internal void BeginAttached()
         {
             if (Round != 0) throw new InvalidOperationException("이미 시작된 전투입니다.");
+            // 팀 전투에서만 조율한다. 독립 실험과 지정 난수 검증은 원래의 추첨 순서를 쓴다.
+            if (roll == null) teamPattern = EncounterTeamPattern.Create(slots, this);
             BeginRound();
         }
 
@@ -125,11 +129,15 @@ namespace OZGL4.Monsters
             cursor = 0;
             effects.Refresh(Round);
             foreach (var s in slots)
-            {
                 if (s.GuardUntil < Round) s.Guard = 0;
-                s.Plan(Round, roll);
+
+            if (teamPattern != null)
+                teamPattern.Prepare(Round);
+            else
+                foreach (var s in slots) s.Plan(Round, roll);
+
+            foreach (var s in slots)
                 s.HealTarget = s.Intent.key == Key.Heal ? MostWounded() : -1;
-            }
         }
 
         int MostWounded()
@@ -213,7 +221,10 @@ namespace OZGL4.Monsters
                 if (reflected > 0) LogReflection(player.TakeHit(reflected));
             }
             if (damage > 0 && !s.Unit.IsDead && s.Interrupt(magic))
+            {
+                teamPattern?.Interrupt(s.Intent.key);
                 Log?.Invoke($"{r.displayName} 시전 차단");
+            }
             return damage;
         }
 
@@ -228,6 +239,8 @@ namespace OZGL4.Monsters
             int target = s.HealTarget;
             if (target < 0 || slots[target].Unit.IsDead || slots[target].Unit.CurrentHp == slots[target].Unit.MaxHp)
                 target = MostWounded();
+            // 팀 전투에서 회복할 대상이 사라져도 예고하지 않은 공격으로 바꾸지 않는다.
+            if (teamPattern != null && target < 0) return null;
             return new Step(s, target < 0 ? s.Source.Attack : s.Intent, target, target != s.HealTarget);
         }
 
@@ -368,6 +381,7 @@ namespace OZGL4.Monsters
                     break;
                 default: throw new InvalidOperationException(a.key.ToString());
             }
+            teamPattern?.Observe(cursor - 1, s.Unit.ResolvedAction);
             Log?.Invoke($"{s.Source.Record.displayName}  {result}");
             return true;
         }
