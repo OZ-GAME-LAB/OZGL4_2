@@ -336,7 +336,9 @@ namespace GameLab.UI
         void Result(bool victory)
         {
             if (Endless && journal?.Pending == true) SaveThreads();
-            hasBattleToClose = resolving;
+            // 전리품을 확정하면 resolving이 먼저 꺼진다. 모험 포기는 이미 닫힌 전투를 다시 끝내지 않는다.
+            // hasBattleToClose = resolving;
+            hasBattleToClose = !abandoned && battle?.Finished == true;
             if (victory) RememberStoryClear();
             terminal=true;
             resolving=false;

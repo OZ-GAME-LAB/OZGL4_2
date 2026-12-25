@@ -79,8 +79,10 @@ namespace GameLab.UI
         {
             if (!terminal) return;
             DeferThreads();
-            if (hasBattleToClose) combat.Finish();
+            // 종료 콜백에서 화면 이동이 다시 들어와도 전투는 한 번만 닫는다.
+            bool finishBattle = hasBattleToClose;
             hasBattleToClose = false;
+            if (finishBattle) combat.Finish();
             terminal = false;
         }
     }
