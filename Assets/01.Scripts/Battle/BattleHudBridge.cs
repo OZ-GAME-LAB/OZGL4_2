@@ -291,15 +291,19 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                 hud.itemCue.Impacts = impacts;
                 playerPresenter.Struck += ShowBlockedStrike;
             }
-            hud.Attach(worldCamera != null ? worldCamera : Camera.main, anchors);
+            var presentation = battleDemo.GetComponent<OZGL4.Monsters.ChaTierView>();
+            hud.Attach(worldCamera != null ? worldCamera : Camera.main, anchors, presentation);
             // 12/18 전찬우 수정 · 통합 씬의 명패와 행동 정보 연결
             // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
             hud.BindGuide(battle, playerStatus, battleDemo.EncounterPreview);
             // 12/18 전찬우 수정 · 적 모션 종료 후 다음 행동 표시
             if (hud.turnBanner) hud.turnBanner.PlayerReady += Refresh;
             // 12/18 전찬우 수정 · 통합 전투의 적중 신호 구독
-            if (hud.turnBanner && battleDemo.TryGetComponent(out hitSource))
+            if (hud.turnBanner && presentation)
+            {
+                hitSource = presentation;
                 hitSource.HitPresented += PresentHit;
+            }
         }
         if (useBag) ShowBag(screen);
         Refresh();

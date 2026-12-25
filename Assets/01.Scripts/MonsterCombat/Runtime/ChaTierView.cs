@@ -49,6 +49,7 @@ namespace OZGL4.Monsters
         Coroutine playback;
         // 12/18 전찬우 수정 · 적 모션이 끝난 뒤 내 턴 안내
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
+        internal bool PlayingEntrances => entrances.Count > 0;
         internal bool PlayingActions => playback != null;
         BattleDemo demo;
         DragonFormation formation;
@@ -244,7 +245,7 @@ namespace OZGL4.Monsters
             }
             dragon?.Tick();
             spells?.Tick();
-            if (formation) formation.Follow(activeView, entrances.Count > 0);
+            if (formation) formation.Follow(activeView, PlayingEntrances);
         }
 
         void EndEntrances()

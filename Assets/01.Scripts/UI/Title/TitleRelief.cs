@@ -11,7 +11,16 @@ namespace GameLab.UI
             Twilight, Crossroads, Valley, Tower, Night, Shine, Gleam, Hoop, Chevron, Trait }
         public Shape shape;
         public Image logo;
-        public override Texture mainTexture => logo && logo.sprite ? logo.sprite.texture : base.mainTexture;
+        Texture2D portraitLight;
+        public override Texture mainTexture => portraitLight ? portraitLight :
+            logo && logo.sprite ? logo.sprite.texture : base.mainTexture;
+
+        internal void SetPortraitLight(Texture2D texture)
+        {
+            portraitLight=texture;
+            SetMaterialDirty();
+            SetVerticesDirty();
+        }
 
         float clock;
         internal void Tick(float t)
@@ -37,6 +46,10 @@ namespace GameLab.UI
         {
             h.Clear();
             var rect=rectTransform.rect;
+            if(portraitLight){
+                PortraitLight.Draw(h,rect,clock);
+                return;
+            }
             var mid=rect.center;
             float w=rect.width*.5f,b=rect.height*.5f;
             if(w<=0 || b<=0)return;
@@ -73,11 +86,6 @@ namespace GameLab.UI
                     if(j>0)h.AddTriangle(k,k+j,k+j+1);
                 }
                 Dot(p,r*.21f,hot*c);
-            }
-            void Ring(float radius,float width,Color c)
-            {
-                for(int i=0;i<144;i++)
-                    Bar(Polar(i*Mathf.PI/72)*radius, Polar((i+1)*Mathf.PI/72)*radius,width,c,c);
             }
             void Gradient(float start,float end,uint ink,float a,float next,bool y=false)
             {
@@ -128,12 +136,6 @@ namespace GameLab.UI
                     Gradient(.7f,1,0x120918,0,.54f,true);
                     break;
                 case Shape.Dial:
-                    Ring(63,.85f,Fade(sun,.44f));
-                    Ring(49,1,Fade(sun,.85f));
-                    for(int j=0;j<60;j++){
-                        var v=Polar(Mathf.PI*j/30);
-                        Bar(v*(j%5==0?54:56),v*60,1,Fade(sun,.38f),Fade(sun,.72f));
-                    }
                     for(int sign=-1;sign<=1;sign+=2){
                         var v=Vector2.right*sign;
                         Bar(v*48,v*w,1,Fade(sun,.7f),Fade(sun,0));

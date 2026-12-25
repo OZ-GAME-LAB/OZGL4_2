@@ -68,6 +68,9 @@ namespace GameLab.UI
         }
         internal BattleMonsterFocus MonsterFocus { get; private set; }
         BattleGroundMarker groundMarker;
+        OZGL4.Monsters.ChaTierView presentation;
+        // 대상 선택은 유지하고 마지막 몬스터의 등장 연출이 끝난 프레임부터 표시한다.
+        bool ShowMarker => target>=0 && (!presentation || !presentation.PlayingEntrances);
         public event System.Action<int> TargetChosen;
         internal System.Action OpenSettings,CostChanged;
         internal System.Action<BagEntry> InspectCost;
@@ -101,7 +104,8 @@ namespace GameLab.UI
         BattleIntentView intents;
         Rect[] occupied;
         public Image forecastIcon;
-        public void Attach(Camera sceneCamera,Anchor[] bindings){
+        public void Attach(Camera sceneCamera,Anchor[] bindings,OZGL4.Monsters.ChaTierView source=null){
+            presentation=source;
             world=sceneCamera;actors=bindings;
             if(actors!=null)for(int i=0;i<actors.Length;i++)
                 if(actors[i].feet)actors[i].feet.TryGetComponent(out actors[i].appearance);
@@ -148,7 +152,7 @@ namespace GameLab.UI
                 if(target<0)groundMarker.Reset();
                 return;
             }
-            targetRing.gameObject.SetActive(target>=0);
+            targetRing.gameObject.SetActive(ShowMarker);
             if(target>=0){targetRing.SetAsLastSibling();
                 var p=plates[target].anchoredPosition;
                 // targetRing.anchoredPosition=new Vector2(p.x,p.y-plates[target].rect.height*.5f-28.8f);
@@ -278,7 +282,7 @@ namespace GameLab.UI
                 if(pulse>=.86f)pulse=-1;
             }
             ProjectAll();
-            if(groundMarker!=null && target>=0 && actors!=null && target<actors.Length &&
+            if(groundMarker!=null && ShowMarker && actors!=null && target<actors.Length &&
                actors[target].isTargetable && actors[target].feet && plates[target].gameObject.activeInHierarchy)
                 groundMarker.Draw(world, actors[target].feet);
         }
@@ -476,7 +480,7 @@ namespace GameLab.UI
                 // if(i==target){
                 if(i==target && groundMarker==null){
                     Vector2 pos=default;
-                    bool visible=on&&a.feet;
+                    bool visible=ShowMarker && on && a.feet;
                     if(visible){
                         var point=a.feet.position;
                         // if(ground)point=ground.position+Vector3.ProjectOnPlane(point-ground.position,ground.up);
@@ -516,7 +520,7 @@ namespace GameLab.UI
             pulse=-1;
             lifeTrail.gameObject.SetActive(false);
             target=-1;
-            actors=null;world=null;canvas=null;
+            actors=null;world=null;canvas=null;presentation=null;
         }
     }
 }

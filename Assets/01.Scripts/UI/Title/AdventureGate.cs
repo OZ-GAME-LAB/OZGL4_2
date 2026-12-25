@@ -18,6 +18,7 @@ namespace GameLab.UI
             public string description;
             public CanvasGroup visibility;
             public TitleRelief seal;
+            [NonSerialized] internal TitleRelief starlight;
         }
         [SerializeField] Button story, endless, home, previous, depart;
         [SerializeField] CanvasGroup modal, routes, party, routeButtons, portraits, profile;
@@ -90,11 +91,11 @@ namespace GameLab.UI
                 Root.PlayButton(turn);
                 Page(true);
             });
-            center=((RectTransform)travellers[Playable].button.transform).anchoredPosition.x;
-            spacing=((RectTransform)travellers[1].button.transform).anchoredPosition.x-center;
+            LayoutPortraits();
             browseLeft.onClick.AddListener(()=>Browse(-1));
             browseRight.onClick.AddListener(()=>Browse(1));
             for(int i=0;i<travellers.Length;i++) {
+                travellers[i].starlight=PortraitLight.Bind(travellers[i]);
                 int slot = i;
                 travellers[i].button.onClick.AddListener(() => {
                     int step = slot - picked;
@@ -106,6 +107,22 @@ namespace GameLab.UI
                 });
             }
             depart.onClick.AddListener(Depart);
+        }
+
+        void LayoutPortraits()
+        {
+            // 왼쪽 2/3는 인물 선택 영역이다. 왼쪽 화살표와 첫 번째 인물의 위치를 기준으로 삼는다.
+            const float firstPortraitOffset = 169f;
+            var left = (RectTransform)browseLeft.transform;
+            var right = (RectTransform)browseRight.transform;
+            float width = ((RectTransform)portraits.transform).rect.width * (2f / 3f);
+            float inset = left.anchoredPosition.x;
+            center = width * .5f;
+            spacing = center - (inset + firstPortraitOffset);
+            right.anchoredPosition = new Vector2(width - inset, right.anchoredPosition.y);
+
+            float edge = strip.anchoredPosition.x + strip.rect.xMin;
+            strip.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, edge, width - 2f * edge);
         }
 
         bool Ready=>isActiveAndEnabled && !moving && ui && Root.NavigationScope==transform;
@@ -428,6 +445,7 @@ namespace GameLab.UI
                 float to=i==picked?1:0;
                 float f=skip || elapsed==0?to:Mathf.MoveTowards(p.light.alpha,to,dt*3.6f);
                 p.light.alpha=f;
+                if(f>0 && p.starlight)p.starlight.Tick(skip?0:Mathf.Floor(opened*30)/30);
                 float v=Mathf.SmoothStep(0,1,f);
                 var tint=Owned(i)?Color.white:new Color(.75f,.74f,.74f);
                 p.art.color=Color.Lerp(Owned(i)?new Color(.78f,.76f,.73f):new Color(.47f,.46f,.49f),tint,v);

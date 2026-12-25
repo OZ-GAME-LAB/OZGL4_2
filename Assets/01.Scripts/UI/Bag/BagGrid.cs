@@ -107,35 +107,36 @@ namespace GameLab.UI
             Wheel.Invoke(view,e.scrollDelta.y>0?1:-1,LocalCell(view,e.position,e.enterEventCamera));
             e.Use();
         }
-        // Only the talking bag owns this header. The merchant's grid has its own authored viewport.
+        // 제목과 수량의 좌우 위치와 구분선 폭은 가방 프리팹이 정한다.
         public Vector2 LayoutStorage(Vector2Int span)
         {
             var window=scroll.viewport;
             var area=((RectTransform)transform).rect.size;
             bool square=span.x==span.y;
-            float bottom=10.8f;
+            const float bottom=10.8f;
             float top=square?37.2f:39.6f;
             float available=area.y-top-bottom;
             float width=area.x-(square?18f:0f);
-            var fit=new Vector2(width/span.x,available/span.y);
-            float unit=Mathf.Min(MaxPitch,Mathf.Min(fit.x,fit.y));
-            var step=square?new Vector2(Mathf.Min(MaxPitch,fit.x),unit):Vector2.one*unit;
-            // Share spare vertical space between the heading and the two grid margins.
+            float pitchX=Mathf.Min(MaxPitch,width/span.x);
+            float pitchY=Mathf.Min(pitchX,available/span.y);
+            var step=new Vector2(square?pitchX:pitchY,pitchY);
+
+            // 남는 높이를 제목 영역과 격자 위아래 여백에 나눈다.
             float extra=Mathf.Clamp((available-step.y*span.y)/3f,0,14.4f);
             top+=extra;
             float labelY=(square?18f:19.8f)+extra*.5f;
-            float ruleWidth=square?width-7.2f:Mathf.Clamp(step.x*span.x-9.6f,235.2f,area.x-14.4f);
-            float center=area.x*.5f;
-            float textWidth=ruleWidth*.475f;
-            float inset=(ruleWidth-textWidth)*.5f;
-            storageTitle.fontSize=capacity.fontSize=square?15f:16f;
-            storageTitle.rectTransform.sizeDelta=capacity.rectTransform.sizeDelta=new Vector2(textWidth,square?20.4f:22.8f);
-            storageTitle.rectTransform.anchoredPosition=new Vector2(center-inset,-labelY);
-            capacity.rectTransform.anchoredPosition=new Vector2(center+inset,-labelY);
-            storageRule.sizeDelta=new Vector2(ruleWidth,storageRule.sizeDelta.y);
-            storageRule.anchoredPosition=new Vector2(center,-top+(square?7.2f:4.8f));
+            void PlaceLabel(TMP_Text label)
+            {
+                label.fontSize=square?15f:16f;
+                var rect=label.rectTransform;
+                rect.sizeDelta=new Vector2(rect.sizeDelta.x,square?20.4f:22.8f);
+                rect.anchoredPosition=new Vector2(rect.anchoredPosition.x,-labelY);
+            }
+            PlaceLabel(storageTitle);
+            PlaceLabel(capacity);
+            storageRule.anchoredPosition=new Vector2(storageRule.anchoredPosition.x,-top+(square?7.2f:4.8f));
             window.sizeDelta=new Vector2(area.x,area.y-top-bottom);
-            window.anchoredPosition=new Vector2(center,-top-window.sizeDelta.y*.5f);
+            window.anchoredPosition=new Vector2(area.x*.5f,-top-window.sizeDelta.y*.5f);
             return step;
         }
 
