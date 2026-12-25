@@ -18,6 +18,9 @@ namespace OZGL4.Monsters
         [SerializeField] internal AllyTurnMotion supportTurn;
         [SerializeField] internal DragonVfx dragonVfx;
         [SerializeField] internal TreantVfx treantVfx;
+        [SerializeField] internal BossPhaseAsset phaseAsset;
+        [SerializeField] internal Shader phaseShader;
+        [SerializeField] internal TextAsset spiral;
         [SerializeField] internal TextAsset leafGuard;
         [SerializeField] internal Shader guardShader;
         [SerializeField] DragonCast[] dragonCasts;

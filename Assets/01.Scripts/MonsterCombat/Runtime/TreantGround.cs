@@ -514,7 +514,9 @@ namespace OZGL4.Monsters
             above = cam.transform.up;
             crust.Reset();
             dust.Reset();
-            if (motion.action == MonsterActionKey.HeavyAttack)
+            if (art.leaping && motion.action == MonsterActionKey.HeavyAttack)
+                Leap(motion, frame, home, end, target);
+            else if (motion.action == MonsterActionKey.HeavyAttack)
             {
                 back = frame > motion.returning;
                 power = back ? .87f : 1.12f;

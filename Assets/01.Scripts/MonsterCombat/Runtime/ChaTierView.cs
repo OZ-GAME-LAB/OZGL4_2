@@ -42,6 +42,7 @@ namespace OZGL4.Monsters
         readonly List<GameObject> defeats = new();
         ChaSpellView spells;
         DragonPlayback dragon;
+        readonly List<BossPhasePlayback> phases = new();
         TreantGuardPlayback boss;
         MonsterMotion motion;
         Collider target;
@@ -94,6 +95,8 @@ namespace OZGL4.Monsters
             dragon?.Dispose();
             dragon = null;
             spells?.Cancel();
+            foreach (var phase in phases) phase.Dispose();
+            phases.Clear();
             ReleaseFeet();
             models.Clear();
             // 12/18 전찬우 수정 · 전투 해제 시 진행 중인 적중 알림 취소
@@ -130,6 +133,8 @@ namespace OZGL4.Monsters
                 if (player) view.Face(player.position);
                 models[unit] = (hands, role, MonsterFooting.ActionIK.Bind(view.Model));
                 var art = view.TryGetComponent<MonsterSpeedProfile>(out var layout) ? layout.dragonVfx : null;
+                if (layout && layout.phaseAsset)
+                    phases.Add(new BossPhasePlayback(this, enemy.Slot, unit, view, layout));
                 if (art || unit.Grade == MonsterGrade.MidBoss)
                 {
                     if (!formation) formation = gameObject.AddComponent<DragonFormation>();
@@ -236,6 +241,11 @@ namespace OZGL4.Monsters
             HitPresented?.Invoke(hit);
         }
 
+        void Update()
+        {
+            foreach (var phase in phases) phase.BeforeAnimation();
+        }
+
         // 대기 모션이 평가된 뒤에만 시전 자세를 얹는다.
         void LateUpdate()
         {
@@ -246,8 +256,20 @@ namespace OZGL4.Monsters
                 entrances.RemoveAt(i);
             }
             boss?.Tick();
-            dragon?.Tick();
+            float lift = 0;
+            if (dragon != null && dragon.Playing)
+                foreach (var phase in phases)
+                    if (phase.Owns(activeView))
+                        lift = phase.GroundedLift;
+            dragon?.Tick(lift);
             spells?.Tick();
+            if (phases.Count > 0)
+            {
+                if (playback == null && PendingPhase() != null)
+                    playback = StartCoroutine(PlayAttacks());
+                foreach (var phase in phases)
+                    phase.Tick(dragon?.Frame ?? 0, spells?.Frame ?? 0);
+            }
             if (formation) formation.Follow(activeView, entrances.Count > 0);
         }
 
@@ -264,11 +286,29 @@ namespace OZGL4.Monsters
         }
         void OnDestroy() => spells?.Dispose();
 
+        BossPhasePlayback PendingPhase()
+        {
+            if (current == null || current.Finished || entrances.Count > 0 || phases.Count == 0) return null;
+            var encounter = demo.EncounterPreview?.ItemTarget;
+            foreach (var phase in phases)
+                if (phase.Pending(encounter)) return phase;
+            return null;
+        }
+
         IEnumerator PlayAttacks()
         {
             yield return null;
-            while (attacks.Count > 0)
+            while (true)
             {
+                // 이전 턴에 예약된 공격과 적중 처리를 끝낸 뒤 전환한다.
+                if (attacks.Count == 0)
+                {
+                    var next = PendingPhase();
+                    if (next == null) break;
+                    next.Begin();
+                    while (next.Changing) yield return null;
+                    continue;
+                }
                 // 12/18 전찬우 수정 · 모션 취소 시에도 미표시 결과만 반영
                 // var (unit, action, recipient) = attacks.Dequeue();
                 var (unit, action, recipient, hit) = attacks.Dequeue();
@@ -285,6 +325,9 @@ namespace OZGL4.Monsters
                     if (!models.TryGetValue(unit, out var model)) continue;
                     var (hands, role, feet) = model;
                     activeView = view;
+                    if (action == MonsterActionKey.HeavyAttack)
+                        foreach (var phase in phases)
+                            if (phase.Matches(unit)) phase.Striking = true;
                     feet?.Reset();
                     view.ActionFeet = feet;
                     if (activeHit.HasValue) StrikeStarting?.Invoke(); // 12/22 신영준 추가 막기 타이밍 
@@ -321,6 +364,7 @@ namespace OZGL4.Monsters
                 }
                 finally
                 {
+                    foreach (var phase in phases) phase.Striking = false;
                     ReleaseFeet();
                     Contact();
                 }

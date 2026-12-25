@@ -132,6 +132,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  phaseAsset: {fileID: 6775536169632138176, guid: 236be0983cbe49a39426dc074b124a7d, type: 3}
+  phaseShader: {fileID: 4800000, guid: 6e9da2aad733491f878d3b28ce91cb34, type: 3}
+  spiral: {fileID: 4900000, guid: 2addc54255ad4b739a35781358f9eead, type: 3}
   dragonVfx: {fileID: 11400000, guid: 6a9d9cfe9b3a50b08cc070b76a8133bb, type: 2}
   dragonCasts:
   - action: 10

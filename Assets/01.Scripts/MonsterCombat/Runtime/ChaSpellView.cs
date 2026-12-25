@@ -24,6 +24,7 @@ namespace OZGL4.Monsters
         KnightVeil herald;
         FishmanSpell fishSpell;
         Vector3 start, finish;
+        internal float Frame => frame;
         float frame;
         bool released;
         MonsterSpeedProfile profile;

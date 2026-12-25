@@ -5,6 +5,67 @@ namespace OZGL4.Monsters
 {
     internal sealed partial class TreantGround
     {
+        internal void Upheaval(Camera lens, Vector3 home, Vector3 heading, float frame)
+        {
+            cam = lens;
+            right = lens.transform.right;
+            above = lens.transform.up;
+            floor = home.y;
+            forward = Vector3.ProjectOnPlane(heading, up).normalized;
+            sideways = Vector3.Cross(up, forward);
+            power = .93f;
+            back = false;
+            dust.Reset();
+            crust.Reset();
+            DustBurst(home, (frame + 4) / 45, 147, 1.4f);
+            for (int j = 0; j < 24; j++)
+            {
+                float t = (frame - j % 9) / (32 + j % 18);
+                if (t <= 0 || t >= 1) continue;
+                var d = Orient(j * 2.40f);
+                float a = Random01(j * 57);
+                float size = (.042f + .093f * a) * Sin(PI * Pow(t, .67f));
+                var pt = home + d * (.8f + (.8f + 1.15f * a) * t) + up * (4 * t * (1 - t) * 1.22f * (.42f + a));
+                DrawRock(561 + j, pt, d, t * 290, new Vector3(size, size * 1.42f, size * .77f),
+                    Color.Lerp(loam, new Color(.44f, .307f, .17f), a));
+            }
+            for (int j = 0; j < 64; j++)
+                Spray(1423 + 21 * j, home, (frame + 4 - j % 16) / (46 + j % 24), .61f + j % 11 * .15f, .98f, true);
+            dust.Commit();
+            crust.Commit();
+        }
+
+        void Leap(MonsterPerformance motion, float frame, Vector3 home, Vector3 end, Vector3 target)
+        {
+            back = frame > motion.returning;
+            power = .91f;
+            forward = Vector3.ProjectOnPlane(end - home, up).normalized;
+            sideways = Vector3.Cross(up, forward);
+            home.y = end.y = floor + .009f;
+            float hit = frame - motion.contact;
+            var striking = Vector3.Lerp(end, target, .62f);
+            striking.y = floor + .008f;
+            DustBurst(home, (frame - motion.departure + 2) / 21, 147, .52f);
+            if (hit >= 0) BreakSurface(striking, (hit + 3.75f) / 25, 2311, false);
+            DustBurst(striking, hit / 21, 8001, .86f);
+            DustBurst(end, (hit + 1) / 24, 1612, .73f);
+            int i = Min((int)frame, motion.Last);
+            if (back)
+            {
+                power = .74f;
+                forward = -forward;
+                sideways = -sideways;
+                float phase = Lerp(art.fracture[i], art.fracture[Min(i + 1, motion.Last)], frame - i);
+                Fracture(end, home, phase, 37121);
+            }
+            if (frame > motion.departure && frame < motion.contact)
+            {
+                var shade = Vector3.Lerp(home, end, motion.progress[i]);
+                var lift = Clamp01(motion.path[i].y / 1.485f);
+                Shadow(shade, 1.24f + lift * .26f, 1.36f + lift * .18f, .54f * (1 - lift * .61f), .17f);
+            }
+        }
+
         // 발치의 잎이 양쪽 팔로 갈라져 감긴 뒤, 손목이 풀리는 순서대로 떨어진다.
         void LeafGuard(TreantGuardPose pose, Vector3 home, float frame)
         {

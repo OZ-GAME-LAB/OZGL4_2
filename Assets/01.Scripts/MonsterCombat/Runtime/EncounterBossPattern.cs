@@ -4,6 +4,12 @@ using Key = MonsterActionKey;
 
 namespace OZGL4.Monsters
 {
+    public sealed partial class MonsterEncounter
+    {
+        internal bool IsSecondPhase(int slot) =>
+            patterns != null && (uint)slot < (uint)patterns.Length && patterns[slot]?.SecondPhase == true;
+    }
+
     // 한 전투에서 각 보스가 실제로 끝낸 행동만 기억한다.
     internal sealed class EncounterBossPattern
     {
@@ -12,6 +18,7 @@ namespace OZGL4.Monsters
         readonly BossRhythm memory;
         readonly Func<float> roll;
         bool forced;
+        internal bool SecondPhase => memory.SecondPhase;
 
         internal static EncounterBossPattern Attach(MonsterTurnPlanner slot, DataManager db, PlayerStatus player)
         {
