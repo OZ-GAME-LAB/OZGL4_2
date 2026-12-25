@@ -8623,6 +8623,7 @@ GameObject:
   - component: {fileID: 1725630211}
   - component: {fileID: 1725630214}
   - component: {fileID: 1725630215}
+  - component: {fileID: 1725630216}
   m_Layer: 0
   m_Name: Run UI
   m_TagString: Untagged
@@ -8643,12 +8644,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.RunSession
   routes: {fileID: 1534027327}
-  largerShopFloor: 10
-  stockCount: {x: 7, y: 14}
-  minimumSide: {x: 5, y: 7}
-  basePrice: 12
-  tierStep: 8
-  consumablePrice: 8
   enableDeveloperTools: 1
   lootStage: {fileID: 1945910172}
   lootMaterial: {fileID: 2100000, guid: 722d8a011832e174d831cc30d88200a9, type: 2}
@@ -8702,6 +8697,7 @@ MonoBehaviour:
     items:
     - {fileID: -565450350188636504, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
   defaultGold: {x: 10, y: 22, z: 36}
+  pipeChance: 75
   coffer: {fileID: 36273077}
   coin: {fileID: 934334390}
   lootAudio:
@@ -8729,6 +8725,12 @@ MonoBehaviour:
   battlePanel: {fileID: 1377795604}
   meters: {fileID: 759934224}
   arena: {fileID: 173007}
+  largerShopFloor: 10
+  stockCount: {x: 7, y: 14}
+  minimumSide: {x: 5, y: 7}
+  basePrice: 12
+  tierStep: 8
+  consumablePrice: 8
 --- !u!114 &1725630212
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8818,6 +8820,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Save.RunAutosave
   resumeOnStart: 1
   continueButton: {fileID: 0}
+--- !u!114 &1725630216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1725630210}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9f850510ca7f2045a4c2d5c3306e6ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UnknownRoad
+  prefab: {fileID: 672145409865192739, guid: 313199d1f093ece42841f38a38d758d5, type: 3}
 --- !u!224 &1785519707 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7719228752154846453, guid: c320587f1ae54404cbed24373da1cbe2, type: 3}

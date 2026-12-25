@@ -31,6 +31,8 @@ namespace Dungeon
 
         // <summary>새 지도가 만들어짐 → 화면을 새로 그린다
         public event Action<MapData> MapGenerated;
+        // 12/25 전찬우 · 첫 칸 진입 전 저장한 지도도 이어할 때 사건 위치를 유지. AI 검토 시 사용자에게 공유
+        internal event Action<MapData> MapCreated;
         // <summary>고를 수 있는 칸이 바뀜 → 버튼 활성/비활성
         public event Action<IReadOnlyList<MapNode>> AvailableChanged;
         // 칸에 들어감 → RunFlow가 전투·휴식·이벤트를 연다
@@ -66,6 +68,7 @@ namespace Dungeon
             Data = MapGenerator.Generate(useSeed, rules, ResolveMidBossFloor(), storyStart);
             Current = null;
 
+            MapCreated?.Invoke(Data);
             if (logMap) Debug.Log(ToText(Data));
 
             MapGenerated?.Invoke(Data);

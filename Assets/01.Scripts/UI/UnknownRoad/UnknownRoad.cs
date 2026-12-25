@@ -18,15 +18,16 @@ namespace GameLab.UI
 
         void OnEnable()
         {
-            if (gameObject.scene.path != ScenePath || !prefab || !TryGetComponent(out run)) return;
-            run.map.MapGenerated += RoadMap.Place;
+            // 씬에 연결한 컴포넌트와 프리팹으로 본편과 검수 씬 모두 같은 사건을 사용한다.
+            if (!prefab || !TryGetComponent(out run)) return;
+            run.map.MapCreated += RoadMap.Place;
             run.rooms.TryRoadEvent = Enter;
         }
 
         void OnDisable()
         {
             if (!run) return;
-            run.map.MapGenerated -= RoadMap.Place;
+            run.map.MapCreated -= RoadMap.Place;
             if (run.rooms.TryRoadEvent == Enter) run.rooms.TryRoadEvent = null;
         }
 
