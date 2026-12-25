@@ -50,10 +50,12 @@ namespace OZGL4.BattleCore
             EffectKey.BladeWheel=>wheelUsed,
             _=>Spent(item) && !pickLinks.Contains(item)
         };
-        public int ManaRefill => 3 + (Find(EffectKey.Moonwell)?.Record.value ?? 0);
+        // public int ManaRefill => 3 + (Find(EffectKey.Moonwell)?.Record.value ?? 0);
+        // 턴당 마나 회복량: 현재 최대 마나 + 달샘 등불의 추가 회복
+        public int ManaRefill => actor.MaxMp + LanternMana;
         // 달샘 등불이 턴마다 더해 주는 마나 (등불이 없으면 0)
         int LanternMana => Find(EffectKey.Moonwell)?.Record.value ?? 0;
-        // 등불을 뺀 턴당 기본 마나 회복량
+        // 등불을 뺀 턴당 기본 마나 회복량 (현재 최대 마나와 같다)
         internal int BaseManaRefill => ManaRefill - LanternMana;
         // 등불의 추가 회복이 적용되는 동안만 true. 화면이 등불 발동을 구분하는 데 쓴다
         internal bool LanternCharging { get; private set; }
