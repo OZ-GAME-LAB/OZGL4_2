@@ -228,7 +228,12 @@ namespace OZGL4.BattleCore
                 {
                     cost=Math.Max(1-paid,cost-source.Record.value);
                 }
-                if (projection == null) actor.UseMp(cost);
+                if (projection == null)
+                {
+                    int before = actor.CurrentMp;
+                    actor.UseMp(cost);
+                    battle.BossRecord?.Step(source.Record.id, source == step, before, actor.CurrentMp);
+                }
                 else projection.Mp -= cost;
                 paid += cost;
                 used++;
@@ -297,7 +302,12 @@ namespace OZGL4.BattleCore
                     else projection.Hp = Math.Min(actor.MaxHp, projection.Hp + amount);
                     break;
                 case EffectKey.Mana:
-                    if (projection == null) actor.RestoreMp(amount);
+                    if (projection == null)
+                    {
+                        int before = actor.CurrentMp;
+                        actor.RestoreMp(amount);
+                        battle.BossRecord?.Recovered(actor.CurrentMp - before);
+                    }
                     else projection.Mp = Math.Min(actor.MaxMp, projection.Mp + amount);
                     break;
                 default:throw new InvalidOperationException(d.effectKey);

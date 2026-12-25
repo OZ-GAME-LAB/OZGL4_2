@@ -38,6 +38,7 @@ namespace GameLab.UI
         internal int Completed { get; private set; }
         internal long Earned { get; private set; }
         internal int Loop => loop;
+        internal string RunId => run;
 
         internal ThreadJournal() { }
 

@@ -49,7 +49,7 @@ namespace GameLab.UI
         internal void AcknowledgeUnlock() => RevealEndless = false;
         void RememberStoryClear()
         {
-            if (Endless || PracticeRun || !map.IsFinalBossCleared || battle?.Phase != BattlePhase.Won ||
+            if (OZGL4.Save.RunSaveFile.Isolated || Endless || PracticeRun || !map.IsFinalBossCleared || battle?.Phase != BattlePhase.Won ||
                 PlayerPrefs.GetInt(StoryClearKey, 0) == 1) return;
             PlayerPrefs.SetInt(StoryClearKey, 1);
             PlayerPrefs.Save();
@@ -129,8 +129,10 @@ namespace GameLab.UI
 
         bool BeginAdventure(bool endless, AdventurePreparation saved, int number = 1, bool preview = false)
         {
+            if (SavingBags && !PracticeRun) return false;
             if (!endless) number = 1;
             if (endless && (Threads == null || !Threads.OwnsAdventurer(number) || !CanEquip(number, saved))) return false;
+            StopObservingAwards();
             PlayerAnimation.SelectAdventurer(player, number);
             Endless = false;
             ui.Park();
@@ -154,13 +156,14 @@ namespace GameLab.UI
             Wallet.Deposit(startMoney);
             ResetServices();
             RestartStory();
-            EndlessOutfit=Endless ? BagCloset.Read(readOutfit()) : null;
+            EndlessOutfit=Endless ? StartingOutfit() : null;
             if (Endless) story = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             DevStart();
 #endif
             NewJournal();
             StartRecords();
+            BeginBagProgress(preview);
             ObserveBagAwards();
             // 출발할 때 이전 모드의 특수 칸을 물려받지 않고 지도를 원래 시드로 복원
             bool openingStory = story != null && !preview;
@@ -267,6 +270,7 @@ namespace GameLab.UI
             if(inMenu)Resume();
             if(resolving || !fighting)return;
             StopGuide(true);
+            RecordBagVictory(victory);
             CloseBattleRecord();
             resolving=true;
             fighting=false;
@@ -324,7 +328,7 @@ namespace GameLab.UI
 
         void FinishResolution()
         {
-            WonBagAwards(battle.Phase==BattlePhase.Won);
+            if (SavingBags) { StartCoroutine(WaitForBagSave(battle)); return; }
             if(battle.Phase==BattlePhase.Lost){StoryResult(false);return;}
             if(battle.Phase!=BattlePhase.Won)return;
             won++;
@@ -333,13 +337,24 @@ namespace GameLab.UI
             else StartReward();
         }
 
+        System.Collections.IEnumerator WaitForBagSave(BattleController owner)
+        {
+            while (owner == battle && resolving && SavingBags) yield return null;
+            if (owner == battle && resolving && isActiveAndEnabled) FinishResolution();
+        }
+
         void Result(bool victory)
         {
             if (Endless && journal?.Pending == true) SaveThreads();
             // 전리품을 확정하면 resolving이 먼저 꺼진다. 모험 포기는 이미 닫힌 전투를 다시 끝내지 않는다.
             // hasBattleToClose = resolving;
             hasBattleToClose = !abandoned && battle?.Finished == true;
-            if (victory) RememberStoryClear();
+            if (victory)
+            {
+                if (Collecting && !Endless && story?.Final != null && map.IsFinalBossCleared && battle?.Phase == BattlePhase.Won)
+                    collection.Ending(departure.runId, story.Final, story.Survived);
+                RememberStoryClear();
+            }
             terminal=true;
             resolving=false;
             ui.Show(victory?"result":"result/loss");
@@ -348,6 +363,8 @@ namespace GameLab.UI
         void ToTitle()
         {
             StopObservingAwards();
+            departure=null;
+            resumeAwards = collection != null && collection.Pending.Any();
             EndlessOutfit=null;
             Endless = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -448,8 +465,12 @@ namespace GameLab.UI
             if (arenaBody == null) AwardFloor();
             // 투기장: 결과 창을 닫을 때 투기장 글을 지운다
             arenaTitle=arenaBody=null;
-            CheckBagAwards();
-            AfterBagAwards(()=>{ complete(); ui.Show("map"); });
+            int before = player.CurrentHp;
+            var node = map.Current;
+            complete();
+            if (heal && player.CurrentHp > before && node?.Type == NodeType.Rest && node == map.Current)
+                RoomForBags(node, true);
+            AfterBagAwards(()=>ui.Show("map"));
         }
 
         UiWidget Widget(string key)=>Page.Find(key);
@@ -624,6 +645,7 @@ namespace GameLab.UI
 
         void Update()
         {
+            UpdateCollection();
             if(ShowingBagAward)return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             CheckTools();

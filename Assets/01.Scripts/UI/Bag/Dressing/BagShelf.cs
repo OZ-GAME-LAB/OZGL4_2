@@ -73,6 +73,7 @@ namespace GameLab.UI
             internal RectTransform selected;
             internal Image[] pendants;
             internal int state=-1;
+            internal bool locked,secret;
         }
         Cell[] looks,gems;
         void CenterBag(int index)
@@ -153,8 +154,24 @@ namespace GameLab.UI
             var cells=jewelry?(gems??=new Cell[total]):(looks??=new Cell[total]);
             var slots=draft.Slots;
             for(int i=0;i<total;i++){
-                var row=cells[i]??=Card(i,i>=count);
-                if(i>=count)continue;
+                bool locked=i<count && !(jewelry?run.CanUseCharm(i):run.CanUseBag(BagLook.All[i].id));
+                bool secret=locked && (jewelry?run.SecretCharm(i):run.SecretBag(BagLook.All[i].id));
+                var row=cells[i];
+                if(row==null||row.locked!=locked||row.secret!=secret){
+                    if(row!=null){
+                        row.face.gameObject.SetActive(false);
+                        Destroy(row.face.gameObject);
+                    }
+                    row=cells[i]=Card(i,i>=count,secret);
+                    row.locked=locked;
+                    row.secret=secret;
+                    if(locked&&!secret){
+                        var p=row.face.rectTransform;
+                        var shade=Ink(p,p.rect.width*.5f,22,62,27,"231E27F0");
+                        Label(shade.transform,"잠김",31,13,60,25,16,"F4D092");
+                    }
+                }
+                if(i>=count||secret)continue;
                 if(jewelry){
                     int site=Array.IndexOf(slots,i);
                     bool active=site>=0&&site==pin;
@@ -197,9 +214,9 @@ namespace GameLab.UI
             }
             Locator();
         }
-        Cell Card(int index,bool future)
+        Cell Card(int index,bool future,bool secret)
         {
-            if(!jewelry)return Portrait(index,future);
+            if(!jewelry)return Portrait(index,future,secret);
             float step=ShelfWidth/CharmColumns,w=step-9,h=Row-8;
             var row=new Cell();
             var cell=row.face=Ink(cards,step*(.5f+index%CharmColumns),Row*(.5f+index/CharmColumns),w,h,"00000000");
@@ -208,6 +225,13 @@ namespace GameLab.UI
             var button=Click(cell,()=>Pick(index));
             var focus=cell.gameObject.AddComponent<BagShelfFocus>();
             focus.room=this;focus.row=index/CharmColumns;
+            if(secret){
+                cell.name="숨겨진 장식";
+                Border(p,half,h*.5f,220,198,w,h);
+                Engrave(p,Mark.Star,half,55,32,"98805ACC");
+                Label(p,"잠김",half,119,w-18,26,16,"D7BA99");
+                return row;
+            }
             cell.name=BagLook.Trinkets[index];
             row.frame=Texture(p,borders,half,h*.5f,w,h);
             Trim(p,BagTrim.Style.Pool,half,56,122,112,"DDA8621E");
@@ -232,7 +256,7 @@ namespace GameLab.UI
             layer.uvRect=new Rect(u/512,1-(v+h)/384,w/512,h/384);
             return layer;
         }
-        Cell Portrait(int index,bool future)
+        Cell Portrait(int index,bool future,bool secret)
         {
             int column=future?index-BagLook.All.Length:index%BagColumns;
             int line=future?BagRows:index/BagColumns;
@@ -240,8 +264,13 @@ namespace GameLab.UI
             var row=new Cell();
             var cell=row.face=Ink(cards,column*step+half,(line+.5f)*BagRow,width,180,"00000000");
             var p=cell.transform;
-            if(future){
-                cell.name="미공개";
+            if(future||secret){
+                cell.name=secret?"잠김":"미공개";
+                if(secret){
+                    Click(cell,()=>Pick(index));
+                    var hint=cell.gameObject.AddComponent<BagShelfFocus>();
+                    hint.room=this;hint.row=line;
+                }
                 Border(p,half,90,220,198,width,180);
                 Engrave(p,Mark.Pack,half,84,57,"98805ACC");
                 Label(p,cell.name,half,156,width-8,33,21,"B6ADA0");

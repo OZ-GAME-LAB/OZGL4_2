@@ -155,6 +155,9 @@ namespace OZGL4.BattleCore
                 // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
                 hit.damage=applied;
                 battle.ItemDamage(slot,applied);
+                if (applied > 0 && battle.BossRecord != null && battle.GetEnemy(slot) is { IsDead: true } killed)
+                    battle.BossRecord.DirectKill(killed.MonsterId, hit.magic && d.category == ItemCategory.Weapon &&
+                        item.Data.AttackStyle == AttackStyle.Magic);
             }
             spellSpent |= hit.spellBonus;
             if (thirst && hit.damage > 0)

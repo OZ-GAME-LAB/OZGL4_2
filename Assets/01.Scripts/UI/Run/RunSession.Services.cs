@@ -148,6 +148,11 @@ namespace GameLab.UI
                     }
                     if (change < 0) Wallet.WithdrawUpTo(-change);
                     else Wallet.Deposit(change);
+                    if (CountsForBags && !order.Selling)
+                    {
+                        if (order.BuyingNew && kind == ItemCategory.Consumable) received.DeliveryLoop = loop;
+                        CheckShards(received);
+                    }
                     market.FinishTrade(Wallet.Gold, received);
                 }
                 AtMarket(change,kind);

@@ -40,6 +40,7 @@ namespace OZGL4.Save
         public MapSave map = new MapSave();
         public BagSave bag = new BagSave();
         public GrowthSaveState growth = new GrowthSaveState();
+        public BagProgressSave bagProgress;
         public ThreadSave threads = new ThreadSave();
         public StorySave story = new StorySave();
     }
@@ -76,12 +77,32 @@ namespace OZGL4.Save
         public int pendingCells;
     }
 
+    // 모험이 시작될 때 확정한다. 현재 꾸미기나 영구 보유 목록을 다시 읽어 소급하지 않는다.
+    [Serializable]
+    public sealed class BagProgressSave
+    {
+        public int schema;
+        public string runId, startSkin;
+        public int[] startSlots;
+        public bool outfitKnown, ownedCrescent;
+        public int expansionCount, roadCount, restCount, exactStreak;
+        public string lastRoad, lastRest, lastBoss;
+
+        internal BagProgressSave Copy()
+        {
+            var copy = (BagProgressSave)MemberwiseClone();
+            copy.startSlots = (int[])startSlots?.Clone();
+            return copy;
+        }
+    }
+
     [Serializable]
     public sealed class BagItemSave
     {
         public int id, turns, enhancement, bottles, healPerBottle, kills;
         public Vector2Int position;
         public bool awakened;
+        public int deliveryLoop;
     }
 
     /// <summary>판을 시작할 때 확정된 영구 강화 효과와 잠긴 아이템</summary>

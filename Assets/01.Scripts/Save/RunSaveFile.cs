@@ -18,7 +18,19 @@ namespace OZGL4.Save
 
         public RunSaveFile() : this(Path.Combine(SaveDirectory, FileName)) { }
 
-        static string SaveDirectory
+        internal static bool Isolated
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return !string.IsNullOrEmpty(UnityEditor.SessionState.GetString("GameLab.RunSave.TestDirectory", ""));
+#else
+                return false;
+#endif
+            }
+        }
+
+        internal static string SaveDirectory
         {
             get
             {
@@ -63,12 +75,14 @@ namespace OZGL4.Save
         }
 
         /// <summary>원래 파일, 백업 순서로 읽어 accept 를 통과한 첫 저장을 돌려준다. 없으면 null</summary>
-        public RunSaveData Read(Func<RunSaveData, bool> accept)
+        public RunSaveData Read(Func<RunSaveData, bool> accept) => Read(accept, null);
+
+        internal RunSaveData Read(Func<RunSaveData, bool> accept, Func<RunSaveData, bool> closed)
         {
             foreach (string file in new[] { path, backup })
             {
                 RunSaveData data = Parse(file);
-                if (data != null && data.finished) return null;
+                if (data != null && (data.finished || closed?.Invoke(data) == true)) return null;
                 if (data != null && accept(data)) return data;
             }
             return null;

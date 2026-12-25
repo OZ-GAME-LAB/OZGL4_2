@@ -35,6 +35,7 @@ public sealed class BagItem
     public int Kills { get; internal set; }
     // 12/19 전찬우 · 권갑마다 각성 여부 보관 · AI 확인 시 사용자에게 변경 안내
     public bool Awakened { get; internal set; }
+    internal int DeliveryLoop { get; set; }
     public ItemRecord Record
     {
         get
@@ -144,6 +145,8 @@ public sealed partial class BagInventory
     public event Action Changed;
 
     // 세부 이벤트: 효과음·튜토리얼·보석 효과 재계산 등 특정 변화에만 반응하고 싶을 때 사용한다.
+    internal event Action<int> DiscardCommitted;
+    internal event Action GauntletAwakened;
     public event Action<BagItem> ItemAdded;
     public event Action<BagItem, Vector2Int> ItemMoved;     // (아이템, 이전 위치)
     public event Action<BagItem> ItemRemoved;
@@ -501,6 +504,7 @@ public sealed partial class BagInventory
             shards[socket]=gem;
         }
         glove.Awakened=true;
+        GauntletAwakened?.Invoke();
         foreach(var gem in shards)items.Remove(gem);
         foreach(var gem in shards)ItemRemoved?.Invoke(gem);
         NotifyChanged();

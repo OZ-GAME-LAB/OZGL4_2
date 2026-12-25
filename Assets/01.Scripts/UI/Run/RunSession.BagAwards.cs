@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using Dungeon;
 using UnityEngine;
 
 namespace GameLab.UI
@@ -17,24 +16,21 @@ namespace GameLab.UI
         internal bool ShowingBagAward => presentingAwards || (bagAward && bagAward.isActiveAndEnabled);
 
         // Core can supply confirmed drops instead of the provisional, session-only milestones.
-        public bool BagAwardsFromCore { get; set; }
+        bool suppliedAwards;
+        public bool BagAwardsFromCore
+        {
+            get => suppliedAwards || Collecting;
+            set => suppliedAwards = value;
+        }
 
         public bool NotifyBagSkinAcquired(string skinId, params int[] newCharmIds)
         {
             var look = Array.Find(BagLook.All, x => x.id == skinId);
-            if (look == null || PracticeRun || !shownSkins.Add(skinId)) return false;
+            if (Collecting || look == null || PracticeRun || !shownSkins.Add(skinId)) return false;
             var fresh = look.initial.Where(i => i >= 0 && newCharmIds != null &&
                 Array.IndexOf(newCharmIds,i) >= 0 && shownCharms.Add(i)).ToArray();
             awards.Add((look, fresh));
             return true;
-        }
-
-        void Milestone(string skinId)
-        {
-            if (BagAwardsFromCore || PracticeRun || shownSkins.Contains(skinId)) return;
-            // The starter bag already comes with its compass and key.
-            foreach (int id in BagLook.All[0].initial) if (id >= 0) shownCharms.Add(id);
-            NotifyBagSkinAcquired(skinId, BagLook.ById(skinId).initial);
         }
 
         bool FindAwardScreen()
@@ -50,27 +46,47 @@ namespace GameLab.UI
 
         internal void ReplayBagAward(BagLook look)
         {
-            if (ShowingBagAward || Root.IsBlocked || Root.Dragging || !FindAwardScreen()) return;
+            if (!CanReplay(look.id) || ShowingBagAward || Root.IsBlocked || Root.Dragging || !FindAwardScreen()) return;
             bagAward.Show(Root,look,look.initial.Where(i => i>=0).Distinct().ToArray());
         }
 
         void AfterBagAwards(Action proceed)
         {
             if (presentingAwards) return;
-            if (PracticeRun) awards.Clear();
-            if (awards.Count == 0) { proceed(); return; }
+            if (Collecting && SavingBags)
+            {
+                StartCoroutine(AfterCollectionSaved(departure, proceed));
+                return;
+            }
+            if (PracticeRun || Collecting) awards.Clear();
+            var saved = !PracticeRun && collection != null && (Collecting || Route == "title")
+                ? collection.Pending.ToArray() : Array.Empty<OZGL4.Collection.BagReceipt>();
+            if (awards.Count == 0 && saved.Length == 0) { proceed(); return; }
             presentingAwards = true;
-            StartCoroutine(ShowBagAwards(proceed));
+            StartCoroutine(ShowBagAwards(proceed, saved));
         }
 
-        IEnumerator ShowBagAwards(Action proceed)
+        IEnumerator AfterCollectionSaved(OZGL4.Save.BagProgressSave run, Action proceed)
+        {
+            while (run == departure && SavingBags) yield return null;
+            if (run == departure && isActiveAndEnabled) AfterBagAwards(proceed);
+        }
+
+        IEnumerator ShowBagAwards(Action proceed, OZGL4.Collection.BagReceipt[] saved)
         {
             // Finish the action that closed the loot or result screen before capturing input.
             yield return null;
-            while (Root.IsBlocked || Root.Dragging) yield return null;
+            while (Root.CapturesGameInput) yield return null;
             ui.tooltip.Hide();
             if (FindAwardScreen())
             {
+                foreach (var receipt in saved)
+                {
+                    bagAward.Show(Root, BagLook.ById(receipt.skin), receipt.fresh);
+                    while (bagAward && bagAward.isActiveAndEnabled) yield return null;
+                    if (!bagAward || !bagAward.Confirmed) break;
+                    collection.Acknowledge(receipt.id);
+                }
                 while (awards.Count > 0)
                 {
                     int first = 0;
@@ -88,137 +104,16 @@ namespace GameLab.UI
 
         void ExitReport(bool retry)
         {
-            if (!Endless && ui.Current=="result" && story?.Final != null)
-                Milestone(story.Survived ? "survivor" : story.Final);
+            if (SavingBags && !PracticeRun) return;
             int number = Endless && player.TryGetComponent(out PlayerAnimation visual) ? visual.Adventurer : 1;
             AfterBagAwards(() => {
                 if (!retry || !BeginAdventure(Endless, preparation, number)) ToTitle();
             });
         }
 
-        // These counters only drive presentation. They never change the wardrobe or saved outfit.
-        int expansions, treants, dragons, lastHp, blockedTurn, startingMax, healing;
-        readonly HashSet<int> usedItems = new();
-        int exactWins, previousMana;
-        bool spentLastMana, restoredMana, wonOnZero, wonWithMagic;
-        bool injured, critical;
-        BagInventory observedBag;
-        void ObserveBagAwards()
-        {
-            StopObservingAwards();
-            expansions = exactWins = 0;
-            if (!Endless || BagAwardsFromCore || PracticeRun) return;
-            observedBag = Bag;
-            observedBag.Expanded += ExpandedForAward;
-        }
-        void StopObservingAwards()
-        {
-            if (observedBag != null) observedBag.Expanded -= ExpandedForAward;
-            observedBag = null;
-            StopWatchingBoss();
-        }
-        void ExpandedForAward(IReadOnlyList<Vector2Int> cells)
-        {
-            if (cells.Count > 0 && ++expansions == 3) Milestone("loom");
-        }
         void CheckBagAwards()
         {
-            if (!Endless || BagAwardsFromCore || PracticeRun) return;
-            if (Bag.Items.Any(item=>item.Awakened)) Milestone("void");
-            if (Bag.Items.Select(item=>Gauntlet.Socket(item.Record.id)).Where(i=>i>=0).Distinct().Count()==4) Milestone("sun");
-        }
-        void WatchBoss()
-        {
-            StopWatchingBoss();
-            if (!Endless || BagAwardsFromCore || PracticeRun || map.Current?.Type is not (NodeType.MidBoss or NodeType.FinalBoss)) return;
-            injured = critical = false;
-            blockedTurn = -1;
-            healing = 0;
-            startingMax = player.MaxHp;
-            lastHp = player.CurrentHp;
-            wonOnZero = wonWithMagic = false;
-            StartAwardTurn(battle.Turn);
-            battle.TurnStarted += StartAwardTurn;
-            battlePanel.battle.ItemCommitted += UsedForAward;
-            player.MpChanged += WatchMana;
-            player.HpChanged += WatchHealth;
-            player.Damaged += WatchGuard;
-        }
-        void StopWatchingBoss()
-        {
-            if (battle != null) battle.TurnStarted -= StartAwardTurn;
-            if (battlePanel && battlePanel.battle) battlePanel.battle.ItemCommitted -= UsedForAward;
-            if (!player) return;
-            player.MpChanged -= WatchMana;
-            player.HpChanged -= WatchHealth;
-            player.Damaged -= WatchGuard;
-        }
-        // TurnStarted follows automatic mana refill. Only a successful manual use reaches the HUD.
-        void StartAwardTurn(int turn)
-        {
-            previousMana = player.CurrentMp;
-            spentLastMana = restoredMana = false;
-            usedItems.Clear();
-        }
-        void WatchMana(int value, int max)
-        {
-            if (battle.Phase == OZGL4.BattleCore.BattlePhase.PlayerTurn)
-            {
-                if (value > previousMana) restoredMana = true;
-                if (previousMana > 0 && value == 0) spentLastMana = true;
-            }
-            previousMana = value;
-        }
-        void UsedForAward(BagItem item)
-        {
-            if (item == null || !item.Data) return;
-            usedItems.Add(item.Record.id);
-            if (battle.Phase == OZGL4.BattleCore.BattlePhase.Won)
-            {
-                wonOnZero = spentLastMana && player.CurrentMp == 0;
-                wonWithMagic = restoredMana && usedItems.Count >= 4 &&
-                    item.Record.category == ItemCategory.Weapon && item.Data.AttackStyle == AttackStyle.Magic;
-            }
-            spentLastMana = false;
-        }
-        void WatchHealth(int hp,int max)
-        {
-            if (hp < lastHp)
-            {
-                injured = true;
-                if (4*hp <= startingMax) critical = true;
-            }
-            if (critical && hp > lastHp) healing += hp-lastHp;
-            lastHp = hp;
-        }
-        void WatchGuard(int blocked,int damage)
-        {
-            if (blocked>0 && damage==0 && battle.Phase==OZGL4.BattleCore.BattlePhase.EnemyTurn) blockedTurn=battle.Turn;
-        }
-
-        void WonBagAwards(bool victory)
-        {
-            StopWatchingBoss();
-            if (!victory || !Endless || BagAwardsFromCore || PracticeRun || arena && arena.Running) return;
-            if (map.Current?.Type is not (NodeType.MidBoss or NodeType.FinalBoss)) return;
-            if (!injured) Milestone("left");
-            if (player.CurrentHp == 1) Milestone("bell");
-            if (battle.Turn == 13) Milestone("watch");
-            exactWins = loop >= 2 && wonOnZero ? exactWins+1 : 0;
-            if (exactWins == 4) Milestone("dark");
-            if (map.Current.Type == NodeType.MidBoss)
-            {
-                if (++treants == 3) Milestone("oak");
-                if (battle.Turn == 1) Milestone("wood");
-                return;
-            }
-            if (++dragons == 5) Milestone("dragon");
-            Milestone("scale");
-            if (EndlessOutfit != null && Array.IndexOf(EndlessOutfit.Slots,18)>=0) Milestone("eclipse");
-            if (loop>=3 && !injured && blockedTurn>=1 && blockedTurn+1 == battle.Turn) Milestone("light");
-            if (loop>=3 && critical && healing*2>=startingMax && player.CurrentHp*10>=startingMax*9) Milestone("myth");
-            if (loop==5 && Floor==15) Milestone("cosmos");
-            if (loop>=3 && wonWithMagic) Milestone("witch");
+            if (Collecting) resumeAwards = true;
         }
     }
 }

@@ -53,6 +53,7 @@ namespace OZGL4.BattleCore
         public int Turn { get; private set; }
 
         public bool Finished => Phase == BattlePhase.Won || Phase == BattlePhase.Lost;
+        internal OZGL4.Collection.BossRecord BossRecord { get; set; }
         public bool CanAct => Phase == BattlePhase.PlayerTurn && player.CanUseMp(1);
 
         /// <summary>적 전체의 남은 HP 합</summary>
@@ -203,12 +204,14 @@ namespace OZGL4.BattleCore
             if (target == null) return;
 
             player.UseMp(1);
+            bool empty = BossRecord != null && !player.CanUseMp(1);
             // 12/18 전찬우 수정 · 기본 공격도 여운·표식 사용 · AI 확인 시 사용자에게 변경 안내
             // int applied = enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
             int applied = Pack != null ? Pack.Basic(target.Slot,Setup.PlayerAttack) :
                 enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
             bool wasAlive = !target.IsDead;
             target.SetHp(enemySide.GetHp(target.Slot));
+            if (wasAlive && target.IsDead && applied > 0) BossRecord?.BasicKill(target.MonsterId, empty);
             EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
             if (wasAlive && target.IsDead) EnemyDied?.Invoke(target.Slot);
             // 12/18 전찬우 · 기본 공격 명중 후 표식과 여운을 한 번만 소모 · AI 검토 시 사용자에게 공유
@@ -329,6 +332,7 @@ namespace OZGL4.BattleCore
                 // 12/18 전찬우 · 적 행동마다 방패 반사 피해를 먼저 반영한 뒤 결과 전달 · AI 검토 시 사용자에게 공유
                 // EnemyActed?.Invoke(step);
             {
+                BossRecord?.EnemyAction();
                 Pack?.AfterEnemy(step);
                 EnemyActed?.Invoke(step);
             }

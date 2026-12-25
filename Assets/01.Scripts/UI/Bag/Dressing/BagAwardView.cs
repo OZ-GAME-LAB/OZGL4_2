@@ -39,6 +39,7 @@ namespace GameLab.UI
         bool fallback;
         int opened, pressed;
         bool finished, closing, ended;
+        internal bool Confirmed { get; private set; }
 
         internal void Show(UiRoot owner, BagLook look, int[] fresh)
         {
@@ -51,7 +52,7 @@ namespace GameLab.UI
             }
             root = owner;
             opened = pressed = Time.frameCount;
-            finished = ended = closing = false;
+            Confirmed = finished = ended = closing = false;
             wait = lastTime = stepTime = fallbackTime = 0;
             fallback = false;
             reveal = look.Grade switch { 0 => .28f, 1 => .68f, _ => 2.2f };
@@ -125,7 +126,7 @@ namespace GameLab.UI
             sound.Stop();
             Display(10);
             prompt.text = "확인";
-            if (!still) closing = true;
+            // 정지 그림이 없어도 사용자가 확인할 때까지 유지한다.
         }
 
         void Advance()
@@ -145,6 +146,7 @@ namespace GameLab.UI
                 if (Time.frameCount <= pressed || Pointer.current?.press.isPressed == true ||
                     keys?.enterKey.isPressed == true || keys?.spaceKey.isPressed == true ||
                     keys?.escapeKey.isPressed == true || Gamepad.current?.buttonSouth.isPressed == true) return;
+                Confirmed = true;
                 root.CloseModal();
                 return;
             }

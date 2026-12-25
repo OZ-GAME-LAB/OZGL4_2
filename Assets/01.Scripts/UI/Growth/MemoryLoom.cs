@@ -144,8 +144,16 @@ namespace GameLab.UI
             growth.Cancel();
         }
 
+        bool saveNotice;
+        internal void ShowSaveNotice(string message)
+        {
+            Toast(message);
+            saveNotice = true;
+        }
+
         void Toast(string message)
         {
+            saveNotice=false;
             caption.text=message;
             shown=Time.unscaledTime;
             homeToast.SetActive(true);
@@ -370,7 +378,7 @@ namespace GameLab.UI
         void LateUpdate()
         {
             if(!ui)return;
-            if(homeToast.activeSelf && (ui.Current!="title" || Time.unscaledTime-shown>2.5f))
+            if(homeToast.activeSelf && (!saveNotice && ui.Current!="title" || Time.unscaledTime-shown>2.5f))
                 homeToast.SetActive(false);
             if(!room.gameObject.activeSelf){ CancelEdit();return; }
             Size();Animate();

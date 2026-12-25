@@ -16,6 +16,9 @@ namespace GameLab.UI
         internal bool SaveSourcesReady => initialCells != null && player && map && combat && combat.Gold != null && ui.testBag;
         internal bool IsPracticeRun => PracticeRun;
         internal bool ReadingStory => Reading;
+        internal bool OwnsCheckpoint(RunSaveData data) =>
+            data.endless == Endless && (Endless ? data.threads?.run == journal?.RunId :
+                !Collecting || BagRunId(data) == departure.runId);
         internal int ThreadRevision => journal?.Revision ?? 0;
 
         // 결과가 정해진 판. 패배는 결과 화면이 뜨기 전의 연출 중에도 끝난 것으로 본다
@@ -60,6 +63,7 @@ namespace GameLab.UI
                 map = CaptureMap(map.Data, map.Current),
                 bag = Bag.CaptureRun(),
                 growth = RunGrowth.CaptureRun(),
+                bagProgress = Collecting ? departure.Copy() : null,
                 threads = CaptureThreads(),
                 story = CaptureStory()
             };
@@ -158,6 +162,7 @@ namespace GameLab.UI
 #if !UNITY_EDITOR && !DEVELOPMENT_BUILD
             if (data.practice) return false;
 #endif
+            if (ClosedBagRun(data) || !ValidDeparture(data)) return false;
             if (data.hp < 1 || data.maxHp < data.hp || data.maxMp < 1 || data.mp < 0 || data.mp > data.maxMp ||
                 data.level < 1 || data.exp < 0 || data.gold < 0 || data.loop < 1 ||
                 data.endless && (string.IsNullOrEmpty(data.threads.run) || !PlayerAnimation.Available(data.adventurer))) return false;
@@ -188,10 +193,11 @@ namespace GameLab.UI
         /// </summary>
         internal bool ContinueRun(RunSaveData data)
         {
-            if (!isActiveAndEnabled || initialCells == null || Route != "title" || Root.CapturesGameInput ||
+            if (SavingBags || !isActiveAndEnabled || initialCells == null || Route != "title" || Root.CapturesGameInput ||
                 !TryPrepareRestore(data, out var savedMap, out var current)) return false;
 
             // 복원이 끝날 때까지 스토리 판으로 두어 새 무한 판의 강화와 엘리트 배치가 끼어들지 않게 한다
+            StopObservingAwards();
             Endless = false;
             ui.Park();
             ClearTerminal();
@@ -240,6 +246,7 @@ namespace GameLab.UI
             map.RestoreRun(savedMap, current);
 
             Endless = data.endless;
+            RestoreBagProgress(data);
             ObserveBagAwards();
             if (data.beforeFirstBattle) map.Select(map.Available[0]);
             else ui.Show("map");
@@ -266,7 +273,6 @@ namespace GameLab.UI
                 DressBag();
             }
             else story = null;
-            EndlessOutfit = data.endless ? BagCloset.Read(readOutfit()) : null;
             heard.UnionWith(data.story.heard.Select(stop => (Stop)stop));
             lastStop = data.story.lastStop;
             seenBlood = data.story.seenBlood;

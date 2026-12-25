@@ -127,6 +127,7 @@ namespace GameLab.UI
             readonly BagInventory.Arrangement draft;
             readonly int rank;
             public readonly bool Selling;
+            internal readonly bool BuyingNew;
             public readonly BagItem Item,Placement;
             public readonly int Amount;
             public bool Available=>from.Find(Item.Uid)==Item && Item.Enhancement==rank
@@ -145,6 +146,7 @@ namespace GameLab.UI
                 Item=item;
                 rank=item.Enhancement;
                 Selling=selling;
+                BuyingNew=!selling && !shop.buybacks.Contains(item);
                 Amount=shop.Price(item);
                 from=selling?player:shop.Grid;
                 to=selling?shop.Grid:player;

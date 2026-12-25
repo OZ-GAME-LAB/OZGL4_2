@@ -51,7 +51,7 @@ namespace OZGL4.Save
         float nextTry;
 
         // 타이틀 화면
-        bool atTitle;
+        bool atTitle, collectionReady;
         RunSaveData offered;
 
         // UI 와 플레이어가 준비되면 한 번 연결한다
@@ -89,10 +89,18 @@ namespace OZGL4.Save
             session.combat.Gold.Changed += GoldChanged;
             session.SaveBag.Changed += MarkDirty;
 
+            PrepareCollection();
+        }
+
+        void PrepareCollection()
+        {
+            collectionReady = session.OpenCollection();
+            if (!collectionReady) { nextTry = Time.unscaledTime + RetrySeconds; return; }
+            nextTry = 0;
             if (resumeOnStart && session.Route == "title")
             {
                 atTitle = true;
-                offered = file.Read(data => !data.practice && session.CanRestore(data));
+                offered = file.Read(data => !data.practice && session.CanRestore(data), session.ClosedBagRun);
                 ContinueSavedRun();
             }
         }
@@ -122,6 +130,12 @@ namespace OZGL4.Save
         {
             if (!session) return;
 
+            if (!collectionReady)
+            {
+                if (Time.unscaledTime >= nextTry) PrepareCollection();
+                return;
+            }
+            if (session.SavingBags) return;
             bool title = session.Route == "title";
             if (title != atTitle) { atTitle = title; TitleChanged(); }
             if (title) return;
@@ -134,13 +148,20 @@ namespace OZGL4.Save
             {
                 if (owned && Time.unscaledTime >= nextTry)
                 {
-                    if (file.MarkFinished()) { owned = false; written = null; }
+                    if (session.CloseBagRun(written) && file.MarkFinished()) { owned = false; written = null; }
                     else nextTry = Time.unscaledTime + RetrySeconds;
                 }
                 return;
             }
 
             // 연습 판으로 바뀐 것도 저장에 남긴다
+            // 결과에서 곧바로 재도전하면 타이틀 전환 없이 모험 ID가 바뀐다.
+            if (owned && written != null && !session.OwnsCheckpoint(written))
+            {
+                owned = false;
+                written = null;
+                dirty = true;
+            }
             if (practice != session.IsPracticeRun) { practice = session.IsPracticeRun; dirty = true; }
             if (session.ReadingStory) dirty = true;
             if (Time.unscaledTime < nextTry) return;
@@ -178,10 +199,11 @@ namespace OZGL4.Save
         // 정상 종료나 앱 전환 때 아직 쓰지 않은 변화를 한 번 더 저장한다
         void Flush()
         {
-            if (!session || file == null || (resumeOnStart && session.IsPracticeRun)) return;
+            if (session) session.FlushCollection();
+            if (!session || file == null || !collectionReady || session.SavingBags || (resumeOnStart && session.IsPracticeRun)) return;
             if (session.RunOver)
             {
-                if (owned && file.MarkFinished()) owned = false;
+                if (owned && session.CloseBagRun(written) && file.MarkFinished()) owned = false;
                 return;
             }
             if (dirty && session.CanCheckpoint) SaveOnMap();
@@ -196,7 +218,7 @@ namespace OZGL4.Save
         {
             owned = false;
             written = null;
-            offered = atTitle && !resumeOnStart ? file.Read(session.CanRestore) : null;
+            offered = atTitle && !resumeOnStart ? file.Read(session.CanRestore, session.ClosedBagRun) : null;
             ShowButton();
         }
 

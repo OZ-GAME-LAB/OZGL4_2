@@ -18,6 +18,7 @@ public class PlayerStatus : MonoBehaviour, IDamageable
     public event Action<int> BlockChanged;
     public event Action Died;
     public event Action<int, int> Damaged;
+    internal event Action<int> Healed;
     public event Action StatusReset;
 
     private int _currentHp;
@@ -162,7 +163,9 @@ public class PlayerStatus : MonoBehaviour, IDamageable
             return;
         }
 
+        int before = _currentHp;
         _currentHp = Mathf.Min(_currentHp + amount, _maxHp);
+        if (_currentHp > before) Healed?.Invoke(_currentHp - before);
         OnHpChanged();
     }
 

@@ -106,6 +106,15 @@ namespace GameLab.UI
             var replay=category.gameObject.AddComponent<Button>();
             replay.targetGraphic=category;
             replay.onClick.AddListener(()=>{if(!jewelry)run.ReplayBagAward(Current);});
+            var hint=caption.gameObject.AddComponent<Button>();
+            hint.targetGraphic=caption;
+            hint.transition=Selectable.Transition.None;
+            hint.onClick.AddListener(()=>{
+                if (hintId == null) return;
+                caption.text=run.BagRequirement(hintId,true);
+                caption.raycastTarget=false;
+                hint.interactable=false;
+            });
             skinCount.text=BagLook.All.Length.ToString();
             charmCount.text=BagLook.Trinkets.Length.ToString();
             LoadCharms(out charms,out ring);
@@ -161,7 +170,9 @@ namespace GameLab.UI
         void Cycle(int step)
         {
             int n=BagLook.All.Length;
-            ChangeLook((Array.IndexOf(BagLook.All,Current)+step+n)%n);
+            int i=Array.IndexOf(BagLook.All,Current);
+            do { i=(i+step+n)%n; } while(!run.CanUseBag(BagLook.All[i].id) && BagLook.All[i]!=Current);
+            ChangeLook(i);
         }
 
         BagLook Current=>BagLook.ById(draft.selected);
@@ -285,7 +296,7 @@ namespace GameLab.UI
         }
         internal void Show()
         {
-            draft=BagCloset.Read(run.readOutfit());saved=JsonUtility.ToJson(draft);
+            draft=run.StartingOutfit();saved=JsonUtility.ToJson(draft);
             pin=quip=0;jewelry=inBattle=false;wearing=draft.selected;cards.anchoredPosition=Vector2.zero;
             frame=FitInfo.For(Current.id);
             root.OpenModal(gameObject,back.gameObject,Cancel);
@@ -400,8 +411,10 @@ namespace GameLab.UI
         }
         void Save()
         {
+            if (!changed) return;
+            if (run.OutfitRequirement(draft) != null) { Status(); return; }
             string text=JsonUtility.ToJson(draft);
-            try{run.writeOutfit(text);}
+            try{run.SaveLook(text);}
             catch(PlayerPrefsException){
                 status.text="저장하지 못했어요";
                 saveText.text="다시 저장";
@@ -415,17 +428,19 @@ namespace GameLab.UI
         {
             changed=saved!=JsonUtility.ToJson(draft);
             status.text=BagLook.ById(wearing).title;
-            saveText.text=changed?"무한 모드에 저장":"저장됨";
+            var requirement=run.OutfitRequirement(draft);
+            saveText.text=requirement??(changed?"무한 모드에 저장":"저장됨");
             savedMark.gameObject.SetActive(!changed);
             saveText.rectTransform.anchoredPosition=new Vector2(changed?160.5f:177,-36);
-            saveButton.sprite=changed?normal:subdued;
-            save.interactable=changed;
+            saveButton.sprite=changed && requirement==null?normal:subdued;
+            save.interactable=changed && requirement==null;
             saveText.color=C(changed?"FFF0CC":"DBC3AA");
         }
         void Speak()
         {
             // A tap on the mouth while dressing should not replace the current slot label.
             if(jewelry)Tab(false);
+            SelectionInfo();
             var words=Current.quips;
             int next=(quip+1)%words.Length;
             if (!Reply(rig,next)) return;
@@ -488,6 +503,10 @@ namespace GameLab.UI
         void Attach(int index,int i)
         {
             if(index<0||index>=draft.Slots.Length)return;
+            if(!run.CanUseCharm(i)){
+                Locked(run.SecretCharm(i)?"숨겨진 장식":BagLook.Trinkets[i],run.CharmHint(i),null);
+                return;
+            }
             pin=index;
             draft.Attach(pin,i);
             Draw();
@@ -495,12 +514,17 @@ namespace GameLab.UI
         }
         void Defaults()
         {
+            if(!Current.initial.All(run.CanUseCharm))return;
             Array.Copy(Current.initial,draft.Slots,draft.Slots.Length);
             root.PlayButton();Draw();Reveal(Array.IndexOf(BagLook.All,Current));rig.Tug();
         }
         void ChangeLook(int i)
         {
             var look=BagLook.All[i];
+            if(!run.CanUseBag(look.id)){
+                Locked(run.SecretBag(look.id)?"숨겨진 가방":look.title,run.BagRequirement(look.id),look.id);
+                return;
+            }
             draft.selected=look.id;
             quip=pin=0;inBattle=jewelry=false;
             root.PlayButton();Draw();Reveal(i);rig.Sound(bag.Folded?BagAcoustics.Cue.Close:BagAcoustics.Cue.Open,true);
@@ -555,8 +579,35 @@ namespace GameLab.UI
             }
         }
         static bool IsEnding(BagLook look)=>look.id is "bread" or "release" or "hunger" or "survivor";
+        string hintId;
+        void Locked(string title,string words,string id)
+        {
+            root.PlayButton();
+            hintId=id;
+            category.text=id==null?"잠긴 장식":IsEnding(BagLook.ById(id))?"스토리":"무한 모드";
+            category.raycastTarget=category.GetComponent<Button>().interactable=false;
+            nameLabel.text=title;
+            PositionFlourishes();
+            caption.text=words;
+            caption.raycastTarget=caption.GetComponent<Button>().interactable=run.OptionalHint(id);
+            caption.enableAutoSizing=true;
+            caption.fontSizeMin=14;
+            caption.fontSizeMax=words.Length>32?18:bag.Folded?24:21;
+            caption.fontSize=caption.fontSizeMax;
+        }
+
+        void PositionFlourishes()
+        {
+            float half=Mathf.Min(265,nameLabel.GetPreferredValues(nameLabel.text).x/2);
+            float y=nameLabel.rectTransform.anchoredPosition.y-2;
+            for(int i=0;i<2;i++)flourish[i].anchoredPosition=new Vector2(SeatX+(i==0?-1:1)*(half+74),y);
+        }
+
         void SelectionInfo()
         {
+            hintId=null;
+            caption.raycastTarget=caption.GetComponent<Button>().interactable=false;
+            caption.enableAutoSizing=false;
             var look=Current;
             int item=draft.Slots[pin];
             bool quiet=look.id is "release" or "survivor";
@@ -567,26 +618,28 @@ namespace GameLab.UI
             battleLabel.text=inBattle?"돌아오기":"전투 반응";
             battleLabel.color=C(inBattle?"FFD074":"F4DEBF");
             battleRule.enabled=inBattle;
+            bool replay=run.CanReplay(look.id);
             if(jewelry){
-                var owner=item<0?null:Array.Find(BagLook.All,b=>Array.IndexOf(b.initial,item)>=0);
+                var sourceId=run.CharmSource(item);
+                var owner=item<0?null:Array.Find(BagLook.All,b=>b.id==sourceId);
                 category.text=owner==null?"장식":Array.IndexOf(look.initial,item)>=0
                     ?"기본 장식":owner.title+" · 기본 장식";
                 nameLabel.text=item<0?"빈 고리":BagLook.Trinkets[item];
                 caption.text=look.title+"   ·   "+(pin+1)+"번 고리";
             }else{
-                category.text=look.GradeName+(IsEnding(look)?"  ·  "+look.group+" 엔딩":"")+"     획득 연출 보기  ›";
+                category.text=!replay ? "이전 차림" :
+                    look.GradeName+(IsEnding(look)?"  ·  "+look.group+" 엔딩":"")+"     획득 연출 보기  ›";
                 nameLabel.text=look.title;
                 caption.text=look.quips[quip%look.quips.Length];
             }
-            category.raycastTarget=!jewelry;
-            category.GetComponent<Button>().interactable=!jewelry;
+            category.raycastTarget=!jewelry && replay;
+            category.GetComponent<Button>().interactable=category.raycastTarget;
             bool closed=bag.Folded,source=closed&&category.text.Length>0;
             category.gameObject.SetActive(source);
             float cy=closed?(source?126:95):65;
             nameLabel.fontSize=closed?52:40;
             nameLabel.rectTransform.anchoredPosition=new Vector2(SeatX,-cy);
-            float half=Mathf.Min(265,nameLabel.GetPreferredValues(nameLabel.text).x/2);
-            for(int i=0;i<2;i++)flourish[i].anchoredPosition=new Vector2(SeatX+(i==0?-1:1)*(half+74),-cy-2);
+            PositionFlourishes();
             caption.fontSize=closed?24:21;
             caption.rectTransform.anchoredPosition=new Vector2(SeatX,closed?-cy-61:-108);
             UpdatePins();
@@ -634,7 +687,7 @@ namespace GameLab.UI
         }
         internal void BeginDrag(int id,PointerEventData e)
         {
-            if(dragPointer.HasValue||!jewelry||id<0||id>=charms.Length)return;
+            if(dragPointer.HasValue||!jewelry||id<0||id>=charms.Length||!run.CanUseCharm(id))return;
             dragPointer=e.pointerId;
             Drag(id,e);
         }

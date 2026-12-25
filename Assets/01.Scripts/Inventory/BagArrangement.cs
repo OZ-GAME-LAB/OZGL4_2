@@ -173,6 +173,7 @@ public sealed partial class BagInventory
                 foreach (var p in item.OccupiedCells()) if (!source.IsOpen(p)) return false;
                 if (!Grid.CanPlace(item.Record, item.Position, item)) return false;
             }
+            int explicitDiscards = discarded.Count;
             if (onFloor > 0)
                 foreach (var item in originals)
                     if (!Contains(item)) discarded.Add(source.Find(item.Uid));
@@ -211,6 +212,7 @@ public sealed partial class BagInventory
             foreach (var item in turned) source.ItemRotated?.Invoke(item);
             foreach (var move in moved) source.ItemMoved?.Invoke(move.item, move.from);
             foreach (var item in added) source.ItemAdded?.Invoke(item);
+            if (explicitDiscards > 0) source.DiscardCommitted?.Invoke(explicitDiscards);
             source.NotifyChanged();
             return true;
         }

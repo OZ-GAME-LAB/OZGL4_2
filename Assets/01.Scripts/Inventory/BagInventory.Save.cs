@@ -18,6 +18,7 @@ public sealed partial class BagInventory
             enhancement = item.Enhancement,
             bottles = item.Bottles,
             healPerBottle = item.HealPerBottle,
+            deliveryLoop = item.DeliveryLoop,
             kills = item.Kills,
             awakened = item.Awakened
         }).ToArray()
@@ -40,6 +41,8 @@ public sealed partial class BagInventory
             item.Enhancement = entry.enhancement;
             item.Bottles = entry.bottles;
             item.HealPerBottle = entry.healPerBottle;
+            if (entry.deliveryLoop < 0 || entry.deliveryLoop > 0 && item.Record.category != ItemCategory.Consumable) return false;
+            item.DeliveryLoop = entry.deliveryLoop;
             item.Kills = entry.kills;
             item.Awakened = entry.awakened;
             if (!CanPlace(item.Record, item.Position)) return false;

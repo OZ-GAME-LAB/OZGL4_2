@@ -37,6 +37,7 @@ namespace Dungeon
         public event Action<IReadOnlyList<MapNode>> AvailableChanged;
         // 칸에 들어감 → RunFlow가 전투·휴식·이벤트를 연다
         public event Action<MapNode> NodeEntered;
+        internal event Action<MapNode> NodeCompleted;
 
         private readonly List<MapNode> available = new List<MapNode>();
 
@@ -104,6 +105,7 @@ namespace Dungeon
         //현재 칸(전투·휴식·이벤트)이 끝났을 때 호출 → 다음 층 칸을 고를 수 있게 됨
         public void CompleteCurrent()
         {
+            if (Current != null && available.Count == 0) NodeCompleted?.Invoke(Current);
             RefreshAvailable();
         }
 
