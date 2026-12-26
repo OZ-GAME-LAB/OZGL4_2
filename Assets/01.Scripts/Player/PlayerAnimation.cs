@@ -333,7 +333,11 @@ public class PlayerAnimation : MonoBehaviour
     {
         get
         {
-            if (!_isBattleOver || !_animator || !_animator.isActiveAndEnabled || !_animator.runtimeAnimatorController) return 0f;
+            if (!_isBattleOver || !_animator || !_animator.isActiveAndEnabled) return 0f;
+            // 두 캐릭터의 쓰러짐은 각자의 PlayableGraph에서 재생된다.
+            if (Clockwork) return Clockwork.FallProgress;
+            if (Assassin) return Assassin.FallProgress;
+            if (!_animator.runtimeAnimatorController) return 0f;
             var state = _animator.IsInTransition(0) ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
             return state.shortNameHash == _dieHash ? Mathf.Clamp01(state.normalizedTime) : 0f;
         }

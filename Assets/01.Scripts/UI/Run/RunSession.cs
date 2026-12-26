@@ -292,7 +292,7 @@ namespace GameLab.UI
             while(!victory && banner && banner.WaitingForImpact)yield return null;
             if (owner != battle || !isActiveAndEnabled) yield break;
             if (!victory && !Root.reduceMotion && !IsBossBattle && player &&
-                player.TryGetComponent<PlayerAnimation>(out var hero) && hero.Adventurer == 1)
+                player.TryGetComponent<PlayerAnimation>(out var hero))
             {
                 yield return AdventurerDefeat(hero, owner);
                 yield break;
@@ -374,14 +374,14 @@ namespace GameLab.UI
                             float close = fallShot.Farewell.Draw(Root, time);
                             fallShot.Frame(Mathf.Clamp(hero.FallProgress, .675f, .777f) + .163f * close);
                             if (close >= 1f) break;
-                            time += Time.unscaledDeltaTime;
+                            time += BattleOrnament.FrameStep;
                             yield return null;
                         }
                         break;
                     }
                     fallShot?.Frame(pose);
                     if (pose >= .94f) break;
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += BattleOrnament.FrameStep;
                     yield return null;
                 }
                 if (owner != battle || !isActiveAndEnabled) yield break;
@@ -459,11 +459,13 @@ namespace GameLab.UI
                 grade.postExposure.value = -.38f - 4.5f * close;
                 if (hips) target = Vector3.Lerp(target, hips.position, 1f - Mathf.Exp(-9f * Time.deltaTime));
                 var look = Quaternion.AngleAxis(-9f, Vector3.up) * rotation * Quaternion.Euler(-7f, 0, 0);
-                float distance = 1.97f / Mathf.Tan(lens * .46f * Mathf.Deg2Rad);
-                var finish = target - look * Vector3.forward * distance;
+                // 화면 높이의 5%만큼 인물을 내려 무릎을 꿇은 자세에서도 머리와 대사 사이를 비운다.
+                const float halfHeight = 1.97f;
+                float distance = halfHeight / Mathf.Tan(lens * .46f * Mathf.Deg2Rad);
+                var finish = target + look * new Vector3(0, halfHeight * .1f, -distance);
                 camera.transform.SetPositionAndRotation(Vector3.Lerp(start, finish, dolly),
                     Quaternion.Slerp(rotation, look, dolly));
-                if (camera.orthographic) camera.orthographicSize = Mathf.Lerp(size, 1.97f, dolly);
+                if (camera.orthographic) camera.orthographicSize = Mathf.Lerp(size, halfHeight, dolly);
                 else camera.fieldOfView = Mathf.Lerp(lens, lens * .92f, dolly);
             }
 

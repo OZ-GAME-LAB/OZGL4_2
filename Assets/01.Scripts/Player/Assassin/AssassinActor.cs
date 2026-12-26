@@ -26,6 +26,7 @@ internal sealed partial class AssassinActor : MonoBehaviour
     int active = -1, previous = -1;
     bool sent;
     internal float Progress => Attacking ? Mathf.Clamp01(age / impact) : 0;
+    internal float FallProgress => action == Move.Fall && frames > 0 ? Mathf.Clamp01(age / frames) : 0;
     bool Attacking => action is Move.Cut or Move.Throw or Move.Fire;
 
     internal static void Select(PlayerStatus player, AssassinSet data)

@@ -56,6 +56,25 @@ Shader "GameLab/UI/Turn Illumination"
                 tone+=gold*(.19*aura+.13*exp(-abs(y-33)*.27)*lineEnd);
                 float3 ink=lerp(tone,gold,saturate(shine))+star*float3(1,.81,.48);
                 ink+=gold*.46*(streak+.17)*jewel;
+                // Replace just the lozenge facing the acting side. Travel stays tied to the original foil.
+                float side = _Enemy * 2 - 1;
+                float2 q = (i.uv - .5) * float2(652 * side, 136) - float2(m, 0);
+                if (dot(q,q) < 169)
+                {
+                    float r = length(q);
+                    float disk = 1 - smoothstep(11.5,12.5,r);
+                    float rim = .72 * saturate(1.12 - abs(r - 10.25));
+                    float along = dot(q, float2(-.616, .788));
+                    float across = dot(q, float2(.788, .616));
+                    float tip = 1 - smoothstep(3.4, 4.38, abs(across) + .379 * abs(along));
+                    float3 inset = lerp(float3(.098,.071,.078),float3(.286,.086,.059),_Enemy);
+                    float3 edge = lerp(float3(.929,.761,.467),float3(.91,.59,.325),_Enemy);
+                    float3 needle = lerp(float3(.53,.308,.129),edge + .137,smoothstep(-.39,.39,across));
+                    float3 dial = lerp(lerp(inset,edge,rim),needle,tip);
+                    dial = lerp(dial,float3(1,.903,.687),1 - smoothstep(1.18,1.93,r));
+                    ink = lerp(ink,dial,disk);
+                    a = max(a,disk);
+                }
                 #if !defined(UNITY_COLORSPACE_GAMMA)
                     ink=GammaToLinearSpace(ink);
                 #endif

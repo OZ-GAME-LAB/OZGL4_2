@@ -3,6 +3,7 @@ using OZGL4.Monsters;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 namespace GameLab.UI
 {
@@ -16,6 +17,9 @@ namespace GameLab.UI
         public CanvasGroup opacity;
 
         Material foil;
+        BattleCompass compass;
+        bool opening;
+        float dismissAt;
         TMP_Text[] stamp;
         UiRoot root;
         ChaTierView actors;
@@ -46,6 +50,7 @@ namespace GameLab.UI
                 foil=new Material(shader){name="Turn illumination"};
                 ribbon.material=foil;
             }
+            if (!compass) compass = BattleCompass.Attach(panel.transform);
             transform.SetAsLastSibling();
             battle.EnemyActed+=EnemyAction;
             battle.TurnStarted+=PlayerTurn;
@@ -58,7 +63,8 @@ namespace GameLab.UI
                 battle.TurnStarted-=PlayerTurn;
             }
             battle=null;
-            // opacity.alpha=0;
+            opening = false;
+            if (compass) compass.Hide();
             if(opacity)opacity.alpha=0;
             if(ShowingEnemy)ResetActions();
             enemyTurn=0;
@@ -73,7 +79,6 @@ namespace GameLab.UI
 
         void EnemyAction(EnemyTurnStep step)
         {
-            // damage+=step.PlayerDamage;
             if(!actors || !actors.Tracks(battle))damage+=step.PlayerDamage;
             if(enemyTurn==battle.Turn)return;
             enemyTurn=battle.Turn;
@@ -86,7 +91,7 @@ namespace GameLab.UI
 
         void PlayerTurn(int turn)
         {
-            if(enemyTurn==0)Show(false);
+            if(enemyTurn==0)Show(false, turn==1);
             else hud.Guide?.EnemyResult(true,damage);
         }
 
@@ -101,8 +106,16 @@ namespace GameLab.UI
             endTurn.Refresh();
         }
 
-        void Show(bool enemy)
+        void Show(bool enemy, bool first = false)
         {
+            // 첫 턴에도 우측 표시는 실제 차례를 가리킨다. 가운데 제목만 한 번 바꾼다.
+            opening = first && compass;
+            if (opening)
+            {
+                dismissAt = -1;
+                compass.Begin(root, false, "전투 시작");
+            }
+            else if (compass) compass.Hide();
             title.text=enemy?"적의 턴":"나의 턴";
             title.color=enemy?new Color32(255,216,177,255):new Color32(255,239,199,255);
             foil.SetFloat(Enemy,enemy?1:0);
@@ -114,7 +127,6 @@ namespace GameLab.UI
 
         void LateUpdate()
         {
-            // if(battle==null || battle.Finished || root.IsBlocked || root.HasModal)return;
             if(battle==null || (battle.Finished && !ShowingEnemy) || root.IsBlocked || root.HasModal)return;
             if(enemyTurn>0 && battle.Phase==BattlePhase.PlayerTurn &&
                elapsed>=Life && (!actors || !actors.PlayingActions)){
@@ -129,7 +141,25 @@ namespace GameLab.UI
                 announced=true;
             }
             if(!reveal)return;
-            elapsed+=Time.unscaledDeltaTime;
+            // 전투를 여는 프레임의 로딩 시간이 첫 소리와 다음 소리 사이를 건너뛰지 않도록 한다.
+            float step = BattleOrnament.FrameStep;
+            elapsed += opening && elapsed == 0f ? Mathf.Min(step, 1f / 30f) : step;
+            if (opening)
+            {
+                // 클릭은 가방과 전투로 그대로 전달한다. 빠른 첫 공격은 남은 잔광과 소리만 거둔다.
+                if (dismissAt < 0 && (Pointer.current?.press.wasPressedThisFrame == true ||
+                    Mouse.current?.rightButton.wasPressedThisFrame == true))
+                    dismissAt = elapsed;
+                float fade = dismissAt < 0 ? 1 : 1 - Mathf.SmoothStep(0, 1, (elapsed - dismissAt) / .105f);
+                if (elapsed < BattleCompass.OpeningTime && fade > 0)
+                    compass.Sample(elapsed, root.reduceMotion, fade);
+                else
+                {
+                    compass.Hide();
+                    opening = reveal = false;
+                }
+                return;
+            }
             float x=Mathf.Clamp01(elapsed/Life);
             float enter=Mathf.SmoothStep(0,1,x/.21f);
             float exit=Mathf.SmoothStep(0,1,(x-.71f)/.29f);

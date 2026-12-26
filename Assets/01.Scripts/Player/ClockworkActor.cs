@@ -40,6 +40,7 @@ public sealed class ClockworkActor : MonoBehaviour
     Move move;
     internal bool Attacking => move is Move.Cut or Move.Volley or Move.Spire;
     internal float Progress { get; private set; }
+    internal float FallProgress => move == Move.Fall && duration > 0 ? Mathf.Clamp01(age / duration) : 0;
     internal bool HasSound => bank.Count > 0;
     internal Vector3 ShieldPoint => palm ? palm.position + transform.forward * .065f : transform.position + Vector3.up;
     internal void BindView(Camera camera, UiRoot root) { ui = root; if (fx != null) fx.View = camera; }
