@@ -300,7 +300,15 @@ public sealed partial class BerserkerActor : MonoBehaviour
         if (action == HeavyState)
             rate += .26f * Ease(.525f, .67f, t) * (1 - Ease(.785f, .90f, t));
         else if (action == Back)
-            rate += .334f * Ease(.018f, .161f, t) * (1 - Ease(.544f, .706f, t));
+        {
+            // 어깨로 넘어갈 때 먼저 감고, 양발이 머리를 지나는 구간을 넓힌다.
+            // 검을 뽑는 시점과 복귀 이동 시간은 그대로 둔다.
+            float tuck = Ease(.192f, .307f, t) - Ease(.354f, .495f, t);
+            float roll = Ease(.352f, .491f, t) - Ease(.576f, .657f, t);
+            float rise = Ease(.57f, .681f, t) - Ease(.75f, .848f, t);
+            rate += .334f * Ease(.018f, .161f, t) * (1 - Ease(.544f, .706f, t))
+                  + .31f * tuck - .472f * roll + .36f * rise;
+        }
         actor.speed = restSpeed * rate;
     }
 
@@ -312,7 +320,7 @@ public sealed partial class BerserkerActor : MonoBehaviour
 
     void OnDisable() => EndPace();
 
-    internal void BeginMove(bool close)
+    internal void BeginMove(bool close, bool standing)
     {
         EndPace();
         if (actor && actor.speed > 0)
@@ -325,7 +333,14 @@ public sealed partial class BerserkerActor : MonoBehaviour
         left?.Push();
         right?.Push();
         attacking = true;
-        turnTime = 0;
+        if (standing && turnTime > 0)
+        {
+            // 검기와 균열은 제자리에서 쓴다. 진행 중인 두 번째 발도 준비 동작 안에서 딛는다.
+            float scale = Mathf.Min(1f, .165f / turnTime);
+            turnSpan *= scale;
+            turnTime *= scale;
+        }
+        else turnTime = 0;
         if (close) actor.CrossFadeInFixedTime("Advance", .092f, 0, 0f);
     }
 

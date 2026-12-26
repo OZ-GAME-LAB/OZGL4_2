@@ -8,8 +8,9 @@ internal sealed class BerserkerSounds
     [SerializeField] AudioClip drawSteel, buckle, vault, weight;
     [SerializeField] AudioClip hew, drop, surge, arc, rend, rubble;
     [SerializeField] AudioClip cleave1, cleave2, anvil1, anvil2, sever1, sever2, fault;
-    int cut, slam, wave, rubbleIndex;
-    float began, interval;
+    int cut, slam, wave;
+    bool rolling;
+    float began, travelTime;
     static readonly int Draw = Animator.StringToHash("BattleStart");
     static readonly int Stow = Animator.StringToHash("Victory");
     static readonly int Advance = Animator.StringToHash("Advance");
@@ -29,14 +30,15 @@ internal sealed class BerserkerSounds
         return (++cut & 1) != 0 ? cleave1 : cleave2;
     }
 
-    internal void Reset() => rubbleIndex = 0;
+    internal void Reset() => rolling = false;
 
     internal void Rupture(UiRoot ui, float travel)
     {
         began = Time.time;
-        interval = travel / 3;
-        rubbleIndex = 1;
-        if (ui) ui.PlayAccent(rubble, .72f);
+        travelTime = travel;
+        // 첫 균열이 열리고 다음 갈래가 퍼진 뒤에만 자갈이 한 번 더 구른다.
+        rolling = ui && travel > .16f * Time.timeScale;
+        if (ui) ui.PlayAccent(rubble, .68f);
     }
 
     internal void Tick(UiRoot ui, int id, float from, float to)
@@ -60,12 +62,12 @@ internal sealed class BerserkerSounds
         else if (id == Spin && Pass(.29f)) ui.PlayAccent(arc, .93f);
         else if (id == Lift && Pass(.118f)) ui.PlayAccent(rend, .85f);
 
-        // 지면이 갈라진 네 자리 중 마지막 타격음은 실제 명중할 때만 낸다.
-        if (rubbleIndex == 0) return;
-        float phase = (Time.time - began) / interval;
-        if (phase >= 3 || id != Lift) { Reset(); return; }
-        if (phase < rubbleIndex) return;
-        ui.PlayAccent(rubble, phase < 2 ? .61f : .52f);
-        rubbleIndex = Mathf.FloorToInt(phase) + 1;
+        if (!rolling) return;
+        float age = Time.time - began;
+        if (id != Lift || age >= travelTime - .058f * Time.timeScale) { Reset(); return; }
+        if (age < .53f * travelTime) return;
+        // 실제 도착음에 돌 깨지는 소리가 겹치지 않도록 거리가 짧으면 더 낮춘다.
+        ui.PlayAccent(rubble, Mathf.Lerp(.32f, .47f, Mathf.InverseLerp(.234f, .31f, travelTime)));
+        Reset();
     }
 }

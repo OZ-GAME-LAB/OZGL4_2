@@ -151,7 +151,8 @@ internal sealed partial class AssassinActor : MonoBehaviour
     {
         // 12/26 전찬우 · 막은 뒤 칼을 뒤로 빼는 구간만 압축해 25프레임에 날이 지나간다. AI 검토 시 사용자에게 공유.
         Move.Parry => age + 9f * Ramp(age, 5, 24) * (1 - Ramp(age, 28, 54)),
-        Move.Fire => age - 4.5f * Ramp(age, 53, 68) * (1 - Ramp(age, 68, 78)),
+        // 주문을 뻗은 뒤 오른발 착지와 왼발 회수를 나눠서 받는다.
+        Move.Fire => age - 5.1f * Ramp(age, 54.5f, 70.5f) * (1 - Ramp(age, 70.5f, 78)),
         Move.Cut => age + .84f * Ramp(age, 89, 92) * (1 - Ramp(age, 92, 97)),
         _ => age
     };
@@ -228,11 +229,18 @@ internal sealed partial class AssassinActor : MonoBehaviour
         point = target;
         var aim = Vector3.ProjectOnPlane(point - transform.parent.position, Vector3.up);
         facing = aim.sqrMagnitude > .0001f ? Quaternion.LookRotation(aim) : transform.rotation;
-        extra = Mathf.Max(.24f, aim.magnitude / transform.lossyScale.x - .56f) - 5.83783f;
+        float reach = style == AttackStyle.Melee ? .46f : .56f;
+        extra = Mathf.Max(.24f, aim.magnitude / transform.lossyScale.x - reach) - 5.83783f;
         var mode = style == AttackStyle.Melee ? Move.Cut : style == AttackStyle.Ranged ? Move.Throw : Move.Fire;
         // 투척 프레임(29, 37)에 비행 시간을 더한다. 피해 판정은 명중할 때 한 번만 보낸다.
         impact = mode == Move.Cut ? 43 : mode == Move.Throw ? 43 : 51;
         Begin(mode, mode == Move.Cut ? 3 : 5);
+        if (mode != Move.Cut && turnDuration > 0)
+        {
+            turnAngle = Vector3.SignedAngle(transform.forward, aim, Vector3.up);
+            leftStep.Start();
+            rightStep.Start();
+        }
     }
 
     static float At(float[] track, float f)
@@ -248,8 +256,8 @@ internal sealed partial class AssassinActor : MonoBehaviour
             Move.Cut => At(set.travel, SampleFrame) + extra * At(set.fit, SampleFrame),
             Move.Hurt => At(set.hurt, age),
             Move.Fall => At(set.collapse, age),
-            // 양발이 다시 닿을 때 전진분도 모두 회수한다.
-            Move.Fire => At(set.cast, SampleFrame) * .45f * (1 - Ramp(SampleFrame, 54, 66)),
+            // 발이 떠 있는 동안 전진분을 거둔다. 착지 직전 포즈의 감속을 이동에 두 번 적용하지 않는다.
+            Move.Fire => At(set.cast, SampleFrame) * .45f * (1 - Ramp(age, 52, 69.25f)),
             _ => 0
         };
         // 12/26 전찬우 · 옆에서 들어온 공격도 반격 대상에게 몸을 돌린다. AI 검토 시 사용자에게 공유.

@@ -49,6 +49,15 @@ public sealed class SpellbladeActor : MonoBehaviour
     float turnTime, turnLength;
     bool focused;
     float toeAngleL, toeAngleR, stepL, stepR, weightShift;
+    Vector2 plantedTurn, priorLift;
+    float priorShift;
+
+    void RememberFeet()
+    {
+        plantedTurn = new Vector2(toeAngleL, toeAngleR);
+        priorLift = new Vector2(stepL, stepR);
+        priorShift = weightShift;
+    }
 
     internal bool HasFocus => focused && selected;
 
@@ -61,7 +70,7 @@ public sealed class SpellbladeActor : MonoBehaviour
             if (focused && !mover) host.transform.rotation = neutral;
             focused = false;
             turnLength = 0;
-            toeAngleL = toeAngleR = stepL = stepR = 0f;
+            toeAngleL = toeAngleR = stepL = stepR = weightShift = 0f;
             return;
         }
         if (!focused) neutral = host.transform.rotation;
@@ -76,11 +85,13 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (!selected || !host) return;
         var aim = Vector3.ProjectOnPlane(selected.position - host.transform.position,Vector3.up);
         if (aim.sqrMagnitude < .01f) return;
+        RememberFeet();
         turnFrom = host.transform.rotation;
         turnTo = Quaternion.LookRotation(aim);
         turnTime = 0;
         float delta = Quaternion.Angle(turnFrom,turnTo);
-        turnLength = delta < .1f ? 0f : Mathf.Clamp(.137f + delta*.0047f, .18f, .46f);
+        turnLength = delta < .1f ? (plantedTurn.sqrMagnitude > .04f ? .124f : 0f)
+            : Mathf.Clamp(.137f + delta*.0047f, .18f, .46f);
     }
 
     // 축발을 먼저 고정하고, 반대 발이 체중을 받은 다음에 따라 돌린다.
@@ -90,23 +101,44 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (!host || turnLength <= 0) return;
         turnTime += Time.deltaTime;
         float t = Mathf.Clamp01(turnTime/turnLength);
+        if (mover)
+        {
+            // 공격을 시작해도 들었던 발이 한 프레임에 떨어지지 않도록 한다.
+            float hold = 1 - Ramp(0, 1, t);
+            stepL = priorLift.x * hold;
+            stepR = priorLift.y * hold;
+            weightShift = priorShift * hold;
+            toeAngleL = plantedTurn.x * hold;
+            toeAngleR = plantedTurn.y * hold;
+            if (t >= 1) turnLength = 0;
+            return;
+        }
         var angle = Mathf.DeltaAngle(turnFrom.eulerAngles.y,turnTo.eulerAngles.y);
         float body = Ramp(.025f,.975f,t);
         host.transform.rotation = Quaternion.Slerp(turnFrom,turnTo,body);
         float lead = Ramp(0,.57f,t), trail = Ramp(.43f,1f,t);
         float lift = Mathf.Min(.034f,.00126f*Mathf.Abs(angle));
-        weightShift = .69f * lift * Mathf.Sin(Mathf.PI*t);
+        // 반대쪽 적을 눌렀을 때 각 발이 원래 딛고 있던 방향에서 차례로 회전한다.
+        float remain = 1 - Ramp(0, .108f, turnTime);
+        weightShift = Mathf.Max(priorShift * remain, .69f * lift * Mathf.Sin(Mathf.PI*t));
         float l = angle>0 ? trail : lead, r = angle>0 ? lead : trail;
-        stepL = lift*Mathf.Pow(4*l*(1-l), 1.55f);
-        stepR = lift*Mathf.Pow(4*r*(1-r), 1.55f);
-        toeAngleL = angle*(l-body);
-        toeAngleR = angle*(r-body);
+        float liftL = Mathf.Min(.034f, .00126f * Mathf.Abs(angle - plantedTurn.x));
+        float liftR = Mathf.Min(.034f, .00126f * Mathf.Abs(angle - plantedTurn.y));
+        stepL = Mathf.Max(priorLift.x * remain, liftL * Mathf.Pow(4*l*(1-l), 1.55f));
+        stepR = Mathf.Max(priorLift.y * remain, liftR * Mathf.Pow(4*r*(1-r), 1.55f));
+        toeAngleL = angle*(l-body) + plantedTurn.x * (1-l);
+        toeAngleR = angle*(r-body) + plantedTurn.y * (1-r);
         if (t>=1) turnLength=0;
     }
 
     internal void StartStep(Transform root, Vector3 destination, Quaternion direction)
     {
-        turnLength = 0;
+        if (turnLength > 0)
+        {
+            RememberFeet();
+            turnTime = 0;
+            turnLength = .106f;
+        }
         mover = root;
         origin = root.position;
         contact = destination;

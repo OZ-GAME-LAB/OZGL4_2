@@ -48,7 +48,9 @@ internal sealed class AdventurerMotion : MonoBehaviour
     Quaternion shieldRot, bowRotation;
     float normalSpeed, duration, hit;
     int action;
-    bool started, recovering;
+    bool started, recovering, keepHeading, changingFoot;
+    float transition;
+    Vector2 raised, ground;
     AnimationCurve pace;
     internal bool Performing => enabled && rig && (!started || rig.IsInTransition(0) ||
         rig.GetCurrentAnimatorStateInfo(0).shortNameHash == action);
@@ -62,8 +64,11 @@ internal sealed class AdventurerMotion : MonoBehaviour
         return 4 * u * (1 - u);
     }
 
-    internal void Begin(Animator avatar, PlayerWeaponVisual equipment, AttackStyle style, Vector3 position, Quaternion turn, Vector3 point)
+    internal void Begin(Animator avatar, PlayerWeaponVisual equipment, AttackStyle style, Vector3 position, Quaternion turn, Vector3 point, Turn track)
     {
+        keepHeading = track != null;
+        changingFoot = keepHeading && track.Stepping;
+        raised = changingFoot ? track.Lift : Vector2.zero;
         if (TryGetComponent<AdventurerGuard>(out var guard)) guard.enabled = false;
         rig = avatar;
         root = avatar.transform;
@@ -86,6 +91,8 @@ internal sealed class AdventurerMotion : MonoBehaviour
         swordArm.Bind(rig, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
         shieldArm.Bind(rig, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
 
+        // 돌던 중 공격을 누르면 Bind가 마지막 프레임의 두 발을 이미 기억한다.
+        if (changingFoot) ground = new Vector2(left.stand.y, right.stand.y) - raised;
         gear.Sword.gameObject.SetActive(true);
         gear.Shield.gameObject.SetActive(true);
         bladeMount = Back(gear.Sword);
@@ -97,16 +104,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
         bowScale = gear.Bow.localScale;
         if (action == Shot) gear.Bow.localScale = Vector3.zero;
         var mesh = gear.EquippedBlade;
-        if (mesh)
-        {
-            var b = mesh.localBounds;
-            var e = b.extents;
-            var length = e.x > e.y && e.x > e.z ? Vector3.right * e.x :
-                e.y > e.z ? Vector3.up * e.y : Vector3.forward * e.z;
-            var a = gear.Sword.InverseTransformPoint(mesh.transform.TransformPoint(b.center - length));
-            var z = gear.Sword.InverseTransformPoint(mesh.transform.TransformPoint(b.center + length));
-            localTip = a.sqrMagnitude > z.sqrMagnitude ? a : z;
-        }
+        localTip = mesh ? gear.BladeTip(mesh) : Vector3.zero;
         rig.speed = normalSpeed * pace.Evaluate(0);
         enabled = true;
     }
@@ -176,6 +174,14 @@ internal sealed class AdventurerMotion : MonoBehaviour
         started = true;
         float t = (outgoing ? from : current).normalizedTime;
         float fade = outgoing ? 1 - Ease(.01f, .94f, rig.GetAnimatorTransitionInfo(0).normalizedTime) : 1;
+        // 첫 공격 자세의 보폭이 실릴 때까지 이전 발자국을 이어 받는다.
+        transition = 0;
+        if (changingFoot)
+        {
+            transition = 1 - Ease(.003f, action == Slash ? .05f : action == Shot ? .104f : .195f, t);
+            left.stand.y = ground.x + raised.x * transition;
+            right.stand.y = ground.y + raised.y * transition;
+        }
         if (action == Slash) Melee(t, fade);
         else Shoot(t, fade);
     }
@@ -183,7 +189,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
     void Melee(float t, float fade)
     {
         float step = Step.Evaluate(t);
-        float angle = Window(t, .008f,.18f,.583f,.837f);
+        float angle = keepHeading ? Ease(.008f, .18f, t) : Window(t, .008f,.18f,.583f,.837f);
         float launch = Arc(.05f, .253f, t);
         float hop = Arc(.532f, .806f, t);
         float load = Window(t, .003f,.048f,.057f,.108f);
@@ -255,6 +261,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
 
     void Support(Vector3 shift, Vector3 lf, Vector3 rf, float pin, float weight)
     {
+        pin = Mathf.Lerp(pin, 1f, transition);
         var local = root.InverseTransformPoint(hips.position) + shift * weight;
         // 양쪽 다리가 모두 닿을 수 있는 높이를 먼저 정한다. 무릎이 펴졌다 꺾이는 현상을 막는다.
         if (pin > 0)
@@ -265,8 +272,127 @@ internal sealed class AdventurerMotion : MonoBehaviour
         }
         hips.position = root.TransformPoint(local);
         if (pin <= 0) return;
-        left.Plant(root, lf, pin, -.41f);
-        right.Plant(root, rf, pin, .65f);
+        left.Plant(root, lf, pin, -.41f, transition);
+        right.Plant(root, rf, pin, .65f, transition);
+    }
+
+    // 선택을 바꿀 때만 대기 자세에 보폭을 얹는다. 진행 중인 발을 다음 회전의 시작점으로 삼는다.
+    internal sealed class Turn
+    {
+        readonly Transform root, hips;
+        readonly Quaternion neutral;
+        readonly StepFoot left, right;
+        Transform target;
+        Quaternion from, goal;
+        float elapsed, span, angle;
+        bool pending, rightFirst;
+
+        internal Turn(Animator rig)
+        {
+            root = rig.transform;
+            neutral = root.rotation;
+            hips = rig.GetBoneTransform(HumanBodyBones.Hips);
+            left = new StepFoot(rig, false);
+            right = new StepFoot(rig, true);
+        }
+
+        internal bool Selected => target;
+        internal bool Stepping => span > 0;
+        internal Vector2 Lift => new Vector2(left.lift, right.lift) / root.lossyScale.y;
+
+        internal void Focus(Transform enemy)
+        {
+            if (ReferenceEquals(target, enemy)) return;
+            target = enemy;
+            pending = true;
+        }
+
+        internal void Reset()
+        {
+            if (root) root.rotation = neutral;
+        }
+
+        internal void Update(int pose, bool busy)
+        {
+            if (pose != Idle || busy)
+            {
+                if (span > 0)
+                {
+                    pending = true;
+                    span = 0;
+                    left.Release();
+                    right.Release();
+                }
+                return;
+            }
+            if (pending)
+            {
+                pending = false;
+                var direction = target ? Vector3.ProjectOnPlane(target.position - root.position, Vector3.up) : Vector3.zero;
+                goal = direction.sqrMagnitude > .0001f ? Quaternion.LookRotation(direction) : neutral;
+                from = root.rotation;
+                angle = Mathf.DeltaAngle(from.eulerAngles.y, goal.eulerAngles.y);
+                elapsed = 0;
+                rightFirst = Mathf.Abs(left.lift - right.lift) > .008f ? right.lift > left.lift : angle > 0;
+                left.Begin();
+                right.Begin();
+                span = Mathf.Clamp(.112f + .0026f * Mathf.Abs(angle), .12f, .243f);
+            }
+            if (span <= 0) return;
+            elapsed += Time.deltaTime;
+            float t = Mathf.Min(1, elapsed / span);
+            float body = Ease(.02f, .91f, t);
+            root.rotation = Quaternion.Slerp(from, goal, body);
+            if (t >= 1)
+            {
+                span = 0;
+                left.Release();
+                right.Release();
+                return;
+            }
+            float lead = t / .56f, trail = (t - .44f) / .56f;
+            left.Step(root, angle, body, rightFirst ? trail : lead);
+            right.Step(root, angle, body, rightFirst ? lead : trail);
+            float sway = .28f * (left.lift - right.lift);
+            hips.position += root.right * sway - Vector3.up * (.18f * (left.lift + right.lift));
+            left.Apply();
+            right.Apply();
+        }
+
+        sealed class StepFoot
+        {
+            readonly Limb foot = new();
+            float yaw, previousYaw, previousLift;
+            internal float lift;
+            Vector3 position;
+            Quaternion rotation;
+
+            internal StepFoot(Animator rig, bool right)
+            {
+                if (right) foot.Bind(rig, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
+                else foot.Bind(rig, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot);
+            }
+
+            internal void Begin() { previousYaw = yaw; previousLift = lift; }
+            internal void Release() => yaw = lift = 0;
+
+            internal void Step(Transform root, float angle, float body, float phase)
+            {
+                float t = Ease(0, 1, phase);
+                yaw = Mathf.Lerp(previousYaw, angle, t) - angle * body;
+                float rise = .04f * Ease(3, 29, Mathf.Abs(angle - previousYaw));
+                lift = Mathf.Lerp(previousLift * (1 - t), rise, 4 * t * (1 - t));
+                var arc = Quaternion.AngleAxis(yaw, Vector3.up);
+                position = root.position + arc * (foot.end.position - root.position) + Vector3.up * lift;
+                rotation = arc * foot.end.rotation;
+            }
+
+            internal void Apply()
+            {
+                foot.Place(position, Vector3.zero, 0);
+                foot.end.rotation = rotation;
+            }
+        }
     }
 
     internal sealed class Limb
@@ -293,11 +419,11 @@ internal sealed class AdventurerMotion : MonoBehaviour
             var ground = new Vector2(d.x + offset.x - to.x, d.z + offset.z - to.z);
             return pelvis - d.y + to.y + Mathf.Sqrt(Mathf.Max(.1f, leg * leg - ground.sqrMagnitude));
         }
-        internal void Plant(Transform root, Vector3 anchor, float pin, float angle)
+        internal void Plant(Transform root, Vector3 anchor, float pin, float angle, float carry = 0)
         {
             var rotation = Quaternion.Slerp(end.rotation, root.rotation * flat, pin);
             Place(Vector3.Lerp(end.position, root.TransformPoint(anchor), pin),
-                root.forward + root.right * angle, pin * .87f);
+                root.forward + root.right * angle, pin * .87f * (1 - carry));
             end.rotation = rotation;
         }
         internal void Place(Vector3 to, Vector3 pole, float weight)
@@ -326,21 +452,33 @@ internal sealed class AdventurerMotion : MonoBehaviour
         float draw = bow ? Window(t,.038f,.18f,.197f,.255f) : 0;
         float impulse = (bow ? Window(t,.195f,.257f,.29f,.495f) : Window(t,.437f,.527f,.571f,.752f)) * fade;
         float lean = bow ? -.045f * draw - .072f * impulse : -.071f * Window(t,.16f,.373f,.41f,.505f) + .115f * impulse;
-        var turn = Quaternion.Slerp(startTurn, aim, stance);
+        var turn = Quaternion.Slerp(startTurn, aim, keepHeading ? Ease(0, bow ? .134f : .279f, t) : stance);
         var pivot = Vector3.Scale(right.stand, root.lossyScale);
-        root.SetPositionAndRotation(home + startTurn * pivot - turn * pivot, turn);
+        float settle = keepHeading ? 1 - (bow ? Ease(.52f, .873f, t) : Ease(.659f, .947f, t)) : 1;
+        root.SetPositionAndRotation(home + (startTurn * pivot - turn * pivot) * settle, turn);
         var leftPlant = Vector3.Lerp(left.stand, new Vector3(-.145f,.08f,.31f), stance);
         leftPlant.y += .06f * Arc(0,bow ? .136f : .26f,t);
+
+        // 앞발을 빼는 동안 뒷발에 무게를 남긴다. 주문의 마지막 자세를 풀 때 발끝이 바닥 아래로 가지 않게 한다.
+        float lift = bow ? Arc(.533f, .84f, t) : Arc(.667f, .916f, t);
+        leftPlant.y += (bow ? .032f : .042f) * lift * lift;
+        float placement = bow ? Window(t, .52f, .59f, .815f, .962f)
+                           : Window(t, .659f, .745f, .941f, .982f);
+        float support = Mathf.Max(Mathf.Min(1, stance * 2), placement);
         Support(new Vector3(0, -.036f * stance + .043f * impulse, lean),
-            leftPlant, right.stand, Mathf.Min(1, stance * 2), fade);
+            leftPlant, right.stand, support, fade);
         chest.rotation = Quaternion.AngleAxis((bow ? -7 : 11) * impulse, root.right) * chest.rotation;
         if (bow)
         {
             var hand = swordArm.end;
             var rotation = hand.rotation;
             float hold = Window(t,.01f,.08f,.307f,.564f) * fade;
-            var pull = new Vector3(.065f,1.165f,.242f - .34f * draw - .545f * impulse);
-            swordArm.Place(Vector3.Lerp(hand.position, root.TransformPoint(pull), hold), root.right - root.forward * .38f, hold);
+            // 시위를 놓은 손은 뺨을 지나 어깨 바깥으로 빠진다. 팔꿈치는 손보다 뒤에 남긴다.
+            var pull = new Vector3(.065f + .072f * impulse, 1.165f, .242f - .34f * draw - .409f * impulse);
+            float release = Window(t, .115f, .184f, .345f, .477f);
+            var pole = Vector3.Lerp(root.right - root.forward * .38f,
+                root.right * .54f - root.forward - root.up * .14f, release);
+            swordArm.Place(Vector3.Lerp(hand.position, root.TransformPoint(pull), hold), pole, hold);
             hand.rotation = rotation;
         }
         else
@@ -390,8 +528,9 @@ internal sealed class AdventurerMotion : MonoBehaviour
             var tuck = root.TransformPoint(new Vector3(-.27f,1.04f,.07f));
             wrist = shieldArm.end;
             rotation = wrist.rotation;
-            shieldArm.Place(Vector3.Lerp(wrist.position, tuck, .79f * arc),
-                -root.right - root.up * .68f, arc);
+            // 활을 꺼내며 방패를 넘길 때 손과 팔꿈치 방향이 겹치지 않게 한다.
+            var pole = action == Shot ? -root.up - root.right * .27f : -root.right - root.up * .68f;
+            shieldArm.Place(Vector3.Lerp(wrist.position, tuck, .79f * arc), pole, arc);
             wrist.rotation = rotation;
         }
         if (bladeMount)

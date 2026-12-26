@@ -21,6 +21,7 @@ namespace GameLab.UI
         {
             public AudioClip clip;
             public float time,gain;
+            public bool followBow;
         }
         readonly Note[] notes=new Note[28];
         int notesLeft;
@@ -28,14 +29,19 @@ namespace GameLab.UI
         {
             for(int i=0;i<notesLeft;){
                 var note=notes[i];
-                if(note.time>now){i++;continue;}
+                // 루시아는 가방 아이콘이 먼저 튀어도 실제 화살이 떠나는 순간에 시위 소리를 낸다.
+                bool waiting = note.followBow && swinging
+                    ? swinging.SwingProgress < LuciaMagic.BowReleaseProgress
+                    : note.time > now;
+                if(waiting){i++;continue;}
                 root.PlayAccent(note.clip,note.gain);
                 notes[i]=notes[--notesLeft];
             }
         }
-        void At(float t,AudioClip clip,float gain)
+        void At(float t,AudioClip clip,float gain, bool followBow = false)
         {
-            if(clip && notesLeft<notes.Length)notes[notesLeft++]=new Note{time=reduced?Min(t,.145f):t,clip=clip,gain=gain};
+            if(clip && notesLeft<notes.Length)
+                notes[notesLeft++]=new Note{time=reduced?Min(t,.145f):t,clip=clip,gain=gain,followBow=followBow};
         }
         // 준비와 발사만 가방의 동작에 맞춘다. 명중은 BattleImpact에서 실제 피해 발생 시점에 한 번 낸다.
         bool ScoreAdventurer(ItemSounds s, float hit)
@@ -131,7 +137,8 @@ namespace GameLab.UI
                     if (!sword)
                     {
                         At(exchangeShot?Launch*.21f:0,bow?s.draw:s.lockBolt,bow?.34f:.53f);
-                        At(Launch-(exchangeShot?.003f:.03f),bow?s.bow:s.crossbow,.94f);
+                        At(Launch-(exchangeShot?.003f:.03f),bow?s.bow:s.crossbow,.94f,
+                            followBow: rose && !InfiniteStrike && !reduced);
                     }
                     else if (!authored) At(Launch*.81f,s.sweep,.73f);
                     if(passageTime>0)

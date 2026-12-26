@@ -18,6 +18,18 @@ public class PlayerWeaponVisual : MonoBehaviour
 
     internal MeshRenderer EquippedBlade => _sword ? _sword.GetComponentInChildren<MeshRenderer>() : null;
 
+    // 검기와 강화광이 같은 날끝을 따라가도록 장착된 검의 로컬 좌표로 구한다.
+    internal Vector3 BladeTip(MeshRenderer blade)
+    {
+        var b = blade.localBounds;
+        var e = b.extents;
+        var length = e.x > e.y && e.x > e.z ? Vector3.right * e.x :
+            e.y > e.z ? Vector3.up * e.y : Vector3.forward * e.z;
+        var a = Sword.InverseTransformPoint(blade.transform.TransformPoint(b.center - length));
+        var z = Sword.InverseTransformPoint(blade.transform.TransformPoint(b.center + length));
+        return a.sqrMagnitude > z.sqrMagnitude ? a : z;
+    }
+
     public AttackStyle CurrentStyle
     {
         get { return _currentStyle; }

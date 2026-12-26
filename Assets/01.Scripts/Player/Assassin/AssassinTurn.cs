@@ -119,6 +119,18 @@ internal sealed partial class AssassinActor
     void ReleaseTurn(float dt)
     {
         if (turnDuration <= 0) return;
+        if (action is Move.Throw or Move.Fire)
+        {
+            // 투척 직전 반대쪽을 고르면 몸을 돌리는 11프레임 안에 두 번째 발도 딛는다.
+            float t = age / 11;
+            if (t >= 1) { ClearTurn(); return; }
+            float body = Ramp(t, 0, 1);
+            float first = t / .5f, second = (t - .32f) / .68f;
+            leftStep.Step(turnAngle, body, turnAngle > 0 ? second : first);
+            rightStep.Step(turnAngle, body, turnAngle > 0 ? first : second);
+            PoseTurn();
+            return;
+        }
         float release = dt / .074f;
         SettleFoot(leftStep);
         SettleFoot(rightStep);

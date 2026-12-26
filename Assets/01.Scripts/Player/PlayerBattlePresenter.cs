@@ -201,6 +201,7 @@ public class PlayerBattlePresenter : MonoBehaviour
         bool spellbladeContact = _playerAnimation && _playerAnimation.Spellblade;
         // 루시아는 찌르기와 내려찍기의 검 끝이 만나는 높이를 기준으로 삼는다.
         bool luciaMelee = style == AttackStyle.Melee && _playerAnimation && _playerAnimation.Lucia;
+        bool thrustAtKnight = luciaMelee && !_playerAnimation.Lucia.WillDive && unit.TryGetComponent<KnightVeil>(out _);
         float contactHeight = luciaMelee
             ? Mathf.Clamp(hit.y - origin.y, .65f, .92f)
             : Mathf.Clamp(hit.y - origin.y, .82f, 1.28f);
@@ -208,7 +209,11 @@ public class PlayerBattlePresenter : MonoBehaviour
         bool adventurer = _playerAnimation && _playerAnimation.Adventurer == 1;
         bool adventurerMelee = (adventurer || knight) && style == AttackStyle.Melee;
         if (adventurerMelee) contactHeight = knight ? ClockworkActor.EdgeHeight : Mathf.Clamp(hit.y - origin.y, .97f, 1.17f);
-        bool bossContact = _playerAnimation && (_playerAnimation.Lucia || spellbladeContact || adventurer || knight) &&
+        // 흑룡에게 대검을 내릴 때 주둥이와 꼬리를 제외하고 날이 지나는 높이의 몸통을 쓴다.
+        bool greatSlam = style == AttackStyle.Melee && _playerAnimation && _playerAnimation.Berserker &&
+            unit.Grade == MonsterGrade.FinalBoss;
+        if (greatSlam) contactHeight = Mathf.Clamp(hit.y - origin.y, .65f, 1.55f);
+        bool bossContact = _playerAnimation && (_playerAnimation.Lucia || spellbladeContact || adventurer || knight || greatSlam) &&
             unit.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
         if (bossContact)
         {
@@ -220,6 +225,9 @@ public class PlayerBattlePresenter : MonoBehaviour
         var profile = bladeMelee ? unit.GetComponent<MonsterSpeedProfile>() : null;
         bool longBody = profile && profile.dragonVfx;
         bool guardGear = profile && profile.contactMeshes?.Length > 0 && unit.TryGetComponent<FishmanRelic>(out _);
+        // 쌍검의 교차점에 맞춘다. 흑룡은 앞발 사이로 들어가지 않도록 가슴 아래쪽을 기준으로 삼는다.
+        bool twinCut = style == AttackStyle.Melee && _playerAnimation && _playerAnimation.Assassin;
+        if (twinCut) contactHeight = unit.Grade == MonsterGrade.FinalBoss ? 1.40f : 1.16f;
         var bodyFront = float.PositiveInfinity;
         var nearest = float.PositiveInfinity;
         using var skinsLease = UnityEngine.Pool.ListPool<SkinnedMeshRenderer>.Get(out var skins);
@@ -230,14 +238,23 @@ public class PlayerBattlePresenter : MonoBehaviour
             if (!skin.enabled || !skin.sharedMesh || !skin.gameObject.activeSelf) continue;
             if (unit.gameObject.activeInHierarchy && !skin.gameObject.activeInHierarchy) continue;
             if (!_contactMesh) _contactMesh = new Mesh { name = "Melee contact" };
-            // 보스와 루시아의 검은 localToWorldMatrix에서 모델 배율을 한 번만 반영한다.
-            skin.BakeMesh(_contactMesh, useScale: luciaMelee || bossContact);
+            // 쌍검도 보스와 루시아처럼 모델 배율을 맞춰서 타격점을 찾는다.
+            skin.BakeMesh(_contactMesh, useScale: luciaMelee || bossContact || twinCut);
             _contactMesh.GetVertices(vertices);
             var toStrike = frame * skin.localToWorldMatrix;
             bool body = guardGear && System.Array.IndexOf(profile.contactMeshes, skin.name) >= 0;
             for (int i = 0; i < vertices.Count; i++)
             {
                 var point = toStrike.MultiplyPoint3x4(vertices[i]);
+                if (twinCut)
+                {
+                    float side = Mathf.Abs(point.x);
+                    float height = Mathf.Abs(point.y - contactHeight);
+                    if (side > .52f || height > .455f) continue;
+                    float margin = Mathf.Max(0, side - .16f) + Mathf.Max(0, height - .155f);
+                    nearest = Mathf.Min(nearest, point.z + 1.07f * margin);
+                    continue;
+                }
                 if (bossContact)
                 {
                     // 몸통 아래 빈틈 너머의 꼬리나 높이 든 날개를 찍지 않도록 검끝 주변만 쓴다.
@@ -260,6 +277,8 @@ public class PlayerBattlePresenter : MonoBehaviour
                 }
                 if (luciaMelee)
                 {
+                    // 한쪽으로 내민 기사의 검에 찌르기가 멈추지 않게, 검끝이 지나는 갑옷 부분을 찾는다.
+                    if (thrustAtKnight && (Mathf.Abs(point.x) > .2f || Mathf.Abs(point.y - contactHeight) > .24f)) continue;
                     // 방패 끝이 검의 경계를 넘나들 때도 정지 위치가 튀지 않게 한다.
                     // 검의 축에서 멀수록 뒤로 물러나는 거리를 줄인다.
                     float side = Mathf.Max(0f, Mathf.Abs(point.x) - .45f);
@@ -273,6 +292,12 @@ public class PlayerBattlePresenter : MonoBehaviour
                 nearest = Mathf.Min(nearest, point.z);
                 if (body) bodyFront = Mathf.Min(bodyFront, point.z);
             }
+        }
+        if (twinCut)
+        {
+            if (!float.IsFinite(nearest)) return hit;
+            float inset = unit.Grade == MonsterGrade.FinalBoss ? .04f : .08f;
+            return origin + forward * Mathf.Clamp(nearest + inset, 0f, axis.magnitude) + Vector3.up * contactHeight;
         }
         if (bossContact)
         {

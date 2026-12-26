@@ -818,10 +818,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // 클릭, 도발, 사망에 따른 자동 선택을 같은 방향 전환 경로로 보낸다.
     private void FocusPlayer(int slot)
     {
-        if (!playerStatus || !playerStatus.TryGetComponent<PlayerAnimation>(out var pose) ||
-            // 12/26 전찬우 · 추가 모험가의 대상 전환과 기계기사 코어의 첫 타격 연결. AI 검토 시 사용자에게 공유.
-            // (!pose.Spellblade && !pose.Lucia)) return;
-            (!pose.Spellblade && !pose.Lucia && !pose.Berserker && !pose.Clockwork && !pose.Assassin)) return;
+        // 12/26 전찬우 · 추가 모험가의 대상 전환과 기계기사 코어의 첫 타격 연결. AI 검토 시 사용자에게 공유.
+        // (!pose.Spellblade && !pose.Lucia)) return;
+        if (!playerStatus || !playerStatus.TryGetComponent<PlayerAnimation>(out var pose)) return;
 
         var enemy = slot >= 0 && battleDemo && battleDemo.Stage != null ? battleDemo.Stage.GetUnit(slot) : null;
         var target = enemy ? enemy.transform : null;
@@ -829,7 +828,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         else if (pose.Clockwork) pose.Clockwork.Focus(target, hud ? hud.GroundMarker : null);
         else if (pose.Assassin) pose.Assassin.Focus(target);
         else if (pose.Berserker) pose.Berserker.Focus(target);
-        else pose.Lucia.Focus(target);
+        else if (pose.Lucia) pose.Lucia.Focus(target);
+        else pose.FocusAdventurer(target);
     }
 
     // 대상 선택을 비우고 표시를 끈다 (전투 끝·HUD 내릴 때)

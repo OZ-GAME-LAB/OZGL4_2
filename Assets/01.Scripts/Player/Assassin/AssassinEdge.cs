@@ -61,8 +61,8 @@ sealed class DrawSet{
     struct Swap {public Renderer obj; public Material[] original,fade;}
     List<Swap> swaps=new List<Swap>();
     List<Material> cover=new List<Material>();
-    struct Blade { public Vector3 near,tip;public float power; }
-    List<Blade>[] twins={new List<Blade>(12),new List<Blade>(12)};
+    struct Blade { public Vector3 near,tip;public float power,frame; }
+    readonly List<Blade>[] twins={new List<Blade>(18),new List<Blade>(18)};
     static readonly float[] bands={0,.13f,.43f,.69f,.79f,.835f,.865f,.9f,1f};
     static readonly float[] opacity={0,.065f,.21f,.34f,.55f,.96f,.87f,.36f,0};
     static readonly Color moss=new Color(.017f,.128f,.121f);
@@ -120,22 +120,40 @@ sealed class DrawSet{
     static Vector3 Cat(Vector3 a,Vector3 b,Vector3 c,Vector3 d,float t){
        return b+.5f*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*b-a-3*c+d)));
     }
-    void Edge(Transform hand,int which,float f,float gate){
+    void Edge(Transform hand,int which,float f,float gate,bool cut){
        var near=hand.TransformPoint(new Vector3(which==0?-.036f:.036f,.068f,-.098f));
        var tip=hand.TransformPoint(new Vector3(which==0?-.014f:.059f,.068f,-.366f));
        var line=twins[which];
-       float speed=line.Count==0?0:Vector3.Distance(tip,line[0].tip);
-       float power=gate*Mathf.Lerp(.25f,1f,Gate(speed,.055f,.29f));
-       if(line.Count>0&&speed>1.12f)line.Clear();
-       line.Insert(0,new Blade{near=near,tip=tip,power=power});
-       if(line.Count>8)line.RemoveAt(8);
+       // 근접 베기는 원본 클립의 프레임을 기준으로 한다. 저사양에서도 빠른 검끝이 순간이동으로 처리되지 않는다.
+       const float life=5.8f;
+       // 3배속 30fps에서는 한 번에 원본 6프레임을 지난다. 한 구간은 남겨서
+       // 5.8프레임까지만 그린다. 동작이 바뀌면 Begin에서 두 목록을 비운다.
+       if(cut && line.Count>0 && (f<line[0].frame || f-line[0].frame>life*2f))line.Clear();
+       // 히트스톱에서 같은 자세가 여러 번 들어오면 맨 앞의 표본만 갱신한다.
+       if(cut && line.Count>0 && (f-line[0].frame<.0001f ||
+           line.Count>1 && f-line[1].frame<.83f))line.RemoveAt(0);
+       float dt=cut && line.Count>0 ? Mathf.Max(.125f,f-line[0].frame) : 1f;
+       float distance=line.Count==0?0:Vector3.Distance(tip,line[0].tip);
+       float power=gate*Mathf.Lerp(.25f,1f,Gate(distance/dt,.055f,.29f));
+       // 60fps보다 조밀한 표본에서는 기존 순간이동 기준을 더 좁히지 않는다.
+       if(distance>1.12f*Mathf.Clamp(dt,1f,3f))line.Clear();
+       line.Insert(0,new Blade{near=near,tip=tip,power=power,frame=f});
+       if(cut)
+       {
+           while(line.Count>3 && f-line[line.Count-3].frame>=life)
+               line.RemoveAt(line.Count-1);
+       }
+       else if(line.Count>8)line.RemoveAt(8);
        if(line.Count<2||gate==0 && line.TrueForAll(Empty))return;
-       float life=5.8f;
        int seg=0;
        for(int i=0;i<line.Count-1;i++){
           var a=line[Mathf.Max(i-1,0)];var b=line[i];var c=line[i+1];var d=line[Mathf.Min(i+2,line.Count-1)];
-          for(int j=0;j<6;j++,seg++){
-             float u=j/6f,age=(i+u)/life;
+          // 같은 시간 폭에는 같은 수의 띠를 그려 고주사율에서 정점이 불어나지 않게 한다.
+          if(cut && f-b.frame>=life)break;
+          int detail=cut ? Mathf.Clamp(Mathf.RoundToInt((b.frame-c.frame)*6),1,15) : 6;
+          for(int j=0;j<detail;j++,seg++){
+             float u=(float)j/detail;
+             float age=(cut ? f-Mathf.Lerp(b.frame,c.frame,u) : i+u)/life;
              var from=Cat(a.near,b.near,c.near,d.near,u);
              var to=Cat(a.tip,b.tip,c.tip,d.tip,u);
              float amount=Mathf.Lerp(b.power,c.power,u)*(1-Gate(age,0,1));
@@ -250,8 +268,8 @@ sealed class DrawSet{
             fog.Flush();
             wisp.Flush();
         }
-        Edge(left,0,f,strength);
-        Edge(right,1,f,strength);
+        Edge(left,0,f,strength,actionMist);
+        Edge(right,1,f,strength,actionMist);
         if (riposte != default) ReturnBlade(f, riposte);
         trail.Flush();
         light.Flush();

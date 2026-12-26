@@ -68,6 +68,17 @@ public class PlayerAnimation : MonoBehaviour
     // internal int Adventurer => Clockwork ? 2 : Lucia ? LuciaActor.Number : Spellblade ? 3 : 1;
     internal int Adventurer => Assassin ? 6 : Berserker ? 5 : Clockwork ? 2 : Lucia ? LuciaActor.Number : Spellblade ? 3 : 1;
 
+    AdventurerMotion.Turn _turn;
+    internal AdventurerMotion.Turn ActiveTurn => _turn != null && _turn.Selected ? _turn : null;
+
+    internal void FocusAdventurer(Transform target)
+    {
+        if (!target && _turn == null) return;
+        if (!_animator || !_animator.isHuman || _animator.transform != transform) return;
+        _turn ??= new AdventurerMotion.Turn(_animator);
+        _turn.Focus(target);
+    }
+
     AdventurerGuard _guard;
     internal AdventurerGuard Guard
     {
@@ -87,6 +98,8 @@ public class PlayerAnimation : MonoBehaviour
 
     public void SetVisualAnimator(Animator animator)
     {
+        _turn?.Reset();
+        _turn = null;
         if (_guard) _guard.enabled = false;
         Berserker = animator.GetComponent<BerserkerActor>();
         Clockwork = animator.GetComponent<ClockworkActor>();
@@ -124,6 +137,8 @@ public class PlayerAnimation : MonoBehaviour
 
     private void OnDisable()
     {
+        _turn?.Reset();
+        _turn = null;
         if (_guard) _guard.enabled = false;
         if (_playerStatus == null)
         {
@@ -313,6 +328,12 @@ public class PlayerAnimation : MonoBehaviour
         {
             _animator.ResetTrigger(_guardHitHash);
             _animator.ResetTrigger(_guardBreakHash);
+            if (Lucia && hpDamage <= 0)
+            {
+                // 막기 성공 시 방어 자세에서 양발을 벌리는 구간만 부드럽게 잇는다.
+                _animator.CrossFadeInFixedTime("Base Layer.GuardHit", .14f, 0, 0f);
+                return;
+            }
             _animator.SetTrigger(hpDamage > 0 ? _guardBreakHash : _guardHitHash);
             return;
         }
@@ -348,6 +369,8 @@ public class PlayerAnimation : MonoBehaviour
         if (!_animator || !_animator.isActiveAndEnabled || Clockwork || Assassin || !_animator.runtimeAnimatorController) return;
         var state = _animator.IsInTransition(0) ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
         int pose = state.shortNameHash;
+        if (_turn != null && !_isBattleOver)
+            _turn.Update(pose, _animator.IsInTransition(0) || (_guard && _guard.enabled));
         if (pose == _lastPose) return;
 
         string cue = null;

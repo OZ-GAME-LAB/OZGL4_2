@@ -76,12 +76,15 @@ public sealed partial class BerserkerActor
 
     void Face(float dt)
     {
-        if (!attacking && turnTime > 0)
+        if (turnTime > 0)
         {
             turnTime = Mathf.Max(0, turnTime - dt);
             float t = 1f - turnTime / turnSpan;
             float body = Ease(.025f, .958f, t);
-            host.transform.rotation = Quaternion.Slerp(turnFrom, turnTo, body);
+            // 공격 중에는 돌진 코드가 정한 몸 방향에 발의 진행률만 맞춘다.
+            if (!attacking) host.transform.rotation = Quaternion.Slerp(turnFrom, turnTo, body);
+            else if (Mathf.Abs(angle) > .1f)
+                body = Mathf.InverseLerp(0, angle, Mathf.DeltaAngle(turnFrom.eulerAngles.y, host.transform.eulerAngles.y));
             float first = t / .532f, second = (t - .468f) / .532f;
             left?.Pivot(angle, body, rightFirst ? second : first);
             right?.Pivot(angle, body, rightFirst ? first : second);

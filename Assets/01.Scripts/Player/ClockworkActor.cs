@@ -233,6 +233,15 @@ public sealed class ClockworkActor : MonoBehaviour
             Begin(Move.Cut, "SetFeet", .064f, .06f);
         }
         else Begin(style == AttackStyle.Ranged ? Move.Volley : Move.Spire, "SetFeet", .122f, .089f);
+        // 적을 바꾸며 누른 경우에만 남은 보폭을 준비 동작에 포갠다.
+        if (turnDuration > 0 && Quaternion.Angle(turnTo, facing) < 3f)
+        {
+            float phaseAtClick = turnTime / turnDuration;
+            float available = style == AttackStyle.Melee ? .131f : .172f;
+            turnDuration = Mathf.Min(turnDuration, available / Mathf.Max(.01f, 1 - phaseAtClick));
+            turnTime = phaseAtClick * turnDuration;
+            turnTo = facing;
+        }
         Sound("Set", .65f);
     }
 
@@ -298,7 +307,7 @@ public sealed class ClockworkActor : MonoBehaviour
         }
         Begin(Move.Shield, "SetFeet", source ? .076f : .09f);
         raised = source;
-        Sound("Set", .43f);
+        if (!raised) Sound("Set", .43f);
     }
 
     internal void Receive(int blocked, int damage)
@@ -453,6 +462,11 @@ public sealed class ClockworkActor : MonoBehaviour
             leftStep.Start();
             rightStep.Start();
         }
+        ContinueTurn(dt);
+    }
+
+    void ContinueTurn(float dt)
+    {
         turnTime += dt;
         float t = Mathf.Min(1, turnTime / turnDuration);
         float body = Ramp(t, .025f, .93f);
@@ -504,9 +518,11 @@ public sealed class ClockworkActor : MonoBehaviour
         }
         else
         {
-            if (move == Move.Shield || Attacking) Face(facing, dt);
+            bool followStep = Attacking && turnDuration > 0 && Quaternion.Angle(turnTo, facing) < .01f;
+            if (!followStep && (move == Move.Shield || Attacking)) Face(facing, dt);
             Tick(dt);
-            ReleaseTurn(dt);
+            if (followStep && turnDuration > 0) ContinueTurn(dt);
+            else ReleaseTurn(dt);
         }
         fx.Draw(dt, ui && ui.reduceMotion, hand.position, hand.TransformPoint(tipLocal),
             ShieldPoint, chest.position, point, move == Move.Fortify ? salute : frame, EffectMove, shieldOpen);
@@ -561,8 +577,18 @@ public sealed class ClockworkActor : MonoBehaviour
         if (time < start + glide) return Mathf.Lerp(lift, plant, t);
         float v = Mathf.Clamp01((time - start - glide) / tail);
         if (!back) return landing.Evaluate(v);
-        return plant + 24 * v - (24 - speed * tail) * v * (1 - v) * (1 - v);
+        // 착지 직전의 재생 속도를 그대로 받고, 발이 닿은 뒤에만 속도를 바꾼다.
+        float after = v * tail;
+        return recoil.Evaluate(after) + (speed - 72) * after * (1 - Ramp(after, 0, .043f));
     }
+
+    // 29~35프레임에서 무릎이 펴지며 검끝도 내려온다. 마지막 손목 반동은 발 정리와 겹친다.
+    static readonly AnimationCurve recoil = new(
+        new Keyframe(0, 23, 72, 72), new Keyframe(.027f, 25.74f, 115, 115),
+        new Keyframe(.055f, 28.66f, 85, 85), new Keyframe(.081f, 30.77f, 64, 64),
+        new Keyframe(.115f, 32.65f, 54, 54), new Keyframe(.143f, 34.16f, 44, 44),
+        // 왼손이 반대 방향으로 꺾이기 전 지점에서 대기 동작을 이어 받는다.
+        new Keyframe(.18f, 35.2f, 0, 0));
 
     // 발을 바꿔 디딜 때와 명중 직후는 길게, 검을 당기는 구간은 짧게 쓴다.
     static readonly AnimationCurve sweep = new(
@@ -586,6 +612,8 @@ public sealed class ClockworkActor : MonoBehaviour
         bool complete = t >= 1;
         if (phase == 3)
         {
+            if (move == Move.Cut && outgoing >= 0)
+                clips[outgoing].SetTime(recoil.Evaluate(Settle + age) / 30.0);
             Sample(16 * t, age);
             if (complete)
             {
@@ -698,7 +726,13 @@ public sealed class ClockworkActor : MonoBehaviour
         float lift = raised ? .16f : .18f;
         float open = lift + .064f;
         float lower = raised ? duration - .26f : .40f;
-        if (time >= open && time - dt < open) Sound("Brace", .85f);
+        // 방어 시전의 긴 종소리는 한 번만 쓴다. 적을 받을 때는 팔을 드는 소리와 짧은 잠금음만 낸다.
+        if (raised && time >= lift - .081f && time - dt < lift - .081f) Sound("Recoil", .48f);
+        if (time >= open && time - dt < open)
+        {
+            if (raised) Sound((guardCount & 1) == 0 ? "Notch2" : "Notch1", .68f);
+            else Sound("Brace", .85f);
+        }
         shieldOpen = Ramp(time, open, open + .117f) * (1 - Ramp(time, lower - .035f, lower + .115f));
         Sample(time < lower ? 16 * Ramp(time, 0, lift) : 38 + 21 * Ramp(time, lower, duration), age);
     }
@@ -706,6 +740,6 @@ public sealed class ClockworkActor : MonoBehaviour
     void Recover()
     {
         phase = 3;
-        To("EaseFeet", .156f, .078f);
+        To("EaseFeet", .156f, move == Move.Cut ? .15f : .078f);
     }
 }

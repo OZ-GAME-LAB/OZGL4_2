@@ -151,6 +151,7 @@ public class PlayerAttackMotion : MonoBehaviour
             ? CalculateAttackPosition(homePosition, targetPoint, adventurer)
             : homePosition;
         // 12/20 전찬우 · 선택한 적을 향해 돌진 후 원래 방향으로 복귀 · AI 검토 시 사용자에게 공유
+        var track = adventurer ? _playerAnimation.ActiveTurn : null;
         Quaternion homeRotation = _moveRoot.rotation;
         var aim = Vector3.ProjectOnPlane(targetPoint - homePosition, Vector3.up);
         Quaternion attackRotation = aim.sqrMagnitude > .0001f ? Quaternion.LookRotation(aim) : homeRotation;
@@ -175,7 +176,7 @@ public class PlayerAttackMotion : MonoBehaviour
                 if (selfDriven) _playerAnimation.PlayAttack(style);
                 else if (adventurer)
                 {
-                    _form.Begin(rig, equipment, style, attackPosition, attackRotation, targetPoint);
+                    _form.Begin(rig, equipment, style, attackPosition, attackRotation, targetPoint, track);
                     _playerAnimation.PlayAttack(style);
                 }
                 else if (step || lucia)
@@ -188,7 +189,8 @@ public class PlayerAttackMotion : MonoBehaviour
                 else
                 {
                     if (heavy) heavy.BeginMove(style == AttackStyle.Melee &&
-                        Vector3.Distance(homePosition, attackPosition) > BerserkerActor.RunThreshold);
+                        Vector3.Distance(homePosition, attackPosition) > BerserkerActor.RunThreshold,
+                        style != AttackStyle.Melee);
                     await DashAsync(homePosition, attackPosition, homeRotation, attackRotation, token);
                 }
                 await WaitImpactAsync(token);
@@ -233,7 +235,7 @@ public class PlayerAttackMotion : MonoBehaviour
                 {
                     // 12/20 전찬우 · 공격 취소 시에도 원래 위치와 방향 복구 · AI 검토 시 사용자에게 공유
                     // _moveRoot.position = homePosition;
-                    var finish = step && step.HasFocus && !token.IsCancellationRequested ? attackRotation : homeRotation;
+                    var finish = (track != null || (step && step.HasFocus)) && !token.IsCancellationRequested ? attackRotation : homeRotation;
                     _moveRoot.SetPositionAndRotation(homePosition, finish);
                 }
                 if (step)
