@@ -86,6 +86,12 @@ namespace GameLab.UI
                 "sun"     => (new Vector4(240,24,29,25),0),       // inset disc
                 "letter"  => (new Vector4(64,104,17,17),6),       // pressed wax
                 "watch"   => (Vector4.zero,5),       // balance wheel
+                "hero" => (new Vector4(252,5,44,30),0),
+                "clock" => (new Vector4(240,43,22,19),1),
+                "spell" => (new Vector4(451,9,27,24),2),
+                "lucia" => (new Vector4(240,24,40,29),0),
+                "fury" => (new Vector4(407,9,50,11),1),
+                "shade" => (new Vector4(219,92,21,13),2),
                 _ => (Vector4.zero,0)
             };
             int movement=id switch {
