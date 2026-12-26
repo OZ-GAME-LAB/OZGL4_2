@@ -173,6 +173,16 @@ namespace GameLab.UI
                 paint=Layer("Relief • pigment",w,h,RenderTextureFormat.ARGB32,Mathf.Max(1,msaa));
                 finish.SetTexture("_Joints",hinges);
                 finish.SetTexture("_RelicArt",art);
+                if(id=="theatre"){
+                    var parts=Resources.Load<Texture2D>(Folder+"theatre_parts");
+                    if(!parts)throw new InvalidDataException("Missing puppet theatre");
+                    finish.SetTexture("_TheatreParts",parts);
+                }
+                if(id=="hour"){
+                    var mask=Resources.Load<Texture2D>(BagRelief.Folder+"hour_shape");
+                    if(!mask||mask.width!=art.width||mask.height!=art.height)throw new System.InvalidOperationException("Silhouette and painting must align");
+                    finish.SetTexture("_HourSilhouette",mask);
+                }
                 finish.SetTexture("_DepthRelief",depth);
                 finish.SetVector("_Window",new Vector4(view.x,view.y,1/view.width,1/view.height));
                 finish.SetVector("_Frame",new Vector4(1f/w,1f/h,h/view.height,0));

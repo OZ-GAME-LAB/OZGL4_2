@@ -50,6 +50,7 @@ Shader "GameLab/Dressing/Enamelled charm"
                 float3 gold=float3(1.,.79,.44);
                 float3 light=(_Grain.rgb*.32)*stroke(side,_Grain.w)*edge;
                 if(p.y<.235) return light;
+                if(motif>=10) return light+gold*edge*warm*stroke(side-.045,.06)*.18;
                 if(motif==0){
                     // Ivory vanes catch the light on alternating ridges.
                     float vane=.56*p.x+.36-p.y;

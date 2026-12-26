@@ -13,6 +13,8 @@ namespace GameLab.UI
         void Scatter()
         {
             switch(id){
+                case "theatre":TheatreLights();break;
+                case "hour":HourMist();break;
                 case "light":Wind();break;
                 case "dark":Filings();break;
                 case "myth":Water();break;

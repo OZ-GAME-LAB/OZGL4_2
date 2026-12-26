@@ -1,10 +1,34 @@
-#if !defined(RELIC_WITCH) && !defined(RELIC_MYTH) && !defined(RELIC_DARK) && !defined(RELIC_COSMOS) && !defined(RELIC_LIGHT)
+#if !defined(RELIC_THEATRE) && !defined(RELIC_HOUR) && !defined(RELIC_WITCH) && !defined(RELIC_MYTH) && !defined(RELIC_DARK) && !defined(RELIC_COSMOS) && !defined(RELIC_LIGHT)
 // Unity also parses the shared vertex stage without fragment keywords.
 #define RELIC_LIGHT 1
 #endif
 #if defined(RELIC_LIGHT)
 static const float4 ZIP=float4(522,419,0.0019,92);
 static const float2 artExtent=float2(1045.,1505.);
+#elif defined(RELIC_THEATRE)
+static const float4 ZIP=float4(513.,445.5,.00189,86.);
+static const float2 artExtent=float2(1024.,1536.);
+static const float2 IRIS=float2(511.,353.);
+static const float4 GAP=float4(379.,648.,352.,347.);
+static const float4 RIM=float4(33.4,45.5,6.,-1.);
+static const float2 RADIUS=float2(48.5,48.5);
+static const float3 LID=float3(.485,.083,.054);
+static const float3 GLIMMER=float3(.993,.554,.146);
+static const float3 ALLOY0=float3(.162,.054,.014);
+static const float3 ALLOY1=float3(.986,.655,.282);
+static const float3 WEAVE=float3(.25,.029,.042);
+#elif defined(RELIC_HOUR)
+static const float4 ZIP=float4(488.,428.,.00223,103.);
+static const float2 artExtent=float2(1024.,1536.);
+static const float2 IRIS=float2(511.5,344.);
+static const float4 GAP=float4(373.,653.,346.,340.);
+static const float4 RIM=float4(29.2,39.4,6.,-1.);
+static const float2 RADIUS=float2(47.2,47.);
+static const float3 LID=float3(.565,.132,.037);
+static const float3 GLIMMER=float3(.982,.49,.088);
+static const float3 ALLOY0=float3(.173,.062,.012);
+static const float3 ALLOY1=float3(.982,.642,.286);
+static const float3 WEAVE=float3(.026,.197,.21);
 #elif defined(RELIC_DARK)
 static const float4 ZIP=float4(516,446.9,0.00196,98);
 static const float2 artExtent=float2(1034.,1520.);
@@ -294,6 +318,10 @@ float3 hammered(float3 n, float2 q,float kind){
 
 #if defined(RELIC_LIGHT)
 #include "InlayLight.hlsl"
+#elif defined(RELIC_THEATRE)
+#include "InlayTheatre.hlsl"
+#elif defined(RELIC_HOUR)
+#include "InlayHour.hlsl"
 #elif defined(RELIC_DARK)
 #include "InlayDark.hlsl"
 #elif defined(RELIC_MYTH)

@@ -29,7 +29,7 @@ Shader "GameLab/Dressing/CarvedRelief"
             ZWrite On ZTest LEqual
             HLSLPROGRAM
             #pragma target 4.5
-            #pragma multi_compile_local_fragment RELIC_LIGHT RELIC_DARK RELIC_MYTH RELIC_COSMOS RELIC_WITCH
+            #pragma multi_compile_local_fragment RELIC_LIGHT RELIC_DARK RELIC_MYTH RELIC_COSMOS RELIC_WITCH RELIC_HOUR RELIC_THEATRE
             #pragma vertex castRelief
             #pragma fragment shadeRelief
             #include "ReliefFinish.hlsl"

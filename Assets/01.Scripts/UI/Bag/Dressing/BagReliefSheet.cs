@@ -38,6 +38,13 @@ namespace GameLab.UI
         static readonly Vector2[] Closed={
             new(0f,2f),new(180f,1f),new(190f,9f),new(202f,5f),new(213f,24f),new(229f,38f),
             new(248f,65f),new(260f,87f),new(298f,85f),new(384f,87f)};
+        static readonly Vector2[] Curtain={
+            new(0,1),new(198,1),new(203,2),new(206,9),new(216,15),new(226,30),
+            new(244,34),new(260,43),new(272,64),new(286,97),new(356,97)};
+        static readonly Vector2[] Veil={
+            new(0f,1.7f),new(153f,1.5f),new(160f,2.6f),new(173f,3.2f),new(177f,9f),
+            new(184f,17f),new(192f,21f),new(201f,25f),new(213f,36f),new(231f,43f),
+            new(242f,40f),new(249f,37f),new(258f,34f),new(286f,30f),new(384f,32f)};
         static readonly Vector2[] Wing={
             new(0f,2f),new(174f,1f),new(187f,11f),new(196f,28f),new(205f,34f),new(217f,43f),
             new(224f,53f),new(233f,63f),new(244f,70f),new(263f,75f),new(287f,82f),new(311f,92f),
@@ -93,7 +100,7 @@ namespace GameLab.UI
                 float d=levels[Mathf.Abs(i-mid)];
                 float x=240+(i<mid?-d:d);
                 var path=design switch{
-                    "light"=>Wing,"dark"=>Raven,"myth"=>Scroll,"cosmos"=>Orbit,
+                    "theatre"=>Curtain,"hour"=>Veil,"light"=>Wing,"dark"=>Raven,"myth"=>Scroll,"cosmos"=>Orbit,
                     _=>i<mid?Curl:Bow
                 };
                 float drop=Trace(path,d);
