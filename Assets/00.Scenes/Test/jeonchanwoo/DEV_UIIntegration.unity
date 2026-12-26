@@ -8644,12 +8644,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.RunSession
   routes: {fileID: 1534027327}
-  largerShopFloor: 10
-  stockCount: {x: 7, y: 14}
-  minimumSide: {x: 5, y: 7}
-  basePrice: 12
-  tierStep: 8
-  consumablePrice: 8
   enableDeveloperTools: 1
   lootStage: {fileID: 1945910172}
   lootMaterial: {fileID: 2100000, guid: 722d8a011832e174d831cc30d88200a9, type: 2}
@@ -8703,6 +8697,7 @@ MonoBehaviour:
     items:
     - {fileID: -565450350188636504, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
   defaultGold: {x: 10, y: 22, z: 36}
+  pipeChance: 75
   coffer: {fileID: 36273077}
   coin: {fileID: 934334390}
   lootAudio:
@@ -8730,6 +8725,12 @@ MonoBehaviour:
   battlePanel: {fileID: 1377795604}
   meters: {fileID: 759934224}
   arena: {fileID: 173007}
+  largerShopFloor: 10
+  stockCount: {x: 7, y: 14}
+  minimumSide: {x: 5, y: 7}
+  basePrice: 12
+  tierStep: 8
+  consumablePrice: 8
 --- !u!114 &1725630212
 MonoBehaviour:
   m_ObjectHideFlags: 0
