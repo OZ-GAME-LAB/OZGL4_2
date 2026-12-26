@@ -5,6 +5,8 @@ using Dungeon;
 using OZGL4.BattleCore;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.EventSystems;
 
 namespace GameLab.UI
@@ -83,6 +85,7 @@ namespace GameLab.UI
 
         void OnDisable()
         {
+            EndFallShot();
             HideEnchantTip();
             StopGuide(false);
             StopObservingAwards();
@@ -287,6 +290,13 @@ namespace GameLab.UI
         {
             var banner=battlePanel.battle.turnBanner;
             while(!victory && banner && banner.WaitingForImpact)yield return null;
+            if (owner != battle || !isActiveAndEnabled) yield break;
+            if (!victory && !Root.reduceMotion && !IsBossBattle && player &&
+                player.TryGetComponent<PlayerAnimation>(out var hero) && hero.Adventurer == 1)
+            {
+                yield return AdventurerDefeat(hero, owner);
+                yield break;
+            }
             yield return new WaitForSecondsRealtime(Root.reduceMotion?.06f:.56f);
             // 12/19 전찬우 · 마지막 처치로 진화할 때만 결합 연출 후 전리품 전환
             var cue=battlePanel.battle.itemCue;
@@ -313,9 +323,7 @@ namespace GameLab.UI
                 if(owner!=battle || !isActiveAndEnabled)yield break;
                 BeginSequence(BossShot.Triumph);
             }
-            if(banner)banner.Unbind();
-            battlePanel.gameObject.SetActive(false);
-            ui.tooltip.Hide();
+            HideBattlePanel();
             if(sequence!=null)
             {
                 // 전투 상단 버튼이 화면에서 빠진 뒤 카메라를 전환한다.
@@ -324,6 +332,171 @@ namespace GameLab.UI
                 if(sequence!=null){sequence.Reveal();yield break;}
             }
             FinishResolution();
+        }
+
+        void HideBattlePanel()
+        {
+            var banner = battlePanel.battle.turnBanner;
+            if (banner) banner.Unbind();
+            battlePanel.gameObject.SetActive(false);
+            ui.tooltip.Hide();
+        }
+
+        // 일반 전투 패배. 사망 모션이 시작되기 전에는 피격 카메라와 입력을 건드리지 않는다.
+        FallShot fallShot;
+
+        void EndFallShot()
+        {
+            fallShot?.Restore();
+            fallShot = null;
+        }
+
+        System.Collections.IEnumerator AdventurerDefeat(PlayerAnimation hero, BattleController owner)
+        {
+            float elapsed = 0f;
+            try
+            {
+                while (owner == battle && hero && isActiveAndEnabled && !Root.reduceMotion && elapsed < 2.6f)
+                {
+                    float pose = hero.FallProgress;
+                    if (pose > .05f && fallShot == null && !Root.IsBlocked && !Root.HasModal &&
+                        combat && combat.TryGetComponent<BattleStageDirector>(out var stage) && stage.view)
+                    {
+                        fallShot = new FallShot();
+                        fallShot.Begin(stage.view, hero, battlePanel, Root);
+                    }
+                    // 등이 닿은 뒤부터 문구가 사라질 때까지 전투 구도와 입력 잠금을 함께 유지한다.
+                    if (fallShot != null && fallShot.Farewell && pose >= .675f)
+                    {
+                        float time = 0f;
+                        while (owner == battle && hero && isActiveAndEnabled && !Root.reduceMotion && fallShot?.Farewell)
+                        {
+                            float close = fallShot.Farewell.Draw(Root, time);
+                            fallShot.Frame(Mathf.Clamp(hero.FallProgress, .675f, .777f) + .163f * close);
+                            if (close >= 1f) break;
+                            time += Time.unscaledDeltaTime;
+                            yield return null;
+                        }
+                        break;
+                    }
+                    fallShot?.Frame(pose);
+                    if (pose >= .94f) break;
+                    elapsed += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                if (owner != battle || !isActiveAndEnabled) yield break;
+                HideBattlePanel();
+                // 결과창이 불투명해지기 전 카메라가 전투 구도로 돌아가지 않게 한다.
+                while (owner == battle && isActiveAndEnabled && SavingBags) yield return null;
+                if (owner != battle || !isActiveAndEnabled) yield break;
+                fallShot?.ReleaseInput();
+                FinishResolution();
+                if (fallShot != null && !Root.reduceMotion) yield return new WaitForSecondsRealtime(.26f);
+            }
+            finally { EndFallShot(); }
+        }
+
+        sealed class FallShot
+        {
+            Camera camera;
+            UiRoot root;
+            Transform hips;
+            Vector3 start, target;
+            Quaternion rotation;
+            float lens, size, alpha;
+            CanvasGroup hud;
+            bool temporary, blocked;
+            CinematicBars bars;
+            internal AdventurerFarewell Farewell { get; private set; }
+            Volume volume;
+            VolumeProfile profile;
+            ColorAdjustments grade;
+
+            internal void Begin(Camera view, PlayerAnimation hero, UiPanel panel, UiRoot ui)
+            {
+                camera = view;
+                start = view.transform.position;
+                rotation = view.transform.rotation;
+                lens = view.fieldOfView;
+                size = view.orthographicSize;
+                var rig = hero.VisualAnimator;
+                if (rig && rig.isHuman) hips = rig.GetBoneTransform(HumanBodyBones.Hips);
+                target = hips ? hips.position : hero.transform.position + Vector3.up * .6f;
+                root = ui;
+                blocked = root.inputBlocker && !root.IsBlocked;
+                if (blocked) root.inputBlocker.gameObject.SetActive(true);
+                temporary = !panel.TryGetComponent(out hud);
+                if (temporary) hud = panel.gameObject.AddComponent<CanvasGroup>();
+                alpha = hud.alpha;
+                bars = new CinematicBars(root.screens);
+                var template = Resources.Load<AdventurerFarewell>("GameLab/Story/AdventurerFarewell");
+                if (template) Farewell = Instantiate(template, root.screens, false);
+                volume = new GameObject("Adventurer defeat").AddComponent<Volume>();
+                volume.transform.SetParent(root.transform, false);
+                volume.isGlobal = true;
+                volume.priority = 99;
+                volume.weight = 0;
+                volume.sharedProfile = profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                var edge = profile.Add<Vignette>();
+                edge.intensity.Override(.39f);
+                edge.smoothness.Override(.61f);
+                grade = profile.Add<ColorAdjustments>();
+                grade.saturation.Override(-47f);
+                grade.postExposure.Override(-.38f);
+            }
+
+            static float Ease(float from, float to, float pose) =>
+                Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, pose));
+
+            internal void Frame(float pose)
+            {
+                if (!camera || !root || !hud || !volume) return;
+                float dolly = Ease(.06f, .69f, pose);
+                hud.alpha = alpha * (1f - Ease(.06f, .23f, pose));
+                float close = Ease(.78f, .94f, pose);
+                bars.Draw(.058f * Ease(.09f, .39f, pose) * (1 - close));
+                volume.weight = Ease(.22f, .79f, pose);
+                grade.postExposure.value = -.38f - 4.5f * close;
+                if (hips) target = Vector3.Lerp(target, hips.position, 1f - Mathf.Exp(-9f * Time.deltaTime));
+                var look = Quaternion.AngleAxis(-9f, Vector3.up) * rotation * Quaternion.Euler(-7f, 0, 0);
+                float distance = 1.97f / Mathf.Tan(lens * .46f * Mathf.Deg2Rad);
+                var finish = target - look * Vector3.forward * distance;
+                camera.transform.SetPositionAndRotation(Vector3.Lerp(start, finish, dolly),
+                    Quaternion.Slerp(rotation, look, dolly));
+                if (camera.orthographic) camera.orthographicSize = Mathf.Lerp(size, 1.97f, dolly);
+                else camera.fieldOfView = Mathf.Lerp(lens, lens * .92f, dolly);
+            }
+
+            internal void ReleaseInput()
+            {
+                if (blocked && root && root.inputBlocker) root.inputBlocker.gameObject.SetActive(false);
+                blocked = false;
+            }
+
+            internal void Restore()
+            {
+                if (camera)
+                {
+                    camera.transform.SetPositionAndRotation(start, rotation);
+                    if (camera.orthographic) camera.orthographicSize = size;
+                    else camera.fieldOfView = lens;
+                }
+                if (hud) { hud.alpha = alpha; if (temporary) Destroy(hud); }
+                ReleaseInput();
+                if (Farewell)
+                {
+                    Farewell.gameObject.SetActive(false);
+                    Destroy(Farewell.gameObject);
+                    Farewell = null;
+                }
+                bars?.Release();
+                if (volume) { volume.enabled = false; Destroy(volume.gameObject); }
+                if (profile)
+                {
+                    foreach (var part in profile.components) Destroy(part);
+                    Destroy(profile);
+                }
+            }
         }
 
         void FinishResolution()
