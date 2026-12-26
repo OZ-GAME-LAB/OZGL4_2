@@ -36,6 +36,7 @@ namespace OZGL4.Monsters
         Vector3? healCenter;
         Quaternion turn;
         AllyTurn allyTurn;
+        internal float Frame => frame;
         float frame, clock, travelCorrection;
         int stride, last;
         NativeArray<float> data;
@@ -132,7 +133,7 @@ namespace OZGL4.Monsters
             return origin.y;
         }
 
-        public void Tick()
+        public void Tick(float groundedLift = 0)
         {
             support?.Tick(lens);
             if (cast == null)
@@ -151,7 +152,8 @@ namespace OZGL4.Monsters
             {
                 var offset = forward * (travelCorrection * Read(data, stride, frame, stride - Channels + 1));
                 var castRotation = allyTurn?.Aim(frame, cast.eventFrame, cast.eventFrame + 10, last, turn) ?? turn;
-                PoseAt(rig, data, frame, stride, origin + offset, castRotation);
+                // 광폭화 이전의 월드 좌표 트랙은 커진 발바닥 높이만큼 기준점을 올린다.
+                PoseAt(rig, data, frame, stride, origin + offset + Vector3.up * groundedLift, castRotation);
                 if (allyTurn != null && allyTurn.Airborne) allyTurn.Flight();
                 allyTurn?.Pose();
                 PresentDust(Read(data, stride, frame, stride - Channels));
@@ -185,6 +187,7 @@ namespace OZGL4.Monsters
                 float advance = Vector3.Dot(V(Hips * TransformWidth), cast.heading);
                 shift = forward * (Mathf.Max(0, advance) * travelCorrection);
             }
+            shift += Vector3.up * groundedLift;
             Vector3 World(int k) => origin + shift + turn * V(k);
             PoseAt(rig, data, frame, stride, origin + shift, turn);
             int fx = stride - Channels;
@@ -253,7 +256,10 @@ namespace OZGL4.Monsters
             }
         }
 
-        internal static Transform[] Resolve(Transform facing, string[] names)
+        internal static Transform[] Resolve(Transform facing, string[] names) =>
+            names.Length > Right ? ResolveRig(facing, names) : null;
+
+        internal static Transform[] ResolveRig(Transform facing, string[] names)
         {
             var nodes = new Transform[names.Length];
             int index = 0;
@@ -264,7 +270,7 @@ namespace OZGL4.Monsters
                     (index == 3 && node.name.StartsWith("BlackDragon", StringComparison.Ordinal)))
                     nodes[index++] = node;
             }
-            return index == names.Length && index > Right ? nodes : null;
+            return index == names.Length ? nodes : null;
         }
 
         internal static Pose[] Capture(Transform[] nodes)

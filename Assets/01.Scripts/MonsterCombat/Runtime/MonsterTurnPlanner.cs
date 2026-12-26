@@ -76,13 +76,16 @@ namespace OZGL4.Monsters
             Intent = default;
         }
 
-        internal void Plan(int round, Func<float> roll)
+        internal bool NeedsDraw(int round) => !Unit.IsDead && plannedRound != round &&
+            chargedRound < round && ScriptedIntent == null;
+
+        internal void Plan(int round, Func<float> roll, MonsterActionRecord? prepared = null)
         {
             if (plannedRound == round || Unit.IsDead) return;
             plannedRound = round;
             Interrupted = false;
             if (chargedRound < round)
-                Intent = ScriptedIntent?.Invoke(round) ?? Source.Pick(roll?.Invoke());
+                Intent = prepared ?? ScriptedIntent?.Invoke(round) ?? Source.Pick(roll?.Invoke());
         }
 
         internal void Charge() => chargedRound = plannedRound + Intent.turns;

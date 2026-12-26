@@ -204,6 +204,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
+  leafGuard: {fileID: 4900000, guid: c5e7cd6f0f405d5b9aec60661da0ea8a, type: 3}
+  guardShader: {fileID: 4800000, guid: 9b56b69fc2d75658b061a83ebd930c28, type: 3}
+  phaseAsset: {fileID: 6775536169632138176, guid: b5a31674261c46adbe70242ba3f90099, type: 3}
+  phaseShader: {fileID: 4800000, guid: 6e9da2aad733491f878d3b28ce91cb34, type: 3}
   treantVfx: {fileID: 11400000, guid: 6cc007bc1a5b8be4a9bb721eeb29629f, type: 2}
   back: {fileID: 1827226128182048838, guid: e9e3b8e3533c94de8908fe3629c6f0af, type: 3}
   backStride: 2.1

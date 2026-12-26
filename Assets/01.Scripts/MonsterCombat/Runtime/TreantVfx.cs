@@ -20,6 +20,7 @@ namespace OZGL4.Monsters
             public Pose[] poses;
         }
 
+        [System.NonSerialized] internal bool leaping;
         public float frameRate;
         public string[] paths;
         public Track[] tracks;
