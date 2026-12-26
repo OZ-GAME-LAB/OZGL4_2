@@ -30,6 +30,22 @@ Shader "GameLab/Combat/Glints"
                 half a = i.color.a;
                 half3 pale = lerp(dye, half3(.92,.95,1), .64);
                 half shine = i.uv.w;
+                // The adventurer's blade sweeps a continuous surface from the hilt to the outer edge.
+                if (i.uv.z > 2.5)
+                {
+                    float age = saturate(p.x);
+                    float v = saturate(p.y);
+                    float d = (v - .858) * (.55 + .45 * age);
+                    float hot = exp2(-1380 * d * d);
+                    float glow = exp2(-98 * d * d);
+                    float secondary = exp2(-3600 * (v - .949) * (v - .949));
+                    float arc = smoothstep(.02,.88, v) * (1 - smoothstep(.844,1,v));
+                    float grain = .83 + .17 * sin(47 * v + i.uv.w * 94 + 2 * sin(23 * v));
+                    float feather = smoothstep(.02, .96, age) * a;
+                    half3 gold = dye * (glow * .66 + arc * .64 * grain + .46 * secondary);
+                    gold += half3(1,.74,.27) * hot * 1.68;
+                    return half4(gold * feather, 0);
+                }
                 // The player uses a softer, tinted edge. Weapon sparks retain their original profile.
                 if (i.uv.z > 1.5)
                 {

@@ -53,7 +53,9 @@ internal sealed class PlayerHitStop : MonoBehaviour
         if (dt <= 0 || Time.frameCount == startFrame) return;
         var state = rig.IsInTransition(0) ? rig.GetNextAnimatorStateInfo(0) : rig.GetCurrentAnimatorStateInfo(0);
         int id = state.shortNameHash;
-        if (receiving ? id != Hit && id != Guard && id != Break : id != Attack && id != Dive)
+        // 12/26 전찬우 · 피격 정지 대상 애니메이션 보정. AI 검토 시 사용자에게 공유.
+        // if (receiving ? id != Hit && id != Guard && id != Break : id != Attack && id != Dive)
+        if (receiving ? id != Hit && id != Guard && id != Break : id != Attack && id != Dive && id != BerserkerActor.HeavyState)
         {
             enabled = false;
             return;

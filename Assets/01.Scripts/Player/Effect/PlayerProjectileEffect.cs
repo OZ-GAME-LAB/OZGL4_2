@@ -1,7 +1,9 @@
 ﻿using UnityEngine;
 using System.Collections.Generic;
 
-public class PlayerProjectileEffect : MonoBehaviour
+// 12/26 전찬우 · 광전사 전용 투사체 처리 분리. AI 검토 시 사용자에게 공유.
+// public class PlayerProjectileEffect : MonoBehaviour
+public partial class PlayerProjectileEffect : MonoBehaviour
 {
     private const int RingSideCount = 32;
     private const int TrailCount = 14;
@@ -57,6 +59,7 @@ public class PlayerProjectileEffect : MonoBehaviour
             _animator = GetComponent<Animator>();
         }
 
+        TryGetComponent(out _berserker);
         CreateVisual();
     }
 
@@ -91,6 +94,7 @@ public class PlayerProjectileEffect : MonoBehaviour
 
         float speed = style == AttackStyle.Ranged ? _arrowSpeed : _magicSpeed;
         _flightDuration = Mathf.Clamp(distance / speed, 0.1f, 0.5f);
+        if (_berserker) BeginGreatsword();
         _elapsed = 0f;
         _isFlying = true;
         _isBursting = false;
@@ -134,7 +138,12 @@ public class PlayerProjectileEffect : MonoBehaviour
         _colorList.Clear();
         _triangleList.Clear();
 
-        if (_isFlying)
+        // if (_isFlying)
+        if (_berserker)
+        {
+            GreatswordFlight();
+        }
+        else if (_isFlying)
         {
             float progress = Mathf.Clamp01(_elapsed / _flightDuration);
             AddLaunchFlash(progress);
@@ -366,6 +375,7 @@ public class PlayerProjectileEffect : MonoBehaviour
 
     private Vector3 GetStartPoint(AttackStyle style)
     {
+        if (_berserker && _berserker.blade) return _berserker.BladeTip;
         HumanBodyBones handBone = style == AttackStyle.Ranged ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand;
         Transform hand = _animator != null && _animator.isHuman ? _animator.GetBoneTransform(handBone) : null;
         return hand != null ? hand.position : transform.position + Vector3.up * _fallbackHeight;

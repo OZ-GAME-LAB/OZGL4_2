@@ -14,6 +14,9 @@ public sealed partial class BattleHudBridge
     BattleItemCue recording;
     BattleImpact impacts;
     readonly List<int> struckSlots = new(3);
+    // 12/26 전찬우 · 연쇄 공격 중 그로기 진입 연출 중복 방지. AI 검토 시 사용자에게 공유.
+    // 한 번의 사용에 연쇄 타격이 여럿 있어도 그로기를 일으킨 단계만 표시한다.
+    readonly HashSet<int> exposedSlots = new();
     int aim, echo, lastMp, refillTurn;
     readonly Dictionary<BagItem,int> charges = new();
     bool detonated;
@@ -38,6 +41,10 @@ public sealed partial class BattleHudBridge
         charges.Clear();
         foreach (var entry in match.Pack.Inventory.Items)
             if (entry.Record.id==11007) charges[entry] = match.Pack.Rage(entry);
+        exposedSlots.Clear();
+        foreach (var enemy in match.Enemies)
+            if (!enemy.IsDead && match.Pack.Condition(enemy.Slot) is { Exposed: true })
+                exposedSlots.Add(enemy.Slot);
         recording = cue;
         var actors = anchors;
         // 12/20 전찬우 · 그로기 모션과 게이지를 같은 타격에 표시 · AI 검토 시 사용자에게 공유
@@ -114,9 +121,12 @@ public sealed partial class BattleHudBridge
             {
                 int slot = struckSlots[i];
                 var unit = battleDemo.Stage.GetUnit(slot);
-                bool stagger = bound.Pack.Condition(slot).Exposed && unit &&
-                    unit.TryGetComponent<MonsterAppearance>(out var model) && !model.IsGroggy;
-                targets[i] = new BattleImpact.Target(unit, slot == aim, bound.GetEnemy(slot).IsDead, stagger);
+                // bool stagger = bound.Pack.Condition(slot).Exposed && unit &&
+                    // unit.TryGetComponent<MonsterAppearance>(out var model) && !model.IsGroggy;
+                // targets[i] = new BattleImpact.Target(unit, slot == aim, bound.GetEnemy(slot).IsDead, stagger);
+                bool killed = bound.GetEnemy(slot).IsDead;
+                bool stagger = !killed && bound.Pack.Condition(slot).Exposed && exposedSlots.Add(slot);
+                targets[i] = new BattleImpact.Target(unit, slot == aim, killed, stagger);
             }
             struckSlots.Clear();
             cue.OnImpact(() => {

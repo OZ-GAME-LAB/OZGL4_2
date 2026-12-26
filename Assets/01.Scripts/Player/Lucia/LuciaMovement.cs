@@ -17,12 +17,12 @@ public sealed class LuciaMovement : MonoBehaviour
     public AnimationCurve spell = Curve((0,0),(.164f,-.09f),(.31f,-.16f),(.46f,.05f),(.558f,.194f),(.68f,.144f),(.93f,0));
     public AnimationCurve sway = Curve((0,0),(.19f,-.085f),(.4f,.104f),(.586f,.13f),(.9f,0));
     public AnimationCurve vanish = Curve((0,0),(.155f,.16f),(.37f,1),(.58f,1),(.835f,.093f),(.965f,0));
-    // 짧은 찌르기는 사라질 때와 나타날 때 같은 시간을 두고, 완전히 가려진 동안만 위치를 바꾼다.
+    // 검의 밝기와 발 디딤은 기존 찌르기 클립의 박자를 따른다.
     static readonly AnimationCurve ThrustVeil = new(
         new Keyframe(0,0,0,0),new Keyframe(.207f,.39f,2.75f,2.75f),
         new Keyframe(.43f,1,0,0),new Keyframe(.545f,1,0,0),
         new Keyframe(.79f,.37f,-2.50f,-2.50f),new Keyframe(.992f,0,0,0));
-    static readonly Color VeilTint = new(.64f,.39f,1f);
+    static readonly Color VeilTint = new(.68f,.54f,.86f);
 
     static AnimationCurve Curve(params (float t, float value)[] points)
     {
@@ -272,6 +272,8 @@ public sealed class LuciaMovement : MonoBehaviour
         if (!ground) ground=Terrain.activeTerrain;
         if (veil && veil.dissolve && veil.smokeOut && veil.smokeIn)
         {
+            var dissolve=Resources.Load<Shader>("LuciaDissolve");
+            if (!dissolve || !dissolve.isSupported) dissolve=veil.dissolve;
             foreach (var sk in GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 var source=sk.sharedMaterials;
@@ -282,7 +284,7 @@ public sealed class LuciaMovement : MonoBehaviour
                     if (!original) continue;
                     if (!veilMaterials.TryGetValue(original,out var v))
                     {
-                        v=new Material(veil.dissolve);
+                        v=new Material(dissolve);
                         v.CopyPropertiesFromMaterial(original);
                         veilMaterials.Add(original,v);
                     }
@@ -319,20 +321,21 @@ public sealed class LuciaMovement : MonoBehaviour
     void Mist(ParticleSystem ps,Material mat,Vector3 point,float u,bool arrival,float size)
     {
         if (!ps) return;
-        float t=(u-(arrival ? .321f : 0))/(arrival ? .679f : .708f);
+        // 양쪽 연기가 겹치는 동안 이동한다. 떠난 자리에는 옅은 연기가 늦게까지 남는다.
+        float t=arrival ? (u-.294f)/.706f : u/.964f;
         if(t<=0 || t>=1){if(ps.gameObject.activeSelf) ps.gameObject.SetActive(false);return;}
         if(!ps.gameObject.activeSelf)ps.gameObject.SetActive(true);
-        float intensity=Smooth(.012f,.194f,t)*(1-Smooth(.49f,.991f,t));
+        float intensity=Smooth(.014f,.216f,t)*(1-Smooth(arrival?.46f:.53f,.996f,t));
         mat.SetFloat("_VertexAlphaThreshold",Mathf.Lerp(.97f,.176f,intensity));
-        mat.SetFloat("_VertexAlphaMultiplier",1.57f*intensity);
-        var smoke=Color.Lerp(new Color(.038f,.021f,.058f),VeilTint,.11f+.14f*Pulse(t,.15f,.52f,.88f));
-        smoke.a=.86f*intensity;
+        mat.SetFloat("_VertexAlphaMultiplier",1.20f*intensity);
+        var smoke=Color.Lerp(new Color(.055f,.039f,.074f),VeilTint,.09f+.08f*Pulse(t,.15f,.52f,.88f));
+        smoke.a=.61f*intensity;
         mat.SetColor("_Color",smoke);
         var height=arrival ? Mathf.Lerp(.25f,.042f,Smooth(.025f,.75f,t)) : Mathf.Lerp(.035f,.27f,Smooth(.06f,.864f,t));
         var y=arrival ? .55f-.314f*Smooth(.22f,.85f,t) : .274f+.29f*Smooth(.035f,.728f,t);
-        var drift=transform.forward*((arrival?-.12f:.14f)*Smooth(.07f,.84f,t));
+        var drift=transform.forward*((arrival?-.23f:.19f)*Smooth(.07f,.84f,t));
         ps.transform.SetPositionAndRotation(point+(Vector3.up*height+drift)*size,transform.rotation);
-        ps.transform.localScale=new Vector3(.56f,y*1.12f,.511f)*size/Mathf.Max(.01f,transform.lossyScale.x);
+        ps.transform.localScale=new Vector3(.52f,y*1.06f,.48f)*size/Mathf.Max(.01f,transform.lossyScale.x);
         ps.Simulate(.49f+1.47f*t,false,true,false);
     }
 
@@ -347,10 +350,9 @@ public sealed class LuciaMovement : MonoBehaviour
         if(!active) return;
         var p=transform.position;
         var d=transform.forward;
-        var rim=Color.Lerp(VeilTint,Color.white,.26f)*Mathf.Lerp(1.4f,4.6f,4*value*(1-value));
         foreach(var m in veilMaterials.Values)
         {
-            m.SetColor("_Vein",rim);
+            m.SetColor("_Vein",VeilTint);
             m.SetFloat("_Phase",value);
             m.SetVector("_Root",new Vector4(p.x,p.y,p.z,leaving?1:-1));
             m.SetVector("_VeilSpace",new Vector4(d.x,d.z,1/scale,0));
@@ -513,7 +515,7 @@ public sealed class LuciaMovement : MonoBehaviour
         }
         var pos=reacting?Reaction(kind,Mathf.Clamp01(t)):home;
         bool melee=kind==0 || kind==3;
-        float hide=0,phase=0;
+        float hide=0,phase=0,dissolve=0;
         plantOrigin=home;
         float v=Mathf.Clamp01(t);
         float dt=Application.isPlaying?Mathf.Max(.001f,Time.deltaTime):1f/60f;
@@ -522,14 +524,22 @@ public sealed class LuciaMovement : MonoBehaviour
         {
             var goal=(battleTarget ?? target.position)-forward*reach*scale;
             goal.y=Height(goal)+groundOffset;
-            bool back=v>=(kind==0 ? .606f : .657f);
-            phase=back ? Mathf.InverseLerp(kind==0?.606f:.657f,.924f,v) :
+            float retreat=kind==0 ? .554f : .657f;
+            bool back=v>=retreat;
+            // 몸과 그림자는 연기 안에서 한 번만 위치를 바꾼다. 검과 접지는 기존 박자를 유지한다.
+            float start=back ? retreat : 0;
+            float cross=back ? (kind==0?.760f:.787f) : (kind==0?.161f:.184f);
+            // 몸이 다시 드러난 뒤, 검을 내미는 준비 자세를 읽을 시간을 남긴다.
+            float end=back ? .967f : (kind==0?.264f:.368f);
+            phase=v<cross ? .5f*Mathf.InverseLerp(start,cross,v) : .5f+.5f*Mathf.InverseLerp(cross,end,v);
+            dissolve=Mathf.Clamp01(Mathf.Min(phase,1-phase)*2.14f);
+            float gripTime=back ? Mathf.InverseLerp(kind==0?.606f:.657f,.924f,v) :
                 Mathf.InverseLerp(.012f,kind==0?.28f:.32f,v);
-            hide=(kind==0 ? ThrustVeil : vanish).Evaluate(phase);
+            hide=(kind==0 ? ThrustVeil : vanish).Evaluate(gripTime);
             var from=back?goal:home;
             var to=back?home:goal;
-            pos=phase<.485f ? from : to;
-            bool near=back ? phase<.485f : phase>=.485f;
+            pos=phase<.5f ? from : to;
+            bool near=back ? phase<.5f : phase>=.5f;
             if(near)plantOrigin=goal;
             if (near) pos+=forward*((kind==0?thrust:cut).Evaluate(v)*scale);
             if (near && kind==3)pos+=side*(sway.Evaluate(v)*scale);
@@ -575,7 +585,7 @@ public sealed class LuciaMovement : MonoBehaviour
                 if(item && item.isActiveAndEnabled)item.ResetCloth(true);
         lastRenderedPosition=transform.position;
 #endif
-        Mask(hide,phase<.485f,scale);
+        Mask(dissolve,phase<.5f,scale);
         if(body)
         {
             float support=Contact(kind,v);

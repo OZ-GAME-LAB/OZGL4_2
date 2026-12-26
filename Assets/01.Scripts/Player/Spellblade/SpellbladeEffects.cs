@@ -47,7 +47,6 @@ public sealed class SpellbladeEffects : MonoBehaviour
     static readonly Color SteelEdge = new Color(.26f, .595f, 1f);
     static readonly Color Silver = new Color(.83f, .929f, 1f);
     internal static Color ContactLight => Color.Lerp(SteelEdge, Silver, .56f);
-    static readonly Color Gilt = new Color(1f, .89f, .68f);
 
     // 복제한 파티클의 밝기와 투명도 곡선은 살리고 원본에 남아 있는 색조만 바꾼다.
     static Color Tone(Color source, Color hue)
@@ -70,6 +69,20 @@ public sealed class SpellbladeEffects : MonoBehaviour
         life.color = result;
     }
 
+    // 발밑의 파동과 별가루는 입자색 외에 재질의 발광 그라데이션도 사용한다.
+    // 장착한 방어막에만 적용하고 공유 재질과 파괴용 이펙트는 유지한다.
+    static void TintWardBase(ParticleSystem part, MaterialPropertyBlock colors)
+    {
+        if (!part.TryGetComponent<ParticleSystemRenderer>(out var view)) return;
+        var source = view.sharedMaterial;
+        if (!source || !source.HasProperty("_WhiteColor")) return;
+        view.GetPropertyBlock(colors);
+        colors.SetColor("_WhiteColor", Tone(source.GetColor("_WhiteColor"), Silver));
+        colors.SetColor("_MidColor", Tone(source.GetColor("_MidColor"), SteelEdge));
+        colors.SetColor("_LastColor", Tone(source.GetColor("_LastColor"), new Color(.14f,.38f,.86f)));
+        view.SetPropertyBlock(colors);
+    }
+
     sealed class Ward
     {
         readonly ParticleSystem root;
@@ -82,6 +95,7 @@ public sealed class SpellbladeEffects : MonoBehaviour
             root = Instantiate(source, owner);
             root.gameObject.SetActive(false);
             parts = root.GetComponentsInChildren<ParticleSystem>(true);
+            var colors = partial ? null : new MaterialPropertyBlock();
             foreach (var p in parts)
             {
                 Configure(p);
@@ -107,8 +121,11 @@ public sealed class SpellbladeEffects : MonoBehaviour
                     label.Contains("Flecks") || label.Contains("StarDust");
                 bool outline = label == "Ring" || label == "Shield_Details";
                 Color hue = partial ? Color.Lerp(SteelEdge,Silver,.22f) : Color.Lerp(SteelEdge,Silver,.65f);
-                if (fleck || outline) hue = partial ? Silver : Gilt;
-                if (spark && label == "Ring") hue = Silver;
+                if (fleck || outline) hue = partial || spark ? Silver : ContactLight;
+                // 바닥 파동의 발광이 검과 부츠보다 밝아지지 않게 한다.
+                if (!partial && label == "Shield_Details") a *= .62f;
+                if (!partial && (fleck || outline || p.transform.localPosition.y < -.4f))
+                    TintWardBase(p, colors);
                 TintWard(p, hue);
                 c = Tone(c, Color.white);
                 c.a = a;
@@ -177,8 +194,8 @@ public sealed class SpellbladeEffects : MonoBehaviour
         else glint?.Hide();
         if (activeGuard == null) return;
         float age = Time.time - barrierStart;
-        float hold = cracked ? .18f : .26f;
-        float tail = cracked ? .245f : .31f;
+        float hold = cracked ? .138f : .20f;
+        float tail = cracked ? .205f : .245f;
         if (age >= hold + tail)
         {
             activeGuard.Hide();
@@ -189,7 +206,8 @@ public sealed class SpellbladeEffects : MonoBehaviour
         float settle = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.097f,hold,age));
         float alpha = 1 - Mathf.SmoothStep(0,1,(age-hold)/tail);
         float radius = .695f * (.935f + .098f*open - .033f*settle);
-        activeGuard.Show(transform.position + Vector3.up*1.017f, radius, .081f + age*1.63f + .09f*open, alpha);
+        activeGuard.Show(transform.position + transform.forward*.16f + Vector3.up*1.017f,
+            radius * .91f, .081f + age*1.63f + .09f*open, alpha * (cracked ? .76f : .79f));
     }
 
     GameLab.UI.BattleItemCue.ItemSounds Sounds()
@@ -253,12 +271,25 @@ public sealed class SpellbladeEffects : MonoBehaviour
         }
         if (partialGuard) broken = new Ward(partialGuard, transform, partial: true);
         impacts = new[] { Copy(ice), Copy(gold), Copy(blue) };
+        PrepareImpact(impacts[(int)finish]);
         if (orb)
         {
             mote = Instantiate(orb, transform);
             mote.SetActive(false);
             orbParts = mote.GetComponentsInChildren<ParticleSystem>(true);
             foreach (var part in orbParts) Configure(part);
+        }
+    }
+
+    // 첫 명중 때 파티클 재질을 읽느라 렌더링이 멈추지 않도록 출발 시 선택한 효과만 준비한다.
+    static void PrepareImpact(ParticleSystem effect)
+    {
+        if (!effect) return;
+        foreach (var part in effect.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            if (!part.emission.enabled || !part.TryGetComponent<ParticleSystemRenderer>(out var renderer)) continue;
+            var material = renderer.sharedMaterial;
+            if (material && material.shader) _ = material.mainTexture;
         }
     }
 
@@ -415,6 +446,28 @@ public sealed class SpellbladeEffects : MonoBehaviour
         }
     }
 
+    // 손이 앞으로 뻗는 동안만 작은 빛이 안쪽으로 휘어 들어간다.
+    void Gather(Vector3 hand, float ready)
+    {
+        for (int i = 0; i < 10; i++)
+        {
+            float phase = (i * 7 % 10) / 9f;
+            float u = (ready - .24f * phase) / .76f;
+            if (u <= 0f || u >= 1f) continue;
+
+            float angle = 2.4f * i + .88f * u;
+            var radial = side * Mathf.Cos(angle) + Vector3.up * Mathf.Sin(angle);
+            var tangent = Vector3.Cross(forward, radial);
+            var offset = radial + forward * (.32f * Mathf.Sin(i * 1.85f));
+            float radius = (.43f + .085f * (i % 3)) * (1f - u * u);
+            var spark = hand + offset * radius;
+            var tail = spark + offset * (.035f + .12f * u) - tangent * (.1f * radius);
+            float alpha = Ease(0, .23f, u) * Ease(1, .77f, u);
+            Line(tail, spark, .018f, edge, .30f * alpha);
+            Flare(spark, .055f + .013f * (i % 2), core, .49f * alpha);
+        }
+    }
+
     void Fly(float t, float launch, float hit, bool arrow)
     {
         Vector3 hand = arrow ? rig.arrow.TransformPoint(0,0,.765f) :
@@ -423,6 +476,7 @@ public sealed class SpellbladeEffects : MonoBehaviour
         float ready=Ease(arrow?.317f:.08f,launch,t);
         if(t<launch)
         {
+            if (!arrow) Gather(hand, Mathf.InverseLerp(.085f, launch, t));
             if(!arrow && finish==Finish.Moon) Sigil(hand,.315f*ready,t,ready);
             if(!arrow || finish!=Finish.Amber)
                 Flare(hand,(arrow?.095f:.235f)*ready,edge,.58f*ready);

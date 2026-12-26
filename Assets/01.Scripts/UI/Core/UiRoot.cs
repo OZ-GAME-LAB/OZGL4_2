@@ -156,10 +156,12 @@ namespace GameLab.UI
             fade=null;
         }
 
-        public void ResetView(){
+        public void ResetView() => ResetForPanel(false);
+
+        internal void ResetForPanel(bool keepSound){
             while(HasModal)CloseModal();
             SetDrag(null);SetTarget(null);
-            if(voice)voice.Stop();
+            if(!keepSound && voice)voice.Stop();
             if(fade!=null)StopCoroutine(fade);
             Release();
         }

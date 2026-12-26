@@ -50,6 +50,9 @@ namespace GameLab.UI
         };
         bool bound=>source && source.isActiveAndEnabled && source.entry==entry;
         bool reduced=>root && root.reduceMotion;
+        // 기본 마법봉은 가방에서 마나 색상을 쓰지만 발사음은 공격 동작에 맞춘다.
+        bool AttackCast => family == Family.Magic || ItemLinks.LeavesEcho(entry.source);
+        bool GreatswordCast => AttackCast || ItemLinks.Direct(entry.source);
 
         protected override void OnEnable()
         {
@@ -283,7 +286,27 @@ namespace GameLab.UI
             {
                 if(!swinging.IsPlayingAction){Clear();return;}
                 float progress=swinging.SwingProgress;
-                if(exchangeShot)
+                if (gesture == Gesture.Pulse)
+                    elapsed += Time.deltaTime;
+                else if((Impacts?.Adventurer==true || Impacts?.Clockwork==true) && !InfiniteStrike && gesture==Gesture.Shot)
+                {
+                    float release = Impacts.Clockwork ? 24f / 39f : AdventurerMotion.BowRelease / AdventurerMotion.BowHit;
+                    elapsed = progress < release ? Launch * progress / release :
+                        Lerp(Launch, ContactAt-.0001f, InverseLerp(release,1,progress));
+                }
+                else if((Impacts?.Adventurer==true || Impacts?.Clockwork==true) && !InfiniteStrike &&
+                        (gesture==Gesture.Blade || gesture==Gesture.Cast && AttackCast))
+                    elapsed=ContactAt*Min(.99f,progress);
+                else if(Impacts != null && Impacts.Greatsword && !InfiniteStrike &&
+                        (gesture==Gesture.Shot || gesture==Gesture.Cast && GreatswordCast))
+                {
+                    // 검기가 떠날 때와 실제로 닿을 때를 나눈다. 비행 시간은 대상과의 거리에 따라 달라진다.
+                    var flight = Impacts.Greatsword.Projectile;
+                    float release = gesture==Gesture.Shot ? Launch : ContactAt*.56f;
+                    elapsed = progress<1 || !flight ? release*progress :
+                        Lerp(release,ContactAt-.0001f,flight.FlightProgress);
+                }
+                else if(exchangeShot)
                 {
                     // 교체하는 동안에는 아이콘만 들어 올린다. 발사와 착탄은 활 동작에 맞춘다.
                     float release=SpellbladeActor.Release/SpellbladeActor.RangedImpact;
@@ -292,7 +315,7 @@ namespace GameLab.UI
                     else if(progress<release)elapsed=Lerp(lift,Launch,InverseLerp(.53f,release,progress));
                     else elapsed=Lerp(Launch,ContactAt-.0001f,InverseLerp(release,1,progress));
                 }
-                else if(spellbladeSwing && gesture==Gesture.Blade && !InfiniteStrike)
+                else if((spellbladeSwing || Impacts != null && Impacts.Greatsword) && gesture==Gesture.Blade && !InfiniteStrike)
                     elapsed=ContactAt*Min(.99f,progress);
                 else
                 {

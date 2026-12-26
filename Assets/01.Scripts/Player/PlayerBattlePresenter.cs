@@ -130,7 +130,9 @@ public class PlayerBattlePresenter : MonoBehaviour
     internal float SwingProgress => _playerAnimation ? _playerAnimation.SwingProgress : 0f;
 
     internal bool TryPlayItemAttack(BattleController match, int slot, System.Action onContact,
-    AttackStyle style = AttackStyle.Melee)
+        // 12/26 전찬우 · 모험가별 공격 위치와 전용 방어 효과 반영. AI 검토 시 사용자에게 공유.
+    // AttackStyle style = AttackStyle.Melee)
+        AttackStyle style = AttackStyle.Melee)
     {
         if (!_isAutoPlayingAttack || !isActiveAndEnabled || _battle != match || !_battleDemo ||
             _battleDemo.Stage == null || !_attackMotion || !_attackMotion.isActiveAndEnabled ||
@@ -190,6 +192,10 @@ public class PlayerBattlePresenter : MonoBehaviour
 
         // 검이 지나갈 폭과 높이 안에서만 검사. 바깥쪽 날개와 꼬리 제외
         var forward = axis.normalized;
+        bool knight = _playerAnimation && _playerAnimation.Clockwork;
+        if (knight && style == AttackStyle.Magic) return target + Vector3.up * (origin.y + .64f - target.y);
+        if (knight && style == AttackStyle.Ranged)
+            return new Vector3(hit.x, Mathf.Clamp(hit.y, origin.y + .62f, origin.y + 1.45f), hit.z) - forward * .16f;
         var frame = Matrix4x4.TRS(origin, Quaternion.LookRotation(forward), Vector3.one).inverse;
         // 3번은 창끝이나 꼬리의 최단점 대신 타격 높이에서 몸통 앞면을 찾는다.
         bool spellbladeContact = _playerAnimation && _playerAnimation.Spellblade;
@@ -198,7 +204,11 @@ public class PlayerBattlePresenter : MonoBehaviour
         float contactHeight = luciaMelee
             ? Mathf.Clamp(hit.y - origin.y, .65f, .92f)
             : Mathf.Clamp(hit.y - origin.y, .82f, 1.28f);
-        bool bossContact = _playerAnimation && (_playerAnimation.Lucia || spellbladeContact) &&
+        // bool bossContact = _playerAnimation && (_playerAnimation.Lucia || spellbladeContact) &&
+        bool adventurer = _playerAnimation && _playerAnimation.Adventurer == 1;
+        bool adventurerMelee = (adventurer || knight) && style == AttackStyle.Melee;
+        if (adventurerMelee) contactHeight = knight ? ClockworkActor.EdgeHeight : Mathf.Clamp(hit.y - origin.y, .97f, 1.17f);
+        bool bossContact = _playerAnimation && (_playerAnimation.Lucia || spellbladeContact || adventurer || knight) &&
             unit.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
         if (bossContact)
         {
@@ -238,6 +248,16 @@ public class PlayerBattlePresenter : MonoBehaviour
                     nearest = Mathf.Min(nearest, point.z + offset);
                     continue;
                 }
+                if (adventurerMelee)
+                {
+                    // 검이 지나가는 높이에서 몸통 쪽으로 들어가되 창끝과 날개 때문에 멀어지지 않게 한다.
+                    float side = Mathf.Abs(point.x);
+                    float dy = Mathf.Abs(point.y - contactHeight);
+                    if (side > .62f || dy > .43f) continue;
+                    nearest = Mathf.Min(nearest, point.z + Mathf.Max(0, side - .18f) * .82f +
+                        Mathf.Max(0, dy - .14f) * .86f);
+                    continue;
+                }
                 if (luciaMelee)
                 {
                     // 방패 끝이 검의 경계를 넘나들 때도 정지 위치가 튀지 않게 한다.
@@ -259,6 +279,15 @@ public class PlayerBattlePresenter : MonoBehaviour
             if (!float.IsFinite(nearest)) return hit;
             float reach = Mathf.Clamp(nearest + .045f, 0f, axis.magnitude);
             return origin + forward * reach + Vector3.up * contactHeight;
+        }
+        if (adventurerMelee)
+        {
+            float depth = axis.magnitude;
+            if (!float.IsFinite(nearest)) nearest = depth;
+            if (unit.Grade == MonsterGrade.Normal &&
+                !(unit.TryGetComponent<MonsterSpeedProfile>(out var shape) && shape.dragonVfx))
+                nearest = Mathf.Max(nearest, depth - .42f);
+            return origin + forward * Mathf.Clamp(nearest + .07f, 0, depth) + Vector3.up * contactHeight;
         }
         if (luciaMelee && float.IsFinite(nearest))
         {
@@ -432,11 +461,18 @@ public class PlayerBattlePresenter : MonoBehaviour
         PlayAttackAsync(slot, _destroyToken).Forget();
     }
 
-    // 마검사와 루시아는 BattleGuide가 방어와 버프 동작에 맞춰 전용 효과를 재생한다.
-    private bool HasItemMotion => _playerAnimation && (_playerAnimation.Spellblade || _playerAnimation.Lucia);
+    // private bool HasItemMotion => _playerAnimation && (_playerAnimation.Spellblade || _playerAnimation.Lucia);
+    // 광전사도 방어와 버프 동작에 전용 효과가 있어 공통 효과를 같이 띄우지 않는다.
+    private bool HasItemMotion => _playerAnimation &&
+        (_playerAnimation.Spellblade || _playerAnimation.Lucia || _playerAnimation.Berserker || _playerAnimation.Clockwork || _playerAnimation.Assassin);
 
     private void HandlePlayerGuarded(int amount)
     {
+        if (amount > 0 && _playerAnimation && _playerAnimation.Adventurer == 1 && _playerAnimation.Guard is { } guard)
+        {
+            guard.Raise(null, true);
+            return;
+        }
         if (_playerEffects != null && !HasItemMotion)
         {
             _playerEffects.Play(PlayerEffectType.BlockGained);
@@ -528,9 +564,13 @@ public class PlayerBattlePresenter : MonoBehaviour
             return;
         }
 
-        if (_playerAnimation != null)
+        // if (_playerAnimation != null)
+        // 광전사는 방패를 쓸 때 이미 검을 들어 막는다. 적이 닿으면 방어 성공이나 파괴만 재생한다.
+        if (_playerAnimation != null && !_playerAnimation.Berserker && !_playerAnimation.Assassin)
         {
-            _playerAnimation.PlayGuardReady();
+            // _playerAnimation.PlayGuardReady();
+            var source = _hitSource.IncomingAttacker;
+            _playerAnimation.PlayGuardReady(source ? source.transform : null);
         }
     }
 

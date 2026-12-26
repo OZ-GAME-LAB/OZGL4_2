@@ -130,15 +130,30 @@ public sealed class SpellbladeActor : MonoBehaviour
         new Keyframe(.764f, .612f), new Keyframe(.833f, .886f),
         new Keyframe(.89f, .939f));
 
-    // 발을 구르고 가속한 뒤 마지막 한 걸음은 짧게 끊는다. 후퇴는 착지 전에 감속한다.
+    // 사격 클립의 초 단위. 활을 쥐는 순간은 지키고 조준이 끝날 때 활시위를 놓는다.
+    // 활을 걸고 검을 잡을 때는 천천히, 검을 뽑을 때는 빠르게 움직인 뒤 자세를 잡는다.
+    static readonly AnimationCurve ExchangeTempo = new AnimationCurve(
+        new Keyframe(0, 1.93f), new Keyframe(.154f, 2.76f),
+        new Keyframe(.31f, 2.25f), new Keyframe(.396f, 2.48f),
+        new Keyframe(.53f, 1.425f), new Keyframe(.587f, 1.44f),
+        new Keyframe(.732f, 2.48f), new Keyframe(.812f, 2.51f),
+        new Keyframe(.969f, 1.60f), new Keyframe(1.115f, 1.35f),
+        new Keyframe(1.204f, 1.29f), new Keyframe(1.315f, 1.62f), new Keyframe(1.405f, 1.39f),
+        new Keyframe(1.516f, 2.39f), new Keyframe(1.633f, 2.26f),
+        new Keyframe(1.829f, 2.91f), new Keyframe(1.944f, 2.4f, -7f, -7f),
+        new Keyframe(2.04f, 1.45f), new Keyframe(2.117f, 1.38f),
+        new Keyframe(2.259f, 2.06f), new Keyframe(2.365f, 1.84f),
+        new Keyframe(2.462f, 1.93f), new Keyframe(2.565f, 1f));
+
+    // 검이 닿기 직전에 전진을 멈추고, 반동을 받아 뒤로 뛴다.
     static readonly AnimationCurve Travel = new AnimationCurve(
         new Keyframe(.035f, 0f),
-        new Keyframe(.092f, .103f, 3.55f, 3.55f),
-        new Keyframe(.164f, .494f, 5.96f, 5.96f),
-        new Keyframe(.23f, .812f, 2.63f, 2.63f),
-        new Keyframe(.279f, .902f, 1.17f, 1.17f),
-        new Keyframe(.311f, .964f, 2.1f, 2.1f),
-        new Keyframe(.34f, 1f),
+        new Keyframe(.094f, .099f, 3.3f, 3.3f),
+        new Keyframe(.164f, .457f, 6.24f, 6.24f),
+        new Keyframe(.233f, .835f, 3.04f, 3.04f),
+        new Keyframe(.274f, .908f, .75f, .75f),
+        new Keyframe(.311f, .978f, 1.87f, 1.87f),
+        new Keyframe(.337f, 1f),
         new Keyframe(.54f, 1f),
         new Keyframe(.59f, .837f, -5.3f, -5.3f),
         new Keyframe(.65f, .436f, -6.47f, -6.47f),
@@ -173,8 +188,18 @@ public sealed class SpellbladeActor : MonoBehaviour
     }
     void OnDisable() => StopTempo();
 
-    internal bool ReturningToIdle => actor && actor.isActiveAndEnabled &&
-        (actor.IsInTransition(0) || actor.GetCurrentAnimatorStateInfo(0).shortNameHash != Idle);
+    internal bool ReturningToIdle
+    {
+        get
+        {
+            if (!actor || !actor.isActiveAndEnabled) return false;
+            var pose = actor.GetCurrentAnimatorStateInfo(0);
+            if (!actor.IsInTransition(0)) return pose.shortNameHash != Idle;
+            // 베기 착지와 손목 반동 이후의 대기 블렌드만 다음 동작과 겹친다.
+            return pose.shortNameHash != Slash || actor.GetNextAnimatorStateInfo(0).shortNameHash != Idle ||
+                   actor.GetAnimatorTransitionInfo(0).normalizedTime < .54f;
+        }
+    }
 
     internal void EndStep()
     {
@@ -586,10 +611,7 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (key == Slash) Step(state.normalizedTime);
         else
         {
-            // 활을 등에서 꺼낼 때만 가속한다. 시위를 당기기 전에 원래 배속으로 돌아온다.
-            float seconds = state.normalizedTime * ShotSeconds;
-            if (key == Ranged && mover && seconds < .77f)
-                Pace(1f + .225f * Window(seconds, 0f, .108f, .515f, .77f));
+            if (key == Ranged && mover) Pace(ExchangeTempo.Evaluate(state.normalizedTime * ShotSeconds));
             else StopTempo();
             if (key == Ranged || key == Magic) Pivot(key, state.normalizedTime);
         }

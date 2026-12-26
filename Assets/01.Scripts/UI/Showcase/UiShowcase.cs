@@ -241,8 +241,11 @@ namespace GameLab.UI
 
         void ReplacePanel(UiPanel panel, UiExample next, bool keepPrevious)
         {
+            // 암살자의 복귀음이 끝나기 전에 보상 창이 열린다. 전투에서 바로 넘어올 때만 잔향을 둔다.
+            bool finishAttack = next.screen == "reward" && !currentPanel && Run && Run.player &&
+                Run.player.TryGetComponent<PlayerAnimation>(out var actor) && actor.Assassin;
             BeforeChange();
-            root.ResetView();
+            root.ResetForPanel(finishAttack);
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
             if (currentPanel && !keepPrevious) currentPanel.gameObject.SetActive(false);
 

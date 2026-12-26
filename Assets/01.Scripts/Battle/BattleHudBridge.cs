@@ -798,11 +798,16 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     private void FocusPlayer(int slot)
     {
         if (!playerStatus || !playerStatus.TryGetComponent<PlayerAnimation>(out var pose) ||
-            (!pose.Spellblade && !pose.Lucia)) return;
+            // 12/26 전찬우 · 추가 모험가의 대상 전환과 기계기사 코어의 첫 타격 연결. AI 검토 시 사용자에게 공유.
+            // (!pose.Spellblade && !pose.Lucia)) return;
+            (!pose.Spellblade && !pose.Lucia && !pose.Berserker && !pose.Clockwork && !pose.Assassin)) return;
 
         var enemy = slot >= 0 && battleDemo && battleDemo.Stage != null ? battleDemo.Stage.GetUnit(slot) : null;
         var target = enemy ? enemy.transform : null;
         if (pose.Spellblade) pose.Spellblade.Focus(target);
+        else if (pose.Clockwork) pose.Clockwork.Focus(target, hud ? hud.GroundMarker : null);
+        else if (pose.Assassin) pose.Assassin.Focus(target);
+        else if (pose.Berserker) pose.Berserker.Focus(target);
         else pose.Lucia.Focus(target);
     }
 
@@ -1020,11 +1025,29 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             //     playerPresenter.TryPlayItemAttack(match,slot,UseNow))
             // 12/22 전찬우 · 원거리·마법도 타격 전까지 선택 대상 고정 · AI 검토 시 사용자에게 공유
             var committed = data.category == ItemCategory.Weapon ? match.GetEnemy(slot) : null;
+            // 기계기사의 코어는 경로부터 보여 주고 첫 무기가 닿을 때 전체 사용을 한 번 확정한다.
+            if (data.Effect == EffectKey.PulseCore && playerPresenter &&
+                playerPresenter.TryGetComponent<PlayerAnimation>(out var pose) && pose.Clockwork)
+            {
+                var core = match.Pack.Preview(item, slot);
+                if (core.Valid && core.steps.Count > 0 && ItemLinks.Direct(core.steps[0]))
+                {
+                    var first = core.steps[0];
+                    if (playerPresenter.TryPlayItemAttack(match, slot, UseNow, first.Data.AttackStyle))
+                    {
+                        committed = match.GetEnemy(slot);
+                        impacts?.PrepareAttack(first);
+                        if (cue) cue.BeginPulse(item, core.pipes, first, playerPresenter);
+                        return;
+                    }
+                }
+            }
             // 12/22 신영준 수정· 무기 공격방식 전달
             if (playerPresenter && data.category == ItemCategory.Weapon && match.Pack.Preview(item, slot).Valid &&
                 playerPresenter.TryPlayItemAttack(match, slot, UseNow, item.Data.AttackStyle))
             {
-                impacts?.PrepareAttack(item.Data.AttackStyle);
+                // impacts?.PrepareAttack(item.Data.AttackStyle);
+                impacts?.PrepareAttack(item);
                 if (cue && ItemLinks.Direct(item)) cue.BeginSwing(item, match.Pack.Predict(item, slot), playerPresenter, item.Awakened ? playerStatus.CurrentMp : 0);
                 return;
             }

@@ -17,6 +17,9 @@ namespace GameLab.UI
         CombatShards glints;
         LuciaRosePetals petals;
 
+        internal void Trace(PlayerAnimation actor, PlayerAttackMotion motion, UiRoot ui, Camera view, AttackStyle style, Color tint)
+            => glints?.Trace(actor, motion, ui, view, style, tint);
+
         internal void PreparePetals(Material material)
         {
             petals ??= new LuciaRosePetals(transform, material);
@@ -34,23 +37,27 @@ namespace GameLab.UI
         }
 
         internal void Strike(Vector3 point, Vector3 direction, float ground, Color tint, float scale,
-            Camera view, int adventurer, ImpactPath path, bool authored, int sequence)
+            Camera view, int adventurer, ImpactPath path, bool authored, int sequence, ImpactResult result)
         {
             // 같은 공격이 이어져도 불티의 부채꼴이 조금씩 돌아가게 한다.
             float spin = Mathf.Repeat(Time.frameCount * 137.508f, 66) - 33;
             Quaternion aim = Quaternion.LookRotation(direction + Vector3.up * .37f);
             transform.SetPositionAndRotation(point, aim * Quaternion.AngleAxis(spin, Vector3.forward));
             bool lucia = adventurer == LuciaActor.Number;
+            if (adventurer == 1 && (glints == null || !view)) authored = false;
+            // 결과별 잔광이 보이도록 중심부와 장미는 일반 타격 크기로 유지한다.
+            if (result != ImpactResult.Normal) scale = Mathf.Min(scale, 1f);
             float spread = lucia && path == ImpactPath.Magic ? scale * LuciaContact.Spread : scale;
             float impactScale = lucia ? LuciaContact.ImpactScale : 1f;
             float radius = spread * impactScale;
             transform.localScale = Vector3.one * radius;
             floor.SetPositionAndRotation(new Vector3(point.x, ground + .015f, point.z), Quaternion.identity);
+            Color sparks = ImpactPalette.Contact(adventurer, tint, false);
             foreach (var system in layers)
             {
                 system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main = system.main;
-                main.startColor = tint;
+                main.startColor = sparks;
                 // 직접 명중한 기술은 전용 타격광을 사용한다. 풀을 재사용할 때 공통 발광도 복구한다.
                 if (system == layers[0])
                 {
@@ -64,7 +71,7 @@ namespace GameLab.UI
             try
             {
                 Random.InitState(unchecked(Time.frameCount * 137 + point.GetHashCode()));
-                glints?.Show(view, direction, ground, spread, adventurer, tint, path);
+                glints?.Show(view, direction, ground, spread, adventurer, tint, path, result);
                 if (onStrike.GetPersistentEventCount() > 0) onStrike.Invoke();
                 else foreach (var system in layers) system.Play(false);
             }
@@ -78,7 +85,9 @@ namespace GameLab.UI
             duration = .084f + .042f * scale;
             peak = (authored ? 2.2f : 3.2f) * scale;
             flash.transform.position = point - direction * (.19f * impactScale) + Vector3.up * (.14f * impactScale);
-            flash.color = Color.Lerp(tint, Color.white, .18f);
+            flash.color = adventurer is 2 or 5
+                ? Color.Lerp(ImpactPalette.Contact(adventurer, Color.white, true), Color.white, .13f)
+                : Color.Lerp(tint, Color.white, .18f);
             flash.range = 2.56f * radius;
             flash.intensity = peak;
             flash.enabled = true;

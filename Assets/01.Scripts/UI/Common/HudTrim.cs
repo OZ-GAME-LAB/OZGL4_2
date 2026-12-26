@@ -24,6 +24,8 @@ namespace GameLab.UI
                 2 => ("Clockwork02", "기계기사"),
                 3 => ("Spellblade03", "마검사"),
                 4 => ("Lucia04", "서큐버스"),
+                5 => ("Berserker05", "광전사"),
+                6 => ("Kunoichi06", "암살자"),
                 _ => ("Adventurer01", "모험가")
             };
             if (number != adventurer)
@@ -136,6 +138,8 @@ namespace GameLab.UI
                         2 => (516f, 162f, 147f),
                         3 => (534f, 171f, 122f),
                         4 => (504f, 153f, 148f),
+                        5 => (512f, 197f, 137f),
+                        6 => (496f, 165f, 126f),
                         _ => (534f, 151f, 134f)
                     };
                     float cx = sun ? .127f : px/1024, cy = sun ? .5f : py/1536;

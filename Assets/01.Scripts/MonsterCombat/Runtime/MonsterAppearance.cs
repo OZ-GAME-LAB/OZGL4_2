@@ -23,7 +23,25 @@ namespace OZGL4.Monsters
         [SerializeField] MonsterGroggy groggy;
         Transform[] groggyJoints;
         float groggyFrame, releaseFrom;
-        bool releasing;
+        // 12/26 전찬우 · 그로기 진입과 피격 반동을 명중 시점에 맞춤. AI 검토 시 사용자에게 공유.
+        // bool releasing;
+        bool releasing, treant;
+        float entryFrames, defeatHold;
+
+        // 공격이 닿은 프레임에만 호출한다. 보스 컷신은 별도의 DefeatTime을 그대로 쓴다.
+        internal void AccentContact(bool stagger, bool boss)
+        {
+            if (stagger)
+            {
+                if (!IsGroggy || releasing || groggyFrame >= 0) return;
+                entryFrames = Mathf.Min(entryFrames, .05f * groggy.fps);
+                groggyFrame = -entryFrames;
+                return;
+            }
+            var body = isActiveAndEnabled ? this : DefeatVisual;
+            if (body && body.Dying && !body.DefeatTime.HasValue)
+                body.defeatHold = boss ? .058f : .042f;
+        }
         public bool IsGroggy { get; private set; }
 
         // 전투 판정과 지속 턴은 호출자가 결정한다. 같은 요청을 반복해도 다시 시작하지 않는다.
@@ -37,7 +55,9 @@ namespace OZGL4.Monsters
                 if (groggyJoints == null) return false;
                 SetCharging(false);
                 Set(Pose.Idle);
-                groggyFrame = -Mathf.Ceil(blendSeconds * groggy.fps);
+                // groggyFrame = -Mathf.Ceil(blendSeconds * groggy.fps);
+                entryFrames = Mathf.Ceil(blendSeconds * groggy.fps);
+                groggyFrame = -entryFrames;
                 releasing = false;
                 IsGroggy = true;
             }
@@ -65,7 +85,18 @@ namespace OZGL4.Monsters
                 if (t < 1) groggy.Apply(groggyJoints, Mathf.Max(0, releaseFrom), Mathf.SmoothStep(1, 0, -releaseFrom / blend));
                 groggy.Apply(groggyJoints, Mathf.Min(groggyFrame, groggy.Last), t * Mathf.SmoothStep(1, 0, (groggyFrame - groggy.Last) / blend));
             }
-            else groggy.Apply(groggyJoints, Mathf.Max(0, groggyFrame), Mathf.SmoothStep(1, 0, -groggyFrame / blend));
+            // else groggy.Apply(groggyJoints, Mathf.Max(0, groggyFrame), Mathf.SmoothStep(1, 0, -groggyFrame / blend));
+            else
+            {
+                float frame = Mathf.Max(0, groggyFrame);
+                // 쓰러지기 시작하는 구간만 앞당기고, 버티기와 회복은 원래 키에 합류한다.
+                if (entryFrames < blend && frame < groggy.hold)
+                {
+                    float remaining = 1 - frame / groggy.hold;
+                    frame += .86f * frame * remaining * remaining;
+                }
+                groggy.Apply(groggyJoints, frame, Mathf.SmoothStep(1, 0, -groggyFrame / Mathf.Max(.001f, entryFrames)));
+            }
 
             float step = Time.deltaTime * groggy.fps;
             groggyFrame += Mathf.Approximately(step, 1f) ? 1f : step;
@@ -260,6 +291,7 @@ namespace OZGL4.Monsters
                 }
             if (directModel && TryGetComponent<MonsterSpeedProfile>(out var speedProfile))
             {
+                treant = speedProfile.treantVfx;
                 var all = new System.Collections.Generic.List<AnimationClip>(clips);
                 foreach (var clip in speedProfile.Clips())
                     if (clip && !all.Contains(clip)) all.Add(clip);
@@ -426,7 +458,8 @@ namespace OZGL4.Monsters
         void Set(Pose next)
         {
             pose = next;
-            hitStop = 0;
+            // hitStop = 0;
+            hitStop = defeatHold = 0;
             elapsed = transition = 0;
             for (int i = 0; i < tracks.Length; i++) previous[i] = mixer.GetInputWeight(i);
         }
@@ -435,6 +468,11 @@ namespace OZGL4.Monsters
         {
             int target = pose == Pose.Hit ? hitTrack : (int)pose;
             float duration = pose == Pose.Hit ? hitBlend : blendSeconds;
+            if (pose == Pose.Death && defeatHold > 0 && !DefeatTime.HasValue)
+            {
+                duration = Mathf.Min(.074f, duration);
+                time = PlayerHitStop.PoseTime(time, defeatHold, .061f);
+            }
             float weight = Mathf.SmoothStep(0, 1, transition / duration);
             for (int i = 0; i < tracks.Length; i++)
                 mixer.SetInputWeight(i, Mathf.Lerp(previous[i], i == target ? 1 : 0, weight));
@@ -467,7 +505,10 @@ namespace OZGL4.Monsters
                 if (!useContactSkins && planted && skin != footing.Body) continue;
                 if (IsGroggy || MeasureSoles || useContactSkins)
                 {
-                    skin.BakeMesh(sampleMesh, useScale: !IsGroggy && !useContactSkins);
+                    // skin.BakeMesh(sampleMesh, useScale: !IsGroggy && !useContactSkins);
+                    // 트렌트는 그로기 진입과 회복 때에도 대기 자세와 같은 접지 기준을 사용한다.
+                    bool scaled = !IsGroggy || (treant && MeasureSoles);
+                    skin.BakeMesh(sampleMesh, useScale: scaled && !useContactSkins);
                     soleVertices ??= new System.Collections.Generic.List<Vector3>(sampleMesh.vertexCount);
                     sampleMesh.GetVertices(soleVertices);
                     var row = skin.localToWorldMatrix.GetRow(1);

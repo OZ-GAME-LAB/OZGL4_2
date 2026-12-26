@@ -35,6 +35,19 @@ namespace GameLab.UI
             if (accepted && bound) swinging=actor;
         }
 
+        // 코어에서 첫 무기로 전력이 흐르는 동안 전투 모션을 함께 진행한다.
+        int pulseContactFrame = -1;
+        internal void BeginPulse(BagItem core, IReadOnlyList<BagItem> pipes, BagItem first, PlayerBattlePresenter actor)
+        {
+            if (!isActiveAndEnabled || !bag || bag.Folded) return;
+            FinishSequence();
+            StartCue(core, pipes, default, null, 0, 0, false, 0);
+            if (!accepted || !bound) return;
+            BuildPath(first);
+            ScoreBranch();
+            swinging = actor;
+        }
+
         internal void BeforeStrike(InventoryLibrary library, Vector3? target)
         {
             growthArt=library;
@@ -64,6 +77,12 @@ namespace GameLab.UI
             if (swinging && accepted && bound && entry.source==item)
             {
                 swinging=null;
+                if (gesture == Gesture.Pulse)
+                {
+                    chainHead = item;
+                    pulseContactFrame = chainFrame = Time.frameCount;
+                    ItemLinks.Trace(PlayerBag.Instance.Inventory, item, edge:(from,to)=>predecessors[to]=from);
+                }
                 consumedEcho=echo;
                 spentRage=rage;
                 if (echo>0) Indicators?.Spend(item,echo,0);
@@ -74,6 +93,19 @@ namespace GameLab.UI
                 return;
             }
             var key=item.Record.Effect;
+            if (pulseContactFrame == Time.frameCount && ItemLinks.Direct(item))
+            {
+                // 첫 무기만 검격에 맞춰 즉시 표시하고 다음 장비부터 원래 연계 순서를 따른다.
+                pulseContactFrame = -1;
+                StartCue(item, links, path, hit, echo, rage, fire, mana);
+                if (bound && accepted)
+                {
+                    elapsed = ContactAt;
+                    PlayDue(elapsed);
+                    Land();
+                }
+                return;
+            }
             // 코어 안의 추첨도 발동 순서에 맞춰 재생
             if (key==EffectKey.BladeWheel && chainHead?.Record.Effect==EffectKey.PulseCore && chainFrame==Time.frameCount)
             {

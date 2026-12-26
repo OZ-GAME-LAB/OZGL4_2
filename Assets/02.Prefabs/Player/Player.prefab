@@ -1623,7 +1623,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1279703363932405411}
-  m_Mesh: {fileID: 8589632288150853078, guid: ee22a5e5d4e71b34caf024905c76373b, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 87f9920a5f6248d42b8f56a33becb6ee, type: 2}
 --- !u!23 &8433497890821779739
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1649,7 +1649,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: bcad3fdca03fc4c49ba2dc8d09c49339, type: 2}
+  - {fileID: 2100000, guid: f2d5aef4ab3067c49829414d9ec1834b, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2003,7 +2003,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1807478278552170186}
-  m_Mesh: {fileID: -291323803197438694, guid: 1e32b1a6eab77a3488625d61b1680998, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 4fd6100765f76194e849608bd6f2555e, type: 2}
 --- !u!23 &8650724631867574190
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2029,7 +2029,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 545b2ce020b71c64c8c5900656d81150, type: 2}
+  - {fileID: 2100000, guid: 0be22d61ac0308f428d743dcc8419a7a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -9843,6 +9843,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: -23.447021
       objectReference: {fileID: 0}
+    - target: {fileID: -5754084199372789682, guid: ec9d52e1e004a954f9f7717273fd9c9b, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 2b6ff09af8006a4419c24e0d14609ed5, type: 2}
     - target: {fileID: 919132149155446097, guid: ec9d52e1e004a954f9f7717273fd9c9b, type: 3}
       propertyPath: m_Name
       value: Bow

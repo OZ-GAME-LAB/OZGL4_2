@@ -29,6 +29,8 @@ namespace OZGL4.Monsters
         }
         PlayerStatus vitals;
         PlayerHit? activeHit;
+        // 12/26 전찬우 · 방어 연출에 실제 공격자를 전달. AI 검토 시 사용자에게 공유.
+        internal MonsterUnit IncomingAttacker => activeHit?.attacker;
         int pendingHits;
         internal event System.Action<PlayerHit> HitPresented;
         internal event System.Action StrikeStarting; // 12/22 신영준 ·막기 타이밍 추가

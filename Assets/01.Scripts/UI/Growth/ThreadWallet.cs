@@ -54,11 +54,11 @@ namespace GameLab.UI
 
         // 기존 계정에는 비트가 없으므로 모험가만 처음부터 사용 가능하다.
         public bool OwnsAdventurer(int number) => number == 1 ||
-            (number is >= 2 and <= 4 && Available && (current.adventurers & (1 << number)) != 0);
+            (number is >= 2 and <= 6 && Available && (current.adventurers & (1 << number)) != 0);
 
         internal bool TryUnlockAdventurer(int number, long expectedRevision)
         {
-            if (number is < 2 or > 4 || !Available || Revision != expectedRevision ||
+            if (number is < 2 or > 6 || !Available || Revision != expectedRevision ||
                 OwnsAdventurer(number) || Balance < AdventurerPrice) return false;
             var next = current.Copy();
             next.balance -= AdventurerPrice;

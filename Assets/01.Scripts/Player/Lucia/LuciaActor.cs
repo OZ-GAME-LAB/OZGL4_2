@@ -68,9 +68,20 @@ public sealed class LuciaActor : MonoBehaviour
         movement.BeginAim(root, direction, style == AttackStyle.Melee);
     }
 
-    internal bool ReturningToIdle => actor && actor.isActiveAndEnabled &&
-        (actor.IsInTransition(0) || !actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Idle"));
-
+    internal bool ReturningToIdle
+    {
+        get
+        {
+            if (!actor || !actor.isActiveAndEnabled) return false;
+            var state = actor.GetCurrentAnimatorStateInfo(0);
+            if (!actor.IsInTransition(0)) return !state.IsName("Base Layer.Idle");
+            // 공격 종료 신호를 받고 발이 돌아온 뒤의 대기 전환만 다음 동작과 겹친다.
+            if (!actor.GetNextAnimatorStateInfo(0).IsName("Base Layer.Idle")) return true;
+            int action = state.fullPathHash;
+            if (action != ThrustState && action != BowState && action != SpellState) return true;
+            return state.normalizedTime < .86f || actor.GetAnimatorTransitionInfo(0).normalizedTime < .52f;
+        }
+    }
     internal void EndAim() => movement.EndAim();
 
     public void OnAttackImpacted() => host?.OnAttackImpacted();
@@ -80,6 +91,119 @@ public sealed class LuciaActor : MonoBehaviour
     // 연출에서 고른 동작이 전투와 보상의 난수 순서에 영향을 주지 않도록 분리한다.
     readonly System.Random gestures = new();
     static readonly int DiveState = Animator.StringToHash("Base Layer.AttackDive");
+
+    static readonly int ThrustState = Animator.StringToHash("Base Layer.Attack");
+
+    // 연기에서 나온 직후만 뒷발에 무게를 모은다. 검이 닿을 때는 이미 원속도에
+    // 도달하고 명중 뒤의 잔동작은 유지한 채 사라지는 동안 속도를 회복한다.
+    static readonly AnimationCurve thrustOffset = new(
+        new Keyframe(.074f, 0f),
+        new Keyframe(.15f, -.017f, -.33f, -.33f),
+        new Keyframe(.224f, -.046f, -.48f, -.48f),
+        new Keyframe(.321f, -.087f, -.26f, -.26f),
+        new Keyframe(.384f, -.097f),
+        new Keyframe(.436f, -.097f, .095f, .095f),
+        new Keyframe(.469f, -.096f),
+        new Keyframe(.573f, -.118f, -.16f, -.16f),
+        new Keyframe(.663f, -.122f),
+        new Keyframe(.819f, -.080f, .32f, .32f),
+        new Keyframe(.961f, -.054f));
+    // 원본의 팔이 두 프레임 안에 펴진다. 어깨 회전을 앞당겨 낙하 구간을 넓히고 명중 시각은 유지한다.
+    static readonly AnimationCurve diveOffset = new(
+        new Keyframe(.183f, 0f),
+        new Keyframe(.243f, -.007f),
+        new Keyframe(.33f, .017f, .35f, .35f),
+        new Keyframe(.372f, .025f),
+        new Keyframe(.418f, .014f, -.415f, -.415f),
+        new Keyframe(.451f, 0f, -.36f, -.36f),
+        new Keyframe(.552f, -.033f, -.34f, -.34f),
+        new Keyframe(.671f, -.06f),
+        new Keyframe(.751f, -.047f, .32f, .32f),
+        new Keyframe(.909f, 0f));
+
+    // 키는 클립 진행률과 그 구간의 속도다. 활시위를 놓거나 구슬이 날아가는 순간은 보존한다.
+    static readonly int BowState = Animator.StringToHash("Base Layer.AttackRanged");
+    static readonly int SpellState = Animator.StringToHash("Base Layer.AttackMagic");
+    static readonly AnimationCurve drawPace = new(
+        new(0, 1), new(.092f, 1.07f), new(.216f, .85f), new(.341f, 1),
+        new(.47f, 1.09f), new(.603f, 1), new(.722f, .89f), new(.868f, 1.08f), new(.95f, 1));
+    static readonly AnimationCurve spellPace = new(
+        new(0, 1), new(.22f, .937f), new(.389f, 1.068f), new(.552f, 1),
+        new(.716f, .86f), new(.854f, 1.065f), new(.935f, 1));
+
+    static readonly int EnterState = Animator.StringToHash("BattleStart");
+    static readonly int HitState = Animator.StringToHash("Hit");
+    static readonly int BlockState = Animator.StringToHash("GuardHit");
+    static readonly int BreakState = Animator.StringToHash("GuardBreak");
+    static readonly AnimationCurve openPace = new(
+        new(0,1), new(.16f,.76f), new(.42f,.87f), new(.70f,.70f), new(.90f,1));
+    static readonly AnimationCurve hurtPace = new(
+        new(0,1), new(.19f,1), new(.398f,.64f), new(.63f,.55f), new(.82f,.83f), new(.91f,1));
+    static readonly AnimationCurve bracePace = new(
+        new(0,1), new(.24f,1), new(.49f,.78f), new(.72f,.77f), new(.9f,1));
+    static readonly AnimationCurve gesturePace = new(
+        new(0,1), new(.27f,.87f), new(.50f,.98f), new(.74f,.76f), new(.92f,1));
+
+    AnimationCurve tempo;
+    float baseSpeed, duration, offset;
+
+    void Update()
+    {
+        if (!actor || !actor.isActiveAndEnabled || actor.IsInTransition(0))
+        {
+            ResetTempo();
+            return;
+        }
+
+        var state = actor.GetCurrentAnimatorStateInfo(0);
+        var curve = TempoFor(state);
+        if (tempo != curve) ResetTempo();
+        if (curve == null) return;
+
+        if (tempo == null)
+        {
+            if (actor.runtimeAnimatorController is AnimatorOverrideController || state.length <= 0f || actor.speed <= 0f) return;
+            tempo = curve;
+            baseSpeed = actor.speed;
+            // 이후 state.length에는 매 프레임 바꾼 배속이 반영되므로 처음 길이만 쓴다.
+            duration = state.length;
+        }
+        if (curve != thrustOffset && curve != diveOffset)
+        {
+            actor.speed = baseSpeed * curve.Evaluate(state.normalizedTime);
+            return;
+        }
+        // 이번 프레임이 지나는 구간의 평균 배속을 써서 타격 시점을 유지한다.
+        float dt = Time.deltaTime / duration;
+        if (dt < .000001f) return;
+        float next = curve.Evaluate(state.normalizedTime - offset + dt);
+        actor.speed = baseSpeed * (1f + (next - offset) / dt);
+        offset = next;
+    }
+
+    static AnimationCurve TempoFor(AnimatorStateInfo state)
+    {
+        int path = state.fullPathHash;
+        if (path == ThrustState) return thrustOffset;
+        if (path == DiveState) return diveOffset;
+        if (path == BowState) return drawPace;
+        if (path == SpellState) return spellPace;
+
+        int action = state.shortNameHash;
+        if (action == EnterState) return openPace;
+        if (action == HitState || action == BreakState) return hurtPace;
+        if (action == BlockState) return bracePace;
+        return IsBuff(state) ? gesturePace : null;
+    }
+
+    void ResetTempo()
+    {
+        if (tempo != null && actor) actor.speed = baseSpeed;
+        tempo = null;
+        offset = 0f;
+    }
+
+    void OnDisable() => ResetTempo();
 
     [SerializeField, Tooltip("켜면 근접 공격 두 번에 찌르기와 내려찍기가 한 번씩 나옵니다.")]
     bool enableDive = false;

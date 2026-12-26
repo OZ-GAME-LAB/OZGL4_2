@@ -68,6 +68,7 @@ namespace GameLab.UI
         }
         internal BattleMonsterFocus MonsterFocus { get; private set; }
         BattleGroundMarker groundMarker;
+        internal BattleGroundMarker GroundMarker => groundMarker;
         OZGL4.Monsters.ChaTierView presentation;
         // 대상 선택은 유지하고 마지막 몬스터의 등장 연출이 끝난 프레임부터 표시한다.
         bool ShowMarker => target>=0 && (!presentation || !presentation.PlayingEntrances);

@@ -58,11 +58,31 @@ namespace GameLab.UI
                 ink.SetFloat(Onset, Time.time);
             }
             if (!facing) return;
+            UpdateFootprint(changed);
+            var draw = new RenderParams(ink) { camera = view, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            Graphics.RenderMesh(draw, mesh, 0, Matrix4x4.identity);
+        }
+
+        // 공격 연출도 선택 원의 실제 중심과 경사를 쓴다. 표적이 바뀐 뒤에는 새 원을 따라가지 않는다.
+        internal bool TryFootprint(Transform target, out Vector3 center, out Vector2 slope)
+        {
+            center = default;
+            slope = default;
+            if (!target || target != unit || !facing || !floor) return false;
+            UpdateFootprint(false);
+            const int mid = Row * Row / 2, reach = Steps / 4;
+            center = vertices[mid];
+            var dx = vertices[mid + reach] - vertices[mid - reach];
+            var dz = vertices[mid + reach * Row] - vertices[mid - reach * Row];
+            if (dx.x > .001f && dz.z > .001f) slope = new Vector2(dx.y / dx.x, dz.y / dz.z);
+            return true;
+        }
+
+        void UpdateFootprint(bool changed)
+        {
             var center = facing.position + facing.rotation * new Vector3(look.offset.x, 0, look.offset.y);
             center.y = 0;
             if (changed || (center - last).sqrMagnitude > .0001f) Conform(center);
-            var draw = new RenderParams(ink) { camera = view, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
-            Graphics.RenderMesh(draw, mesh, 0, Matrix4x4.identity);
         }
 
         void Conform(Vector3 center)

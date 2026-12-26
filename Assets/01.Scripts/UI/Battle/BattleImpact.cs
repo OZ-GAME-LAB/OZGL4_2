@@ -6,6 +6,7 @@ using UnityEngine.Rendering;
 
 namespace GameLab.UI
 {
+    internal enum ImpactResult { Normal, Stagger, Kill, BossKill }
     internal enum ImpactPath { Slash, Thrust, Dive, Shot, Magic }
 
     // 전투 판정이 끝난 뒤 실제 접촉 시점에만 호출한다. 피해량, 턴, 시간 배율에는 관여하지 않는다.
@@ -17,10 +18,12 @@ namespace GameLab.UI
         readonly PlayerAnimation actor;
         readonly PlayerAttackMotion motion;
         readonly PlayerHitStop stop;
+        readonly BattleAura aura = new();
+        readonly PlayerStatus status;
         readonly CombatBurst[] bursts = new CombatBurst[5];
         readonly Dictionary<string, AudioClip> sounds = new();
         readonly MonsterSounds monsterSounds;
-        int cursor, cut, crush, shot, hurt;
+        int cursor, cut, crush, shot, hurt, blocks;
         Vector3 contact;
         int contactFrame = -1;
 
@@ -30,6 +33,7 @@ namespace GameLab.UI
             camera = view;
             hero = player;
             actor = hero.GetComponent<PlayerAnimation>();
+            status = hero.GetComponent<PlayerStatus>();
             motion = hero.GetComponent<PlayerAttackMotion>();
             if (motion) motion.AttackImpacted += Remember;
             if (actor)
@@ -64,9 +68,27 @@ namespace GameLab.UI
 
         LuciaContact lucia;
 
-        internal void PrepareAttack(AttackStyle style)
+        static Color32 AdventurerTint(AttackStyle style, int id) => style switch
         {
-            if (!actor || !actor.Lucia) return;
+            AttackStyle.Ranged => new Color32(255, 178, 68, 255),
+            AttackStyle.Magic when id == 11003 => new Color32(191, 123, 255, 255),
+            AttackStyle.Magic when id == 11005 => new Color32(255, 119, 48, 255),
+            AttackStyle.Magic => new Color32(59, 221, 211, 255),
+            _ => new Color32(255, 201, 106, 255)
+        };
+
+        internal void PrepareAttack(BagItem item)
+        {
+            if (!actor) return;
+            var style = item.Data.AttackStyle;
+            if (actor.Berserker && actor.Berserker.Effects) actor.Berserker.Effects.BindView(camera, ui);
+            if (actor.Clockwork) actor.Clockwork.BindView(camera, ui);
+            if (actor.Adventurer == 1 && motion && motion.CanTraceWeapon && camera && ui && !ui.reduceMotion)
+            {
+                var next = bursts[cursor % bursts.Length];
+                if (next) next.Trace(actor, motion, ui, camera, style, AdventurerTint(style, item.Record.id));
+            }
+            if (!actor.Lucia) return;
             if (lucia == null && actor.Lucia.TryGetComponent<LuciaMagic>(out var magic))
                 lucia = new LuciaContact(magic, bursts);
             if (style == AttackStyle.Magic) lucia?.PrepareOrb(ui.reduceMotion);
@@ -82,6 +104,7 @@ namespace GameLab.UI
 
         public void Dispose()
         {
+            aura.Release();
             lucia?.Restore();
             lucia = null;
             if (hero) hero.Struck -= Receive;
@@ -100,6 +123,19 @@ namespace GameLab.UI
 
         internal AudioClip Sound(string name) => sounds.TryGetValue(name, out var value) ? value : null;
         internal bool HasWeaponAudio { get; }
+        internal BerserkerActor Greatsword => actor ? actor.Berserker : null;
+        internal BerserkerSounds Steel => Greatsword && Greatsword.Effects ? Greatsword.Effects.Sounds : null;
+        internal bool Adventurer => actor && actor.Adventurer == 1;
+        internal bool Succubus => actor && actor.Lucia;
+        internal bool Clockwork => actor && actor.Clockwork && actor.Clockwork.HasSound;
+        internal bool AssassinSound => actor && actor.Assassin && actor.Assassin.HasSound;
+
+        // 전용 음원이 빠진 설치에서도 기존 무기와 접촉음을 쓴다.
+        internal AudioClip Plain(string key, AudioClip fallback)
+        {
+            var clip = Sound(key);
+            return clip ? clip : fallback;
+        }
 
         internal readonly struct Target
         {
@@ -123,11 +159,12 @@ namespace GameLab.UI
             return null;
         }
 
+        internal static bool IsHeavyWeapon(int id) => id is 11007 or 11010 or 11013 or 11015 or 11016 or Gauntlet.Id;
+
         internal void Strike(BagItem item, Target[] targets)
         {
             if (!hero || !ui || ui.HasModal || ui.IsBlocked) return;
             int id = item.Record.id;
-            bool heavy = id is 11007 or 11010 or 11013 or 11015 or 11016 or Gauntlet.Id;
             bool arrow = item.Data.AttackStyle == AttackStyle.Ranged;
             bool magic = item.Data.AttackStyle == AttackStyle.Magic;
             var path = magic ? ImpactPath.Magic : arrow ? ImpactPath.Shot : ImpactPath.Slash;
@@ -137,11 +174,16 @@ namespace GameLab.UI
                 if (state.IsName("Base Layer.AttackDive")) path = ImpactPath.Dive;
                 else if (state.IsName("Base Layer.Attack")) path = ImpactPath.Thrust;
             }
+            // 광전사의 근접 동작과 정지 시간, 반동, 타격음은 무기와 관계없이 F3를 따른다.
+            bool slam = Greatsword && !arrow && !magic;
+            bool heavy = slam || IsHeavyWeapon(id);
+            if (slam) path = ImpactPath.Dive;
             bool dive = path == ImpactPath.Dive;
             // 12/25 전찬우 · 실제로 맞은 대상과 근접 무기만 정지한다. AI 검토 시 사용자에게 적용 범위 공유
-            float hold = arrow ? 1f / 60 : magic ? .025f : dive || heavy ? .05f : 1f / 30;
+            float hold = arrow ? 1f / 60 : magic ? .025f : slam ? 4f / 60f : dive || heavy ? .05f : 1f / 30;
             bool holdWeapon = false;
-            bool finisher = false, stagger = false;
+            float weaponHold = hold;
+            ImpactResult outcome = ImpactResult.Normal;
             Target focus = default;
             string material = null;
             foreach (var hit in targets)
@@ -154,8 +196,10 @@ namespace GameLab.UI
                     focus = hit;
                     material = surface;
                 }
-                finisher |= hit.killed;
-                stagger |= hit.stagger;
+                bool boss = unit.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
+                var result = hit.killed ? boss ? ImpactResult.BossKill : ImpactResult.Kill :
+                    hit.stagger && !unit.IsDead ? ImpactResult.Stagger : ImpactResult.Normal;
+                if ((int)result > (int)outcome) outcome = result;
                 Vector3 from = hero.transform.position;
                 Vector3 center = unit.HitPoint(unit.transform.position);
                 if (center.y - from.y < .4f) center.y = from.y + .9f;
@@ -164,42 +208,69 @@ namespace GameLab.UI
                 bool landed = hit.direct && contactFrame == Time.frameCount;
                 if (!ui.reduceMotion)
                 {
-                    if (!hit.killed && !hit.stagger && unit.TryGetComponent<MonsterAppearance>(out var model))
-                        model.HoldReaction(hit.direct ? hold : hold * .65f);
-                    holdWeapon |= landed && !arrow && !magic;
+                    if (unit.TryGetComponent<MonsterAppearance>(out var model))
+                    {
+                        if (result != ImpactResult.Normal)
+                            model.AccentContact(result == ImpactResult.Stagger, boss);
+                        else if (!unit.IsDead)
+                            model.HoldReaction(hit.direct ? hold : hold * .65f);
+                    }
+                    if (landed && !arrow && !magic)
+                    {
+                        holdWeapon = true;
+                        weaponHold = result switch
+                        {
+                            ImpactResult.Stagger => hold + .017f,
+                            ImpactResult.Kill => hold + .033f,
+                            ImpactResult.BossKill => .088f,
+                            _ => hold
+                        };
+                    }
                 }
                 if (landed)
                 {
                     point = contact;
                     // 루시아의 내려찍기 전용 광원은 칼날이 지나가는 높이에 있다. 피해 좌표는 바꾸지 않는다.
-                    if (dive && actor.Lucia.TryGetComponent<LuciaMagic>(out var fx))
+                    if (dive && actor.Lucia && actor.Lucia.TryGetComponent<LuciaMagic>(out var fx))
                         point.y -= .21f * Mathf.Clamp(fx.weaponScale, .72f, 1.28f);
                 }
-                Color tint = actor && actor.Spellblade ? new Color32(91, 179, 255, 255) :
+                bool adventurer = actor && actor.Adventurer == 1;
+                Color tint = adventurer ? AdventurerTint(item.Data.AttackStyle, id) :
+                    actor && actor.Clockwork ? (arrow ? new Color32(144, 219, 255, 255) : new Color32(255, 200, 114, 255)) :
+                    actor && actor.Spellblade ? new Color32(91, 179, 255, 255) :
+                    actor && actor.Berserker ? new Color32(255, 131, 49, 255) :
                     actor && actor.Lucia ? new Color32(188, 81, 255, 255) :
+                    actor && actor.Assassin ? (magic ? new Color32(255, 100, 58, 255) : new Color32(81, 235, 184, 255)) :
                     id == 11003 ? new Color32(200, 114, 255, 255) :
                     magic && id != 11005 ? new Color32(100, 207, 255, 255) :
                     surface == "Metal" ? new Color32(255, 207, 104, 255) : new Color32(255, 135, 43, 255);
-                float strength = hit.stagger ? 1.43f : hit.killed ? 1.3f : heavy ? 1.23f : dive ? 1.11f : arrow ? .77f : .96f;
+                float strength = result == ImpactResult.Stagger ? 1.43f : hit.killed ? 1.3f : heavy ? 1.23f : dive ? 1.11f : arrow ? .77f : .96f;
                 if (!hit.direct && targets.Length > 1) strength *= .79f;
-                Vector3 direction = dive ? (forward * .38f - Vector3.up).normalized : forward;
+                Vector3 direction = dive ? (forward * .38f - Vector3.up).normalized :
+                    Greatsword && !arrow && !magic ? (forward - Vector3.up * .82f).normalized : forward;
                 // 루시아의 연쇄 공격에도 공통 폭발을 덧붙이지 않는다.
-                bool authored = actor && (actor.Lucia || (landed && actor.Spellblade));
-                Burst(point, direction, from.y, tint, strength, actor ? actor.Adventurer : 0, path, authored);
+                bool authored = adventurer || actor && (actor.Lucia || (landed && (actor.Spellblade || actor.Berserker || actor.Clockwork || actor.Assassin)));
+                Burst(point, direction, from.y, tint, strength, actor ? actor.Adventurer : 0, path, authored, result);
             }
 
-            if (holdWeapon && stop && actor) stop.Begin(actor.VisualAnimator, ui, hold, false);
+            if (holdWeapon && actor && actor.Clockwork) actor.Clockwork.Hold(weaponHold);
+            if (holdWeapon && actor && actor.Assassin) actor.Assassin.Hold(weaponHold);
+            else if (holdWeapon && stop && actor) stop.Begin(actor.VisualAnimator, ui, weaponHold, false);
 
             // 한 단계에서 여러 적을 맞혀도 본체와 잔향은 한 번씩만 낸다.
-            if (!HasWeaponAudio) return;
-            string key = arrow ? (shot++ % 2 == 0 ? "Bow1" : "Bow2") :
+            var steel = Steel;
+            bool berserker = steel?.Ready == true && id != Gauntlet.Id;
+            if (!HasWeaponAudio && !Clockwork && !berserker && !AssassinSound) return;
+            string key = arrow && !Greatsword ? (shot++ % 2 == 0 ? "Bow1" : "Bow2") :
                 magic ? id == 11003 ? "Shadow" : id == 11005 ? "Arcane" : "Frost" :
                 heavy ? (crush++ % 2 == 0 ? "Crush1" : "Crush2") :
                 (cut++ % 3) switch { 0 => "Cut1", 1 => "Cut2", _ => "Cut3" };
             float gain = id == Gauntlet.Id ? .33f : heavy ? 1.17f : magic ? .71f : 1;
-            var accentHit = stagger || finisher ? Sound("Stagger") : null;
+            // 그로기는 짧게 깨지는 소리, 처치는 같은 무기 뒤에 낮게 남는 울림으로 구분한다.
+            bool stagger = outcome == ImpactResult.Stagger;
+            var accentHit = stagger ? Sound("Stagger") : outcome != ImpactResult.Normal ? Sound("Quake") : null;
             // 강타와 경직음에는 같은 충돌 샘플이 들어 있다.
-            if (accentHit && heavy)
+            if (accentHit && heavy && stagger)
             {
                 key = "Stagger";
                 accentHit = null;
@@ -228,7 +299,39 @@ namespace GameLab.UI
             }
             float body = set != null ? (magic ? .72f : .84f) :
                 material == null ? 1 : scales ? magic ? .56f : .59f : .72f;
-            ui.PlayAccent(Sound(key), gain * body);
+            var impact = Sound(key);
+            if (Clockwork && id != Gauntlet.Id && actor.Clockwork.Contact(arrow, magic) is { } own)
+            {
+                impact = own;
+                gain = magic ? .91f : arrow ? .99f : 1.04f;
+                if (stagger && heavy) accentHit = Sound("Stagger");
+            }
+            else if (AssassinSound && id != Gauntlet.Id)
+            {
+                impact = actor.Assassin.Contact(arrow, magic);
+                gain = magic ? .90f : arrow ? .95f : 1.02f;
+                if (stagger && heavy) accentHit = Sound("Stagger");
+            }
+            else if (berserker)
+            {
+                impact = steel.Contact(arrow, magic, heavy);
+                gain = magic ? 1.08f : arrow ? .985f : heavy ? 1.17f : 1.08f;
+                if (stagger && heavy) accentHit = Sound("Stagger");
+            }
+            else if (Adventurer && id != Gauntlet.Id)
+            {
+                // 모험가는 몬스터 재질음 위에 짧은 접촉음만 남긴다.
+                var original = impact;
+                impact = Plain(arrow ? key == "Bow1" ? "PlainBow1" : "PlainBow2" :
+                    magic ? "PlainWand" : heavy ? key == "Crush2" ? "PlainCrush2" : "PlainCrush1" :
+                    key == "Cut1" ? "PlainCut1" : key == "Cut2" ? "PlainCut2" : "PlainCut3", original);
+                if (impact != original)
+                {
+                    gain = arrow ? 1.13f : magic ? .91f : heavy ? 1.02f : 1f;
+                    if (stagger && heavy) accentHit = Sound("Stagger");
+                }
+            }
+            ui.PlayAccent(impact, gain * body);
             if (set != null)
                 monsterSounds.Play(ui, set, focus, magic, arrow, heavy || dive, id == Gauntlet.Id);
             else if (material != null)
@@ -237,7 +340,11 @@ namespace GameLab.UI
                 float surfaceGain = scales ? magic ? .67f : .91f : magic ? .31f : .76f;
                 ui.PlayAccent(Sound(material), surfaceGain);
             }
-            if (accentHit) ui.PlayAccent(accentHit, (stagger ? .83f : .48f) * (set != null ? .82f : 1f));
+            if (accentHit)
+            {
+                float level = stagger ? .93f : outcome == ImpactResult.BossKill ? .61f : magic ? .32f : .39f;
+                ui.PlayAccent(accentHit, level * (set != null ? .82f : 1f) * (Adventurer ? stagger ? .53f : .44f : 1f));
+            }
         }
 
         void Receive(MonsterUnit enemy, int blocked, int damage)
@@ -248,51 +355,127 @@ namespace GameLab.UI
             bool guard = blocked > 0, full = damage == 0;
             bool heavy = enemy && (enemy.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss ||
                                    enemy.ResolvedAction == MonsterActionKey.HeavyAttack);
-            if (stop && actor)
-                stop.Begin(actor.VisualAnimator, ui, full ? 1f / 60 : heavy ? 1f / 30 : .025f, true);
+            var stance = Adventurer ? actor.Guard : null;
+            float pause = full ? 1f / 60 : heavy ? 1f / 30 : .025f;
+            if (actor && actor.Clockwork) actor.Clockwork.Hold(ui.reduceMotion ? 0 : pause);
+            if (actor && actor.Assassin) actor.Assassin.Hold(ui.reduceMotion ? 0 : pause);
+            else if (stance && stance.enabled) stance.Accent(forward, heavy, ui.reduceMotion ? 0 : pause);
+            else if (stop && actor) stop.Begin(actor.VisualAnimator, ui, pause, true);
             Vector3 point = from + Vector3.up * .99f + forward * (guard ? .57f : .18f);
             var tint = !full ? new Color32(255, 119, 50, 255) :
+                Greatsword ? new Color32(255, 191, 107, 255) :
                 actor && actor.Lucia ? new Color32(222, 131, 255, 255) : new Color32(118, 215, 255, 255);
-            Burst(point, guard ? forward : -forward, from.y, tint, heavy ? 1.32f : guard ? 1.04f : .87f);
+            if (Adventurer)
+            {
+                if (stance && stance.HasGuard) point = stance.Surface;
+                tint = full ? new Color32(255, 219, 164, 255) : new Color32(255, 151, 75, 255);
+            }
+            if (guard && actor && actor.Clockwork) point = actor.Clockwork.ShieldPoint;
+            Burst(point, guard ? forward : -forward, from.y, tint, heavy ? 1.32f : guard ? 1.04f : .87f, authored: Adventurer || Clockwork || guard && Greatsword);
+            if (Clockwork) return;
 
             string key = guard ? full ? "Parry" : "Break" : hurt++ % 2 == 0 ? "Hurt1" : "Hurt2";
-            var clip = Sound(key);
+            var clip = AssassinSound ? actor.Assassin.Received(key) : Sound(key);
+            if (!guard && actor && !AssassinSound)
+            {
+                string prefix = actor.Spellblade ? "Silver" : actor.Berserker ? "Great" : null;
+                if (prefix != null && Sound(prefix + key) is { } dressed) clip = dressed;
+            }
+            if (Adventurer)
+            {
+                var local = guard ? full ? ((blocks++ & 1) == 0 ? "PlainBlock1" : "PlainBlock2") :
+                    "PlainBreak" : key == "Hurt1" ? "PlainHurt1" : "PlainHurt2";
+                clip = Plain(local, clip);
+            }
             // 마검사는 방어 동작에서 이미 steel 또는 buckler를 한 번 재생한다.
             bool shield = guard && actor && actor.Spellblade;
             if (!clip && !shield && ui.style && ui.style.sounds && ui.style.sounds.items is { } normal)
                 clip = full ? normal.steel : guard ? normal.buckler : normal.heavyHit;
-            if (clip) ui.PlayAccent(clip, shield ? .64f : .98f);
-            if (heavy && enemy.Grade == MonsterGrade.MidBoss) ui.PlayAccent(Sound("Quake"), .74f);
+            if (clip) ui.PlayAccent(clip, shield ? .64f : Adventurer ? guard ? .97f : .85f : .98f);
+            if (!Adventurer && heavy && enemy.Grade == MonsterGrade.MidBoss) ui.PlayAccent(Sound("Quake"), .74f);
         }
+
+        // 첫 충격을 두 프레임가량 유지하고 한 번만 되받는다. 시간은 초 단위다.
+        static AnimationCurve Pulse(float start, float peak, float shoulder, float rebound, float back, float end) => new(
+            new Keyframe(0, start), new Keyframe(peak, 1f),
+            new Keyframe(shoulder, .88f, -14f, -14f),
+            new Keyframe(rebound, -back), new Keyframe(end, 0));
+
+        static readonly AnimationCurve slash = Pulse(.88f, .014f, .034f, .090f, .20f, .174f);
+        static readonly AnimationCurve thrust = Pulse(.94f, .011f, .030f, .077f, .18f, .148f);
+        static readonly AnimationCurve shotKick = Pulse(.97f, .006f, .017f, .053f, .13f, .105f);
+        static readonly AnimationCurve spell = Pulse(.66f, .023f, .045f, .114f, .14f, .203f);
+        static readonly AnimationCurve weight = Pulse(.85f, .017f, .041f, .106f, .21f, .211f);
 
         int shakeFrame = -1;
         float started, strength;
+        AnimationCurve pulse;
         Vector3 impulse, rest;
         bool shifted;
 
         void Burst(Vector3 point, Vector3 direction, float floor, Color tint, float amount,
-            int adventurer = 0, ImpactPath path = ImpactPath.Slash, bool authored = false)
+            int adventurer = 0, ImpactPath path = ImpactPath.Slash, bool authored = false,
+            ImpactResult result = ImpactResult.Normal)
         {
             if (ui.reduceMotion || ui.HasModal || ui.IsBlocked) return;
             var burst = bursts[cursor++ % bursts.Length];
-            if (burst) burst.Strike(point, direction, floor, tint, amount, camera, adventurer, path, authored, cursor);
-            if (!camera || shakeFrame == Time.frameCount && amount <= strength) return;
+            // 받는 충격의 불티만 줄인다. 카메라 반동에는 원래 세기를 전달한다.
+            float sparkSize = adventurer == 0 && authored ? amount * .62f : amount;
+            if (burst) burst.Strike(point, direction, floor, tint, sparkSize, camera, adventurer, path, authored, cursor, result);
+
+            // 광역 공격이나 바로 이어지는 잔타는 가장 강한 한 번만 남긴다.
+            if (!camera || pulse != null && Time.time - started < .05f && amount <= strength) return;
+
+            var tr = camera.transform;
+            float depth = camera.orthographic ? 1f : Vector3.Dot(point - tr.position, tr.forward);
+            if (depth <= 0f) return;
+
+            bool receiving = adventurer == 0;
+            bool heavy = amount >= 1.2f || path == ImpactPath.Dive;
+            Vector3 axis = Vector3.ProjectOnPlane(direction, tr.forward).normalized;
+            if (!receiving && path == ImpactPath.Slash && actor && actor.Spellblade)
+            {
+                // 회전 베기는 칼끝이 적의 앞면을 가로지른다.
+                axis = Vector3.ProjectOnPlane(Vector3.Cross(Vector3.up, direction) + direction * .64f, tr.forward).normalized;
+            }
+            else if (path == ImpactPath.Magic)
+                axis = (axis * .4f + tr.up).normalized;
+
+            // FHD에서 보이는 이동량을 기준으로 거리와 시야각을 보정한다.
+            float size;
+            (pulse, size) = (receiving, heavy, path) switch
+            {
+                (true, true, _) => (weight, 5.6f),
+                (true, _, _) => (thrust, 4.8f),
+                (_, _, ImpactPath.Shot) => (shotKick, 7f),
+                (_, _, ImpactPath.Magic) => (spell, 8.65f),
+                (_, true, _) => (weight, 11.2f),
+                (_, _, ImpactPath.Thrust) => (thrust, 10.1f),
+                _ => (slash, 11.6f)
+            };
+            float pixels = Mathf.Min(size * amount, 14f);
+            impulse = axis * (pixels * depth / (540f * camera.projectionMatrix.m11));
             shakeFrame = Time.frameCount;
             started = Time.time;
             strength = amount;
-            impulse = Vector3.ProjectOnPlane(direction + Vector3.up * .18f, camera.transform.forward).normalized;
         }
 
         // 3D 장면을 그릴 때만 카메라를 밀고 즉시 복원한다. 조준과 명패 기준점은 움직이지 않는다.
         void Kick(ScriptableRenderContext context, Camera view)
         {
-            if (!camera || view != camera || shifted || shakeFrame < 0 || !ui || ui.reduceMotion || ui.IsBlocked || ui.HasModal) return;
-            float age = (Time.time - started) / (.093f + .031f * strength);
-            if (age >= 1) return;
+            if (!camera || view != camera || shifted) return;
+            if (actor && actor.isActiveAndEnabled && status && !status.IsDead && ui)
+                aura.Draw(view, actor.VisualAnimator, actor.Adventurer, motion && motion.IsAttacking, ui.reduceMotion);
+            if (pulse == null) return;
+            float age = Time.time - started;
+            if (!ui || ui.reduceMotion || ui.IsBlocked || ui.HasModal || age >= pulse[pulse.length - 1].time)
+            {
+                pulse = null;
+                return;
+            }
             var tr = view.transform;
             rest = tr.position;
-            float decay = (1 - age) * (1 - age) * strength * strength;
-            tr.position += (impulse * (.046f * Mathf.Cos(age * 10)) + tr.up * (.019f * Mathf.Sin(age * 15))) * decay;
+            tr.position -= impulse * pulse.Evaluate(age);
             shifted = true;
         }
 

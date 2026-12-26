@@ -145,6 +145,9 @@ namespace GameLab.UI
             if (data.Effect == EffectKey.Boost && player)
             {
                 if (player.TryGetComponent(out PlayerAnimation visual) && visual.Lucia) visual.Lucia.PlayBuff();
+                else if (visual && visual.Clockwork) visual.Clockwork.Charge();
+                else if (visual && visual.Assassin) visual.Assassin.Charge();
+                else if (visual && visual.Berserker) visual.Berserker.Use("Buff");
                 else player.GetComponentInChildren<SpellbladeActor>()?.PlayBuff();
             }
             else if (player && data.Effect is (EffectKey.Block or EffectKey.Crescent) &&
@@ -152,6 +155,9 @@ namespace GameLab.UI
             {
                 if (shieldUser.Lucia) shieldUser.Lucia.PlayShieldUse();
                 else if (shieldUser.Spellblade) shieldUser.Spellblade.PlayShieldUse();
+                else if (shieldUser.Clockwork) shieldUser.Clockwork.Fortify();
+                else if (shieldUser.Assassin) shieldUser.Assassin.Guard(null);
+                else if (shieldUser.Berserker) shieldUser.Berserker.Use("GuardReady");
             }
             quietUntil=Time.unscaledTime+(data.Effect is EffectKey.PulseCore or EffectKey.BladeWheel?1.25f:.56f);
             if(data.category==ItemCategory.Consumable)inspected=null;

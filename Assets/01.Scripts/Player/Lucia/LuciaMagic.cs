@@ -90,6 +90,9 @@ public sealed class LuciaMagic : MonoBehaviour
     {
         readonly ParticleSystem fx;
         readonly TrailRenderer[] tails;
+        bool sweepTrail;
+        Vector3 previousTip;
+        float trailSeconds,trailWidth;
         readonly Vector3 scale;
         float clock=-1;
         ParticleSystem[] particles;
@@ -113,6 +116,12 @@ public sealed class LuciaMagic : MonoBehaviour
         public void Off()
         {
             if(!fx)return;
+            if(sweepTrail)
+            {
+                tails[0].time=trailSeconds;
+                tails[0].widthMultiplier=trailWidth;
+                sweepTrail=false;
+            }
             if(fx.gameObject.activeSelf)
             {
                 fx.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -192,7 +201,7 @@ public sealed class LuciaMagic : MonoBehaviour
             Fade(.34f,true);
         }
 
-        public void At(Vector3 point,Quaternion pose,float age,float size)
+        public void At(Vector3 point,Quaternion pose,float age,float size,Vector3 trailTip=default)
         {
             if(age<0){if(!Application.isPlaying)Off();return;}
             var root=fx.transform;
@@ -204,7 +213,18 @@ public sealed class LuciaMagic : MonoBehaviour
             {
                 root.SetPositionAndRotation(point,pose);
                 fx.gameObject.SetActive(true);
-                foreach(var trail in tails){trail.Clear();trail.emitting=true;}
+                sweepTrail=trailTip!=Vector3.zero && Application.isPlaying && tails.Length==1;
+                foreach(var trail in tails)
+                {
+                    trail.Clear();
+                    trail.emitting=!sweepTrail;
+                    if(!sweepTrail)continue;
+                    trailSeconds=trail.time;
+                    trailWidth=trail.widthMultiplier;
+                    trail.time=.058f;
+                    trail.widthMultiplier=trailWidth*.78f;
+                    trail.AddPosition(point+pose*trailTip);
+                }
                 fx.Simulate(Mathf.Max(.001f,age),true,true,false);
             }
             else
@@ -213,12 +233,16 @@ public sealed class LuciaMagic : MonoBehaviour
                 var start=root.position;
                 var rotation=root.rotation;
                 int steps=Mathf.Clamp(Mathf.CeilToInt(Vector3.Distance(start,point)*6),1,16);
+                if(sweepTrail)
+                    steps=Mathf.Clamp(Mathf.CeilToInt((Vector3.Distance(start,point)+Quaternion.Angle(rotation,pose)*Mathf.Deg2Rad)*9),1,12);
                 for(int i=1;i<=steps;i++)
                 {
                     float t=i/(float)steps;
                     root.SetPositionAndRotation(Vector3.Lerp(start,point,t),Quaternion.Slerp(rotation,pose,t));
                     if(delta>0)fx.Simulate(delta/steps,true,false,false);
-                    if(!Application.isPlaying)
+                    // 렌더 프레임 사이의 칼끝 궤적도 남겨 급회전할 때 잔상이 접히지 않게 한다.
+                    if(sweepTrail)tails[0].AddPosition(root.position+root.rotation*Vector3.Lerp(previousTip,trailTip,t));
+                    else if(!Application.isPlaying)
                         foreach(var trail in tails)
                         {
                             trail.AddPosition(trail.transform.position);
@@ -231,6 +255,7 @@ public sealed class LuciaMagic : MonoBehaviour
                         }
                 }
             }
+            previousTip=trailTip;
             clock=age;
         }
     }
@@ -348,8 +373,8 @@ public sealed class LuciaMagic : MonoBehaviour
     {
         if(currentGuard==null)return;
         bool cracked=currentGuard==partialGuard;
-        float hold=cracked ? .22f : .29f;
-        float tail=cracked ? .32f : .37f;
+        float hold=cracked ? .145f : .29f;
+        float tail=cracked ? .235f : .37f;
         guardTime+=dt;
         if(guardTime>=hold)
         {
@@ -368,6 +393,7 @@ public sealed class LuciaMagic : MonoBehaviour
         float age=cracked ? .108f+guardTime*1.55f+.09f*open
                           : .234f+guardTime*1.66f+.48f*open;
         float size=(.948f+.085f*open-.033f*Ease(.105f,hold,guardTime))/Mathf.Max(.01f,transform.lossyScale.x);
+        if(cracked)size*=1f-.16f*Ease(.047f,hold,guardTime);
         currentGuard.At(transform.position+Vector3.up*1.01f,transform.rotation,age,size);
     }
 
@@ -425,35 +451,66 @@ public sealed class LuciaMagic : MonoBehaviour
         (palm?Vector3.Lerp(wrist.position,palm.position,.66f):wrist.position)+transform.rotation*offset*Scale;
     static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
 
+    // 손이 내려오기 전에 칼끝이 어깨 뒤에서 정점을 지나도록 원본 클립의 진행률로 회전한다.
+    static readonly AnimationCurve divePitch = new(
+        new Keyframe(.28f, 125f),
+        new Keyframe(.37f, 119f, -111f, -111f),
+        new Keyframe(.46f, 103f, -275f, -275f),
+        new Keyframe(.51f, 80f, -695f, -695f),
+        new Keyframe(.54f, 52f, -1160f, -1160f),
+        new Keyframe(.572f, 13f, -1100f, -1100f),
+        new Keyframe(.606f, -12f, -410f, -410f),
+        new Keyframe(.65f, -23f),
+        new Keyframe(.74f, -7f, 120f, 120f));
+
+    Quaternion DivePose(float t,out Vector3 axis)
+    {
+        float yaw=-12f+23f*Ease(.537f,.597f,t)+18f*Ease(.61f,.73f,t);
+        var forward=Quaternion.AngleAxis(yaw,Vector3.up)*transform.forward;
+        var side=Vector3.Cross(Vector3.up,forward);
+        var normal=(side-Vector3.up*(.11f*(1-Ease(.47f,.55f,t)))).normalized;
+        axis=Quaternion.AngleAxis(-divePitch.Evaluate(t),normal)*forward;
+        if(rightPalm)
+        {
+            var hand=rightPalm.position-right.position;
+            float weight=.18f*Ease(.438f,.514f,t)*(1-Ease(.605f,.701f,t));
+            if(hand.sqrMagnitude>.00001f)axis=Vector3.Slerp(axis,hand.normalized,weight);
+        }
+        return Quaternion.LookRotation(axis,normal);
+    }
+
     void Blade(int k,float t,float hidden,Vector3 grip,Vector3 goal,float size,bool dive)
     {
         bool sweep=k==3;
-        float swing=Ease(.435f,.70f,t);
-        float yaw=sweep?Mathf.Lerp(-88,94,swing):Mathf.Lerp(29,0,Ease(.23f,.38f,t));
-        float lift=sweep?(.5f-swing)*.67f:.75f*(1-Ease(.22f,.37f,t))-.55f*Ease(.48f,.72f,t);
-        var axis=(Quaternion.AngleAxis(yaw,Vector3.up)*transform.forward+Vector3.up*lift).normalized;
-        var pose=Quaternion.LookRotation(axis,Vector3.up+transform.right*(sweep?-.51f:.24f));
-        // 손에서 실제 충돌 지점까지의 축으로 찌른 뒤 원래 회수 궤적으로 이어 간다.
-        var delta=goal-grip;
-        if(dive && delta.sqrMagnitude>.01f)
+        Vector3 axis;
+        Quaternion pose;
+        if(dive)pose=DivePose(t,out axis);
+        else
         {
-            // 도약의 정점에서 손목을 넘겨 명중 순간에 검 끝이 타격점을 향하게 한다.
-            float lead=t<Hit[k] ? -Ease(0,.142f,Hit[k]-t) : Ease(0,.135f,t-Hit[k]);
-            var pivot=(transform.right+Vector3.up*.22f).normalized;
-            axis=Quaternion.AngleAxis(82f*lead,pivot)*delta.normalized;
-            pose=Quaternion.LookRotation(axis,pivot);
+            float swing=Ease(.435f,.70f,t);
+            float yaw=sweep?Mathf.Lerp(-88,94,swing):Mathf.Lerp(29,0,Ease(.23f,.38f,t));
+            float lift=sweep?(.5f-swing)*.67f:.75f*(1-Ease(.22f,.37f,t))-.55f*Ease(.48f,.72f,t);
+            axis=(Quaternion.AngleAxis(yaw,Vector3.up)*transform.forward+Vector3.up*lift).normalized;
+            pose=Quaternion.LookRotation(axis,Vector3.up+transform.right*(sweep?-.51f:.24f));
+            var delta=goal-grip;
+            if(!sweep && (battleTarget.HasValue || target) && delta.sqrMagnitude>.01f)
+            {
+                float weight=Ease(.21f,.365f,t)*(1-Ease(.474f,.635f,t));
+                var turn=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(axis,delta),weight);
+                axis=turn*axis;
+                pose=turn*pose;
+            }
         }
-        else if(!sweep && (battleTarget.HasValue || target) && delta.sqrMagnitude>.01f)
-        {
-            float weight=Ease(.21f,.365f,t)*(1-Ease(.474f,.635f,t));
-            var turn=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(axis,delta),weight);
-            axis=turn*axis;
-            pose=turn*pose;
-        }
-        float reveal=(1-hidden)*Ease(.16f,.245f,t)*(1-Ease(sweep?.659f:.56f,sweep?.757f:.69f,t));
+        float reveal=dive ? Ease(.268f,.405f,t)*(1-Ease(.64f,.733f,t)) :
+            Ease(.16f,.245f,t)*(1-Ease(sweep?.659f:.56f,sweep?.757f:.69f,t));
+        reveal*=1-hidden;
         var sword=hand[dive?0:k];
         if(reveal<.03f){sword.Fade(.16f);return;}
-        sword.At(grip+axis*(swordOffset*Scale*reveal),pose*Quaternion.Euler(swordAngles),(t-.16f)*Duration[k]+.08f,size*reveal);
+        var correction=Quaternion.Euler(swordAngles);
+        // SwordIce의 기본 잔상 위치는 칼날 중간이다. 내려찍기는 빛나는 끝부분을 따라간다.
+        const float bladeLength=.90f;
+        var tip=dive ? Quaternion.Inverse(correction)*Vector3.forward*(bladeLength*Scale*reveal) : Vector3.zero;
+        sword.At(grip+axis*(swordOffset*Scale*reveal),pose*correction,(t-.16f)*Duration[k]+.08f,size*reveal,tip);
     }
 
     void Fire(int k,Vector3 to,float t,float size)
@@ -544,6 +601,16 @@ public sealed class LuciaMagic : MonoBehaviour
         float impact=(t-Hit[kind])*Duration[kind];
         var spark=contact[dive?0:kind];
         if(impact>.42f)spark.Fade(.34f);
-        else if(impact>=0)spark.At(to,Quaternion.LookRotation(-f),impact+.012f,1);
+        else if(impact>=0)
+        {
+            var direction=Quaternion.LookRotation(-f);
+            if(dive)
+            {
+                // 적의 앞면에서 칼날이 통과하는 높이에만 맞춘다. 피해 판정은 기존 이벤트가 맡는다.
+                to-=Vector3.up*(.21f*Scale);
+                direction=Quaternion.AngleAxis(52f,transform.right)*direction;
+            }
+            spark.At(to,direction,impact+.012f,dive ? .74f : 1f);
+        }
     }
 }

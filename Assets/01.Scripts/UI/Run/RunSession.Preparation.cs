@@ -82,7 +82,7 @@ namespace GameLab.UI
 
         internal bool CanEquip(int number, AdventurePreparation saved)
         {
-            if (number is < 1 or > 4 || initialCells == null || !PlayerAnimation.Available(number)) return false;
+            if (number is < 1 or > 6 || initialCells == null || !PlayerAnimation.Available(number)) return false;
             var trial = TrialBag();
             trial.ResetGrid(saved.StartCells(initialCells, Bag.MaxWidth, Bag.MaxHeight));
             return EquipStarter(trial, number);
