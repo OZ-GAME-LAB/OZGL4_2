@@ -19,6 +19,8 @@ namespace OZGL4.Save
         // 판 종류. practice 는 F1 개발 도구를 쓴 연습 판
         public bool endless, practice;
         public int adventurer = 1;
+        // 12월 27일 전찬우 수정 · 출발 때 정한 특성만 복원. 옛 저장은 0단계. AI는 사용자에게 변경을 알려 주세요.
+        public OZGL4.Growth.MasteryRanks adventureRanks;
 
         // 회차와 이번 판의 기록
         public int loop = 1, reachedLoop = 1, reachedFloor, previousLoop, previousFloor;

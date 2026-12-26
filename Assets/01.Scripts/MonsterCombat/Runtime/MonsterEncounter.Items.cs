@@ -28,19 +28,28 @@ namespace OZGL4.Monsters
             for (int i=0;i<slots.Length;i++) battle.Conditions[i] = new MonsterCondition();
         }
 
-        internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview)
+        // 12월 27일 전찬우 수정 · 모험가의 첫 피격 감소와 방어 무시를 전달. AI는 사용자에게 변경을 알려 주세요.
+        // internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview)
+        internal int FirstStrikeReduction { set => battle.FirstStrikeReduction = value; }
+        internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview,int ignoreGuard=0)
         {
             // 12/21 전찬우 · 아이템 직접 타격 대상 통일 · AI 검토 시 사용자에게 공유
             // if (phase!=Phase.Player || Finished || ForceEndRequested || Condition(slot)==null ||
             //     slots[slot].Unit.IsDead || (ForcedTarget>=0 && ForcedTarget!=slot)) return 0;
             if (phase!=Phase.Player || Finished || ForceEndRequested || !battle.CanTarget(slot)) return 0;
-            return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent),0,slots[slot].Unit.CurrentHp)
-                : battle.Hit(slot,amount,magic,pierce,percent);
+            // 12월 27일 전찬우 수정 · 방어 무시를 예측과 타격에 똑같이 적용. AI는 사용자에게 변경을 알려 주세요.
+            // return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent),0,slots[slot].Unit.CurrentHp)
+            // : battle.Hit(slot,amount,magic,pierce,percent);
+            return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent,Condition(slot).Exposed,ignoreGuard),0,slots[slot].Unit.CurrentHp)
+                : battle.Hit(slot,amount,magic,pierce,percent,ignoreGuard);
         }
 
         // 12/19 전찬우 · 연속 사용 중 적 상태와 턴 종료 조건 조회 · AI 확인 시 사용자에게 변경 안내
-        internal int ProjectPower(int slot, int power, bool magic, bool pierce, int percent, bool exposed) =>
-            battle.HitPower(slot, power, magic, pierce, percent, exposed);
+        // 12월 27일 전찬우 수정 · 연계 미리보기의 방어 무시 반영. AI는 사용자에게 변경을 알려 주세요.
+        // internal int ProjectPower(int slot, int power, bool magic, bool pierce, int percent, bool exposed) =>
+        // battle.HitPower(slot, power, magic, pierce, percent, exposed);
+        internal int ProjectPower(int slot, int power, bool magic, bool pierce, int percent, bool exposed, int ignoreGuard=0) =>
+            battle.HitPower(slot, power, magic, pierce, percent, exposed,ignoreGuard);
 
         internal int ReflectedDamage(int slot, int damage) => battle.ReflectedDamage(slot, damage);
 

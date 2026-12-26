@@ -170,6 +170,8 @@ namespace OZGL4.BattleCore
             battle = live.battle;
             actor = live.actor;
             adventurer = live.adventurer;
+            ranks = live.ranks;
+            talent = live.talent;
             coreWeapon = live.coreWeapon;
             spellSpent = live.spellSpent;
             drained = live.drained;
@@ -221,6 +223,8 @@ namespace OZGL4.BattleCore
                 int absorbed = Math.Min(projection.Block, reflected);
                 projection.Block -= absorbed;
                 projection.Hp = Math.Max(0, projection.Hp - (reflected - absorbed));
+                // 12월 27일 전찬우 수정 · 연계 도중 반사 피해로 소모된 장막도 예측에 반영. AI는 사용자에게 변경을 알려 주세요.
+                if (absorbed > 0) RecordAbsorption(absorbed, reflected - absorbed);
                 if (reflected > absorbed) Damaged(absorbed, reflected - absorbed);
             }
         }

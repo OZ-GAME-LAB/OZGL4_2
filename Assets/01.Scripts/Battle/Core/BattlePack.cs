@@ -14,7 +14,7 @@ namespace OZGL4.BattleCore
         readonly int adventurer;
         bool coreWeapon, spellSpent, drained;
         int recovered;
-        int DrainLimit => (int)((long)actor.MaxHp * 12 / 100);
+        int DrainLimit => (int)((long)actor.MaxHp * MaxDrainPercent / 100);
         // 12/26 전찬우 · 무기 인스턴스와 독립적인 전투별 특성. AI 검토 시 사용자에게 공유.
         int fury, lastDirectPower;
         bool woundedThisTurn, refundSpent, refundDue, chainSpent;
@@ -22,8 +22,8 @@ namespace OZGL4.BattleCore
         public int Fury => fury;
         internal int StrikeFury { get; private set; }
         internal event Action<int,MonsterUnit,int> RiposteQueued;
-        internal bool ChainReady => adventurer == 6 && !chainSpent && previous != null;
-        internal bool CanChain(BagItem item) => ChainReady && previous != item && ItemLinks.Direct(item);
+        internal bool ChainReady => adventurer == 6 && !chainSpent && ChainLead != null;
+        internal bool CanChain(BagItem item) => ChainReady && (ChainLead != item || ranks.Active) && ItemLinks.Direct(item);
         internal bool CanPay(BagItem weapon) => actor.CurrentMp >= (weapon.Awakened ? 1 : weapon.Record.manaCost);
 
         readonly MonsterEncounter enemies;
@@ -57,7 +57,7 @@ namespace OZGL4.BattleCore
         public bool Spent(BagItem gem) => spent.Contains(gem) || (amberUsed && gem.Record.Effect==EffectKey.WedgeAmber);
         // public int Rage(BagItem item) => anger.TryGetValue(item,out int stacks) ? stacks : 0;
         public int Rage(BagItem item) => IsBerserker
-            ? (ItemLinks.Direct(item) && (item.Record.FamilyId == 11007 || fury == 3) ? fury : 0)
+            ? (ItemLinks.Direct(item) && (item.Record.FamilyId == 11007 || fury == 3 || EarlyRage) ? fury : 0)
             : anger.TryGetValue(item,out int stacks) ? stacks : 0;
         public int Echo => echo;
         internal bool TurnSpent(BagItem item,EffectKey effect) => effect switch {
@@ -83,7 +83,7 @@ namespace OZGL4.BattleCore
             try { target.RestoreMp(amount); }
             finally { LanternCharging = false; }
         }
-        internal int CarryBlock => solar ? Math.Min(5,actor.CurrentBlock) : 0;
+        internal int CarryBlock => solar ? Math.Min(5,Math.Max(0,actor.CurrentBlock - talent.veil)) : 0;
         public MonsterCondition Condition(int slot) => projection == null ? enemies.Condition(slot) :
             slot >= 0 && slot < projection.Targets.Count ? projection.Targets[slot].Condition : null;
         BagItem Find(EffectKey key) => bag.Items.FirstOrDefault(x=>x.Record.Effect==key);
@@ -114,6 +114,7 @@ namespace OZGL4.BattleCore
 
         void Damaged(int absorbed,int hp)
         {
+            if (projection == null) RecordAbsorption(absorbed, hp);
             if (battle.Phase==BattlePhase.EnemyTurn)
             {
                 blocked+=absorbed;
@@ -131,6 +132,7 @@ namespace OZGL4.BattleCore
 
         internal void BeginTurn()
         {
+            StartMasteryTurn();
             spent.Clear();
             first.Clear();
             BeginGrowth();
@@ -172,13 +174,8 @@ namespace OZGL4.BattleCore
         {
             lastHit=lastShield=0;
             woundedThisTurn=false;
-            if (adventurer == 2 && coreWeapon && actor.CanUseMp(1))
-            {
-                coreWeapon = false;
-                actor.UseMp(1);
-                // battle.ItemBlock(5);
-                battle.ItemBlock(UnityEngine.Mathf.RoundToInt(5 * Dungeon.RunMode.EnemyScale));
-            }
+            talent.emptyMana = actor.CurrentMp == 0;
+            WindBarrier();
             foreach (var target in battle.Enemies)
             {
                 if (target.IsDead) continue;
@@ -196,6 +193,7 @@ namespace OZGL4.BattleCore
         internal void AfterEnemy(EnemyTurnStep step)
         {
             // 적의 직격만 센다. 반사, 자해, 턴 종료 지속 피해는 행동 밖에서 처리된다.
+            talent.struck |= lastHit > 0 || lastShield > 0;
             if (IsBerserker && lastHit > 0 && step.PlayerDamage > 0)
             {
                 fury = Math.Min(3, fury + (woundedThisTurn ? 1 : 2));

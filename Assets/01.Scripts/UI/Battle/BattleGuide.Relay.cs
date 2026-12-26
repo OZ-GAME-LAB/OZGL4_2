@@ -115,10 +115,10 @@ namespace GameLab.UI
                 var hits=relay.Outcomes;
                 string Range(int low,int high)=>low==high?low.ToString():$"{low}~{high}";
                 if (hits.Any(o=>o.TraitDamage>0))
-                    forecast.Row(battle.Pack.IsBerserker?"끓는 피":"그림자 연격",
+                    forecast.Row(battle.Pack.TraitName,
                         "피해 +"+Range(hits.Min(o=>o.TraitDamage),hits.Max(o=>o.TraitDamage)));
                 if (hits.Any(o=>o.TraitStagger>0))
-                    forecast.Row("그림자 연격","그로기 +"+Range(hits.Min(o=>o.TraitStagger),hits.Max(o=>o.TraitStagger)));
+                    forecast.Row(battle.Pack.TraitName,"그로기 +"+Range(hits.Min(o=>o.TraitStagger),hits.Max(o=>o.TraitStagger)));
                 forecast.Row("남은 마나",Range(hits.Min(o=>o.Mp),hits.Max(o=>o.Mp)));
             }
             if(wheel)

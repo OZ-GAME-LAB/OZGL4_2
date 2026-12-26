@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using OZGL4.Growth;
 
 namespace GameLab.UI
 {
@@ -15,6 +16,7 @@ namespace GameLab.UI
             public long balance, revision;
             public string growth, mapId, arenaId;
             public int floor, win, adventurers;
+            public AdventurerMastery[] mastery;
             public Account Copy() => (Account)MemberwiseClone();
         }
 
@@ -48,6 +50,49 @@ namespace GameLab.UI
                     Debug.LogError("재봉실을 불러오지 못해 저장을 중단했어요.");
                 }
             }
+        }
+
+        // 각 계정에서 저장하되 성장 포인트를 재봉실 잔액과 섞지 않는다.
+        // 한 직업의 잘못된 기록은 그대로 보관하고 나머지 직업과 재봉실을 정상적으로 읽는다.
+        internal AdventurerMastery Mastery(int number)
+        {
+            var data = ReadEntry(number);
+            return data.Valid ? data : default;
+        }
+
+        internal bool CanTrain(int number) => Available && OwnsAdventurer(number) && ReadEntry(number).Valid;
+
+        AdventurerMastery ReadEntry(int number)
+        {
+            var all = current?.mastery;
+            if (number < 1 || number > 6 || all == null || all.Length < number) return default;
+            return all[number - 1];
+        }
+
+        internal bool Allocate(int number, long expected, MasteryRanks ranks)
+        {
+            var entry = ReadEntry(number);
+            if (!Available || !OwnsAdventurer(number) || expected != Revision ||
+                !entry.Valid || !ranks.Valid(entry.Points)) return false;
+            entry.ranks = ranks;
+            return SetMastery(number, entry);
+        }
+
+        internal bool Accrue(int number, string run, int loop, int floor, int xp)
+        {
+            var entry = ReadEntry(number);
+            if (!Available || !OwnsAdventurer(number) || !entry.Valid || !entry.Earn(run, loop, floor, xp)) return false;
+            return SetMastery(number, entry);
+        }
+
+        bool SetMastery(int number, AdventurerMastery value)
+        {
+            var next = current.Copy();
+            var old = current.mastery;
+            next.mastery = new AdventurerMastery[Math.Max(6, old?.Length ?? 0)];
+            old?.CopyTo(next.mastery, 0);
+            next.mastery[number - 1] = value;
+            return Commit(next);
         }
 
         public const int AdventurerPrice = 60;

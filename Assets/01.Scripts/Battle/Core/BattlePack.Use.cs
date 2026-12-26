@@ -117,7 +117,7 @@ namespace OZGL4.BattleCore
 
         public int Guard(BagItem item,List<BagItem> links=null)
         {
-            int amount=InventoryActions.BaseAmount(item);
+            int amount=InventoryActions.BaseAmount(item) + ShieldBonus(item, false);
             if (item.Record.Effect==EffectKey.Crescent)
                 return amount+(guarded?item.Record.value:0);
             foreach (var gem in bag.Items)
@@ -245,7 +245,11 @@ namespace OZGL4.BattleCore
                 StrikeMana=step.Awakened?cost:0;
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links);
                 var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost);
-                if (core && step.Record.category == ItemCategory.Weapon) coreWeapon = true;
+                if (step.Record.category == ItemCategory.Weapon)
+                {
+                    coreWeapon |= core;
+                    talent.weaponMana += cost;
+                }
                 if (projection != null)
                 {
                     if (projection.CompleteStep(new StepForecast(node, step, cost, links, path), echo, enemies)) break;
@@ -284,6 +288,7 @@ namespace OZGL4.BattleCore
                 case EffectKey.Block:
                 case EffectKey.Crescent:
                     int block = Guard(item,links);
+                    ShieldBonus(item, true);
                     if (projection == null) battle.ItemBlock(block);
                     else projection.Block += block;
                     spent.UnionWith(links);

@@ -148,7 +148,10 @@ namespace GameLab.UI
             resolving=false;
             ui.testBag.Close();
             PrepareBag(endless, saved);
-            if (!EquipStarter(Bag, number))
+            adventureNumber = number;
+            var profile = endless ? Profile(number) : default;
+            adventureRanks = profile.Valid ? profile.ranks : default;
+            if (!EquipStarter(Bag, number, profile.Level))
             {
                 ToTitle();
                 return false;
@@ -196,6 +199,7 @@ namespace GameLab.UI
             StopSequence();
             TrackEnemies(next);
             battle=next;
+            if (Endless) next.Pack?.SetMastery(adventureRanks);
             WatchBoss();
             int borrowed=story?.TakeLoan(map.Current?.Type==NodeType.FinalBoss)??0;
             if(borrowed!=0){

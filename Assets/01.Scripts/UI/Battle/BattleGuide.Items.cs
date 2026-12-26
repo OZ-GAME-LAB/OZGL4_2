@@ -143,8 +143,12 @@ namespace GameLab.UI
             forecast.Row($"기본 피해 {power}",stat);
             bool lethal=hit.damage>=battle.Enemies[slot].Hp;
             if (hit.traitDamage>0)
-                forecast.Row(hit.furyUsed>0?$"끓는 피  {hit.furyUsed}칸":"그림자 연격",$"피해 +{hit.traitDamage}");
-            if (hit.traitStagger>0) forecast.Row("그림자 연격","그로기 +2 포함");
+                forecast.Row(hit.furyUsed>0?$"끓는 피  {hit.furyUsed}칸":pack.TraitName,$"피해 +{hit.traitDamage}");
+            if (hit.traitStagger>0) forecast.Row(pack.TraitName,$"그로기 +{hit.traitStagger} 포함");
+            if (hit.ignoreGuard>0 && !hit.pierce) forecast.Row("틈새 베기",$"방어 {hit.ignoreGuard}% 무시");
+            if (hit.traitArmor>0) forecast.Row("연속 교대",$"방어도 +{hit.traitArmor}");
+            if (projected!=null && pack.IsSuccubus && projected.Block>player.CurrentBlock)
+                forecast.Row("핏빛 장막",$"방어도 +{projected.Block-player.CurrentBlock}");
             if (hit.spellBonus) forecast.Row("마력 공명","그로기 +2 포함");
             if (projected!=null && projected.Hp>player.CurrentHp)
                 forecast.Row("피의 갈증",$"체력 +{projected.Hp-player.CurrentHp}");
@@ -187,7 +191,7 @@ namespace GameLab.UI
             }
             if(hit.bowBonus)forecast.Row("첫 사격 강화","피해 +2");
             if(hit.combo)forecast.Row("연속 베기",item.Enhancement>0?"피해 +4":"피해 +2");
-            if(pack.Echo>0 && !ItemLinks.LeavesEcho(item))forecast.Row($"여운 {pack.Echo}겹",$"피해 +{pack.Echo*3}");
+            if(pack.Echo>0 && !ItemLinks.LeavesEcho(item))forecast.Row($"여운 {pack.Echo}겹",$"피해 +{pack.EchoDamage}");
             Links(hit.links);
             Links(spentLinks,true);
             if(ItemLinks.LeavesEcho(item))

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using OZGL4.Growth;
 using UnityEngine;
 
 namespace GameLab.UI
@@ -22,6 +23,20 @@ namespace GameLab.UI
             Trait = trait;
         }
 
+        public int Weapon => First == 15001 ? Second : First;
+        public static int NextTier(int number, int level) => level >= 8 ? 0 : level < 4 && number != 5 ? 4 : 8;
+
+        // 12월 27일 전찬우 · 기계기사는 코어를 보존하고 광전사는 중간 티어를 건너뛴다.
+        public static AdventurerKit At(int number, int level)
+        {
+            var kit = For(number);
+            int tier = level >= 8 ? 3 : level >= 4 && number != 5 ? 2 : 1;
+            if (tier == 1) return kit;
+            int weapon = WeaponTiers.Id(kit.Weapon, tier);
+            return new AdventurerKit(number == 2 ? kit.First : weapon, kit.FirstCell.x,
+                number == 2 ? weapon : kit.Second, kit.SecondCell.x, kit.Health, kit.Mana, kit.Trait);
+        }
+
         public static AdventurerKit For(int number) => number switch
         {
             2 => new AdventurerKit(15001, 0, 11013, 1, 12, 0, "태엽 방벽"),
@@ -29,7 +44,7 @@ namespace GameLab.UI
             4 => new AdventurerKit(11011, 3, 11003, 0, -16, 0, "피의 갈증"),
             5 => new AdventurerKit(11007, 0, 12001, 2, 20, 0, "끓는 피"),
             6 => new AdventurerKit(11006, 0, 11003, 1, -8, 0, "그림자 연격"),
-            _ => new AdventurerKit(11001, 0, 12001, 1, 0, 0, "시작 장비")
+            _ => new AdventurerKit(11001, 0, 12001, 1, 0, 0, "공방일체")
         };
     }
 
@@ -64,6 +79,12 @@ namespace GameLab.UI
     public sealed partial class RunSession
     {
         AdventurePreparation preparation;
+        MasteryRanks adventureRanks;
+        int adventureNumber = 1;
+        AdventurerMastery Profile(int number) => Threads?.Mastery(number) ?? default;
+        internal AdventurerMastery JourneyMastery => Profile(adventureNumber);
+        internal int JourneyHero => adventureNumber;
+
         public bool Endless { get; private set; }
         public int RefreshesLeft { get; private set; }
 
@@ -87,19 +108,19 @@ namespace GameLab.UI
             if (number is < 1 or > 6 || initialCells == null || !PlayerAnimation.Available(number)) return false;
             var trial = TrialBag();
             trial.ResetGrid(saved.StartCells(initialCells, Bag.MaxWidth, Bag.MaxHeight));
-            return EquipStarter(trial, number);
+            return EquipStarter(trial, number, Profile(number).Level);
         }
 
-        bool EquipStarter(BagInventory target, int number)
+        bool EquipStarter(BagInventory target, int number, int level)
         {
-            if (number == 1)
+            if (number == 1 && level < 4)
             {
                 if (initialItems.Length == 0) return false;
                 foreach (var item in initialItems)
                     if (!item.data || !target.TryAddAt(item.data, item.cell, out _)) return false;
                 return true;
             }
-            var kit = AdventurerKit.For(number);
+            var kit = AdventurerKit.At(number, level);
             var first = FindGear(kit.First);
             var second = FindGear(kit.Second);
             return first && second && target.TryAddAt(first, kit.FirstCell, out _) &&

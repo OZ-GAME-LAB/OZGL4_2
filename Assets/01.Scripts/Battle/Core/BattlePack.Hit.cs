@@ -19,7 +19,8 @@ namespace OZGL4.BattleCore
             public int TotalStagger => stagger + path.ExtraStagger;
             public bool pierce,magic,bowBonus;
             internal bool twin;
-            internal bool amber, spellBonus;
+            internal bool amber, spellBonus, swap, resonance, early, chain;
+            internal int ignoreGuard, traitArmor;
             internal int unmodifiedPower, furyUsed, traitDamage, traitStagger;
             public bool resonates;
             public int strength;
@@ -77,7 +78,7 @@ namespace OZGL4.BattleCore
                     hit.stagger += 2;
                     hit.spellBonus = true;
                 }
-                hit.power+=3*echo;
+                hit.power+=EchoDamage;
                 if (echoPlus) hit.stagger+=2;
             }
             if (!boosted) hit.power+=boost;
@@ -101,21 +102,15 @@ namespace OZGL4.BattleCore
             }
             // 12/26 전찬우 · 장비와 연계 계산 후, 영구 강화와 적 보정 전 한 번만 적용. AI 검토 시 사용자에게 공유.
             hit.unmodifiedPower=hit.power;
-            if (IsBerserker && (hit.furyUsed=Rage(item))>0)
-                hit.traitDamage=Math.Max(2*hit.furyUsed, (int)((long)hit.power*hit.furyUsed/10));
-            else if (CanChain(item))
-            {
-                if (slot==previousSlot)
-                    hit.traitDamage=Math.Max(4, (int)(((long)lastDirectPower+hit.power)/4));
-                else hit.traitStagger=2;
-            }
+            int used = mana >= 0 ? mana : item.Awakened ? actor.CurrentMp : d.manaCost;
+            PreviewTalent(item, slot, power, used, hit);
             hit.power+=hit.traitDamage;
             hit.stagger+=hit.traitStagger;
             hit.power=battle.Statuses.ModifyPlayerDamage(hit.power);
             hit.damage = projection == null
-                ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true)
+                ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true,hit.ignoreGuard)
                 : Math.Clamp(enemies.ProjectPower(slot,hit.power,hit.magic,hit.pierce,percent,
-                    Condition(slot).Exposed), 0, projection.Targets[slot].Hp);
+                    Condition(slot).Exposed,hit.ignoreGuard), 0, projection.Targets[slot].Hp);
             return hit;
         }
 
@@ -159,13 +154,12 @@ namespace OZGL4.BattleCore
             bool guard=enemies.Guarded(slot);
             bool maker=ItemLinks.LeavesEcho(item);
             // 화살이 닿기 전의 체력을 쓴다. 화상, 연쇄, 반사 피해는 이 경로에 포함되지 않는다.
-            bool thirst = adventurer == 4 && !drained && recovered < DrainLimit &&
-                d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow &&
-                battle.GetEnemy(slot) is EnemyState victim && (projection?.Targets[slot].Hp ?? victim.Hp) < victim.MaxHp;
+            bool wounded = adventurer == 4 && battle.GetEnemy(slot) is EnemyState victim &&
+                (projection?.Targets[slot].Hp ?? victim.Hp) < victim.MaxHp;
             if (projection != null) ProjectHit(slot, hit.damage);
             else
             {
-                int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false);
+                int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false,hit.ignoreGuard);
                 // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
                 hit.damage=applied;
                 battle.ItemDamage(slot,applied);
@@ -173,21 +167,7 @@ namespace OZGL4.BattleCore
                     battle.BossRecord.DirectKill(killed.MonsterId, hit.magic && d.category == ItemCategory.Weapon &&
                         item.Data.AttackStyle == AttackStyle.Magic);
             }
-            spellSpent |= hit.spellBonus;
-            if (thirst && hit.damage > 0)
-            {
-                int hp = projection?.Hp ?? actor.CurrentHp;
-                // int heal = Math.Min(Math.Min(2, 6 - recovered), Math.Min(hit.damage, actor.MaxHp - hp));
-                int heal = Math.Min(Math.Min(Math.Max(2, hit.damage/5), DrainLimit - recovered),
-                    Math.Min(hit.damage, actor.MaxHp - hp));
-                if (hp > 0 && heal > 0)
-                {
-                    drained = true;
-                    if (projection == null) battle.ItemHeal(heal);
-                    else projection.Hp += heal;
-                    recovered += (projection?.Hp ?? actor.CurrentHp) - hp;
-                }
-            }
+            Drain(slot, hit.damage, wounded, d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow, d.manaCost);
             links.AddRange(hit.links);
             // 곡괭이는 홍옥·녹옥의 다른 무기 몫을 남김
             foreach(var link in hit.links)
@@ -201,21 +181,17 @@ namespace OZGL4.BattleCore
             if (hit.combo) swordBonus=true;
             if (d.Effect==EffectKey.Flail) flailBonus=true;
             // if (d.id==11007) anger[item]=plus && Rage(item)==3?1:0;
-            StrikeFury=hit.furyUsed;
+            StrikeFury=hit.early ? 3 : hit.furyUsed;
             if (IsBerserker)
             {
                 if (hit.furyUsed>0)
                 {
                     if (hit.furyUsed==3 && !refundSpent) refundDue=true;
-                    fury = plus && d.FamilyId==11007 && hit.furyUsed==3 ? 1 : 0;
+                    fury = hit.early || plus && d.FamilyId==11007 && hit.furyUsed==3 ? 1 : 0;
                 }
             }
             else if (d.FamilyId==11007) anger[item]=plus && Rage(item)==3?1:0;
-            if (adventurer==6)
-            {
-                if (CanChain(item)) chainSpent=true;
-                lastDirectPower=hit.unmodifiedPower;
-            }
+            CommitTalent(item, slot, hit);
             if (projection!=null)
             {
                 projection.TraitDamage+=hit.traitDamage;

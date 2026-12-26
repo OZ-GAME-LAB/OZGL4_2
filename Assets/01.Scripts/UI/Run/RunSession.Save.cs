@@ -35,6 +35,7 @@ namespace GameLab.UI
             {
                 endless = Endless,
                 adventurer = Endless && player.TryGetComponent(out PlayerAnimation visual) ? visual.Adventurer : 1,
+                adventureRanks = Endless ? adventureRanks : default,
                 practice = PracticeRun,
                 loop = loop,
                 reachedLoop = reachedLoop,
@@ -240,7 +241,9 @@ namespace GameLab.UI
             }
             // 영구 강화를 연결한 씬에서만 강화 효과를 되돌린다
             if (Unlocks is RunItemFilter) RunGrowth.RestoreRun(data.growth);
-            PlayerAnimation.SelectAdventurer(player, data.endless ? data.adventurer : 1);
+            adventureNumber = data.endless ? data.adventurer : 1;
+            adventureRanks = data.endless && data.adventureRanks.Valid(9) ? data.adventureRanks : default;
+            PlayerAnimation.SelectAdventurer(player, adventureNumber);
             player.RestoreRun(data.hp, data.maxHp, data.mp, data.maxMp);
             if (arena) arena.RestoreRun(data.arenaUnlocked, data.arenaUsed);
             map.RestoreRun(savedMap, current);
