@@ -303,6 +303,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             {
                 hitSource = presentation;
                 hitSource.HitPresented += PresentHit;
+                // 12/26 전찬우 · 반격 숫자와 명패는 단검이 닿을 때 함께 표시. AI 검토 시 사용자에게 공유.
+                hitSource.RipostePresented += PresentRiposte;
             }
         }
         if (useBag) ShowBag(screen);
@@ -349,6 +351,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (hud && hud.turnBanner) hud.turnBanner.PlayerReady -= Refresh;
         // 12/18 전찬우 수정 · 이전 전투 적중 신호 해제
         if (hitSource) hitSource.HitPresented -= PresentHit;
+        if (hitSource) hitSource.RipostePresented -= PresentRiposte;
         hitSource = null;
         if (hud != null) hud.ReleaseGuide();
         bound = null;
@@ -436,6 +439,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             EnemyState enemy = shownEnemies[i];
             // 12/19 전찬우 · 타격 전에 적 명패 체력이 먼저 줄어드는 현상 방지 · AI 검토 시 사용자에게 공유
             if (!enemy.IsDead && bound.Phase==BattlePhase.PlayerTurn && pendingImpacts.ContainsKey(enemy.Slot)) continue;
+            if (!enemy.IsDead && hitSource && hitSource.WaitingForRiposte(enemy.Slot)) continue;
 
             // 쓰러진 몬스터는 이름표를 숨기고 대상에서 뺀다 (머리 위치가 없으면 HUD 가 이름표를 끈다)
             if (enemy.IsDead)
@@ -571,9 +575,23 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         if (hud == null || damage <= 0) return;
         // 12/19 전찬우 · 사망 처리는 지연 없이 유지하고 아이템 피격만 연출에 맞춰 대기 · AI 검토 시 사용자에게 공유
+        if (hitSource && hitSource.WaitingForRiposte(slot)) return;
         if (Recording && impacts != null && !struckSlots.Contains(slot)) struckSlots.Add(slot);
         if (Recording && hp>0) QueueDamage(slot,damage,hp);
         else PresentDamage(slot,damage);
+    }
+
+    private void PresentRiposte(int slot,int damage)
+    {
+        if (bound==null || !hud || !hud.isActiveAndEnabled) return;
+        // 12/26 전찬우 · 다음 행동은 숨긴 채 반격이 닿은 적의 체력만 바꾼다. AI 검토 시 사용자에게 공유.
+        int index=IndexOf(slot);
+        if (index<0 || bound.GetEnemy(slot) is not EnemyState target) return;
+        hud.Guide?.ShowHealth(index,target.Hp);
+        // 12/26 전찬우 · 체력이 이미 1인 적은 실제 피해가 없어 피격 신음을 내지 않는다. AI 검토 시 사용자에게 공유.
+        // if (battleDemo && battleDemo.Stage!=null) impacts?.Riposte(battleDemo.Stage.GetUnit(slot));
+        if (battleDemo && battleDemo.Stage!=null) impacts?.Riposte(battleDemo.Stage.GetUnit(slot), damage);
+        if (damage>0) PresentDamage(slot,damage);
     }
 
     private void PresentDamage(int slot, int damage)

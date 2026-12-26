@@ -596,6 +596,121 @@ namespace OZGL4.Monsters
             if (graph.IsValid() && (pose == Pose.Move || pose == Pose.Attack)) Set(Pose.Idle);
         }
 
+        // 12/26 전찬우 · 반격 중에도 공격 동작은 계속 재생한다. 복귀 이동만 기다린다. AI 검토 시 사용자에게 공유.
+        internal bool HoldingRiposte { get; private set; }
+        // float[] strikeWeights;
+        // Vector3 contactPosition;
+        // Quaternion contactRotation;
+
+        // 12/26 전찬우 · 돌진 자세와 마법 시전 자세 모두 몸통을 한 번만 찾아 반격 위치로 쓴다. AI 검토 시 사용자에게 공유.
+        internal Vector3 RipostePoint { get; private set; }
+        Transform strikeChest;
+        // bool chestChecked, worldStrike;
+        // float recoilWeight;
+        bool chestChecked;
+
+        // internal void HoldStrike()
+        internal void HoldStrike(Vector3? worldPoint)
+        {
+            RipostePoint = worldPoint ?? (facing ? facing.position : transform.position) + Vector3.up;
+            if (!graph.IsValid() || !facing || Dying) return;
+            HoldingRiposte = true;
+            TrackRiposte(worldPoint);
+        }
+
+        // 12/26 전찬우 · 거두는 무기와 움직이는 몸통을 따라 반격 지점을 갱신한다. AI 검토 시 사용자에게 공유.
+        internal void TrackRiposte(Vector3? worldPoint)
+        {
+            if (!HoldingRiposte || !facing) return;
+            if (worldPoint.HasValue)
+            {
+                RipostePoint = worldPoint.Value;
+                return;
+            }
+            // contactPosition=facing.position;
+            // contactRotation=facing.rotation;
+            // worldStrike = worldPoint.HasValue;
+            // recoilWeight = 0;
+            // if (worldStrike) return;
+            // if (worldPoint.HasValue) return;
+            var contactPosition = facing.position;
+            if (!chestChecked)
+            {
+                chestChecked = true;
+                if (animator.isHuman) strikeChest = animator.GetBoneTransform(HumanBodyBones.Chest);
+                if (!strikeChest)
+                    foreach (var joint in animator.GetComponentsInChildren<Transform>(true))
+                        if (joint.name is "Spine1" or "spine1" or "Chest" or "spine_02" or "Bip01 Spine2")
+                        {
+                            strikeChest = joint;
+                            break;
+                        }
+            }
+            if (strikeChest)
+                RipostePoint = Vector3.Lerp(strikeChest.position, contactPosition, .21f);
+            else if (TryGetComponent(out MonsterUnit unit))
+            {
+                var height = unit.HitPoint(transform.position + Vector3.up).y - transform.position.y;
+                RipostePoint = contactPosition + Vector3.up * Mathf.Clamp(height, .72f, 1.6f) + facing.forward * .32f;
+            }
+            // if (strikeWeights==null || strikeWeights.Length!=tracks.Length) strikeWeights=new float[tracks.Length];
+            // for (int i=0;i<tracks.Length;i++) strikeWeights[i]=mixer.GetInputWeight(i);
+        }
+
+        /* 12/26 전찬우 · 공격 도중 피격 동작과 뒤로 미는 반동이 겹쳐 몸이 꺾이므로 반격에서 제외. AI 검토 시 사용자에게 공유.
+        internal void SampleRiposte(float seconds)
+        {
+            if (!HoldingRiposte || !graph.IsValid() || !facing || Dying) return;
+            // 12/26 전찬우 · 접촉 때 잠깐 멈춘 뒤 몸을 틀어 받고 0.2초 안에 복귀 자세를 잇는다. AI 검토 시 사용자에게 공유.
+            // float rise=Mathf.SmoothStep(0,1,seconds/.055f);
+            // float weight=rise*(1-Mathf.SmoothStep(0,1,(seconds-.078f)/.122f));
+            float rise = Mathf.SmoothStep(0, 1, (seconds - .022f) / .04f);
+            float weight = rise * (1 - Mathf.SmoothStep(0, 1, (seconds - .09f) / .11f));
+            // 12/26 전찬우 · 비행 트랙 위에 지상 피격 클립을 덮으면 용이 사라진다.
+            // 선택 원이 매 프레임 옮기는 루트에 반동의 변화량만 더한다. AI 검토 시 사용자에게 공유.
+            if (worldStrike)
+            {
+                var retreat = Vector3.ProjectOnPlane(contactRotation * Vector3.back, Vector3.up);
+                facing.position += retreat * (.16f * (weight - recoilWeight));
+                recoilWeight = weight;
+                return;
+            }
+            int index=(int)Pose.Hit;
+            for (int i=0;i<tracks.Length;i++)
+                mixer.SetInputWeight(i,Mathf.Lerp(strikeWeights[i],i==index?1f:0f,weight*.82f));
+            tracks[index].SetTime(Mathf.Min(seconds*1.3f,hit.length));
+            graph.Evaluate(0);
+            var back=Vector3.ProjectOnPlane(contactRotation*Vector3.back,Vector3.up);
+            // facing.SetPositionAndRotation(contactPosition + back*(.105f*weight),contactRotation);
+            var twist = Quaternion.AngleAxis(6f * weight, Vector3.up);
+            facing.SetPositionAndRotation(contactPosition + back * (.13f * weight), twist * contactRotation);
+        }
+        */
+
+        internal void ReleaseStrike()
+        {
+            // if (!HoldingRiposte) return;
+            // SampleRiposte(.21f);
+            HoldingRiposte = false;
+        }
+
+        // 12/26 전찬우 · 공격 후반에 발이 떠나기 직전만 부드럽게 늦춘다. AI 검토 시 사용자에게 공유.
+        // 몸과 발은 같은 클립 시각으로 평가해야 미끄러지지 않는다.
+        internal float BeforeRetreat(float current, float next, float contactFrame, float retreatFrame)
+        {
+            if (!HoldingRiposte || Dying || retreatFrame <= contactFrame || next <= current) return next;
+            float tail = (retreatFrame - contactFrame) / 3f;
+            float start = retreatFrame - tail;
+            if (next <= start) return next;
+            float from = Mathf.Max(current, start);
+            return retreatFrame - (retreatFrame - from) * Mathf.Exp((from - next) / tail);
+        }
+
+        // 12/26 전찬우 · 반격을 기다리는 동안에도 공격 후속 동작과 대기 자세를 갱신한다. AI 검토 시 사용자에게 공유.
+        // void LateUpdate()
+        // {
+        //     if (!HoldingRiposte || Dying) AdvancePose(Time.deltaTime);
+        // }
         void LateUpdate() => AdvancePose(Time.deltaTime);
 
         void AdvancePose(float delta)

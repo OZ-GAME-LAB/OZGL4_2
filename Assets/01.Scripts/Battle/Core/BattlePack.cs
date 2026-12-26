@@ -21,6 +21,7 @@ namespace OZGL4.BattleCore
         public bool IsBerserker => adventurer == 5;
         public int Fury => fury;
         internal int StrikeFury { get; private set; }
+        internal event Action<int,MonsterUnit,int> RiposteQueued;
         internal bool ChainReady => adventurer == 6 && !chainSpent && previous != null;
         internal bool CanChain(BagItem item) => ChainReady && previous != item && ItemLinks.Direct(item);
         internal bool CanPay(BagItem weapon) => actor.CurrentMp >= (weapon.Awakened ? 1 : weapon.Record.manaCost);
@@ -204,6 +205,12 @@ namespace OZGL4.BattleCore
             {
                 silver=false;
                 Extra(step.Slot,Math.Min(lastShield,4));
+            }
+            // 은매 방패의 반사를 먼저 계산하고 남은 체력으로 반격 피해를 제한한다.
+            if (adventurer == 6 && lastShield > 0 && lastHit == 0 && !actor.IsDead)
+            {
+                int damage=enemies.Riposte(step.Slot, RiposteQueued);
+                if (damage > 0) battle.ItemDamage(step.Slot,damage);
             }
             lastShield=lastHit=0;
             // 12/19 전찬우 · 적 행동 후 자동 복용 해제 · AI 확인 시 사용자에게 변경 안내

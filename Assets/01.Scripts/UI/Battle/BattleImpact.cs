@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 namespace GameLab.UI
 {
     internal enum ImpactResult { Normal, Stagger, Kill, BossKill }
-    internal enum ImpactPath { Slash, Thrust, Dive, Shot, Magic }
+    internal enum ImpactPath { Slash, Thrust, Dive, Shot, Magic, Riposte }
 
     // 전투 판정이 끝난 뒤 실제 접촉 시점에만 호출한다. 피해량, 턴, 시간 배율에는 관여하지 않는다.
     internal sealed class BattleImpact : IDisposable
@@ -347,6 +347,31 @@ namespace GameLab.UI
             }
         }
 
+        // 막는 소리와 휘두르는 소리는 앞에서 끝낸다. 반격 판정 한 번에 한 명의 타격음만 재생한다.
+        internal void Riposte(MonsterUnit enemy, int damage)
+        {
+            if (!hero || !ui || !enemy || !actor || !actor.Assassin || ui.HasModal || ui.IsBlocked) return;
+            var surface = Surface(enemy);
+            var set = monsterSounds.For(enemy, surface);
+            var knife = AssassinSound ? actor.Assassin.Contact(false, false) : Sound("Cut1");
+            ui.PlayAccent(knife, damage > 0 ? .84f : .57f);
+            if (set != null)
+            {
+                if (damage > 0)
+                    monsterSounds.Play(ui, set, new Target(enemy, true, false, false), false, false, false, true);
+                else set.Contact(ui, .32f);
+            }
+            else if (surface != null) ui.PlayAccent(Sound(surface), .51f);
+
+            if (ui.reduceMotion) return;
+            actor.Assassin.Hold(.027f);
+            var point = enemy.TryGetComponent<MonsterAppearance>(out var model) && model.HoldingRiposte
+                ? model.RipostePoint : enemy.HitPoint(enemy.transform.position + Vector3.up);
+            var forward = Vector3.ProjectOnPlane(point - hero.transform.position, Vector3.up).normalized;
+            Burst(point, forward, enemy.transform.position.y, new Color32(58, 235, 178, 255), damage > 0 ? .79f : .6f,
+                actor.Adventurer, ImpactPath.Riposte, authored: true);
+        }
+
         void Receive(MonsterUnit enemy, int blocked, int damage)
         {
             if (!hero || !ui || damage + blocked <= 0) return;
@@ -371,7 +396,9 @@ namespace GameLab.UI
                 tint = full ? new Color32(255, 219, 164, 255) : new Color32(255, 151, 75, 255);
             }
             if (guard && actor && actor.Clockwork) point = actor.Clockwork.ShieldPoint;
-            Burst(point, guard ? forward : -forward, from.y, tint, heavy ? 1.32f : guard ? 1.04f : .87f, authored: Adventurer || Clockwork || guard && Greatsword);
+            bool deflect = actor && actor.Assassin && guard && full;
+            Burst(point, guard ? forward : -forward, from.y, tint, heavy ? 1.32f : guard ? 1.04f : .87f,
+                authored: deflect || Adventurer || Clockwork || guard && Greatsword);
             if (Clockwork) return;
 
             string key = guard ? full ? "Parry" : "Break" : hurt++ % 2 == 0 ? "Hurt1" : "Hurt2";
@@ -391,7 +418,14 @@ namespace GameLab.UI
             bool shield = guard && actor && actor.Spellblade;
             if (!clip && !shield && ui.style && ui.style.sounds && ui.style.sounds.items is { } normal)
                 clip = full ? normal.steel : guard ? normal.buckler : normal.heavyHit;
-            if (clip) ui.PlayAccent(clip, shield ? .64f : Adventurer ? guard ? .97f : .85f : .98f);
+            if (deflect && Sound("Metal") is { } ring &&
+                Sound((blocks++ & 1) == 0 ? "PlainBlock1" : "PlainBlock2") is { } stopSound)
+            {
+                ui.PlayAccent(stopSound, .30f);
+                ui.PlayAccent(ring, .49f);
+            }
+            else if (clip) ui.PlayAccent(clip, deflect ? .61f :
+                shield ? .64f : Adventurer ? guard ? .97f : .85f : .98f);
             if (!Adventurer && heavy && enemy.Grade == MonsterGrade.MidBoss) ui.PlayAccent(Sound("Quake"), .74f);
         }
 
@@ -447,6 +481,7 @@ namespace GameLab.UI
             {
                 (true, true, _) => (weight, 5.6f),
                 (true, _, _) => (thrust, 4.8f),
+                (_, _, ImpactPath.Riposte) => (thrust, 7.5f),
                 (_, _, ImpactPath.Shot) => (shotKick, 7f),
                 (_, _, ImpactPath.Magic) => (spell, 8.65f),
                 (_, true, _) => (weight, 11.2f),

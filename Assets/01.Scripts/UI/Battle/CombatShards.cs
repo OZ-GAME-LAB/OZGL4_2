@@ -69,6 +69,8 @@ namespace GameLab.UI
             began = Time.time;
             float angle = Vector3.SignedAngle(right, Vector3.ProjectOnPlane(direction, eye), -eye) * Mathf.Deg2Rad;
             if (silver && path == ImpactPath.Slash) angle = .18f;
+            bool riposte = path == ImpactPath.Riposte;
+            if (riposte) angle = Vector3.Dot(direction, right) >= 0 ? .48f : Mathf.PI - .48f;
             if (adventurerStrike)
             {
                 if (path == ImpactPath.Slash) angle = .69f;
@@ -85,15 +87,17 @@ namespace GameLab.UI
                 Vector3.Dot(location - tr.position, tr.forward) * Mathf.Tan(view.fieldOfView * .5f * Mathf.Deg2Rad) / 540f;
             bool signature = shadow || silver;
             result = outcome;
-            if (adventurerStrike || outcome != ImpactResult.Normal)
+            if (adventurerStrike || riposte || outcome != ImpactResult.Normal)
             {
                 // 같은 메시의 불티 일부를 깨진 조각이나 검 끝의 잔광으로 바꾼다.
-                origin = location + eye * .32f;
+                // 반격은 돌진 중 움츠린 몸과 방패에 가리지 않도록 앞면에 맞춘다.
+                origin = riposte ? Vector3.MoveTowards(location, tr.position, .76f) : location + eye * .32f;
                 pixelSize = pixel;
                 stroke = axis;
                 dye = ink;
             }
             activeCount = signature ? Count : adventurerStrike ? (shot ? 118 : 146) : 98;
+            if (riposte) activeCount = 63;
             for (int i = 0; i < activeCount; i++)
             {
                 bool streak = i < Ribbons;
@@ -101,6 +105,7 @@ namespace GameLab.UI
                 bool returnSpray = i % 5 == 4;
                 float spread = main ? .23f : thrust ? .39f : shot ? .46f : plunge ? .72f : .95f;
                 if (adventurerStrike) spread = main ? .105f : shot ? .24f : .57f;
+                if (riposte) spread = main ? .095f : .48f;
                 float theta = bias + Random.Range(-spread, spread);
                 if (!streak && i % 8 < 3) theta *= .41f;
                 if (i % 4 == 3) theta = plunge ? Random.Range(-1.45f, 1.45f) : Random.Range(-2.4f, 2.4f);
@@ -135,7 +140,7 @@ namespace GameLab.UI
 
                 batch[i] = new Fragment
                 {
-                    origin = location + eye * Random.Range(.035f, .245f) +
+                    origin = (riposte ? origin : location) + eye * Random.Range(.035f, .245f) +
                         (spiral ? lateral * Random.Range(-.27f,.27f) : radial * Random.Range(0,.18f)),
                     velocity = (radial * reach + eye * Random.Range(-1.18f, 1.15f)) * size,
                     curve = lateral * (size * bend) + eye * Random.Range(-.3f,.33f),
@@ -284,6 +289,26 @@ namespace GameLab.UI
             indices.Add(start + 1); indices.Add(start + 2); indices.Add(start + 3);
         }
 
+        // 반격 한 번에 날 한 줄만 남긴다. 날 끝이 먼저 뻗고, 등 쪽 잔광은 같은 곡선을 따라 사라진다.
+        void RiposteEdge(Matrix4x4 local, float time)
+        {
+            float t = Mathf.Clamp01(time / .17f);
+            float sweep = 1 - Mathf.Pow(1 - t, 3);
+            float fade = 1 - Mathf.SmoothStep(0, 1, t);
+            var axis = stroke * (pixelSize * size / .79f);
+            var cross = Vector3.Cross(axis, eye);
+            var a = origin - axis * (95 - 135 * t);
+            var b = origin + axis * (32 + 65 * sweep);
+            var bow = cross * ((1 - t) * 12);
+            Ribbon(local, a, b, bow, 19, .24f * fade);
+            Ribbon(local, a, b, bow, 5.2f, .98f * fade);
+            Ribbon(local, a + axis * 14 + cross * 7, b - axis * 12, bow * .69f, 1.45f, .61f * fade);
+            float glint = Mathf.Clamp01(1 - time / .084f);
+            if (glint <= 0) return;
+            Line(local, origin - cross * 26, origin + cross * 12, 3.3f, Color.white, glint);
+            Line(local, origin - axis * 35, origin + axis * 18, 9, Color.white, glint * .8f);
+        }
+
         public void Tick(bool posed = true)
         {
             if (!renderer.enabled || ticked == Time.frameCount) return;
@@ -344,7 +369,9 @@ namespace GameLab.UI
                     indices.Add(before - 1); indices.Add(before); indices.Add(before + 1);
                 }
             }
-            if (result != ImpactResult.Normal && time < .54f)
+            if (weapon == ImpactPath.Riposte && time < .17f)
+                RiposteEdge(local, time);
+            else if (result != ImpactResult.Normal && time < .54f)
                 Accent(local, time);
             else if (adventurerStrike && result == ImpactResult.Normal && time < .16f)
                 ContactEdge(local, time);

@@ -68,6 +68,9 @@ namespace OZGL4.Monsters
             {
                 // yield return Play(unit, MonsterActionKey.Attack, true, target, () => false, token, true);
                 yield return Play(unit, MonsterActionKey.Attack, true, target, () => false, token, true, onContact);
+                // 12/26 전찬우 · 기본 돌진도 반격 피격 후 복귀한다. AI 검토 시 사용자에게 공유.
+                // 12/26 전찬우 · 기본 공격도 무기를 거둔 뒤 복귀 이동만 기다리도록 아래로 이동. AI 검토 시 사용자에게 공유.
+                // while (token==generation && look && look.HoldingRiposte && !look.Dying) yield return null;
                 if (token == generation) yield return Recover(token, true);
             }
             finally
@@ -102,6 +105,14 @@ namespace OZGL4.Monsters
             for (float t = presentation ? Time.deltaTime : 0; token == generation && visual && t < duration; t += Time.deltaTime)
             {
                 if (presentation && (!look || look.Dying)) yield break;
+                // 12/26 전찬우 · 공격 클립은 끝까지 재생하고 남은 반격 동안에는 그 자리에서 대기한다. AI 검토 시 사용자에게 공유.
+                if (presentation && look.HoldingRiposte && t >= look.FollowThrough)
+                {
+                    look.FinishAction();
+                    while (token == generation && visual && look && !look.Dying && look.HoldingRiposte)
+                        yield return null;
+                    if (token != generation || !visual || !look || look.Dying) yield break;
+                }
                 float fraction = look
                     ? look.Return(t, travel) : Mathf.SmoothStep(0, 1, t / duration);
                 visual.localPosition = Vector3.Lerp(end, home, fraction);

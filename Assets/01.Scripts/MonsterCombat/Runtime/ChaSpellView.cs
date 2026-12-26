@@ -41,6 +41,8 @@ namespace OZGL4.Monsters
         int trailCount;
         float elapsed;
         const float VariantFrames = 156;
+        // 12/26 전찬우 · 한 동작에서 실제로 뒤로 이동하기 시작하는 지점. AI 검토 시 사용자에게 공유.
+        int retreatFrame;
         // 12/18 전찬우 수정 · 마법·브레스·역할별 근접 타격과 HUD 동기화
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         System.Action onImpact;
@@ -66,6 +68,7 @@ namespace OZGL4.Monsters
             variant = selected;
             speed = speedIndex;
             trailCount = 0;
+            retreatFrame = 0;
             elapsed = 0;
             if (profile) profile.Bind(look);
             caster = unit;
@@ -269,6 +272,10 @@ namespace OZGL4.Monsters
             // 누적 오차로 접촉이 다음 틱에 두 번 샘플링되는 것을 방지한다.
             float whole = Mathf.Round(next);
             if (Mathf.Abs(next - whole) < .001f) next = whole;
+            // 12/26 전찬우 · 기사의 공격은 이어 가고 귀환 연출만 반격 뒤에 실행한다. AI 검토 시 사용자에게 공유.
+            float active = view.BeforeRetreat(frame, next, motion.contact, motion.returning);
+            elapsed -= (next - active) / SampleRate;
+            next = active;
             frame = frame < motion.contact && next >= motion.contact ? motion.contact : next;
             glow.Begin();
             knight.Sample(frame, Mathf.SmoothStep(0, 1, time / LeadIn), profile, shadow, glow);
@@ -299,6 +306,12 @@ namespace OZGL4.Monsters
             if (frame < p.contact && next >= p.contact)
             {
                 next = p.contact;
+                elapsed = next / rate;
+            }
+            // 12/26 전찬우 · 창을 거두는 동안 관절, 발과 무기 효과를 같은 시각으로 평가한다. AI 검토 시 사용자에게 공유.
+            if (view.HoldingRiposte && retreatFrame > p.contact)
+            {
+                next = view.BeforeRetreat(frame, next, p.contact, retreatFrame);
                 elapsed = next / rate;
             }
             frame = next;
@@ -351,6 +364,13 @@ namespace OZGL4.Monsters
                 var notify = onImpact;
                 onImpact = null;
                 notify();
+                // returning은 준비 동작이 시작되는 시점이다. 이동 곡선이 실제로 줄기 직전까지 흘려보낸다.
+                if (view.HoldingRiposte && !p.IsCast && p.returning > p.contact && p.returning < p.Last)
+                {
+                    retreatFrame = p.returning;
+                    while (retreatFrame < p.Last && p.progress[retreatFrame + 1] >= p.progress[p.contact])
+                        retreatFrame++;
+                }
             }
             if (playingTreant)
             {
@@ -481,9 +501,20 @@ namespace OZGL4.Monsters
                 float windup = variant.breath && action == Key.HeavyAttack ? (speed == 2 ? .14f : .225f)
                     : speed == 0 ? .23f : speed == 1 ? .17f : .105f;
                 release = VariantFrames * (variant.impact - (variant.shot ? windup : 0));
-                float durationScale = profile.FindPattern(action) is { } pattern ? (float)VariantFrames / pattern.frames : 1f;
+                // 12/26 전찬우 · 배속과 복귀가 같은 공격 패턴을 사용한다. AI 검토 시 사용자에게 공유.
+                // float durationScale = profile.FindPattern(action) is { } pattern ? (float)VariantFrames / pattern.frames : 1f;
+                var pattern = profile.FindPattern(action);
+                float durationScale = pattern != null ? (float)VariantFrames / pattern.frames : 1f;
                 float next = MonsterSpeedProfile.Phase(elapsed * durationScale, variant.impact, speed) * VariantFrames;
                 float contact = variant.impact * VariantFrames;
+                // 12/26 전찬우 · 이동형 변형 공격도 복귀 시점만 늦춘다. AI 검토 시 사용자에게 공유.
+                if (melee && view.HoldingRiposte && next > frame)
+                {
+                    float back = MonsterSpeedProfile.RetreatPhase(variant, speed, pattern != null) * VariantFrames;
+                    float active = view.BeforeRetreat(frame, next, contact, back);
+                    elapsed -= Time.deltaTime * ((next - active) / (next - frame));
+                    next = active;
+                }
                 frame = frame < contact && next >= contact ? contact : next;
                 elapsed += Time.deltaTime;
             }
@@ -603,7 +634,13 @@ namespace OZGL4.Monsters
                     }
             }
             glow.EndFrame();
-            if (variant == null) frame += Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
+            // 12/26 전찬우 · 기본 역할 모션도 공격 자세가 아닌 복귀 구간에서 기다린다. AI 검토 시 사용자에게 공유.
+            // if (variant == null) frame += Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
+            if (variant == null)
+            {
+                float next = frame + Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
+                frame = melee ? view.BeforeRetreat(frame, next, release, role.RetreatFrame) : next;
+            }
         }
     }
 }

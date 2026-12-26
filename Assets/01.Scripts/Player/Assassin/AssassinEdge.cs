@@ -204,7 +204,41 @@ sealed class DrawSet{
        }
     }
     static bool Empty(Blade b) => b.power<.01f;
-    void Edges(float f, float strength, bool actionMist = false, float arrival = 0)
+    // 12/26 전찬우 · 단검에서 공격자 쪽으로만 짧게 뻗는 궤적. 원거리에서는 끝이 먼저 날아간다. AI 검토 시 사용자에게 공유.
+    void ReturnBlade(float frame, Vector3 target)
+    {
+        float time = frame - AssassinActor.RiposteFrame;
+        if (!view || time <= -6 || time >= 4) return;
+        if (startPoint == default) startPoint = (left.position + right.position) * .5f;
+        var delta = target - startPoint;
+        float distance = delta.magnitude;
+        if (distance < .15f) return;
+        var across = Vector3.Cross(view.transform.forward, delta).normalized;
+        float head = Mathf.Clamp01(1 + time / 6);
+        float tail = Mathf.Max(0, head - Mathf.Min(.84f, 1.86f / distance) * (1 - Gate(time, 0, 4)));
+        float fade = Window(time, -6, -2, 0, 4);
+        for (int i = 0; i <= 14; ++i)
+        {
+            float u = i / 14f;
+            float x = Mathf.Lerp(tail, head, u);
+            var p = startPoint + delta * x + across * (x * (1 - x) * Mathf.Min(distance * .75f, 1.85f));
+            float taper = Mathf.Sin(Mathf.PI * u);
+            float width = .014f + .067f * taper;
+            float alpha = taper * fade * (.45f + u);
+            light.Vert(p - across * width * 2, Alpha(jade, 0));
+            light.Vert(p - across * width * .28f, Alpha(jade, alpha * .78f));
+            if (i > 0) light.Next(5);
+            light.Vert(p, Alpha(pearl, alpha));
+            if (i > 0) light.Next(5);
+            light.Vert(p + across * width * .26f, Alpha(jadeMist, alpha * .65f));
+            if (i > 0) light.Next(5);
+            light.Vert(p + across * width, Alpha(jade, 0));
+            if (i > 0) light.Next(5);
+        }
+    }
+
+    // void Edges(float f, float strength, bool actionMist = false, float arrival = 0)
+    void Edges(float f, float strength, bool actionMist = false, float arrival = 0, Vector3 riposte = default)
     {
         trail.Clear();
         light.Clear();
@@ -218,6 +252,7 @@ sealed class DrawSet{
         }
         Edge(left,0,f,strength);
         Edge(right,1,f,strength);
+        if (riposte != default) ReturnBlade(f, riposte);
         trail.Flush();
         light.Flush();
     }

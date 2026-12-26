@@ -458,6 +458,10 @@ public class PlayerBattlePresenter : MonoBehaviour
             return;
         }
 
+        // 12/26 전찬우 · 적 턴의 반격·반사 피해가 일반 돌진까지 시작하면 첫 방어 동작이 끊긴다. AI 검토 시 사용자에게 공유.
+        if (_playerAnimation && _playerAnimation.Assassin && _battle?.Phase == BattlePhase.EnemyTurn)
+            return;
+
         PlayAttackAsync(slot, _destroyToken).Forget();
     }
 

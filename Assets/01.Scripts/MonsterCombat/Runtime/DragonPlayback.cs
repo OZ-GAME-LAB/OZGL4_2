@@ -37,7 +37,13 @@ namespace OZGL4.Monsters
         Quaternion turn;
         AllyTurn allyTurn;
         internal float Frame => frame;
+        // 12/26 전찬우 · 비행 중 반격이 명패에 묻히지 않게 시전 중인 용의 목을 겨냥한다. AI 검토 시 사용자에게 공유.
+        internal Vector3? RipostePoint => Playing
+            ? Vector3.Lerp(rig[Chest].position, rig[Head].position, .84f)
+            : (Vector3?)null;
         float frame, clock, travelCorrection;
+        // 12/26 전찬우 · 목과 브레스는 계속 움직이고, 귀환 비행만 반격을 기다린다. AI 검토 시 사용자에게 공유.
+        int retreatFrame;
         int stride, last;
         NativeArray<float> data;
         Action onImpact;
@@ -96,6 +102,7 @@ namespace OZGL4.Monsters
             turn = Quaternion.LookRotation(forward) * Quaternion.Inverse(Quaternion.LookRotation(cast.heading));
             travelCorrection = Mathf.Clamp(path.magnitude / cast.reach - 1, -.62f, .5f);
             frame = clock = 0;
+            retreatFrame = 0;
             onImpact = cast.Strike ? contact : null;
             if (cast.HasDust && library.breathShader)
             {
@@ -144,6 +151,8 @@ namespace OZGL4.Monsters
                 End();
                 return;
             }
+            if (view.HoldingRiposte && retreatFrame > cast.hitFrame)
+                clock = view.BeforeRetreat(frame, clock, cast.hitFrame, retreatFrame);
             frame = Mathf.Min(last, clock);
             clock += Time.deltaTime * (cast.sampleRate > 0 ? cast.sampleRate : Fps);
             if (onImpact != null && frame >= cast.hitFrame)
@@ -253,6 +262,15 @@ namespace OZGL4.Monsters
                 var signal = onImpact;
                 onImpact = null;
                 signal();
+                // 12/26 전찬우 · 비행 데이터의 수평 이동이 최대일 때가 귀환의 경계다. AI 검토 시 사용자에게 공유.
+                if (view && view.HoldingRiposte && cast.sampleRate > 0 && cast.landFrame > cast.hitFrame)
+                {
+                    int advance = stride - Channels + 1;
+                    retreatFrame = cast.hitFrame;
+                    for (int i = cast.hitFrame + 1; i <= Mathf.Min(last, cast.landFrame); i++)
+                        if (data[i * stride + advance] > data[retreatFrame * stride + advance])
+                            retreatFrame = i;
+                }
             }
         }
 

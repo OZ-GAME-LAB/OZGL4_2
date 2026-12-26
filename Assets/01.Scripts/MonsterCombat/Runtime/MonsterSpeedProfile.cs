@@ -286,6 +286,10 @@ namespace OZGL4.Monsters
         static float Pulse(float a, float b, float c, float d, float u) =>
             Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a,b,u)) * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(c,d,u));
 
+        // 12/26 전찬우 · 반격과 이동이 같은 귀환 시점을 참조한다. AI 검토 시 사용자에게 공유.
+        internal static float RetreatPhase(Motion motion, int speed, bool hasPattern) =>
+            hasPattern ? motion.impact + .083f : motion.impact + .105f - speed * .021f;
+
         internal Vector3 Sample(MonsterAppearance view, Motion m, int speed, float u, Vector3 destination,
             MonsterActionKey action, FishmanHands hands)
         {
@@ -296,7 +300,10 @@ namespace OZGL4.Monsters
             var delta = Vector3.ProjectOnPlane(destination - view.transform.position, Vector3.up);
             float range = melee ? Mathf.Max(0, delta.magnitude - m.reach) : 0;
             float a = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.028f+speed*.04f,h-.028f,u));
-            float b = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(h+.105f-speed*.021f,.965f,u));
+            // float b = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(h+.105f-speed*.021f,.965f,u));
+            bool hasPattern = FindPattern(action) != null;
+            float backAt = RetreatPhase(m, speed, hasPattern);
+            float b = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(backAt,.965f,u));
             float height = 0;
             if (dragon && melee && !m.tail)
                 height = Pulse(.025f,.22f,.68f,.965f,u) * (speed == 0 ? .76f : speed == 1 ? 1.15f : .4f)
@@ -312,7 +319,9 @@ namespace OZGL4.Monsters
                 : (dragon ? 6 : 4) * Mathf.Sin(2*Mathf.PI*u) * gait;
             planted = false;
             biteWeight = 0;
-            bool dragonPattern = dragon && FindPattern(action) != null;
+            // 12/26 전찬우 · 공격 패턴을 한 프레임에 한 번만 조회한다. AI 검토 시 사용자에게 공유.
+            // bool dragonPattern = dragon && FindPattern(action) != null;
+            bool dragonPattern = dragon && hasPattern;
             if (dragonPattern)
             {
                 bool quick = speed == 2;
@@ -320,7 +329,8 @@ namespace OZGL4.Monsters
                 if (melee)
                 {
                     a = Mathf.SmoothStep(0,1,Mathf.InverseLerp(quick ? .105f : .055f,h-.015f,u));
-                    b = Mathf.SmoothStep(0,1,Mathf.InverseLerp(h+.083f,.973f,u));
+                    // b = Mathf.SmoothStep(0,1,Mathf.InverseLerp(h+.083f,.973f,u));
+                    b = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(backAt, .973f, u));
                     height = (quick ? .64f : 1.47f)*Pulse(.03f,.215f,.72f,.97f,u)
                         * (1-.98f*Pulse(.275f,h,h+.026f,.718f,u));
                     gait = Pulse(.01f,.14f,.86f,.99f,u);
@@ -340,13 +350,15 @@ namespace OZGL4.Monsters
                         + 10*Pulse(.32f,.49f,.71f,.93f,u);
                 }
             }
-            else if (FindPattern(action) != null)
+            // else if (FindPattern(action) != null)
+            else if (hasPattern)
             {
                 yaw = 0;
                 if (melee)
                 {
                     a = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(heavy ? .105f : .03f, h-.018f, u));
-                    b = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(h+.083f, .973f, u));
+                    // b = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(h+.083f, .973f, u));
+                    b = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(backAt, .973f, u));
                     weight = Pulse(h-(heavy ? .33f : .225f), h-.053f, h+.065f, h+.225f, u);
                     gait = Mathf.Max(Pulse(heavy ? .08f : .01f, heavy ? .19f : .09f, h-.16f,h-.022f,u),
                         Pulse(h+.067f,h+.15f,.89f,.98f,u));

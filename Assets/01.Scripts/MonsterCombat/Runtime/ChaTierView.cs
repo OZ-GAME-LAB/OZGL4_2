@@ -85,9 +85,12 @@ namespace OZGL4.Monsters
             // 12/20 전찬우 · 이전 전투의 모션 구독 해제 · AI 검토 시 사용자에게 공유
             foreach (var (state, show) in groggy) state.GroggyChanged -= show;
             groggy.Clear();
+            ReleaseRiposte();
+            counterHits.Clear();
             QueueItemContact = null;
             if (current != null)
             {
+                if (current.Pack!=null) current.Pack.RiposteQueued-=QueueRiposte;
                 current.EnemyActed -= ShowAttack;
                 current.EnemyDied -= ShowDefeat;
             }
@@ -150,6 +153,7 @@ namespace OZGL4.Monsters
                 var entry = MonsterEntrancePlayer.Begin(view, height, enemy.Slot);
                 if (entry != null) entrances.Add(entry);
             }
+            if (battle.Pack!=null) battle.Pack.RiposteQueued+=QueueRiposte;
             battle.EnemyActed += ShowAttack;
             battle.EnemyDied += ShowDefeat;
         }
@@ -248,6 +252,112 @@ namespace OZGL4.Monsters
             activeHit = null;
             pendingHits--;
             HitPresented?.Invoke(hit);
+            if (!activeView || !hit.attacker || !counterHits.TryGetValue(hit.attacker,out var pending)) return;
+            counterSource=hit.attacker;
+            counterSlot=pending.slot;
+            counterAge=0;
+            // 12/26 전찬우 · 반격 궤적과 접촉 효과가 같은 몸통 위치를 사용한다. AI 검토 시 사용자에게 공유.
+            // activeView.HoldStrike();
+            activeView.HoldStrike(dragon?.RipostePoint);
+            if (vitals && vitals.TryGetComponent(out PlayerAnimation visual)) assassin=visual.Assassin;
+            if (assassin)
+            {
+                // assassin.AimRiposte(activeView.Facing ? activeView.Facing.position : hit.attacker.transform.position);
+                assassin.AimRiposte(activeView.RipostePoint);
+                assassin.RiposteImpact+=CounterContact;
+            }
+        }
+
+        // 12/26 전찬우 · 여러 적의 판정이 먼저 끝나도 각 공격자의 반격만 접촉 시점에 표시. AI 검토 시 사용자에게 공유.
+        readonly Dictionary<MonsterUnit,(int slot,int damage)> counterHits=new();
+        MonsterUnit counterSource;
+        AssassinActor assassin;
+        int counterSlot=-1;
+        float counterAge;
+        bool counterLanded;
+        internal event System.Action<int,int> RipostePresented;
+
+        internal bool WaitingForRiposte(int slot)
+        {
+            foreach (var result in counterHits.Values)
+                if (result.slot==slot) return true;
+            return false;
+        }
+
+        void QueueRiposte(int slot,MonsterUnit unit,int damage)
+        {
+            if (Tracks(current) && models.ContainsKey(unit)) counterHits[unit]=(slot,damage);
+        }
+
+        void CounterContact()
+        {
+            if (counterLanded || counterSlot<0) return;
+            counterLanded=true;
+            counterAge=0;
+            if (counterHits.Remove(counterSource,out var result))
+            {
+                // 12/26 전찬우 · 반격이 닿은 순간에 명패와 타격 효과만 갱신한다. AI 검토 시 사용자에게 공유.
+                // if (activeView) activeView.SampleRiposte(.012f);
+                RipostePresented?.Invoke(result.slot,result.damage);
+            }
+        }
+
+        void ReleaseRiposte()
+        {
+            if (assassin) assassin.RiposteImpact-=CounterContact;
+            if (activeView) activeView.ReleaseStrike();
+            assassin=null;
+            counterSource=null;
+            counterSlot=-1;
+            counterLanded=false;
+        }
+
+        /* 12/26 전찬우 · 기존에는 반격 대기 중 적의 모든 모션을 멈췄다. AI 검토 시 사용자에게 공유.
+        bool HoldForRiposte()
+        {
+            if (counterSlot<0) return false;
+            counterAge+=Time.deltaTime;
+            if (!activeView || activeView.Dying || !counterSource)
+            {
+                CounterContact();
+                ReleaseRiposte();
+                return false;
+            }
+            if (!counterLanded)
+            {
+                // 연출이 중단되더라도 후속 적과 입력이 막히지 않게 한다.
+                if (counterAge < (assassin && assassin.isActiveAndEnabled ? .8f : .385f)) return true;
+                CounterContact();
+            }
+            // 12/26 전찬우 · 몸을 뒤로 밀지 않고 반격이 보인 뒤 원래 공격 동작을 이어 간다. AI 검토 시 사용자에게 공유.
+            // if (counterAge < .20f)
+            // {
+            //     activeView.SampleRiposte(counterAge);
+            //     return true;
+            // }
+            if (counterAge < .20f) return true;
+            ReleaseRiposte();
+            return false;
+        }
+        */
+
+        void TickRiposte()
+        {
+            if (counterSlot < 0) return;
+            counterAge += Time.deltaTime;
+            if (!activeView || activeView.Dying || !counterSource)
+            {
+                CounterContact();
+                ReleaseRiposte();
+                return;
+            }
+            if (!counterLanded)
+            {
+                // 연출이 중단되더라도 후속 적과 입력이 막히지 않게 한다.
+                if (counterAge < (assassin && assassin.isActiveAndEnabled ? .8f : .385f)) return;
+                CounterContact();
+            }
+            if (counterAge >= .20f) ReleaseRiposte();
         }
 
         void Update()
@@ -270,6 +380,9 @@ namespace OZGL4.Monsters
                 foreach (var phase in phases)
                     if (phase.Owns(activeView))
                         lift = phase.GroundedLift;
+            // 12/26 전찬우 · 반격 대기와 적의 공격 재생을 분리해 무기를 거두고 시전을 마치도록 한다. AI 검토 시 사용자에게 공유.
+            // if (!HoldForRiposte()) { dragon?.Tick(lift); spells?.Tick(); }
+            TickRiposte();
             dragon?.Tick(lift);
             spells?.Tick();
             if (phases.Count > 0)
@@ -282,6 +395,12 @@ namespace OZGL4.Monsters
             // 12/26 전찬우 · 보스 페이즈 갱신 후 진형과 선택 표시가 동일한 입장 상태를 보도록 통일. AI 검토 시 사용자에게 공유.
             // if (formation) formation.Follow(activeView, entrances.Count > 0);
             if (formation) formation.Follow(activeView, PlayingEntrances);
+            // 자세와 진형이 확정된 뒤 암살자의 LateUpdate보다 먼저 조준하고, 단검이 닿으면 고정한다.
+            if (counterSlot >= 0 && !counterLanded && activeView && assassin)
+            {
+                activeView.TrackRiposte(dragon?.RipostePoint);
+                assassin.AimRiposte(activeView.RipostePoint);
+            }
         }
 
         void EndEntrances()
@@ -358,7 +477,9 @@ namespace OZGL4.Monsters
                         if (dragon.Begin(unit, view, recipient, target, GroundAt(unit.transform.position),
                             profile.dragonVfx, cast, Contact))
                         {
-                            while (dragon != null && dragon.Playing) yield return null;
+                            // 12/26 전찬우 · 짧은 시전이 먼저 끝나도 단검이 닿기 전에는 다음 적으로 넘어가지 않는다. AI 검토 시 사용자에게 공유.
+                            // while (dragon != null && dragon.Playing) yield return null;
+                            while ((dragon != null && dragon.Playing) || counterSlot >= 0) yield return null;
                             continue;
                         }
                     }
@@ -372,12 +493,21 @@ namespace OZGL4.Monsters
                     else
                         // yield return spells.Play(unit, view, hands, action, recipient, target, role);
                         yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact);
+                    // 12/26 전찬우 · 제자리 공격이 끝난 뒤 남은 반격도 완료하고 다음 적을 재생한다. AI 검토 시 사용자에게 공유.
+                    while (counterSlot >= 0) yield return null;
                 }
                 finally
                 {
                     foreach (var phase in phases) phase.Striking = false;
-                    ReleaseFeet();
+                    // 12/26 전찬우 · 중단되거나 화면에 모델이 없는 공격도 표시 대기를 남기지 않는다. AI 검토 시 사용자에게 공유.
+                    // ReleaseFeet();
+                    // Contact();
                     Contact();
+                    CounterContact();
+                    ReleaseRiposte();
+                    if (unit && counterHits.Remove(unit,out var missed))
+                        RipostePresented?.Invoke(missed.slot,missed.damage);
+                    ReleaseFeet();
                 }
             }
             playback = null;

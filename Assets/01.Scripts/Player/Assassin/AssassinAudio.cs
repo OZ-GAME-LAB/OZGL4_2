@@ -67,7 +67,10 @@ internal sealed partial class AssassinActor
                 AtFrame(59, "Step", .32f);
                 break;
             case Move.Parry:
-                AtFrame(25, "Riposte", .56f);
+                // 12/26 전찬우 · 날이 지나가는 소리는 먼저, 충돌음은 실제 반격 시점에 한 번. AI 검토 시 사용자에게 공유.
+                // AtFrame(RiposteFrame, "Riposte", .56f);
+                if (point != default && age < RiposteFrame)
+                    AtFrame(RiposteFrame - 5, "Edge", .46f);
                 break;
             case Move.Victory:
                 AtFrame(14, "Salute", .56f);

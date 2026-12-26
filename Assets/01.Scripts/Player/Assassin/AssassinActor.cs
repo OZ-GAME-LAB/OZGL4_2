@@ -149,6 +149,8 @@ internal sealed partial class AssassinActor : MonoBehaviour
     // 투척·명중과 종료 시간은 그대로 두고, 착지 후 뒷발을 거두는 구간을 더 길게 보여 준다.
     float SampleFrame => action switch
     {
+        // 12/26 전찬우 · 막은 뒤 칼을 뒤로 빼는 구간만 압축해 25프레임에 날이 지나간다. AI 검토 시 사용자에게 공유.
+        Move.Parry => age + 9f * Ramp(age, 5, 24) * (1 - Ramp(age, 28, 54)),
         Move.Fire => age - 4.5f * Ramp(age, 53, 68) * (1 - Ramp(age, 68, 78)),
         Move.Cut => age + .84f * Ramp(age, 89, 92) * (1 - Ramp(age, 92, 97)),
         _ => age
@@ -189,12 +191,31 @@ internal sealed partial class AssassinActor : MonoBehaviour
     {
         if (!Attacking && action is not (Move.Focus or Move.Fall or Move.Victory)) Begin(Move.Focus);
     }
+    // 12/26 전찬우 · 단검의 후속음과 같은 프레임에 반격을 표시한다. AI 검토 시 사용자에게 공유.
+    internal const int RiposteFrame = 25;
+    internal event System.Action RiposteImpact;
+    internal void AimRiposte(Vector3 source)
+    {
+        if (action!=Move.Parry) return;
+        var toSource=Vector3.ProjectOnPlane(source-transform.position,Vector3.up);
+        facing=toSource.sqrMagnitude>.0001f ? Quaternion.LookRotation(toSource) : start;
+        // 12/26 전찬우 · 허리 높이를 고정하면 멀리 있는 시전자와 비행하는 용을 빗나간다. AI 검토 시 사용자에게 공유.
+        // point = source + Vector3.up * .94f - facing * Vector3.forward * .38f;
+        point = source;
+    }
+
     internal void Receive(int blocked, int damage)
     {
         if (Attacking || (blocked <= 0 && damage <= 0)) return;
         // 반격과 그 후속음은 완전히 막았을 때만 재생한다.
         bool broken = blocked > 0 && damage > 0;
         Begin(damage > 0 ? Move.Hurt : Move.Parry, broken ? 3 : 4, 1.08f);
+        // if (!broken && action==Move.Parry) facing=start;
+        if (action == Move.Parry)
+        {
+            facing = start;
+            point = default;
+        }
     }
     internal void Finish(bool win) => Begin(win ? Move.Victory : Move.Fall, 7);
     internal void CancelAttack() { if (Attacking && age < frames - 6.1f) ResetPose(); }
@@ -231,6 +252,8 @@ internal sealed partial class AssassinActor : MonoBehaviour
             Move.Fire => At(set.cast, SampleFrame) * .45f * (1 - Ramp(SampleFrame, 54, 66)),
             _ => 0
         };
+        // 12/26 전찬우 · 옆에서 들어온 공격도 반격 대상에게 몸을 돌린다. AI 검토 시 사용자에게 공유.
+        if (action==Move.Parry) transform.rotation=Quaternion.Slerp(start,facing,Ramp(age,0,13));
         if (Attacking) transform.rotation = Quaternion.Slerp(start, facing, Ramp(age, 0, action == Move.Cut ? 7 : 11));
         var aim = Attacking ? facing * Vector3.forward : transform.forward;
         transform.position = transform.parent.position + aim * (z * transform.lossyScale.x)
@@ -267,8 +290,13 @@ internal sealed partial class AssassinActor : MonoBehaviour
         else age = Mathf.Min(age, frames);
         Pose();
         Position(dt);
-        effects.Draw(action, last, age, point);
+        // 12/26 전찬우 · 반격 전용 궤적도 흔들림 줄이기 설정을 따른다. AI 검토 시 사용자에게 공유.
+        // effects.Draw(action, last, age, point);
+        if (action != Move.Parry || !ui || !ui.reduceMotion)
+            effects.Draw(action, last, age, point);
         SoundFrame(last);
+        if (action == Move.Parry && last < RiposteFrame && age >= RiposteFrame)
+            RiposteImpact?.Invoke();
         if (Attacking && !sent && age >= impact)
         {
             sent = true;

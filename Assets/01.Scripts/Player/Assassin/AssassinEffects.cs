@@ -216,6 +216,7 @@ internal sealed partial class AssassinEffects
     internal void Begin()
     {
         Erode(0, false);
+        startPoint = default;
         if (!view) view = Camera.main;
         if (fog != null) { fog.Clear(); wisp.Clear(); fog.Flush(); wisp.Flush(); }
         foreach (var line in twins) line.Clear();
@@ -342,8 +343,12 @@ internal sealed partial class AssassinEffects
                 if (Cross(12)) pool[set.block].Show(mid + .19f*root.forward, yaw, .74f, null, .40f);
                 break;
             case Move.Parry:
-                if (Cross(5)) pool[set.deflect].Show(mid + .14f*root.forward, yaw, .41f, null);
-                Edges(f, .5f * Window(f,22,29,33,39));
+                // 12/26 전찬우 · 방어의 잔광이 반격을 가리기 전에 걷는다. AI 검토 시 사용자에게 공유.
+                // if (Cross(5)) pool[set.deflect].Show(mid + .14f*root.forward, yaw, .41f, null);
+                if (Cross(2)) pool[set.deflect].Show(mid + .14f*root.forward, yaw, .29f, null);
+                // 12/26 전찬우 · 칼이 닿기 직전부터 궤적이 보이게 한다. AI 검토 시 사용자에게 공유.
+                // Edges(f, .5f * Window(f,22,29,33,39));
+                Edges(f, Window(f, 16, 22, 27, 34), riposte: point);
                 break;
         }
         foreach (var cue in pool.Values) cue.FollowNow();

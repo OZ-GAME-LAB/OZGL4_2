@@ -53,6 +53,28 @@ namespace OZGL4.Monsters
 
         internal static int ExtraPower(int amount, bool exposed) => exposed ? amount * 3 / 2 : amount;
 
+        // 12/26 전찬우 · 완전 방어 반격은 공격자에게만 적용하고 체력을 1 남긴다. AI 검토 시 사용자에게 공유.
+        internal int Riposte(int slot, Action<int,MonsterUnit,int> queue)
+        {
+            if (Finished || Condition(slot)==null) return 0;
+            var source=slots[slot].Unit;
+            if (!source || source.IsDead) return 0;
+            int damage=Math.Min(3, source.CurrentHp-1);
+            // 약점, 그로기, 반사와 처치 효과가 적용되지 않는 고정 피해.
+            var previous=source.ItemHit;
+            try
+            {
+                if (queue!=null)
+                {
+                    queue(slot,source,damage);
+                    source.ItemHit = IgnoreImmediateHit;
+                }
+                return damage>0 ? source.TakeDamage(damage) : 0;
+            }
+            finally { source.ItemHit=previous; }
+            static void IgnoreImmediateHit(MonsterAppearance _) { }
+        }
+
         internal int ExtraHit(int slot,int amount)
         {
             if (Finished || Condition(slot)==null || slots[slot].Unit.IsDead || amount<=0) return 0;
