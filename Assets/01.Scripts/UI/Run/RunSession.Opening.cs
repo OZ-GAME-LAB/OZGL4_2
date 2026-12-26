@@ -266,14 +266,24 @@ namespace GameLab.UI
             }
         }
 
+        // 종료 시에는 버튼이나 전리품 판이 먼저 사라질 수 있어 입력 해제와 마지막 장면 표시를 분리한다.
+        bool StopOpening()
+        {
+            if (!Opening) return false;
+            Opening = false;
+            if (coffer && coffer.skip)
+            {
+                coffer.skip.onClick.RemoveListener(SkipOpening);
+                coffer.skip.gameObject.SetActive(false);
+            }
+            if (ui && Root) Root.SetTarget(null);
+            foreach (var box in boxes) if (box) box.gameObject.SetActive(false);
+            return true;
+        }
+
         internal void SkipOpening()
         {
-            if (!Opening) return;
-            Opening = false;
-            coffer.skip.onClick.RemoveListener(SkipOpening);
-            coffer.skip.gameObject.SetActive(false);
-            Root.SetTarget(null);
-            foreach (var box in boxes) if (box) box.gameObject.SetActive(false);
+            if (!StopOpening()) return;
             foreach (var pile in piles) if (pile.gameObject.activeInHierarchy) pile.Land();
             var d = ui.inventory;
             if (d.Stage) d.Stage.EndReveal(d.picks);
@@ -282,10 +292,14 @@ namespace GameLab.UI
         internal void EndOpening()
         {
             if (ui && ui.Loot == this) ui.Loot = null;
-            SkipOpening();
+            StopOpening();
             foreach (var pile in piles) if (pile) pile.gameObject.SetActive(false);
             destinations.Clear();
-            if (ui && ui.inventory && ui.inventory.Stage) ui.inventory.Stage.Loot = null;
+            if (ui && ui.inventory && ui.inventory.Stage && ui.inventory.Stage.Loot == view)
+            {
+                ui.inventory.Stage.CancelReveal();
+                ui.inventory.Stage.Loot = null;
+            }
             view?.Dispose();
             view = null;
             if (lootStage) lootStage.gameObject.SetActive(false);
