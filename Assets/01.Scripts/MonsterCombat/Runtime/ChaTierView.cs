@@ -17,11 +17,13 @@ namespace OZGL4.Monsters
         readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, PlayerHit? hit)> attacks = new();
         internal readonly struct PlayerHit
         {
-            internal readonly int hp, block, damage;
+            internal readonly int hp, block, damage, fury;
             internal readonly MonsterUnit attacker;
-            internal PlayerHit(PlayerStatus status, int loss, MonsterUnit attacker)
+            // internal PlayerHit(PlayerStatus status, int loss, MonsterUnit attacker)
+            internal PlayerHit(PlayerStatus status, int loss, MonsterUnit attacker,int fury)
             {
                 this.attacker = attacker;
+                this.fury = fury;
                 hp = status.CurrentHp;
                 block = status.CurrentBlock;
                 damage = loss;
@@ -226,7 +228,9 @@ namespace OZGL4.Monsters
             PlayerHit? hit = null;
             if (action == MonsterActionKey.Attack && Tracks(current))
             {
-                hit = new PlayerHit(vitals, damage, unit);
+                // hit = new PlayerHit(vitals, damage, unit);
+                // 12/26 전찬우 · 적마다 실제 피격 순간의 분노 표시. AI 검토 시 사용자에게 공유.
+                hit = new PlayerHit(vitals, damage, unit, current.Pack?.Fury??0);
                 pendingHits++;
             }
             if (action == MonsterActionKey.Attack && unit.ResolvedAction == MonsterActionKey.HeavyAttack &&

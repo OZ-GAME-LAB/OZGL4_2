@@ -208,7 +208,7 @@ namespace GameLab.UI
             var kit=AdventurerKit.For(number);
             var run=ui.Run;
             var extras=run?run.ReadPreparation?.Invoke() ?? default:default;
-            equipment.gameObject.SetActive(number==1 || number==5 || number==6 || !trait);
+            equipment.gameObject.SetActive(number==1 || !trait);
             if(trait)trait.Bind(number,kit.Trait);
             hp.text=((run?run.StartingHealth:100)+extras.Health+kit.Health).ToString();
             mana.text=Mathf.Min(run?run.player.MaxMpLimit:10,(run?run.StartingMana:3)+extras.Mana+kit.Mana).ToString();

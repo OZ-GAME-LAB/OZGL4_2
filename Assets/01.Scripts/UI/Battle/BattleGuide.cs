@@ -48,6 +48,8 @@ namespace GameLab.UI
             grid=hud.panel.bag?hud.panel.bag.grid:null;
             if(hud.itemCue){
                 hud.bagStatus.Bind(current.Pack,grid,root);
+                if (current.Pack?.IsBerserker==true)
+                    hud.bagStatus.BindFury(hud.panel.Find("hud_traveller_0").anchor);
                 hud.itemCue.Indicators=hud.bagStatus;
             }
             forecast=hud.itemTip;
@@ -100,6 +102,7 @@ namespace GameLab.UI
             PositionGuide(presenting);
             status.bagStatus.Tick(grid && grid.isActiveAndEnabled && !status.panel.bag.Folded,
                 presenting,relayView && relayView.isActiveAndEnabled);
+            status.bagStatus.UpdateFury(PlayerReady);
         }
 
         void PreviewHealth(bool inspecting,bool presenting)

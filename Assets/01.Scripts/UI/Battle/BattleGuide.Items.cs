@@ -53,6 +53,10 @@ namespace GameLab.UI
                 (item.Awakened && player.CurrentMp<=0) ||
                 (plan.steps.Count==0 && plan.cost==0) ? -1 : plan.cost;
             forecast.Begin(entry,item,mana);
+            if (pack.IsBerserker && d.id==11007)
+                forecast.Rule.text=item.Enhancement>0
+                    ? "쌓은 분노를 모두 씁니다.\n한 칸당 피해 +10% (최소 2).\n3칸을 쓰면 1칸이 남습니다."
+                    : "쌓은 분노를 모두 씁니다.\n한 칸당 피해 +10% (최소 2).\n3칸을 쓰면 마나 1을 돌려받습니다.";
 
             if(plan==null)
             {
@@ -138,6 +142,14 @@ namespace GameLab.UI
             };
             forecast.Row($"기본 피해 {power}",stat);
             bool lethal=hit.damage>=battle.Enemies[slot].Hp;
+            if (hit.traitDamage>0)
+                forecast.Row(hit.furyUsed>0?$"끓는 피  {hit.furyUsed}칸":"그림자 연격",$"피해 +{hit.traitDamage}");
+            if (hit.traitStagger>0) forecast.Row("그림자 연격","그로기 +2 포함");
+            if (hit.spellBonus) forecast.Row("마력 공명","그로기 +2 포함");
+            if (projected!=null && projected.Hp>player.CurrentHp)
+                forecast.Row("피의 갈증",$"체력 +{projected.Hp-player.CurrentHp}");
+            if (projected!=null && !item.Awakened && (hit.traitDamage>0 || hit.traitStagger>0))
+                forecast.Row(hit.furyUsed==3?"마나 1 회복 후":"남은 마나",$"{player.CurrentMp} → {projected.Mp}");
             if(hit.resonates)forecast.Row("울림 발동","그로기 +2 포함");
             if(d.id==11016)
             {
@@ -162,7 +174,7 @@ namespace GameLab.UI
             if(item.Awakened)
             {
                 int mp=player.CurrentMp;
-                if(mp>0)forecast.Row(mp>=Gauntlet.SnapMana?"강화 공격":"일반 공격",$"마나 {mp} → 0");
+                if(mp>0)forecast.Row(mp>=Gauntlet.SnapMana?"강화 공격":"일반 공격",$"마나 {mp} → {projected?.Mp??0}");
             }
             else if(d.id==Gauntlet.Id)
             {

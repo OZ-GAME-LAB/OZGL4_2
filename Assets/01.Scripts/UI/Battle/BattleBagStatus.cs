@@ -33,13 +33,14 @@ namespace GameLab.UI
         {
             internal readonly Dictionary<BagItem,State> items=new();
             internal readonly Dictionary<BagItem,int> lucky=new();
-            internal int echo;
+            internal int echo, fury;
 
             internal void Read(BattlePack pack,Dictionary<int,EffectKey> effects)
             {
                 items.Clear();
                 lucky.Clear();
                 echo=pack.Echo;
+                fury=pack.Fury;
                 var inventory=pack.Inventory.Items;
                 for(int i=0;i<inventory.Count;i++){
                     var item=inventory[i];
@@ -47,7 +48,7 @@ namespace GameLab.UI
                     if(!effects.TryGetValue(record.id,out var key))effects[record.id]=key=record.Effect;
                     if(key==EffectKey.GamblerDie && !pack.Spent(item) && pack.ChosenWeapon(item) is { } chosen)
                         lucky[chosen]=lucky.TryGetValue(chosen,out int n)?n+1:1;
-                    if(record.id==11007)items[item]=new State(Mark.Rage,pack.Rage(item));
+                    if(record.id==11007 && !pack.IsBerserker)items[item]=new State(Mark.Rage,pack.Rage(item));
                     else if(key==EffectKey.RemedyPouch)items[item]=new State(Mark.Bottles,item.Bottles);
                     else if(key==EffectKey.SealedPact)items[item]=new State(Mark.Locked);
                     else if(pack.TurnSpent(item,key))items[item]=new State(Mark.Spent);
@@ -198,6 +199,71 @@ namespace GameLab.UI
         bool Reduced=>root && root.reduceMotion;
         Material Ink()=>new(shader){hideFlags=HideFlags.DontSave};
 
+        RawImage rageBar;
+        Material rageInk;
+        int shownFury, oldFury;
+        float rageAt;
+        readonly HashSet<BagItemView> chainHints=new();
+
+        // 전투용 분노 보석 세 칸을 모험가 이름과 같은 줄에 둔다.
+        internal void BindFury(RectTransform anchor)
+        {
+            if (pack==null || !markTemplate || !anchor || rageBar) return;
+            rageBar=Object.Instantiate(markTemplate,anchor,false);
+            rageBar.name="끓는 피";
+            rageBar.raycastTarget=false;
+            rageBar.material=rageInk=Ink();
+            var text=rageBar.GetComponentInChildren<TMP_Text>(true);
+            if(text){ text.text="분노"; text.gameObject.SetActive(true); text.raycastTarget=false; }
+            UiWidget.Place(rageBar.rectTransform,new Rect(399,17,88,23));
+            rageBar.rectTransform.localScale=Vector3.one;
+            shownFury=oldFury=0;
+            rageAt=-5;
+            rageBar.gameObject.SetActive(true);
+            UpdateFury(true);
+        }
+
+        internal void ShowFury(int value)
+        {
+            if (!rageBar || shownFury==value) return;
+            oldFury=shownFury;
+            shownFury=value;
+            rageAt=Time.unscaledTime;
+        }
+
+        internal void UpdateFury(bool playerReady)
+        {
+            if (!rageBar) return;
+            if (playerReady) ShowFury(current.fury);
+            float now=Time.unscaledTime;
+            rageInk.SetVector(Params,new Vector4((int)Mark.Rage,shownFury,Reduced?2:now-rageAt,oldFury));
+            rageInk.SetVector(Shape,new Vector4(81,21,Reduced?0:now,1));
+            rageInk.SetVector(Accent,new Vector4(0,0,1,0));
+        }
+
+        internal void PreviewChain(bool visible)
+        {
+            if (pack==null || !grid) return;
+            if (!visible || !pack.ChainReady)
+            {
+                foreach (var v in chainHints)
+                    if (v && v.Linked && !v.Hovering) v.Select(false);
+                chainHints.Clear();
+                return;
+            }
+            foreach (var view in grid.Items)
+            {
+                if (!view || !view.isActiveAndEnabled || view.Hovering || view.entry?.source==null) continue;
+                var item=view.entry.source;
+                if (pack.CanChain(item) && pack.CanPay(item))
+                {
+                    chainHints.Add(view);
+                    if (!view.Linked) view.Select(true,true);
+                }
+                else if (chainHints.Remove(view) && view.Linked) view.Select(false);
+            }
+        }
+
         internal void Bind(BattlePack model,BagGrid view,UiRoot owner)
         {
             if(model==null || !view || !shader || !markTemplate || !flight || !echoBar)return;
@@ -330,6 +396,12 @@ namespace GameLab.UI
         internal void Release()
         {
             if(pack==null)return;
+            PreviewChain(false);
+            chainHints.Clear();
+            if (rageBar) Object.Destroy(rageBar.gameObject);
+            if (rageInk) Object.Destroy(rageInk);
+            rageBar=null;
+            rageInk=null;
             pack=null;
             grid=null;
             root=null;

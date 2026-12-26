@@ -64,6 +64,8 @@ namespace GameLab.UI
             bool inspecting=show && !presenting && Time.unscaledTime>=quietUntil && inspected?.definition &&
                 (!root || (!root.HasModal && !root.IsBlocked));
             PreviewHealth(inspecting,presenting);
+            // 무기 교대 표시는 실제 보석 연계와 호버 표시가 우선이다.
+            status.bagStatus.PreviewChain(show && !presenting && !inspecting);
             PreviewLinks(inspecting);
             if(!tip)return;
             bool active=inspecting && status.ItemTips;

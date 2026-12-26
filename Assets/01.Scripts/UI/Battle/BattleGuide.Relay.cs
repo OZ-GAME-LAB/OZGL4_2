@@ -110,6 +110,17 @@ namespace GameLab.UI
             bool wheel=entry.source==plan.Wheel;
             bool varied=relay.Outcomes.Any(o=>o.ManaSpent!=plan.cost);
             forecast.Begin(entry,entry.source,pipe?-1:plan.cost,limit:varied);
+            if (relay.Outcomes.Any(o=>o.TraitDamage>0 || o.TraitStagger>0))
+            {
+                var hits=relay.Outcomes;
+                string Range(int low,int high)=>low==high?low.ToString():$"{low}~{high}";
+                if (hits.Any(o=>o.TraitDamage>0))
+                    forecast.Row(battle.Pack.IsBerserker?"끓는 피":"그림자 연격",
+                        "피해 +"+Range(hits.Min(o=>o.TraitDamage),hits.Max(o=>o.TraitDamage)));
+                if (hits.Any(o=>o.TraitStagger>0))
+                    forecast.Row("그림자 연격","그로기 +"+Range(hits.Min(o=>o.TraitStagger),hits.Max(o=>o.TraitStagger)));
+                forecast.Row("남은 마나",Range(hits.Min(o=>o.Mp),hits.Max(o=>o.Mp)));
+            }
             if(wheel)
             {
                 foreach(var group in relay.Outcomes.GroupBy(o=>(o.RolledWeapon.Record.id,o.RolledWeapon.Awakened)))

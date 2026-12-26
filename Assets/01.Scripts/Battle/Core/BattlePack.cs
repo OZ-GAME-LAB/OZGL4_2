@@ -14,6 +14,17 @@ namespace OZGL4.BattleCore
         readonly int adventurer;
         bool coreWeapon, spellSpent, drained;
         int recovered;
+        int DrainLimit => (int)((long)actor.MaxHp * 12 / 100);
+        // 12/26 전찬우 · 무기 인스턴스와 독립적인 전투별 특성. AI 검토 시 사용자에게 공유.
+        int fury, lastDirectPower;
+        bool woundedThisTurn, refundSpent, refundDue, chainSpent;
+        public bool IsBerserker => adventurer == 5;
+        public int Fury => fury;
+        internal int StrikeFury { get; private set; }
+        internal bool ChainReady => adventurer == 6 && !chainSpent && previous != null;
+        internal bool CanChain(BagItem item) => ChainReady && previous != item && ItemLinks.Direct(item);
+        internal bool CanPay(BagItem weapon) => actor.CurrentMp >= (weapon.Awakened ? 1 : weapon.Record.manaCost);
+
         readonly MonsterEncounter enemies;
         readonly HashSet<BagItem> spent = new();
         readonly HashSet<BagItem> first = new();
@@ -43,7 +54,10 @@ namespace OZGL4.BattleCore
         // 12/19 전찬우 · 쐐기 황옥 공용 횟수 · AI 확인 시 사용자에게 변경 안내
         // public bool Spent(BagItem gem) => spent.Contains(gem);
         public bool Spent(BagItem gem) => spent.Contains(gem) || (amberUsed && gem.Record.Effect==EffectKey.WedgeAmber);
-        public int Rage(BagItem item) => anger.TryGetValue(item,out int stacks) ? stacks : 0;
+        // public int Rage(BagItem item) => anger.TryGetValue(item,out int stacks) ? stacks : 0;
+        public int Rage(BagItem item) => IsBerserker
+            ? (ItemLinks.Direct(item) && (item.Record.id == 11007 || fury == 3) ? fury : 0)
+            : anger.TryGetValue(item,out int stacks) ? stacks : 0;
         public int Echo => echo;
         internal bool TurnSpent(BagItem item,EffectKey effect) => effect switch {
             EffectKey.PulseCore=>coreUsed,
@@ -102,10 +116,14 @@ namespace OZGL4.BattleCore
             if (battle.Phase==BattlePhase.EnemyTurn)
             {
                 blocked+=absorbed;
-                lastHit=hp;
-                lastShield=absorbed;
+                // 12/26 전찬우 · 한 행동에 여러 타가 들어와도 행동 단위로 정산. AI 검토 시 사용자에게 공유.
+                // lastHit=hp;
+                // lastShield=absorbed;
+                lastHit+=hp;
+                lastShield+=absorbed;
             }
-            if (hp<=0) return;
+            // if (hp<=0) return;
+            if (IsBerserker || hp<=0) return;
             foreach(var item in bag.Items)
                 if(item.Record.id==11007) anger[item]=Math.Min(3,Rage(item)+1);
         }
@@ -116,6 +134,8 @@ namespace OZGL4.BattleCore
             first.Clear();
             BeginGrowth();
             coreWeapon=spellSpent=drained=false;
+            refundSpent=refundDue=chainSpent=false;
+            lastDirectPower=0;
             coreUsed=wheelUsed=guarded=solar=silver=false;
             swordBonus=twinBonus=flailBonus=piercing=boosted=false;
             mark=previousSlot=-1;
@@ -150,11 +170,13 @@ namespace OZGL4.BattleCore
         internal void BeforeEnemy()
         {
             lastHit=lastShield=0;
+            woundedThisTurn=false;
             if (adventurer == 2 && coreWeapon && actor.CanUseMp(1))
             {
                 coreWeapon = false;
                 actor.UseMp(1);
-                battle.ItemBlock(5);
+                // battle.ItemBlock(5);
+                battle.ItemBlock(UnityEngine.Mathf.RoundToInt(5 * Dungeon.RunMode.EnemyScale));
             }
             foreach (var target in battle.Enemies)
             {
@@ -172,6 +194,12 @@ namespace OZGL4.BattleCore
 
         internal void AfterEnemy(EnemyTurnStep step)
         {
+            // 적의 직격만 센다. 반사, 자해, 턴 종료 지속 피해는 행동 밖에서 처리된다.
+            if (IsBerserker && lastHit > 0 && step.PlayerDamage > 0)
+            {
+                fury = Math.Min(3, fury + (woundedThisTurn ? 1 : 2));
+                woundedThisTurn = true;
+            }
             if (silver && lastShield>0 && lastHit==0 && enemies.Spell(step.Slot))
             {
                 silver=false;

@@ -74,6 +74,7 @@ namespace OZGL4.BattleCore
             internal readonly List<StepForecast> steps = new();
             public IReadOnlyList<StepForecast> Steps => steps;
             public int ManaSpent { get; internal set; }
+            internal int TraitDamage, TraitStagger;
             public int Mp { get; internal set; }
             public int Hp { get; internal set; }
             public int Block { get; internal set; }
@@ -173,6 +174,10 @@ namespace OZGL4.BattleCore
             spellSpent = live.spellSpent;
             drained = live.drained;
             recovered = live.recovered;
+            fury = live.fury;
+            refundSpent = live.refundSpent;
+            chainSpent = live.chainSpent;
+            lastDirectPower = live.lastDirectPower;
             enemies = live.enemies;
             bag = live.bag;
             spent.UnionWith(live.spent);

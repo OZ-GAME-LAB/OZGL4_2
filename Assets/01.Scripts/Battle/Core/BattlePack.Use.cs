@@ -241,6 +241,7 @@ namespace OZGL4.BattleCore
                 // 12/19 전찬우 · 3단계 직접 공격만 판정, 코어·룰렛·예측 제외 · AI 확인 시 사용자에게 변경 안내
                 bool awaken=projection==null && source==step && step.Record.id==Gauntlet.Id &&
                     step.Kills==Gauntlet.MaxKills && !step.Awakened;
+                StrikeFury=0;
                 StrikeMana=step.Awakened?cost:0;
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links);
                 var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost);
@@ -256,6 +257,17 @@ namespace OZGL4.BattleCore
                 Triggered?.Invoke(step, links, path);
                 if (step.Record.category == ItemCategory.Consumable) bag.Remove(step);
                 battle.ItemComplete();
+            }
+            // 12/26 전찬우 · 코어·룰렛과 건틀렛의 소모량을 확정한 뒤에만 환급. AI 검토 시 사용자에게 공유.
+            if (refundDue && battle.Turn==turn)
+            {
+                refundDue=false;
+                refundSpent=true;
+                if (projection!=null)
+                {
+                    if (projection.Hp>0) projection.Mp=Math.Min(actor.MaxMp,projection.Mp+1);
+                }
+                else if (!actor.IsDead) actor.RestoreMp(1);
             }
             return used > 0;
         }

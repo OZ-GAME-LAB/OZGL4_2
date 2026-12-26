@@ -20,6 +20,7 @@ namespace OZGL4.BattleCore
             public bool pierce,magic,bowBonus;
             internal bool twin;
             internal bool amber, spellBonus;
+            internal int unmodifiedPower, furyUsed, traitDamage, traitStagger;
             public bool resonates;
             public int strength;
             public bool combo;
@@ -54,7 +55,8 @@ namespace OZGL4.BattleCore
                 hit.power+=plus?4:2;
                 hit.combo=true;
             }
-            if (d.id==11007) hit.power+=2*Rage(item);
+            // if (d.id==11007) hit.power+=2*Rage(item);
+            if (!IsBerserker && d.id==11007) hit.power+=2*Rage(item);
             if (d.Effect==EffectKey.Flail && !flailBonus) hit.power+=Math.Min(lastBlocked,plus?6:4);
             if (d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow)
             {
@@ -97,6 +99,18 @@ namespace OZGL4.BattleCore
                     hit.links.Add(gem);
                 }
             }
+            // 12/26 전찬우 · 장비와 연계 계산 후, 영구 강화와 적 보정 전 한 번만 적용. AI 검토 시 사용자에게 공유.
+            hit.unmodifiedPower=hit.power;
+            if (IsBerserker && (hit.furyUsed=Rage(item))>0)
+                hit.traitDamage=Math.Max(2*hit.furyUsed, (int)((long)hit.power*hit.furyUsed/10));
+            else if (CanChain(item))
+            {
+                if (slot==previousSlot)
+                    hit.traitDamage=Math.Max(4, (int)(((long)lastDirectPower+hit.power)/4));
+                else hit.traitStagger=2;
+            }
+            hit.power+=hit.traitDamage;
+            hit.stagger+=hit.traitStagger;
             hit.power=battle.Statuses.ModifyPlayerDamage(hit.power);
             hit.damage = projection == null
                 ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true)
@@ -145,7 +159,7 @@ namespace OZGL4.BattleCore
             bool guard=enemies.Guarded(slot);
             bool maker=ItemLinks.LeavesEcho(item);
             // 화살이 닿기 전의 체력을 쓴다. 화상, 연쇄, 반사 피해는 이 경로에 포함되지 않는다.
-            bool thirst = adventurer == 4 && !drained && recovered < 6 &&
+            bool thirst = adventurer == 4 && !drained && recovered < DrainLimit &&
                 d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow &&
                 battle.GetEnemy(slot) is EnemyState victim && (projection?.Targets[slot].Hp ?? victim.Hp) < victim.MaxHp;
             if (projection != null) ProjectHit(slot, hit.damage);
@@ -163,7 +177,9 @@ namespace OZGL4.BattleCore
             if (thirst && hit.damage > 0)
             {
                 int hp = projection?.Hp ?? actor.CurrentHp;
-                int heal = Math.Min(Math.Min(2, 6 - recovered), Math.Min(hit.damage, actor.MaxHp - hp));
+                // int heal = Math.Min(Math.Min(2, 6 - recovered), Math.Min(hit.damage, actor.MaxHp - hp));
+                int heal = Math.Min(Math.Min(Math.Max(2, hit.damage/5), DrainLimit - recovered),
+                    Math.Min(hit.damage, actor.MaxHp - hp));
                 if (hp > 0 && heal > 0)
                 {
                     drained = true;
@@ -184,7 +200,27 @@ namespace OZGL4.BattleCore
             if (hit.twin) twinBonus=true;
             if (hit.combo) swordBonus=true;
             if (d.Effect==EffectKey.Flail) flailBonus=true;
-            if (d.id==11007) anger[item]=plus && Rage(item)==3?1:0;
+            // if (d.id==11007) anger[item]=plus && Rage(item)==3?1:0;
+            StrikeFury=hit.furyUsed;
+            if (IsBerserker)
+            {
+                if (hit.furyUsed>0)
+                {
+                    if (hit.furyUsed==3 && !refundSpent) refundDue=true;
+                    fury = plus && d.id==11007 && hit.furyUsed==3 ? 1 : 0;
+                }
+            }
+            else if (d.id==11007) anger[item]=plus && Rage(item)==3?1:0;
+            if (adventurer==6)
+            {
+                if (CanChain(item)) chainSpent=true;
+                lastDirectPower=hit.unmodifiedPower;
+            }
+            if (projection!=null)
+            {
+                projection.TraitDamage+=hit.traitDamage;
+                projection.TraitStagger+=hit.traitStagger;
+            }
             previous=item;
             previousSlot=slot;
             if (Alive(slot) && Condition(slot).AddStagger(hit.stagger) && d.id==11004)

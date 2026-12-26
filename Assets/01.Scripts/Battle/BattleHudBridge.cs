@@ -639,6 +639,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (bound == null || !hud || !playerStatus) return;
         hud.ShowStatus(hit.hp, playerStatus.MaxHp, hit.block, lastHp);
         lastHp = hit.hp;
+        // 12/26 전찬우 · 체력과 분노 표시 동기화. AI 검토 시 사용자에게 공유.
+        hud.bagStatus.ShowFury(hit.fury);
         hud.Guide?.EnemyResult(true, hit.damage);
         if (hit.damage <= 0) return;
         hud.ShowValue(BattleValue.Hurt, hit.damage, PlayerValueOrigin(), Minimal);

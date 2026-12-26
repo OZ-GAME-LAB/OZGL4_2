@@ -24,9 +24,11 @@ namespace GameLab.UI
 
         public static AdventurerKit For(int number) => number switch
         {
-            2 => new AdventurerKit(15001, 0, 11013, 1, 12, 0, "자동 방어"),
+            2 => new AdventurerKit(15001, 0, 11013, 1, 12, 0, "태엽 방벽"),
             3 => new AdventurerKit(11004, 0, 11002, 1, -8, 1, "마력 공명"),
-            4 => new AdventurerKit(11011, 3, 11003, 0, -16, 0, "갈증"),
+            4 => new AdventurerKit(11011, 3, 11003, 0, -16, 0, "피의 갈증"),
+            5 => new AdventurerKit(11007, 0, 12001, 2, 20, 0, "끓는 피"),
+            6 => new AdventurerKit(11006, 0, 11003, 1, -8, 0, "그림자 연격"),
             _ => new AdventurerKit(11001, 0, 12001, 1, 0, 0, "시작 장비")
         };
     }

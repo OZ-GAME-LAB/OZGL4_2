@@ -162,6 +162,8 @@ public sealed partial class BattleHudBridge
         int spent = ItemLinks.Direct(item) ? Mathf.Max(0,echo-bound.Pack.Echo) : 0;
         echo = bound.Pack.Echo;
         charges.TryGetValue(item,out int rage);
+        // 12/26 전찬우 · 연계 중 실제 분노를 쓴 무기에서만 효과 표시. AI 검토 시 사용자에게 공유.
+        if (bound.Pack.IsBerserker) rage=bound.Pack.StrikeFury;
         // 12/19 전찬우 · 연쇄 타격별 소모 마나 전달 · AI 확인 시 사용자에게 변경 안내
         // cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated);
         cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated,bound.Pack.StrikeMana);
