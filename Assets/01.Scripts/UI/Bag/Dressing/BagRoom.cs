@@ -382,16 +382,19 @@ namespace GameLab.UI
             rig.Sound(inBattle?BagAcoustics.Cue.Enter:BagAcoustics.Cue.Leave);
             rig.Tug(inBattle?1.20f:-.78f);
             if(Current.id!="survivor"){
-                Vector2 guard=Current.id switch {
-                    "left" or "wood" or "hunger"=>new Vector2(-.84f,-.13f),
-                    "dragon" or "scale" or "void"=>new Vector2(.34f,.64f),
-                    "stars" or "moon" or "bell"=>new Vector2(.52f,-.64f),
-                    _=>new Vector2(.77f,-.12f)
-                };
+                Vector2 guard=GuardPoint(Current.id);
                 bag.face.Look(inBattle?guard:Vector2.zero,.69f);
             }
             SelectionInfo();
         }
+        internal static Vector2 GuardPoint(string id)=>id switch {
+                    "theatre"=>new Vector2(-.56f,-.51f),
+                    "hour"=>new Vector2(.53f,-.61f),
+                    "left" or "hero" or "wood" or "hunger"=>new Vector2(-.84f,-.13f),
+                    "dragon" or "fury" or "scale" or "void"=>new Vector2(.34f,.64f),
+                    "stars" or "spell" or "moon" or "lucia" or "bell" or "shade"=>new Vector2(.52f,-.64f),
+                    _=>new Vector2(.77f,-.12f)
+                };
         void FoldCaption()
         {
             bool closed=bag.Folded;
@@ -456,16 +459,18 @@ namespace GameLab.UI
             model.Tug(look.id=="survivor"?.32f:.88f);
             if(look.id=="survivor")return true;
             (float x,float y,float hold)=look.id switch {
+                "theatre"=>(.64f,-.51f,.73f),
+                "hour"=>(-.22f,-.55f,.71f),
                 "base"=>(-.81f,.44f,.53f), "bread"=>(-.58f,.71f,.6f),
                 "release"=>(.8f,.16f,.83f), "hunger"=>(-.67f,-.12f,.72f),
                 "void"=>(.66f,-.57f,.61f), "bin"=>(-.48f,-.82f,.41f),
-                "dragon"=>(-.46f,.52f,.66f), "wood"=>(.59f,-.83f,.78f),
-                "stars"=>(.82f,-.59f,.72f), "shroom"=>(-.87f,.18f,.5f),
+                "fury" or "dragon"=>(-.46f,.52f,.66f), "wood"=>(.59f,-.83f,.78f),
+                "spell" or "stars"=>(.82f,-.59f,.72f), "shroom"=>(-.87f,.18f,.5f),
                 "oven"=>(-.63f,-.72f,.48f), "loom"=>(-.82f,.60f,.46f),
-                "bell"=>(.07f,-.89f,.77f), "left"=>(-.94f,-.01f,.66f),
-                "oak"=>(-.56f,-.68f,.64f), "moon"=>(-.78f,-.45f,.77f),
+                "shade" or "bell"=>(.07f,-.89f,.77f), "hero" or "left"=>(-.94f,-.01f,.66f),
+                "oak"=>(-.56f,-.68f,.64f), "lucia" or "moon"=>(-.78f,-.45f,.77f),
                 "scale"=>(.68f,.48f,.56f), "sun"=>(.79f,.33f,.47f),
-                "letter"=>(-.79f,-.28f,.57f), "watch"=>(.19f,-.86f,.58f),
+                "letter"=>(-.79f,-.28f,.57f), "clock" or "watch"=>(.19f,-.86f,.58f),
                 "eclipse"=>(-.31f,-.83f,.72f), _=>(.35f,.7f,.46f)
             };
             if(next==2&&!look.Articulated){x*=-.62f;y*=-.71f;}

@@ -30,6 +30,7 @@ namespace GameLab.UI
             if (BagCatalog.Ending(id))
                 return !OptionalHint(id) ? "스토리에서 첫 결말을 만나 보세요." :
                     reveal ? EndingHint(id) : "힌트 보기  ›";
+            if (id is "hour" or "theatre") return "획득 조건 미공개";
             if (BagCatalog.Grade(id) == 2 && collection.BestLoop < 3)
             {
                 if (collection.BestLoop < 2) return "무한 모드 2회차에 단서가 열려요.";
@@ -44,6 +45,12 @@ namespace GameLab.UI
             }
             return id switch
             {
+                "hero" => "모험가로 무한 모드 5층을 클리어하세요.",
+                "clock" => "기계기사로 무한 모드 5층을 클리어하세요.",
+                "spell" => "마검사로 무한 모드 5층을 클리어하세요.",
+                "lucia" => "서큐버스로 무한 모드 5층을 클리어하세요.",
+                "fury" => "광전사로 무한 모드 5층을 클리어하세요.",
+                "shade" => "암살자로 무한 모드 5층을 클리어하세요.",
                 "moon" => "첫 회차 15층까지 올라가세요.",
                 "stars" => "두 번째 회차 15층까지 올라가세요.",
                 "scale" => "흑룡을 쓰러뜨리세요.",

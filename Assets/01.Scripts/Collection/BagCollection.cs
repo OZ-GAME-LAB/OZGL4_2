@@ -60,6 +60,8 @@ namespace OZGL4.Collection
         internal bool SawEnding => current.seenEndings.Count > 0;
         internal bool Seen(string id) => current.seenEndings.Contains(id);
 
+        internal void CompleteFloor(string run, int floor, int adventurer) =>
+            Apply(next => BagRules.CompleteFloor(next, run, floor, adventurer));
         internal void Arrive(int loop, int floor, bool delivery) =>
             Apply(next => BagRules.Arrive(next, loop, floor, delivery));
         internal void Inventory(int discarded, bool shards, bool awakened) =>

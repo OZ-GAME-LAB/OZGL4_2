@@ -84,10 +84,14 @@ namespace OZGL4.Collection
         {
             var next = new BagProfile { revision = 1 };
             Grant(next, "base", false);
-            if (BagCatalog.Known(selected)) Grant(next, selected, false);
+            // 수집 기록이 없던 시절의 차림에서 당시 존재한 가방과 장식만 복구한다.
+            static bool Legacy(string id) => BagCatalog.Known(id) &&
+                BagCatalog.Initial(id).All(i => i < BagCatalog.LegacyCharmCount);
+            if (Legacy(selected)) Grant(next, selected, false);
             foreach (var (skin, slots) in sets)
             {
-                if (!BagCatalog.Valid(skin, slots) || slots.SequenceEqual(BagCatalog.Initial(skin))) continue;
+                if (!Legacy(skin) || !BagCatalog.Valid(skin, slots) ||
+                    slots.Any(i => i >= BagCatalog.LegacyCharmCount) || slots.SequenceEqual(BagCatalog.Initial(skin))) continue;
                 Grant(next, skin, false);
                 foreach (int id in slots) AddCharm(next, id, "");
             }
@@ -113,6 +117,13 @@ namespace OZGL4.Collection
             next.bestLoop = loop;
             next.bestFloor = floor;
             return true;
+        }
+
+        internal const int ClassBagFloor = 5;
+        internal static bool CompleteFloor(BagProfile next, string run, int floor, int adventurer)
+        {
+            if (floor != ClassBagFloor || string.IsNullOrEmpty(run) || next.closed.Contains(run)) return false;
+            return BagCatalog.ClassSkin(adventurer) is string skin && Grant(next, skin);
         }
 
         internal static bool Arrive(BagProfile next, int loop, int floor, bool delivery = false)

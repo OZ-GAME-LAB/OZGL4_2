@@ -29,7 +29,18 @@ namespace GameLab.UI
         {
             classic=!BagLook.ById(id).Articulated;
             // x, y, z are the roll, drop and flare of each support.
+            id=id switch {
+                "hero"=>"left",
+                "clock"=>"watch",
+                "spell"=>"stars",
+                "lucia"=>"moon",
+                "fury"=>"dragon",
+                "shade"=>"bell",
+                _=>id
+            };
             (gain,frequency,lag,twist,perch)=id switch {
+                "theatre"=>(1.05f,1.11f,8.3f,.96f,.64f),
+                "hour"=>(.92f,1.25f,8.8f,.93f,.61f),
                 "myth"=>(.81f,1.14f,9.0f,.53f,.88f),
                 "light"=>(.86f,1.28f,10f,.72f,.52f),
                 "dark"=>(1f,1.61f,10.6f,1.04f,.86f),

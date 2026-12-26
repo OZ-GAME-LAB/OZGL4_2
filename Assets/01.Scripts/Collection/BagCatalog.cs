@@ -5,7 +5,8 @@ namespace OZGL4.Collection
 {
     internal static class BagCatalog
     {
-        internal const int CharmCount = 34;
+        internal const int CharmCount = 50;
+        internal const int LegacyCharmCount = 34;
         internal const int Crescent = 18;
         // 고리 순서 및 빈칸도 이전 차림 판별에 쓰는 v1 자료다.
         static readonly Dictionary<string, int[]> slots = new()
@@ -37,6 +38,25 @@ namespace OZGL4.Collection
             ["myth"] = new[] { 28, 29 },
             ["cosmos"] = new[] { 30, 31 },
             ["witch"] = new[] { 32, 33 },
+            ["hero"] = new[] { 36, 37 },
+            ["clock"] = new[] { 38, 39 },
+            ["spell"] = new[] { 40, 41 },
+            ["lucia"] = new[] { 42, 43 },
+            ["fury"] = new[] { 44, 45 },
+            ["shade"] = new[] { 46, 47 },
+            ["hour"] = new[] { 48, 49 },
+            ["theatre"] = new[] { 34, 35 },
+        };
+
+        internal static string ClassSkin(int adventurer) => adventurer switch
+        {
+            1 => "hero",
+            2 => "clock",
+            3 => "spell",
+            4 => "lucia",
+            5 => "fury",
+            6 => "shade",
+            _ => null
         };
 
         internal static bool Ending(string id) => id is "bread" or "release" or "hunger" or "survivor";
@@ -45,7 +65,7 @@ namespace OZGL4.Collection
         internal static int[] Initial(string id) => (int[])slots[id].Clone();
         internal static int Grade(string id) => id switch
         {
-            "light" or "dark" or "myth" or "cosmos" or "witch" => 2,
+            "light" or "dark" or "myth" or "cosmos" or "witch" or "hour" or "theatre" => 2,
             "base" or "bin" or "shroom" or "oven" or "loom" or "oak" or "scale" or "letter" => 0,
             _ => 1
         };

@@ -57,8 +57,17 @@ namespace GameLab.UI
             CheckBagAwards();
         }
 
+        void ClassBagForFloor(MapNode node)
+        {
+            if (node == null || node != map.Current || node.Floor != BagRules.ClassBagFloor ||
+                !CountsForBags || !player || player.IsDead || !player.TryGetComponent(out PlayerAnimation visual)) return;
+            collection.CompleteFloor(departure.runId, node.Floor, visual.Adventurer);
+            CheckBagAwards();
+        }
+
         void RoadCompleted(MapNode node)
         {
+            if (node.Type is NodeType.Rest or NodeType.Shop or NodeType.Random) ClassBagForFloor(node);
             if (node.Type == NodeType.Random) RoomForBags(node, false);
         }
 
@@ -152,6 +161,8 @@ namespace GameLab.UI
 
         void RecordBagVictory(bool victory)
         {
+            // 전투는 승리 시점에 저장한다. 획득 연출은 전리품 정리가 끝나면 이어진다.
+            if (victory && battle.Phase == BattlePhase.Won) ClassBagForFloor(map.Current);
             if (watched == null) return;
             var report = watched.BossRecord.Finish(player.CurrentHp, watched.Turn);
             bool same = watched == battle;
