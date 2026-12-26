@@ -19,6 +19,7 @@ namespace GameLab.UI
         readonly PlayerAttackMotion motion;
         readonly PlayerHitStop stop;
         readonly BattleAura aura = new();
+        readonly ContactDebris debris;
         readonly PlayerStatus status;
         readonly CombatBurst[] bursts = new CombatBurst[5];
         readonly Dictionary<string, AudioClip> sounds = new();
@@ -27,7 +28,7 @@ namespace GameLab.UI
         Vector3 contact;
         int contactFrame = -1;
 
-        internal BattleImpact(Transform owner, Camera view, UiRoot root, PlayerBattlePresenter player)
+        internal BattleImpact(Transform owner, Camera view, UiRoot root, PlayerBattlePresenter player, ChaTierView stage)
         {
             ui = root;
             camera = view;
@@ -55,6 +56,7 @@ namespace GameLab.UI
                         bursts[i] = UnityEngine.Object.Instantiate(prefab, owner);
                 }
                 finally { UnityEngine.Random.state = state; }
+                debris = ContactDebris.Create(owner, camera, stage, prefab);
             }
             foreach (var clip in Resources.LoadAll<AudioClip>("CombatContacts"))
                 sounds[clip.name] = clip;
@@ -104,6 +106,7 @@ namespace GameLab.UI
 
         public void Dispose()
         {
+            debris?.Dispose();
             aura.Release();
             lucia?.Restore();
             lucia = null;
@@ -184,18 +187,19 @@ namespace GameLab.UI
             bool holdWeapon = false;
             float weaponHold = hold;
             ImpactResult outcome = ImpactResult.Normal;
+            // 광역기는 타격음을 대표하는 대상 한 곳에서만 착지 불꽃이나 혈흔을 남긴다.
             Target focus = default;
+            foreach (var hit in targets)
+                if (hit.unit && (hit.direct || !focus.unit || !focus.direct && focus.killed && !hit.killed))
+                    focus = hit;
+
             string material = null;
             foreach (var hit in targets)
             {
                 if (!hit.unit) continue;
                 var unit = hit.unit;
                 string surface = Surface(unit);
-                if (hit.direct || !focus.unit || !focus.direct && focus.killed && !hit.killed)
-                {
-                    focus = hit;
-                    material = surface;
-                }
+                if (unit == focus.unit) material = surface;
                 bool boss = unit.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
                 var result = hit.killed ? boss ? ImpactResult.BossKill : ImpactResult.Kill :
                     hit.stagger && !unit.IsDead ? ImpactResult.Stagger : ImpactResult.Normal;
@@ -251,6 +255,9 @@ namespace GameLab.UI
                 // 루시아의 연쇄 공격에도 공통 폭발을 덧붙이지 않는다.
                 bool authored = adventurer || actor && (actor.Lucia || (landed && (actor.Spellblade || actor.Berserker || actor.Clockwork || actor.Assassin)));
                 Burst(point, direction, from.y, tint, strength, actor ? actor.Adventurer : 0, path, authored, result);
+                if (!ui.reduceMotion)
+                    debris?.Emit(unit, surface, point, unit == focus.unit, heavy || dive, result,
+                        actor ? actor.Adventurer : 0, tint);
             }
 
             if (holdWeapon && actor && actor.Clockwork) actor.Clockwork.Hold(weaponHold);
@@ -499,6 +506,7 @@ namespace GameLab.UI
         void Kick(ScriptableRenderContext context, Camera view)
         {
             if (!camera || view != camera || shifted) return;
+            debris?.Draw(ui && !ui.reduceMotion && !ui.IsBlocked && !ui.HasModal);
             if (actor && actor.isActiveAndEnabled && status && !status.IsDead && ui)
                 aura.Draw(view, actor.VisualAnimator, actor.Adventurer, motion && motion.IsAttacking, ui.reduceMotion);
             if (pulse == null) return;

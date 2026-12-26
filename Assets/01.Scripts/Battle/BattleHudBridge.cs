@@ -285,13 +285,14 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (hud != null)
         {
             BuildAnchors(battle);
+            var presentation = battleDemo.GetComponent<OZGL4.Monsters.ChaTierView>();
             if (playerPresenter && uiRoot && hud.itemCue && bound.Pack != null)
             {
-                impacts = new BattleImpact(transform, worldCamera ? worldCamera : Camera.main, uiRoot, playerPresenter);
+                impacts = new BattleImpact(transform, worldCamera ? worldCamera : Camera.main, uiRoot,
+                    playerPresenter, presentation);
                 hud.itemCue.Impacts = impacts;
                 playerPresenter.Struck += ShowBlockedStrike;
             }
-            var presentation = battleDemo.GetComponent<OZGL4.Monsters.ChaTierView>();
             hud.Attach(worldCamera != null ? worldCamera : Camera.main, anchors, presentation);
             // 12/18 전찬우 수정 · 통합 씬의 명패와 행동 정보 연결
             // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
