@@ -226,6 +226,8 @@ internal sealed partial class AssassinEffects
 
     internal void Clear()
     {
+        // 12/26 전찬우 · 씬 종료 시 먼저 해제된 표창 궤적에 접근하지 않도록 처리. AI 검토 시 사용자에게 공유.
+        if (!rack) return;
         Begin();
         foreach (var cue in pool.Values) cue.Stop();
         for (int i = 0; i < stars.Length; i++)
