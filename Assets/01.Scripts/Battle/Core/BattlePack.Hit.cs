@@ -28,7 +28,7 @@ namespace OZGL4.BattleCore
         }
 
         bool Twin(BagItem gem,BagItem item) => !twinBonus && previous!=null &&
-            previous.Record.id!=item.Record.id && ItemLinks.Touches(gem,item) && ItemLinks.Touches(gem,previous);
+            previous.Record.FamilyId!=item.Record.FamilyId && ItemLinks.Touches(gem,item) && ItemLinks.Touches(gem,previous);
 
         // 12/19 전찬우 · 각성 타격별 실제 소모량 반영 · AI 확인 시 사용자에게 변경 안내
         // public Strike Predict(BagItem item,int slot,int percent=100)
@@ -43,20 +43,20 @@ namespace OZGL4.BattleCore
             if (!Alive(slot)) return hit;
             bool plus=item.Enhancement>0;
             bool fresh=!first.Contains(item);
-            hit.stagger=d.id switch {
+            hit.stagger=d.FamilyId switch {
                 11004=>4,11006 or 11007=>2,11009=>3,
                 11015=>2,11017=>0,
                 11010=>plus && fresh ? 7:6,11012=>plus && fresh ? 4:3,
                 11013=>2,11014 or 14005=>0,_=>1
             };
             PredictGrowth(item,slot,hit);
-            if (d.id==11001 && previous==item && slot==previousSlot && !swordBonus)
+            if (d.FamilyId==11001 && previous==item && slot==previousSlot && !swordBonus)
             {
                 hit.power+=plus?4:2;
                 hit.combo=true;
             }
             // if (d.id==11007) hit.power+=2*Rage(item);
-            if (!IsBerserker && d.id==11007) hit.power+=2*Rage(item);
+            if (!IsBerserker && d.FamilyId==11007) hit.power+=2*Rage(item);
             if (d.Effect==EffectKey.Flail && !flailBonus) hit.power+=Math.Min(lastBlocked,plus?6:4);
             if (d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow)
             {
@@ -68,7 +68,7 @@ namespace OZGL4.BattleCore
                     hit.power+=shot.open+(hit.bowBonus?2:0);
                 }
             }
-            if (plus && d.id==11003 && fresh && enemies.Guarded(slot)) hit.stagger+=2;
+            if (plus && d.FamilyId==11003 && fresh && enemies.Guarded(slot)) hit.stagger+=2;
             if (!ItemLinks.LeavesEcho(item))
             {
                 if (adventurer == 3 && !spellSpent && echo > 0 && d.category == ItemCategory.Weapon &&
@@ -195,7 +195,7 @@ namespace OZGL4.BattleCore
                 if(Repeats(item,link) || !spent.Add(link) || projection!=null)continue;
                 if(link.Record.Effect is not (EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus))continue;
                 foreach(var target in bag.Items)
-                    if(target.Record.id==11016 && Boosts(link,target)){pickLinks.Add(link);break;}
+                    if(target.Record.FamilyId==11016 && Boosts(link,target)){pickLinks.Add(link);break;}
             }
             if (hit.twin) twinBonus=true;
             if (hit.combo) swordBonus=true;
@@ -207,10 +207,10 @@ namespace OZGL4.BattleCore
                 if (hit.furyUsed>0)
                 {
                     if (hit.furyUsed==3 && !refundSpent) refundDue=true;
-                    fury = plus && d.id==11007 && hit.furyUsed==3 ? 1 : 0;
+                    fury = plus && d.FamilyId==11007 && hit.furyUsed==3 ? 1 : 0;
                 }
             }
-            else if (d.id==11007) anger[item]=plus && Rage(item)==3?1:0;
+            else if (d.FamilyId==11007) anger[item]=plus && Rage(item)==3?1:0;
             if (adventurer==6)
             {
                 if (CanChain(item)) chainSpent=true;
@@ -223,7 +223,7 @@ namespace OZGL4.BattleCore
             }
             previous=item;
             previousSlot=slot;
-            if (Alive(slot) && Condition(slot).AddStagger(hit.stagger) && d.id==11004)
+            if (Alive(slot) && Condition(slot).AddStagger(hit.stagger) && d.FamilyId==11004)
                 Neighbors(slot,n=>Condition(n).AddStagger(plus?3:2));
             // ResolveGrowth(item,slot,hit,canMine);
             ResolveGrowth(item,slot,hit,canMine,exposed);
@@ -233,7 +233,7 @@ namespace OZGL4.BattleCore
             SpendDirect(slot);
             if (maker)
             {
-                int layers=d.id==11008?2:1;
+                int layers=d.FamilyId==11008?2:1;
                 var pearl=bag.Items.FirstOrDefault(i=>i.Record.Effect==EffectKey.EchoPearl && ItemLinks.Touches(i,item));
                 if (pearl!=null) links.Add(pearl);
                 echo=pearl!=null ? Math.Min(3,savedEcho+layers) : Math.Max(savedEcho,layers);
@@ -245,9 +245,9 @@ namespace OZGL4.BattleCore
                 }
                 echoPlus=keepEcho || (plus && layers==2);
             }
-            if (d.id==11006 && Alive(slot)) {mark=slot;markPlus=plus;}
-            if (d.id==11003 && guard) piercing=true;
-            if (d.id==11009)
+            if (d.FamilyId==11006 && Alive(slot)) {mark=slot;markPlus=plus;}
+            if (d.FamilyId==11003 && guard) piercing=true;
+            if (d.FamilyId==11009)
             {
                 var local=Vector2Int.one;
                 var size=new Vector2Int(2,3);

@@ -86,14 +86,14 @@ namespace GameLab.UI
 
         internal static int Price(ItemRecord data, int basePrice, int tierStep, int consumablePrice)
         {
-            if (Terms.TryGetValue(data.id, out var terms)) return terms.gold;
+            if (Terms.TryGetValue(data.FamilyId, out var terms)) return terms.gold;
             return data.category == ItemCategory.Consumable ? consumablePrice : basePrice + (int)data.tier * tierStep;
         }
 
         // 무기별 상대 가중치. 같은 시기의 후보 수와 이미 뽑은 무기에 따라 실제 확률은 달라진다.
         static int Weight(ItemData weapon, float progress)
         {
-            if (!Terms.TryGetValue(weapon.Data.id, out var terms)) return 100;
+            if (!Terms.TryGetValue(weapon.Data.FamilyId, out var terms)) return 100;
             int step = Mathf.RoundToInt(progress * 100);
             return terms.season switch
             {

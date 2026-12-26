@@ -167,7 +167,7 @@ namespace GameLab.UI
             Check(show.inventory.ground && show.inventory.mat.sprite && show.inventory.picks.Length==6 &&
                 show.inventory.picks.All(p=>p && p.icon && p.surface),"ground and pickup references");
             var database=AssetDatabase.LoadAssetAtPath<ItemDatabase>("Assets/03.Data/ItemDatabase.asset");
-            Check(database && lib.entries.Length==55 && database.Items.Count==lib.entries.Length && lib.entries.Select(a=>a.item).Distinct().Count()==lib.entries.Length &&
+            Check(database && lib.entries.Count(a=>!a.item.Data.IsTierWeapon)==55 && lib.entries.Count(a=>a.item.Data.IsTierWeapon)==24 && database.Items.Count==lib.entries.Length && lib.entries.Select(a=>a.item).Distinct().Count()==lib.entries.Length &&
                 lib.entries.All(a=>!a.preview && a.item && a.sprite && a.item.Icon==a.sprite &&
                     a.model && a.modelMaterial && database.Find(a.item.Data.id)==a.item)
                 && lib.backgrounds.Length==3 && lib.backgrounds.All(s=>s) && lib.enhancement.All(m=>m && !ShaderUtil.ShaderHasError(m.shader)),"library");
@@ -697,10 +697,17 @@ namespace GameLab.UI
                         Check(true,"one to six large copies");
                         d.lootButton.onClick.Invoke();
                         var models=d.modelRewards.Select(x=>d.library.Find(x)).ToArray();
-                        Check(models.Length==d.library.entries.Length && models.Select(a=>a.model).Distinct().Count()==models.Length &&
-                            models.All(a=>a.model && a.model.triangles.Length is >=8700 and <=9000 && a.modelMaterial && a.sprite &&
+                        var original=models.Where(a=>!a.item.Data.IsTierWeapon).ToArray();
+                        var tiers=models.Where(a=>a.item.Data.IsTierWeapon).ToArray();
+                        Check(original.Length==55 && original.Select(a=>a.model).Distinct().Count()==55 &&
+                            original.All(a=>a.model && a.model.triangles.Length is >=8700 and <=9000),"original item models");
+                        Check(tiers.Length==24 && tiers.Select(a=>a.model).Distinct().Count()==24 &&
+                            tiers.Count(a=>!original.Any(o=>o.model==a.model))==13 &&
+                            tiers.All(a=>a.model && a.model.triangles.Length is >=7800 and <=9000 &&
+                                original.All(o=>o.model!=a.model || o.item.Data.id==a.item.Data.FamilyId)),"tier models and shared art");
+                        Check(models.Length==d.library.entries.Length && models.All(a=>a.model && a.modelMaterial && a.sprite &&
                                 a.floorLength>0 && a.modelMaterial.mainTexture && a.modelMaterial.GetTexture("_NormalTex") &&
-                                a.modelMaterial.GetTexture("_SurfaceTex")),"unique 3K meshes with materials and front sprites");
+                                a.modelMaterial.GetTexture("_SurfaceTex")),"item materials and front sprites");
                         Check(d.picks[0].Bounds.y>d.picks[1].Bounds.y && d.picks[1].Bounds.y>d.picks[2].Bounds.y &&
                             d.picks[3].Bounds.y>d.picks[5].Bounds.y,"relative scale on floor");
                         Capture("A-Drop");

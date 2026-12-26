@@ -25,7 +25,10 @@ MonoBehaviour:
     height: 1
     description: "\uB208\uAC00\uAC00 \uCC98\uC9C4 \uCCAD\uB3D9 \uAC00\uBA74"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 91651758ebcd97e4ca248c721141545a, type: 3}
+  _attackStyle: 0
 --- !u!213 &-8607391880506658657
 Sprite:
   m_ObjectHideFlags: 0
@@ -972,7 +975,10 @@ MonoBehaviour:
     description: "\uB0A8\uC0C9 \uBC14\uD0D5 \uC704\uC5D0 \uC0C8\uAE34 \uC740\uBE5B
       \uB9E4"
     shape: 11/11
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: f96a07f392aef5345942d18def0d5948, type: 3}
+  _attackStyle: 0
 --- !u!213 &-6414256437938514027
 Sprite:
   m_ObjectHideFlags: 0
@@ -1838,7 +1844,10 @@ MonoBehaviour:
     height: 1
     description: "\uB9C8\uB984\uBAA8 \uC911\uC2EC\uC758 \uBD89\uC740 \uAD11\uCC44"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 75cc83fe47b814148adea66a19210e26, type: 3}
+  _attackStyle: 0
 --- !u!213 &-4395747636964624344
 Sprite:
   m_ObjectHideFlags: 0
@@ -2074,7 +2083,10 @@ MonoBehaviour:
     height: 1
     description: "\uB465\uAE00\uAC8C \uAE4E\uC740 \uCCAD\uC625"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: caf51de159d8ffb4a858e3fcb6770446, type: 3}
+  _attackStyle: 0
 --- !u!21 &-4196882944312896799
 Material:
   serializedVersion: 8
@@ -2350,7 +2362,10 @@ MonoBehaviour:
     height: 1
     description: "\uB179\uC625\uACFC \uBAA8\uC11C\uB9AC\uC758 \uC791\uC740 \uC7A5\uC2DD"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: ebfe019e18566c94e91fe0faf4ca8d85, type: 3}
+  _attackStyle: 0
 --- !u!114 &-3411637168109110945
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2376,7 +2391,10 @@ MonoBehaviour:
     height: 1
     description: "\uC5EC\uC12F \uBA74\uC774 \uBCF4\uC774\uB294 \uB179\uC625"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 6064104b952eac3498217b8f26034f88, type: 3}
+  _attackStyle: 0
 --- !u!213 &-3411150962789708814
 Sprite:
   m_ObjectHideFlags: 0
@@ -2612,7 +2630,10 @@ MonoBehaviour:
     height: 1
     description: "\uCE35\uCE35\uC774 \uACB9\uCE5C \uCCAD\uB3D9 \uAE43\uD138"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: ad93d962047ee0e499071fad659f666a, type: 3}
+  _attackStyle: 0
 --- !u!114 &-2347026560854658128
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2638,7 +2659,10 @@ MonoBehaviour:
     height: 3
     description: "\uBD89\uC740 \uAC00\uC8FD\uACFC \uC740\uBE5B \uAE43 \uC7A5\uC2DD"
     shape: 1/1/1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: ff4f4af71ea86354593465f1a3efbad0, type: 3}
+  _attackStyle: 0
 --- !u!114 &-2114756979299752908
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2665,7 +2689,10 @@ MonoBehaviour:
     description: "\uAE08\uBE5B \uAC08\uAE30\uC640 \uC774\uB9C8\uC758 \uBD89\uC740
       \uBCF4\uC11D"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 01b52e6c62ab1014e88935f004f6818f, type: 3}
+  _attackStyle: 0
 --- !u!114 &-1489810414454148142
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2691,7 +2718,10 @@ MonoBehaviour:
     height: 1
     description: "\uCCAD\uC625\uC744 \uB450\uB978 \uC587\uC740 \uAE08\uD14C"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: a437ef436bd95084b8448d1efac6f423, type: 3}
+  _attackStyle: 0
 --- !u!213 &-1285948563855587541
 Sprite:
   m_ObjectHideFlags: 0
@@ -3137,7 +3167,10 @@ MonoBehaviour:
     height: 2
     description: "\uAE43\uD138\uC744 \uB2EE\uC740 \uD751\uC694\uC11D \uACE1\uC120"
     shape: 1/1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: c57c543f382f78d45a2f3879aed3ff38, type: 3}
+  _attackStyle: 0
 --- !u!213 &-187467620345913696
 Sprite:
   m_ObjectHideFlags: 0
@@ -3584,7 +3617,10 @@ MonoBehaviour:
     description: "\uB465\uADFC \uCCAD\uC625\uACFC \uBD80\uB4DC\uB7EC\uC6B4 \uAE08\uBE5B
       \uC544\uCE58"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 6a2d4949bcf664040972d6260d151280, type: 3}
+  _attackStyle: 0
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4258,6 +4294,294 @@ MonoBehaviour:
     edge: {x: 0.122, y: 0.48}
     catalogScale: 1
     preview: 0
+  - item: {fileID: -4562791141578973251, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 36dac830dac0c244096f20fd835d3730, type: 3}
+    groundSprite: {fileID: 21300000, guid: 36dac830dac0c244096f20fd835d3730, type: 3}
+    model: {fileID: 4300000, guid: 48f5ec39bb0787d44a2e43352e6354d5, type: 2}
+    modelMaterial: {fileID: -5880195587698474653, guid: 48f5ec39bb0787d44a2e43352e6354d5, type: 2}
+    floorLength: 205
+    scale: 0.975
+    offset: {x: 0, y: 0.0592}
+    grip: {x: 0.317, y: -0.187}
+    edge: {x: -0.282, y: 0.171}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: -5029233753631690036, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 8edaa145ee090bd4b989a3897d10c8e1, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 223abbd4740fe5249835df4e3035d4ad, type: 2}
+    modelMaterial: {fileID: 2100000, guid: 9c2d7016f2c0b7e4382dc2a8910ae7a3, type: 2}
+    floorLength: 205
+    scale: 0.93
+    offset: {x: -0.015, y: 0.045}
+    grip: {x: 0.3, y: -0.19}
+    edge: {x: -0.284, y: 0.17}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: -4495915400812489214, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: a4628f62aded25e43a1242f4fe1ccdc0, type: 3}
+    groundSprite: {fileID: 21300000, guid: a4628f62aded25e43a1242f4fe1ccdc0, type: 3}
+    model: {fileID: 4300000, guid: 850275eea1251e44ab0840251e59a32c, type: 2}
+    modelMaterial: {fileID: 4144787995909648518, guid: 850275eea1251e44ab0840251e59a32c, type: 2}
+    floorLength: 205
+    scale: 0.975
+    offset: {x: 0, y: 0.0498}
+    grip: {x: 0.31, y: -0.2}
+    edge: {x: -0.265, y: 0.165}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: -7008028146890301908, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: edb2b0bc470b4854bb0287e8a784b16f, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: fbf1d86b5694e904788ad8fe54b40196, type: 2}
+    modelMaterial: {fileID: 2100000, guid: d85bf29d76760f54cb7ffb67db8559e8, type: 2}
+    floorLength: 205
+    scale: 0.9
+    offset: {x: 0, y: 0.04}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: 728832819322479794, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 0ef171c7fb7bd2f43a420a78f7462a70, type: 3}
+    groundSprite: {fileID: 21300000, guid: 0ef171c7fb7bd2f43a420a78f7462a70, type: 3}
+    model: {fileID: 4300000, guid: 2f63242aa31a32f45a0cbf3e3558b5f7, type: 2}
+    modelMaterial: {fileID: 1928122170877064975, guid: 2f63242aa31a32f45a0cbf3e3558b5f7, type: 2}
+    floorLength: 205
+    scale: 0.975
+    offset: {x: 0, y: 0.0323}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: -2202935229591450922, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 7ea3028c1549e3a4c810b12cf8cc4c9a, type: 3}
+    groundSprite: {fileID: 21300000, guid: 7ea3028c1549e3a4c810b12cf8cc4c9a, type: 3}
+    model: {fileID: 4300000, guid: fcc487dbf1c262746a8f1f4c67813fe8, type: 2}
+    modelMaterial: {fileID: -7267740243293012635, guid: fcc487dbf1c262746a8f1f4c67813fe8, type: 2}
+    floorLength: 205
+    scale: 0.95
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: -6037045427671750928, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: aebeb4d27ce56354ebb4ec5802b858c0, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 56c1e2768fad1f844ab8ad271e7b8c1d, type: 2}
+    modelMaterial: {fileID: 2100000, guid: ae6a9a5f4e8ca7e40b41bb9e418f80f5, type: 2}
+    floorLength: 205
+    scale: 0.9
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: 8713146162296103244, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 845d14bdb1df3ec4891bed2f809f56cd, type: 3}
+    groundSprite: {fileID: 21300000, guid: 845d14bdb1df3ec4891bed2f809f56cd, type: 3}
+    model: {fileID: 4300000, guid: 51768deb8a753ed4490f4585d6a8cca9, type: 2}
+    modelMaterial: {fileID: 4018809145327897357, guid: 51768deb8a753ed4490f4585d6a8cca9, type: 2}
+    floorLength: 205
+    scale: 0.95
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: 3155452211336964939, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 62a032ca19a600140a4bfb35622cbead, type: 3}
+    groundSprite: {fileID: 21300000, guid: 7cb59079802d0f245867be2e6631177e, type: 3}
+    model: {fileID: 4300000, guid: f658b2fdd81466c4c959126768b9e674, type: 2}
+    modelMaterial: {fileID: 2100000, guid: b3214c89ee404a84d84793429a1ae42c, type: 2}
+    floorLength: 297.6
+    scale: 0.9
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0.355}
+    edge: {x: 0, y: -0.46}
+    catalogScale: 0.9919355
+    preview: 0
+  - item: {fileID: -4947591770783623867, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 391b02ef4b61e844f871fe56d4cfb032, type: 3}
+    groundSprite: {fileID: 21300000, guid: 391b02ef4b61e844f871fe56d4cfb032, type: 3}
+    model: {fileID: 4300000, guid: 5d79ee66be9526a499da596f0d4a18cf, type: 2}
+    modelMaterial: {fileID: -4775523674674372246, guid: 5d79ee66be9526a499da596f0d4a18cf, type: 2}
+    floorLength: 297.6
+    scale: 0.95
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0.355}
+    edge: {x: 0, y: -0.46}
+    catalogScale: 0.9919355
+    preview: 0
+  - item: {fileID: 4079009616529061471, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 467e66168de94f44fb1110d8c74fe087, type: 3}
+    groundSprite: {fileID: 21300000, guid: 467e66168de94f44fb1110d8c74fe087, type: 3}
+    model: {fileID: 4300000, guid: d652a2dadd7a9ef449f4cc8ecf970096, type: 2}
+    modelMaterial: {fileID: 7452274235401857792, guid: d652a2dadd7a9ef449f4cc8ecf970096, type: 2}
+    floorLength: 297.6
+    scale: 0.95
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0.355}
+    edge: {x: 0, y: -0.46}
+    catalogScale: 0.9919355
+    preview: 0
+  - item: {fileID: 78991818030050600, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 6628a3f8d8dd49748894543ae76059c9, type: 3}
+    groundSprite: {fileID: 21300000, guid: 6628a3f8d8dd49748894543ae76059c9, type: 3}
+    model: {fileID: 4300000, guid: 08e5f67bed1bead4aaddee6d7d00369b, type: 2}
+    modelMaterial: {fileID: 8509921561005574738, guid: 08e5f67bed1bead4aaddee6d7d00369b, type: 2}
+    floorLength: 355.2
+    scale: 0.95
+    offset: {x: 0, y: 0}
+    grip: {x: -0.02, y: 0.339}
+    edge: {x: 0.29, y: -0.444}
+    catalogScale: 0.9919355
+    preview: 0
+  - item: {fileID: -8171777235447838279, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: ff4f4af71ea86354593465f1a3efbad0, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 4ec68caba69952246b1126a764a349fe, type: 2}
+    modelMaterial: {fileID: 2100000, guid: 2ade8347a117d9a4d8d0e5c1a9e0ef2e, type: 2}
+    floorLength: 355.2
+    scale: 0.9
+    offset: {x: 0, y: 0}
+    grip: {x: 0.02, y: 0.35}
+    edge: {x: 0.28, y: -0.457}
+    catalogScale: 0.9919355
+    preview: 0
+  - item: {fileID: -2352638283673218544, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 4a4291c4f2af3224295802e15cf8a64f, type: 3}
+    groundSprite: {fileID: 21300000, guid: 4a4291c4f2af3224295802e15cf8a64f, type: 3}
+    model: {fileID: 4300000, guid: 71cbeb015c0a7394c82546029c6ee478, type: 2}
+    modelMaterial: {fileID: 3576468884400850133, guid: 71cbeb015c0a7394c82546029c6ee478, type: 2}
+    floorLength: 355.2
+    scale: 0.95
+    offset: {x: 0, y: 0}
+    grip: {x: -0.11, y: 0.336}
+    edge: {x: 0.047, y: -0.442}
+    catalogScale: 0.9919355
+    preview: 0
+  - item: {fileID: 7807815392830022054, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 52cef1c8e01cf6b489231f608769b3c4, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 218295c5d47dda04caf28ca69607f44d, type: 2}
+    modelMaterial: {fileID: 2100000, guid: 79eb62f96df2d2848a3b67b63296acb2, type: 2}
+    floorLength: 184.8
+    scale: 0.88
+    offset: {x: 0, y: -0.025}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
+    catalogScale: 0.7741935
+    preview: 0
+  - item: {fileID: -6064446502631626776, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 05c9c7226a886154c8acdb25dd37c8fa, type: 3}
+    groundSprite: {fileID: 21300000, guid: 05c9c7226a886154c8acdb25dd37c8fa, type: 3}
+    model: {fileID: 4300000, guid: a5637f0a3c7ceaf4381829ff04c59d79, type: 2}
+    modelMaterial: {fileID: -3461857034261892934, guid: a5637f0a3c7ceaf4381829ff04c59d79, type: 2}
+    floorLength: 184.8
+    scale: 0.95
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
+    catalogScale: 0.7741935
+    preview: 0
+  - item: {fileID: 3063436422446097584, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 40ba1420189d5ae40929cff2a718d523, type: 3}
+    groundSprite: {fileID: 21300000, guid: 40ba1420189d5ae40929cff2a718d523, type: 3}
+    model: {fileID: 4300000, guid: bcf839c736c6027449d3d653131be472, type: 2}
+    modelMaterial: {fileID: 7667817909062681699, guid: bcf839c736c6027449d3d653131be472, type: 2}
+    floorLength: 184.8
+    scale: 0.95
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
+    catalogScale: 0.7741935
+    preview: 0
+  - item: {fileID: -7667219621001454751, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: f5d5f7bcc42b596419fb3751e58a15e1, type: 3}
+    groundSprite: {fileID: 21300000, guid: f5d5f7bcc42b596419fb3751e58a15e1, type: 3}
+    model: {fileID: 4300000, guid: b7fce1a05e796a14b8aa2c1459211e20, type: 2}
+    modelMaterial: {fileID: 6958603827840103413, guid: b7fce1a05e796a14b8aa2c1459211e20, type: 2}
+    floorLength: 284.4
+    scale: 0.95
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0.26}
+    edge: {x: 0.225, y: -0.452}
+    catalogScale: 0.9516129
+    preview: 0
+  - item: {fileID: 5993853012149329947, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: c57c543f382f78d45a2f3879aed3ff38, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 96f467685604fb3449acdf12e88a3ecb, type: 2}
+    modelMaterial: {fileID: 2100000, guid: 5d6fa2a03d50c8447b3014b24beccb1e, type: 2}
+    floorLength: 284.4
+    scale: 0.9
+    offset: {x: 0, y: 0}
+    grip: {x: 0.03, y: 0.275}
+    edge: {x: 0.16, y: -0.46}
+    catalogScale: 0.9516129
+    preview: 0
+  - item: {fileID: 5771331415584087994, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 36c36f1e4135ef542bf84931084a1cde, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: d005ef1bc6ed0c744b3a96d18c14c93e, type: 2}
+    modelMaterial: {fileID: 2100000, guid: eab92baeaea301b45b74e7d73a740863, type: 2}
+    floorLength: 205
+    scale: 0.9
+    offset: {x: 0, y: 0.04}
+    grip: {x: 0, y: -0.37}
+    edge: {x: 0, y: 0.37}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: -9137425873474723590, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 639fbbc92928b4f47bfc94c9238b4d4e, type: 3}
+    groundSprite: {fileID: 21300000, guid: 639fbbc92928b4f47bfc94c9238b4d4e, type: 3}
+    model: {fileID: 4300000, guid: ec17ee29ae5bbb34cb6b8e1f8484c057, type: 2}
+    modelMaterial: {fileID: -6901355327668094889, guid: ec17ee29ae5bbb34cb6b8e1f8484c057, type: 2}
+    floorLength: 205
+    scale: 0.975
+    offset: {x: 0, y: 0.0407}
+    grip: {x: 0, y: -0.359}
+    edge: {x: 0, y: 0.335}
+    catalogScale: 1
+    preview: 0
+  - item: {fileID: 7433964690990927029, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: e8f7dcc1339aca2448b28ba73cfbf391, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 2e873395858fca349a1c33737ddf2a52, type: 2}
+    modelMaterial: {fileID: 2100000, guid: 374fd9d0ec91bef49b3770ce22da9bea, type: 2}
+    floorLength: 339.6
+    scale: 0.9
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: -0.34}
+    edge: {x: 0.427, y: 0.253}
+    catalogScale: 0.9516129
+    preview: 0
+  - item: {fileID: 8874679045093020174, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 7861e14696a6afd48b1cfcbc4319a8b9, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: f7e03a6bf6423cc48a8005cdd55088df, type: 2}
+    modelMaterial: {fileID: 2100000, guid: 2799fdccc4d43e54eb8f43829db97406, type: 2}
+    floorLength: 361.2
+    scale: 0.9
+    offset: {x: 0, y: 0}
+    grip: {x: 0, y: 0}
+    edge: {x: 0, y: 0}
+    catalogScale: 0.9919355
+    preview: 0
+  - item: {fileID: -5379195392196245275, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    sprite: {fileID: 21300000, guid: 80e61119ee30f4f4bbde73567ee1f18d, type: 3}
+    groundSprite: {fileID: 0}
+    model: {fileID: 4300000, guid: 796c0acbf483b444591983016bbe9918, type: 2}
+    modelMaterial: {fileID: 2100000, guid: f1b9153c2265f324d85a05a0b9f19ca4, type: 2}
+    floorLength: 332.4
+    scale: 0.8645
+    offset: {x: -0.075, y: 0.05}
+    grip: {x: -0.23, y: -0.305}
+    edge: {x: 0.459, y: 0.255}
+    catalogScale: 0.9516129
+    preview: 0
   iron:
     item: {fileID: 1297696763539326416, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
     sprite: {fileID: 21300000, guid: f5f5c99db22cd734d9d3ba51e660b475, type: 3}
@@ -4333,7 +4657,10 @@ MonoBehaviour:
     description: "\uD638\uBC15\uC11D \uC8FC\uC704\uB85C \uD37C\uC9C0\uB294 \uAE08\uBE5B
       \uD587\uC0B4"
     shape: 11/11
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: fe24a1ffe5460c4458ea3a6165f1fad8, type: 3}
+  _attackStyle: 0
 --- !u!213 &722275444276586743
 Sprite:
   m_ObjectHideFlags: 0
@@ -4570,7 +4897,10 @@ MonoBehaviour:
     description: "\uBFCC\uB9AC \uC0AC\uC774\uC5D0 \uBC15\uD78C \uCCAD\uB85D\uC0C9
       \uC6D0\uC11D"
     shape: 1/1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: b3c7fa46745688b4fa45733967ab4b70, type: 3}
+  _attackStyle: 0
 --- !u!213 &1130398842965088543
 Sprite:
   m_ObjectHideFlags: 0
@@ -4806,7 +5136,10 @@ MonoBehaviour:
     height: 1
     description: "\uC721\uAC01 \uD14C\uB450\uB9AC\uC5D0 \uBC15\uD78C \uB179\uC625"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 5f9480ed9971f6c42973b836b9949d47, type: 3}
+  _attackStyle: 0
 --- !u!213 &1333283719296735784
 Sprite:
   m_ObjectHideFlags: 0
@@ -5042,7 +5375,10 @@ MonoBehaviour:
     height: 1
     description: "\uC9D9\uC740 \uD478\uB978\uC0C9 \uC720\uB9AC \uB9C8\uAC1C"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: db920e0ccc95559479caa5850cb44396, type: 3}
+  _attackStyle: 0
 --- !u!114 &1659034592974405855
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5068,7 +5404,10 @@ MonoBehaviour:
     height: 1
     description: "\uAD6C\uC2AC\uC744 \uAC10\uC2FC \uC0C8\uC758 \uBC1C\uD1B1"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: dc0143572af9b82439c4372bc58acfb9, type: 3}
+  _attackStyle: 0
 --- !u!213 &1722246993754616018
 Sprite:
   m_ObjectHideFlags: 0
@@ -5304,7 +5643,10 @@ MonoBehaviour:
     height: 1
     description: "\uD574 \uBAA8\uC591 \uC7A5\uC2DD\uACFC \uC8FC\uD669\uBE5B \uC57D\uC561"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 65447ffdef6a4ea4babfb2b60dd6c54d, type: 3}
+  _attackStyle: 0
 --- !u!213 &2380954467006167855
 Sprite:
   m_ObjectHideFlags: 0
@@ -5750,7 +6092,10 @@ MonoBehaviour:
     height: 2
     description: "\uCC45\uC7A5\uC5D0 \uADF8\uB824\uC9C4 \uB2EC\uC758 \uC704\uC0C1"
     shape: 11/11
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 52cef1c8e01cf6b489231f608769b3c4, type: 3}
+  _attackStyle: 0
 --- !u!213 &2623674677651070914
 Sprite:
   m_ObjectHideFlags: 0
@@ -5986,7 +6331,10 @@ MonoBehaviour:
     height: 1
     description: "\uB9C8\uB984\uBAA8\uB85C \uAE4E\uC740 \uD64D\uC625"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 48e4fc44138596249b8636b80ac7aaaa, type: 3}
+  _attackStyle: 0
 --- !u!114 &3235892532547837286
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6012,7 +6360,10 @@ MonoBehaviour:
     height: 3
     description: "\uCD08\uC2B9\uB2EC \uACE1\uC120\uACFC \uAC80\uC740 \uAE43\uD138"
     shape: 11/10/10
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 80e61119ee30f4f4bbde73567ee1f18d, type: 3}
+  _attackStyle: 0
 --- !u!114 &3667839821795903985
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6039,7 +6390,10 @@ MonoBehaviour:
     description: "\uD770 \uAC00\uC9C0\uC5D0 \uB9E4\uB2EC\uB9B0 \uBB3C\uBC29\uC6B8
       \uC218\uC815"
     shape: 1/1/1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 7861e14696a6afd48b1cfcbc4319a8b9, type: 3}
+  _attackStyle: 0
 --- !u!114 &3934310261823225655
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6065,7 +6419,10 @@ MonoBehaviour:
     height: 1
     description: "\uD574\uACE8 \uBAA8\uC591\uC758 \uB179\uC0C9 \uC720\uB9AC\uBCD1"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 57af239528ed54b4ebc375e59a3638a6, type: 3}
+  _attackStyle: 0
 --- !u!114 &4469052287733715887
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6091,7 +6448,10 @@ MonoBehaviour:
     height: 1
     description: "\uB113\uC740 \uBC11\uBA74\uACFC \uB178\uB780 \uC57D\uC561"
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 01041f1ce902cbb48834c322af5d896a, type: 3}
+  _attackStyle: 0
 --- !u!213 &4924884161046209564
 Sprite:
   m_ObjectHideFlags: 0
@@ -7587,7 +7947,10 @@ MonoBehaviour:
     height: 3
     description: "\uD3BC\uCE5C \uB0A0\uAC1C\uC640 \uC11D\uB958\uC11D \uC7A5\uC2DD"
     shape: 11/11/11
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: e8f7dcc1339aca2448b28ba73cfbf391, type: 3}
+  _attackStyle: 0
 --- !u!213 &8636189826262943048
 Sprite:
   m_ObjectHideFlags: 0

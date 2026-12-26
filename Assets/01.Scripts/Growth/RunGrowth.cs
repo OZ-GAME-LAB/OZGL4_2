@@ -64,7 +64,7 @@ namespace OZGL4.Growth
             DamagePercent = save.damage;
             StaggerPercent = save.stagger;
             LuckPercent = save.luck;
-            locked.UnionWith(save.locked);
+            foreach (int id in save.locked) locked.Add(WeaponTiers.UnlockId(id));
         }
 
         /// <summary>직격 피해에 강화 비율을 더한다. 소수점은 올림</summary>
@@ -91,7 +91,7 @@ namespace OZGL4.Growth
         public static bool RollLuck(System.Random random) => LuckPercent > 0 && random.Next(100) < LuckPercent;
 
         /// <summary>이번 판의 전리품·이벤트·상점에 나올 수 있는 아이템인지</summary>
-        public static bool CanAppear(int itemId) => !locked.Contains(itemId);
+        public static bool CanAppear(int itemId) => !locked.Contains(WeaponTiers.UnlockId(itemId));
     }
 
     /// <summary>상점과 전리품이 보는 해금 상태. 이번 판을 시작할 때의 상태만 알려 주고 구매는 받지 않는다</summary>

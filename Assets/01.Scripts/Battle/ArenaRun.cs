@@ -761,7 +761,7 @@ public sealed class ArenaRun : MonoBehaviour
             ? i.Data.category == ItemCategory.Weapon
             : i.Data.category != ItemCategory.Consumable && i.Data.category != ItemCategory.Event));
         // 해금하지 않은 아이템은 후보에서 제외
-        pool.RemoveAll(i => !OZGL4.Growth.RunGrowth.CanAppear(i.Data.id));
+        pool.RemoveAll(i => !WeaponTiers.InSupply(i.Data) || !OZGL4.Growth.RunGrowth.CanAppear(i.Data.id));
         if (pool.Count == 0)
         {
             Debug.LogWarning($"[ArenaRun] {tier} 등급에 줄 수 있는 {(weaponOnly ? "무기" : "아이템")}가 없습니다.", this);

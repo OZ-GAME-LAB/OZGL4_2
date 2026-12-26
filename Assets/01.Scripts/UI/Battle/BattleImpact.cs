@@ -88,7 +88,7 @@ namespace GameLab.UI
             if (actor.Adventurer == 1 && motion && motion.CanTraceWeapon && camera && ui && !ui.reduceMotion)
             {
                 var next = bursts[cursor % bursts.Length];
-                if (next) next.Trace(actor, motion, ui, camera, style, AdventurerTint(style, item.Record.id));
+                if (next) next.Trace(actor, motion, ui, camera, style, AdventurerTint(style, item.Record.FamilyId));
             }
             if (!actor.Lucia) return;
             if (lucia == null && actor.Lucia.TryGetComponent<LuciaMagic>(out var magic))
@@ -167,7 +167,7 @@ namespace GameLab.UI
         internal void Strike(BagItem item, Target[] targets)
         {
             if (!hero || !ui || ui.HasModal || ui.IsBlocked) return;
-            int id = item.Record.id;
+            int id = item.Record.FamilyId;
             bool arrow = item.Data.AttackStyle == AttackStyle.Ranged;
             bool magic = item.Data.AttackStyle == AttackStyle.Magic;
             var path = magic ? ImpactPath.Magic : arrow ? ImpactPath.Shot : ImpactPath.Slash;

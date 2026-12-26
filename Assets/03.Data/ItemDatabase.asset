@@ -1,5 +1,98 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-9137425873474723590
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11310
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11310
+    displayName: "\uC131\uCC44 \uD30C\uAD34\uC790"
+    category: 0
+    tier: 2
+    manaCost: 3
+    effectKey: SiegeHammer
+    value: 15
+    duration: 0
+    width: 3
+    height: 3
+    description: "\uD55C \uBC88\uC5D0 \uADF8\uB85C\uAE30 6\uC744 \uCC44\uC6B4\uB2E4.
+      \uAC8C\uC774\uC9C0\uAC00 4 \uC774\uC0C1\uC778 \uC801\uC758 \uB2E4\uC74C \uD589\uB3D9\uC744
+      \uB04A\uB294\uB2E4."
+    shape: 111/010/010
+    weaponType: 2
+    weaponFamilyId: 11010
+  icon: {fileID: 21300000, guid: 639fbbc92928b4f47bfc94c9238b4d4e, type: 3}
+  _attackStyle: 0
+--- !u!114 &-8171777235447838279
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11204
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11204
+    displayName: "\uC740\uB0A0\uAC1C \uAC80"
+    category: 0
+    tier: 1
+    manaCost: 2
+    effectKey: PhysicalDamage
+    value: 10
+    duration: 0
+    width: 1
+    height: 3
+    description: "\uC774 \uAC80\uC73C\uB85C \uADF8\uB85C\uAE30 \uAC8C\uC774\uC9C0\uB97C
+      \uCC44\uC6B0\uBA74 \uC591\uC606 \uC801\uC5D0\uAC8C\uB3C4 \uADF8\uB85C\uAE30
+      +2."
+    shape: 1/1/1
+    weaponType: 1
+    weaponFamilyId: 11004
+  icon: {fileID: 21300000, guid: ff4f4af71ea86354593465f1a3efbad0, type: 3}
+  _attackStyle: 0
+--- !u!114 &-7667219621001454751
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11206
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11206
+    displayName: "\uD751\uAE43 \uB2E8\uAC80"
+    category: 0
+    tier: 1
+    manaCost: 2
+    effectKey: PhysicalDamage
+    value: 11
+    duration: 0
+    width: 1
+    height: 2
+    description: "\uD45C\uC2DD\uC744 \uB0A8\uAE34\uB2E4. \uC774\uBC88 \uD134 \uB2E4\uC74C
+      \uC9C1\uACA9\uC73C\uB85C \uC606 \uC801\uC744 \uCE58\uBA74 \uCCAB \uC801\uC5D0\uAC8C
+      \uD53C\uD574 4."
+    shape: 1/1
+    weaponType: 2
+    weaponFamilyId: 11006
+  icon: {fileID: 21300000, guid: f5d5f7bcc42b596419fb3751e58a15e1, type: 3}
+  _attackStyle: 0
 --- !u!114 &-7519136262035460103
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -27,6 +120,8 @@ MonoBehaviour:
       \uB0A8\uAE30\uB294 \uC5EC\uC6B4\uC744 \uC138 \uACB9\uAE4C\uC9C0 \uB354\uD55C\uB2E4.
       \uD55C \uACB9\uB2F9 \uD53C\uD574 +3."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 6b6b4336e606cc14198990ae260a4847, type: 3}
   _attackStyle: 0
 --- !u!114 &-7283582539885707126
@@ -56,8 +151,41 @@ MonoBehaviour:
       \uC9C1\uACA9\uC73C\uB85C \uC606 \uC801\uC744 \uCE58\uBA74 \uCCAB \uC801\uC5D0\uAC8C
       \uD53C\uD574 4."
     shape: 1/1
+    weaponType: 2
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: c57c543f382f78d45a2f3879aed3ff38, type: 3}
   _attackStyle: 0
+--- !u!114 &-7008028146890301908
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11212
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11212
+    displayName: "\uCC99\uD6C4\uBCD1\uC758 \uC11D\uAD81"
+    category: 0
+    tier: 1
+    manaCost: 2
+    effectKey: SteelCrossbow
+    value: 9
+    duration: 0
+    width: 3
+    height: 2
+    description: "\uBE48\uCE78\uC774 \uC5C6\uC5B4\uB3C4 \uADF8\uB85C\uAE30\uB97C
+      3\uC529 \uC313\uB294\uB2E4. \uD65C\uACFC \uAC19\uC740 \uBCC0\uD658\uBB38\uC744
+      \uC4F4\uB2E4."
+    shape: 111/010
+    weaponType: 2
+    weaponFamilyId: 11012
+  icon: {fileID: 21300000, guid: edb2b0bc470b4854bb0287e8a784b16f, type: 3}
+  _attackStyle: 1
 --- !u!114 &-6841780698512511216
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -84,6 +212,8 @@ MonoBehaviour:
     description: "\uB9E4 \uD134 \uAC19\uC740 \uAC00\uB85C\uC904\uC5D0\uC11C \uCC98\uC74C
       \uBC29\uD328\uB97C \uC4F0\uBA74 \uBC29\uC5B4\uB3C4\uB97C 2 \uB354 \uC5BB\uC2B5\uB2C8\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: caf51de159d8ffb4a858e3fcb6770446, type: 3}
   _attackStyle: 0
 --- !u!114 &-6737508463795787153
@@ -112,6 +242,8 @@ MonoBehaviour:
     description: "\uD654\uC0C1 4\uB97C \uB450 \uD134 \uC900\uB2E4. \uC774\uBBF8 \uD0C0\uBA74
       \uC591\uC606\uC5D0\uB3C4 \uD654\uC0C1 2\uB97C \uB450 \uD134 \uC900\uB2E4."
     shape: 11/11
+    weaponType: 1
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 52cef1c8e01cf6b489231f608769b3c4, type: 3}
   _attackStyle: 2
 --- !u!114 &-6073755774214153661
@@ -140,8 +272,70 @@ MonoBehaviour:
     description: "\uBCC0\uC774 \uB2FF\uB294 \uBB34\uAE30\uC758 \uCCAB \uC9C1\uACA9\uC5D0
       \uD53C\uD574 +2. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 9966392a618dc6c4e91df1518e8ce634, type: 3}
   _attackStyle: 0
+--- !u!114 &-6064446502631626776
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11205
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11205
+    displayName: "\uCD08\uC2B9\uB2EC\uC758 \uC11C"
+    category: 0
+    tier: 1
+    manaCost: 2
+    effectKey: Burn
+    value: 5
+    duration: 2
+    width: 2
+    height: 2
+    description: "\uD654\uC0C1 5\uB97C \uB450 \uD134 \uC900\uB2E4. \uC774\uBBF8 \uD0C0\uBA74
+      \uC591\uC606\uC5D0\uB3C4 \uD654\uC0C1 2\uB97C \uB450 \uD134 \uC900\uB2E4."
+    shape: 11/11
+    weaponType: 1
+    weaponFamilyId: 11005
+  icon: {fileID: 21300000, guid: 05c9c7226a886154c8acdb25dd37c8fa, type: 3}
+  _attackStyle: 2
+--- !u!114 &-6037045427671750928
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11211
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11211
+    displayName: "\uBC14\uB78C\uC2DC\uC704"
+    category: 0
+    tier: 1
+    manaCost: 2
+    effectKey: WindBow
+    value: 9
+    duration: 0
+    width: 1
+    height: 3
+    description: "\uBC1C\uC0AC \uBC29\uD5A5\uC758 \uC5F4\uB9B0 \uBE48\uCE78 \uD558\uB098\uB9C8\uB2E4
+      \uD53C\uD574 +1."
+    shape: 1/1/1
+    weaponType: 1
+    weaponFamilyId: 11011
+  icon: {fileID: 21300000, guid: aebeb4d27ce56354ebb4ec5802b858c0, type: 3}
+  _attackStyle: 1
 --- !u!114 &-5411884563507746940
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -168,7 +362,132 @@ MonoBehaviour:
     description: "\uC120\uD0DD\uD55C \uC801\uC774 \uC774\uBC88 \uD134\uC5D0 \uBC1B\uC744
       \uCCAB \uAC15\uD654 \uD558\uB098\uB97C \uB9C9\uB294\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: ad93d962047ee0e499071fad659f666a, type: 3}
+  _attackStyle: 0
+--- !u!114 &-5379195392196245275
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11309
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11309
+    displayName: "\uADF8\uBBD0\uC758 \uC218\uD655\uC790"
+    category: 0
+    tier: 2
+    manaCost: 3
+    effectKey: PhysicalDamage
+    value: 18
+    duration: 0
+    width: 2
+    height: 3
+    description: "\u3131\uC790 \uC548\uCABD \uD55C \uCE78\uC744 \uBE44\uC6B0\uBA74
+      \uC591\uC606 \uC801\uC5D0\uAC8C\uB3C4 \uD53C\uD574 4\uC529 \uC900\uB2E4."
+    shape: 11/10/10
+    weaponType: 3
+    weaponFamilyId: 11009
+  icon: {fileID: 21300000, guid: 80e61119ee30f4f4bbde73567ee1f18d, type: 3}
+  _attackStyle: 0
+--- !u!114 &-5029233753631690036
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11213
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11213
+    displayName: "\uC218\uBB38\uC7A5\uC758 \uCCA0\uD1F4"
+    category: 0
+    tier: 1
+    manaCost: 2
+    effectKey: Flail
+    value: 10
+    duration: 0
+    width: 2
+    height: 2
+    description: "\uC9C0\uB09C \uC801 \uD134\uC5D0 \uC2E4\uC81C\uB85C \uB9C9\uC740
+      \uD53C\uD574\uB9CC\uD07C \uCCAB \uD0C0\uACA9\uC5D0 \uB354\uD55C\uB2E4. \uCD5C\uB300
+      +4."
+    shape: 11/01
+    weaponType: 1
+    weaponFamilyId: 11013
+  icon: {fileID: 21300000, guid: 8edaa145ee090bd4b989a3897d10c8e1, type: 3}
+  _attackStyle: 0
+--- !u!114 &-4947591770783623867
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11201
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11201
+    displayName: "\uACB0\uD22C\uC0AC\uC758 \uAC80"
+    category: 0
+    tier: 1
+    manaCost: 1
+    effectKey: PhysicalDamage
+    value: 6
+    duration: 0
+    width: 1
+    height: 2
+    description: "\uAC19\uC740 \uC801\uC744 \uC5F0\uC18D\uC73C\uB85C \uBCA0\uBA74
+      \uB450 \uBC88\uC9F8 \uBCA0\uAE30\uC5D0 \uD53C\uD574 +2. \uD134\uB2F9 \uD55C
+      \uBC88."
+    shape: 1/1
+    weaponType: 1
+    weaponFamilyId: 11001
+  icon: {fileID: 21300000, guid: 391b02ef4b61e844f871fe56d4cfb032, type: 3}
+  _attackStyle: 0
+--- !u!114 &-4562791141578973251
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11113
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11113
+    displayName: "\uAC00\uC2DC \uCCA0\uD1F4"
+    category: 0
+    tier: 0
+    manaCost: 2
+    effectKey: Flail
+    value: 8
+    duration: 0
+    width: 2
+    height: 2
+    description: "\uC9C0\uB09C \uC801 \uD134\uC5D0 \uC2E4\uC81C\uB85C \uB9C9\uC740
+      \uD53C\uD574\uB9CC\uD07C \uCCAB \uD0C0\uACA9\uC5D0 \uB354\uD55C\uB2E4. \uCD5C\uB300
+      +4."
+    shape: 11/01
+    weaponType: 1
+    weaponFamilyId: 11013
+  icon: {fileID: 21300000, guid: 36dac830dac0c244096f20fd835d3730, type: 3}
   _attackStyle: 0
 --- !u!114 &-4535414983454700092
 MonoBehaviour:
@@ -196,7 +515,40 @@ MonoBehaviour:
     description: "\uBE5B\uC5D0 \uBE44\uCD94\uBA74 \uC548\uCABD\uC5D0 \uC138 \uAC00\uC9C0
       \uC0C9\uC774 \uC5B4\uB978\uAC70\uB9BD\uB2C8\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: ea2aa14fa787f484f8e588bcf8fc2142, type: 3}
+  _attackStyle: 0
+--- !u!114 &-4495915400812489214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11313
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11313
+    displayName: "\uBD89\uC740 \uC0DB\uBCC4"
+    category: 0
+    tier: 2
+    manaCost: 2
+    effectKey: Flail
+    value: 12
+    duration: 0
+    width: 2
+    height: 2
+    description: "\uC9C0\uB09C \uC801 \uD134\uC5D0 \uC2E4\uC81C\uB85C \uB9C9\uC740
+      \uD53C\uD574\uB9CC\uD07C \uCCAB \uD0C0\uACA9\uC5D0 \uB354\uD55C\uB2E4. \uCD5C\uB300
+      +4."
+    shape: 11/01
+    weaponType: 1
+    weaponFamilyId: 11013
+  icon: {fileID: 21300000, guid: a4628f62aded25e43a1242f4fe1ccdc0, type: 3}
   _attackStyle: 0
 --- !u!114 &-4141574373662735830
 MonoBehaviour:
@@ -224,6 +576,8 @@ MonoBehaviour:
     description: "\uD55C \uC801\uC758 \uACF5\uACA9\uB825\uC744 3 \uB0AE\uCD98\uB2E4.
       \uB450 \uD134 \uC720\uC9C0."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 57af239528ed54b4ebc375e59a3638a6, type: 3}
   _attackStyle: 0
 --- !u!114 &-3290340025503064747
@@ -253,6 +607,8 @@ MonoBehaviour:
       \uCF54\uC5B4\uC758 \uBC1C\uB3D9\uACFC \uD64D\uC625\uC758 \uACF5\uACA9 \uBCF4\uB108\uC2A4\uB97C
       \uC804\uB2EC\uD55C\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: eb10e18e72d5ff941a699c17852ae795, type: 3}
   _attackStyle: 0
 --- !u!114 &-3277254575619580322
@@ -283,6 +639,8 @@ MonoBehaviour:
       \uD558\uB098\uB97C \uBF51\uC2B5\uB2C8\uB2E4. \uADF8 \uBB34\uAE30\uC758 \uCCAB
       \uC9C1\uACA9 \uD53C\uD574\uAC00 \uC8FC\uC0AC\uC704 \uD558\uB098\uB2F9 2 \uC99D\uAC00\uD569\uB2C8\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: dcf862f85169bed418f197bf6ace7cbb, type: 3}
   _attackStyle: 0
 --- !u!114 &-3001449370828367577
@@ -311,6 +669,8 @@ MonoBehaviour:
     description: "\uBC29\uC5B4\uB3C4 5\uB97C \uC5BB\uB294\uB2E4. \uC774\uBC88 \uD134\uC5D0
       \uC774\uBBF8 \uBC29\uD328\uB97C \uB4E4\uC5C8\uB2E4\uBA74 10\uC744 \uC5BB\uB294\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 8d29df32aee628246b36fea032a599be, type: 3}
   _attackStyle: 0
 --- !u!114 &-2734690061177855178
@@ -339,7 +699,40 @@ MonoBehaviour:
     description: "\uAC19\uC740 \uC5F4 \uBB34\uAE30\uC758 \uCCAB \uC9C1\uACA9\uC5D0
       \uD53C\uD574 +2. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 5f9480ed9971f6c42973b836b9949d47, type: 3}
+  _attackStyle: 0
+--- !u!114 &-2352638283673218544
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11304
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11304
+    displayName: "\uD669\uAE08 \uC1A1\uACE8\uB9E4"
+    category: 0
+    tier: 2
+    manaCost: 2
+    effectKey: PhysicalDamage
+    value: 12
+    duration: 0
+    width: 1
+    height: 3
+    description: "\uC774 \uAC80\uC73C\uB85C \uADF8\uB85C\uAE30 \uAC8C\uC774\uC9C0\uB97C
+      \uCC44\uC6B0\uBA74 \uC591\uC606 \uC801\uC5D0\uAC8C\uB3C4 \uADF8\uB85C\uAE30
+      +2."
+    shape: 1/1/1
+    weaponType: 1
+    weaponFamilyId: 11004
+  icon: {fileID: 21300000, guid: 4a4291c4f2af3224295802e15cf8a64f, type: 3}
   _attackStyle: 0
 --- !u!114 &-2352239007891206680
 MonoBehaviour:
@@ -368,6 +761,8 @@ MonoBehaviour:
       \uAC19\uC740 \uBD88\uC744 \uBC18\uBCF5\uD574\uB3C4 \uB354 \uC138\uC9C0\uC9C0\uB294
       \uC54A\uB294\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: e622a21da3ae4f841a264ca898849724, type: 3}
   _attackStyle: 0
 --- !u!114 &-2223381320846519563
@@ -397,8 +792,40 @@ MonoBehaviour:
       \uAD00\uC744 \uB530\uB77C\uAC04\uB2E4. \uB450 \uC7A5\uBE44 \uC774\uC0C1\uC774\uBA74
       \uD569\uACC4\uC5D0\uC11C \uB9C8\uB098 1\uC744 \uBE80\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 871d61ff14a45dc46a78e3aa3b21f44e, type: 3}
   _attackStyle: 0
+--- !u!114 &-2202935229591450922
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11111
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11111
+    displayName: "\uC0AC\uB0E5\uAFBC\uC758 \uD65C"
+    category: 0
+    tier: 0
+    manaCost: 2
+    effectKey: WindBow
+    value: 7
+    duration: 0
+    width: 1
+    height: 3
+    description: "\uBC1C\uC0AC \uBC29\uD5A5\uC758 \uC5F4\uB9B0 \uBE48\uCE78 \uD558\uB098\uB9C8\uB2E4
+      \uD53C\uD574 +1."
+    shape: 1/1/1
+    weaponType: 1
+    weaponFamilyId: 11011
+  icon: {fileID: 21300000, guid: 7ea3028c1549e3a4c810b12cf8cc4c9a, type: 3}
+  _attackStyle: 1
 --- !u!114 &-2156878282378446466
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -426,6 +853,8 @@ MonoBehaviour:
       \uB2E4\uB978 \uBB34\uAE30\uB97C \uC5F0\uB2EC\uC544 \uC4F0\uBA74 \uB450 \uBC88\uC9F8
       \uC9C1\uACA9\uC5D0 \uD53C\uD574 +3."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 5d93a70fa6153fb45afce8df87c5832d, type: 3}
   _attackStyle: 0
 --- !u!114 &-2130086398058246315
@@ -454,6 +883,8 @@ MonoBehaviour:
     description: "\uB9C8\uB098 3\uC5D0 \uBC29\uC5B4\uB3C4 14. \uB0A8\uC740 \uBC29\uC5B4\uB3C4
       \uC911 5\uAE4C\uC9C0 \uC774\uC6D4."
     shape: 11/11
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: fe24a1ffe5460c4458ea3a6165f1fad8, type: 3}
   _attackStyle: 0
 --- !u!114 &-2107831599170470305
@@ -482,6 +913,8 @@ MonoBehaviour:
     description: "\uBC29\uC5B4\uB3C4 9. \uC8FC\uBB38 \uD53C\uD574\uB97C \uBAA8\uB450
       \uB9C9\uC73C\uBA74 \uB9C9\uC740 \uB9CC\uD07C \uC801\uC5D0\uAC8C \uB418\uB3CC\uB9B0\uB2E4."
     shape: 11/11
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: f96a07f392aef5345942d18def0d5948, type: 3}
   _attackStyle: 0
 --- !u!114 &-1919825499013715672
@@ -510,6 +943,8 @@ MonoBehaviour:
     description: "\uB9C8\uB098 1\uC5D0 \uBC29\uC5B4\uB3C4 5. \uD55C\uB450 \uBC88
       \uB098\uB220 \uB9C9\uB294\uB2E4."
     shape: 11/11
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 4b18398ed32bc1a45ac51ae7408d1b12, type: 3}
   _attackStyle: 0
 --- !u!114 &-1348249708684089657
@@ -538,6 +973,8 @@ MonoBehaviour:
     description: "\uD55C \uC801\uC758 \uACF5\uACA9\uB825\uC744 2 \uB0AE\uCD98\uB2E4.
       \uB450 \uD134 \uC720\uC9C0."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 91651758ebcd97e4ca248c721141545a, type: 3}
   _attackStyle: 0
 --- !u!114 &-803305766912201475
@@ -566,6 +1003,8 @@ MonoBehaviour:
     description: "\uBC29\uC5B4\uB97C \uBB34\uC2DC\uD558\uB294 \uD53C\uD574 8. \uC0AC\uC6A9\uD558\uBA74
       \uC0AC\uB77C\uC9C4\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 65447ffdef6a4ea4babfb2b60dd6c54d, type: 3}
   _attackStyle: 0
 --- !u!114 &-565450350188636504
@@ -594,6 +1033,8 @@ MonoBehaviour:
     description: "\uAC19\uC740 \uC5F4 \uBB34\uAE30\uC758 \uCCAB \uC9C1\uACA9\uC5D0
       \uD53C\uD574 +3. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: ebfe019e18566c94e91fe0faf4ca8d85, type: 3}
   _attackStyle: 0
 --- !u!114 &-152238873820441814
@@ -622,6 +1063,8 @@ MonoBehaviour:
     description: "\uB9C8\uB098 3\uC73C\uB85C \uBAA8\uB4E0 \uC801\uC758 \uB2E4\uC74C
       \uACF5\uACA9\uC744 2\uC529 \uC57D\uD654\uD55C\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 01b52e6c62ab1014e88935f004f6818f, type: 3}
   _attackStyle: 0
 --- !u!114 &11400000
@@ -692,6 +1135,61 @@ MonoBehaviour:
   - {fileID: 1297696763539326416}
   - {fileID: 8967345735991286779}
   - {fileID: -4535414983454700092}
+  - {fileID: -4562791141578973251}
+  - {fileID: -5029233753631690036}
+  - {fileID: -4495915400812489214}
+  - {fileID: -7008028146890301908}
+  - {fileID: 728832819322479794}
+  - {fileID: -2202935229591450922}
+  - {fileID: -6037045427671750928}
+  - {fileID: 8713146162296103244}
+  - {fileID: 3155452211336964939}
+  - {fileID: -4947591770783623867}
+  - {fileID: 4079009616529061471}
+  - {fileID: 78991818030050600}
+  - {fileID: -8171777235447838279}
+  - {fileID: -2352638283673218544}
+  - {fileID: 7807815392830022054}
+  - {fileID: -6064446502631626776}
+  - {fileID: 3063436422446097584}
+  - {fileID: -7667219621001454751}
+  - {fileID: 5993853012149329947}
+  - {fileID: 5771331415584087994}
+  - {fileID: -9137425873474723590}
+  - {fileID: 7433964690990927029}
+  - {fileID: 8874679045093020174}
+  - {fileID: -5379195392196245275}
+--- !u!114 &78991818030050600
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11104
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11104
+    displayName: "\uB9E4\uBD80\uB9AC\uCE7C"
+    category: 0
+    tier: 0
+    manaCost: 2
+    effectKey: PhysicalDamage
+    value: 8
+    duration: 0
+    width: 1
+    height: 3
+    description: "\uC774 \uAC80\uC73C\uB85C \uADF8\uB85C\uAE30 \uAC8C\uC774\uC9C0\uB97C
+      \uCC44\uC6B0\uBA74 \uC591\uC606 \uC801\uC5D0\uAC8C\uB3C4 \uADF8\uB85C\uAE30
+      +2."
+    shape: 1/1/1
+    weaponType: 1
+    weaponFamilyId: 11004
+  icon: {fileID: 21300000, guid: 6628a3f8d8dd49748894543ae76059c9, type: 3}
+  _attackStyle: 0
 --- !u!114 &229497843731602779
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -719,6 +1217,8 @@ MonoBehaviour:
       \uB2F4\uC2B5\uB2C8\uB2E4. \uC804\uD22C \uC911 \uC8FC\uBA38\uB2C8\uB97C \uB204\uB974\uBA74
       \uD55C \uBCD1\uC744 \uB9C8\uC2ED\uB2C8\uB2E4."
     shape: 11
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 8832527de10d55048866263a48436ff6, type: 3}
   _attackStyle: 0
 --- !u!114 &304985687408558971
@@ -747,6 +1247,8 @@ MonoBehaviour:
     description: "\uB4E4\uC5B4\uC628 \uAE38\uC744 \uBE80 \uB450 \uAC08\uB798\uB97C
       \uC704\uBD80\uD130 \uC2DC\uACC4 \uBC29\uD5A5\uC73C\uB85C \uD0D0\uC0C9\uD55C\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 0e2b79e55db5c46459331b8826c938f8, type: 3}
   _attackStyle: 0
 --- !u!114 &587271876529310024
@@ -776,6 +1278,8 @@ MonoBehaviour:
       \uD53C\uD574 6\uC744 \uB354\uD55C\uB2E4. \uB2E4\uC74C \uB0B4 \uD134\uAE4C\uC9C0
       \uB0A8\uB294\uB2E4."
     shape: 1/1/1
+    weaponType: 3
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 7861e14696a6afd48b1cfcbc4319a8b9, type: 3}
   _attackStyle: 2
 --- !u!114 &726972626281252055
@@ -805,8 +1309,41 @@ MonoBehaviour:
       \uD53C\uD574\uB9CC\uD07C \uCCAB \uD0C0\uACA9\uC5D0 \uB354\uD55C\uB2E4. \uCD5C\uB300
       +4."
     shape: 11/01
+    weaponType: 1
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 8edaa145ee090bd4b989a3897d10c8e1, type: 3}
   _attackStyle: 0
+--- !u!114 &728832819322479794
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11312
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11312
+    displayName: "\uD669\uB3D9 \uD1B1\uB2C8\uAD81"
+    category: 0
+    tier: 2
+    manaCost: 2
+    effectKey: SteelCrossbow
+    value: 11
+    duration: 0
+    width: 3
+    height: 2
+    description: "\uBE48\uCE78\uC774 \uC5C6\uC5B4\uB3C4 \uADF8\uB85C\uAE30\uB97C
+      3\uC529 \uC313\uB294\uB2E4. \uD65C\uACFC \uAC19\uC740 \uBCC0\uD658\uBB38\uC744
+      \uC4F4\uB2E4."
+    shape: 111/010
+    weaponType: 2
+    weaponFamilyId: 11012
+  icon: {fileID: 21300000, guid: 0ef171c7fb7bd2f43a420a78f7462a70, type: 3}
+  _attackStyle: 1
 --- !u!114 &1297696763539326416
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -836,6 +1373,8 @@ MonoBehaviour:
       \uB9F9\uC138\uB85C \uC9C4\uD654\uD569\uB2C8\uB2E4. \uC804\uD22C\uB2F9 \uB450
       \uBC88\uAE4C\uC9C0 \uC131\uC7A5\uD569\uB2C8\uB2E4."
     shape: 1/1
+    weaponType: 4
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 6837b664b102a0e43981a0957296196d, type: 3}
   _attackStyle: 0
 --- !u!114 &1308594623426450869
@@ -864,6 +1403,8 @@ MonoBehaviour:
     description: "\uB9C8\uB098 2 \uD68C\uBCF5. \uCD5C\uB300\uCE58\uB97C \uB118\uC9C0
       \uC54A\uB294\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: db920e0ccc95559479caa5850cb44396, type: 3}
   _attackStyle: 0
 --- !u!114 &1447970110289295162
@@ -893,6 +1434,8 @@ MonoBehaviour:
       \uB2E4\uC74C \uC0C1\uC810\uC5D0\uC11C \uBB34\uAE30 \uD6C4\uBCF4\uB97C \uD55C
       \uBC88 \uBC14\uAFBC\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: eac3eac21eb381142a5b3a3884a083c8, type: 3}
   _attackStyle: 0
 --- !u!114 &1755249151182804064
@@ -922,6 +1465,8 @@ MonoBehaviour:
       \uB0A8\uAE41\uB2C8\uB2E4. \uAC19\uC740 \uD134\uC5D0 \uB2E4\uB978 \uBB34\uAE30\uB85C
       \uADF8\uB85C\uAE30\uB97C \uB354 \uC313\uC73C\uBA74 2\uAC00 \uCD94\uAC00\uB429\uB2C8\uB2E4."
     shape: 1/1
+    weaponType: 4
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: c96448c9e1820a04387bb97ffbedeb69, type: 3}
   _attackStyle: 0
 --- !u!114 &2721721023521102768
@@ -951,6 +1496,8 @@ MonoBehaviour:
       \uBD84\uB178 1. \uCD5C\uB300 3\uAE4C\uC9C0 \uBAA8\uC544 \uD55C \uBC88\uC5D0
       \uC4F4\uB2E4. \uD55C \uACB9\uB2F9 \uD53C\uD574 +2."
     shape: 11/11/11
+    weaponType: 3
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: e8f7dcc1339aca2448b28ba73cfbf391, type: 3}
   _attackStyle: 0
 --- !u!114 &2757059254723085837
@@ -980,8 +1527,71 @@ MonoBehaviour:
       \uBC88\uC744 \uB2F9\uACA8 \uC900\uB2E4. \uB0A8\uC740 \uD69F\uC218\uB3C4 \uD558\uB098
       \uC904\uC5B4\uB4E0\uB2E4."
     shape: 1/1
+    weaponType: 4
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: cb3b9a6345f9a79419d6f1d2849a51d6, type: 3}
   _attackStyle: 2
+--- !u!114 &3063436422446097584
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11305
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11305
+    displayName: "\uC6D4\uC2DD\uC758 \uAE08\uC11C"
+    category: 0
+    tier: 2
+    manaCost: 2
+    effectKey: Burn
+    value: 6
+    duration: 2
+    width: 2
+    height: 2
+    description: "\uD654\uC0C1 6\uC744 \uB450 \uD134 \uC900\uB2E4. \uC774\uBBF8 \uD0C0\uBA74
+      \uC591\uC606\uC5D0\uB3C4 \uD654\uC0C1 2\uB97C \uB450 \uD134 \uC900\uB2E4."
+    shape: 11/11
+    weaponType: 1
+    weaponFamilyId: 11005
+  icon: {fileID: 21300000, guid: 40ba1420189d5ae40929cff2a718d523, type: 3}
+  _attackStyle: 2
+--- !u!114 &3155452211336964939
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11101
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11101
+    displayName: "\uC2E0\uBCD1\uC758 \uAC80"
+    category: 0
+    tier: 0
+    manaCost: 1
+    effectKey: PhysicalDamage
+    value: 5
+    duration: 0
+    width: 1
+    height: 2
+    description: "\uAC19\uC740 \uC801\uC744 \uC5F0\uC18D\uC73C\uB85C \uBCA0\uBA74
+      \uB450 \uBC88\uC9F8 \uBCA0\uAE30\uC5D0 \uD53C\uD574 +2. \uD134\uB2F9 \uD55C
+      \uBC88."
+    shape: 1/1
+    weaponType: 1
+    weaponFamilyId: 11001
+  icon: {fileID: 21300000, guid: 62a032ca19a600140a4bfb35622cbead, type: 3}
+  _attackStyle: 0
 --- !u!114 &3303216154417982135
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1008,6 +1618,8 @@ MonoBehaviour:
     description: "\u3131\uC790 \uC548\uCABD \uD55C \uCE78\uC744 \uBE44\uC6B0\uBA74
       \uC591\uC606 \uC801\uC5D0\uAC8C\uB3C4 \uD53C\uD574 4\uC529 \uC900\uB2E4."
     shape: 11/10/10
+    weaponType: 3
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 80e61119ee30f4f4bbde73567ee1f18d, type: 3}
   _attackStyle: 0
 --- !u!114 &3523791761243547372
@@ -1036,6 +1648,8 @@ MonoBehaviour:
     description: "\uB0B4 \uD134\uC774 \uB3CC\uC544\uC62C \uB54C \uB9C8\uB098\uB97C
       1 \uB354 \uD68C\uBCF5\uD55C\uB2E4. \uCD5C\uB300\uCE58\uB294 \uADF8\uB300\uB85C\uB2E4."
     shape: 1/1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 90611c30e614bce4d936b6aba12573ca, type: 3}
   _attackStyle: 0
 --- !u!114 &3605701102526697656
@@ -1065,6 +1679,8 @@ MonoBehaviour:
       \uBE48\uCE78\uC774 \uC788\uC73C\uBA74 \uCCAB \uD53C\uACA9\uC5D0 \uBC29\uC5B4\uB3C4
       +4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 7432b491556798f498c214c7c7e63100, type: 3}
   _attackStyle: 0
 --- !u!114 &3688465219340877945
@@ -1095,6 +1711,8 @@ MonoBehaviour:
       \uADF8\uB300\uB85C, \uC885\uB958\uAC00 \uD558\uB098 \uB298 \uB54C\uB9C8\uB2E4
       \uC9C1\uACA9 +20%."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 037e8194f6f96d34d89a01b2375559a5, type: 3}
   _attackStyle: 0
 --- !u!114 &3953117869032862601
@@ -1124,8 +1742,41 @@ MonoBehaviour:
       3\uC529 \uC313\uB294\uB2E4. \uD65C\uACFC \uAC19\uC740 \uBCC0\uD658\uBB38\uC744
       \uC4F4\uB2E4."
     shape: 111/010
+    weaponType: 2
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: edb2b0bc470b4854bb0287e8a784b16f, type: 3}
   _attackStyle: 1
+--- !u!114 &4079009616529061471
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11301
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11301
+    displayName: "\uC655\uC758 \uC11C\uC57D"
+    category: 0
+    tier: 2
+    manaCost: 1
+    effectKey: PhysicalDamage
+    value: 8
+    duration: 0
+    width: 1
+    height: 2
+    description: "\uAC19\uC740 \uC801\uC744 \uC5F0\uC18D\uC73C\uB85C \uBCA0\uBA74
+      \uB450 \uBC88\uC9F8 \uBCA0\uAE30\uC5D0 \uD53C\uD574 +2. \uD134\uB2F9 \uD55C
+      \uBC88."
+    shape: 1/1
+    weaponType: 1
+    weaponFamilyId: 11001
+  icon: {fileID: 21300000, guid: 467e66168de94f44fb1110d8c74fe087, type: 3}
+  _attackStyle: 0
 --- !u!114 &4298736732888782560
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1152,6 +1803,8 @@ MonoBehaviour:
     description: "\uAC19\uC740 \uC5F4 \uBB34\uAE30\uC758 \uCCAB \uC9C1\uACA9\uC5D0
       \uD53C\uD574 +1. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 6064104b952eac3498217b8f26034f88, type: 3}
   _attackStyle: 0
 --- !u!114 &4520602700754034811
@@ -1180,6 +1833,8 @@ MonoBehaviour:
     description: "\uBCC0\uC774 \uB2FF\uB294 \uBB34\uAE30\uC758 \uCCAB \uC9C1\uACA9\uC5D0
       \uD53C\uD574 +3. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 75cc83fe47b814148adea66a19210e26, type: 3}
   _attackStyle: 0
 --- !u!114 &4620894734473954361
@@ -1209,6 +1864,8 @@ MonoBehaviour:
       \uB2E4\uC74C \uC0C1\uC810\uAE4C\uC9C0 \uC62E\uAE30\uAC70\uB098 \uBC84\uB9AC\uAC70\uB098
       \uBA39\uC77C \uC218 \uC5C6\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: ddbdc2f9a6671b944ba54fc6f540fc07, type: 3}
   _attackStyle: 0
 --- !u!114 &4673610821863603228
@@ -1238,6 +1895,8 @@ MonoBehaviour:
       \uD6A8\uACFC\uB97C \uC900\uB2E4. \uCCAB \uCE78\uC740 \uD654\uC0C1, \uB458\uC9F8\uB294
       \uADF8\uB85C\uAE30, \uC14B\uC9F8\uBD80\uD130 \uC57D\uD654."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 7972bd41ae5ac9e4f8d8c348b74a5248, type: 3}
   _attackStyle: 0
 --- !u!114 &4952400353173068729
@@ -1267,6 +1926,8 @@ MonoBehaviour:
       \uC801\uC744 \uB9DE\uD788\uBA74 \uC774\uBC88 \uD134 \uB2E4\uC74C \uD55C \uD0C0\uB3C4
       \uBC29\uC5B4\uB97C \uB6AB\uB294\uB2E4."
     shape: 1
+    weaponType: 4
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: dc0143572af9b82439c4372bc58acfb9, type: 3}
   _attackStyle: 2
 --- !u!114 &5170078354862429772
@@ -1295,6 +1956,8 @@ MonoBehaviour:
     description: "\uB450 \uD134 \uB3D9\uC548 \uB9E4 \uD134 \uCCAB \uC9C1\uC811 \uACF5\uACA9\uC5D0
       \uD53C\uD574 +3."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 01041f1ce902cbb48834c322af5d896a, type: 3}
   _attackStyle: 0
 --- !u!114 &5211494345742033177
@@ -1330,6 +1993,8 @@ MonoBehaviour:
       \uC801\uC5D0\uAC8C \uC9C1\uACA9 \uD53C\uD574\uB97C \uC8FC\uBA74 35% \uD655\uB960\uB85C
       \uCEA1\uB2C8\uB2E4."
     shape: 111/010/010
+    weaponType: 4
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: c1cd146b0d924664eb4824ca1371ba2b, type: 3}
   _attackStyle: 0
 --- !u!114 &5518147606159947278
@@ -1358,7 +2023,40 @@ MonoBehaviour:
     description: "\uCCB4\uB825 10 \uD68C\uBCF5. \uB9C8\uC2DC\uBA74 \uADF8 \uC790\uB9AC\uAC00
       \uBE48\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: b00f9477715f8d146a4144740f6a8235, type: 3}
+  _attackStyle: 0
+--- !u!114 &5771331415584087994
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11210
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11210
+    displayName: "\uACF5\uC131 \uB9DD\uCE58"
+    category: 0
+    tier: 1
+    manaCost: 3
+    effectKey: SiegeHammer
+    value: 13
+    duration: 0
+    width: 3
+    height: 3
+    description: "\uD55C \uBC88\uC5D0 \uADF8\uB85C\uAE30 6\uC744 \uCC44\uC6B4\uB2E4.
+      \uAC8C\uC774\uC9C0\uAC00 4 \uC774\uC0C1\uC778 \uC801\uC758 \uB2E4\uC74C \uD589\uB3D9\uC744
+      \uB04A\uB294\uB2E4."
+    shape: 111/010/010
+    weaponType: 2
+    weaponFamilyId: 11010
+  icon: {fileID: 21300000, guid: 36c36f1e4135ef542bf84931084a1cde, type: 3}
   _attackStyle: 0
 --- !u!114 &5800151876884896245
 MonoBehaviour:
@@ -1387,8 +2085,41 @@ MonoBehaviour:
       \uB2E4\uC74C\uC5D0 \uB2E4\uB978 \uBB34\uAE30\uB098 \uAE30\uBCF8 \uACF5\uACA9\uC73C\uB85C
       \uCE58\uBA74 \uD53C\uD574 +3."
     shape: 1/1
+    weaponType: 4
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: b3c7fa46745688b4fa45733967ab4b70, type: 3}
   _attackStyle: 2
+--- !u!114 &5993853012149329947
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11306
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11306
+    displayName: "\uBC24\uC758 \uC1A1\uACF3\uB2C8"
+    category: 0
+    tier: 2
+    manaCost: 2
+    effectKey: PhysicalDamage
+    value: 14
+    duration: 0
+    width: 1
+    height: 2
+    description: "\uD45C\uC2DD\uC744 \uB0A8\uAE34\uB2E4. \uC774\uBC88 \uD134 \uB2E4\uC74C
+      \uC9C1\uACA9\uC73C\uB85C \uC606 \uC801\uC744 \uCE58\uBA74 \uCCAB \uC801\uC5D0\uAC8C
+      \uD53C\uD574 4."
+    shape: 1/1
+    weaponType: 2
+    weaponFamilyId: 11006
+  icon: {fileID: 21300000, guid: c57c543f382f78d45a2f3879aed3ff38, type: 3}
+  _attackStyle: 0
 --- !u!114 &6156151085284090465
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1416,6 +2147,8 @@ MonoBehaviour:
       \uB450 \uBC88\uC9F8 \uBCA0\uAE30\uC5D0 \uD53C\uD574 +2. \uD134\uB2F9 \uD55C
       \uBC88."
     shape: 1/1
+    weaponType: 1
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 62a032ca19a600140a4bfb35622cbead, type: 3}
   _attackStyle: 0
 --- !u!114 &6635151993559404373
@@ -1445,6 +2178,8 @@ MonoBehaviour:
       \uAC8C\uC774\uC9C0\uAC00 4 \uC774\uC0C1\uC778 \uC801\uC758 \uB2E4\uC74C \uD589\uB3D9\uC744
       \uB04A\uB294\uB2E4."
     shape: 111/010/010
+    weaponType: 2
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 36c36f1e4135ef542bf84931084a1cde, type: 3}
   _attackStyle: 0
 --- !u!114 &6874636134040342036
@@ -1473,6 +2208,8 @@ MonoBehaviour:
     description: "\uB9E4 \uD134 \uAC19\uC740 \uAC00\uB85C\uC904\uC5D0\uC11C \uCC98\uC74C
       \uBC29\uD328\uB97C \uC4F0\uBA74 \uBC29\uC5B4\uB3C4\uB97C 4 \uB354 \uC5BB\uC2B5\uB2C8\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 6a2d4949bcf664040972d6260d151280, type: 3}
   _attackStyle: 0
 --- !u!114 &6903065684209148536
@@ -1501,8 +2238,71 @@ MonoBehaviour:
     description: "\uB9E4 \uD134 \uAC19\uC740 \uAC00\uB85C\uC904\uC5D0\uC11C \uCC98\uC74C
       \uBC29\uD328\uB97C \uC4F0\uBA74 \uBC29\uC5B4\uB3C4\uB97C 3 \uB354 \uC5BB\uC2B5\uB2C8\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: a437ef436bd95084b8448d1efac6f423, type: 3}
   _attackStyle: 0
+--- !u!114 &7433964690990927029
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11307
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11307
+    displayName: "\uBD88\uC0AC\uC870\uC758 \uB0A0\uAC1C"
+    category: 0
+    tier: 2
+    manaCost: 3
+    effectKey: PhysicalDamage
+    value: 24
+    duration: 0
+    width: 2
+    height: 3
+    description: "\uC801\uC5D0\uAC8C \uB9DE\uC544 \uCCB4\uB825\uC774 \uC904\uBA74
+      \uBD84\uB178 1. \uCD5C\uB300 3\uAE4C\uC9C0 \uBAA8\uC544 \uD55C \uBC88\uC5D0
+      \uC4F4\uB2E4. \uD55C \uACB9\uB2F9 \uD53C\uD574 +2."
+    shape: 11/11/11
+    weaponType: 3
+    weaponFamilyId: 11007
+  icon: {fileID: 21300000, guid: e8f7dcc1339aca2448b28ba73cfbf391, type: 3}
+  _attackStyle: 0
+--- !u!114 &7807815392830022054
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11105
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11105
+    displayName: "\uBD88\uC528\uC758 \uC11C"
+    category: 0
+    tier: 0
+    manaCost: 2
+    effectKey: Burn
+    value: 4
+    duration: 2
+    width: 2
+    height: 2
+    description: "\uD654\uC0C1 4\uB97C \uB450 \uD134 \uC900\uB2E4. \uC774\uBBF8 \uD0C0\uBA74
+      \uC591\uC606\uC5D0\uB3C4 \uD654\uC0C1 2\uB97C \uB450 \uD134 \uC900\uB2E4."
+    shape: 11/11
+    weaponType: 1
+    weaponFamilyId: 11005
+  icon: {fileID: 21300000, guid: 52cef1c8e01cf6b489231f608769b3c4, type: 3}
+  _attackStyle: 2
 --- !u!114 &8184365820656554221
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1530,6 +2330,8 @@ MonoBehaviour:
       \uCC44\uC6B0\uBA74 \uC591\uC606 \uC801\uC5D0\uAC8C\uB3C4 \uADF8\uB85C\uAE30
       +2."
     shape: 1/1/1
+    weaponType: 1
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: ff4f4af71ea86354593465f1a3efbad0, type: 3}
   _attackStyle: 0
 --- !u!114 &8416819072622248506
@@ -1558,6 +2360,8 @@ MonoBehaviour:
     description: "\uBCC0\uC774 \uB2FF\uB294 \uBB34\uAE30\uC758 \uCCAB \uC9C1\uACA9\uC5D0
       \uD53C\uD574 +1. \uD134\uB2F9 \uD55C \uBC88."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 48e4fc44138596249b8636b80ac7aaaa, type: 3}
   _attackStyle: 0
 --- !u!114 &8453663007834047984
@@ -1586,8 +2390,71 @@ MonoBehaviour:
     description: "\uC804\uD22C \uC804\uC5D0 \uB3CC\uB824\uC11C \uC5F0\uACB0\uC744
       \uC9C1\uAC01\uC73C\uB85C \uAEBE\uB294\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: dbeb79ecf9558704fa23a53ee146f1b9, type: 3}
   _attackStyle: 0
+--- !u!114 &8713146162296103244
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11311
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11311
+    displayName: "\uD3ED\uD48D\uC758 \uB208"
+    category: 0
+    tier: 2
+    manaCost: 2
+    effectKey: WindBow
+    value: 11
+    duration: 0
+    width: 1
+    height: 3
+    description: "\uBC1C\uC0AC \uBC29\uD5A5\uC758 \uC5F4\uB9B0 \uBE48\uCE78 \uD558\uB098\uB9C8\uB2E4
+      \uD53C\uD574 +1."
+    shape: 1/1/1
+    weaponType: 1
+    weaponFamilyId: 11011
+  icon: {fileID: 21300000, guid: 845d14bdb1df3ec4891bed2f809f56cd, type: 3}
+  _attackStyle: 1
+--- !u!114 &8874679045093020174
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_11308
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 11308
+    displayName: "\uB2EC\uC758 \uBA54\uC544\uB9AC"
+    category: 0
+    tier: 2
+    manaCost: 2
+    effectKey: ArcaneDamage
+    value: 11
+    duration: 3
+    width: 1
+    height: 3
+    description: "\uC5EC\uC6B4 \uB450 \uACB9\uC73C\uB85C \uB2E4\uC74C \uC9C1\uACA9\uC5D0
+      \uD53C\uD574 6\uC744 \uB354\uD55C\uB2E4. \uB2E4\uC74C \uB0B4 \uD134\uAE4C\uC9C0
+      \uB0A8\uB294\uB2E4."
+    shape: 1/1/1
+    weaponType: 3
+    weaponFamilyId: 11008
+  icon: {fileID: 21300000, guid: 7861e14696a6afd48b1cfcbc4319a8b9, type: 3}
+  _attackStyle: 2
 --- !u!114 &8902709139338933954
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1614,6 +2481,8 @@ MonoBehaviour:
     description: "\uBC1C\uC0AC \uBC29\uD5A5\uC758 \uC5F4\uB9B0 \uBE48\uCE78 \uD558\uB098\uB9C8\uB2E4
       \uD53C\uD574 +1."
     shape: 1/1/1
+    weaponType: 1
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: aebeb4d27ce56354ebb4ec5802b858c0, type: 3}
   _attackStyle: 1
 --- !u!114 &8967345735991286779
@@ -1643,5 +2512,7 @@ MonoBehaviour:
       \uBB34\uAE30\uAC00 \uC313\uB294 \uADF8\uB85C\uAE30\uAC00 2 \uB298\uC5B4\uB0A9\uB2C8\uB2E4.
       \uD134\uB9C8\uB2E4 \uD55C \uBC88 \uBC1C\uB3D9\uD569\uB2C8\uB2E4."
     shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 229841a6a5378da42b62665e936cab18, type: 3}
   _attackStyle: 0

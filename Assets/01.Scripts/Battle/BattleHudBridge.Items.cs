@@ -40,7 +40,7 @@ public sealed partial class BattleHudBridge
         echo = match.Pack.Echo;
         charges.Clear();
         foreach (var entry in match.Pack.Inventory.Items)
-            if (entry.Record.id==11007) charges[entry] = match.Pack.Rage(entry);
+            if (entry.Record.FamilyId==11007) charges[entry] = match.Pack.Rage(entry);
         exposedSlots.Clear();
         foreach (var enemy in match.Enemies)
             if (!enemy.IsDead && match.Pack.Condition(enemy.Slot) is { Exposed: true })

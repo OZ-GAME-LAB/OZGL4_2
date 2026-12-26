@@ -48,7 +48,7 @@ namespace GameLab.UI
                     if(!effects.TryGetValue(record.id,out var key))effects[record.id]=key=record.Effect;
                     if(key==EffectKey.GamblerDie && !pack.Spent(item) && pack.ChosenWeapon(item) is { } chosen)
                         lucky[chosen]=lucky.TryGetValue(chosen,out int n)?n+1:1;
-                    if(record.id==11007 && !pack.IsBerserker)items[item]=new State(Mark.Rage,pack.Rage(item));
+                    if(record.FamilyId==11007 && !pack.IsBerserker)items[item]=new State(Mark.Rage,pack.Rage(item));
                     else if(key==EffectKey.RemedyPouch)items[item]=new State(Mark.Bottles,item.Bottles);
                     else if(key==EffectKey.SealedPact)items[item]=new State(Mark.Locked);
                     else if(pack.TurnSpent(item,key))items[item]=new State(Mark.Spent);

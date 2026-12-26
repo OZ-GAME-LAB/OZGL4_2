@@ -11,7 +11,7 @@ public sealed class InventoryActions
     public const int MaxEnhancement = 3;
 
     public static bool ChangesEffect(ItemRecord data) => data.category == ItemCategory.Weapon &&
-        data.id is 11001 or 11002 or 11003 or 11004 or 11005 or 11006 or 11007
+        data.FamilyId is 11001 or 11002 or 11003 or 11004 or 11005 or 11006 or 11007
             or 11008 or 11009 or 11010 or 11011 or 11012 or 11013 or 11014;
 
     // 연계와 대상 보정 전의 장비 수치

@@ -53,7 +53,7 @@ namespace GameLab.UI
                 (item.Awakened && player.CurrentMp<=0) ||
                 (plan.steps.Count==0 && plan.cost==0) ? -1 : plan.cost;
             forecast.Begin(entry,item,mana);
-            if (pack.IsBerserker && d.id==11007)
+            if (pack.IsBerserker && d.FamilyId==11007)
                 forecast.Rule.text=item.Enhancement>0
                     ? "쌓은 분노를 모두 씁니다.\n한 칸당 피해 +10% (최소 2).\n3칸을 쓰면 1칸이 남습니다."
                     : "쌓은 분노를 모두 씁니다.\n한 칸당 피해 +10% (최소 2).\n3칸을 쓰면 마나 1을 돌려받습니다.";
@@ -136,7 +136,7 @@ namespace GameLab.UI
             string stat=d.Effect switch {
                 EffectKey.WindBow=>$"빈칸 {hit.path.open}개  <color=#FFDB98>+{hit.path.open}</color>",
                 EffectKey.Censer=>pack.Condition(slot).Burn>0?"화상 추가 발동":"화상 없음",
-                _ when d.id==11007=>$"분노 {pack.Rage(item)} / 3",
+                _ when d.FamilyId==11007=>$"분노 {pack.Rage(item)} / 3",
                 _ when hit.stagger>0=>$"그로기 +{hit.stagger}",
                 _=>""
             };

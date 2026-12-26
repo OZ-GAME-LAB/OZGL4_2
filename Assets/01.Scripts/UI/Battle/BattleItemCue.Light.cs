@@ -33,11 +33,83 @@ namespace GameLab.UI
                 case Gesture.Cast:Spell(vh,t);break;
                 case Gesture.Drink:Pour(vh,t);break;
             }
+            if(bound && entry.source.Record.WeaponTier >= 2)
+                TierLight(vh, t, entry.source.Record.WeaponTier);
             if(routed)TracePath(vh,t-BranchStart);
             if(gems.Count>0 && bound && t<.54f)DrawRelay(vh,t);
             if(bound)Charges(vh,t);
             if(bound && rewardItem!=null)RewardLight(vh,t-ContactAt);
             if(!InfiniteStrike)ContactFx(vh,t-ContactAt);
+        }
+
+        // 가방 안의 무기에 붙는 잔광. 공격 판정·발사 시점·화면 밖 타격 연출과 분리한다.
+        void TierLight(VertexHelper vh, float t, int tier)
+        {
+            bool final = tier == 3;
+            float age = t - (gesture == Gesture.Shot ? Launch : ContactAt);
+            float pulse = Beat(age, 0, .14f, final ? .245f : .17f);
+            if (pulse < .01f) return;
+            // 도감의 2티어 은청색과 3티어 금색을 타격 직전부터 구분한다.
+            Color ink = final ? new Color32(255,158,47,255) : new Color32(80,192,255,255);
+            Vector2 point;
+            if (gesture == Gesture.Blade)
+            {
+                var tr = source.icon.rectTransform;
+                Vector2 hand = rectTransform.InverseTransformPoint(tr.TransformPoint(localGrip));
+                point = rectTransform.InverseTransformPoint(tr.TransformPoint(localEdge));
+                var along = point - hand;
+                float axis = Atan2(along.x, along.y) * Rad2Deg;
+                float sweep = (strike - windup) * (1 - Step(0, .23f, age));
+                if (Dagger)
+                {
+                    var side = Vector2.Perpendicular(along.normalized) * (.18f * pitch);
+                    Ray(vh, point + side, hand + side * .42f, pitch * .076f, ink, pulse);
+                    if (final) Ray(vh, point - side, hand - side * .42f, pitch * .064f, gold, pulse);
+                }
+                else
+                {
+                    Arc(vh, hand, along.magnitude * .775f, axis + sweep * .92f, axis, 1, pitch * .122f, ink, pulse);
+                    if (final)
+                        Arc(vh, hand, along.magnitude * .63f, axis + sweep * .72f, axis, 1, pitch * .082f, gold, pulse);
+                }
+            }
+            else if (gesture == Gesture.Shot)
+            {
+                point = muzzle;
+                var side = Vector2.Perpendicular(shotAxis);
+                float reach = pitch * (.26f + .51f * Step(-.14f, .12f, age));
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    var wing = point + side * (sign * pitch * .38f);
+                    Ray(vh, wing - shotAxis * reach, point, .078f * pitch, ink, pulse);
+                    if (final) Ray(vh, wing, point + shotAxis * reach, .055f * pitch, gold, pulse);
+                }
+            }
+            else if (gesture == Gesture.Cast)
+            {
+                point = SpellFocus();
+                float r = pitch * Lerp(.39f, .77f, Step(-.14f, .22f, age));
+                for (int i = 0; i < 3; i++)
+                {
+                    float a = i * 120 + 320 * age;
+                    Arc(vh, point, r, a, a + 113, 1, pitch * .115f, ink, pulse);
+                    if (final) Star(vh, point + Dir(a) * r, pitch * .20f, gold, pulse, -a);
+                }
+            }
+            else return;
+            if (gesture == Gesture.Blade && Heavy && latched) point = impactPoint;
+            Star(vh, point, pitch * (final ? .41f : .32f), ink, pulse, final ? 27 : -18);
+            if (!final) return;
+            float bloom = Peak(-.082f, .035f, .235f, age);
+            if (bloom < .01f) return;
+            float spread = Ease((age + .055f) / .25f);
+            for (int i = 0; i < 5; i++)
+            {
+                var dir = Dir(72 * i + 24);
+                var at = point + dir * (pitch * (.28f + .46f * spread));
+                Ray(vh, at, at - dir * (.31f * pitch), .062f * pitch, ink, bloom);
+                Glint(vh, at, pitch * .14f, gold, bloom);
+            }
         }
 
         BagItem rewardItem;

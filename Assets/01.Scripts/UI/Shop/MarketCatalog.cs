@@ -114,7 +114,7 @@ namespace GameLab.UI
                 case EffectKey.RemedyPouch when b.id == 14001 && source.Bottles < a.value:
                     return Link.Sequence;
             }
-            return a.id == 11015 && (b.id is 11004 or 11012) ? Link.Sequence : Link.None;
+            return a.id == 11015 && (b.FamilyId is 11004 or 11012) ? Link.Sequence : Link.None;
         }
 
         // 발동할 무기가 없는 룰렛과 직격 보너스를 받을 수 없는 무기는 제외.
@@ -136,7 +136,7 @@ namespace GameLab.UI
                 case Link.Gate: return ItemLinks.Shot(grid, target).gate == source;
                 case Link.Neighbours:
                     var weapons = ItemLinks.NearbyWeapons(grid, source);
-                    return weapons.Contains(target) && weapons.Any(w => w.Record.id != target.Record.id);
+                    return weapons.Contains(target) && weapons.Any(w => w.Record.FamilyId != target.Record.FamilyId);
                 case Link.Touch: return ItemLinks.Contact(source, target);
                 case Link.Line: return InventoryActions.Affects(source, target);
                 case Link.Ruby: return ItemLinks.Trace(grid, source).Contains(target);

@@ -57,7 +57,7 @@ namespace OZGL4.BattleCore
         public bool Spent(BagItem gem) => spent.Contains(gem) || (amberUsed && gem.Record.Effect==EffectKey.WedgeAmber);
         // public int Rage(BagItem item) => anger.TryGetValue(item,out int stacks) ? stacks : 0;
         public int Rage(BagItem item) => IsBerserker
-            ? (ItemLinks.Direct(item) && (item.Record.id == 11007 || fury == 3) ? fury : 0)
+            ? (ItemLinks.Direct(item) && (item.Record.FamilyId == 11007 || fury == 3) ? fury : 0)
             : anger.TryGetValue(item,out int stacks) ? stacks : 0;
         public int Echo => echo;
         internal bool TurnSpent(BagItem item,EffectKey effect) => effect switch {
@@ -126,7 +126,7 @@ namespace OZGL4.BattleCore
             // if (hp<=0) return;
             if (IsBerserker || hp<=0) return;
             foreach(var item in bag.Items)
-                if(item.Record.id==11007) anger[item]=Math.Min(3,Rage(item)+1);
+                if(item.Record.FamilyId==11007) anger[item]=Math.Min(3,Rage(item)+1);
         }
 
         internal void BeginTurn()
@@ -159,7 +159,7 @@ namespace OZGL4.BattleCore
         }
 
         static List<IGrouping<int,BagItem>> GroupWeapons(IEnumerable<BagItem> weapons) =>
-            weapons.GroupBy(i=>i.Record.id).ToList();
+            weapons.GroupBy(i=>i.Record.FamilyId).ToList();
 
         static int WheelPercent(BagItem wheel, int types) => 100 + wheel.Record.value * (types - 1);
         BagItem Roll(List<IGrouping<int,BagItem>> options)

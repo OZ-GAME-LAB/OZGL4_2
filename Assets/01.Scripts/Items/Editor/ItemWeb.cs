@@ -70,7 +70,7 @@ internal sealed class ItemWeb
         return ItemTable.Read(ItemTable.ParseCsv(await Request(address)));
     }
 
-    private async Task<ItemTable> Call(List<ItemRecord> changes)
+    private async Task<ItemTable> Call(ItemTable source, List<ItemRecord> changes)
     {
         // header: 웹 앱은 이 열 이름 목록으로 시트 1행을 확인하고 그 열 개수만큼 읽고 쓴다.
         // 열 구성은 ItemTable.Header 에만 있으므로, 열을 바꿔도 Apps Script 는 그대로 둔다.
@@ -81,23 +81,20 @@ internal sealed class ItemWeb
         if (changes != null)
         {
             payload["revision"] = revision;
-            payload["rows"] = JArray.FromObject(changes.Select(ItemTable.Cells).ToArray());
+            payload["rows"] = JArray.FromObject(changes.Select(source.Cells).ToArray());
         }
         var result = JObject.Parse(await Request(endpoint, payload));
         if ((bool?)result["ok"] != true) throw new IOException((string)result["error"] ?? "웹 앱 응답 오류");
         revision = (string)result["revision"];
-        var table = ItemTable.Read(result["rows"].ToObject<string[][]>(), true);
-        if (table.LastRow > 0 && !table.HasShapeColumn)
-            throw new IOException("웹 앱이 shape 열을 반환하지 않습니다. Item 탭의 L1 헤더를 확인하세요.");
-        return table;
+        return ItemTable.Read(result["rows"].ToObject<string[][]>(), true);
     }
 
-    public Task<ItemTable> Read() => Call(null);
+    public Task<ItemTable> Read() => Call(null, null);
 
-    public async Task Write(ItemTable previous, List<ItemRecord> changes)
+    public async Task Write(ItemTable source, List<ItemRecord> changes)
     {
-        var saved = await Call(changes);
-        if (changes.Any(r => !saved.Items.TryGetValue(r.id, out var actual) || !actual.Equals(r)))
+        var saved = await Call(source, changes);
+        if (!saved.HasAttackStyle || changes.Any(r => !source.Matches(saved, r.id)))
             throw new IOException("저장 결과가 다릅니다. 다시 비교하세요.");
     }
 }

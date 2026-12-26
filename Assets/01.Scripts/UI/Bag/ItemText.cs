@@ -86,7 +86,7 @@ namespace GameLab.UI
                 EffectKey.SealBuff=>"선택한 적이 이번 턴에 받는\n첫 강화를 막습니다.",
                 EffectKey.MassWeaken=>$"이번 턴에 모든 적의 공격력을\n{amount} 낮춥니다.",
                 EffectKey.Burn=>$"{d.duration}턴 동안 화상 피해를 {amount}씩 줍니다.\n이미 불붙은 적을 맞히면 양옆 적도\n{(plus?3:2)}턴 동안 불이 붙습니다.",
-                _=>d.id switch {
+                _=>d.FamilyId switch {
                     11001=>$"같은 적을 연속으로 베면\n두 번째 피해가 {(plus?4:2)} 증가합니다.\n턴마다 한 번 발동합니다.",
                     11002=>plus?"여운 1겹이 다음 내 턴까지 남아\n다음 직격에 피해를 3 더합니다.":"이번 턴에 여운 1겹을 남겨\n다음 직격에 피해를 3 더합니다.",
                     11003=>plus?"방어를 무시합니다. 첫 공격으로\n방어를 뚫으면 그로기 +2.\n다음 직격도 방어를 무시합니다.":"적의 방어를 무시합니다.\n방어 중인 적을 맞히면\n다음 직격도 방어를 무시합니다.",
@@ -117,7 +117,7 @@ namespace GameLab.UI
         }
 
         internal static bool ShowTier(ItemRecord d) =>
-            d.category is ItemCategory.Armor or ItemCategory.Gem or ItemCategory.Support;
+            d.IsTierWeapon || d.category is ItemCategory.Armor or ItemCategory.Gem or ItemCategory.Support;
 
         internal static string Category(ItemRecord d) => d.category switch
         {
@@ -130,12 +130,20 @@ namespace GameLab.UI
             _ => string.Empty
         };
 
+        internal static string UnlockTiers(ItemRecord d) => WeaponTiers.First(d.weaponType) switch
+        {
+            1 => "1~3티어",
+            2 => "2~3티어",
+            3 => "3티어",
+            _ => ""
+        };
+
         internal static string Tier(ItemRecord d) => $"{(int)d.tier + 1}티어";
         internal static string Type(ItemRecord d) =>
             ShowTier(d) ? $"{Category(d)}   ·   {Tier(d)}" : Category(d);
 
-        internal static string Compact(ItemRecord d) => d.id switch {
-            11001=>"연속 베기 +2",11002=>"여운 +1",11003=>"방어 관통",11004=>"그로기 확산",11005=>"화상 4 × 2",
+        internal static string Compact(ItemRecord d) => d.FamilyId switch {
+            11001=>"연속 베기 +2",11002=>"여운 +1",11003=>"방어 관통",11004=>"그로기 확산",11005=>$"화상 {d.value} × {d.duration}",
             11006=>"표식 피해 4",11007=>"분노당 +2",11008=>"여운 +2",11009=>"양옆 피해 4",11010=>"그로기 6",
             11011=>"빈칸당 +1",11012=>"그로기 3",11013=>"막은 피해 추가",11014=>"화상 1회 당김",
             11015=>"울림으로 그로기 +2",11016=>"인접 보석으로 성장 · 채굴",11017=>Gauntlet.Progress(d.value),
@@ -160,7 +168,7 @@ namespace GameLab.UI
             _=>$"기본 피해 {value}"
         };
 
-        static string Trait(ItemRecord data,bool plus) => data.id switch {
+        static string Trait(ItemRecord data,bool plus) => data.FamilyId switch {
             11001=>plus?"연속 베기 +4":"연속 베기 +2",
             11002=>plus?"다음 내 턴까지 여운":"이번 턴에만 여운",
             11003=>plus?"첫 방어 관통 시 그로기 +2":"방어 관통",
@@ -188,7 +196,7 @@ namespace GameLab.UI
             {
                 before=Trait(data,false);
                 after=Trait(data,true);
-                note=data.id switch {
+                note=data.FamilyId switch {
                     11004=>"그로기를 일으키면 양옆 적에게 적용",
                     11005=>"이미 화상인 적을 공격하면 양옆으로 확산",
                     11009=>"낫 안쪽 한 칸을 비워 두면 발동",

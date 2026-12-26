@@ -3067,6 +3067,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
   vertical: 0
+  vignette: 0
   start: 0
   end: 1
 --- !u!1 &1374691641725754274
@@ -10978,6 +10979,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
   vertical: 0
+  vignette: 0
   start: 0.18
   end: 0.18
 --- !u!1 &4510758840953496061
@@ -12852,6 +12854,10 @@ MonoBehaviour:
   remainder: {fileID: 6418788089232115422}
   notice: {fileID: 5053841461400262767}
   lockedCount: {fileID: 5806469689886260725}
+  offerIntro: {fileID: 1885112814131794284}
+  offerTarget: {fileID: 7004960057533920325}
+  confirmLabel: {fileID: 6754306522125432493}
+  completeNote: {fileID: 1229912364351455517}
   accountLabels: {fileID: 8378354897768062603}
   locks:
   - {fileID: 3776594661867143765}
@@ -14009,6 +14015,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
   vertical: 0
+  vignette: 0
   start: 0.19
   end: 0.19
 --- !u!1 &5925237442282740486
@@ -17974,6 +17981,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
   vertical: 0
+  vignette: 0
   start: 1
   end: 0
 --- !u!1 &7805202171241791408
@@ -19957,6 +19965,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.EdgeFeather
   vertical: 0
+  vignette: 0
   start: 0.18
   end: 0.18
 --- !u!1 &8933523823942022058

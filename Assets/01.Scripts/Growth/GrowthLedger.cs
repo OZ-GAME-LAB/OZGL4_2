@@ -149,12 +149,15 @@ namespace OZGL4.Growth
 
         // ───────────── 아이템 해금 ─────────────
 
-        public bool IsUnlocked(int itemId) =>
-            catalog.FindUnlock(itemId) == null || (TryLoad(out _, out GrowthSave save) && save.Owns(itemId));
+        public bool IsUnlocked(int itemId)
+        {
+            itemId = WeaponTiers.UnlockId(itemId);
+            return catalog.FindUnlock(itemId) == null || (TryLoad(out _, out GrowthSave save) && save.Owns(itemId));
+        }
 
         public bool TryGetPrice(int itemId, out long price)
         {
-            GrowthCatalog.Unlock data = catalog.FindUnlock(itemId);
+            GrowthCatalog.Unlock data = catalog.FindUnlock(WeaponTiers.UnlockId(itemId));
             price = data == null ? 0 : data.price;
             return data != null;
         }
@@ -162,7 +165,10 @@ namespace OZGL4.Growth
         public bool TryUnlock(int itemId, long expectedRevision, out string reason)
         {
             reason = "해금할 수 없는 아이템이에요.";
-            if (!TryGetPrice(itemId, out long price)) return false;
+            GrowthCatalog.Unlock data = catalog.FindUnlock(WeaponTiers.UnlockId(itemId));
+            if (data == null) return false;
+            itemId = data.itemId;
+            long price = data.price;
 
             reason = "해금 정보를 불러오지 못했어요.";
             if (!TryLoad(out ThreadWallet wallet, out GrowthSave save)) return false;

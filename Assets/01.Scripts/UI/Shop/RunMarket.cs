@@ -34,7 +34,7 @@ namespace GameLab.UI
         int Retail(ItemData item) => ItemSupplyTable.Price(item.Data, basePrice, tierStep, consumablePrice);
 
         internal ItemData[] NewWeapons() => ItemSupplyTable.Weapons(ui.inventory.library.entries
-            .Where(e => e.item && e.sprite && e.item.Data.category == ItemCategory.Weapon && CanStock(e.item))
+            .Where(e => e.item && e.sprite && e.item.Data.category == ItemCategory.Weapon && WeaponTiers.InSupply(e.item.Data) && CanStock(e.item))
             .Select(e => e.item), ShopProgress, marketRoll).ToArray();
 
         internal MerchantStock OpenStock(MerchantStock previous = null)
@@ -43,7 +43,7 @@ namespace GameLab.UI
             int wanted=later?stockCount.y:stockCount.x;
             int side=Mathf.Clamp(later?minimumSide.y:minimumSide.x,3,12);
             if (previous == null) Bag.ReleasePacts();
-            var pool=ui.inventory.library.entries.Where(e=>e.item && e.sprite && e.item.Data.category!=ItemCategory.Event && CanStock(e.item))
+            var pool=ui.inventory.library.entries.Where(e=>e.item && e.sprite && e.item.Data.category!=ItemCategory.Event && WeaponTiers.InSupply(e.item.Data) && CanStock(e.item))
                 .Select(e=>e.item).ToArray();
             if (!MarketCatalog.TrySelect(pool, wanted, ShopProgress, marketRoll, previous,
                     out var goods, out var recommendations)) return null;

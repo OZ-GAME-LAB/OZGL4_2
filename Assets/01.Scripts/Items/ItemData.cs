@@ -5,6 +5,7 @@ using UnityEngine;
 // 12/18 전찬우 수정 · 보조·이벤트 분류 추가, 기존 순번 유지 · AI 확인 시 사용자에게 변경 안내
 // public enum ItemCategory { Weapon, Armor, Gem, Consumable }
 public enum ItemCategory { Weapon, Armor, Gem, Consumable, Support, Event }
+public enum WeaponType { None, AllTiers, FromTier2, Tier3Only, Special }
 public enum ItemTier { Tier1, Tier2, Tier3 }
 public enum AttackStyle { Melee, Ranged, Magic } // 12/22 신영준 수정 공격 무기 분류
 
@@ -22,6 +23,14 @@ public struct ItemRecord
     [Min(1)] public int width, height;
     [TextArea] public string description;
     public string shape;
+    public WeaponType weaponType;
+    [Min(0)] public int weaponFamilyId;
+
+    // 획득·저장은 고유 id로 구분하고 전투 규칙과 해금은 원형을 공유한다.
+    public int FamilyId => IsTierWeapon ? weaponFamilyId : id;
+    public bool IsTierWeapon => category == ItemCategory.Weapon && weaponFamilyId > 0;
+    public int WeaponTier => IsTierWeapon ? (int)tier + 1 : 0;
+    public bool HasWeaponTiers => weaponType is WeaponType.AllTiers or WeaponType.FromTier2 or WeaponType.Tier3Only;
 
     /// <summary>effectKey 글자를 enum 으로 읽은 값. 알아볼 수 없는 글자면 EffectKey.Unknown</summary>
     public EffectKey Effect => EffectKeys.Parse(effectKey);
@@ -45,7 +54,6 @@ public sealed class ItemData : ScriptableObject
     public ItemRecord Data => data;
 
     // 아이템 이미지. 시트와 동기화하지 않는 Unity 전용 값이라 ItemRecord 밖에 둔다.
-    // 시트 동기화(SetData)는 data 만 바꾸므로 넣어 둔 이미지는 유지된다.
     // 여러 칸 아이템은 이 이미지를 width x height 영역 전체에 그린다.
     [SerializeField] private Sprite icon;
     public Sprite Icon => icon;
@@ -54,6 +62,10 @@ public sealed class ItemData : ScriptableObject
     public AttackStyle AttackStyle => _attackStyle;
 
 #if UNITY_EDITOR
-    public void SetData(ItemRecord record) => data = record;
+    public void SetData(ItemRecord record, AttackStyle? attackStyle = null)
+    {
+        data = record;
+        if (attackStyle.HasValue) _attackStyle = attackStyle.Value;
+    }
 #endif
 }

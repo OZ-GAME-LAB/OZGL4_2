@@ -42,7 +42,7 @@ namespace GameLab.UI
             pending?.Invoke();
         }
 
-        int Id=>entry.source.Record.id;
+        int Id=>entry.source.Record.FamilyId;
         bool Heavy=>Id is 11015 or 11016 || entry.source.Record.Effect is EffectKey.SiegeHammer or EffectKey.Flail;
         bool Dagger=>Id==11006;
         float ContactAt=>gesture switch{

@@ -14,6 +14,8 @@ namespace GameLab.UI
         public Image filterEdge, filterFace;
         public Sprite affordable, unavailable;
         public TMP_Text progress, balance, amount, action, remainder, notice, lockedCount;
+        [SerializeField] TMP_Text offerIntro, offerTarget, confirmLabel, completeNote;
+        string normalIntro, normalTarget, normalConfirm, normalComplete;
         public RectTransform accountLabels;
         public GameObject[] locks;
         [SerializeField] RectTransform unlockedMark;
@@ -30,9 +32,10 @@ namespace GameLab.UI
         long quote, revision;
         bool title, submitting, changed;
         float finished;
+        internal bool AtTitle => title;
         internal bool Revealing => rewarded!=0;
         public bool LockedOnly { get; private set; }
-        public bool IsLocked(int id) => closed.Contains(id);
+        public bool IsLocked(int id) => closed.Contains(WeaponTiers.UnlockId(id));
         bool CanAct => title && ui && ui.currentPanel == book.panel && ui.active.screen=="codex"
             && ui.FromTitle && !ui.root.CapturesGameInput && !submitting;
         ThreadWallet Wallet => ui && ui.rehearsal && !ui.Run ? ui.rehearsal.Wallet
@@ -41,6 +44,12 @@ namespace GameLab.UI
         void Awake()
         {
             book=GetComponent<ItemBrowser>();
+            if(offerIntro && offerTarget && confirmLabel && completeNote){
+                normalIntro=offerIntro.text;
+                normalTarget=offerTarget.text;
+                normalConfirm=confirmLabel.text;
+                normalComplete=completeNote.text;
+            }
             filter.onClick.AddListener(Filter);
             ask.onClick.AddListener(Ask);
             cancel.onClick.AddListener(()=>{ if(CanAct) CancelPending(); });
@@ -67,7 +76,7 @@ namespace GameLab.UI
             int total=0;
             if(catalog!=null)
                 foreach(var entry in book.library.entries){
-                    if(!entry.item)continue;
+                    if(!entry.item || entry.item.Data.IsTierWeapon)continue;
                     int id=entry.item.Data.id;
                     if(!catalog.TryGetPrice(id,out long fee) || fee<0)continue;
                     total++;
@@ -127,12 +136,34 @@ namespace GameLab.UI
             book.icons[slot].color=locked?new Color32(238,238,238,255):Color.white;
         }
 
+        void DescribeUnlock(int id)
+        {
+            if(!title || !offerIntro || !offerTarget || !confirmLabel || !completeNote)return;
+            if(book.CurrentId!=id){
+                foreach(var entry in book.library.entries){
+                    if(!entry.item || entry.item.Data.id!=id)continue;
+                    var d=entry.item.Data;
+                    string tiers=ItemText.UnlockTiers(d);
+                    offerIntro.text=d.weaponType==WeaponType.Tier3Only?"3티어 전용 무기":"모든 티어가 함께 열려요.";
+                    offerTarget.text=$"{d.displayName}  ·  {tiers}";
+                    confirmLabel.text=$"{tiers} 해금";
+                    completeNote.text=offerTarget.text;
+                    return;
+                }
+            }
+            offerIntro.text=normalIntro;
+            offerTarget.text=normalTarget;
+            confirmLabel.text=normalConfirm;
+            completeNote.text=normalComplete;
+        }
+
         internal void Render()
         {
             HideMark();
             pending=rewarded=0;
             account.transform.parent.SetAsLastSibling();
-            int current=book.CurrentId;
+            int current=book.UnlockId;
+            DescribeUnlock(current);
             bool locked=closed.Contains(current);
             var ink=locked?monochrome:null;
             book.inspection.renderer3D.SetEffect(ink);
@@ -141,8 +172,9 @@ namespace GameLab.UI
             filter.interactable=closed.Count!=0;
             filterEdge.color=LockedOnly?new Color32(204,156,88,255):new Color32(79,57,64,255);
             filterFace.color=LockedOnly?new Color32(80,48,23,255):new Color32(26,16,20,255);
-            lockedCount.gameObject.SetActive(title && LockedOnly && book.Total>0 && book.Total<=book.icons.Length);
-            lockedCount.text=$"잠긴 아이템  <color=#F4C778>{book.Total}종</color>";
+            bool countLocks=title && LockedOnly && book.Total>0 && !book.HasPages;
+            lockedCount.gameObject.SetActive(countLocks);
+            if(countLocks)lockedCount.text=$"잠긴 아이템  <color=#F4C778>{book.UnlockCount}종</color>";
             if(current==0){Footer(null);return;}
             if(!locked){Footer(book.inspection.renderer3D.gameObject.activeSelf?hint:null);return;}
             if(!title){Footer(readOnly);return;}
@@ -179,11 +211,11 @@ namespace GameLab.UI
 
         void Ask()
         {
-            if(!CanAct || !offer.activeSelf || !closed.Contains(book.CurrentId) || !ask.interactable)return;
+            if(!CanAct || !offer.activeSelf || !closed.Contains(book.UnlockId) || !ask.interactable)return;
             if(catalog!=ui.AccountUnlocks || wallet!=Wallet || !wallet.Available ||
-                !catalog.TryGetPrice(book.CurrentId,out quote) || quote<0 || quote>wallet.Balance ||
-                catalog.IsUnlocked(book.CurrentId)){changed=true;return;}
-            pending=book.CurrentId;
+                !catalog.TryGetPrice(book.UnlockId,out quote) || quote<0 || quote>wallet.Balance ||
+                catalog.IsUnlocked(book.UnlockId)){changed=true;return;}
+            pending=book.UnlockId;
             revision=wallet.Revision;
             remainder.text=$"<color=#FFE4AD>{wallet.Balance:N0}</color> → <color=#FFC879>{wallet.Balance-quote:N0}</color>";
             ui.root.PlayButton();
@@ -202,7 +234,7 @@ namespace GameLab.UI
         void Confirm()
         {
             int id=pending;
-            if(!CanAct || !confirmation.activeSelf || id==0 || id!=book.CurrentId)return;
+            if(!CanAct || !confirmation.activeSelf || id==0 || id!=book.UnlockId)return;
             pending=0;
             if(wallet!=Wallet || catalog!=ui.AccountUnlocks || !wallet.Available ||
                 revision!=wallet.Revision || wallet.Balance<quote || catalog.IsUnlocked(id) ||
@@ -219,7 +251,7 @@ namespace GameLab.UI
                 ui.root.Play(ui.root.style.sounds.expand);
                 Reload();
                 if(closed.Contains(id)){Error("해금 상태를 확인하지 못했어요.");return;}
-                if(filtered && book.Total==1)LockedOnly=false;
+                if(filtered && book.OnlyCurrentFamily)LockedOnly=false;
                 if(filtered && !LockedOnly)book.Refilter();
                 else book.RefreshPage();
                 lockedCount.gameObject.SetActive(false);

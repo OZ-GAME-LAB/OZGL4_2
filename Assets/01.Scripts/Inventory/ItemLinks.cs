@@ -8,7 +8,7 @@ public static class ItemLinks
     static readonly Vector2Int[] Step = { Vector2Int.down, Vector2Int.right, Vector2Int.up, Vector2Int.left };
     public static bool Direct(BagItem item) => item != null && item.Record.category == ItemCategory.Weapon &&
         (item.Record.Effect != EffectKey.Burn || LeavesEcho(item));
-    public static bool LeavesEcho(BagItem item) => item.Record.id is 11002 or 11008;
+    public static bool LeavesEcho(BagItem item) => item.Record.FamilyId is 11002 or 11008;
     public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe;
     public static bool CanEnhance(ItemRecord data) => data.category == ItemCategory.Weapon ||
         data.category == ItemCategory.Armor && data.Effect != EffectKey.SealBuff ||

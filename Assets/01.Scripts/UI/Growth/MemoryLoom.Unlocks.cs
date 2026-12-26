@@ -53,7 +53,7 @@ namespace GameLab.UI
             {
                 foreach (var art in library.entries)
                 {
-                    if (!art.item || !art.sprite) continue;
+                    if (!art.item || !art.sprite || art.item.Data.IsTierWeapon) continue;
                     int id = art.item.Data.id;
                     if (!unlocks.TryGetPrice(id, out var price) || price < 0) continue;
                     listed.Add(art);
@@ -78,7 +78,7 @@ namespace GameLab.UI
                 row.itemId = data.id;
                 row.icon.sprite = art.sprite;
                 row.name.text = data.displayName;
-                row.kind.text = ItemText.Type(data);
+                row.kind.text = data.HasWeaponTiers ? ItemText.UnlockTiers(data) : ItemText.Type(data);
                 bool done = unlocks.IsUnlocked(row.itemId);
                 bool ready = unlocks.TryGetPrice(row.itemId, out row.price) && row.price >= 0 && plan.Remaining >= row.price;
                 row.state.text = done ? "해금 완료" : !ready ? "재봉실 부족" : plan.Dirty ? "변경 대기" : "구매 가능";

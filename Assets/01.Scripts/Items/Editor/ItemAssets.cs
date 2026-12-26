@@ -104,10 +104,10 @@ internal static class ItemAssets
         if (db && (db.Items.Count != items.Length || !new HashSet<ItemData>(db.Items).SetEquals(items)))
             throw new InvalidDataException("DB 목록과 Sub Asset이 일치하지 않습니다. 누락 또는 중복 참조를 확인하세요.");
         return ItemTable.Read(new[] { ItemTable.Header }.Concat(items.OrderBy(i => i.Data.id)
-            .Select(i => ItemTable.Cells(i.Data).Select(x => x?.ToString() ?? "").ToArray())));
+            .Select(i => ItemTable.Cells(i.Data, i.AttackStyle).Select(x => x?.ToString() ?? "").ToArray())));
     }
 
-    public static void Apply(IEnumerable<ItemRecord> changes)
+    public static void Apply(IEnumerable<ItemRecord> changes, ItemTable source = null)
     {
         var records = changes.ToArray();
         var db = AssetDatabase.LoadAssetAtPath<ItemDatabase>(Path);
@@ -127,7 +127,7 @@ internal static class ItemAssets
                 db.Add(item);
             }
             else Undo.RecordObject(item, "Update item");
-            item.SetData(record);
+            item.SetData(record, source?.Style(record.id));
             EditorUtility.SetDirty(item);
         }
         EditorUtility.SetDirty(db);
@@ -135,7 +135,7 @@ internal static class ItemAssets
         AssetDatabase.ImportAsset(Path);
         var saved = Read();
         if (records.Any(r => !saved.Items.TryGetValue(r.id, out var actual) ||
-            !ItemTable.Cells(actual).SequenceEqual(ItemTable.Cells(r))))
+            !saved.Cells(actual).SequenceEqual((source ?? saved).Cells(r))))
             throw new InvalidDataException("저장한 아이템을 다시 읽은 결과가 다릅니다. DB를 확인하세요.");
         Selection.activeObject = AssetDatabase.LoadAssetAtPath<ItemDatabase>(Path);
     }
