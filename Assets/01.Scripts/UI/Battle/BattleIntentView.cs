@@ -93,7 +93,7 @@ namespace GameLab.UI
                 else message+=$"\n{name}  ·  {description}";
             }
             if(condition?.Exposed==true)
-                Status("그로기",condition.SkipAction
+                Status("기절",condition.SkipAction
                     ? "적이 행동을 한 번 쉽니다.\n다음 플레이어 턴까지 받는 피해가 1.5배가 됩니다."
                     : "이번 턴까지 받는 피해가 1.5배입니다.\n턴이 끝나면 일어나서 다시 행동합니다.",art.inspect,Stunned);
             if(source.IsTaunting(slot))

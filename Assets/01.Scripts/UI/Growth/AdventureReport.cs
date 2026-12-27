@@ -41,6 +41,8 @@ namespace GameLab.UI
         [SerializeField] RectTransform medallion, streak;
         [SerializeField] AudioClip levelUp;
         ThreadWallet wallet;
+        Details.UiDetails.RecordLayout recordLayout;
+        long? openingBalance;
         int number, startXp, endXp, startLevel, lastLevel;
         bool training;
         [SerializeField] RectTransform spool, star, sweep;
@@ -70,13 +72,15 @@ namespace GameLab.UI
             });
         }
 
-        internal void Show(UiRoot owner, AdventureRecord stats, ThreadJournal log, ThreadWallet threads, int adventurer, Action<bool> go)
+        internal void Show(UiRoot owner, AdventureRecord stats, ThreadJournal log, ThreadWallet threads, int adventurer, Action<bool> go,
+            long? atEntry = null)
         {
             root = owner;
             journal = log;
             wallet = threads;
             number = adventurer;
             training = stats.Practice;
+            openingBalance = training ? null : atEntry;
             age = 0;
             promotedAt = -10;
             lights.Clear();
@@ -97,7 +101,8 @@ namespace GameLab.UI
             opened = recordCue = walletCue = false;
             improved = stats.Best && stats.PreviousLoop > 0;
             caption.text = (stats.Practice ? "연습 기록" : "무한 모드") + "    ·    " + (stats.Abandoned ? "모험 포기" : "모험 종료");
-            headline.text = stats.Floor == 0 ? "던전 입구" : $"{stats.Loop}회차   {stats.Floor}층";
+            headline.text = stats.Floor == 0 ? "던전 입구" : training ? $"{stats.Loop}회차   {stats.Floor}층" :
+                $"{stats.Loop:N0}회차   {stats.Floor:N0}층 도달";
             string previous = $"{stats.PreviousLoop}회차 {stats.PreviousFloor}층";
             best.text = stats.Floor == 0 ? "아직 입장한 층이 없어요" :
                 stats.PreviousLoop == 0 ? "첫 기록" : improved ? "최고 기록 갱신     ·     이전 " + previous : "최고 기록     " + previous;
@@ -105,6 +110,8 @@ namespace GameLab.UI
             fights.text = stats.Wins.ToString("N0") + "승";
             monsters.text = stats.Kills.ToString("N0") + "마리";
             if (training) best.text = "연습 기록은 저장되지 않습니다";
+            recordLayout ??= new Details.UiDetails.RecordLayout(numbers, balance, floors, fights, monsters);
+            recordLayout.AlignColumns(training);
             RefreshTotal(wallet.Balance);
             Sample(root.reduceMotion ? Duration : 0);
             Illuminate();
@@ -147,17 +154,19 @@ namespace GameLab.UI
             void Add(ThreadSource source, string name)
             {
                 long n = journal.Amount(source);
-                if (n > 0) parts.Add($"{name} {n:N0}");
+                if (n > 0) parts.Add(training ? $"{name} {n:N0}" : $"{name} <color=#FFF0D3>{n:N0}</color>");
             }
             Add(ThreadSource.Floor, "층 완료");
             Add(ThreadSource.Boss, "보스");
             Add(ThreadSource.Elite, "엘리트");
             Add(ThreadSource.Event, "이벤트");
             Add(ThreadSource.Arena, "투기장");
+            if (!training) breakdown.richText = true;
             breakdown.text = journal.Pending ? "저장하지 못한 보상을 다시 정산하고 있어요." : parts.Count > 0 ?
                 string.Join("    ·    ", parts) : "층을 마치면 재봉실을 얻을 수 있어요";
             earned.text = shown > 0 ? $"+{shown:N0}개" : "0개";
             balance.text = $"보유  <b>{total:N0}개</b>";
+            recordLayout?.AlignBalance(openingBalance, total, shown, journal.Pending);
         }
 
         static readonly float[] Width = { 1.92f, 1.81f, 1.70f, 1.75f, 1.69f, 1.83f };

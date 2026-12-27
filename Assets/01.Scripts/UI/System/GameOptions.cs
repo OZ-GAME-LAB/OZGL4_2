@@ -16,6 +16,9 @@ namespace GameLab.UI
         UiShowcase ui;
         bool costs, tips, reduce;
         int active;
+        internal bool ReduceOnPage => reduce;
+        readonly System.Collections.Generic.HashSet<UiControl> toggled = new();
+        internal bool SwitchedOn(UiControl control) => toggled.Contains(control);
         internal bool Changed => costs!=ui.root.ShowManaCosts || tips!=ui.root.BattleItemTips || reduce!=ui.root.reduceMotion;
 
         void Awake()
@@ -68,6 +71,8 @@ namespace GameLab.UI
 
         void Paint(UiControl option, bool enabledNow)
         {
+            if (enabledNow) toggled.Add(option);
+            else toggled.Remove(option);
             option.label.text=enabledNow?"켜짐":"꺼짐";
             option.frame.sprite=enabledNow?enabledSprite:disabledSprite;
             option.Refresh();

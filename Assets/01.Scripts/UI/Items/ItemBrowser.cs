@@ -26,6 +26,11 @@ namespace GameLab.UI
         int page, selected;
         int PageSize=>icons.Length;
         public int Total=>results.Count;
+        internal ItemAppearance CardAt(int slot)
+        {
+            int index = page * PageSize + slot;
+            return index >= 0 && index < Total ? results[index] : null;
+        }
         internal int UnlockCount { get; private set; }
         internal bool HasPages => Total > PageSize;
         internal bool ViewerButton(Button button)=>inspection && (button==inspection.reset || button==inspection.spin);
@@ -59,7 +64,7 @@ namespace GameLab.UI
             }
         }
 
-        // Alternate field widths leave space for the title's locked-items filter.
+        // 잠긴 아이템 필터를 쓸 수 있는 도감은 같은 검색 행을 사용한다.
         internal void LayoutSearch(bool withFilter)
         {
             var field=panel.Find("control_item-search_0");
@@ -116,13 +121,12 @@ namespace GameLab.UI
             };
             section=category.HasValue?variant:"";
             activeTier=category is ItemCategory.Consumable or ItemCategory.Event ? 0 : tier;
-            bool title=unlocks && unlocks.AtTitle;
             var matches=new List<ItemAppearance>();
             tierMask=0;
             foreach(var art in library.entries)
             {
                 var d=art.item.Data;
-                if(title && d.HasWeaponTiers && !d.IsTierWeapon)continue;
+                if(d.HasWeaponTiers && !d.IsTierWeapon)continue;
                 if(category.HasValue && category.Value!=d.category)continue;
                 if(unlocks && unlocks.LockedOnly && !unlocks.IsLocked(d.FamilyId))continue;
                 if(d.displayName.IndexOf(filter,StringComparison.OrdinalIgnoreCase)<0 &&
@@ -132,7 +136,7 @@ namespace GameLab.UI
                 if(activeTier!=0 && rank!=activeTier)continue;
                 matches.Add(art);
             }
-            Arrange(matches,title,focus);
+            Arrange(matches,focus);
             foreach(var tab in sections)
             {
                 bool current=tab.mode==section;
@@ -152,15 +156,15 @@ namespace GameLab.UI
             page=selected/PageSize;
             Render();
         }
-        // 원래 장비도 볼 수 있는 모험 도감에서는 획득 가능한 항목을 먼저 보여 준다.
-        void Arrange(List<ItemAppearance> matches,bool title,int focus)
+        // 티어 무기는 계열로 묶고 같은 순서로 보여 준다. 기본 장비 검색은 계열 이름으로도 가능하다.
+        void Arrange(List<ItemAppearance> matches,int focus)
         {
             const int columns=3;
             results.Clear();
             selected=0;
             var groups=matches.GroupBy(a=>(a.item.Data.IsTierWeapon,a.item.Data.FamilyId))
                 .OrderBy(g=>g.Key.IsTierWeapon ? WeaponTiers.First(g.First().item.Data.weaponType)
-                    : title ? 4+(int)g.First().item.Data.category : 0)
+                    : 4+(int)g.First().item.Data.category)
                 .ThenBy(g=>g.Key.IsTierWeapon ? g.Key.FamilyId : 0)
                 .ToList();
             UnlockCount=groups.Count;
@@ -172,7 +176,11 @@ namespace GameLab.UI
                 var group=groups[index];
                 groups.RemoveAt(index);
                 foreach(var entry in group.OrderBy(a=>a.item.Data.WeaponTier)){
-                    if(entry.item.Data.id==focus)selected=results.Count;
+                    var item=entry.item.Data;
+                    if(item.id==focus || (focus>0 && item.IsTierWeapon && item.FamilyId==focus)){
+                        selected=results.Count;
+                        focus=0;
+                    }
                     results.Add(entry);
                 }
             }

@@ -26,6 +26,9 @@ namespace GameLab.UI
         static readonly int IconId=Shader.PropertyToID("_Icon"), TileId=Shader.PropertyToID("_Tile"),
             HealthId=Shader.PropertyToID("_Health"), LossId=Shader.PropertyToID("_Loss"),
             PreviewId=Shader.PropertyToID("_Preview"), StaggerId=Shader.PropertyToID("_Stagger");
+        static readonly int RecoilId=Shader.PropertyToID("_Recoil");
+        Details.UiDetails.PulseClock pulse;
+        Vector4 previousPulse;
         int stagger=-1;
         internal bool ShowingGroggy=>stagger>=MonsterCondition.Threshold;
         float initialStagger,staggerAt;
@@ -38,7 +41,7 @@ namespace GameLab.UI
         string predictedLabel;
         public string Name=>text[3].text;
 
-        public BattlePlate(UiWidget[] labels, BattleSymbols symbols, int index)
+        public BattlePlate(UiWidget[] labels, BattleSymbols symbols, int index, Shader finish)
         {
             var widget=labels[index];
             focused=labels[0].EnemyLayout.sprite;
@@ -47,7 +50,8 @@ namespace GameLab.UI
             frame=widget.graphic;
             text=widget.texts;
             order=index+1;
-            panel=new Material(art.plate){name="Monster plate "+order};
+            panel=new Material(finish?finish:art.plate){name="Monster plate "+order};
+            if(finish)panel.EnableKeyword("DETAIL_MONSTER");
             frame.type=Image.Type.Simple;
             frame.color=Color.white;
             frame.material=panel;
@@ -86,6 +90,15 @@ namespace GameLab.UI
             if(lastGauge==value)return;
             lastGauge=value;
             panel.SetVector(StaggerId,value);
+        }
+
+        // 예고값을 제외한 실제 체력 변화를 타격 프레임에 맞춰 표시한다.
+        internal void DrawChanges(bool reduced)
+        {
+            Vector4 next=pulse.Sample((float)ShownHp/maxHealth,lastGauge,reduced);
+            if(previousPulse==next)return;
+            previousPulse=next;
+            panel.SetVector(RecoilId,next);
         }
 
         internal int ShownHp {get;private set;}
@@ -137,7 +150,7 @@ namespace GameLab.UI
             var condition=source?.ItemTarget?.Condition(enemy.Slot);
             if(condition?.SkipAction==true){
                 if(details)details.Show(order-1,enemy.Slot,null,source.ActiveEffects(enemy.Slot));
-                Intent(art.inspect,details?"행동 불가":"그로기");
+                Intent(art.inspect,details?"행동 불가":"기절");
                 text[0].color=BattleIntentView.Stunned;
                 return;
             }

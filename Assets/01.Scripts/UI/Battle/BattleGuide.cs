@@ -38,7 +38,7 @@ namespace GameLab.UI
             source=preview;
             player=actor;
             plates=new BattlePlate[hud.VisibleCount];
-            for(int i=0;i<plates.Length;i++)plates[i]=new BattlePlate(labels,hud.symbols,i);
+            for(int i=0;i<plates.Length;i++)plates[i]=new BattlePlate(labels,hud.symbols,i,hud.PlateFinish);
             root=hud.GetComponentInParent<UiRoot>();
             slot=hud.panel.bagSlot;
             homeRotation=slot?slot.localRotation:Quaternion.identity;
@@ -103,6 +103,7 @@ namespace GameLab.UI
             status.bagStatus.Tick(grid && grid.isActiveAndEnabled && !status.panel.bag.Folded,
                 presenting,relayView && relayView.isActiveAndEnabled);
             status.bagStatus.UpdateFury(PlayerReady);
+            if(status.PlateFinish) for(int i=0;i<plates.Length;i++)plates[i].DrawChanges(root && root.reduceMotion);
         }
 
         void PreviewHealth(bool inspecting,bool presenting)

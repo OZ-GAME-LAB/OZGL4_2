@@ -283,9 +283,16 @@ namespace GameLab.UI
                 if(k.escapeKey.wasPressedThisFrame || k.hKey.wasPressedThisFrame){Toggle(!hidden);return;}
                 if(k.lKey.wasPressedThisFrame && !hidden){History(true);return;}
                 if(k.sKey.wasPressedThisFrame){InputStep(true);return;}
-                if(k.digit1Key.wasPressedThisFrame && !SignalChoice){Answer(0);return;}
-                if(k.digit2Key.wasPressedThisFrame){Answer(1);return;}
-                if(k.digit3Key.wasPressedThisFrame){Answer(2);return;}
+                if(Choosing && !writing && !hidden && !nameEntry.gameObject.activeSelf){
+                    int choice=k.digit1Key.wasPressedThisFrame||k.numpad1Key.wasPressedThisFrame?0:
+                        k.digit2Key.wasPressedThisFrame||k.numpad2Key.wasPressedThisFrame?1:
+                        k.digit3Key.wasPressedThisFrame||k.numpad3Key.wasPressedThisFrame?2:-1;
+                    if(choice>=0 && choice<beat.options.Length && choice<choices.Length &&
+                       choices[choice].isActiveAndEnabled && choices[choice].IsInteractable()){
+                        Answer(choice);
+                        return;
+                    }
+                }
                 if(k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame){
                     if(!hidden && !writing && (Waiting || SignalChoice))TouchKey();
                     else InputStep(false);

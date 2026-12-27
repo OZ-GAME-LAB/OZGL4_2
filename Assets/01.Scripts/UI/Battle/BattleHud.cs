@@ -27,6 +27,9 @@ namespace GameLab.UI
         [SerializeField] internal BattleItemTip itemTip;
         UiRoot owner;
         CombatReadout readout;
+        internal CombatReadout Readout=>readout;
+        internal int DisplayedBlock {get; private set;}
+        internal Shader PlateFinish {get;set;}
         internal string ShowAdventurer(PlayerStatus player, string defaultName)
         {
             if (!readout || !readout.portrait) return defaultName;
@@ -70,8 +73,10 @@ namespace GameLab.UI
         BattleGroundMarker groundMarker;
         internal BattleGroundMarker GroundMarker => groundMarker;
         OZGL4.Monsters.ChaTierView presentation;
-        // 대상 선택은 유지하고 마지막 몬스터의 등장 연출이 끝난 프레임부터 표시한다.
-        bool ShowMarker => target>=0 && (!presentation || !presentation.PlayingEntrances);
+        // 대상과 명패는 전투마다 한 번만 연다. 이후의 공격이나 설정 창은 등장이 아니다.
+        internal bool Entering { get; private set; }
+        internal event System.Action ArrivalStarted;
+        bool ShowMarker => target>=0 && !Entering;
         public event System.Action<int> TargetChosen;
         internal System.Action OpenSettings,CostChanged;
         internal System.Action<BagEntry> InspectCost;
@@ -107,6 +112,8 @@ namespace GameLab.UI
         public Image forecastIcon;
         public void Attach(Camera sceneCamera,Anchor[] bindings,OZGL4.Monsters.ChaTierView source=null){
             presentation=source;
+            Entering=source && bindings is { Length: >0 };
+            if(Entering)ArrivalStarted?.Invoke();
             world=sceneCamera;actors=bindings;
             if(actors!=null)for(int i=0;i<actors.Length;i++)
                 if(actors[i].feet)actors[i].feet.TryGetComponent(out actors[i].appearance);
@@ -230,6 +237,7 @@ namespace GameLab.UI
         public void ShowStatus(int hp,int maxHp,int block,int previousHp){
             bool refresh=lifeTrail.gameObject.activeSelf && DisplayedHp==hp && previousHp==hp;
             DisplayedHp=hp;
+            DisplayedBlock=block;
             health.text=hp.ToString();defense.text=block.ToString();
             panel.Find("hud_traveller_0").texts[3].text="/ "+maxHp;
             lifeTrail.gameObject.SetActive(true);
@@ -273,7 +281,20 @@ namespace GameLab.UI
             position=new Vector2(local.x-area.xMin,local.y-area.yMax);
             return area.Contains(local);
         }
+        bool CanRevealTargets(){
+            if(!presentation || actors==null)return true;
+            if(presentation.PlayingEntrances){
+                foreach(var actor in actors){
+                    if(actor.isTargetable && actor.appearance && actor.appearance.EnteringField)return false;
+                }
+            }
+            var bag=panel.bag;
+            if(!bag || !bag.isActiveAndEnabled)return true;
+            // 가방이 열린 뒤 전투 입력과 같은 판정을 사용한다. 별도 대기 시간은 없다.
+            return !bag.Arriving && (!owner || !owner.CapturesGameInput) && bag.grid.CanPress?.Invoke()!=false;
+        }
         void LateUpdate(){
+            if(Entering && CanRevealTargets())Entering=false;
             Guide?.Tick();
             numbers.Tick(Time.unscaledDeltaTime);
             if(pulse>=0){
@@ -521,6 +542,7 @@ namespace GameLab.UI
             pulse=-1;
             lifeTrail.gameObject.SetActive(false);
             target=-1;
+            Entering=false;
             actors=null;world=null;canvas=null;presentation=null;
         }
     }

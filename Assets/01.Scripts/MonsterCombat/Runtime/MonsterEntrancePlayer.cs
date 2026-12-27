@@ -18,6 +18,7 @@ namespace OZGL4.Monsters
         static readonly int Phase = Shader.PropertyToID("_Phase");
         static readonly int Root = Shader.PropertyToID("_Root");
         static readonly int Space = Shader.PropertyToID("_VeilSpace");
+        readonly int arrivalFrame;
         float next;
         internal float Frame { get; private set; }
         internal MonsterAppearance View => view;
@@ -45,6 +46,8 @@ namespace OZGL4.Monsters
             origin.y = height;
             scale = Mathf.Abs(view.Model.transform.lossyScale.y) / data.modelScale;
             next = -slot * data.stagger;
+            arrivalFrame = ArrivalFrame(data.samples);
+            view.EnteringField = true;
             effects = new MonsterEntranceEffects(data.particles, origin, view.Facing.forward, scale,
                 art ? art.dragonDust : 1f);
             if (data.style == MonsterEntrance.Style.Gale && art && art.breathShader)
@@ -69,6 +72,22 @@ namespace OZGL4.Monsters
                 parts.Add((skin, skin.sharedMaterial, veil, skin.forceRenderingOff));
                 skin.forceRenderingOff = true;
             }
+        }
+
+        // 잔물결과 먼지를 끝까지 재생하면서 몸이 제자리에 도달한 시점만 HUD에 알린다.
+        // 공중에서 같은 위치를 스치거나 봉인이 덜 풀린 순간은 착지로 보지 않는다.
+        static int ArrivalFrame(MonsterEntrance.Sample[] samples)
+        {
+            const float tolerance = .01f; // 원본 리그의 발 위치 보정 오차
+            int frame = samples.Length - 1;
+            var rest = samples[frame].offset;
+            while (frame > 0)
+            {
+                var pose = samples[frame - 1];
+                if (pose.reveal < .999f || (pose.offset - rest).sqrMagnitude > tolerance * tolerance) break;
+                frame--;
+            }
+            return frame;
         }
 
         internal bool Tick()
@@ -101,6 +120,7 @@ namespace OZGL4.Monsters
                 if (part.skin.sharedMaterial != material) part.skin.sharedMaterial = material;
             }
             if (knight) knight.Reveal(hip, origin.y, scale, reveal);
+            if (view.EnteringField && at >= arrivalFrame) view.EnteringField = false;
             effects.Draw(data.style, at, power);
             wingDust?.Entrance(Camera.main, at, origin, view.Facing.forward, scale * 1.14f);
             return true;
@@ -108,6 +128,7 @@ namespace OZGL4.Monsters
 
         internal void Finish()
         {
+            if (view) view.EnteringField = false;
             if (knight) knight.EndEntry();
             foreach (var part in parts)
             {

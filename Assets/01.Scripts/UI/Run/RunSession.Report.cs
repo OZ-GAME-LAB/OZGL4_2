@@ -21,7 +21,8 @@ namespace GameLab.UI
                 report = Instantiate(Resources.Load<AdventureReport>("GameLab/AdventureReport"), Page.transform, false);
             var stats = new AdventureRecord(PracticeRun, abandoned, Progress.NewBest, Progress.ReachedLoop,
                 Progress.ReachedFloor, Progress.PreviousLoop, Progress.PreviousFloor, Progress.Wins, Progress.Kills);
-            report.Show(Root, stats, journal, Threads, JourneyHero, retry => Command(retry ? "new" : "go:title"));
+            report.Show(Root, stats, journal, Threads, JourneyHero, retry => Command(retry ? "new" : "go:title"),
+                openingThreadRun == journal.RunId ? openingThreadCount : null);
         }
 
         bool HoldReport()

@@ -124,6 +124,7 @@ namespace OZGL4.Monsters
         // 12/18 전찬우 수정 · 전투 맵별 모델 배율에 맞춘 접지
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         internal bool MeasureSoles { get; set; }
+        internal bool EnteringField { get; set; }
         System.Collections.Generic.List<Vector3> soleVertices;
         float floorOffset;
         Vector3 originalPosition;
@@ -183,8 +184,6 @@ namespace OZGL4.Monsters
             floorOffset = height - facing.position.y;
             ResetPose();
         }
-
-
 
         // 보스가 이긴 경우에만 전용 동작을 기존 그래프에 추가한다.
         internal bool AddPresentationClip(AnimationClip clip)

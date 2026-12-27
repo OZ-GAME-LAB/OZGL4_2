@@ -37,8 +37,9 @@ namespace GameLab.UI
         internal bool Revealing => rewarded!=0;
         public bool LockedOnly { get; private set; }
         public bool IsLocked(int id) => closed.Contains(WeaponTiers.UnlockId(id));
-        bool CanAct => title && ui && ui.currentPanel == book.panel && ui.active.screen=="codex"
-            && ui.FromTitle && !ui.root.CapturesGameInput && !submitting;
+        bool CanBrowse => ui && ui.currentPanel == book.panel && ui.active.screen=="codex"
+            && !ui.root.CapturesGameInput && !submitting;
+        bool CanUnlock => title && CanBrowse && ui.FromTitle;
         ThreadWallet Wallet => ui && ui.rehearsal && !ui.Run ? ui.rehearsal.Wallet
             : ui && ui.Run ? ui.Run.Threads ?? ThreadWallet.Shared : ThreadWallet.Shared;
 
@@ -53,7 +54,7 @@ namespace GameLab.UI
             }
             filter.onClick.AddListener(Filter);
             ask.onClick.AddListener(Ask);
-            cancel.onClick.AddListener(()=>{ if(CanAct) CancelPending(); });
+            cancel.onClick.AddListener(()=>{ if(CanUnlock) CancelPending(); });
             confirm.onClick.AddListener(Confirm);
         }
 
@@ -83,7 +84,7 @@ namespace GameLab.UI
                     total++;
                     if(!catalog.IsUnlocked(id))closed.Add(id);
                 }
-            bool show=title && total>0;
+            bool show=total>0;
             account.SetActive(show);
             filter.gameObject.SetActive(show);
             if(!show || closed.Count==0)LockedOnly=false;
@@ -173,7 +174,7 @@ namespace GameLab.UI
             filter.interactable=closed.Count!=0;
             filterEdge.color=LockedOnly?new Color32(204,156,88,255):new Color32(79,57,64,255);
             filterFace.color=LockedOnly?new Color32(80,48,23,255):new Color32(26,16,20,255);
-            bool countLocks=title && LockedOnly && book.Total>0 && !book.HasPages;
+            bool countLocks=LockedOnly && book.Total>0 && !book.HasPages;
             lockedCount.gameObject.SetActive(countLocks);
             if(countLocks)lockedCount.text=$"잠긴 아이템  <color=#F4C778>{book.UnlockCount}종</color>";
             if(current==0){Footer(null);return;}
@@ -204,7 +205,7 @@ namespace GameLab.UI
 
         void Filter()
         {
-            if(!CanAct || !filter.interactable)return;
+            if(!CanBrowse || !filter.isActiveAndEnabled || !filter.interactable)return;
             ui.root.PlayButton();
             LockedOnly=!LockedOnly;
             book.Refilter();
@@ -212,7 +213,7 @@ namespace GameLab.UI
 
         void Ask()
         {
-            if(!CanAct || !offer.activeSelf || !closed.Contains(book.UnlockId) || !ask.interactable)return;
+            if(!CanUnlock || !offer.activeSelf || !closed.Contains(book.UnlockId) || !ask.interactable)return;
             if(catalog!=ui.AccountUnlocks || wallet!=Wallet || !wallet.Available ||
                 !catalog.TryGetPrice(book.UnlockId,out quote) || quote<0 || quote>wallet.Balance ||
                 catalog.IsUnlocked(book.UnlockId)){changed=true;return;}
@@ -235,7 +236,7 @@ namespace GameLab.UI
         void Confirm()
         {
             int id=pending;
-            if(!CanAct || !confirmation.activeSelf || id==0 || id!=book.UnlockId)return;
+            if(!CanUnlock || !confirmation.activeSelf || id==0 || id!=book.UnlockId)return;
             pending=0;
             if(wallet!=Wallet || catalog!=ui.AccountUnlocks || !wallet.Available ||
                 revision!=wallet.Revision || wallet.Balance<quote || catalog.IsUnlocked(id) ||

@@ -148,6 +148,7 @@ namespace GameLab.UI
         {
             offer?.Dispose();
             offer=null;
+            Quotation = QuoteKind.None;
             if(outline)outline.gameObject.SetActive(false);
             if(preview)preview.gameObject.SetActive(false);
         }
@@ -303,6 +304,7 @@ namespace GameLab.UI
             if(fit)Preview(sell?stock:bag.grid,offer.Placement);
             int after=wallet+offer.Delta;
             bool allowed=fit && after>=0 && interactive;
+            if (fit) Quotation = after >= 0 ? QuoteKind.Trade : QuoteKind.Short;
             string mode=sell?"판매":"구매";
             if(!fit || after<0)
                 Quote(mode+"가",offer.Amount+" G",

@@ -58,9 +58,24 @@ namespace GameLab.UI
             if (arena) { arena.CanRecordWins = null; arena.FightWon -= ArenaWon; arena.Ended -= ArenaFinished; }
         }
 
+        string openingThreadRun;
+        long? openingThreadCount;
+
         void NewJournal(OZGL4.Save.RunSaveData data = null)
         {
             Payments.Begin(data?.endless ?? Endless, data);
+            // A continued journey may predate this session. Do not infer a starting
+            // balance from earnings when the player may have unlocked an item.
+            if (data == null && journal != null && !PracticeRun && Threads.Available)
+            {
+                openingThreadRun = journal.RunId;
+                openingThreadCount = Threads.Balance;
+            }
+            else if (journal != null && journal.RunId != openingThreadRun)
+            {
+                openingThreadRun = null;
+                openingThreadCount = null;
+            }
             redrawEventMap = false;
             shownThreads = journal?.Earned ?? 0;
             showLoop = 0;

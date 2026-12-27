@@ -75,6 +75,49 @@ namespace GameLab.UI
         Sprite Icon(int id) => Icon(e.Item(id));
         string NameOf(int id) => e.Item(id).Data.displayName;
 
+        readonly struct CommandLabel
+        {
+            readonly TMP_Text label;
+            readonly float size, minimum, maximum;
+            readonly bool fits;
+            readonly TextAlignmentOptions alignment;
+
+            internal CommandLabel(TMP_Text caption)
+            {
+                label = caption;
+                size = label.fontSize;
+                minimum = label.fontSizeMin;
+                maximum = label.fontSizeMax;
+                fits = label.enableAutoSizing;
+                alignment = label.alignment;
+            }
+
+            internal void SetCompact(bool compact)
+            {
+                label.enableAutoSizing = compact || fits;
+                label.fontSizeMax = compact ? 24 : maximum;
+                label.fontSizeMin = compact ? 21 : minimum;
+                label.fontSize = compact ? 24 : size;
+                label.alignment = compact ? TextAlignmentOptions.Midline : alignment;
+            }
+        }
+        CommandLabel leftCommand, rightCommand;
+        bool signCommands;
+
+        // Open runs before Awake when the room prefab is still inactive.
+        void LayoutCommands(bool sign)
+        {
+            if (sign == signCommands) return;
+            if (sign)
+            {
+                leftCommand = new CommandLabel(leftLabel);
+                rightCommand = new CommandLabel(rightLabel);
+            }
+            leftCommand.SetCompact(sign);
+            rightCommand.SetCompact(sign);
+            signCommands = sign;
+        }
+
         void Awake()
         {
             left.onClick.AddListener(() => Act(false));
@@ -103,6 +146,7 @@ namespace GameLab.UI
             busy = true;
             int k = (int)e.kind - 1;
             bool sign = e.kind == Sign;
+            LayoutCommands(sign);
             bag.Owner = run.ui;
             bag.gameObject.SetActive(!sign);
             for (int i = 0; i < pages.Length; i++) pages[i].SetActive(k == i);
@@ -208,7 +252,7 @@ namespace GameLab.UI
             float gap = sign ? 130 : 180;
             Position(left, center - gap, y);
             Position(right, center + gap, y);
-            var buttonSize = sign ? new Vector2(244, 74) : new Vector2(338, 79);
+            var buttonSize = sign ? new Vector2(236, 76) : new Vector2(338, 79);
             ((RectTransform)left.transform).sizeDelta = ((RectTransform)right.transform).sizeDelta = buttonSize;
             leftLabel.rectTransform.anchoredPosition = rightLabel.rectTransform.anchoredPosition =
                 new Vector2(buttonSize.x, -buttonSize.y) * .5f;

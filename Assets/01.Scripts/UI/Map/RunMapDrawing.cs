@@ -26,7 +26,10 @@ namespace GameLab.UI
                 if (from.y < -half - Step || from.y > half) continue;
                 foreach (var dst in src.Next) Path(mesh, from, src, dst);
             }
-            if (start.y >= -half && start.y <= half) Stamp(mesh, start, 35, true, map.Current == null, false);
+            if (start.y >= -half && start.y <= half) {
+                if(travellerCompass && map.Current == null) Traveller(mesh,start,88);
+                else Stamp(mesh, start, 35, true, map.Current == null, false);
+            }
             foreach (var pin in pins)
             {
                 if (pin.node == null) continue;
@@ -34,6 +37,7 @@ namespace GameLab.UI
                 if (Mathf.Abs(p.y) > half + 64) continue;
                 bool focus = pin.node == selected;
                 float scale = pin.rect.localScale.x;
+                if (travellerCompass && pin.here) { Traveller(mesh,p,66); continue; }
                 Stamp(mesh, p, scale * pin.badge.rectTransform.rect.width * .49f, pin.available, pin.here, focus);
                 if (focus)
                 {

@@ -10,11 +10,14 @@ namespace GameLab.UI
     {
         public StoryPlate tagPlate;
         public TMP_Text caption;
+        internal RectTransform Subject { get; private set; }
+        internal Details.LessonLight Light { get; set; }
         readonly Vector3[] corners = new Vector3[4];
         Rect hole, speech;
         Vector2 side;
         public void PointAt(RectTransform target, string text, Vector2 direction, RectTransform bubble)
         {
+            Subject = target;
             if (!target || !target.gameObject.activeInHierarchy)
             {
                 gameObject.SetActive(false);
@@ -67,6 +70,7 @@ namespace GameLab.UI
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
+            if (Light?.Render(mesh) == true) return;
             if (hole.width <= 0 || hole.height <= 0) return;
             var area = rectTransform.rect;
             var shade = new Color32(9, 7, 14, 110);
@@ -142,4 +146,3 @@ namespace GameLab.UI
         }
     }
 }
-

@@ -200,8 +200,8 @@ namespace GameLab.UI
                 if(pearl!=null)forecast.Row("메아리 진주 연계",$"여운 {pack.Echo} / 3",Badge(pearl),true);
             }
             var condition=pack.Condition(slot);
-            if(condition.Exposed)forecast.Row("그로기 상태","피해 ×1.5");
-            else if(!lethal && condition.Stagger+hit.TotalStagger>=10)forecast.Row("그로기 발동","다음 행동 차단");
+            if(condition.Exposed)forecast.Row("기절 상태","피해 ×1.5");
+            else if(!lethal && condition.Stagger+hit.TotalStagger>=10)forecast.Row("기절","다음 행동 차단");
             int reflect=source.ActiveEffects(slot).reflect*hit.damage/100;
             if(reflect>0 && hit.damage<battle.Enemies[selected].Hp)
                 forecast.Row("반사 피해",$"<color=#FFAC8D>{Mathf.Max(0,reflect-player.CurrentBlock)}</color>");
