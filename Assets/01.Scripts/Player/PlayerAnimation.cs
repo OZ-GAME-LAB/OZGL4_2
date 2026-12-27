@@ -370,7 +370,7 @@ public class PlayerAnimation : MonoBehaviour
         var state = _animator.IsInTransition(0) ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
         int pose = state.shortNameHash;
         if (_turn != null && !_isBattleOver)
-            _turn.Update(pose, _animator.IsInTransition(0) || (_guard && _guard.enabled));
+            _turn.Update(pose, _animator.IsInTransition(0) || (_guard && _guard.enabled && !_guard.TurningToAttack));
         if (pose == _lastPose) return;
 
         string cue = null;

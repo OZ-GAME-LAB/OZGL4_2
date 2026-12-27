@@ -552,9 +552,11 @@ public sealed class ClockworkActor : MonoBehaviour
         else
         {
             bool followStep = Attacking && turnDuration > 0 && Quaternion.Angle(turnTo, facing) < .01f;
-            if (!followStep && (move == Move.Shield || Attacking)) Face(facing, dt);
+            bool braceStep = move == Move.Shield && raised && focus;
+            if (!followStep && !braceStep && (move == Move.Shield || Attacking)) Face(facing, dt);
             Tick(dt);
-            if (followStep && turnDuration > 0) ContinueTurn(dt);
+            if (braceStep) FaceTarget(dt);
+            else if (followStep && turnDuration > 0) ContinueTurn(dt);
             else ReleaseTurn(dt);
         }
         fx.Draw(dt, ui && ui.reduceMotion, hand.position, hand.TransformPoint(tipLocal),

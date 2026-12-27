@@ -13,7 +13,8 @@ internal sealed class AdventurerGuard : MonoBehaviour
     PlayerAttackMotion attack;
     MeshRenderer face;
     Quaternion grip;
-    Vector3 edge;
+    Vector3 edge, threat;
+    internal bool TurningToAttack => action == Action.Ready && threat.sqrMagnitude > .0001f;
     float began, hold, bearing, power, lift, initialLift, stride, initialStride;
     bool heavy;
 
@@ -64,7 +65,8 @@ internal sealed class AdventurerGuard : MonoBehaviour
     {
         if (equip && enabled && action != Action.Equip) return;
         if (!Begin(equip ? Action.Equip : Action.Ready)) return;
-        bearing = enemy ? Bearing(enemy.position - root.position) : 0;
+        threat = enemy ? enemy.position - root.position : Vector3.zero;
+        bearing = enemy ? Bearing(threat) : 0;
     }
 
     float Bearing(Vector3 direction) => Mathf.Clamp(Vector3.SignedAngle(root.forward,
@@ -127,6 +129,8 @@ internal sealed class AdventurerGuard : MonoBehaviour
             .146f * stagger - .043f * prep + .039f * returnForce;
         Vector3 offset = new(.018f * lift + .058f * stagger, -.026f * lift - .04f * prep -
             .055f * shock + .014f * stagger - .079f * gather, load);
+        // 발을 옮긴 각도만큼 상체에 남은 회전을 덜어 낸다.
+        if (TurningToAttack) bearing = Bearing(threat);
         float turn = bearing * (lift * .71f + (hurt ? stagger * .41f : 0));
         hips.position += root.TransformVector(offset);
         hips.rotation = root.rotation * Quaternion.Euler(0, turn * .41f - 9 * lift + 14 * stagger, 0)

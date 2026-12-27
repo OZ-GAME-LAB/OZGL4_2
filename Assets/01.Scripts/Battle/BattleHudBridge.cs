@@ -303,6 +303,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             if (hud.turnBanner && presentation)
             {
                 hitSource = presentation;
+                hitSource.StrikeStarting += FaceAttacker;
                 hitSource.HitPresented += PresentHit;
                 // 12/26 전찬우 · 반격 숫자와 명패는 단검이 닿을 때 함께 표시. AI 검토 시 사용자에게 공유.
                 hitSource.RipostePresented += PresentRiposte;
@@ -351,8 +352,12 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         // 12/18 전찬우 수정 · 전투별 명패 해제
         if (hud && hud.turnBanner) hud.turnBanner.PlayerReady -= Refresh;
         // 12/18 전찬우 수정 · 이전 전투 적중 신호 해제
-        if (hitSource) hitSource.HitPresented -= PresentHit;
-        if (hitSource) hitSource.RipostePresented -= PresentRiposte;
+        if (hitSource)
+        {
+            hitSource.StrikeStarting -= FaceAttacker;
+            hitSource.HitPresented -= PresentHit;
+            hitSource.RipostePresented -= PresentRiposte;
+        }
         hitSource = null;
         if (hud != null) hud.ReleaseGuide();
         bound = null;
@@ -822,10 +827,22 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         // 12/26 전찬우 · 추가 모험가의 대상 전환과 기계기사 코어의 첫 타격 연결. AI 검토 시 사용자에게 공유.
         // (!pose.Spellblade && !pose.Lucia)) return;
-        if (!playerStatus || !playerStatus.TryGetComponent<PlayerAnimation>(out var pose)) return;
-
+        // 피해 계산은 적 동작보다 먼저 끝난다. 나의 턴을 표시할 때 PlayerReady가 선택을 다시 반영한다.
+        if (slot >= 0 && hud && hud.turnBanner && hud.turnBanner.ShowingEnemy) return;
         var enemy = slot >= 0 && battleDemo && battleDemo.Stage != null ? battleDemo.Stage.GetUnit(slot) : null;
-        var target = enemy ? enemy.transform : null;
+        FacePlayerToward(enemy ? enemy.transform : null);
+    }
+
+    private void FaceAttacker()
+    {
+        if (!hitSource || !hitSource.Tracks(bound)) return;
+        var attacker = hitSource.IncomingAttacker;
+        if (attacker) FacePlayerToward(attacker.transform);
+    }
+
+    private void FacePlayerToward(Transform target)
+    {
+        if (!playerStatus || !playerStatus.TryGetComponent<PlayerAnimation>(out var pose)) return;
         if (pose.Spellblade) pose.Spellblade.Focus(target);
         else if (pose.Clockwork) pose.Clockwork.Focus(target, hud ? hud.GroundMarker : null);
         else if (pose.Assassin) pose.Assassin.Focus(target);
