@@ -72,8 +72,9 @@ namespace GameLab.UI
                 frame.CrossFadeColor(light?new Color(1.27f,1.19f,1.09f):Color.white,
                     !active || root&&root.reduceMotion?0:pressed?.055f:.14f,true,true);
             }
-            if(frame)frame.color=normal*(!active?new Color(.62f,.58f,.58f,.85f):pressed?new Color(.78f,.7f,.61f):Color.white);
-            if(label)label.color=highlight?Color.white:style.theme.text;
+            bool waiting=finish && finish.Waiting;
+            if(frame)frame.color=waiting?ButtonFinish.WaitingFrame:normal*(!active?new Color(.62f,.58f,.58f,.85f):pressed?new Color(.78f,.7f,.61f):Color.white);
+            if(label)label.color=waiting?ButtonFinish.WaitingInk:highlight?Color.white:style.theme.text;
             if(Application.isPlaying && isActiveAndEnabled)motion?.Set(active&&(hovered||focused),pressed);
         }
     }

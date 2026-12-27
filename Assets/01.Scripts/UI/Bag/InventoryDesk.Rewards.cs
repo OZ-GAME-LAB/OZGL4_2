@@ -101,6 +101,7 @@ namespace GameLab.UI
             mat.gameObject.SetActive(false);
             mat.enabled=false;
             switchTray.gameObject.SetActive(false);
+            ButtonFinish.OutlineChoice(cancel,cancel.GetComponentInChildren<TMP_Text>(true));
             cancel.onClick.AddListener(AskToReset);
             skip.onClick.AddListener(SkipRewards);
             confirm.onClick.AddListener(ConfirmTray);

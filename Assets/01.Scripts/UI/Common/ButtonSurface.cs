@@ -6,7 +6,7 @@ namespace GameLab.UI
 {
     // Standalone buttons draw their frame on the input rectangle itself. Move only its vertices.
     [RequireComponent(typeof(Button)),DisallowMultipleComponent]
-    public sealed class ButtonSurface : BaseMeshEffect,IPointerEnterHandler,IPointerExitHandler,
+    public sealed class ButtonSurface : BaseMeshEffect,IPointerEnterHandler,IPointerExitHandler,IPointerMoveHandler,
         IPointerDownHandler,IPointerUpHandler,ISelectHandler,IDeselectHandler
     {
         public Graphic caption;
@@ -15,6 +15,42 @@ namespace GameLab.UI
         bool over,down,focus;
         ButtonMotion motion;
         bool fit;
+        ButtonSurface alternative;
+        bool dimmed;
+        ColorBlock original;
+
+        // Only the two confirmation actions share the highlight. Never move EventSystem
+        // selection on hover: Enter must still invoke the keyboard user's choice.
+        internal static void Pair(Button left, Button right, bool paired)
+        {
+            if (!left.TryGetComponent<ButtonSurface>(out var a) || !right.TryGetComponent<ButtonSurface>(out var b)) return;
+            a.alternative = paired ? b : null;
+            b.alternative = paired ? a : null;
+            a.Dim(false);
+            b.Dim(false);
+        }
+
+        void Dim(bool value)
+        {
+            if (dimmed == value || !button) return;
+            dimmed = value;
+            if (value)
+            {
+                original = button.colors;
+                var tint = original;
+                tint.selectedColor = tint.highlightedColor = tint.normalColor;
+                button.colors = tint;
+            }
+            else button.colors = original;
+            Change();
+        }
+
+        void Lead()
+        {
+            Dim(false);
+            if (alternative) alternative.Dim(alternative.focus || alternative.over);
+            Change();
+        }
 
         public static void Fit(Image frame)
         {
@@ -51,27 +87,33 @@ namespace GameLab.UI
         protected override void OnDisable()
         {
             over=down=focus=false;
+            Dim(false);
             motion?.Clear();
             base.OnDisable();
         }
-        public void OnPointerEnter(PointerEventData e){over=true;Change();}
+        public void OnPointerEnter(PointerEventData e){over=true;Lead();}
+        public void OnPointerMove(PointerEventData e){
+            if(dimmed && e.delta.sqrMagnitude>0)Lead();
+        }
         public void OnPointerExit(PointerEventData e){
             if(down && e.pointerPress==gameObject)e.eligibleForClick=false;
-            over=down=false;Change();
+            over=down=false;Dim(false);
+            if(alternative)alternative.Dim(false);
+            Change();
         }
         public void OnPointerDown(PointerEventData e){
             if(e.button!=PointerEventData.InputButton.Left)return;
             if(!button.IsInteractable() || root && root.IsBlocked){e.eligibleForClick=false;return;}
             motion?.PressAt(e);
-            down=true;Change();
+            down=true;Lead();
         }
         public void OnPointerUp(PointerEventData e){
             if(e.button!=PointerEventData.InputButton.Left)return;
             down=false;Change();
         }
-        public void OnSelect(BaseEventData e){focus=e is not PointerEventData;Change();}
+        public void OnSelect(BaseEventData e){focus=e is not PointerEventData;Lead();}
         public void OnDeselect(BaseEventData e){focus=down=false;Change();}
-        void Change()=>motion?.Set(over||focus,down);
+        void Change()=>motion?.Set(!dimmed && (over||focus),down);
 
         public override void ModifyMesh(VertexHelper vh)
         {

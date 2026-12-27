@@ -295,29 +295,40 @@ Shader "GameLab/UI/Details"
             #endif
           #if defined(DETAIL_PERIL)
             float4 _Peril;
-            // Measure from the nearest corner. Neither the pulse nor dithering
-            // can extend the warning into the clear part of any edge.
+            // Each corner reaches along both edges without closing across their midpoints.
             half4 vignette(float2 uv, float2 pixel)
             {
-                float severity = _Peril.x, pulse = _Peril.y;
-                float2 reach = lerp(float2(.090, .135), float2(.172, .244), severity);
-                float2 corner = min(uv, 1 - uv);
-                half4 result = half4(0, 0, 0, 0);
-                UNITY_BRANCH if (all(corner < reach))
+                float severity = saturate(_Peril.x);
+                float pulse = saturate(_Peril.y);
+                float2 d = min(uv, 1 - uv);
+                float reach = lerp(.75, 1, severity) * (.958 + .042 * pulse);
+                float depth = lerp(.70, 1, severity) * (.885 + .135 * pulse);
+                float2 extent = float2(.484, .493) * reach;
+                half4 result = half4(0,0,0,0);
+                UNITY_BRANCH if (all(d < extent))
                 {
-                    float2 q = corner / reach;
-                    float radius = sqrt(dot(q,q) + .56 * q.x * q.y);
-                    float haze = 1 - smoothstep(.02, 1, radius);
-                    float core = 1 - smoothstep(.01, .63, radius);
-                    float shade = 1 - smoothstep(0, .39, radius);
-                    float opacity = severity * (.36 * haze + .20 * core + .09 * shade);
-                    opacity *= 1 + pulse * .085;
-                    half3 claret = lerp(half3(.52,.074,.052), half3(.295,.020,.042), shade);
+                    float2 fraction = d / extent;
+                    float2 arc = 1 - smoothstep(float2(.058, .05), float2(1, 1), fraction);
+                    // The long falloff follows the rim, the inner falloff sweeps round the corner.
+                    float2 innerSize = float2(.066,.101) * depth;
+                    float2 v = d / innerSize;
+                    float2 fringe = (1 - smoothstep(0, 1, v * (.72 + .28 * fraction.yx))) * arc.yx;
+                    float sweep = 1 - (1-fringe.x) * (1-fringe.y);
+                    float r = length(d * float2(1.57,1.0)) / depth;
+                    float arch = 1 - smoothstep(0,.288,r);
+                    float border = dot(exp2(-6.0*v),arc.yx);
+                    float edge = 1 - exp2(-1.5*border);
+                    float core = 1 - smoothstep(.008,.213,r);
+                    float light = (.39*sweep+.24*arch+.14*edge);
+                    float alpha = severity * light * lerp(.76,1.07,pulse);
+                    float3 stain = float3(.690,.089,.062);
+                    stain += float3(.066,.018,.011) * pulse;
+                    stain = lerp(stain, float3(.286,.015,.048),saturate(.64*core+.27*edge+.15*arch));
                     float dither = frac(52.982 * frac(dot(pixel, float2(.06711056,.00583715)))) - .5;
                     #ifndef UNITY_COLORSPACE_GAMMA
-                        claret = GammaToLinearSpace(claret);
+                      stain = GammaToLinearSpace(stain);
                     #endif
-                    result = half4(claret,saturate(opacity + haze*severity*dither/255));
+                    result = half4(stain,saturate(alpha + saturate(6*alpha)*dither/255));
                 }
                 return result;
             }

@@ -116,9 +116,36 @@ namespace GameLab.UI.Details
                 if (t < 1)
                     m.Glint(49 + 36 * Ease(t), -13, 56, hit * .89f, Honey);
             });
-            Listen(button, first =>
+            // Use the shop's own restock anchor. The button remains inactive and never
+            // takes keyboard focus or a pointer event once its allowance is gone.
+            var anchor = R(button);
+            var notice = Text(anchor.parent, "Free exchange exhausted", prompt, 235, 42, 21,
+                new Color32(214, 179, 135, 255), anchor.anchoredPosition.x, anchor.anchoredPosition.y);
+            notice.text = "무료 교체 소진";
+            notice.ForceMeshUpdate(true);
+            float offset = notice.textBounds.extents.x + 13;
+            Accent(notice.transform, "End of exchanges", 298, 40, (m, _) =>
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float x = side * offset;
+                    float end = x + side * Mathf.Max(25, 126 - offset);
+                    m.Line(At(x, 0), At(end, 0), 1.25f, new Color32(218, 164, 96, 192), new Color32(218, 164, 96, 0));
+                    m.Bead(x, 0, 3, new Color32(239, 184, 101, 255), .92f);
+                }
+            });
+            Set(notice, !button.gameObject.activeSelf);
+            Listen(merchant.stock, first =>
             {
                 int now = Run.RefreshesLeft;
+                if (first || now != left)
+                    Set(notice, now == 0);
+                if (now == 0)
+                {
+                    left = 0;
+                    return;
+                }
+
                 if (!first && now == left && prompt.text == "무료 교체")
                     return;
                 bool spent = !first && now < left;

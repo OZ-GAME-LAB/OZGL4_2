@@ -30,6 +30,7 @@ namespace GameLab.UI
         public TMP_Text floor, title, story, note, footer, summary;
         public RectTransform heading;
         public Button left, right, collect;
+        [SerializeField] ButtonPalette commandPalette;
         public TMP_Text leftLabel, rightLabel, collectLabel;
         public Image[] winnings;
         public Image treasure, food;
@@ -82,14 +83,43 @@ namespace GameLab.UI
             readonly bool fits;
             readonly TextAlignmentOptions alignment;
 
-            internal CommandLabel(TMP_Text caption)
+            readonly Color ink;
+            readonly ColorBlock colors;
+            readonly Image.Type type;
+            readonly float scale;
+
+            internal CommandLabel(TMP_Text caption, Button button)
             {
+                ink = caption.color;
+                colors = button.colors;
+                type = button.image.type;
+                scale = button.image.pixelsPerUnitMultiplier;
                 label = caption;
                 size = label.fontSize;
                 minimum = label.fontSizeMin;
                 maximum = label.fontSizeMax;
                 fits = label.enableAutoSizing;
                 alignment = label.alignment;
+            }
+
+            internal void Present(Button button, Sprite outline)
+            {
+                var tint = colors;
+                var frame = button.image;
+                frame.overrideSprite = outline;
+                label.color = outline ? ButtonFinish.WaitingInk : ink;
+                if (outline)
+                {
+                    tint.disabledColor = ButtonFinish.WaitingFrame;
+                    frame.type = outline.border == Vector4.zero ? Image.Type.Simple : Image.Type.Sliced;
+                    ButtonSurface.Fit(frame);
+                }
+                else
+                {
+                    frame.type = type;
+                    frame.pixelsPerUnitMultiplier = scale;
+                }
+                button.colors = tint;
             }
 
             internal void SetCompact(bool compact)
@@ -110,8 +140,13 @@ namespace GameLab.UI
             if (sign == signCommands) return;
             if (sign)
             {
-                leftCommand = new CommandLabel(leftLabel);
-                rightCommand = new CommandLabel(rightLabel);
+                leftCommand = new CommandLabel(leftLabel, left);
+                rightCommand = new CommandLabel(rightLabel, right);
+            }
+            else
+            {
+                leftCommand.Present(left, null);
+                rightCommand.Present(right, null);
             }
             leftCommand.SetCompact(sign);
             rightCommand.SetCompact(sign);
@@ -267,6 +302,12 @@ namespace GameLab.UI
                 Sign => preview >= 0,
                 _ => true
             };
+            if (sign)
+            {
+                var outline = preview < 0 && commandPalette ? commandPalette.Fit(ButtonArt.Secondary, buttonSize) : null;
+                leftCommand.Present(left, outline);
+                rightCommand.Present(right, outline);
+            }
             collect.gameObject.SetActive(e.done);
             Position(collect, center, sign ? 755 : y);
             Position(summary, center, sign ? 530 : e.kind == Enchant ? 695 : 764);

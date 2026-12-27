@@ -41,9 +41,10 @@ namespace GameLab.UI
                 var w=panel.Find(action.key);
                 if(w.control.command!=action.command)w.Apply(action,panel.style);
                 w.texts[0].text=text;
+                ButtonFinish.OutlineChoice(w.control.button,w.texts[0]);
                 w.control.button.interactable=active;
                 w.control.Refresh();
-                w.texts[0].alpha=active?1:.62f;
+                w.texts[0].color=active?action.labels[0].color:ButtonFinish.WaitingInk;
                 w.anchor.SetAsLastSibling();
             }
         }

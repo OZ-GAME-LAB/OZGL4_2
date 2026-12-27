@@ -162,10 +162,11 @@ namespace GameLab.UI.Details
                 float beat = 0;
                 if (!Calm)
                 {
-                    phase = Mathf.Repeat(phase + dt * Mathf.Lerp(.68f, 1.04f, level), 1);
-                    // 두 번째 맥박은 약하게, 색의 변화는 시야 가장자리에만 남긴다.
-                    float a = Inlay.Rise(phase / .37f), b = Inlay.Rise((phase - .38f) / .29f);
-                    beat = (a * a + .42f * b * b) * level;
+                    phase = Mathf.Repeat(phase + dt * Mathf.Lerp(.628f, 1.051f, level), 1);
+                    // 강한 박동과 작은 박동 사이에 빛을 빼고, 다음 박자 전에는 잠시 쉰다.
+                    float first = Inlay.Rise(phase / .276f);
+                    float second = Inlay.Rise((phase - .303f) / .244f);
+                    beat = first * first + .54f * second * second;
                 }
 
                 var value = new Vector4(level, beat, 0, 0);

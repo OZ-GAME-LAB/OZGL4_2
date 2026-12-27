@@ -29,7 +29,8 @@ namespace GameLab.UI
         TMP_Text refreshLabel;
         internal void PresentRefresh(int remaining)
         {
-            if (!refresh && remaining > 0)
+            // A resumed run can enter its first shop with all exchanges spent.
+            if (!refresh)
             {
                 var template = Resources.Load<Button>("GameLab/ShopRefresh");
                 if (!template) return;

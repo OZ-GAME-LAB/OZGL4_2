@@ -57,6 +57,7 @@ namespace GameLab.UI
             promptAction = action;
             discardTarget = item;
             PreviewItems(item, count);
+            ButtonSurface.Pair(discardCancel, discardAccept, action == PromptAction.LeaveLoot);
             Show.root.OpenModal(discardPrompt, discardCancel.gameObject);
         }
 

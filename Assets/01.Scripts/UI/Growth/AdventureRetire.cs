@@ -42,6 +42,7 @@ namespace GameLab.UI
             gameObject.SetActive(true);
             root = owner;
             retire = onConfirm;
+            ButtonSurface.Pair(cancel, confirm, !practice);
             message.text = practice ? "연습 기록과 재봉실은 타이틀로\n돌아가면 사라져요." :
                 "모은 재봉실은 남지만\n이 모험은 이어서 할 수 없어요.";
             prompt.transform.SetParent(owner.popupLayer, false);

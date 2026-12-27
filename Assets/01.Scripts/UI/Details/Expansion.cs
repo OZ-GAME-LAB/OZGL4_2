@@ -177,6 +177,53 @@ namespace GameLab.UI.Details
             });
         }
 
+        static readonly Color UnstitchGold = new Color32(239, 184, 101, 255);
+        static readonly Color UnstitchIvory = new Color32(255, 237, 195, 255);
+
+        static void TracePocket(Inlay m, Vector2 p, float side, float light, bool released)
+        {
+            if (light < .0001f)
+                return;
+            var ink = released ? UnstitchGold : UnstitchIvory;
+            float size = side + (released ? 3.1f : 1.25f) * light;
+            m.Glow(p.x, p.y, side * .9f, side * .9f, UnstitchGold, .24f * light);
+            m.Edge(p.x, p.y, size, size, 4.9f, ink, .93f * light);
+            m.Rule(p.x, p.y - .48f * side, side * 1.18f, ink, .75f * light);
+            m.Glint(p.x, p.y + .46f * side, side * 1.37f, .88f * light, ink);
+            if (!released)
+                m.Spark(p.x + .41f * side, p.y + .45f * side, 10.7f, light);
+        }
+
+        static void LoosenCorner(Inlay m, Vector2 center, float side, float t)
+        {
+            float alpha = Rise(Part(t, -.09f, .58f));
+            if (alpha < .0001f)
+                return;
+            float q = Ease(Part(t, .01f, .55f));
+            var start = center + At(-side * .38f, side * .44f);
+            var end = center + At(side * .34f, side * .51f);
+            var tip = Vector2.Lerp(start, end, q) + Vector2.up * (Rise(q) * 5.4f);
+            m.Silk(tip, tip + Vector2.up * 8, end + Vector2.left * 5, end, UnstitchIvory, alpha * .89f, 1.57f, steps: 36);
+            m.Spark(tip.x, tip.y, 9.8f, alpha);
+            m.Glow(tip.x, tip.y, 23, 17, UnstitchGold, alpha * .32f);
+        }
+
+        static void PullThreadBack(Inlay m, float left, float right, float t)
+        {
+            float q = Ease(Part(t, .04f, .77f));
+            if (q >= .997f)
+                return;
+            float alpha = 1 - Ease(Part(t, .61f, .81f));
+            var start = At(left + 25, 0);
+            var tip = At(Mathf.Lerp(right - 25, start.x, q), Rise(q) * 13.9f);
+            var a = Vector2.Lerp(start, tip, .36f) + At(0, -9 - 15 * q);
+            var b = Vector2.Lerp(start, tip, .73f) + At(0, 6 + 17 * q);
+            m.Silk(start, a, b, tip, UnstitchGold, alpha * .94f, 2.12f, steps: 36);
+            m.Silk(start + Vector2.up, a + Vector2.up, b + Vector2.up, tip + Vector2.up, UnstitchIvory, .6f * alpha, .83f, steps: 36);
+            m.Spark(tip.x, tip.y, 11.7f, alpha);
+            m.Glow(tip.x, tip.y, 21, 16, UnstitchGold, alpha * .39f);
+        }
+
         void ShowExpansion(GrowthBench bench)
         {
             var desk = showcase.inventory;
@@ -186,14 +233,18 @@ namespace GameLab.UI.Details
             BagGrid grid = null;
             int count = 0, total = 0;
             var order = new List<Vector2Int>(8);
+            var beforeUndo = new List<Vector2Int>(3);
+            int opened = 0;
+            const float rewindTime = .562f;
             var labels = new List<TMP_Text>(4);
             var masked = new List<TMP_Text>(32);
             var buttons = new List<Button>(32);
             int hovered = -1;
             const float step = 116;
             float Station(int n) => (n - (total - 1) * .5f) * step;
-            var row = Accent(tracker.transform, "Sewing order", 475, 66, (m, t) =>
+            var row = Accent(tracker.transform, "Sewing order", 475, 66, (m, time) =>
             {
+                float t = beforeUndo.Count > 0 ? 1 : time;
                 for (int i = 0; i < total; i++)
                 {
                     float x = Station(i);
@@ -233,9 +284,23 @@ namespace GameLab.UI.Details
                     else if (!selected && count == 0)
                         m.Spark(x + 21, 20, 5, Rise(Part(t, i * .11f, .69f + i * .11f)));
                 }
+
+                if (time >= 1 || beforeUndo.Count == 0)
+                    return;
+                // The meter counts stitches. Each missing link retracts to the previous station.
+                for (int i = beforeUndo.Count - 1; i >= count; i--)
+                {
+                    float x = Station(i);
+                    TracePocket(m, At(x, 0), 49, Rise(Part(time, -.1f, .51f)), true);
+                    if (i > 0)
+                        PullThreadBack(m, Station(i - 1), x, time);
+                }
+                if (count > 0)
+                    TracePocket(m, At(Station(count - 1), 0), 49, Rise(Part(time, .4f, 1)), false);
             });
-            var stitch = Accent(gridSeam.transform, "Available openings", 100, 100, (m, t) =>
+            var stitch = Accent(gridSeam.transform, "Available openings", 100, 100, (m, time) =>
             {
+                float t = beforeUndo.Count > 0 ? 1 : time;
                 if (!grid || total == 0)
                     return;
                 var coords = desk.ExpansionSpaces;
@@ -260,6 +325,25 @@ namespace GameLab.UI.Details
                         m.Edge(p.x, p.y, w, h, r, Amber, .37f + heat * .35f + flicker * .39f);
                         Cross(m, p.x, p.y, Mathf.Clamp(Mathf.Min(w, h) * .19f, 4, 10.5f), Mathf.Max(heat, flicker));
                     }
+                }
+
+                if (time >= 1 || beforeUndo.Count == 0)
+                    return;
+                // A disconnected cell may vanish altogether. Only light the current hit cells.
+                float side = Mathf.Min(w, h);
+                for (int n = 0; n < coords.Count; n++)
+                {
+                    int old = beforeUndo.IndexOf(coords[n]);
+                    if (old < 0 || n == old && n < count)
+                        continue;
+                    Vector2 p = m.rectTransform.InverseTransformPoint(grid.CellCenter(coords[n]));
+                    if (n >= count)
+                    {
+                        TracePocket(m, p, side, Rise(Part(time, -.1f, .48f)), true);
+                        LoosenCorner(m, p, side, time);
+                    }
+                    else
+                        TracePocket(m, p, side, Rise(Part(time, .39f, 1)), false);
                 }
             });
             var mask = stitch.rectTransform;
@@ -301,6 +385,10 @@ namespace GameLab.UI.Details
                 if (changed)
                 {
                     int old = open ? 0 : count;
+                    beforeUndo.Clear();
+                    if (picked.Count < old && grid == showcase.VisibleBag.grid && opened == bag.OpenCount && total == bag.SelectionTarget)
+                        beforeUndo.AddRange(order);
+                    opened = bag.OpenCount;
                     Clear();
                     grid = showcase.VisibleBag.grid;
                     total = bag.SelectionTarget;
@@ -340,8 +428,9 @@ namespace GameLab.UI.Details
                     }
 
                     bool adding = count > old;
-                    stitch.Play(adding || open ? .44f : 0);
-                    row.Play(adding || open ? .53f : 0);
+                    bool undo = beforeUndo.Count > 0;
+                    stitch.Play(undo ? rewindTime : adding || open ? .44f : 0);
+                    row.Play(undo ? rewindTime : adding || open ? .53f : 0);
                     if (adding && count == total)
                         finish.Play(.62f);
                     else
@@ -366,6 +455,7 @@ namespace GameLab.UI.Details
                 Clear();
                 order.Clear();
                 grid = null;
+                beforeUndo.Clear();
                 count = total = 0;
                 tracker.enabled = true;
             });
