@@ -96,10 +96,13 @@ namespace GameLab.UI
                 // 같은 메시의 불티 일부를 깨진 조각이나 검 끝의 잔광으로 바꾼다.
                 // 반격은 돌진 중 움츠린 몸과 방패에 가리지 않도록 앞면에 맞춘다.
                 origin = riposte ? Vector3.MoveTowards(location, tr.position, .76f) : location + eye * .32f;
+                if (outcome == ImpactResult.Stagger)
+                    origin = view.orthographic ? location + eye * 1.02f : Vector3.MoveTowards(location, tr.position, 1.02f);
                 pixelSize = pixel;
+                if (outcome == ImpactResult.Kill)
+                    origin = view.orthographic ? location + eye * .82f : Vector3.MoveTowards(location, tr.position, .82f);
                 stroke = axis;
-                dye = contact == ImpactContact.Resist
-                    ? ImpactPalette.Contact(adventurer, ink, false) : ink;
+                dye = outcome == ImpactResult.BossKill ? ink : ImpactPalette.Contact(adventurer, ink, false);
             }
             activeCount = signature ? Count : adventurerStrike ? (shot ? 118 : 146) : 98;
             if (contact == ImpactContact.Hit && path != ImpactPath.Magic) activeCount -= signature ? 35 : 14;
@@ -303,7 +306,7 @@ namespace GameLab.UI
             bool split = result == ImpactResult.Stagger;
             bool boss = result == ImpactResult.BossKill;
             float reach = boss ? 1.16f : 1f;
-            var edge = split ? new Color(1f, .59f, .16f) : Color.Lerp(dye, Color.white, .16f);
+            var edge = split ? Color.Lerp(new Color(1f, .39f, .038f), dye, .14f) : Color.Lerp(dye, Color.white, .16f);
             float t = Mathf.Clamp01(time / (split ? .225f : boss ? .254f : .203f));
             float fade = 1f - Mathf.SmoothStep(0, 1, t);
             if (t < 1 && split)
@@ -313,27 +316,40 @@ namespace GameLab.UI
                 for (int s = -1; s <= 1; s += 2)
                 {
                     var side = right * s;
-                    var p = origin + (side * (5 + 19 * open) - up * (23 * t * t)) * pixelSize;
+                    // 금이 벌어질 때 중심을 비우고 양쪽 끝부터 무너뜨린다.
+                    var p = origin + (side * (6 + 26 * open) + up * (7 - (s > 0 ? 24 : 35) * t * t)) * pixelSize;
                     var a = p + (side * 19 + up * (s > 0 ? 11 : -7)) * pixelSize;
-                    var b = a + (side * (17 + 11 * open) + up * (s > 0 ? -5 : 8)) * pixelSize;
-                    var tip = b + (side * (13 + 29 * open) + up * (s > 0 ? 17 : -19)) * pixelSize;
-                    Line(local, p, a, 4.2f, edge, fade);
-                    Line(local, a, b, 3.4f, edge, fade);
-                    Line(local, b, tip, 2.6f, edge, fade);
-                    Line(local, a, a + (side * 21 - up * 18) * pixelSize, 1.8f, edge, fade * .7f);
+                    var b = a + (side * (14 + 9 * open) + up * (s > 0 ? -10 : 12)) * pixelSize;
+                    var tip = b + (side * (14 + 21 * open) + up * (s > 0 ? 15 : -21)) * pixelSize;
+                    float fall = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.22f, .94f, t));
+                    var gap = (side * 9 - up * (s > 0 ? 27 : 17)) * (fall * pixelSize);
+                    // 한 금의 양 끝에서만 가늘어진다. 꺾이는 점마다 빛이 끊어지지 않게 UV를 잇는다.
+                    Line(local, p, a, 3.3f, edge, fade, .21f, .62f);
+                    Line(local, a, b, 2.8f, edge, fade, .62f, .78f);
+                    Line(local, b + gap, tip + gap * 1.3f, 2.35f, edge, fade, .78f - fall * .62f, 1f);
+                    Line(local, a, a + (side * 17 - up * 22) * pixelSize, 1.9f, edge, fade * .68f, .49f, 1f);
+                    Line(local, Vector3.Lerp(p, a, .56f), a, 1.5f, Color.white, fade * .65f);
                 }
             }
             else if (t < 1)
             {
                 var sweep = stroke * (pixelSize * reach);
                 var cross = Vector3.Cross(stroke, eye) * pixelSize;
-                float cut = 1 - Mathf.Pow(1 - t, 4);
+                float cut = 1 - Mathf.Pow(1 - t, boss ? 4 : 3);
                 var head = origin + sweep * (30 + cut * 106);
-                var tail = origin + sweep * (-77 + cut * 65 + t * 72);
-                Line(local, tail, head, 6.5f, edge, fade * .83f);
+                var tail = origin + sweep * (-77 + cut * 65 + t * (boss ? 72 : 134));
+                Line(local, tail, head, boss ? 6.5f : 5.4f, edge, fade * .83f);
                 Line(local, tail, head, 2.8f, Color.white, fade);
                 Line(local, tail + cross * 6, head - cross * 2 - sweep * 23, 1.85f, edge, fade * .68f);
                 Line(local, origin + sweep * 6, origin - sweep * (14 + cut * 53), 2.6f, edge, fade);
+                if (!boss)
+                {
+                    // 끝에 모인 빛만 한 번 갈라지고 뒤쪽은 바로 사라진다.
+                    var tip = head - sweep * 12;
+                    float gleam = fade * Mathf.Clamp01(t * 8);
+                    Line(local, tip - cross * 15 - sweep * 8, tip + cross * 9 + sweep * 5, 2.1f, edge, gleam);
+                    Line(local, tip - sweep * 21, tip + sweep * 8, 3.1f, Color.white, gleam);
+                }
             }
 
             int count = split ? 22 : boss ? 28 : 18;
@@ -346,11 +362,16 @@ namespace GameLab.UI
                 float travel = 1 - Mathf.Pow(1 - age, 3);
                 var axis = split ? right * sign : stroke;
                 var side = Vector3.Cross(axis, eye);
-                float along = split ? 24 + seed * 74 : (i % 5 == 0 ? -51 : 37 + seed * 95);
-                float across = Mathf.Sin(17.3f * i) * (split ? 35 : 14);
+                float along = split ? 43 + seed * 62 : (i % 5 == 0 ? -51 : 37 + seed * 95);
+                float across = Mathf.Sin(17.3f * i) * (split ? 24 : 14);
                 var p = origin + (axis * (along * (.12f + travel * .88f)) + side * (across * travel)
                     + up * (split ? 13 * travel - 84 * age * age : 29 * age * age)) * (pixelSize * reach);
                 if (p.y < floor) continue;
+                if (!split && !boss)
+                {
+                    p += (axis * (along > 0 ? 18 : -5) - up * (age * age * 55)) * (pixelSize * reach);
+                    if (p.y < floor) continue;
+                }
                 float spin = seed * 6.28f + age * 9;
                 var tangent = split ? right * Mathf.Cos(spin) + up * Mathf.Sin(spin) : axis;
                 float length = (1 - age) * (split ? 8 + seed * 9 : 6 + seed * 18);
@@ -360,7 +381,8 @@ namespace GameLab.UI
             }
         }
 
-        void Line(Matrix4x4 local, Vector3 a, Vector3 b, float width, Color color, float alpha)
+        void Line(Matrix4x4 local, Vector3 a, Vector3 b, float width, Color color, float alpha,
+            float startU = 0, float endU = 1)
         {
             var span = Vector3.Cross(b - a, eye).normalized * (pixelSize * width);
             color.a = alpha;
@@ -369,7 +391,7 @@ namespace GameLab.UI
             {
                 float sign = (j & 1) == 0 ? -1 : 1;
                 points.Add(local.MultiplyPoint3x4((j < 2 ? a : b) + span * sign));
-                uv.Add(new Vector4(j < 2 ? 0 : 1, sign, 2, 1));
+                uv.Add(new Vector4(j < 2 ? startU : endU, sign, 2, 1));
                 colors.Add(color);
             }
             indices.Add(start); indices.Add(start + 2); indices.Add(start + 1);
