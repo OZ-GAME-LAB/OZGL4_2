@@ -5,6 +5,13 @@ using UnityEngine;
 
 namespace OZGL4.Monsters
 {
+    internal enum MonsterCue
+    {
+        Swing, Ripple, Armor, Veil, Cleave, Stride, Branch, Roots, Wing, Gale, Frost, Bolt, Thunder,
+        Roar, Ember, Land, HeavyLand, Heal, Charge, Ward, Weaken, Rally,
+        Growth, Fault, Inhale, Ascend, Pilfer, Tide, Spray, Thrust, RiseWing
+    }
+
     // 복제 씬에서 외형과 연출만 관리한다. 전투 상태는 변경하지 않는다.
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(BattleDemo))]
@@ -30,16 +37,34 @@ namespace OZGL4.Monsters
             }
         }
         PlayerStatus vitals;
+        internal bool DirectHit => activeHit.HasValue && activeHit.Value.damage > 0;
+
         PlayerHit? activeHit;
         // 12/26 전찬우 · 방어 연출에 실제 공격자를 전달. AI 검토 시 사용자에게 공유.
         internal MonsterUnit IncomingAttacker => activeHit?.attacker;
         int pendingHits;
+        internal event System.Action<MonsterCue> Cued;
+        uint cues;
+
+        // 클립의 해당 동작을 처음 지날 때만 재생한다. 반격 대기나 배속 전환으로 같은 시각을 다시 지날 수 있다.
+        internal void Cue(MonsterCue cue, float frame, float beat, float lead = 0, bool audible = true)
+        {
+            uint bit = 1u << (int)cue;
+            if ((cues & bit) != 0 || frame < Mathf.Max(1, beat - lead * Mathf.Clamp(Time.timeScale, .5f, 2.5f)))
+                return;
+            // 빠른 재생에서 건너뛴 소리도 시점은 지나갔다. 감속한 뒤에 뒤늦게 울리지 않게 한다.
+            cues |= bit;
+            if (audible) Cued?.Invoke(cue);
+        }
+
         internal event System.Action<PlayerHit> HitPresented;
         internal event System.Action StrikeStarting; // 12/22 신영준 ·막기 타이밍 추가
         internal bool PendingHits => pendingHits > 0;
         internal bool Tracks(BattleController battle) =>
             current != null && current == battle && vitals && target && isActiveAndEnabled && models.Count > 0;
         readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role, MonsterFooting.ActionIK feet)> models = new();
+        MonsterSignals signals;
+
         readonly List<MonsterEntrancePlayer> entrances = new();
         // 12/20 전찬우 · 각 몬스터의 그로기 진입과 회복을 실전 판정에 연결 · AI 검토 시 사용자에게 공유
         readonly List<(MonsterCondition state, System.Action<bool> show)> groggy = new();
@@ -80,10 +105,14 @@ namespace OZGL4.Monsters
 
         void Unbind()
         {
+            signals?.Clear();
+
             if (formation) formation.Clear();
             EndEntrances();
             // 12/20 전찬우 · 이전 전투의 모션 구독 해제 · AI 검토 시 사용자에게 공유
             foreach (var (state, show) in groggy) state.GroggyChanged -= show;
+            signalPriority = 0;
+
             groggy.Clear();
             ReleaseRiposte();
             counterHits.Clear();
@@ -134,6 +163,7 @@ namespace OZGL4.Monsters
                 // view.SetGround(ground.position.y);
                 float height = GroundAt(unit.transform.position);
                 view.SetGround(height);
+                view.IdlePhase = enemy.Slot switch { 1 => .34f, 2 => .69f, _ => 0f };
                 var hands = view.TwoHandCast || (view.TryGetComponent<MonsterSpeedProfile>(out var p) &&
                     (p.Select(MonsterActionKey.Attack, 0)?.hands == true || p.Select(MonsterActionKey.Heal, 0)?.hands == true))
                     ? FishmanHands.Bind(view.Model) : null;
@@ -183,6 +213,26 @@ namespace OZGL4.Monsters
             if (state.Exposed) Enter();
         }
 
+        // 동시에 뜨는 짧은 신호는 한 소리로 묶고 턴 종료음이 지나간 뒤에 들려준다.
+        int signalPriority;
+        float signalAt;
+        MonsterCue signalCue;
+
+        void SoundSignal(MonsterActionKey key)
+        {
+            var (priority, cue) = key switch
+            {
+                MonsterActionKey.StealGold => (4, MonsterCue.Pilfer),
+                MonsterActionKey.ManaBurn or MonsterActionKey.DamageTakenUp => (3, MonsterCue.Weaken),
+                MonsterActionKey.Taunt => (2, MonsterCue.Rally),
+                _ => (1, MonsterCue.Ward)
+            };
+            if (priority <= signalPriority) return;
+            signalPriority = priority;
+            signalCue = cue;
+            signalAt = Time.time + .135f;
+        }
+
         void ShowDefeat(int slot)
         {
             var unit = demo.Stage.GetUnit(slot);
@@ -213,6 +263,17 @@ namespace OZGL4.Monsters
                     unit.TryGetComponent<MonsterSpeedProfile>(out var profile) &&
                     (profile.Select(key, 0) != null || (key == MonsterActionKey.Defend && profile.leafGuard)))
                     Enqueue(unit, key, null, 0);
+                else if (key is MonsterActionKey.Defend or MonsterActionKey.Taunt or MonsterActionKey.ManaBurn
+                    or MonsterActionKey.DamageTakenUp or MonsterActionKey.StealGold)
+                {
+                    // 전용 동작이 없는 보조 행동이다. 턴 대기열과 피해 판정에는 넣지 않는다.
+                    if (unit.TryGetComponent<MonsterAppearance>(out var body) && body.Facing && !body.IsGroggy)
+                    {
+                        signals ??= new MonsterSignals(transform);
+                        signals.Show(body, key);
+                    }
+                    SoundSignal(key);
+                }
                 return;
             }
             if (!target) return;
@@ -366,6 +427,8 @@ namespace OZGL4.Monsters
         }
 
         // 대기 모션이 평가된 뒤에만 시전 자세를 얹는다.
+        internal System.Func<bool> HideSignals;
+
         void LateUpdate()
         {
             for (int i = entrances.Count - 1; i >= 0; i--)
@@ -374,7 +437,15 @@ namespace OZGL4.Monsters
                 entrances[i].Finish();
                 entrances.RemoveAt(i);
             }
+            if (signals != null && signals.Active) signals.Tick(HideSignals?.Invoke() == true);
+
             boss?.Tick();
+            if (signalPriority != 0 && Time.time >= signalAt)
+            {
+                signalPriority = 0;
+                Cued?.Invoke(signalCue);
+            }
+
             float lift = 0;
             if (dragon != null && dragon.Playing)
                 foreach (var phase in phases)
@@ -384,6 +455,10 @@ namespace OZGL4.Monsters
             // if (!HoldForRiposte()) { dragon?.Tick(lift); spells?.Tick(); }
             TickRiposte();
             dragon?.Tick(lift);
+            if (activeView)
+                foreach (var phase in phases)
+                    if (phase.Owns(activeView)) phase.PrepareTreantStrike();
+
             spells?.Tick();
             if (phases.Count > 0)
             {
@@ -414,7 +489,11 @@ namespace OZGL4.Monsters
             if (activeView) activeView.ActionFeet = null;
             activeView = null;
         }
-        void OnDestroy() => spells?.Dispose();
+        void OnDestroy()
+        {
+            signals?.Dispose();
+            spells?.Dispose();
+        }
 
         BossPhasePlayback PendingPhase()
         {
@@ -435,6 +514,8 @@ namespace OZGL4.Monsters
                 {
                     var next = PendingPhase();
                     if (next == null) break;
+                    cues = 0;
+
                     next.Begin();
                     while (next.Changing) yield return null;
                     continue;
@@ -455,6 +536,7 @@ namespace OZGL4.Monsters
                     if (!models.TryGetValue(unit, out var model)) continue;
                     var (hands, role, feet) = model;
                     activeView = view;
+                    cues = 0;
                     if (action == MonsterActionKey.HeavyAttack)
                         foreach (var phase in phases)
                             if (phase.Matches(unit)) phase.Striking = true;

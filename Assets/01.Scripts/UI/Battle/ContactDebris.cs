@@ -92,7 +92,7 @@ namespace GameLab.UI
         };
 
         internal void Emit(MonsterUnit unit, string surface, Vector3 point, bool primary, bool heavy,
-            ImpactResult result, int adventurer, Color tint)
+            ImpactResult result, int adventurer, Color tint, bool landed = false)
         {
             if (!camera || !renderer || !unit) return;
             var view = camera.transform;
@@ -130,7 +130,7 @@ namespace GameLab.UI
             var sample = stage && stage.ground ? groundAt : null;
             float floor = sample != null ? sample(point) : unit.transform.position.y;
             free.Start(unit, now, kind, primary, rank, unit.Grade == MonsterGrade.FinalBoss,
-                seed, point, floor, sample, view.right, view.up, -view.forward, pixel, Accent(adventurer, tint));
+                seed, point, floor, sample, view.right, view.up, -view.forward, pixel, Accent(adventurer, tint), landed);
             active = true;
         }
 

@@ -70,6 +70,28 @@ namespace OZGL4.Monsters
         bool active;
         internal bool Entering { get; set; }
 
+        Transform swordHand, swordElbow;
+        float pitch;
+
+        // 원래 자세를 읽은 뒤 명중 직전부터 짧게 적용한다. 검과 검기가 함께 따라간다.
+        void AngleSword(float at)
+        {
+            float span = at - motion.contact;
+            if (pitch <= 0 || span <= -10 || span >= 10) return;
+            if (!swordHand)
+            {
+                swordHand = System.Array.Find(bones, bone => bone && bone.name == "R_hand");
+                if (!swordHand) return;
+                swordElbow = System.Array.Find(bones, bone => bone && bone.name == "R_elbow");
+            }
+            float amount = Mathf.SmoothStep(0, 1, 1 - Mathf.Abs(span) / 10);
+            float elbow = swordElbow ? Mathf.Max(0, pitch - 7) * .48f : 0;
+            var axis = view.Facing.right;
+            if (elbow > 0)
+                swordElbow.rotation = Quaternion.AngleAxis(elbow * amount, axis) * swordElbow.rotation;
+            swordHand.rotation = Quaternion.AngleAxis((pitch - elbow) * amount, axis) * swordHand.rotation;
+        }
+
         internal bool Begin(MonsterAppearance look, Collider target, Transform ground)
         {
             if (!motion || !target || !ground || !isActiveAndEnabled || !look.Model) return false;
@@ -100,6 +122,38 @@ namespace OZGL4.Monsters
                 float reach = motion.strikePoint.z * size + correction.z;
                 correction.z += Mathf.Max(0, hit.distance + .02f * size - reach);
             }
+            pitch = 0;
+            if (TryGetComponent<MonsterUnit>(out var source))
+            {
+                float advance = 0;
+                // 이미 캡슐에 맞춰져 있는 도착점에서 칼끝과 몸 사이에 남은 거리만 좁힌다.
+                float radius = Mathf.Min(target.bounds.extents.x, target.bounds.extents.z);
+                float room = delta.magnitude - motion.strikePoint.z * size - correction.z;
+                if (source.Grade == MonsterGrade.Elite && source.Type != MonsterType.Support)
+                {
+                    advance = Mathf.Clamp(room - .145f * radius, 0, .24f * size);
+                    pitch = 5.4f;
+                }
+                if (source.Grade == MonsterGrade.Normal)
+                {
+                    bool thrust = source.Type == MonsterType.Support;
+                    advance = Mathf.Clamp(room - .12f * radius, 0, thrust ? .26f : .275f);
+                    if (!thrust) pitch = 2.2f;
+                }
+                float dip = ChaSpellView.LowStance(target);
+                if (dip > 0)
+                {
+                    // 낮은 상대에게 큰 각도로 베면 덜 들어가야 칼끝이 몸을 지나치지 않는다.
+                    bool high = source.Grade == MonsterGrade.Elite;
+                    bool stab = source.Type == MonsterType.Support;
+                    float aim = stab ? (high ? 14f : 8.7f) : (high ? 15f : 11.6f);
+                    float step = stab ? (high ? 0 : .055f) : (high ? .15f : .16f);
+                    pitch = Mathf.Lerp(pitch, aim, dip);
+                    advance = Mathf.Lerp(advance, step, dip);
+                }
+                correction.z += advance;
+            }
+
             if (armor.Count == 0)
             {
                 foreach (var skin in look.Model.GetComponentsInChildren<SkinnedMeshRenderer>())
@@ -128,6 +182,7 @@ namespace OZGL4.Monsters
             var face = view.Facing;
             face.rotation = direction;
             var pose = motion.Evaluate(f, bones, face, size, weight);
+            AngleSword(f);
             var goal = World(motion.arrival, 1);
             float slope = Elevation(goal) - Elevation(home);
             var origin = World(pose.offset, pose.travel) + Vector3.up * (slope * pose.travel);

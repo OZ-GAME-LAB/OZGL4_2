@@ -88,6 +88,8 @@ namespace GameLab.UI
         Volume volume;
         VolumeProfile profile;
         DepthOfField focus;
+        float keyPower, rimPower;
+
         Light key, edge, heat, bounce;
         BossParticles particles;
 
@@ -249,6 +251,9 @@ namespace GameLab.UI
             key = Lamp("Firelight",new Color(1,.59f,.26f),10,60);
             key.transform.position = World(-3.1f,3.3f,3.45f);
             edge = Lamp("Canopy",new Color(.31f,.61f,1),11,105);
+            keyPower = key.intensity;
+            rimPower = edge.intensity;
+
             edge.transform.position = World(2.6f,5.1f,-1.67f);
             if (dragon)
             {
@@ -284,11 +289,38 @@ namespace GameLab.UI
             position += look * new Vector3(Sin(clock*97)*.042f,Sin(clock*68)*.069f,0)*shock;
             look *= Quaternion.Euler(0,0,roll+.7f*Sin(clock*39)*shock);
             float distance = Vector3.Distance(position,target);
+            // 전투 조명으로 돌아갈 때 바닥과 등을 비추던 빛이 한 프레임에 꺼지지 않게 한다.
+            if (!ending && exit > 0)
+            {
+                float power = (1 - exit) * (1 - exit);
+                key.intensity = keyPower * power;
+                edge.intensity = rimPower * power;
+            }
+
+            float field = Lerp(fov, lens, exit);
+            var facing = Quaternion.Slerp(look, rotation, exit);
+            var eyeWorld = Vector3.Lerp(position, home, exit);
+            if (!ending && exit > 0 && exit < 1 && !camera.orthographic)
+            {
+                // 보스가 화면 아래로 쏠렸다가 튀지 않게 피사체의 화면 위치와 보이는 크기를 잇는다.
+                var from = Quaternion.Inverse(look) * (target - position);
+                var to = Quaternion.Inverse(rotation) * (target - home);
+                float heightA = from.z * Tan(.5f * Deg2Rad * fov);
+                float heightB = to.z * Tan(.5f * Deg2Rad * lens);
+                if (heightA > .01f && heightB > .01f)
+                {
+                    float height = 1f / Lerp(1f / heightA, 1f / heightB, exit);
+                    var offset = Vector3.Lerp(from / heightA, to / heightB, exit) * height;
+                    offset.z = height / Tan(.5f * Deg2Rad * field);
+                    eyeWorld = target - facing * offset;
+                    distance = offset.magnitude;
+                }
+            }
             focus.gaussianStart.Override(distance+1.6f);
             focus.gaussianEnd.Override(distance+8);
             volume.weight = 1-exit;
-            camera.transform.SetPositionAndRotation(Vector3.Lerp(position,home,exit),Quaternion.Slerp(look,rotation,exit));
-            camera.fieldOfView = Lerp(fov,lens,exit);
+            camera.transform.SetPositionAndRotation(eyeWorld, facing);
+            camera.fieldOfView = field;
         }
     }
 }

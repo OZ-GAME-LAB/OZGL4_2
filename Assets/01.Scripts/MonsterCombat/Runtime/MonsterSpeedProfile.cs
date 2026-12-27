@@ -64,6 +64,13 @@ namespace OZGL4.Monsters
             return null;
         }
 
+        internal void DipSpear(Transform facing, float amount)
+        {
+            if (!origin || amount <= 0) return;
+            origin.rotation = Quaternion.AngleAxis(-3.45f * amount, Vector3.up) *
+                Quaternion.AngleAxis(4.6f * amount, facing.right) * origin.rotation;
+        }
+
         internal Vector3 Emitter => origin ? origin.position : transform.position + Vector3.up;
 
         internal void SetBlade(float power, float wave = 0)

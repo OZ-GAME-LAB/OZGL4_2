@@ -18,11 +18,28 @@ namespace GameLab.UI
         readonly PlayerAnimation actor;
         readonly PlayerAttackMotion motion;
         readonly PlayerHitStop stop;
+        readonly List<Transform> fallJoints = new(80);
+
         readonly BattleAura aura = new();
+        bool Hidden() => !ui || ui.reduceMotion || ui.HasModal || ui.IsBlocked;
+
         readonly ContactDebris debris;
+        struct Fall
+        {
+            public MonsterUnit target;
+            public MonsterAppearance body;
+            public string surface;
+            public float touch;
+            public bool heard, shield, grounded;
+        }
+
+        readonly List<Fall> falls = new(3);
+
         readonly PlayerStatus status;
         readonly CombatBurst[] bursts = new CombatBurst[5];
         readonly Dictionary<string, AudioClip> sounds = new();
+        readonly ChaTierView stage;
+
         readonly MonsterSounds monsterSounds;
         int cursor, cut, crush, shot, hurt, blocks;
         Vector3 contact;
@@ -33,6 +50,8 @@ namespace GameLab.UI
             ui = root;
             camera = view;
             hero = player;
+            this.stage = stage;
+
             actor = hero.GetComponent<PlayerAnimation>();
             status = hero.GetComponent<PlayerStatus>();
             motion = hero.GetComponent<PlayerAttackMotion>();
@@ -42,6 +61,8 @@ namespace GameLab.UI
                 stop = hero.gameObject.AddComponent<PlayerHitStop>();
                 stop.enabled = false;
             }
+            if (stage) stage.HideSignals = Hidden;
+
             hero.Struck += Receive;
 
             // 보유 패키지는 선택 설치다. 공급사 참조는 로컬 변형 프리팹 안에만 둔다.
@@ -61,6 +82,7 @@ namespace GameLab.UI
             foreach (var clip in Resources.LoadAll<AudioClip>("CombatContacts"))
                 sounds[clip.name] = clip;
             monsterSounds = new MonsterSounds(this);
+            if (stage) stage.Cued += PlayMonsterCue;
             HasWeaponAudio = Sound("Cut1") && Sound("Cut2") && Sound("Cut3") &&
                 Sound("Crush1") && Sound("Crush2") && Sound("Bow1") && Sound("Bow2") &&
                 Sound("Frost") && Sound("Shadow") && Sound("Arcane");
@@ -104,12 +126,22 @@ namespace GameLab.UI
             contactFrame = Time.frameCount;
         }
 
+        void PlayMonsterCue(MonsterCue cue)
+        {
+            if (ui && !ui.HasModal && !ui.IsBlocked) monsterSounds.Accent(ui, cue, stage ? stage.IncomingAttacker : null);
+        }
+
         public void Dispose()
         {
+            if (stage) stage.HideSignals = null;
+
             debris?.Dispose();
+            falls.Clear();
+
             aura.Release();
             lucia?.Restore();
             lucia = null;
+            if (stage) stage.Cued -= PlayMonsterCue;
             if (hero) hero.Struck -= Receive;
             if (motion) motion.AttackImpacted -= Remember;
             if (stop)
@@ -203,6 +235,18 @@ namespace GameLab.UI
                 bool boss = unit.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
                 var result = hit.killed ? boss ? ImpactResult.BossKill : ImpactResult.Kill :
                     hit.stagger && !unit.IsDead ? ImpactResult.Stagger : ImpactResult.Normal;
+                if (result == ImpactResult.Kill && unit.TryGetComponent<MonsterAppearance>(out var victim))
+                {
+                    var dying = victim.isActiveAndEnabled ? victim : victim.DefeatVisual;
+                    if (dying && dying.Dying)
+                        falls.Add(new Fall
+                        {
+                            target = unit, body = dying, surface = surface,
+                            // 어인은 등이, 기사는 갑옷이, 청룡은 몸통이 먼저 닿는다.
+                            touch = surface == "Metal" ? 1.033f : surface == "Scales" ? 1.30f : 1.333f
+                        });
+                }
+
                 if ((int)result > (int)outcome) outcome = result;
                 Vector3 from = hero.transform.position;
                 Vector3 center = unit.HitPoint(unit.transform.position);
@@ -502,10 +546,69 @@ namespace GameLab.UI
             strength = amount;
         }
 
+        // 한 적이 쓰러지는 동안 다음 공격이 시작될 수 있다. 실제 사망 자세를 한 번만 확인한다.
+        void PresentFalls()
+        {
+            bool visible = ui && !ui.HasModal && !ui.IsBlocked;
+            for (int i = falls.Count - 1; i >= 0; --i)
+            {
+                var fall = falls[i];
+                var body = fall.body;
+                if (!body || !body.isActiveAndEnabled || !body.Dying)
+                {
+                    falls.RemoveAt(i);
+                    continue;
+                }
+                float time = body.FallTime;
+                if (fall.grounded)
+                {
+                    // 방패가 몸보다 뒤에 뒤집혀 닿는다. 빠른 재생에서는 한 번으로 끝낸다.
+                    if (time < fall.touch + .26f) continue;
+                    if (visible && Time.timeScale < 1.75f) monsterSounds.SettleShield(ui);
+                    falls.RemoveAt(i);
+                    continue;
+                }
+                if (!fall.heard && time >= fall.touch - .034f * Mathf.Min(3, Time.timeScale))
+                {
+                    fall.shield = visible && monsterSounds.Land(ui, fall.surface);
+                    fall.heard = true;
+                    falls[i] = fall;
+                }
+                if (time < fall.touch) continue;
+                if (visible && !ui.reduceMotion && debris != null && body.Model && fall.target)
+                {
+                    string name = fall.surface switch
+                    {
+                        "Metal" => "spine",
+                        "Scales" => "YoungDragonSpine3",
+                        _ => "Spine1"
+                    };
+                    body.Model.GetComponentsInChildren(true, fallJoints);
+                    foreach (var joint in fallJoints)
+                        if (joint.name == name)
+                        {
+                            debris.Emit(fall.target, fall.surface, joint.position, false, false,
+                                ImpactResult.Normal, 0, Color.white, true);
+                            break;
+                        }
+                    fallJoints.Clear();
+                }
+                if (fall.shield)
+                {
+                    fall.grounded = true;
+                    falls[i] = fall;
+                    continue;
+                }
+                falls.RemoveAt(i);
+            }
+        }
+
         // 3D 장면을 그릴 때만 카메라를 밀고 즉시 복원한다. 조준과 명패 기준점은 움직이지 않는다.
         void Kick(ScriptableRenderContext context, Camera view)
         {
             if (!camera || view != camera || shifted) return;
+            if (falls.Count > 0) PresentFalls();
+
             debris?.Draw(ui && !ui.reduceMotion && !ui.IsBlocked && !ui.HasModal);
             if (actor && actor.isActiveAndEnabled && status && !status.IsDead && ui)
                 aura.Draw(view, actor.VisualAnimator, actor.Adventurer, motion && motion.IsAttacking, ui.reduceMotion);

@@ -404,6 +404,9 @@ namespace OZGL4.Monsters
                 if (age <= 0)
                     return near;
                 var from = Vector3.Lerp(near, From(last - age), S(.035f, fire ? .42f : .37f, u));
+                // 퍼진 불꽃의 앞부분이 실제 피격보다 먼저 몸을 덮지 않게 끝에서 모은다.
+                if (fire)
+                    u -= .078f * S(.44f, .86f, u) * (1 - S(.86f, 1, u));
                 return Vector3.Lerp(from, aim, u);
             }
 
@@ -424,6 +427,9 @@ namespace OZGL4.Monsters
                 float core = S(-2, 3, f) * S(end + 1, end - 5, f);
                 Sprite(near + axis * .139f * sc, axis, .264f * sc, .065f * sc, hot, .93f * core, 4, t * .59f);
                 Sprite(near + axis * .205f * sc, axis, .29f * sc, .11f * sc, rim, .62f * core, 4, t * 1.21f);
+                // 순간적인 불빛은 남기고 방패 앞에 머무는 연기와 열기만 줄인다.
+                float taper = .34f * (1 - .62f * S(-5, 0, push) * (1 - S(1, 10, push)));
+
                 for (int z = 0; z < 88; z++)
                 {
                     float age = (f + .35f - z * .84f);
@@ -432,6 +438,8 @@ namespace OZGL4.Monsters
                     float s = Mathf.Min(1, age / transit);
                     var n = Normal(z);
                     float w = (Mathf.Lerp(.59f, 1, S(0, .26f, s))) * (fire ? .65f : .46f) * (.24f + 1.04f * s) * (.77f + R(z) * .61f);
+                    w *= 1 - taper * S(.63f, .99f, s);
+
                     float life = S(-1, 2, age) * (1 - S(transit - 2, transit + 14, age)) * S(end + 1, end - 6, z * .84f);
                     Vector3 p = PathAt(s, age) + n * w * .31f + up * (.105f * Mathf.Sin(s * 3.14f) + Mathf.Max(0, age - transit) * .034f);
                     Sprite(p + n * w * .7f + up * .14f, axis, w * 1.88f, w * 1.48f, soot, life * .51f, 0, t + z * .89f);
@@ -445,6 +453,8 @@ namespace OZGL4.Monsters
                         continue;
                     float s = Mathf.Min(1, age / transit);
                     float w = (Mathf.Lerp(.62f, 1, S(0, .29f, s))) * (fire ? .65f : .44f) * (.27f + .88f * s) * (.68f + R(z + 55) * .7f);
+                    w *= 1 - taper * .9f * S(.65f, 1, s);
+
                     var n = Normal(z + 30);
                     var p = PathAt(s, age) + n * w * .28f + up * .105f * Mathf.Sin(s * 3.14f);
                     float life = S(-.45f, 1.6f, age) * S(transit + 4, transit - 2, age) * S(end + 2, end - 4, z * .61f);

@@ -25,7 +25,7 @@ namespace OZGL4.Monsters
         float groggyFrame, releaseFrom;
         // 12/26 전찬우 · 그로기 진입과 피격 반동을 명중 시점에 맞춤. AI 검토 시 사용자에게 공유.
         // bool releasing;
-        bool releasing, treant;
+        bool releasing, stagedBoss;
         float entryFrames, defeatHold;
 
         // 공격이 닿은 프레임에만 호출한다. 보스 컷신은 별도의 DefeatTime을 그대로 쓴다.
@@ -116,6 +116,8 @@ namespace OZGL4.Monsters
         SkinnedMeshRenderer[] skins;
         SkinnedMeshRenderer lightMesh;
         MaterialPropertyBlock lightColor;
+        TreantStance treeStance;
+
         MonsterFooting footing;
         SkinnedMeshRenderer[] contactSkins;
         Mesh sampleMesh;
@@ -137,11 +139,15 @@ namespace OZGL4.Monsters
         AnimationMixerPlayable mixer;
         PlayableGraph graph;
         float elapsed;
+        internal float IdlePhase { get; set; }
         bool hideAfterDeath, temporaryVisual;
 
         // 보스가 쓰러질 때는 이미 분리된 외형의 시간만 제어한다.
         internal MonsterAppearance DefeatVisual { get; private set; }
         internal float? DefeatTime { get; set; }
+        // 마지막 일격의 정지 구간을 포함해 이번에 화면에 내보낸 자세의 시각을 읽는다.
+        internal float FallTime => Dying ? (float)tracks[(int)Pose.Death].GetTime() : 0;
+
         internal float DeathLength => death.length;
         internal void EndDefeat()
         {
@@ -291,7 +297,10 @@ namespace OZGL4.Monsters
                 }
             if (directModel && TryGetComponent<MonsterSpeedProfile>(out var speedProfile))
             {
-                treant = speedProfile.treantVfx;
+                stagedBoss = speedProfile.treantVfx || speedProfile.phaseAsset;
+                if (speedProfile.treantVfx && treeStance == null)
+                    treeStance = new TreantStance(animator.transform, facing);
+
                 var all = new System.Collections.Generic.List<AnimationClip>(clips);
                 foreach (var clip in speedProfile.Clips())
                     if (clip && !all.Contains(clip)) all.Add(clip);
@@ -336,6 +345,8 @@ namespace OZGL4.Monsters
         void OnDisable()
         {
             IsGroggy = false;
+            treeStance?.Apply(0);
+
             if (graph.IsValid()) graph.Destroy();
             if (skins != null && facing) facing.localPosition = originalPosition;
             SetCharging(false);
@@ -399,6 +410,8 @@ namespace OZGL4.Monsters
             if (!dead)
             {
                 bool repeating = pose == Pose.Hit;
+                if (hitTiming != null) treeStance?.Begin();
+
                 if (knight) knight.CaptureStance(repeating);
                 hitBlend = blendSeconds;
                 if (hitTiming != null)
@@ -479,6 +492,14 @@ namespace OZGL4.Monsters
             tracks[target].SetTime(time);
             facing.localPosition = originalPosition;
             graph.Evaluate(0);
+            if (treeStance != null && hitTiming != null)
+            {
+                float recoil = mixer.GetInputWeight((int)Pose.Hit) +
+                    mixer.GetInputWeight(hitReserve) + mixer.GetInputWeight(hitReserve + 1);
+                if (IsGroggy || pose == Pose.Death) treeStance.Apply(0);
+                else if (pose != Pose.Hit || recoil > 0) treeStance.Apply(recoil);
+            }
+
             if (IsGroggy) ApplyGroggy();
             GroundModel(false, mixer.GetInputWeight((int)Pose.Idle));
         }
@@ -506,8 +527,8 @@ namespace OZGL4.Monsters
                 if (IsGroggy || MeasureSoles || useContactSkins)
                 {
                     // skin.BakeMesh(sampleMesh, useScale: !IsGroggy && !useContactSkins);
-                    // 트렌트는 그로기 진입과 회복 때에도 대기 자세와 같은 접지 기준을 사용한다.
-                    bool scaled = !IsGroggy || (treant && MeasureSoles);
+                    // 그로기 중에도 전투 화면의 발밑 높이는 대기 때와 같은 배율로 잰다.
+                    bool scaled = !IsGroggy || (MeasureSoles && (stagedBoss || knight));
                     skin.BakeMesh(sampleMesh, useScale: scaled && !useContactSkins);
                     soleVertices ??= new System.Collections.Generic.List<Vector3>(sampleMesh.vertexCount);
                     sampleMesh.GetVertices(soleVertices);
@@ -747,7 +768,8 @@ namespace OZGL4.Monsters
                 Pose.Death => Mathf.Min(elapsed, length - .0001f),
                 Pose.Charge => .08f + Mathf.SmoothStep(0, 1, chargingTime / ChargePoseTime)
                               * (1.18f + .12f * Mathf.Sin(chargingTime * 4)),
-                _ => elapsed % length
+                // 같은 무리의 호흡이 한 박자에 겹치지 않게 대기 클립만 조금씩 앞서 읽는다.
+                _ => (elapsed + IdlePhase * length) % length
             };
             Sample(time);
             if (knight) knight.Recoil(pose == Pose.Hit ? time / length : -1, mixer.GetInputWeight(hitTrack));

@@ -53,16 +53,14 @@ namespace GameLab.UI
             }
             else if(t<2.65f)
                 Frame(new Vector3(1.87f-.58f*(t-1.58f),3,4.4f),Local(head)+new Vector3(0,.04f,.3f),32);
-            else if(t<5.6f)
+            else
             {
                 float recover=Ease(4.34f,5.66f,t);
                 var eye=new Vector3(-1.58f+1.63f*dodge+1.3f*recover,2.01f-1.47f*dodge+recover*1.63f,
                     6.72f-1.04f*wind+2.53f*recover);
                 Frame(eye,new Vector3(-.18f,2.93f-.98f*dodge+.76f*recover,.7f+1.25f*dodge),
-                    42+15*dodge-17*recover,-4.3f*dodge*(1-recover),hit);
+                    42+15*dodge-17*recover,-4.3f*dodge*(1-recover),hit,Ease(5.29f,6.4f,t));
             }
-            else
-                Frame(new Vector3(2,2,9),new Vector3(0,2.4f,.1f),40,exit:Ease(5.6f,6.4f,t));
 
             particles.Air(t,origin,.77f*(1-Ease(5,6,t)),false);
             last=t;
@@ -119,7 +117,7 @@ namespace GameLab.UI
                 float retreat=Ease(4.17f,5.77f,t);
                 Frame(new Vector3(-1.41f-retreat*1.36f,1.35f-.87f*Ease(4.18f,4.46f,t)+1.46f*retreat,10.68f+1.75f*retreat),
                     new Vector3(0,2.05f+1.1f*fold,3.5f),46-7*retreat,-3*(1-retreat),
-                    .14f*tail, Ease(5.63f,6.4f,t));
+                    .14f*tail, Ease(5.44f,6.4f,t));
             }
             particles.Air(t,World(0,0,4.7f),(.15f+glow*.68f+.7f*exhale)*(1-Ease(5.1f,6.15f,t)),true);
             particles.Fire(mouth,axis,t,glow,fire,(.15f+9*exhale)*tail);

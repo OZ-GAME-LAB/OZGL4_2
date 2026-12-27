@@ -115,7 +115,7 @@ namespace GameLab.UI
 
         internal void Start(MonsterUnit target, float now, DebrisKind material, bool primary, int rank,
             bool black, int seed, Vector3 contact, float ground, Func<Vector3, float> height,
-            Vector3 across, Vector3 vertical, Vector3 toEye, float pitch, Color color)
+            Vector3 across, Vector3 vertical, Vector3 toEye, float pitch, Color color, bool landed = false)
         {
             Target = target;
             startTime = now;
@@ -140,6 +140,12 @@ namespace GameLab.UI
             int basic = material switch { DebrisKind.Metal => 7, DebrisKind.Bark => 6, _ => 5 };
             int added = material switch { DebrisKind.Metal => 3, DebrisKind.Scale => 2, _ => 1 };
             count = basic + bonus + (primary ? added : 0);
+            if (landed)
+            {
+                count = material == DebrisKind.Scale ? 7 : 5;
+                center.y = ground + Clearance + .04f;
+            }
+
             extraSpark = 7 + bonus;
             for (int i = 0; i < count; i++)
             {
@@ -147,6 +153,25 @@ namespace GameLab.UI
                 piece = default;
                 piece.kind = primary && material == DebrisKind.Water && i != 3 ? DebrisKind.Blood : material;
                 Launch(ref piece, i, center, rank, i >= basic + bonus);
+                if (landed)
+                {
+                    // 흩어진 조각은 몸 아래에서 바깥으로 한 번만 튄다. 섬광과 혈흔은 만들지 않는다.
+                    float side = (i & 1) == 0 ? 1 : -1;
+                    float radius = material == DebrisKind.Scale ? .59f : .34f;
+                    piece.origin = center + right * (side * radius * Range(.67f, 1.02f)) + forward * Range(-.22f, .22f);
+                    piece.velocity = right * (side * Range(1.6f, 3.1f)) + forward * Range(-1.6f, 1.6f)
+                        + Up * Range(.95f, 1.9f);
+                    // 넓게 접히는 날개 앞쪽으로 비늘 일부만 흘려 보낸다.
+                    if (material == DebrisKind.Scale && i < 5)
+                    {
+                        float reach = target.Grade == MonsterGrade.Elite ? .56f : .40f;
+                        piece.origin -= forward * (reach * (i < 2 ? 1.20f : .82f));
+                        piece.velocity -= forward * (i < 2 ? 1.65f : .92f);
+                    }
+                    piece.size = Range(.54f, .87f);
+                    piece.delay *= .36f;
+                }
+
                 Land(ref piece, ground + Clearance, height);
                 if (i == 0 && piece.kind == DebrisKind.Blood) SampleStain(piece, height);
                 lifetime = Math.Max(lifetime, piece.delay + piece.flight + piece.bounce + Stay(i) + .025f);
