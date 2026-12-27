@@ -23,6 +23,7 @@ internal sealed partial class AssassinActor : MonoBehaviour
     Quaternion facing, start;
     Vector3 point, offset;
     float age, frames, blend, impact, extra, speed, freeze;
+    float castLead;
     int active = -1, previous = -1;
     bool sent;
     internal float Progress => Attacking ? Mathf.Clamp01(age / impact) : 0;
@@ -234,8 +235,17 @@ internal sealed partial class AssassinActor : MonoBehaviour
         var mode = style == AttackStyle.Melee ? Move.Cut : style == AttackStyle.Ranged ? Move.Throw : Move.Fire;
         // 투척 프레임(29, 37)에 비행 시간을 더한다. 피해 판정은 명중할 때 한 번만 보낸다.
         impact = mode == Move.Cut ? 43 : mode == Move.Throw ? 43 : 51;
+        // 투척과 화염 준비 첫 프레임에도 방금 돌던 속도를 일부 이어 받는다.
+        castLead = 0;
+        if (turnDuration > 0 && mode != Move.Cut)
+        {
+            float remaining = Vector3.SignedAngle(transform.forward, aim, Vector3.up);
+            float u = Mathf.InverseLerp(.025f, .93f, turnTime / turnDuration);
+            if (Mathf.Abs(remaining) > 1 && turnAngle * remaining > 0)
+                castLead = Mathf.Min(1.5f, 6 * u * (1 - u) * turnAngle * (11f / 60) / (.905f * turnDuration * remaining));
+        }
         Begin(mode, mode == Move.Cut ? 3 : 5);
-        if (mode != Move.Cut && turnDuration > 0)
+        if (turnDuration > 0)
         {
             turnAngle = Vector3.SignedAngle(transform.forward, aim, Vector3.up);
             leftStep.Start();
@@ -262,7 +272,7 @@ internal sealed partial class AssassinActor : MonoBehaviour
         };
         // 12/26 전찬우 · 옆에서 들어온 공격도 반격 대상에게 몸을 돌린다. AI 검토 시 사용자에게 공유.
         if (action==Move.Parry) transform.rotation=Quaternion.Slerp(start,facing,Ramp(age,0,13));
-        if (Attacking) transform.rotation = Quaternion.Slerp(start, facing, Ramp(age, 0, action == Move.Cut ? 7 : 11));
+        if (Attacking) transform.rotation = Quaternion.Slerp(start, facing, action == Move.Cut ? Ramp(age, 0, 7) : CastTurn);
         var aim = Attacking ? facing * Vector3.forward : transform.forward;
         transform.position = transform.parent.position + aim * (z * transform.lossyScale.x)
             + offset * (1 - Ramp(age, 0, Mathf.Max(7, blend)));

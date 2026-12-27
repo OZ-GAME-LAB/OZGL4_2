@@ -54,7 +54,7 @@ public sealed class LuciaMovement : MonoBehaviour
             arm=distal || id is HumanBodyBones.LeftShoulder or HumanBodyBones.RightShoulder
                 or HumanBodyBones.LeftUpperArm or HumanBodyBones.RightUpperArm;
         }
-        public void Sample(bool begin,float previous,float time,float length,float carry)
+        public void Sample(bool begin,float previous,float time,float length,float carry,bool drawBow)
         {
             if(!bone)return;
             var raw=bone.localRotation;
@@ -70,7 +70,9 @@ public sealed class LuciaMovement : MonoBehaviour
             {
                 float u=time/length;
                 var source=start*Quaternion.SlerpUnclamped(Quaternion.identity,lead,1-Mathf.Exp(-u*3.7f));
-                raw=Quaternion.Slerp(source,raw,Mathf.SmoothStep(0,1,u));
+                // 활은 원본 클립의 초반 가속이 커서 처음부터 회전량을 나눠 받는다.
+                float follow=drawBow?u*(2-u):Mathf.SmoothStep(0,1,u);
+                raw=Quaternion.Slerp(source,raw,follow);
             }
             // 휴머노이드가 계산한 다리와 루트는 건드리지 않고 팔의 회전만 잠시 늦춘다.
             if(carry>0)raw=Quaternion.Slerp(raw,current,carry);
@@ -109,13 +111,22 @@ public sealed class LuciaMovement : MonoBehaviour
     void Follow(int k,float t,float dt)
     {
         bool change=lastKind!=-2 && k!=lastKind;
-        if(change){blendLength=k<0?.108f:k==0 || k==3?.064f:.081f;blendTime=0;}
+        if(change)
+        {
+            blendLength=k<0?.108f:k==0 || k==3?.064f:.081f;
+            // 활을 들어 올릴 때 상체의 회전과 팔이 펴지는 순간을 나눈다.
+            if(k==1)blendLength=.174f;
+            blendTime=0;
+        }
         else blendTime+=dt;
         float Carry(bool wrist) => Application.isPlaying && dt>0
             ? Mathf.Pow(ArmCarry(k,t,wrist),dt*60) : 0;
         float arm=Carry(false),tip=Carry(true);
         foreach(var joint in joints)
-            joint.Sample(change,previousStep,blendTime,blendLength,joint.distal?tip:joint.arm?arm:0);
+        {
+            float settle=k==1 && joint.arm?.194f:blendLength;
+            joint.Sample(change,previousStep,blendTime,settle,joint.distal?tip:joint.arm?arm:0,k==1);
+        }
         previousStep=dt;
         if(k<0 || !spine || !chest)return;
         float pitch=0,yaw=0,roll=0;

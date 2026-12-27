@@ -49,7 +49,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
     float normalSpeed, duration, hit;
     int action;
     bool started, recovering, keepHeading, changingFoot;
-    float transition;
+    float transition, turnRate, turnElapsed;
     Vector2 raised, ground;
     AnimationCurve pace;
     internal bool Performing => enabled && rig && (!started || rig.IsInTransition(0) ||
@@ -75,6 +75,8 @@ internal sealed class AdventurerMotion : MonoBehaviour
         gear = equipment;
         home = root.position;
         startTurn = root.rotation;
+        turnElapsed = 0;
+        turnRate = changingFoot ? track.Carry(turn) : 0;
         destination = position;
         aim = turn;
         mark = point;
@@ -186,6 +188,16 @@ internal sealed class AdventurerMotion : MonoBehaviour
         else Shoot(t, fade);
     }
 
+    // 방향을 바꾸던 중이라면 남은 회전의 일부를 들어가는 발에 먼저 싣는다.
+    // 발을 다 디뎠거나 정반대를 고른 경우 원래의 준비 동작을 따른다.
+    float CarryTurn(float weight)
+    {
+        if (turnRate <= 0 || weight >= 1) return weight;
+        turnElapsed += Time.deltaTime;
+        float lead = .42f * (1 - Mathf.Exp(-turnRate * turnElapsed / .42f));
+        return weight + lead * (1 - weight) * (1 - weight);
+    }
+
     void Melee(float t, float fade)
     {
         float step = Step.Evaluate(t);
@@ -196,7 +208,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
         float impact = Window(t, .249f,.313f,.394f,.55f);
         float landing = Window(t, .756f,.817f,.837f,.945f);
         float air = .15f * launch + .145f * hop;
-        var turn = Quaternion.Slerp(startTurn, aim, angle);
+        var turn = Quaternion.Slerp(startTurn, aim, CarryTurn(angle));
         var lift = turn * new Vector3(.045f * launch - .074f * hop, air, -.066f * load);
         root.SetPositionAndRotation(Vector3.Lerp(home, destination, step) + lift * root.lossyScale.y, turn);
 
@@ -261,6 +273,16 @@ internal sealed class AdventurerMotion : MonoBehaviour
 
     void Support(Vector3 shift, Vector3 lf, Vector3 rf, float pin, float weight)
     {
+        if (turnRate > 0 && transition > 0)
+        {
+            // 먼저 들린 발은 계속 돌게 두고 반대편 발은 체중을 넘길 때까지 받친다.
+            float front = Ease(-.009f, .009f, raised.y - raised.x);
+            var back = Quaternion.Inverse(root.rotation) * startTurn;
+            var offset = action == Slash ? left.stand : left.stand - right.stand;
+            lf += (back * offset - offset) * (front * transition);
+            if (action == Slash)
+                rf += (back * right.stand - right.stand) * ((1 - front) * transition);
+        }
         pin = Mathf.Lerp(pin, 1f, transition);
         var local = root.InverseTransformPoint(hips.position) + shift * weight;
         // 양쪽 다리가 모두 닿을 수 있는 높이를 먼저 정한다. 무릎이 펴졌다 꺾이는 현상을 막는다.
@@ -298,6 +320,14 @@ internal sealed class AdventurerMotion : MonoBehaviour
 
         internal bool Selected => target;
         internal bool Stepping => span > 0;
+        internal float Carry(Quaternion aim)
+        {
+            float remaining = Mathf.DeltaAngle(root.eulerAngles.y, aim.eulerAngles.y);
+            if (Mathf.Abs(remaining) < 1 || angle * remaining <= 0) return 0;
+            float u = Mathf.InverseLerp(.02f, .91f, elapsed / span);
+            float speed = angle * (6 * u * (1 - u)) / (.89f * span);
+            return Mathf.Clamp(speed / remaining, 0, 16);
+        }
         internal Vector2 Lift => new Vector2(left.lift, right.lift) / root.lossyScale.y;
 
         internal void Focus(Transform enemy)
@@ -452,7 +482,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
         float draw = bow ? Window(t,.038f,.18f,.197f,.255f) : 0;
         float impulse = (bow ? Window(t,.195f,.257f,.29f,.495f) : Window(t,.437f,.527f,.571f,.752f)) * fade;
         float lean = bow ? -.045f * draw - .072f * impulse : -.071f * Window(t,.16f,.373f,.41f,.505f) + .115f * impulse;
-        var turn = Quaternion.Slerp(startTurn, aim, keepHeading ? Ease(0, bow ? .134f : .279f, t) : stance);
+        var turn = Quaternion.Slerp(startTurn, aim, keepHeading ? CarryTurn(Ease(0, bow ? .134f : .279f, t)) : stance);
         var pivot = Vector3.Scale(right.stand, root.lossyScale);
         float settle = keepHeading ? 1 - (bow ? Ease(.52f, .873f, t) : Ease(.659f, .947f, t)) : 1;
         root.SetPositionAndRotation(home + (startTurn * pivot - turn * pivot) * settle, turn);

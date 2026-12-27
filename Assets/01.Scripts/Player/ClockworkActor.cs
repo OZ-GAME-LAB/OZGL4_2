@@ -236,10 +236,14 @@ public sealed class ClockworkActor : MonoBehaviour
         // 적을 바꾸며 누른 경우에만 남은 보폭을 준비 동작에 포갠다.
         if (turnDuration > 0 && Quaternion.Angle(turnTo, facing) < 3f)
         {
-            float phaseAtClick = turnTime / turnDuration;
-            float available = style == AttackStyle.Melee ? .131f : .172f;
-            turnDuration = Mathf.Min(turnDuration, available / Mathf.Max(.01f, 1 - phaseAtClick));
-            turnTime = phaseAtClick * turnDuration;
+            // 돌아서다 공격을 눌러도 디디던 발부터 내려놓는다.
+            // 남은 회전을 준비 동작에 맞추되 첫 순간에만 속도를 이어간다.
+            stepAtPress = turnTime / turnDuration;
+            float available = style == AttackStyle.Melee ? .139f : .190f;
+            float span = Mathf.Min(turnDuration, available / Mathf.Max(.01f, 1 - stepAtPress));
+            stepEase = .8f * (1 - span / turnDuration);
+            turnDuration = span;
+            turnTime = stepAtPress * span;
             turnTo = facing;
         }
         Sound("Set", .65f);
@@ -436,10 +440,11 @@ public sealed class ClockworkActor : MonoBehaviour
     TurnFoot leftStep, rightStep;
     Quaternion turnFrom, turnTo;
     float turnTime, turnDuration, turnAngle;
+    float stepAtPress, stepEase;
 
     void ClearTurn()
     {
-        turnDuration = 0;
+        turnDuration = stepEase = 0;
         leftStep?.Reset();
         rightStep?.Reset();
     }
@@ -457,7 +462,7 @@ public sealed class ClockworkActor : MonoBehaviour
             turnTo = goal;
             turnAngle = Vector3.SignedAngle(transform.forward, aim, Vector3.up);
             if (turnDuration == 0 && Mathf.Abs(turnAngle) < .35f) return;
-            turnTime = 0;
+            turnTime = stepEase = 0;
             turnDuration = Mathf.Clamp(.15f + Mathf.Abs(turnAngle) * .0054f, .18f, .46f);
             leftStep.Start();
             rightStep.Start();
@@ -469,6 +474,11 @@ public sealed class ClockworkActor : MonoBehaviour
     {
         turnTime += dt;
         float t = Mathf.Min(1, turnTime / turnDuration);
+        if (stepEase > 0 && Attacking)
+        {
+            float remain = Mathf.InverseLerp(1, stepAtPress, t);
+            t -= (t - stepAtPress) * stepEase * remain * remain * remain;
+        }
         float body = Ramp(t, .025f, .93f);
         transform.rotation = Quaternion.Slerp(turnFrom, turnTo, body);
         if (t >= 1) { ClearTurn(); return; }

@@ -272,6 +272,15 @@ public class PlayerAttackMotion : MonoBehaviour
         float windup = distance > BerserkerActor.RunThreshold ? BerserkerActor.WindupSeconds : 0f;
         float duration = advance ? windup + BerserkerActor.PlantSeconds : heavy ? .085f : _dashDuration;
         float start = advance ? windup / duration : heavy ? .72f : _attackStartRatio;
+        // 검기와 균열을 준비하는 동안 회전을 마친다. 발동 시간은 바꾸지 않는다.
+        float carry = 0;
+        if (heavy && !advance && _attackStyle != AttackStyle.Melee)
+        {
+            carry = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(6, 28, Quaternion.Angle(fromRotation, toRotation)));
+            float span = Mathf.Lerp(duration, .16f, carry);
+            start *= duration / span;
+            duration = span;
+        }
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
@@ -281,6 +290,7 @@ public class PlayerAttackMotion : MonoBehaviour
             float blend = advance ? BerserkerActor.Approach(elapsed, distance) :
                 heavy ? Mathf.SmoothStep(0f, 1f, progress) : EaseOutCubic(progress);
             float turn = advance ? Mathf.SmoothStep(0f, 1f, elapsed / .155f) : blend;
+            turn += carry * .76f * progress * (1 - progress) * (1 - progress);
             _moveRoot.SetPositionAndRotation(Vector3.LerpUnclamped(fromPosition, toPosition, blend),
                 // Quaternion.SlerpUnclamped(fromRotation, toRotation, blend));
                 Quaternion.SlerpUnclamped(fromRotation, toRotation, turn));
