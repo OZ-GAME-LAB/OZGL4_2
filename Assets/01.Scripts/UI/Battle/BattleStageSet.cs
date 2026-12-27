@@ -1,3 +1,4 @@
+using GameLab.Scenery;
 using GameLab.Tools.StageMapSlicer;
 using UnityEngine;
 
@@ -13,6 +14,13 @@ namespace GameLab.UI
             public float pitch, yaw, range, fov, rise, pan;
             public Vector2 player, solo;
             public Vector2[] pair, trio;
+
+            internal Layout WithPrefab(StageLightingSettings replacement)
+            {
+                var copy = (Layout)MemberwiseClone();
+                copy.prefab = replacement;
+                return copy;
+            }
 
             // 원본은 맵 전환과 F3 선택에 사용한다. 배치 보정은 매번 원본에서 한 번만 계산한다.
             internal Layout ForBattle(float amount, float lift, Vector2 shift, int count)
@@ -85,12 +93,25 @@ namespace GameLab.UI
 
 #if UNITY_EDITOR
         public Layout[] previewOnly;
-        public int PreviewCount => regular.Length + previewOnly.Length;
-        public Layout Preview(int index) => index < regular.Length ? regular[index] : previewOnly[index - regular.Length];
+        int StockCount => regular.Length + previewOnly.Length;
+        public int PreviewCount => StockCount + (regular.Length == 5 && BattleScenerySettings.Enabled
+            ? BattleBackdrops.AdditionalCount : 0);
+
+        public Layout Preview(int index)
+        {
+            if (index < regular.Length) return regular[index];
+            if (index < StockCount) return previewOnly[index - regular.Length];
+            return BattleBackdrops.Preview(this, index - StockCount);
+        }
+
         public int IndexOf(Layout layout)
         {
             int index = System.Array.IndexOf(regular, layout);
-            return index >= 0 ? index : regular.Length + System.Array.IndexOf(previewOnly, layout);
+            if (index >= 0) return index;
+            index = System.Array.IndexOf(previewOnly, layout);
+            if (index >= 0) return regular.Length + index;
+            index = BattleBackdrops.IndexOf(layout.prefab);
+            return index >= 0 ? StockCount + index : regular.Length - 1;
         }
 #endif
     }

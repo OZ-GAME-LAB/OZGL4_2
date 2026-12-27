@@ -1,4 +1,5 @@
-﻿using GameLab.Tools.StageMapSlicer;
+﻿using GameLab.Scenery;
+using GameLab.Tools.StageMapSlicer;
 using OZGL4.BattleCore;
 using OZGL4.Monsters;
 using UnityEngine;
@@ -101,10 +102,16 @@ namespace GameLab.UI
                     skin.SetPropertyBlock(metal);
                 }
             }
-            // 세 경기 모두 같은 경기장에 남는다. 일반 전투와 F3 미리보기의 순서는 그대로다.
-            var ring=stages.arena;
-            Place(ring!=null && ring.prefab && TryGetComponent<ArenaRun>(out var arena) && arena.Running
-                ? ring : stages.For(setup.Round));
+            // 투기장 연전과 F3 미리보기는 일반 전투의 배경 순서를 소모하지 않는다.
+            if (TryGetComponent<ArenaRun>(out var arena) && arena.Running)
+            {
+                var ring = stages.arena;
+                Place(ring != null && ring.prefab ? ring : stages.For(setup.Round));
+                return;
+            }
+            Place(TryGetComponent<BattleSceneryBinding>(out var binding) && binding.enabled
+                ? BattleBackdrops.Choose(stages, binding.map, setup.Grade, setup.Round)
+                : stages.For(setup.Round));
         }
 
         void Place(BattleStageSet.Layout next)

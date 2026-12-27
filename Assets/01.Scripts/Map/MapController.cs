@@ -66,7 +66,11 @@ namespace Dungeon
         internal void Generate(int newSeed, bool storyStart)
         {
             int useSeed = newSeed != 0 ? newSeed : Environment.TickCount;
+            var previous = Data;
+            bool nextLoop = RunMode.Endless && RunMode.Loop > 1 && IsOnFinalBoss && previous != null;
             Data = MapGenerator.Generate(useSeed, rules, ResolveMidBossFloor(), storyStart);
+            Data.BackdropSeed = nextLoop ? previous.BackdropSeed : Data.Seed;
+            Data.BackdropCount = nextLoop ? previous.BackdropCount : 0;
             Current = null;
 
             MapCreated?.Invoke(Data);

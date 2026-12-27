@@ -52,6 +52,7 @@ namespace OZGL4.Save
     public sealed class MapSave
     {
         public int seed;
+        public int backdropSeed, backdropCount;
 
         // 마지막으로 끝낸 칸. -1 이면 던전 입구
         public int current = -1;

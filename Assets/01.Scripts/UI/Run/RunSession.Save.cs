@@ -97,6 +97,8 @@ namespace GameLab.UI
             return new MapSave
             {
                 seed = data.Seed,
+                backdropSeed = data.BackdropSeed,
+                backdropCount = data.BackdropCount,
                 current = current != null ? index[current] : -1,
                 nodes = all.Select(node => new NodeSave
                 {
@@ -138,6 +140,12 @@ namespace GameLab.UI
                     all[i].Next.Add(all[next]);
                 }
 
+            // 이전 저장에는 배경 순서가 없다. 현재 지도의 방문한 전투 칸부터 센다.
+            bool legacy = save.backdropSeed == 0 && save.backdropCount == 0;
+            result.BackdropSeed = legacy ? save.seed : save.backdropSeed;
+            result.BackdropCount = legacy
+                ? all.Count(n => n.Visited && (n.Type == NodeType.Fight || n.Type == NodeType.Elite))
+                : Math.Max(0, save.backdropCount);
             var from = save.current >= 0 ? all[save.current] : null;
             // 고를 수 있는 다음 칸이 없으면 이어 할 수 없다
             if ((from != null ? from.Next : result.Floors[0]).Count == 0) return false;
