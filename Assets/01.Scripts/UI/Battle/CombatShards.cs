@@ -65,6 +65,7 @@ namespace GameLab.UI
             bool thrust = path == ImpactPath.Thrust;
             bool spiral = shadow && path == ImpactPath.Magic;
             plunge = path == ImpactPath.Dive;
+            bool groundHit = contact == ImpactContact.Heavy && path is ImpactPath.Slash or ImpactPath.Thrust or ImpactPath.Dive;
             size = strength * (shot ? 1.12f : 1);
             floor = ground + .04f;
             began = Time.time;
@@ -101,6 +102,7 @@ namespace GameLab.UI
                     ? ImpactPalette.Contact(adventurer, ink, false) : ink;
             }
             activeCount = signature ? Count : adventurerStrike ? (shot ? 118 : 146) : 98;
+            if (contact == ImpactContact.Hit && path != ImpactPath.Magic) activeCount -= signature ? 35 : 14;
             if (riposte) activeCount = 63;
             if (contact == ImpactContact.Block) activeCount = 69;
             if (contact == ImpactContact.Resist)
@@ -117,6 +119,8 @@ namespace GameLab.UI
                 if (!streak && i % 8 < 3) theta *= .41f;
                 if (i % 4 == 3) theta = plunge ? Random.Range(-1.45f, 1.45f) : Random.Range(-2.4f, 2.4f);
                 if (spiral) theta += i % 3 * 2.0944f + Random.Range(-.55f, .55f);
+                if (contact == ImpactContact.Hit && path != ImpactPath.Magic && !main)
+                    theta *= i % 4 == 3 ? .79f : .7f;
                 if (returnSpray) theta += Mathf.PI;
                 bool dew = adventurerStrike && path == ImpactPath.Magic;
                 if (dew) theta = i * 2.39996f + theta * .33f;
@@ -158,6 +162,8 @@ namespace GameLab.UI
                 }
                 else if (i % 6 == 2) tint = Color.Lerp(tint, Color.white, .6f);
 
+                if (contact == ImpactContact.Hit && path != ImpactPath.Magic && !main)
+                    reach *= returnSpray ? .54f : streak ? .92f : .81f;
                 batch[i] = new Fragment
                 {
                     origin = (riposte ? origin : location) + eye * Random.Range(.035f, .245f) +
@@ -241,6 +247,26 @@ namespace GameLab.UI
                     part.curve *= LuciaContact.ImpactScale;
                     part.gravity *= LuciaContact.ImpactScale;
                     part.width *= LuciaContact.ImpactScale;
+                }
+            }
+            if (groundHit)
+            {
+                plunge = true;
+                activeCount = Mathf.Min(activeCount, 118);
+                // 칼날이 떨어진 뒤 큰 불티는 바닥으로, 작은 불티는 낮게 양옆으로 튄다.
+                for (int i = 3; i < activeCount; i++)
+                {
+                    ref var piece = ref batch[i];
+                    int cluster = i < Ribbons ? i : (i - Ribbons) / 7;
+                    float sign = (cluster & 1) == 0 ? 1 : -1;
+                    bool low = cluster % 3 != 0;
+                    float scale = shadow ? size * LuciaContact.ImpactScale : size;
+                    float gain = (low ? 1.57f : .68f) * scale;
+                    piece.velocity = piece.velocity * .29f + right * (sign * gain) - up * ((low ? .55f : 1.15f) * scale);
+                    piece.curve += up * (low ? .10f : -.12f) * scale;
+                    piece.gravity *= 1.68f;
+                    if (low) piece.delay += .026f;
+                    if (i < Ribbons) piece.tail *= 1.22f;
                 }
             }
             if (result != ImpactResult.Normal) activeCount -= 48;
