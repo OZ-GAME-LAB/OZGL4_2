@@ -82,6 +82,9 @@ namespace OZGL4.Monsters
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         internal bool PlayingEntrances => entrances.Count > 0;
         internal bool PlayingActions => playback != null;
+        internal event System.Action BossShiftStarting;
+        internal event System.Action<float> BossShiftPosed;
+        internal float BossShiftTime { get; private set; } = -1;
         BattleDemo demo;
         DragonFormation formation;
         BattleController current;
@@ -136,6 +139,7 @@ namespace OZGL4.Monsters
             spells?.Cancel();
             foreach (var phase in phases) phase.Dispose();
             phases.Clear();
+            BossShiftTime = -1;
             ReleaseFeet();
             models.Clear();
             // 12/18 전찬우 수정 · 전투 해제 시 진행 중인 적중 알림 취소
@@ -466,6 +470,7 @@ namespace OZGL4.Monsters
                     playback = StartCoroutine(PlayAttacks());
                 foreach (var phase in phases)
                     phase.Tick(dragon?.Frame ?? 0, spells?.Frame ?? 0);
+                if (BossShiftTime>=0) BossShiftPosed?.Invoke(BossShiftTime);
             }
             // 12/26 전찬우 · 보스 페이즈 갱신 후 진형과 선택 표시가 동일한 입장 상태를 보도록 통일. AI 검토 시 사용자에게 공유.
             // if (formation) formation.Follow(activeView, entrances.Count > 0);
@@ -517,7 +522,14 @@ namespace OZGL4.Monsters
                     cues = 0;
 
                     next.Begin();
-                    while (next.Changing) yield return null;
+                    if (next.Changing) BossShiftStarting?.Invoke();
+                    // 변신 자세를 평가할 시각만 공유한다. 컷신을 건너뛰어도 전투의 시간은 그대로 흐른다.
+                    while (next.Changing)
+                    {
+                        BossShiftTime = next.Seconds;
+                        yield return null;
+                    }
+                    BossShiftTime = -1;
                     continue;
                 }
                 // 12/18 전찬우 수정 · 모션 취소 시에도 미표시 결과만 반영

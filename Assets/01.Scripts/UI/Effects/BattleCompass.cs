@@ -4,7 +4,7 @@ using UnityEngine;
 namespace GameLab.UI
 {
     // 시작과 승리는 같은 황동 나침반을 쓴다. 진행과 입력은 턴 배너와 보상 화면이 맡는다.
-    public sealed class BattleCompass : BattleOrnament
+    public sealed partial class BattleCompass : BattleOrnament
     {
         [SerializeField]
         CanvasGroup visibility;

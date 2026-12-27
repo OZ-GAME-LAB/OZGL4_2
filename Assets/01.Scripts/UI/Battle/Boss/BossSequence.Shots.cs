@@ -37,92 +37,46 @@ namespace GameLab.UI
             body.Facing.position+=basis*Vector3.forward*((.59f-Local(footR).z)*plant);
             Footprint(footL);
             Footprint(footR);
-            if(Crossed(.64f)) particles.Impact(footL.position,.64f,.79f);
+            if(Crossed(.56f)) particles.Impact(footL.position,.56f,.79f);
             if(Crossed(1.45f)) particles.Impact(footR.position,1.45f,1);
             if(Crossed(3.67f)) particles.Impact(footR.position,3.67f,.77f);
             if(Crossed(3.98f)) particles.Impact(hand.position,3.98f,.91f,false,true);
-            if(Crossed(5.19f)) particles.Impact(footL.position,5.19f,.65f);
-            float dodge=Ease(3.81f,4.02f,t);
+            if(Crossed(5.32f)) particles.Impact(footL.position,5.32f,.65f);
+            // 먼저 발의 무게를 보여 준 다음 두 번째 디딤에 맞춰 얼굴까지 올려 잡는다.
             float hit=Jolt(3.98f);
-            if(t<1.58f)
+            if(t<.82f)
             {
-                float lift=Ease(.25f,1.87f,t);
-                float arc=Ease(-.47f,1.95f,t);
-                Frame(new Vector3(-7.76f+4.47f*arc,1.44f+lift*.3f,1.31f+5.02f*arc),
-                    new Vector3(.97f*(1-arc),2.06f+lift*.61f,-2.4f+t*1.91f),40+lift*5,0,Jolt(.64f)+Jolt(1.45f));
+                float glide=Ease(-.4f,1.17f,t);
+                Frame(new Vector3(-3.62f+.73f*glide,.53f,1.28f+.48f*glide),
+                    new Vector3(-.5f,.78f,-2.66f+1.61f*glide),32+4*glide,-2,Jolt(.56f)*.8f);
             }
-            else if(t<2.65f)
-                Frame(new Vector3(1.87f-.58f*(t-1.58f),3,4.4f),Local(head)+new Vector3(0,.04f,.3f),32);
+            else if(t<1.67f)
+            {
+                float lift=Ease(.57f,1.87f,t);
+                Frame(new Vector3(-4.75f+2.04f*lift,.88f+.41f*lift,4.77f+1.02f*lift),
+                    new Vector3(.27f,2.23f+.76f*lift,-.94f+1.08f*lift),44-3*lift,1,Jolt(1.45f)*.84f);
+            }
+            else if(t<2.68f)
+            {
+                float gaze=Ease(1.34f,2.95f,t);
+                Frame(new Vector3(1.92f-.97f*gaze,3.66f-.31f*gaze,3.79f-.49f*gaze),
+                    Local(head)+new Vector3(-.08f,.01f,.33f),27-2*gaze);
+            }
             else
             {
-                float recover=Ease(4.34f,5.66f,t);
-                var eye=new Vector3(-1.58f+1.63f*dodge+1.3f*recover,2.01f-1.47f*dodge+recover*1.63f,
-                    6.72f-1.04f*wind+2.53f*recover);
-                Frame(eye,new Vector3(-.18f,2.93f-.98f*dodge+.76f*recover,.7f+1.25f*dodge),
-                    42+15*dodge-17*recover,-4.3f*dodge*(1-recover),hit,Ease(5.29f,6.4f,t));
+                float dodge=Ease(3.78f,4.04f,t);
+                float recover=Ease(4.31f,5.66f,t);
+                float pull=Ease(2.68f,3.74f,t);
+                var eye=new Vector3(-2.94f+1.75f*pull+1.26f*dodge+1.28f*recover,
+                    1.09f+.99f*pull-1.52f*dodge+1.61f*recover,6.25f+.05f*pull-.94f*dodge+2.85f*recover);
+                Frame(eye,new Vector3(-.18f,2.85f-.77f*dodge+.63f*recover,.7f+1.25f*dodge),
+                    41+18*dodge-19*recover,-1.8f*(1-pull)-5.4f*dodge*(1-recover),hit*.91f,Ease(5.29f,6.4f,t));
             }
-
-            particles.Air(t,origin,.77f*(1-Ease(5,6,t)),false);
-            last=t;
-        }
-
-        void Breath(float t)
-        {
-            float inhale=Ease(1.46f,3.01f,t);
-            float exhale=Ease(2.98f,3.27f,t);
-            float tail=1-Ease(4.62f,5.09f,t);
-            float fold=Ease(4.79f,5.8f,t);
-            float unfurl=.65f*(1-Ease(.2f,1.61f,t));
-            float pose=t<3.01f ? .206f*inhale : t<3.28f ? Lerp(.206f,.32f,InverseLerp(3.01f,3.28f,t)) :
-                t<4.87f ? Lerp(.32f,.72f,InverseLerp(3.28f,4.87f,t)) : Lerp(.72f,.999f,InverseLerp(4.87f,5.86f,t));
-            body.SamplePresentation(body.Move,Min(.91f,.22f+t*.6f),unfurl,body.Attack,pose*body.Attack.length,
-                Ease(1.4f,1.92f,t)*(1-Ease(5.6f,6,t)),Vector3.zero);
-
-            // 오른발을 내디딜 때 왼발에서 지지를 옮긴다. 대기 자세로 돌아오면서 보폭을 회수한다.
-            if (t < 1.36f)
-            {
-                float left = 1.09f-Local(footL).z;
-                float right = 2.13f-Local(footR).z;
-                float stride = Lerp(left,right,Ease(.22f,.4f,t));
-                float heel = Min(Local(footL).y,Local(footR).y);
-                body.Facing.position += (basis*Vector3.forward*stride -
-                    Vector3.up*Clamp(heel-.423f,0,.115f))*(1-Ease(.96f,1.36f,t));
-            }
-            if(Crossed(.36f)) particles.Impact(footR.position,.36f,.48f,true);
-            if(Crossed(1.15f)) particles.Impact(footL.position,1.15f,.42f,true);
-            Footprint(footL);
-            Footprint(footR);
-            // 위턱의 전방과 벌어진 아래턱 사이에서 시작해 불길이 입 안에서 끊기지 않게 한다.
-            var axis=(head.forward-jaw.up).normalized;
-            var mouth=jaw.position+axis*.57f;
-            float flicker=.93f+.07f*Sin(41*t)+.042f*Sin(65*t);
-            float glow=Ease(2.29f,2.94f,t)*(1-Ease(4.87f,5.53f,t))*flicker;
-            float fire=Ease(3.015f,3.13f,t)*tail;
-            heat.transform.position=mouth+axis*.06f;
-            heat.intensity=glow*(8+fire*25);
-            bounce.transform.position=mouth+axis*(1.3f+2.35f*exhale);
-            bounce.intensity=fire*flicker*109;
-            float duck=Ease(2.76f,3.12f,t);
-            if(t<1.43f)
-                Frame(new Vector3(-6.93f+t*1.97f,1.79f+t*.3f,9.12f+t*.84f),
-                    new Vector3(.54f-.36f*t,2.35f+.095f*t,2.28f),39-1.18f*t);
-            else if(t<3.11f)
-                Frame(new Vector3(-2.93f+.6f*inhale,3.25f-inhale,7.42f+.73f*inhale),
-                    Local(head)+new Vector3(0,.05f,.55f),31+3*inhale,-2*duck);
-            else if(t<4.18f)
-                Frame(new Vector3(-4.75f-(t-3.11f)*2,1.37f,8.65f),
-                    new Vector3(0,2.16f,5.34f),36+4*(t-3.11f),2,Jolt(3.12f)*.68f);
-            else
-            {
-                float retreat=Ease(4.17f,5.77f,t);
-                Frame(new Vector3(-1.41f-retreat*1.36f,1.35f-.87f*Ease(4.18f,4.46f,t)+1.46f*retreat,10.68f+1.75f*retreat),
-                    new Vector3(0,2.05f+1.1f*fold,3.5f),46-7*retreat,-3*(1-retreat),
-                    .14f*tail, Ease(5.44f,6.4f,t));
-            }
-            particles.Air(t,World(0,0,4.7f),(.15f+glow*.68f+.7f*exhale)*(1-Ease(5.1f,6.15f,t)),true);
-            particles.Fire(mouth,axis,t,glow,fire,(.15f+9*exhale)*tail);
-            if(Crossed(3.08f)) particles.Impact(footL.position,3.08f,.59f,true);
-            if(Crossed(5.25f)) particles.Impact(footR.position,5.25f,.62f,true);
+            float gust=Ease(3.81f,4.38f,t);
+            particles.Canopy(origin,basis,t,1-Ease(5.05f,5.93f,t));
+            particles.Glint(head,false,(.18f+.82f*Ease(1.86f,2.18f,t))*(1-Ease(3.17f,4.31f,t)));
+            particles.Leaves(origin,basis,t,gust,1-Ease(5,5.95f,t));
+            particles.Air(t,origin,.79f*(1-Ease(5,6,t)),false);
             last=t;
         }
 
@@ -133,7 +87,6 @@ namespace GameLab.UI
             float p=t<hit ? impactPose*Pow(t/hit,1.43f) :
                 Lerp(impactPose,.999f,InverseLerp(hit+.063f,dragon?1.93f:2.42f,t));
             body.DefeatTime=p*body.DeathLength;
-            float settle=Ease(.86f,2.8f,t);
             // 입과 손끝보다 몸통에 무게가 실리도록 쓰러진 뒤에만 살짝 가라앉힌다.
             if(!dragon)
             {
@@ -149,7 +102,7 @@ namespace GameLab.UI
             particles.Contact(hand.position,1.3f,contact);
             particles.Contact(World(0,0,dragon?1:-2.58f),2.56f,contact);
             particles.Contact(World(dragon?-1.8f:0,0,dragon?2.7f:-1.12f),1.84f,contact);
-            float drop=Ease(.19f,1.11f,t);
+            float drop=Ease(.37f,1.04f,t);
             float shock=Jolt(hit)*1.36f+.45f*Jolt(1.14f);
             if(Crossed(hit))
             {
@@ -157,20 +110,44 @@ namespace GameLab.UI
                 particles.Impact(hand.position,hit+.11f,1,dragon);
                 particles.Impact(World(0,0,dragon?1:-2.6f),hit,.9f,dragon);
             }
+            // 몸을 지면까지 따라가고 충격의 첫 반동이 끝나면 마지막 숨을 가까이에서 담는다.
+            var face=Local(head);
+            float drift=Ease(1.05f,3.14f,t);
             if(dragon)
             {
-                Frame(new Vector3(3.3f-4.4f*settle,2.2f-1.17f*drop+1.35f*settle,13-2*settle),
-                    new Vector3(-.6f-1.88f*drop,3.55f-2.25f*drop,2.1f+1.26f*drop),41-6*settle,0,shock);
+                // 강화된 흑룡이 마지막으로 목을 젖힐 때도 뿔과 턱이 화면 안에 남는다.
+                float recoil=Ease(.51f,.78f,t)*(1-Ease(.81f,1.07f,t));
+                if(t<1.48f)
+                    Frame(new Vector3(2.84f-3.62f*drop,2.85f-1.63f*drop,12.79f-.93f*drop),
+                        new Vector3(-.43f-1.97f*drop,3.46f-2.29f*drop+.48f*recoil,2.32f+1.13f*drop),
+                        40-3*drop+3.3f*recoil,0,shock);
+                else
+                    Frame(face+new Vector3(4.16f-.59f*drift,1.21f-.47f*drift,.86f-1.73f*drift),
+                        face+new Vector3(.31f,.08f,.36f),32-5*drift,1-drift);
                 particles.Air(t,head.position,1-Ease(.81f,2.78f,t),true);
-                heat.transform.position=jaw.position+Vector3.up*.16f;
-                heat.intensity=6*(1-Ease(.3f,2,t));
+                var axis=(head.forward-jaw.up).normalized;
+                var muzzle=jaw.position+axis*.52f;
+                muzzle.y=Max(muzzle.y,Ground(muzzle)+.19f);
+                float sigh=Ease(1.36f,1.66f,t)*(1-Ease(1.69f,2.38f,t));
+                heat.transform.position=muzzle+Vector3.up*.14f;
+                heat.intensity=8*(1-Ease(.3f,1.47f,t))+sigh*9;
+                particles.LastBreath(muzzle,axis,t,sigh);
             }
             else
             {
-                Frame(new Vector3(6.4f+1.56f*drop-.44f*settle,1.92f+1.35f*settle,3.6f-2.21f*drop-2.8f*settle),
-                    new Vector3(0,2.5f-1.69f*drop,-.31f-2.19f*drop),39-3*settle,0,shock);
+                float reach=1-Ease(.66f,1.04f,t);
+                if(t<1.49f)
+                    Frame(new Vector3(5.98f+1.01f*drop,2.25f-.59f*drop,3.41f-2.33f*drop),
+                        new Vector3(0,2.91f-1.89f*drop+.23f*reach,-.21f-2.1f*drop),
+                        39-3*drop+2.7f*reach,1.2f*drop,shock);
+                else
+                    Frame(new Vector3(3.52f-.41f*drift,2.57f+.33f*drift,-6.73f+.77f*drift),
+                        face+new Vector3(.05f,.06f,.36f),34-5*drift,1.4f*(1-drift));
+                particles.Canopy(origin,basis,t,(1-Ease(.78f,1.47f,t))*.89f);
+                particles.Leaves(World(0,0,-3.6f),basis,t+.7f,contact,.93f);
                 particles.Air(t,World(0,0,-3.8f),.67f,false);
             }
+            particles.Glint(head,dragon,(1-Ease(1.61f,2.36f,t))*(.73f+.37f*Jolt(1.83f)),Ease(1.79f,2.55f,t));
             last=t;
         }
     }

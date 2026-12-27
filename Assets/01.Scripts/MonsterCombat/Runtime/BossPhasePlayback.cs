@@ -35,6 +35,7 @@ namespace OZGL4.Monsters
         bool failed;
         internal bool Active { get; private set; }
         internal bool Changing { get; private set; }
+        internal float Seconds => clock / art.rate;
         internal bool Striking { get; set; }
         internal bool Owns(MonsterAppearance active) => active == view;
         internal bool Matches(MonsterUnit actor) => actor == unit;

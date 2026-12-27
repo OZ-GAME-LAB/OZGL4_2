@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using OZGL4.BattleCore;
 using OZGL4.Monsters;
 using UnityEngine;
@@ -10,20 +11,32 @@ using static UnityEngine.Object;
 
 namespace GameLab.UI
 {
-    internal enum BossShot { Intro, Fall, Triumph }
+    internal enum BossShot { Intro, Fall, Triumph, Shift }
 
     public sealed partial class RunSession
     {
         BossSequence sequence;
+        BossField field;
+        internal bool InBossShot=>sequence!=null || (resolving && SavingBags);
+        ChaTierView shiftView;
 
         bool IsBossBattle => battle.Setup.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
 
         void BeginSequence(BossShot shot)
         {
-            StopSequence();
-            if (Root.reduceMotion || battle == null || battle != combat.Battle || !IsBossBattle ||
+            StopSequence(shot==BossShot.Shift);
+            if (battle == null || !combat || battle != combat.Battle || !IsBossBattle ||
                 combat.Stage.Spawned.Count != 1) return;
+            if (shot == BossShot.Intro && combat.TryGetComponent(out shiftView))
+                shiftView.BossShiftStarting += BeginShift;
+            if (shot==BossShot.Intro)
+            {
+                try { field=BossField.Begin(this); }
+                catch (Exception e) { Debug.LogException(e); }
+            }
+            if (Root.reduceMotion) return;
             if (shot == BossShot.Intro && battle.Finished ||
+                shot == BossShot.Shift && (battle.Finished || Root.HasModal || Root.IsBlocked) ||
                 shot == BossShot.Fall && battle.Phase != BattlePhase.Won ||
                 shot == BossShot.Triumph && (battle.Phase != BattlePhase.Lost || battle.EnemyHp <= 0)) return;
 
@@ -43,6 +56,12 @@ namespace GameLab.UI
             catch (Exception e) { Debug.LogException(e); StopSequence(); }
         }
 
+        // HUD가 발밑 표식을 그리기 전에 한 번만 전환한다. 건너뛴 연출은 다시 시작하지 않는다.
+        void BeginShift()
+        {
+            if (sequence == null && fighting && !resolving) BeginSequence(BossShot.Shift);
+        }
+
         void LateUpdate()
         {
             if (sequence == null) return;
@@ -52,15 +71,34 @@ namespace GameLab.UI
             }
             catch (Exception e) { Debug.LogException(e); }
             bool resolved = sequence.Revealed && combat && combat.Battle == battle && resolving;
-            StopSequence();
+            ReleaseShot();
             if (resolved) FinishResolution();
         }
 
-        void StopSequence()
+        void StopSequence(bool holdField=false)
+        {
+            if (!holdField) { field?.Release(); field = null; }
+            if (shiftView) shiftView.BossShiftStarting -= BeginShift;
+            shiftView = null;
+            ReleaseShot();
+        }
+
+        void ReleaseShot()
         {
             var previous = sequence;
             sequence = null;
             previous?.Restore();
+        }
+    }
+
+    public sealed partial class UiShowcase
+    {
+        // 전투 패널을 끄면 머리말이 별도 계층에서 0.184초 동안 퇴장한다.
+        // 변신 첫 화면 위에 버튼과 층수가 남지 않도록 이번 퇴장만 즉시 마친다.
+        internal void FinishBossHeaders()
+        {
+            headers?.Advance(0);
+            headers?.Finish();
         }
     }
 
@@ -75,10 +113,14 @@ namespace GameLab.UI
         Transform head, hand, footL, footR, jaw;
         Terrain terrain;
         Renderer player;
+        Transform hero;
+        readonly List<Renderer> concealed = new();
         CinematicBars bars;
         bool playerHidden, dragon, blocked, showHud, started;
         BossShot shot;
-        bool ending => shot != BossShot.Intro;
+        bool ending => shot == BossShot.Fall || shot == BossShot.Triumph;
+        ChaTierView shift;
+        int renderedFrame = -1;
         AnimationClip celebration;
         Vector3 origin, home;
         Quaternion basis, rotation;
@@ -88,7 +130,7 @@ namespace GameLab.UI
         Volume volume;
         VolumeProfile profile;
         DepthOfField focus;
-        float keyPower, rimPower;
+        ColorAdjustments grade;
 
         Light key, edge, heat, bounce;
         BossParticles particles;
@@ -106,6 +148,7 @@ namespace GameLab.UI
             body = subject;
             dragon = fire;
             shot = mode;
+            if (shot == BossShot.Shift) shift = actors;
             if (shot == BossShot.Triumph)
             {
                 var poses = Resources.Load<BossVictoryMotion>("GameLab/Boss/Triumph");
@@ -131,8 +174,15 @@ namespace GameLab.UI
             origin = subject.transform.position;
             origin.y = Ground(origin);
             basis = Quaternion.LookRotation(Vector3.ProjectOnPlane(actors.player.position - origin, Vector3.up));
-            player = actors.player.GetComponent<Renderer>();
+            if (dragon && shot == BossShot.Intro)
+            {
+                var poses = Resources.Load<BossVictoryMotion>("GameLab/Boss/Triumph");
+                if (!poses || !PrepareArrival(poses.glide, poses.flight, poses.landing)) return;
+            }
+            hero = actors.player;
+            player = hero.GetComponent<Renderer>();
             if (player) { playerHidden = player.forceRenderingOff; if (!ending) player.forceRenderingOff = true; }
+            if (shift) HideGear(hero);
             if (ending)
             {
                 if (shot == BossShot.Fall) body.DefeatTime = 0;
@@ -140,9 +190,10 @@ namespace GameLab.UI
             }
             else
             {
-                duration = 6.4f;
+                duration = shift ? 4 : 6.4f;
                 showHud = run.battlePanel.gameObject.activeSelf;
                 run.battlePanel.battle.HideForSettings();
+                if (shift && showHud) run.ui.FinishBossHeaders();
             }
 
             bars = new CinematicBars(root.screens);
@@ -151,19 +202,42 @@ namespace GameLab.UI
             voice = rig.AddComponent<AudioSource>();
             voice.playOnAwake = false;
             voice.clip = Resources.Load<AudioClip>("GameLab/Boss/" +
-                (shot == BossShot.Triumph ? (fire ? "Dominion" : "TimberRoar") :
+                (shift ? (fire ? "Molten" : "Upheaval") :
+                 shot == BossShot.Triumph ? (fire ? "Dominion" : "TimberRoar") :
                  ending ? (fire ? "Ash" : "Break") : (fire ? "Furnace" : "Timber")));
             voice.outputAudioMixerGroup = root.voice ? root.voice.outputAudioMixerGroup : null;
             particles = new BossParticles(camera, terrain);
             Lighting();
             if (ending) rig.SetActive(false);
             camera.nearClipPlane = .08f;
+            if (shift && dragon) shift.BossShiftPosed += BraceShift;
+            if (shift) RenderPipelineManager.beginContextRendering += DrawShift;
         }
 
         internal bool Revealed { get; private set; }
+        void HideGear(Transform actor)
+        {
+            // 무기와 방패는 몸체와 다른 하위 렌더러다. 이미 숨긴 장비의 상태는 바꾸지 않는다.
+            if (!actor) return;
+            foreach (var part in actor.GetComponentsInChildren<Renderer>(true))
+            {
+                if (part.forceRenderingOff || !(part is MeshRenderer || part is SkinnedMeshRenderer)) continue;
+                part.forceRenderingOff = true;
+                concealed.Add(part);
+            }
+        }
+
+        void RevealGear()
+        {
+            foreach (var part in concealed)
+                if (part) part.forceRenderingOff = false;
+            concealed.Clear();
+        }
+
         internal void Reveal()
         {
             if (player) player.forceRenderingOff = true;
+            HideGear(hero);
             Revealed = true;
         }
 
@@ -173,6 +247,12 @@ namespace GameLab.UI
                 !run.combat.isActiveAndEnabled || run.combat.Battle.Finished != ending) return false;
 
             if (ending && !Revealed) return true;
+            if (shot == BossShot.Shift)
+            {
+                if (!shift || !shift.isActiveAndEnabled || shift.BossShiftTime < 0 || root.HasModal) return false;
+                clock = shift.BossShiftTime;
+                voice.pitch = Clamp(Time.timeScale, 0, 3);
+            }
             if (!rig.activeSelf) rig.SetActive(true);
             // RunMapGate가 자신의 입력 차단을 반환한 프레임부터 재생한다.
             bool waiting = !blocked && root.IsBlocked;
@@ -194,23 +274,49 @@ namespace GameLab.UI
                     if (voice.clip) voice.Play();
                     started = true;
                 }
-                else clock += Time.unscaledDeltaTime;
+                else if (!shift) clock += Time.unscaledDeltaTime;
             }
             if (clock >= duration) return false;
             float enter = Ease(0,ending?.32f:.56f,clock);
             float leave = Ease(duration-(ending?.38f:.58f),duration,clock);
             bars.Draw(.096f*enter*(1-leave));
-
-            if (shot == BossShot.Triumph) Triumph(clock);
-            else if (ending) Fall(clock);
-            else if (dragon) Breath(clock);
-            else Punch(clock);
-            particles.Draw(clock);
+            if (!shift) Draw();
             return true;
+        }
+
+        // 두 LateUpdate의 호출 순서와 상관없이 변신 자세가 완성된 뒤 전투 카메라만 따라간다.
+        void DrawShift(ScriptableRenderContext context, List<Camera> cameras)
+        {
+            if (!camera || !rig || !rig.activeSelf || !shift || !head || renderedFrame == Time.frameCount || !cameras.Contains(camera)) return;
+            renderedFrame = Time.frameCount;
+            Draw();
+        }
+
+        void Draw()
+        {
+            if (shot == BossShot.Triumph) Triumph(clock);
+            else if (shot == BossShot.Shift) TransformBoss(clock);
+            else if (ending) Fall(clock);
+            else if (dragon) Arrival(clock);
+            else Punch(clock);
+            var aim = spine ? Vector3.Lerp(spine.position,head.position,.53f) :
+                shot == BossShot.Fall ? head.position :
+                Vector3.Lerp(World(0,1.37f,0),head.position,.51f);
+            key.transform.LookAt(aim);
+            particles.Draw(clock);
         }
 
         internal void Restore()
         {
+            if (shot == BossShot.Shift)
+            {
+                RenderPipelineManager.beginContextRendering -= DrawShift;
+                if (shift && dragon) shift.BossShiftPosed -= BraceShift;
+                // 이미 호출 목록에 담긴 마지막 렌더 콜백은 복구한 렌즈를 다시 덮어쓰지 않는다.
+                shift = null;
+            }
+            RestoreFacing();
+            RestoreLens();
             bars?.Release();
             bars = null;
             if (camera)
@@ -219,8 +325,9 @@ namespace GameLab.UI
                 camera.fieldOfView = lens;
                 camera.nearClipPlane = near;
             }
+            RevealGear();
             if (player) player.forceRenderingOff = playerHidden;
-            if (body && body.isActiveAndEnabled && (shot != BossShot.Fall || body.DefeatTime.HasValue))
+            if (shot != BossShot.Shift && body && body.isActiveAndEnabled && (shot != BossShot.Fall || body.DefeatTime.HasValue))
             {
                 if (shot == BossShot.Fall) body.EndDefeat();
                 else if (!body.Reacting) body.SamplePresentation(null,0,0,null,0,0,Vector3.zero);
@@ -248,12 +355,9 @@ namespace GameLab.UI
                 lamp.intensity = power;
                 return lamp;
             }
-            key = Lamp("Firelight",new Color(1,.59f,.26f),10,60);
-            key.transform.position = World(-3.1f,3.3f,3.45f);
-            edge = Lamp("Canopy",new Color(.31f,.61f,1),11,105);
-            keyPower = key.intensity;
-            rimPower = edge.intensity;
-
+            key = Lamp("Firelight",dragon ? new Color(1,.56f,.27f) : new Color(1,.68f,.34f),10,0);
+            key.transform.position = World(-3.1f,4.52f,3.45f);
+            edge = Lamp("Canopy",dragon ? new Color(.28f,.55f,1) : new Color(.26f,.83f,.94f),11,0);
             edge.transform.position = World(2.6f,5.1f,-1.67f);
             if (dragon)
             {
@@ -268,20 +372,77 @@ namespace GameLab.UI
             var vignette = profile.Add<Vignette>();
             vignette.intensity.Override(.36f);
             vignette.smoothness.Override(.57f);
-            var grade = profile.Add<ColorAdjustments>();
+            grade = profile.Add<ColorAdjustments>();
             grade.contrast.Override(12);
-            grade.saturation.Override(-7);
+            grade.saturation.Override(3);
             var bloom = profile.Add<Bloom>();
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(.38f);
-            bloom.scatter.Override(.59f);
+            bloom.threshold.Override(1.09f);
+            bloom.intensity.Override(.39f);
+            bloom.scatter.Override(.63f);
+            bloom.highQualityFiltering.Override(true);
             focus = profile.Add<DepthOfField>();
-            focus.mode.Override(DepthOfFieldMode.Gaussian);
-            focus.gaussianMaxRadius.Override(1.35f);
+            focus.mode.Override(DepthOfFieldMode.Bokeh);
+            focus.bladeCount.Override(7);
+            focus.bladeCurvature.Override(.83f);
+            var tones = profile.Add<SplitToning>();
+            tones.shadows.Override(dragon ? new Color(.446f,.477f,.546f) : new Color(.447f,.51f,.522f));
+            tones.highlights.Override(dragon ? new Color(.552f,.494f,.437f) : new Color(.56f,.517f,.449f));
+            // 주광 한 개에만 그림자를 켠다. 점광원 여섯 면 대신 보스 쪽 한 면만 그리면 된다.
+            key.type = LightType.Spot;
+            key.spotAngle = 116;
+            key.innerSpotAngle = 79;
+            key.shadows = LightShadows.Soft;
+            key.shadowStrength = .55f;
+            key.shadowBias = .045f;
+            key.shadowNormalBias = .26f;
+        }
+
+        UniversalAdditionalCameraData shotCamera;
+        AntialiasingMode previousAA;
+        AntialiasingQuality previousQuality;
+        bool previousDither;
+
+        void RestoreLens()
+        {
+            if (!shotCamera) return;
+            shotCamera.antialiasing = previousAA;
+            shotCamera.antialiasingQuality = previousQuality;
+            shotCamera.dithering = previousDither;
+            shotCamera = null;
+        }
+
+        void LightStage(float t)
+        {
+            // 같은 카메라로 전투를 재개한다. 전역 품질 설정과 렌더 파이프라인 자산은 그대로 둔다.
+            if (!shotCamera && camera.TryGetComponent(out shotCamera))
+            {
+                previousAA = shotCamera.antialiasing;
+                previousQuality = shotCamera.antialiasingQuality;
+                previousDither = shotCamera.dithering;
+                if (previousAA == AntialiasingMode.None || previousAA == AntialiasingMode.FastApproximateAntialiasing)
+                {
+                    shotCamera.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                    shotCamera.antialiasingQuality = AntialiasingQuality.High;
+                }
+                shotCamera.dithering = true;
+            }
+            float dusk = shot == BossShot.Fall ? Ease(1.18f,2.8f,t) : 0;
+            grade.postExposure.Override((dragon ? -.12f : .28f) - .64f*dusk);
+            key.intensity = (dragon ? 69 : 121)*(1-.64f*dusk);
+            edge.intensity = (dragon ? 184 : 168)*(1-.48f*dusk);
+            // 머리가 지면에 닿을 때까지 주광과 역광이 얼굴을 따라간다.
+            if (shot != BossShot.Fall) return;
+            float follow = Ease(.39f,1.28f,t);
+            var at = Local(head);
+            key.transform.position = Vector3.Lerp(World(-3.1f,4.52f,3.45f),
+                World(at.x+2.1f,at.y+2.5f,at.z+1.5f),follow);
+            edge.transform.position = Vector3.Lerp(World(2.6f,5.1f,-1.67f),
+                World(at.x-2.7f,at.y+2.7f,at.z-1.2f),follow);
         }
 
         void Frame(Vector3 eye,Vector3 at,float fov,float roll=0,float shock=0,float exit=0)
         {
+            LightStage(clock);
             var position = origin + basis * eye;
             position.y = Max(Ground(position)+.29f,position.y);
             var target = origin + basis * at;
@@ -289,13 +450,10 @@ namespace GameLab.UI
             position += look * new Vector3(Sin(clock*97)*.042f,Sin(clock*68)*.069f,0)*shock;
             look *= Quaternion.Euler(0,0,roll+.7f*Sin(clock*39)*shock);
             float distance = Vector3.Distance(position,target);
-            // 전투 조명으로 돌아갈 때 바닥과 등을 비추던 빛이 한 프레임에 꺼지지 않게 한다.
-            if (!ending && exit > 0)
-            {
-                float power = (1 - exit) * (1 - exit);
-                key.intensity = keyPower * power;
-                edge.intensity = rimPower * power;
-            }
+            // 복귀할 때 조명과 후처리 모두 같은 프레임에 전투 상태에 도달한다.
+            var fade = (1-exit)*(1-exit);
+            key.intensity *= fade;
+            edge.intensity *= fade;
 
             float field = Lerp(fov, lens, exit);
             var facing = Quaternion.Slerp(look, rotation, exit);
@@ -316,8 +474,11 @@ namespace GameLab.UI
                     distance = offset.magnitude;
                 }
             }
-            focus.gaussianStart.Override(distance+1.6f);
-            focus.gaussianEnd.Override(distance+8);
+            // 얼굴을 가까이 잡을수록 심도를 얕게 하고 전투로 돌아가기 전에 조리개를 닫는다.
+            float depth = 1 - Ease(27,44,fov);
+            focus.focusDistance.Override(distance);
+            focus.focalLength.Override(Lerp(Clamp(Sqrt(distance * (1400+1180*depth)),48,128),16,exit));
+            focus.aperture.Override(Lerp(2.45f,14,exit));
             volume.weight = 1-exit;
             camera.transform.SetPositionAndRotation(eyeWorld, facing);
             camera.fieldOfView = field;
