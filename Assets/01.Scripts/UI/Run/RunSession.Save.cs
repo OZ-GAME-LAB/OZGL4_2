@@ -141,7 +141,7 @@ namespace GameLab.UI
             Progress.Restore(data);
 
             Bag.RestoreRun(data.bag, FindGear);
-            Level.RestoreRun(data.level, data.exp);
+            Level.RestoreRun(data.level, data.exp, !data.endless);
             Wallet.WithdrawUpTo(Wallet.Gold);
             Wallet.Deposit(data.gold);
             ResetServices();

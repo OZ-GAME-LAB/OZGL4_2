@@ -149,7 +149,7 @@ namespace GameLab.UI
                 ToTitle();
                 return false;
             }
-            Level.ResetLevel();
+            Level.ResetLevel(storyGrowth: !endless);
             Progress.ResetGold(Wallet);
             ResetServices();
             RestartStory();
