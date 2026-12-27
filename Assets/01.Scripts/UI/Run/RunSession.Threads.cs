@@ -61,7 +61,7 @@ namespace GameLab.UI
             Threads ??= ThreadWallet.Shared;
             map.AvailableChanged += EventCompleted;
             if (!arena) arena = combat.GetComponent<ArenaRun>();
-            if (arena) { arena.CanRecordWins = () => !PracticeRun; arena.FightWon += ArenaWon; arena.Ended += ArenaFinished; }
+            if (arena) { arena.CanRecordWins = CanCountArenaWin; arena.FightWon += ArenaWon; arena.Ended += ArenaFinished; }
         }
 
         void UnbindThreads()
@@ -107,10 +107,39 @@ namespace GameLab.UI
         void SaveThreads()
         {
             pendingWallet ??= Threads;
-            journal.Flush(pendingWallet);
+            // 이전 판을 먼저 정산해야 지갑의 마지막 지급 번호가 뒤로 돌아가지 않는다.
+            if (deferred.Count == 0 || pendingWallet != ThreadWallet.Shared) journal.Flush(pendingWallet);
             if (!journal.Pending) pendingWallet = null;
             if (terminal && report && report.isActiveAndEnabled) report.RefreshTotal(Threads.Balance);
             nextSave = Time.unscaledTime + 2;
+        }
+
+        internal OZGL4.Save.ThreadSave[] CaptureDeferred(bool finishing)
+        {
+            var unpaid = new List<OZGL4.Save.ThreadSave>();
+            foreach (var item in deferred)
+                if (item.wallet == ThreadWallet.Shared && item.record.Pending) unpaid.Add(item.record.Capture());
+            if (finishing && pendingWallet == ThreadWallet.Shared && journal?.Pending == true)
+                unpaid.Add(journal.Capture());
+            return unpaid.ToArray();
+        }
+
+        int deferredRevision;
+        internal void RestoreDeferred(OZGL4.Save.ThreadSave[] saves, string activeRun)
+        {
+            var wallet = ThreadWallet.Shared;
+            if (saves == null || wallet.HasPayment(activeRun)) return;
+            // 앞 판부터 정산한다. 지갑이 뒤의 판까지 진행했으면, 앞 판의 오래된 대기는 건너뛴다.
+            int start = Array.FindLastIndex(saves, state => wallet.HasPayment(state?.run));
+            var seen = new HashSet<string>();
+            for (int i = Math.Max(0, start); i < saves.Length; i++)
+            {
+                var record = saves[i];
+                if (record?.pending == null || record.pending.Length == 0 || !seen.Add(record.run)) continue;
+                int adventurer = Array.Find(record.pending, grant => grant.xp > 0).adventurer;
+                if (!ThreadJournal.ValidPayments(record, int.MaxValue, record.loop, adventurer)) continue;
+                deferred.Enqueue((new ThreadJournal(record, wallet), wallet));
+            }
         }
 
         // 미지급분은 원래 지갑에만 재시도. 다음 판의 획득량과 분리
@@ -127,9 +156,11 @@ namespace GameLab.UI
             if (deferred.Count > 0 && Time.unscaledTime >= nextDeferred)
             {
                 nextDeferred = Time.unscaledTime + 2;
-                var item = deferred.Dequeue();
+                var item = deferred.Peek();
+                int before = item.record.SaveRevision;
                 item.record.Flush(item.wallet);
-                if (item.record.Pending) deferred.Enqueue(item);
+                if (item.record.SaveRevision != before) deferredRevision++;
+                if (!item.record.Pending) deferred.Dequeue();
                 if (item.wallet == Threads && Endless && journal != null)
                 {
                     if (terminal && report && report.isActiveAndEnabled) report.RefreshTotal(Threads.Balance);
@@ -162,6 +193,10 @@ namespace GameLab.UI
             bool banked = arena.State == ArenaRun.ArenaState.Retreated && wins > 0 && map.Current?.Type == NodeType.Arena;
             if ((wonArena || banked) && arenaNode != null && arenaNode == map.Current) AwardFloor();
         }
+
+        // 누적 승수도 입장 전 지도를 다시 열었을 때 같은 판·회차·경기를 두 번 세지 않는다.
+        bool CanCountArenaWin() => !PracticeRun &&
+            (!Endless || CurrentJournal() && journal.CanCountWin(Floor, arena.Wins));
 
         void ArenaWon(int wins)
         {

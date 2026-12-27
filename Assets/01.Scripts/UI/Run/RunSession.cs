@@ -4,6 +4,9 @@ using System.Linq;
 using Dungeon;
 using OZGL4.BattleCore;
 using UnityEngine;
+#if UNITY_EDITOR
+using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
+#endif
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -313,7 +316,7 @@ namespace GameLab.UI
             // 마지막 전투면 combat.Finish() 안에서 ArenaRun 이 끝 보상을 주고 Ended → ArenaEnded 가 불린다.
             if(victory && arena && arena.Running){
                 if(banner)banner.Unbind();
-                won++;
+                if (!ReplayingArenaWin) won++;
                 resolving=false;
                 combat.Finish();
                 yield break;
@@ -548,6 +551,7 @@ namespace GameLab.UI
             Endless = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             StopTools();
+            if (PracticeRun) Root.RestoreSound();
             Threads = ThreadWallet.Shared;
             practiceThreads = null;
             practiceBestLoop = practiceBestFloor = 0;

@@ -23,6 +23,18 @@ namespace GameLab.UI
         bool finalApproach,fromMarketRoad;
         static readonly string[] Visits={"battle","event","shop","rest","enemy/elite","enemy","enemy/final"};
 
+        internal bool TryPreviewChallenge(string mode)
+        {
+#if UNITY_EDITOR
+            if (rehearsal)
+            {
+                rehearsal.PreviewChallenge(this, mode);
+                return true;
+            }
+#endif
+            return false;
+        }
+
         // 공용 화면 이동으로 이어지는 명령은 false를 반환한다.
         bool HandlePreviewCommand(string command)
         {
@@ -39,14 +51,17 @@ namespace GameLab.UI
                 case "start" when active.screen == "title":
                     if (currentPanel.TryGetComponent<TitleMenu>(out var menu))
                     {
-                        menu.Choose(() => { ResetPreview(); if(rehearsal)rehearsal.PreviewChallenge(this,"story"); else Show("dialogue"); });
+                        menu.Choose(() => {
+                            ResetPreview();
+                            if (!TryPreviewChallenge("story")) Show("dialogue");
+                        });
                         return true;
                     }
                     ResetPreview();
                     break;
                 case "new" when active.screen == "result":
                     ResetPreview();
-                    if(rehearsal){rehearsal.PreviewChallenge(this,"story");return true;}
+                    if (TryPreviewChallenge("story")) return true;
                     break;
                 case "restart" when Current == "battle/menu":
                     RestartPreview();

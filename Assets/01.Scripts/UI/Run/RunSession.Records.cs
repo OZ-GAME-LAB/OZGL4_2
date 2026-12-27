@@ -51,8 +51,13 @@ namespace GameLab.UI
             showLoop = loop = RunMode.Loop;
         }
 
+        // 경기 결과를 넘기기 전에는 Wins가 직전 경기까지의 승수다.
+        bool ReplayingArenaWin => Endless && arena && arena.Running && awardedLoop == loop &&
+            journal != null && !journal.CanCountWin(Floor, arena.Wins + 1);
+
         void CountEnemy(int slot)
         {
+            if (ReplayingArenaWin) return;
             var enemy = battle?.GetEnemy(slot);
             if (enemy != null && enemy.IsDead && countedEnemies.Add(enemy)) kills++;
         }
@@ -69,7 +74,7 @@ namespace GameLab.UI
         // 전투 종료 시 마지막 동시 처치까지 집계
         void CloseBattleRecord()
         {
-            if (Endless)
+            if (Endless && !ReplayingArenaWin)
                 foreach (var enemy in battle.Enemies)
                     if (enemy.IsDead && countedEnemies.Add(enemy)) kills++;
             TrackEnemies(null);

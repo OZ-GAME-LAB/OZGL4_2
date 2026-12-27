@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using OZGL4.BattleCore;
 using UnityEngine;
+#if UNITY_EDITOR
+using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
+#endif
 
 namespace Dungeon
 {
@@ -52,11 +55,18 @@ namespace Dungeon
 
         public static void BeginEndless() => SetMode(true);
 
-        private static void SetMode(bool endless)
+        internal static void RestoreEndless(int loop)
+        {
+            if (loop < 1) throw new ArgumentOutOfRangeException(nameof(loop));
+            SetMode(true, loop);
+            if (loop > 1) LoopStarted?.Invoke(loop);
+        }
+
+        private static void SetMode(bool endless, int loop = 1)
         {
             bool changed = Endless != endless;
             Endless = endless;
-            Loop = 1;
+            Loop = loop;
             if (changed) ModeChanged?.Invoke();
         }
 

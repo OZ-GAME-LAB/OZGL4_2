@@ -367,6 +367,8 @@ public sealed partial class BagInventory
     /// <summary>레벨업 보상으로 확장할 칸 수를 더한다. 실제로 열리는 것은 플레이어가 고르고 확정한 뒤다.</summary>
     public void GrantExpansion(int cells)
     {
+        if (MaxWidth > 0 && MaxHeight > 0)
+            cells = (int)Math.Min(cells, (long)MaxWidth * MaxHeight - OpenCount - PendingCells);
         if (cells <= 0) return;
         PendingCells += cells;
         ExpansionGranted?.Invoke(cells);

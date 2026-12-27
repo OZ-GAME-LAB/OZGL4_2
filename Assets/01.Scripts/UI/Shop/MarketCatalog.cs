@@ -24,6 +24,9 @@ namespace GameLab.UI
                 .OrderBy(p => p.index).Select(p => p.data).ToArray();
             if (previous != null)
             {
+                // 재구매품도 같은 진열대에 놓인다. 일반 상품과 연계 후보에 같은 제한을 적용한다.
+                if (previous.Buybacks.Any(x => x.Record.Effect == EffectKey.RemedyPouch))
+                    ordered = ordered.Where(x => x.Data.Effect != EffectKey.RemedyPouch).ToArray();
                 // 이미 구매해서 비어 있는 칸도 직전 진열 목록에 포함
                 var fresh = ordered.Where(x => !previous.WasDisplayed(x)).ToArray();
                 if (fresh.Length == 0 && previous.RemainingProducts >= Mathf.Min(wanted, ordered.Length))

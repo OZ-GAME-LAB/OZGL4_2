@@ -16,8 +16,10 @@ namespace Dungeon
     /// </summary>
     public class EndlessModeTestButton : MonoBehaviour
     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         [Tooltip("화면 왼쪽 위에 임시 버튼 띄우기")]
         [SerializeField] private bool showOverlay = true;
+#endif
 
         [Tooltip("켜면 플레이 시작부터 무한 모드")]
         [SerializeField] private bool startInEndless;

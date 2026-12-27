@@ -5,6 +5,42 @@ using UnityEngine;
 
 namespace OZGL4.Save
 {
+#if UNITY_EDITOR
+    // 격리 검증에서만 폴더별 Editor 세션 값을 쓴다. 일반 Play는 기존 계정 키를 유지한다.
+    internal static class EditorGamePrefs
+    {
+        static string Key(string name) => "GameLab.Test/" + RunSaveFile.SaveDirectory + "/" + name;
+
+        internal static int GetInt(string name, int fallback) => RunSaveFile.Isolated
+            ? UnityEditor.SessionState.GetInt(Key(name), fallback) : PlayerPrefs.GetInt(name, fallback);
+        internal static string GetString(string name, string fallback) => RunSaveFile.Isolated
+            ? UnityEditor.SessionState.GetString(Key(name), fallback) : PlayerPrefs.GetString(name, fallback);
+
+        internal static void SetInt(string name, int value)
+        {
+            if (RunSaveFile.Isolated) UnityEditor.SessionState.SetInt(Key(name), value);
+            else PlayerPrefs.SetInt(name, value);
+        }
+
+        internal static void SetString(string name, string value)
+        {
+            if (RunSaveFile.Isolated) UnityEditor.SessionState.SetString(Key(name), value);
+            else PlayerPrefs.SetString(name, value);
+        }
+
+        internal static void DeleteKey(string name)
+        {
+            if (RunSaveFile.Isolated) UnityEditor.SessionState.EraseInt(Key(name));
+            else PlayerPrefs.DeleteKey(name);
+        }
+
+        internal static void Save()
+        {
+            if (!RunSaveFile.Isolated) PlayerPrefs.Save();
+        }
+    }
+#endif
+
     /// <summary>
     /// 판 저장 파일 읽기와 쓰기.
     /// 임시 파일에 끝까지 쓴 다음 원래 파일과 바꾸므로, 쓰는 도중에 꺼져도 직전 저장이 남는다.
@@ -89,7 +125,18 @@ namespace OZGL4.Save
         }
 
         // 전찬우 · 끝난 판은 종료 표시를 남겨 이전 지도 백업으로 다시 시작하지 않게 한다.
-        public bool MarkFinished() => Write(new RunSaveData { finished = true });
+        public bool MarkFinished() => MarkFinished(Array.Empty<ThreadSave>());
+
+        internal bool MarkFinished(ThreadSave[] unpaid) =>
+            Write(new RunSaveData { finished = true, deferredThreads = unpaid });
+
+        // 종료 표식이 있는 판도 정산 대기분만 이어받는다. 이전 지도를 다시 열지 않는다.
+        internal ThreadSave[] ReadDeferred(out string activeRun)
+        {
+            var data = Parse(path) ?? Parse(backup);
+            activeRun = data?.threads?.run;
+            return data?.deferredThreads;
+        }
 
         static RunSaveData Parse(string file)
         {

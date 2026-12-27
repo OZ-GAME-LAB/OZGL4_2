@@ -101,7 +101,22 @@ namespace GameLab.UI
             if(loopOnPlay && inventory)StartTour();
             else if(inventory && startInInventory)Show("bag");
         }
-        void LateUpdate()=>headers?.Advance(Time.unscaledDeltaTime);
+        internal RunMapGate interruptedGate;
+
+        void LateUpdate()
+        {
+            if (interruptedGate && root && root.isActiveAndEnabled)
+            {
+                var gate = interruptedGate;
+                interruptedGate = null;
+                if (!gate.Running)
+                {
+                    gate.RestoreLayout();
+                    if (visits && active?.screen == "map") visits.Hide();
+                }
+            }
+            headers?.Advance(Time.unscaledDeltaTime);
+        }
         ResourceRequest pendingVisit;
         internal VisitStage visits;
         void OnDisable(){headers?.Finish();StopTour();if(visits)visits.Hide();}

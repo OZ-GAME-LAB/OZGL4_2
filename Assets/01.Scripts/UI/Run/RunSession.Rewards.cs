@@ -196,7 +196,10 @@ namespace GameLab.UI
                 int experience = rewards.Sum(c=>c.experience);
                 // 상자별로 중복 처리하지 않고 해당 층의 실제 보상만 모험가에게도 적립한다.
                 if (Endless && !PracticeRun && journal != null && map.Current != null && experience > 0)
-                    Threads.Accrue(adventureNumber, journal.RunId, loop, map.Current.Floor, experience);
+                {
+                    journal.Experience(adventureNumber, loop, map.Current.Floor, experience);
+                    SaveThreads();
+                }
                 Level.AddExp(experience);
                 if(ui.BeginLevelUp(before,cells,player.MaxMp-mana))return;
             }

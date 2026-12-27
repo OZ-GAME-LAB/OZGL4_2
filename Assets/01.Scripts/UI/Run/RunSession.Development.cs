@@ -60,6 +60,14 @@ namespace GameLab.UI
         {
             if (practiceThreads == null)
                 practiceThreads = new ThreadWallet("", _ => { });
+            // 일반 판의 미지급분은 원래 지갑에서만 정산하고, 연습에는 진행 기록만 넘긴다.
+            if (!PracticeRun && journal?.Pending == true && pendingWallet == ThreadWallet.Shared)
+            {
+                var progress = journal.Capture();
+                progress.pending = null;
+                DeferThreads();
+                journal = new ThreadJournal(progress, practiceThreads);
+            }
             Threads = practiceThreads;
         }
 

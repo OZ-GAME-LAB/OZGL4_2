@@ -30,7 +30,7 @@ namespace GameLab.UI
             experience.text=hud.experience.text;
             gold.text=hud.gold.text;
             battles.text=wins+"회";
-            bool preparing=first && wins==0 && (!endless || log==null || log.Revision==0);
+            bool preparing=first && wins==0 && (!endless || log==null || log.Earned==0);
             recordRows.SetActive(!preparing);
             empty.SetActive(preparing);
             emptyTitle.text="출발 전";
@@ -43,9 +43,10 @@ namespace GameLab.UI
             lastLabel.text=endless?"투기장":"수납칸";
             lastValue.text=endless?$"{arenaWins:N0}승":$"{cells}칸";
             if(endless && log!=null)
-                note.text=log.Revision>0
-                    ? $"이번 모험에서 얻은 재봉실   {log.Earned:N0}개\n최근 획득   {log.Last.Reason} +{log.Last.Total:N0}개"
-                    : "층을 통과하면 재봉실을 얻습니다.";
+            {
+                note.text=log.Earned>0 ? $"이번 모험에서 얻은 재봉실   {log.Earned:N0}개" : "층을 통과하면 재봉실을 얻습니다.";
+                if (log.Revision>0) note.text+=$"\n최근 획득   {log.Last.Reason} +{log.Last.Total:N0}개";
+            }
             else note.text=preparing ? $"최대 마나   {mana}      ·      수납칸   {cells}칸" :
                 "이번 모험을 마치면 기록이 초기화됩니다.";
             owner.OpenModal(gameObject,close.gameObject);

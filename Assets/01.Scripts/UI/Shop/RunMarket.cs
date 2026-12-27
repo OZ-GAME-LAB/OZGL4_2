@@ -48,7 +48,7 @@ namespace GameLab.UI
             if (!MarketCatalog.TrySelect(pool, wanted, ShopProgress, marketRoll, previous,
                     out var goods, out var recommendations)) return null;
             var linked = later ? MarketCatalog.PreferLink(recommendations, goods, Bag, Wallet.Gold, Retail, PendingEffect) : null;
-            return new MerchantStock(goods, Bag, Retail, side, linked, previous);
+            return MerchantStock.Create(goods, Bag, Retail, side, linked, previous);
         }
     }
 

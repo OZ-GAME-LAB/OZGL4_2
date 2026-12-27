@@ -77,30 +77,10 @@ namespace GameLab.UI
             wallet = threads;
             number = adventurer;
             training = stats.Practice;
-            var mastery = wallet.Mastery(number);
-            startXp = mastery.Before(log.RunId);
-            endXp = mastery.experience;
-            startLevel = lastLevel = AdventurerMastery.LevelAt(startXp);
-            int newLevels = mastery.Level - lastLevel;
-            levels = newLevels;
             age = 0;
             promotedAt = -10;
             lights.Clear();
-            hero.text = MasteryText.Heroes[number - 1];
-            float x = 698 + hero.preferredWidth + 21;
-            Anchor(before.rectTransform, x + 32);
-            Anchor(promotion.GetComponent<RectTransform>(), x + 69);
-            before.text = $"Lv.{lastLevel}";
-            after.text = $"Lv.{mastery.Level}";
-            gained.text = $"+{endXp - startXp} XP";
-            gained.gameObject.SetActive(startLevel < AdventurerMastery.MaxLevel);
-            Anchor(meter.amount.rectTransform, startLevel < AdventurerMastery.MaxLevel ? 1179 : 1272);
-            award.text = $"+{newLevels} 포인트";
-            promotion.gameObject.SetActive(!training && newLevels > 0);
-            preview.gameObject.SetActive(!training && newLevels > 0);
-            until.gameObject.SetActive(!training && newLevels == 0);
-            until.text = mastery.Level == AdventurerMastery.MaxLevel ? "최고 레벨" :
-                $"다음 레벨까지  {AdventurerMastery.Threshold(mastery.Level + 1) - endXp} XP";
+            RefreshMastery();
             progress.SetActive(!training);
             practice.SetActive(training);
             inspect.gameObject.SetActive(!training);
@@ -130,8 +110,38 @@ namespace GameLab.UI
             Illuminate();
         }
 
+        void RefreshMastery()
+        {
+            var mastery = wallet.Mastery(number);
+            startXp = mastery.Before(journal.RunId);
+            endXp = mastery.experience;
+            startLevel = lastLevel = AdventurerMastery.LevelAt(startXp);
+            int newLevels = mastery.Level - lastLevel;
+            levels = newLevels;
+            hero.text = MasteryText.Heroes[number - 1];
+            float x = 698 + hero.preferredWidth + 21;
+            Anchor(before.rectTransform, x + 32);
+            Anchor(promotion.GetComponent<RectTransform>(), x + 69);
+            before.text = $"Lv.{lastLevel}";
+            after.text = $"Lv.{mastery.Level}";
+            gained.text = $"+{endXp - startXp} XP";
+            gained.gameObject.SetActive(startLevel < AdventurerMastery.MaxLevel);
+            Anchor(meter.amount.rectTransform, startLevel < AdventurerMastery.MaxLevel ? 1179 : 1272);
+            award.text = $"+{newLevels} 포인트";
+            promotion.gameObject.SetActive(!training && newLevels > 0);
+            preview.gameObject.SetActive(!training && newLevels > 0);
+            until.gameObject.SetActive(!training && newLevels == 0);
+            until.text = mastery.Level == AdventurerMastery.MaxLevel ? "최고 레벨" :
+                $"다음 레벨까지  {AdventurerMastery.Threshold(mastery.Level + 1) - endXp} XP";
+        }
+
         internal void RefreshTotal(long total)
         {
+            if (!training && wallet.Mastery(number).experience != endXp)
+            {
+                RefreshMastery();
+                Sample(Duration);
+            }
             shown = journal.Earned;
             var parts = new List<string>(5);
             void Add(ThreadSource source, string name)
@@ -144,7 +154,7 @@ namespace GameLab.UI
             Add(ThreadSource.Elite, "엘리트");
             Add(ThreadSource.Event, "이벤트");
             Add(ThreadSource.Arena, "투기장");
-            breakdown.text = journal.Pending ? "저장 재시도 중  ·  게임을 종료하면 미지급분이 사라져요" : parts.Count > 0 ?
+            breakdown.text = journal.Pending ? "저장하지 못한 보상을 다시 정산하고 있어요." : parts.Count > 0 ?
                 string.Join("    ·    ", parts) : "층을 마치면 재봉실을 얻을 수 있어요";
             earned.text = shown > 0 ? $"+{shown:N0}개" : "0개";
             balance.text = $"보유  <b>{total:N0}개</b>";

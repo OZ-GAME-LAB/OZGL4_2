@@ -1,6 +1,9 @@
 using OZGL4.BattleCore;
 using TMPro;
 using UnityEngine;
+#if UNITY_EDITOR
+using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
+#endif
 using UnityEngine.UI;
 
 namespace GameLab.UI

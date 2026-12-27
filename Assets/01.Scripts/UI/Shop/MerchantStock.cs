@@ -20,10 +20,10 @@ namespace GameLab.UI
         readonly BagItem linkedItem;
         internal BagItem LinkedItem => Grid.Items.Contains(linkedItem) ? linkedItem : null;
         readonly System.Func<ItemData,int> retail;
-        public MerchantStock(ItemData[] goods,BagInventory player,System.Func<ItemData,int> retail,
+        internal static MerchantStock Create(ItemData[] goods,BagInventory player,System.Func<ItemData,int> retail,
             int minSide=3,ItemData linked=null,MerchantStock previous=null)
         {
-            this.retail=retail ?? throw new System.ArgumentNullException(nameof(retail));
+            BagInventory grid = null;
             var layout=goods.OrderByDescending(x=>x.Data.height)
                 .ThenBy(x=>x.Data.height==1?(int)x.Data.category:0)
                 .ThenBy(x=>x.Data.height==1?x.Data.id:0).ToList();
@@ -64,10 +64,25 @@ namespace GameLab.UI
                 float score=fits*6+unit*.07f-Mathf.Abs(fill-.79f)*10-Mathf.Abs(w-h)*.26f-(w<h?.5f:0);
                 if(score<=best)continue;
                 best=score;
-                Grid=candidate;
-                Extent=new Vector2Int(w,h);
+                grid=candidate;
             }
-            if(Grid==null)throw new System.InvalidOperationException("Check the showcase stock dimensions.");
+            if (grid == null)
+            {
+                if (previous != null) return null;
+                // 첫 입장에서는 진열에 실패해도 물건을 팔고 나갈 수 있도록 한다.
+                grid = new BagInventory { MaxWidth = minSide, MaxHeight = minSide };
+                grid.ResetGrid(minSide, minSide);
+                goods = System.Array.Empty<ItemData>();
+            }
+            return new MerchantStock(grid, goods, retail, linked, previous, sold);
+        }
+
+        MerchantStock(BagInventory grid, ItemData[] goods, System.Func<ItemData,int> retail,
+            ItemData linked, MerchantStock previous, BagItem[] sold)
+        {
+            this.retail=retail ?? throw new System.ArgumentNullException(nameof(retail));
+            Grid = grid;
+            Extent = new Vector2Int(grid.MaxWidth, grid.MaxHeight);
             var remaining=new List<BagItem>(Grid.Items.Take(goods.Length));
             for (int i=0; i<sold.Length; ++i)
             {

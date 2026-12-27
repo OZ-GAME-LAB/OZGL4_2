@@ -401,7 +401,10 @@ namespace GameLab.UI
                 start?.Invoke();
                 return;
             }
-            if(!run){if(ui.rehearsal)ui.rehearsal.PreviewChallenge(ui,"endless");else ui.Show("village");return;}
+            if(!run){
+                if(!ui.TryPreviewChallenge("endless"))ui.Show("village");
+                return;
+            }
             if (!run.BeginEndless(extras, picked + 1) && ui.Current=="title") Show(ui,start);
         }
 

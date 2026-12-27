@@ -2,6 +2,9 @@ using System;
 using OZGL4.Collection;
 using System.Linq;
 using UnityEngine;
+#if UNITY_EDITOR
+using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
+#endif
 
 namespace GameLab.UI
 {

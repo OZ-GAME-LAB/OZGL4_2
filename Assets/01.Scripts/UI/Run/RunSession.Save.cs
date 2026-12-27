@@ -19,14 +19,14 @@ namespace GameLab.UI
         internal bool OwnsCheckpoint(RunSaveData data) =>
             data.endless == Endless && (Endless ? data.threads?.run == journal?.RunId :
                 !Collecting || BagRunId(data) == departure.runId);
-        internal int ThreadRevision => journal?.Revision ?? 0;
+        internal int ThreadRevision => deferredRevision + (journal?.SaveRevision ?? 0);
 
         // 결과가 정해진 판. 패배는 결과 화면이 뜨기 전의 연출 중에도 끝난 것으로 본다
         internal bool RunOver => terminal || (fighting || resolving) && battle != null && battle.Phase == BattlePhase.Lost;
 
-        // 지도에서 다음 칸을 고르는 중이라 판 전체를 그대로 저장할 수 있는 상태
+        // 시설 처리가 끝나면 복귀 연출 중에도 장비와 보상을 함께 저장한다. 다음 방으로 이동할 때는 이전 지도를 유지한다.
         internal bool CanCheckpoint => Route == "map" && !terminal && !resolving && finishRoom == null &&
-            !Reading && !routes.Entering && map.Available.Count > 0;
+            !Reading && map.Available.Count > 0 && (!routes.Entering || routes.gate && routes.gate.Returning);
 
         // 지도에서 또는 첫 대화를 마치고 전투 칸에 들어가기 직전에 부른다.
         internal RunSaveData CaptureRun()
@@ -70,10 +70,22 @@ namespace GameLab.UI
             };
         }
 
+        internal void UpdateCheckpointRewards(RunSaveData data)
+        {
+            // 입장 전 지도에서 이어도 확정한 투기장 승리와 처치는 모험 일지에 남긴다.
+            if (arenaVictories > data.threads.arenaVictories)
+            {
+                data.won = won;
+                data.kills = kills;
+            }
+            data.threads = CaptureThreads();
+        }
+
         internal ThreadSave CaptureThreads()
         {
             var save = journal?.Capture() ?? new ThreadSave();
             save.awardedLoop = awardedLoop;
+            save.arenaVictories = arenaVictories;
             return save;
         }
 
@@ -147,8 +159,18 @@ namespace GameLab.UI
                 ? all.Count(n => n.Visited && (n.Type == NodeType.Fight || n.Type == NodeType.Elite))
                 : Math.Max(0, save.backdropCount);
             var from = save.current >= 0 ? all[save.current] : null;
-            // 고를 수 있는 다음 칸이 없으면 이어 할 수 없다
-            if ((from != null ? from.Next : result.Floors[0]).Count == 0) return false;
+            // 모든 선택지가 마지막 보스까지 이어져야 한다. 지나온 갈림길의 다른 쪽은 검사 대상에서 뺀다.
+            var complete = new HashSet<MapNode>();
+            for (int i = count - 1; i >= 0; i--)
+            {
+                var node = all[i];
+                if (node.Type == NodeType.FinalBoss
+                    ? node.Floor == result.FloorCount
+                    : node.Next.Count > 0 && node.Next.All(complete.Contains))
+                    complete.Add(node);
+            }
+            var available = from != null ? from.Next : result.Floors[0];
+            if (from?.Type == NodeType.FinalBoss || available.Count == 0 || !available.All(complete.Contains)) return false;
             data = result;
             current = from;
             return true;
@@ -175,7 +197,9 @@ namespace GameLab.UI
             if (data.hp < 1 || data.maxHp < data.hp || data.maxMp < 1 || data.mp < 0 || data.mp > data.maxMp ||
                 data.level < 1 || data.exp < 0 || data.gold < 0 || data.loop < 1 ||
                 data.endless && (string.IsNullOrEmpty(data.threads.run) || !PlayerAnimation.Available(data.adventurer))) return false;
-            if (!BuildMap(data.map, out var mapData, out var node) || !TrialBag().RestoreRun(data.bag, FindGear)) return false;
+            if (!BuildMap(data.map, out var mapData, out var node) ||
+                !ThreadJournal.ValidPending(data, mapData.FloorCount) ||
+                !TrialBag().RestoreRun(data.bag, FindGear)) return false;
 
             if (data.beforeFirstBattle && (data.endless || node != null || !data.story.active ||
                 !data.story.read.Contains(1) || mapData.Floors[0].Count != 1 || mapData.Floors[0][0].Type != NodeType.Fight))
@@ -242,11 +266,7 @@ namespace GameLab.UI
 
             // 플레이어와 투기장을 새 판 상태로 만든 뒤 저장된 값을 얹는다
             flow.NewGame(showMap: !data.beforeFirstBattle);
-            if (data.endless)
-            {
-                RunMode.BeginEndless();
-                while (RunMode.Loop < data.loop) RunMode.NextLoop();
-            }
+            if (data.endless) RunMode.RestoreEndless(data.loop);
             // 영구 강화를 연결한 씬에서만 강화 효과를 되돌린다
             if (Unlocks is RunItemFilter) RunGrowth.RestoreRun(data.growth);
             adventureNumber = data.endless ? data.adventurer : 1;
@@ -267,6 +287,7 @@ namespace GameLab.UI
         // 연습 판은 연습용 재봉실로, 일반 판은 실제 재봉실로 잇는다
         void RestoreWallet(bool practice)
         {
+            if (PracticeRun) Root.RestoreSound();
             Threads = ThreadWallet.Shared;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             mutedStory = null;
@@ -294,6 +315,8 @@ namespace GameLab.UI
             NewJournal();
             if (!data.endless) return;
             journal = new ThreadJournal(data.threads, Threads);
+            if (journal.Pending) pendingWallet = Threads;
+            arenaVictories = data.threads.arenaVictories;
             // 저장 뒤에 이번 회차의 재봉실을 받았으면 회차 기록도 거기에 맞춘다
             awardedLoop = journal.Loop > data.threads.loop ? data.loop : data.threads.awardedLoop;
             shownThreads = journal.Earned;

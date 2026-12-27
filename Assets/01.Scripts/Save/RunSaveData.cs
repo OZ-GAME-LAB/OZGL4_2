@@ -44,6 +44,7 @@ namespace OZGL4.Save
         public GrowthSaveState growth = new GrowthSaveState();
         public BagProgressSave bagProgress;
         public ThreadSave threads = new ThreadSave();
+        public ThreadSave[] deferredThreads = Array.Empty<ThreadSave>();
         public StorySave story = new StorySave();
     }
 
@@ -121,9 +122,19 @@ namespace OZGL4.Save
     public sealed class ThreadSave
     {
         public string run = "";
-        public int loop, lastFloor, arenaFloor, lastWin, completed, awardedLoop;
+        public int loop, lastFloor, arenaFloor, lastWin, completed, awardedLoop, arenaVictories;
         public long earned;
         public long[] amounts = Array.Empty<long>();
+        // 판 번호는 ThreadSave.run을 공유한다. 이전 저장에는 대기열이 없다.
+        public PendingGrant[] pending = Array.Empty<PendingGrant>();
+    }
+
+    [Serializable]
+    public struct PendingGrant
+    {
+        public int loop, floor, win;
+        public int source, basic, bonus;
+        public int adventurer, xp;
     }
 
     /// <summary>스토리 모드의 대화 진행 상태</summary>

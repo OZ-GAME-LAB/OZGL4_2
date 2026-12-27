@@ -83,6 +83,7 @@ namespace OZGL4.Save
             file = new RunSaveFile();
             ui = showcase;
             session = showcase.Run;
+            session.RestoreDeferred(file.ReadDeferred(out var activeRun), activeRun);
             session.FirstBattleReady += SaveOpening;
             session.map.AvailableChanged += PathsChanged;
             session.player.HpChanged += StatusChanged;
@@ -148,7 +149,7 @@ namespace OZGL4.Save
             {
                 if (owned && Time.unscaledTime >= nextTry)
                 {
-                    if (session.CloseBagRun(written) && file.MarkFinished()) { owned = false; written = null; }
+                    if (session.CloseBagRun(written) && file.MarkFinished(session.CaptureDeferred(true))) { owned = false; written = null; }
                     else nextTry = Time.unscaledTime + RetrySeconds;
                 }
                 return;
@@ -179,19 +180,20 @@ namespace OZGL4.Save
 
         void SaveOnMap() => Write(session.CaptureRun());
 
-        // 재봉실은 지급 즉시 영구 저장되므로, 이미 받은 층이라는 기록만 판 저장에 바로 덧붙인다
+        // 지도 복귀 전에도 지급 기록과 재시도할 재봉실·모험가 경험치를 보존한다.
         void SaveThreads()
         {
-            written.threads = session.CaptureThreads();
+            session.UpdateCheckpointRewards(written);
             Write(written, threadsOnly: true);
         }
 
         void Write(RunSaveData data, bool threadsOnly = false)
         {
+            data.deferredThreads = session.CaptureDeferred(false);
             if (!file.Write(data)) { dirty = true; nextTry = Time.unscaledTime + RetrySeconds; return; }
             written = data;
             owned = true;
-            // 귀환 연출 중에는 이전 지도에 재봉실만 반영한다. 새 위치와 장비를 저장할 예약은 남긴다.
+            // 이전 지도에는 정산 내역과 확정한 투기장 기록만 반영한다. 새 위치와 장비의 저장 예약은 남긴다.
             if (!threadsOnly) dirty = false;
             threadRevision = session.ThreadRevision;
         }
@@ -203,10 +205,12 @@ namespace OZGL4.Save
             if (!session || file == null || !collectionReady || session.SavingBags || (resumeOnStart && session.IsPracticeRun)) return;
             if (session.RunOver)
             {
-                if (owned && session.CloseBagRun(written) && file.MarkFinished()) owned = false;
+                if (owned && session.CloseBagRun(written) && file.MarkFinished(session.CaptureDeferred(true))) owned = false;
                 return;
             }
             if (dirty && session.CanCheckpoint) SaveOnMap();
+            else if (owned && written != null && session.OwnsCheckpoint(written) &&
+                     threadRevision != session.ThreadRevision) SaveThreads();
         }
 
         void OnApplicationQuit() => Flush();

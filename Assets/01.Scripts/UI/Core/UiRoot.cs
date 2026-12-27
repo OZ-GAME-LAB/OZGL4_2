@@ -1,4 +1,7 @@
 using UnityEngine;
+#if UNITY_EDITOR
+using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
+#endif
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -33,11 +36,17 @@ namespace GameLab.UI
         const string CostPreference="GameLab.UI.Battle.ManaCost";
         const string MotionPreference="GameLab.UI.ReduceMotion";
         const string TipPreference="GameLab.UI.Battle.ItemTips";
+        const string VolumePreference="GameLab.UI.VolumePercent";
+        const string MutePreference="GameLab.UI.Muted";
+        (bool muted, float volume) savedSound;
+        internal void RestoreSound() => (muted, volume) = savedSound;
+
         internal bool ShowManaCosts {get;private set;}
         internal bool BattleItemTips {get;private set;}
         internal void CommitOptions(bool costs, bool tips, bool reduce, bool remember)
         {
-            if(ShowManaCosts==costs && BattleItemTips==tips && reduceMotion==reduce) return;
+            if(ShowManaCosts==costs && BattleItemTips==tips && reduceMotion==reduce &&
+                (!remember || savedSound == (muted, volume))) return;
             ShowManaCosts=costs;
             BattleItemTips=tips;
             reduceMotion=reduce;
@@ -45,11 +54,17 @@ namespace GameLab.UI
             PlayerPrefs.SetInt(CostPreference,costs?1:0);
             PlayerPrefs.SetInt(TipPreference,tips?1:0);
             PlayerPrefs.SetInt(MotionPreference,reduce?1:0);
+            PlayerPrefs.SetInt(VolumePreference,Mathf.Clamp(Mathf.RoundToInt(volume * 100), 0, 100));
+            PlayerPrefs.SetInt(MutePreference,muted?1:0);
             PlayerPrefs.Save();
+            savedSound = (muted, volume);
         }
 
         void Awake()
         {
+            volume = Mathf.Clamp(PlayerPrefs.GetInt(VolumePreference, Mathf.RoundToInt(volume * 100)), 0, 100) * .01f;
+            muted = PlayerPrefs.GetInt(MutePreference, muted ? 1 : 0) == 1;
+            savedSound = (muted, volume);
             reduceMotion=PlayerPrefs.GetInt(MotionPreference,reduceMotion?1:0)==1;
             ShowManaCosts=PlayerPrefs.GetInt(CostPreference,0)==1;
             BattleItemTips=PlayerPrefs.GetInt(TipPreference,1)==1;

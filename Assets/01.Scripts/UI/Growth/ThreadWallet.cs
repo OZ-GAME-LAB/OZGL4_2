@@ -1,5 +1,8 @@
 using System;
 using UnityEngine;
+#if UNITY_EDITOR
+using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
+#endif
 using OZGL4.Growth;
 
 namespace GameLab.UI
@@ -79,10 +82,16 @@ namespace GameLab.UI
         }
 
         internal bool Accrue(int number, string run, int loop, int floor, int xp)
+            => Accrue(number, run, loop, floor, xp, out _);
+
+        // 중복·만렙은 다시 받을 수 없다. 실제 저장에 실패한 경우만 대기열에 남긴다.
+        internal bool Accrue(int number, string run, int loop, int floor, int xp, out bool retry)
         {
+            retry = !Available;
             var entry = ReadEntry(number);
             if (!Available || !OwnsAdventurer(number) || !entry.Valid || !entry.Earn(run, loop, floor, xp)) return false;
-            return SetMastery(number, entry);
+            retry = !SetMastery(number, entry);
+            return !retry;
         }
 
         bool SetMastery(int number, AdventurerMastery value)
@@ -141,6 +150,15 @@ namespace GameLab.UI
             }
             next.balance += amount;
             return Commit(next);
+        }
+
+        internal bool HasPayment(string run)
+        {
+            if (!Available || string.IsNullOrEmpty(run)) return false;
+            string prefix = run + ":";
+            return current.mapId?.StartsWith(prefix, StringComparison.Ordinal) == true ||
+                current.arenaId?.StartsWith(prefix, StringComparison.Ordinal) == true ||
+                current.mastery != null && Array.Exists(current.mastery, entry => entry.run == run);
         }
 
         // 마지막으로 지급한 층과 투기장 승수. 이어하는 판이 같은 보상을 다시 주지 않게 확인할 때 쓴다

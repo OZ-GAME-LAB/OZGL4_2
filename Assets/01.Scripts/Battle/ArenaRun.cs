@@ -3,6 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using OZGL4.BattleCore;
 using UnityEngine;
+#if UNITY_EDITOR
+using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
+#endif
 using UnityEngine.Events;
 
 /// <summary>

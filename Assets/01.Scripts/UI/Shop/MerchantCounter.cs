@@ -47,7 +47,7 @@ namespace GameLab.UI
             wallet=money;
             interactive=!poor;
             player=owner.testBag.Inventory;
-            shelf??=owner.Run?owner.Run.OpenStock():new MerchantStock(products,player,ItemSupplyTable.DefaultPrice);
+            shelf??=owner.Run?owner.Run.OpenStock():MerchantStock.Create(products,player,ItemSupplyTable.DefaultPrice);
             var panel=owner.currentPanel;
             var scenery=panel.Find("room_journey_0");
             scenery.graphic.sprite=room;

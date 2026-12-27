@@ -167,7 +167,7 @@ namespace OZGL4.BattleCore
                     battle.BossRecord.DirectKill(killed.MonsterId, hit.magic && d.category == ItemCategory.Weapon &&
                         item.Data.AttackStyle == AttackStyle.Magic);
             }
-            Drain(slot, hit.damage, wounded, d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow, d.manaCost);
+            Drain(slot, hit.damage, wounded, d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow, cost);
             links.AddRange(hit.links);
             // 곡괭이는 홍옥·녹옥의 다른 무기 몫을 남김
             foreach(var link in hit.links)

@@ -119,7 +119,7 @@ namespace GameLab.UI
 
         internal void Hide()
         {
-            gameObject.SetActive(false);
+            if (this) gameObject.SetActive(false);
         }
         internal void Present(UiShowcase owner, string previous, string screen)
         {

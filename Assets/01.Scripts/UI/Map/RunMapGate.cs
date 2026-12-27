@@ -15,6 +15,7 @@ namespace GameLab.UI
         public MerchantLid merchantLid;
         bool audioReady;
         public bool Running { get; private set; }
+        internal bool Returning => Running && returning;
         RunMap route;
         UiRoot root;
         RectTransform page;
@@ -174,6 +175,11 @@ namespace GameLab.UI
         void ReleasePage()
         {
             if (!page) return;
+            if (!root || !root.screens || !route || !route.accent || !route.vista)
+            {
+                page = null;
+                return;
+            }
             if (!returning) page.gameObject.SetActive(false);
             route.accent.transform.SetParent(page, false);
             page.SetParent(root.screens, false);
@@ -188,10 +194,14 @@ namespace GameLab.UI
             SetVerticesDirty();
         }
 
-        void Release()
+        void ReleaseInput()
         {
-            if (!Running) return;
             Running = false;
+            if (root && root.inputBlocker) root.inputBlocker.gameObject.SetActive(false);
+        }
+
+        internal void RestoreLayout()
+        {
             ReleasePage();
             if (lid) lid.Finish();
             lid = null;
@@ -201,23 +211,31 @@ namespace GameLab.UI
                 bag.FinishArrival();
             }
             bag = null;
-            if (root) root.inputBlocker.gameObject.SetActive(false);
             returning = visiting = false;
-            var done = returned;
-            returned = null;
-            done?.Invoke();
+            gameObject.SetActive(false);
         }
 
         void Finish()
         {
-            Release();
-            gameObject.SetActive(false);
+            var done = returned;
+            returned = null;
+            ReleaseInput();
+            RestoreLayout();
+            done?.Invoke();
         }
 
         protected override void OnDisable()
         {
-            Release();
-            base.OnDisable();
+            returned = null;
+            try
+            {
+                if (!Running) return;
+                ReleaseInput();
+                // 부모를 끄는 중에는 SetParent를 호출할 수 없다. 남아 있는 UI에서만 배치를 복원한다.
+                var ui = session ? session.ui : preview;
+                if (ui) ui.interruptedGate = this;
+            }
+            finally { base.OnDisable(); }
         }
 
         protected override void OnPopulateMesh(VertexHelper mesh)
