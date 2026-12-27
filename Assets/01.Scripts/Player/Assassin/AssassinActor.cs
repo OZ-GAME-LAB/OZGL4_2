@@ -155,6 +155,8 @@ internal sealed partial class AssassinActor : MonoBehaviour
         // 주문을 뻗은 뒤 오른발 착지와 왼발 회수를 나눠서 받는다.
         Move.Fire => age - 5.1f * Ramp(age, 54.5f, 70.5f) * (1 - Ramp(age, 70.5f, 78)),
         Move.Cut => age + .84f * Ramp(age, 89, 92) * (1 - Ramp(age, 92, 97)),
+        // 피격 첫발과 착지는 원본 키를 쓴다. 오른발이 미끄러지던 중간 키에만 시간을 나눠 준다.
+        Move.Hurt => age + .67f * Ramp(age, 16, 23) - 1.39f * Ramp(age, 23, 31.5f) + .72f * Ramp(age, 31.5f, 39),
         _ => age
     };
 
@@ -167,8 +169,15 @@ internal sealed partial class AssassinActor : MonoBehaviour
             if (t >= 1) previous = -1;
         }
         mixer.SetInputWeight(active, t);
-        slots[active].SetTime(SampleFrame / 60.0);
+        float sample = SampleFrame;
+        slots[active].SetTime(sample / 60.0);
         graph.Evaluate(0);
+        if (action == Move.Hurt && sample > 19 && sample < 37 && turnDuration <= 0)
+        {
+            float clear = .034f * Ramp(sample, 19, 26) * (1 - Ramp(sample, 28, 37));
+            rightStep.Prepare(transform, Vector3.zero, clear * transform.lossyScale.x);
+            rightStep.Pose();
+        }
     }
 
     internal void ResetPose()
@@ -264,7 +273,7 @@ internal sealed partial class AssassinActor : MonoBehaviour
         float z = action switch
         {
             Move.Cut => At(set.travel, SampleFrame) + extra * At(set.fit, SampleFrame),
-            Move.Hurt => At(set.hurt, age),
+            Move.Hurt => At(set.hurt, SampleFrame),
             Move.Fall => At(set.collapse, age),
             // 발이 떠 있는 동안 전진분을 거둔다. 착지 직전 포즈의 감속을 이동에 두 번 적용하지 않는다.
             Move.Fire => At(set.cast, SampleFrame) * .45f * (1 - Ramp(age, 52, 69.25f)),

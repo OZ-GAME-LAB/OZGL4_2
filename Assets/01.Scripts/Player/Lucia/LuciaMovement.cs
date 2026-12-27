@@ -108,6 +108,22 @@ public sealed class LuciaMovement : MonoBehaviour
         };
     }
 
+    float settleAfterHit;
+
+    float Recovery(int kind,float dt)
+    {
+        if(kind!=-1 || !body || !Application.isPlaying)return settleAfterHit=0;
+        var pose=body.GetCurrentAnimatorStateInfo(0);
+        if(pose.IsName("Base Layer.Hit") || pose.IsName("Base Layer.GuardHit"))
+        {
+            // 반격을 받는 박자는 유지하고 몸을 일으킬 때 목과 어깨가 한꺼번에 펴지지 않게 한다.
+            settleAfterHit=.105f*Smooth(.62f,.85f,pose.normalizedTime);
+        }
+        else if(pose.IsName("Base Layer.Idle"))settleAfterHit=Mathf.Max(0,settleAfterHit-dt);
+        else settleAfterHit=0;
+        return Smooth(0,.10f,settleAfterHit);
+    }
+
     void Follow(int k,float t,float dt)
     {
         bool change=lastKind!=-2 && k!=lastKind;
@@ -122,10 +138,17 @@ public sealed class LuciaMovement : MonoBehaviour
         float Carry(bool wrist) => Application.isPlaying && dt>0
             ? Mathf.Pow(ArmCarry(k,t,wrist),dt*60) : 0;
         float arm=Carry(false),tip=Carry(true);
+        float spineCarry=0,settling=Recovery(k,dt);
+        if(settling>0)
+        {
+            spineCarry=Mathf.Pow(.65f,dt*60)*settling;
+            arm=Mathf.Pow(.56f,dt*60)*settling;
+            tip=Mathf.Pow(.48f,dt*60)*settling;
+        }
         foreach(var joint in joints)
         {
             float settle=k==1 && joint.arm?.194f:blendLength;
-            joint.Sample(change,previousStep,blendTime,settle,joint.distal?tip:joint.arm?arm:0,k==1);
+            joint.Sample(change,previousStep,blendTime,settle,joint.distal?tip:joint.arm?arm:spineCarry,k==1);
         }
         previousStep=dt;
         if(k<0 || !spine || !chest)return;

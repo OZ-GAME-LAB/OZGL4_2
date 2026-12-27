@@ -44,6 +44,8 @@ internal sealed class AdventurerMotion : MonoBehaviour
     Transform bladeMount, shieldMount;
     Vector3 home, destination, mark, localTip;
     Quaternion startTurn, aim;
+    Quaternion edgeRoll;
+    Vector3 edgeAxis;
     Vector3 shieldPos, bowLocal, bowScale;
     Quaternion shieldRot, bowRotation;
     float normalSpeed, duration, hit;
@@ -77,6 +79,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
         startTurn = root.rotation;
         turnElapsed = 0;
         turnRate = changingFoot ? track.Carry(turn) : 0;
+        edgeAxis = Vector3.zero;
         destination = position;
         aim = turn;
         mark = point;
@@ -264,6 +267,18 @@ internal sealed class AdventurerMotion : MonoBehaviour
         // 관절 길이를 바꾸지 않고 팔꿈치를 바깥으로 연 뒤 검끝을 목표 높이에 맞춘다.
         swordArm.Place(Vector3.Lerp(wrist.position, desired, weight),
             root.right * .68f - root.up - root.forward * .23f, weight);
+        // 베고 난 직후 팔뚝 축이 한 프레임 뒤집히는 경우만 이전 굽힘을 잇는다.
+        // 손목의 위치와 검의 방향은 이미 구한 값을 그대로 쓴다.
+        var forearm = wrist.parent;
+        var axis = wrist.position - forearm.position;
+        if (t > BladeHit && t < .46f && edgeAxis.sqrMagnitude > .0001f)
+        {
+            var follow = Quaternion.FromToRotation(edgeAxis, axis) * edgeRoll;
+            if (Quaternion.Angle(forearm.rotation, follow) > 125f)
+                forearm.rotation = follow;
+        }
+        edgeAxis = axis;
+        edgeRoll = forearm.rotation;
         var normal = root.rotation * Quaternion.Euler(-Elevation.Evaluate(t), Yaw.Evaluate(t), 0) * Vector3.forward;
         float align = Window(t, .305f, BladeHit, BladeHit, .317f);
         var heading = Vector3.Slerp(normal, (mark - wrist.position).normalized, align);

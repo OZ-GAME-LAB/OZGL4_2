@@ -30,6 +30,9 @@ public sealed class SpellbladeActor : MonoBehaviour
     static readonly int Idle = Animator.StringToHash("Idle");
     Animator actor;
     Transform hips, forearm, drawWrist, shoulder, bowShoulder, bowElbow, bowWrist;
+    Transform head;
+    Quaternion gaze;
+    bool hasGaze;
     static readonly int Fall = Animator.StringToHash("Die");
     static readonly int Slash = Animator.StringToHash("Attack");
     static readonly int Magic = Animator.StringToHash("AttackMagic");
@@ -236,7 +239,11 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (pacing && actor) actor.speed = baseSpeed;
         pacing = false;
     }
-    void OnDisable() => StopTempo();
+    void OnDisable()
+    {
+        hasGaze = false;
+        StopTempo();
+    }
 
     internal bool ReturningToIdle
     {
@@ -317,6 +324,7 @@ public sealed class SpellbladeActor : MonoBehaviour
         rightFoot = new Foot(actor,false);
         effects = GetComponent<SpellbladeEffects>();
         hips = actor.GetBoneTransform(HumanBodyBones.Hips);
+        head = actor.GetBoneTransform(HumanBodyBones.Head);
         forearm = actor.GetBoneTransform(HumanBodyBones.RightLowerArm);
         shoulder = actor.GetBoneTransform(HumanBodyBones.RightUpperArm);
         bowShoulder = actor.GetBoneTransform(HumanBodyBones.LeftUpperArm);
@@ -676,6 +684,17 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (key == Idle && from.shortNameHash == Slash)
             recoil = 1 - Ramp(.10f, .79f, actor.GetAnimatorTransitionInfo(0).normalizedTime);
         Pose(key, state.normalizedTime, style, recoil);
+        if (head && chest)
+        {
+            // 몸통은 맞는 즉시 움직이고 고개가 꺾이는 첫 박만 나누어 받는다.
+            if (hasGaze && key == Hit && state.normalizedTime < .33f && Time.deltaTime > 0)
+            {
+                var carry = Mathf.Pow(.57f, 60 * Time.deltaTime) * (1 - Ramp(.1f, .33f, state.normalizedTime));
+                head.rotation = Quaternion.Slerp(head.rotation, chest.rotation * gaze, carry);
+            }
+            gaze = Quaternion.Inverse(chest.rotation) * head.rotation;
+            hasGaze = true;
+        }
         if (!effects) return;
         effects.Reaction(key);
         effects.UpdateBarrier(key == ShieldUse, state.normalizedTime);

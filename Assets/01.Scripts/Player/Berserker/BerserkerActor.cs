@@ -125,6 +125,46 @@ public sealed partial class BerserkerActor : MonoBehaviour
         BindLegs();
     }
 
+    Quaternion guardWrist;
+    Vector3 guardArc;
+    float settleGrip;
+
+    void RestAfterGuard(int id)
+    {
+        bool blending = actor.IsInTransition(0);
+        bool fromGuard = id == Ready && blending && actor.GetCurrentAnimatorStateInfo(0).shortNameHash == Parry;
+        if (id != Ready || (blending && !fromGuard) || (!fromGuard && settleGrip <= 0))
+        {
+            settleGrip = 0;
+            return;
+        }
+        // 손목을 직선으로 섞으면 검이 머리를 스친다. 검날에서 머리와 가까운 점을 따라 호를 잇는다.
+        var crown = headBone.position + headBone.up * (.112f * Size);
+        Vector3 Arc()
+        {
+            var start = blade.position - crown;
+            float depth = Mathf.Clamp(Vector3.Dot(start, blade.forward), .07f * Size, 1.166f * Size);
+            return start - blade.forward * depth;
+        }
+        float weight = fromGuard ? Ease(.41f, .72f, actor.GetAnimatorTransitionInfo(0).normalizedTime) :
+            Ease(0, .106f, settleGrip);
+        float ticks = Time.deltaTime * 60;
+        if (settleGrip > 0 && weight > 0 && ticks > 0)
+        {
+            var arc = Arc();
+            var target = Vector3.Slerp(arc, transform.rotation * guardArc, weight * Mathf.Pow(.49f, ticks));
+            var rotation = Quaternion.Slerp(wrist.rotation, transform.rotation * guardWrist,
+                weight * Mathf.Pow(.64f, ticks));
+            var delta = rotation * Quaternion.Inverse(wrist.rotation);
+            var reach = crown + target - delta * (crown + arc - wrist.position);
+            ShiftGrip(shoulder, elbow, wrist, reach - wrist.position);
+            wrist.rotation = rotation;
+        }
+        settleGrip = fromGuard ? .12f : Mathf.Max(0, settleGrip - Time.deltaTime);
+        guardWrist = Quaternion.Inverse(transform.rotation) * wrist.rotation;
+        guardArc = Quaternion.Inverse(transform.rotation) * Arc();
+    }
+
     void CarryBlade()
     {
         var state = actor.IsInTransition(0) ? actor.GetNextAnimatorStateInfo(0) : actor.GetCurrentAnimatorStateInfo(0);
@@ -141,6 +181,7 @@ public sealed partial class BerserkerActor : MonoBehaviour
             if (host)
             {
                 EaseGrip(id, t);
+                RestAfterGuard(id);
                 ClearBlade(id, t);
             }
             return;

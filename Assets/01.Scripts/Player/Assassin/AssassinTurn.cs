@@ -39,10 +39,10 @@ internal sealed partial class AssassinActor
             lift = oldLift * (1 - step);
         }
 
-        internal float Prepare(Transform root, Vector3 shift)
+        internal float Prepare(Transform root, Vector3 shift, float clearance = 0)
         {
             var twist = Quaternion.AngleAxis(yaw, Vector3.up);
-            var arc = root.right * (side * .52f * lift) + Vector3.up * lift;
+            var arc = root.right * (side * .52f * lift) + Vector3.up * (lift + clearance);
             target = root.position + twist * (ankle.position - root.position) + arc;
             rotation = twist * ankle.rotation;
             var leg = knee.position - thigh.position;
