@@ -10,7 +10,7 @@ namespace GameLab.UI
     public sealed partial class RunSession
     {
         BagCollection collection;
-        BagProgressSave departure;
+        BagProgressSave departure => collection?.Run;
         bool waitingForProfile, resumeAwards;
         float retryCollectionAt;
         internal bool SavingBags => waitingForProfile || collection?.Blocking == true;
@@ -24,7 +24,7 @@ namespace GameLab.UI
         {
             if (collection != null) return true;
             var store = new BagCollectionStore(RunSaveFile.SaveDirectory);
-            collection = store.Open(ImportCloset);
+            collection = store.Open();
             waitingForProfile = collection == null;
             if (waitingForProfile) BagNotice("가방 기록을 다시 불러오는 중이에요.");
             else
@@ -33,24 +33,6 @@ namespace GameLab.UI
                 resumeAwards = collection.Pending.Any();
             }
             return !waitingForProfile;
-        }
-
-        BagProfile ImportCloset()
-        {
-            // Parse는 편집하지 않은 기본 배치까지 채운다. 이전에는 원문만 쓴다.
-            BagCloset old = null;
-            int bestLoop = 0, bestFloor = 0;
-            if (!RunSaveFile.Isolated)
-            {
-                string text = readOutfit();
-                if (!string.IsNullOrEmpty(text))
-                    try { old = JsonUtility.FromJson<BagCloset>(text); }
-                    catch (ArgumentException) { Debug.LogWarning("기존 가방 차림을 읽지 못했습니다."); }
-                bestLoop = RunMode.BestLoop;
-                bestFloor = RunMode.BestFloor;
-            }
-            var sets = old?.sets ?? Array.Empty<BagCloset.Entry>();
-            return BagRules.Migrate(old?.selected, sets.Where(e => e != null).Select(e => (e.id, e.charms)), bestLoop, bestFloor);
         }
 
         void BagNotice(string message)
@@ -62,20 +44,11 @@ namespace GameLab.UI
 
         void BeginBagProgress(bool preview)
         {
-            departure = null;
-            if (collection == null || PracticeRun || preview) return;
-            departure = new BagProgressSave
-            {
-                schema = 2, runId = Endless ? journal.RunId : Guid.NewGuid().ToString("N"),
-                outfitKnown = Endless, startSkin = Endless ? EndlessOutfit.selected : "",
-                startSlots = Endless ? (int[])EndlessOutfit.Slots.Clone() : Array.Empty<int>(),
-                ownedCrescent = Endless && collection.Owns(BagCatalog.Crescent)
-            };
+            if (PracticeRun || preview) collection?.Restore(null);
+            else collection?.Begin(Endless ? journal.RunId : null, EndlessOutfit?.selected, EndlessOutfit?.Slots);
         }
 
-        // 이전 스토리 저장의 본문과 백업에는 모험 번호가 없다. 같은 지도라면 같은 판으로 닫는다.
-        static string BagRunId(RunSaveData data) => data.endless ? data.threads?.run :
-            data.bagProgress?.schema == 2 ? data.bagProgress.runId : "legacy-story/" + data.map?.seed;
+        static string BagRunId(RunSaveData data) => data.bagProgress?.runId;
 
         internal bool ClosedBagRun(RunSaveData data) =>
             !data.practice && collection?.Closed(BagRunId(data)) == true;
@@ -92,30 +65,25 @@ namespace GameLab.UI
         static bool ValidDeparture(RunSaveData data)
         {
             var saved = data.bagProgress;
-            if (data.bag?.items != null && data.bag.items.Any(i => i == null || i.deliveryLoop < 0 || i.deliveryLoop > data.loop ||
-                i.deliveryLoop > 0 && (saved?.schema != 2 || !data.endless))) return false;
-            if (saved == null) return true;
-            if (saved.expansionCount is < 0 or > 3 || saved.restCount is < 0 or > 3 ||
+            if (data.bag.items.Any(i => i.deliveryLoop < 0 || i.deliveryLoop > data.loop ||
+                i.deliveryLoop > 0 && !data.endless)) return false;
+            if (data.practice) return saved == null || saved.schema == 0;
+            if (saved == null || saved.schema != 2 || string.IsNullOrEmpty(saved.runId) ||
+                saved.expansionCount is < 0 or > 3 || saved.restCount is < 0 or > 3 ||
                 saved.roadCount is < 0 or > 3 || saved.exactStreak is < 0 or > 4) return false;
-            if (saved.schema < 2 && (saved.expansionCount + saved.roadCount + saved.restCount + saved.exactStreak > 0 ||
-                !string.IsNullOrEmpty(saved.lastBoss) || !string.IsNullOrEmpty(saved.lastRoad) || !string.IsNullOrEmpty(saved.lastRest))) return false;
-            if (saved.schema == 0) return string.IsNullOrEmpty(saved.runId) && string.IsNullOrEmpty(saved.startSkin) &&
-                (saved.startSlots == null || saved.startSlots.Length == 0) && !saved.outfitKnown && !saved.ownedCrescent;
-            if (saved.schema is not (1 or 2) || string.IsNullOrEmpty(saved.runId)) return false;
-            if (!data.endless) return saved.schema == 2 && !saved.outfitKnown && !saved.ownedCrescent &&
+            if (!data.endless) return !saved.outfitKnown && !saved.ownedCrescent &&
                 string.IsNullOrEmpty(saved.startSkin) && (saved.startSlots == null || saved.startSlots.Length == 0);
             return saved.runId == data.threads.run && BagCatalog.Valid(saved.startSkin, saved.startSlots);
         }
 
         void RestoreBagProgress(RunSaveData data)
         {
-            departure = null;
+            collection?.Restore(data.practice ? null : data.bagProgress);
             EndlessOutfit = null;
-            if (data.bagProgress?.schema is 1 or 2)
+            if (Endless)
             {
-                departure = data.bagProgress.Copy();
-                departure.schema = 2;
-                if (Endless)
+                if (PracticeRun) EndlessOutfit = StartingOutfit();
+                else
                 {
                     EndlessOutfit = BagCloset.Read("");
                     EndlessOutfit.selected = departure.startSkin;
@@ -125,16 +93,6 @@ namespace GameLab.UI
                         EndlessOutfit = BagCloset.Read("");
                         departure.outfitKnown = false;
                     }
-                }
-            }
-            else
-            {
-                if (Endless) EndlessOutfit = StartingOutfit();
-                BeginBagProgress(false);
-                if (departure != null)
-                {
-                    departure.runId = BagRunId(data);
-                    departure.outfitKnown = false;
                 }
             }
             resumeAwards = Collecting && collection.Pending.Any();

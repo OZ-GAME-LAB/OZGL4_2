@@ -36,7 +36,7 @@ namespace GameLab.UI
         {
             if (Endless || Floor != 1 || story?.Read(1) != true || !battlePanel.bag) return;
             if (LocalGuide ? practiceGuided : PlayerPrefs.GetInt(GuideKey, 0) == 1 ||
-                PlayerPrefs.GetInt(StoryClearKey, 0) == 1) return;
+                Dungeon.RunMode.StoryCleared) return;
 
             if (!skipGuide)
             {

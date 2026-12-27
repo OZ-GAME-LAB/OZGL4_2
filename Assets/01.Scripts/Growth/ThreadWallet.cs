@@ -3,9 +3,8 @@ using UnityEngine;
 #if UNITY_EDITOR
 using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
 #endif
-using OZGL4.Growth;
 
-namespace GameLab.UI
+namespace OZGL4.Growth
 {
     // 재봉실과 구매 결과를 한 번에 저장. 구매 가능 여부와 단계 계산은 강화 담당.
     public sealed class ThreadWallet

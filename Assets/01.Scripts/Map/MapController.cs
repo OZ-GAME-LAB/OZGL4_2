@@ -12,6 +12,7 @@ namespace Dungeon
     public class MapController : MonoBehaviour
     {
         [SerializeField] private MapRules rules = new MapRules();
+        internal MapRules Rules => rules;
 
         [Tooltip("0이면 실행할 때마다 랜덤 시드")]
         [SerializeField] private int seed = 0;

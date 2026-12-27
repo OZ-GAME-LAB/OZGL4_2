@@ -22,6 +22,17 @@ namespace Dungeon
     public static class RunMode
     {
         /// <summary>지금 판이 무한 모드인지 (false = 스토리 모드)</summary>
+        const string StoryClearKey = "GameLab.Story.Clear.v1";
+        internal static bool StoryCleared => PlayerPrefs.GetInt(StoryClearKey, 0) == 1;
+
+        internal static bool UnlockEndless()
+        {
+            if (OZGL4.Save.RunSaveFile.Isolated || StoryCleared) return false;
+            PlayerPrefs.SetInt(StoryClearKey, 1);
+            PlayerPrefs.Save();
+            return true;
+        }
+
         public static bool Endless { get; private set; }
 
         /// <summary>무한 모드 회차 (1부터). 스토리 모드는 항상 1</summary>

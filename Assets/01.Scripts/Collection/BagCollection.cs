@@ -70,7 +70,47 @@ namespace OZGL4.Collection
             Apply(next => BagRules.Ending(next, run, final, survived));
         internal void Close(string run) => Apply(next => BagRules.Close(next, run));
 
-        internal void Progress(BagProgressSave run)
+        internal BagProgressSave Run { get; private set; }
+
+        internal void Begin(string endlessId, string skin, int[] slots)
+        {
+            Run = new BagProgressSave
+            {
+                schema = 2, runId = endlessId ?? Guid.NewGuid().ToString("N"),
+                outfitKnown = endlessId != null, startSkin = skin ?? "",
+                startSlots = slots == null ? Array.Empty<int>() : (int[])slots.Clone(),
+                ownedCrescent = endlessId != null && Owns(BagCatalog.Crescent)
+            };
+        }
+
+        internal void Restore(BagProgressSave saved) => Run = saved?.Copy();
+
+        internal void Expand()
+        {
+            if (Run.expansionCount >= 3) return;
+            Run.expansionCount++;
+            Progress(Run);
+        }
+
+        internal void Visit(int loop, int floor, int lane, bool rest)
+        {
+            string key = loop + "/" + floor + "/" + lane;
+            if (rest)
+            {
+                if (Run.lastRest == key || Run.restCount >= 3) return;
+                Run.lastRest = key;
+                Run.restCount++;
+            }
+            else
+            {
+                if (Run.lastRoad == key || Run.roadCount >= 3) return;
+                Run.lastRoad = key;
+                Run.roadCount++;
+            }
+            Progress(Run);
+        }
+
+        void Progress(BagProgressSave run)
         {
             int a = run.expansionCount, b = run.roadCount, c = run.restCount;
             if (a >= 3 || b >= 3 || c >= 3) Apply(next => BagRules.Progress(next, a, b, c));

@@ -43,7 +43,7 @@ public enum MonsterActionKey
 /// <summary>
 /// 보스 특수 패턴.
 /// HideIntent   = specialValue 턴마다 한 번 행동 예고를 숨김 (중간보스, 3)
-/// ForceEndTurn = 가방 아이템을 specialValue 회 쓸 때마다 플레이어 턴 강제 종료 (최종보스, 10)
+/// ForceEndTurn = 누적 행동 specialValue 회마다 턴 종료. 연계는 발동한 장비별로 세고 전투 종료가 우선이다.
 /// </summary>
 public enum MonsterSpecialKey { None, HideIntent, ForceEndTurn }
 

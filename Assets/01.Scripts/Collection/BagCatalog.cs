@@ -6,9 +6,7 @@ namespace OZGL4.Collection
     internal static class BagCatalog
     {
         internal const int CharmCount = 50;
-        internal const int LegacyCharmCount = 34;
         internal const int Crescent = 18;
-        // 고리 순서 및 빈칸도 이전 차림 판별에 쓰는 v1 자료다.
         static readonly Dictionary<string, int[]> slots = new()
         {
             ["base"] = new[] { -1, -1, 11, 12 },

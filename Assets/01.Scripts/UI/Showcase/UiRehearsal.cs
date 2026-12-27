@@ -1,3 +1,4 @@
+using OZGL4.Growth;
 using Dungeon;
 using UnityEngine;
 using UnityEngine.UI;
@@ -223,8 +224,14 @@ namespace GameLab.UI
         {
             ui = owner;
             int.TryParse(result.gold?.Trim('+', ' ', 'G'), out int gold);
-            var chest = new RunSession.Chest { grade = ChestGrade(result), title = "전투 보상", gold = gold, items = result.drops };
-            new LootOpening(owner, stage, material, coffer, coin, sounds, new[] { chest }, "", add, wallet).BeginOpening();
+            var chest = new OZGL4.BattleCore.BattleRewards.Chest { grade = ChestGrade(result), title = "전투 보상", gold = gold, items = result.drops };
+            bool Take(int index)
+            {
+                if (index != 0 || chest.gold <= 0) return false;
+                add(chest.TakeGold());
+                return true;
+            }
+            new LootOpening(owner, stage, material, coffer, coin, sounds, new[] { chest }, "", Take, wallet).BeginOpening();
         }
 
         internal void Exit()

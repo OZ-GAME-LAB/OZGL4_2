@@ -479,6 +479,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         SetText(place, 2, bound.Setup.Grade switch
         {
             MonsterGrade.MidBoss => "· 중간 보스",
+            MonsterGrade.FinalBoss when battleDemo.EncounterPreview?.ItemTarget.ActionsLeft is int left =>
+                left == 0 ? "· 턴 종료" : $"· {left}회 후 종료",
             MonsterGrade.FinalBoss => "· 최종 보스",
             _ => "· 일반 전투",
         });

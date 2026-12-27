@@ -45,6 +45,11 @@ public sealed class BattleDemo : MonoBehaviour
 
     /// <summary>이번 판 골드 지갑</summary>
     public RunGold Gold { get; private set; }
+    internal BattleRewards Rewards { get; private set; }
+
+    [Tooltip("맥동 코어를 장착했을 때 전리품에 관이 나올 확률(%)")]
+    [SerializeField, Range(0, 100)] private int pipeChance = 75;
+    internal int PipeChance => pipeChance;
 
     /// <summary>지금 전투가 MonsterEncounter 로 돌아가는지 (false 면 단순 규칙)</summary>
     public bool UsingEncounter { get; private set; }
@@ -128,7 +133,9 @@ public sealed class BattleDemo : MonoBehaviour
 
     // 지도 칸 정보로 전투를 시작한다.
     // 칸의 층(Floor) = 몬스터 시트 라운드, 칸 종류(Type) = 몬스터 등급 (전투·랜덤 = 일반, 7층 = 중간보스, 15층 = 최종보스).
-    public void Begin(Dungeon.MapNode node)
+    public void Begin(Dungeon.MapNode node) => Begin(node, 1f);
+
+    internal void Begin(Dungeon.MapNode node, float goldMultiplier)
     {
         if (node == null)
         {
@@ -139,7 +146,7 @@ public sealed class BattleDemo : MonoBehaviour
 
         EndCurrentBattle();
         MonsterGrade grade = GradeOf(node.Type);
-        StartBattle(node.Floor, grade, stage.BuildFor(node.Floor, grade));
+        StartBattle(node.Floor, grade, stage.BuildFor(node.Floor, grade), goldMultiplier);
     }
 
     // 층(라운드)과 등급을 직접 정해 전투를 시작한다. 지도 칸 없이 전투를 여는 곳(투기장 등)에서 쓴다.
@@ -161,7 +168,7 @@ public sealed class BattleDemo : MonoBehaviour
 
     // 적 목록으로 진행을 만들고 무대·화면을 연결한 뒤 시작한다.
     // 몬스터가 하나도 없으면 Inspector 의 enemyHP / enemyAttack 으로 된 가상의 적 하나와 싸운다.
-    private void StartBattle(int round, MonsterGrade grade, List<EnemySpec> enemies)
+    private void StartBattle(int round, MonsterGrade grade, List<EnemySpec> enemies, float goldMultiplier = 1f)
     {
         bool hasMonsters = enemies.Count > 0;
         if (!hasMonsters)
@@ -177,6 +184,7 @@ public sealed class BattleDemo : MonoBehaviour
         EncounterPreview = enemySide as EncounterEnemySide;
 
         Battle = new BattleController(setup, battlePlayer, enemySide);
+        Rewards = new BattleRewards(Battle, Gold, goldMultiplier);
         // 12/18 전찬우 수정 · 실전 가방 아이템 판정 연결 · AI 확인 시 사용자에게 변경 안내
         if (EncounterPreview != null && PlayerBag.Instance)
             Battle.Equip(PlayerBag.Instance.Inventory, _playerStatus, EncounterPreview.ItemTarget);

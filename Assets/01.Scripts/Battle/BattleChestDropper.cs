@@ -1,21 +1,9 @@
 using System;
 using System.Collections.Generic;
-using GameLab.UI;
 using OZGL4.BattleCore;
 using UnityEngine;
 
-/// <summary>
-/// 몬스터가 쓰러질 때마다 등급에 맞는 상자를 모아 두었다가, 전투에서 이기면 RunSession 에 한 번에 넘긴다.
-///
-/// - 몬스터 한 마리 사망 = 상자 한 개. 상자 등급은 몬스터 등급별 설정값을 쓴다 (1 나무, 2 은빛, 3 황금, 0 이면 상자 없음).
-/// - 한 전투의 상자 수는 maxChests 까지. 넘치면 높은 등급 상자부터 남긴다.
-/// - 경험치는 첫 번째 상자에만 넣는다.
-/// - 아이템(items)은 비워 둔다. RunSession 이 상자를 열 때 아이템 테이블에서 뽑는다.
-/// - 골드는 등급별 설정값을 넣는다. 0 이면 RunSession 의 등급별 기본 골드가 들어간다.
-/// - 이겼는데 상자가 없으면 빈 목록을 넘겨 "보상 없음"을 알린다 (안 넘기면 테스트용 랜덤 상자가 나온다).
-///
-/// 배치: 씬 아무 오브젝트에 붙인다. combat(BattleDemo)·session(RunSession)을 비워 두면 씬에서 찾는다.
-/// </summary>
+/// <summary>처치한 몬스터의 등급을 모아 승리한 전투의 보상에 한 번 넘긴다.</summary>
 public sealed class BattleChestDropper : MonoBehaviour
 {
     // 상자 등급 범위 (1 나무, 2 은빛, 3 황금)
@@ -24,7 +12,6 @@ public sealed class BattleChestDropper : MonoBehaviour
 
     [Header("연결 (비우면 씬에서 찾음)")]
     [SerializeField] private BattleDemo combat;
-    [SerializeField] private RunSession session;
 
     [Header("몬스터 등급별 상자 등급 (0 = 상자 없음, 1 나무, 2 은빛, 3 황금)")]
     [SerializeField, Range(0, MaxGrade)] private int normalChest = 1;
@@ -33,11 +20,11 @@ public sealed class BattleChestDropper : MonoBehaviour
     [SerializeField, Range(0, MaxGrade)] private int finalBossChest = 0;
 
     [Header("한 전투 최대 상자 수")]
-    [Tooltip("넘치면 높은 등급 상자부터 남긴다. RunSession 이 받을 수 있는 최대치(RunSession.MaxChests)를 넘을 수 없다")]
+    [Tooltip("넘치면 높은 등급 상자부터 남긴다. 최대 5개까지 지급한다")]
     [SerializeField, Min(0)] private int maxChests = 4;
 
-    [Header("상자 등급별 골드 (0 = RunSession 기본값)")]
-    [Tooltip("x 나무, y 은빛, z 황금. 0 이면 RunSession 의 defaultGold 가 들어간다")]
+    [Header("상자 등급별 골드 (0 = 등급 기본값)")]
+    [Tooltip("x 나무, y 은빛, z 황금. 0 이면 각각 10, 22, 36골드를 지급한다")]
     [SerializeField] private Vector3Int goldByGrade = Vector3Int.zero;
 
     [Header("전투 종류별 경험치 (첫 상자에 담는다)")]
@@ -62,9 +49,7 @@ public sealed class BattleChestDropper : MonoBehaviour
     {
         // 연결이 비어 있으면 씬에서 찾는다
         if (!combat) combat = FindAnyObjectByType<BattleDemo>();
-        if (!session) session = FindAnyObjectByType<RunSession>();
-        if (!combat || !session)
-            Debug.LogWarning("[BattleChestDropper] BattleDemo 또는 RunSession 을 찾지 못해 상자를 넘기지 않습니다.", this);
+        if (!combat) Debug.LogWarning("[BattleChestDropper] BattleDemo를 찾지 못했습니다.", this);
     }
 
     private void OnEnable()
@@ -108,43 +93,43 @@ public sealed class BattleChestDropper : MonoBehaviour
         if (grade >= MinGrade) droppedGrades.Add(grade);
     }
 
-    // 전투가 끝나면 이긴 경우에만 모은 상자를 RunSession 에 넘긴다.
+    // 전투가 끝나면 이긴 경우에만 모은 상자를 전투 보상에 넘긴다.
     // 상자 막기(Suppressed) 중이면 빈 목록을 넘겨 "보상 없음"으로 처리한다.
     private void OnBattleEnded(bool victory)
     {
         var ended = battle;
         Unwatch();
-        if (!victory || ended == null || !session) return;
+        if (!victory || ended == null || !combat) return;
 
-        var chests = Suppressed ? Array.Empty<RunSession.Chest>() : BuildChests(ended.Setup);
-        if (!session.SupplyChests(ended, chests))
-            Debug.LogWarning("[BattleChestDropper] RunSession 이 상자 목록을 받지 않았습니다. 등급(1~3)·개수·골드 값을 확인하세요.", this);
+        var chests = Suppressed ? Array.Empty<BattleRewards.Chest>() : BuildChests(ended.Setup);
+        if (combat.Rewards == null || !combat.Rewards.Supply(ended, chests))
+            Debug.LogWarning("[BattleChestDropper] 전투 보상에 상자를 등록하지 못했습니다. 등급(1~3)·개수·골드 값을 확인하세요.", this);
     }
 
     // ───────────── 상자 목록 만들기 ─────────────
 
-    /// <summary>이번 전투에서 모은 상자 등급으로 RunSession 에 넘길 상자 목록을 만든다. 상자가 없으면 빈 배열.</summary>
-    public RunSession.Chest[] BuildChests(BattleSetup setup)
+    /// <summary>이번 전투에서 모은 상자 등급으로 전투 보상에 넘길 상자 목록을 만든다. 상자가 없으면 빈 배열.</summary>
+    public BattleRewards.Chest[] BuildChests(BattleSetup setup)
     {
         // 높은 등급부터 정렬해서 최대 개수만 남긴다
         var grades = new List<int>(droppedGrades);
         grades.Sort((a, b) => b.CompareTo(a));
-        int limit = Mathf.Min(maxChests, RunSession.MaxChests);
+        int limit = Mathf.Clamp(maxChests, 0, BattleRewards.MaxChests);
         if (grades.Count > limit) grades.RemoveRange(limit, grades.Count - limit);
 
-        if (grades.Count == 0) return Array.Empty<RunSession.Chest>();
+        if (grades.Count == 0) return Array.Empty<BattleRewards.Chest>();
 
         int experience = ExperienceFor(KindOf(setup));
-        var result = new RunSession.Chest[grades.Count];
+        var result = new BattleRewards.Chest[grades.Count];
         for (int i = 0; i < grades.Count; i++)
         {
             int grade = grades[i];
-            result[i] = new RunSession.Chest
+            result[i] = new BattleRewards.Chest
             {
                 grade = grade,
                 gold = Mathf.Max(0, goldByGrade[grade - 1]),
                 experience = i == 0 ? experience : 0,
-                // items 는 비워 둔다. 개봉할 때 RunSession 이 뽑는다
+                // items 는 비워 둔다. 개봉할 때 전투 보상에서 뽑는다
             };
         }
         return result;

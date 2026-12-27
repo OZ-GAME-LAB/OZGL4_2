@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using OZGL4.Save;
 
-namespace GameLab.UI
+namespace OZGL4.Growth
 {
     internal enum ThreadSource { Floor, Event, Elite, Boss, Arena }
 

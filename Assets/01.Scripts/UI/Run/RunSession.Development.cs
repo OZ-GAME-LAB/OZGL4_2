@@ -1,4 +1,5 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+using OZGL4.Growth;
 using System;
 using Dungeon;
 using OZGL4.BattleCore;
@@ -18,7 +19,6 @@ namespace GameLab.UI
         GameObject tools;
         int toolPage;
         float? normalSpeed;
-        ThreadWallet practiceThreads;
         BagStory mutedStory;
         bool silentStart;
         string notice;
@@ -56,20 +56,7 @@ namespace GameLab.UI
             normalSpeed = null;
         }
 
-        void Practice()
-        {
-            if (practiceThreads == null)
-                practiceThreads = new ThreadWallet("", _ => { });
-            // 일반 판의 미지급분은 원래 지갑에서만 정산하고, 연습에는 진행 기록만 넘긴다.
-            if (!PracticeRun && journal?.Pending == true && pendingWallet == ThreadWallet.Shared)
-            {
-                var progress = journal.Capture();
-                progress.pending = null;
-                DeferThreads();
-                journal = new ThreadJournal(progress, practiceThreads);
-            }
-            Threads = practiceThreads;
-        }
+        void Practice() => Payments.Practice();
 
         void SetSpeed(int speed)
         {

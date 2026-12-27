@@ -234,7 +234,7 @@ namespace GameLab.UI
                 var labels=currentPanel.Find("panel_vellum_0").texts;
                 labels[0].text="다음 구간　 /　 최종 보스";
                 labels[1].text="황혼의 군주";
-                labels[2].text="아이템을 10회 사용하면 턴이 끝납니다.";
+                labels[2].text=RunMap.FinalBossHint();
             }
             if(!inventory || !testBag || !testLevel)return;
             if(inventory.Target==null && active.screen is ("shop" or "forge" or "village"))

@@ -51,17 +51,16 @@ namespace GameLab.UI
 
         void ExpandedForAward(IReadOnlyList<Vector2Int> cells)
         {
-            if (!CountsForBags || cells.Count == 0 || departure.expansionCount >= 3) return;
-            departure.expansionCount++;
-            collection.Progress(departure);
+            if (!CountsForBags || cells.Count == 0) return;
+            collection.Expand();
             CheckBagAwards();
         }
 
         void ClassBagForFloor(MapNode node)
         {
             if (node == null || node != map.Current || node.Floor != BagRules.ClassBagFloor ||
-                !CountsForBags || !player || player.IsDead || !player.TryGetComponent(out PlayerAnimation visual)) return;
-            collection.CompleteFloor(departure.runId, node.Floor, visual.Adventurer);
+                !CountsForBags || !player || player.IsDead) return;
+            collection.CompleteFloor(departure.runId, node.Floor, JourneyHero);
             CheckBagAwards();
         }
 
@@ -74,20 +73,7 @@ namespace GameLab.UI
         void RoomForBags(MapNode node, bool rest)
         {
             if (!CountsForBags || node != map.Current || player.IsDead) return;
-            string key = loop + "/" + node.Floor + "/" + node.Lane;
-            if (rest)
-            {
-                if (departure.lastRest == key || departure.restCount >= 3) return;
-                departure.lastRest = key;
-                departure.restCount++;
-            }
-            else
-            {
-                if (departure.lastRoad == key || departure.roadCount >= 3) return;
-                departure.lastRoad = key;
-                departure.roadCount++;
-            }
-            collection.Progress(departure);
+            collection.Visit(loop, node.Floor, node.Lane, rest);
             CheckBagAwards();
         }
 

@@ -23,7 +23,6 @@ namespace OZGL4.Collection
         public List<string> dragons = new();
         public List<string> closed = new();
         public List<BagReceipt> pending = new();
-        // v1 필드와 순서는 그대로 두고 추가 정보는 뒤에 붙인다.
         public List<string> treants = new();
         public List<string> seenEndings = new();
         public int bestLoop, bestFloor;
@@ -38,7 +37,7 @@ namespace OZGL4.Collection
         internal bool Valid()
         {
             static bool Unique<T>(List<T> values) => values != null && values.Count == values.Distinct().Count();
-            if (schema is not (1 or 2) || !Unique(treants) || treants.Count > 3 || treants.Any(string.IsNullOrEmpty) ||
+            if (schema != 2 || !Unique(treants) || treants.Count > 3 || treants.Any(string.IsNullOrEmpty) ||
                 !Unique(seenEndings) || seenEndings.Any(id => !BagCatalog.Ending(id) || skins == null || !skins.Contains(id)) ||
                 bestLoop < 0 || bestFloor < 0 || bestFloor > 15 || revision < 1 || !Unique(skins) || !skins.Contains("base") ||
                 !Unique(charms) || sources == null || sources.Count != charms.Count ||
@@ -79,35 +78,11 @@ namespace OZGL4.Collection
             return true;
         }
 
-        internal static BagProfile Migrate(string selected, IEnumerable<(string skin, int[] slots)> sets,
-            int bestLoop, int bestFloor)
+        internal static BagProfile NewProfile()
         {
-            var next = new BagProfile { revision = 1 };
-            Grant(next, "base", false);
-            // 수집 기록이 없던 시절의 차림에서 당시 존재한 가방과 장식만 복구한다.
-            static bool Legacy(string id) => BagCatalog.Known(id) &&
-                BagCatalog.Initial(id).All(i => i < BagCatalog.LegacyCharmCount);
-            if (Legacy(selected)) Grant(next, selected, false);
-            foreach (var (skin, slots) in sets)
-            {
-                if (!Legacy(skin) || !BagCatalog.Valid(skin, slots) ||
-                    slots.Any(i => i >= BagCatalog.LegacyCharmCount) || slots.SequenceEqual(BagCatalog.Initial(skin))) continue;
-                Grant(next, skin, false);
-                foreach (int id in slots) AddCharm(next, id, "");
-            }
-            RememberFloor(next, bestLoop, bestFloor);
-            if (bestLoop > 1 || bestLoop == 1 && bestFloor == 15) Grant(next, "moon", false);
-            if (bestLoop > 2 || bestLoop == 2 && bestFloor == 15) Grant(next, "stars", false);
-            return next;
-        }
-
-        internal static BagProfile Upgrade(BagProfile old, BagProfile closet)
-        {
-            var next = old.Next();
-            foreach (var id in closet.skins) Grant(next, id, false);
-            foreach (var id in closet.charms) AddCharm(next, id, "");
-            RememberFloor(next, closet.bestLoop, closet.bestFloor);
-            return next;
+            var profile = new BagProfile { revision = 1 };
+            Grant(profile, "base", false);
+            return profile;
         }
 
         static bool RememberFloor(BagProfile next, int loop, int floor)

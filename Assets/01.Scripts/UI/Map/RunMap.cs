@@ -545,6 +545,19 @@ namespace GameLab.UI
             SetLabels("panel_j-header_0", caption, "탐험 지도");
         }
 
+        internal static string FinalBossHint()
+        {
+            var db = DataManager.Instance;
+            if (db)
+                foreach (var boss in db.GetMonstersByGrade(MonsterGrade.FinalBoss))
+                {
+                    var row = boss.Data;
+                    if (row.specialKey == MonsterSpecialKey.ForceEndTurn && row.specialValue > 0)
+                        return $"행동 {row.specialValue}회마다 턴이 끝납니다.\n연계 장비도 하나씩 셉니다.";
+                }
+            return "연계 장비도 하나씩 셉니다.\n행동 한도에 닿으면 턴이 끝납니다.";
+        }
+
         void SelectNode(MapNode node)
         {
             if (accent.destination)
@@ -566,7 +579,7 @@ namespace GameLab.UI
                 NodeType.Rest => "체력을 회복하거나 장비에\n마력을 부여할 수 있습니다.",
                 NodeType.Random => "길 끝에서 무엇을 만날지는\n들어가 봐야 알 수 있습니다.",
                 NodeType.MidBoss => "위층으로 이어지는 길을\n중간 보스가 지키고 있습니다.",
-                NodeType.FinalBoss => "마지막 전투입니다. 입장하기 전에\n가방과 남은 체력을 확인하세요.",
+                NodeType.FinalBoss => FinalBossHint(),
                 _ => "전투 중에는 가방 속 아이템을\n옮기거나 회전할 수 없습니다."
             };
             LayoutLanes();   // [한승범 2026-12-18] 추가

@@ -19,8 +19,8 @@ namespace GameLab.UI
             foreach (var widget in Page.widgets) widget.anchor.gameObject.SetActive(false);
             if (!report)
                 report = Instantiate(Resources.Load<AdventureReport>("GameLab/AdventureReport"), Page.transform, false);
-            var stats = new AdventureRecord(PracticeRun, abandoned, NewBest, reachedLoop, reachedFloor,
-                previousLoop, previousFloor, won, kills);
+            var stats = new AdventureRecord(PracticeRun, abandoned, Progress.NewBest, Progress.ReachedLoop,
+                Progress.ReachedFloor, Progress.PreviousLoop, Progress.PreviousFloor, Progress.Wins, Progress.Kills);
             report.Show(Root, stats, journal, Threads, JourneyHero, retry => Command(retry ? "new" : "go:title"));
         }
 

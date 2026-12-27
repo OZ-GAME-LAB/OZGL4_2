@@ -32,22 +32,25 @@ namespace GameLab.UI
         readonly List<BagEntry> entries=new();
         UiShowcase show;
         BagInventory player;
-        MerchantStock shelf;
+        MerchantStock example;
+        MerchantStock shelf => show && show.Run ? show.Run.CurrentStock : example;
         MerchantStock.Offer offer;
         UiWidget submit;
-        int wallet;
+        int exampleGold, quotedBalance;
+        int wallet => show && show.Run ? show.Run.Gold : exampleGold;
         bool interactive;
         static readonly Color Blocked=new Color32(243,165,125,255);
 
-        public void ResetStock(){Clear();shelf=null;}
+        public void ResetStock(){Clear();example=null;}
 
         public void Open(UiShowcase owner,int money,bool saleExample,bool poor)
         {
             show=owner;
-            wallet=money;
+            if (!owner.Run) exampleGold = money;
             interactive=!poor;
-            player=owner.testBag.Inventory;
-            shelf??=owner.Run?owner.Run.OpenStock():MerchantStock.Create(products,player,ItemSupplyTable.DefaultPrice);
+            player = owner.Run ? owner.Run.Bag : owner.testBag.Inventory;
+            if (owner.Run) owner.Run.OpenStock();
+            else example ??= MerchantStock.Create(products, player, ItemSupplyTable.DefaultPrice);
             var panel=owner.currentPanel;
             var scenery=panel.Find("room_journey_0");
             scenery.graphic.sprite=room;
@@ -277,6 +280,7 @@ namespace GameLab.UI
             if(item==null)return;
             if(pose==null && item==Selected){Idle();return;}
             Clear();
+            quotedBalance = wallet;
             offer=new MerchantStock.Offer(shelf,player,item,sell,pose);
             Detail(item);
             Highlight(null);
@@ -336,7 +340,7 @@ namespace GameLab.UI
             if (!ReadyToTrade) return null;
             if (offer.WeaponExchange) return offer;
             Submit("거래 중", false);
-            if (wallet == funds) return offer;
+            if (quotedBalance == funds) return offer;
             FinishTrade(funds, null);
             return null;
         }
@@ -356,7 +360,7 @@ namespace GameLab.UI
                 return;
             }
             bool sold = Selling;
-            wallet = balance;
+            if (!show.Run) exampleGold = balance;
             Draw();
             Idle(sold ? "판매했어요." : "가방에 넣었어요.");
             Highlight(null, received);

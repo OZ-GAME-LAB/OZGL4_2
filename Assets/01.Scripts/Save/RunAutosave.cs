@@ -83,12 +83,12 @@ namespace OZGL4.Save
             file = new RunSaveFile();
             ui = showcase;
             session = showcase.Run;
-            session.RestoreDeferred(file.ReadDeferred(out var activeRun), activeRun);
+            session.Payments.RestoreDeferred(file.ReadDeferred(out var activeRun), activeRun);
             session.FirstBattleReady += SaveOpening;
             session.map.AvailableChanged += PathsChanged;
             session.player.HpChanged += StatusChanged;
             session.combat.Gold.Changed += GoldChanged;
-            session.SaveBag.Changed += MarkDirty;
+            session.Bag.Changed += MarkDirty;
 
             PrepareCollection();
         }
@@ -114,7 +114,7 @@ namespace OZGL4.Save
             session.map.AvailableChanged -= PathsChanged;
             if (session.player) session.player.HpChanged -= StatusChanged;
             if (session.combat) session.combat.Gold.Changed -= GoldChanged;
-            if (session.ui) session.SaveBag.Changed -= MarkDirty;
+            if (session.rooms) session.Bag.Changed -= MarkDirty;
         }
 
         void MarkDirty() => dirty = true;
@@ -149,7 +149,7 @@ namespace OZGL4.Save
             {
                 if (owned && Time.unscaledTime >= nextTry)
                 {
-                    if (session.CloseBagRun(written) && file.MarkFinished(session.CaptureDeferred(true))) { owned = false; written = null; }
+                    if (session.CloseBagRun(written) && file.MarkFinished(session.Payments.CaptureDeferred(true))) { owned = false; written = null; }
                     else nextTry = Time.unscaledTime + RetrySeconds;
                 }
                 return;
@@ -168,7 +168,7 @@ namespace OZGL4.Save
             if (Time.unscaledTime < nextTry) return;
 
             if (dirty && session.CanCheckpoint) SaveOnMap();
-            else if (owned && written != null && threadRevision != session.ThreadRevision) SaveThreads();
+            else if (owned && written != null && threadRevision != session.Payments.Revision) SaveThreads();
         }
 
         void SaveOpening()
@@ -189,13 +189,13 @@ namespace OZGL4.Save
 
         void Write(RunSaveData data, bool threadsOnly = false)
         {
-            data.deferredThreads = session.CaptureDeferred(false);
+            data.deferredThreads = session.Payments.CaptureDeferred(false);
             if (!file.Write(data)) { dirty = true; nextTry = Time.unscaledTime + RetrySeconds; return; }
             written = data;
             owned = true;
             // 이전 지도에는 정산 내역과 확정한 투기장 기록만 반영한다. 새 위치와 장비의 저장 예약은 남긴다.
             if (!threadsOnly) dirty = false;
-            threadRevision = session.ThreadRevision;
+            threadRevision = session.Payments.Revision;
         }
 
         // 정상 종료나 앱 전환 때 아직 쓰지 않은 변화를 한 번 더 저장한다
@@ -205,12 +205,12 @@ namespace OZGL4.Save
             if (!session || file == null || !collectionReady || session.SavingBags || (resumeOnStart && session.IsPracticeRun)) return;
             if (session.RunOver)
             {
-                if (owned && session.CloseBagRun(written) && file.MarkFinished(session.CaptureDeferred(true))) owned = false;
+                if (owned && session.CloseBagRun(written) && file.MarkFinished(session.Payments.CaptureDeferred(true))) owned = false;
                 return;
             }
             if (dirty && session.CanCheckpoint) SaveOnMap();
             else if (owned && written != null && session.OwnsCheckpoint(written) &&
-                     threadRevision != session.ThreadRevision) SaveThreads();
+                     threadRevision != session.Payments.Revision) SaveThreads();
         }
 
         void OnApplicationQuit() => Flush();
@@ -242,7 +242,7 @@ namespace OZGL4.Save
             owned = true;
             written = data;
             practice = session.IsPracticeRun;
-            threadRevision = session.ThreadRevision;
+            threadRevision = session.Payments.Revision;
             dirty = false;
             ShowButton();
         }

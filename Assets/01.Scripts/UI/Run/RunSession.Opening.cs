@@ -1,3 +1,4 @@
+using OZGL4.BattleCore;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,7 +11,7 @@ namespace GameLab.UI
         public bool Opening => ui && ui.Loot?.Opening == true;
     }
 
-    // 두 씬에서 같은 상자와 금화 연출 사용. 지급은 호출한 화면에서 처리
+    // 일반 전투와 미리보기 모두 같은 상자 연출을 쓴다.
     internal sealed class LootOpening
     {
         internal readonly UiShowcase ui;
@@ -19,7 +20,7 @@ namespace GameLab.UI
         readonly UnityEngine.UI.RawImage lootStage;
         readonly RunChest coffer;
         readonly RunCoin coin;
-        readonly System.Action<int> deposit;
+        readonly System.Func<int, bool> collect;
         readonly System.Func<int> balance;
         readonly string area;
         internal bool GoldOnly { get; }
@@ -32,11 +33,11 @@ namespace GameLab.UI
                 return false;
             }
         }
-        readonly RunSession.Chest[] rewards;
+        readonly BattleRewards.Chest[] rewards;
         UiRoot Root => ui.root;
         internal LootOpening(UiShowcase owner, UnityEngine.UI.RawImage stage, Material material,
-            RunChest container, RunCoin money, RunLootAudio sounds, RunSession.Chest[] drops,
-            string caption, System.Action<int> add, System.Func<int> read)
+            RunChest container, RunCoin money, RunLootAudio sounds, BattleRewards.Chest[] drops,
+            string caption, System.Func<int, bool> take, System.Func<int> read)
         {
             ui = owner;
             lootStage = stage;
@@ -48,7 +49,7 @@ namespace GameLab.UI
             GoldOnly = drops.Length > 0 && System.Array.TrueForAll(drops,c=>c.items.Length==0 && c.gold>0);
             foreach (var drop in drops) OfferedGold+=drop.gold;
             area = caption;
-            deposit = add;
+            collect = take;
             balance = read;
         }
 
@@ -65,10 +66,7 @@ namespace GameLab.UI
         internal bool Collect(int index)
         {
             if (ui.Loot != this || Opening || !ui.inventory.Sorting || index < 0 || index >= rewards.Length) return false;
-            int amount = rewards[index].gold;
-            if (amount <= 0) return false;
-            rewards[index].gold = 0;
-            deposit(amount);
+            if (!collect(index)) return false;
             LootHeader();
             if (GoldOnly) ui.inventory.PresentTrayActions(false);
             lootAudio.Play(Root, RunLootAudio.Cue.Purse);

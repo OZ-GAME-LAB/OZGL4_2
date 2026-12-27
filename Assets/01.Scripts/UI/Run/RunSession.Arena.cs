@@ -1,3 +1,4 @@
+using OZGL4.Growth;
 using Dungeon;
 using UnityEngine;
 
@@ -66,15 +67,7 @@ namespace GameLab.UI
         internal long ArenaThreads => journal?.Amount(ThreadSource.Arena) ?? 0;
         void ShowArenaSummary()
         {
-            var prizes=arena.LastRewards?.Boxes;
-            rewards=new Chest[prizes?.Count ?? 0];
-            for (int i=0;i<rewards.Length;i++)
-            {
-                int grade=Mathf.Min(3,i+1);
-                rewards[i]=new Chest { grade=grade, title=ChestTitle(grade),
-                    gold=prizes[i].Gold, items=prizes[i].Drops.ToArray() };
-            }
-            paid=false;
+            if (!Loot.SupplyArena(arena.LastRewards?.Boxes)) return;
             resolving=true;
             StartReward();
         }

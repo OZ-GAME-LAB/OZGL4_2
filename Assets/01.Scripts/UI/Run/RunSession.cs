@@ -1,12 +1,10 @@
+using OZGL4.Growth;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dungeon;
 using OZGL4.BattleCore;
 using UnityEngine;
-#if UNITY_EDITOR
-using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
-#endif
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -32,39 +30,37 @@ namespace GameLab.UI
         public ArenaRun arena;
         public string Route => fighting ? "battle" : ui.Current;
         public int Floor => map.Current?.Floor ?? 0;
-        BagInventory Bag => ui.testBag.Inventory;
-        PlayerLevel Level => ui.testLevel;
+        RunProgress Progress => rooms.Progress;
+        internal BagInventory Bag => Progress.Pack.Inventory;
+        PlayerLevel Level => Progress.Level;
         UiRoot Root => ui.root;
         RunGold Wallet => combat.Gold;
         UiPanel Page => ui.currentPanel;
         Action finishRoom, recover;
         bool fighting, inMenu, resolving, terminal;
-        int won, restAmount, deltaHp, startMoney;
-        internal int StartingHealth { get; private set; }
-        internal int StartingMana { get; private set; }
+        int restAmount, deltaHp;
+        internal int StartingHealth => Progress.StartingHealth;
+        internal int StartingMana => Progress.StartingMana;
         internal int StartingSpace => initialCells?.Length ?? 0;
         // 무한 모드 시작 전 확정된 강화만 조회
         public Func<AdventurePreparation> ReadPreparation { get; set; }
         // 스토리 클리어 연동용. 개발용 해제는 실행 중에만 유지
-        readonly string StoryClearKey = "GameLab.Story.Clear.v1";
         bool testPass;
-        public bool EndlessUnlocked { get => testPass || PlayerPrefs.GetInt(StoryClearKey,0)==1; set => testPass=value; }
+        public bool EndlessUnlocked { get => testPass || RunMode.StoryCleared; set => testPass=value; }
         internal bool RevealEndless { get; private set; }
 
         internal void AcknowledgeUnlock() => RevealEndless = false;
         void RememberStoryClear()
         {
-            if (OZGL4.Save.RunSaveFile.Isolated || Endless || PracticeRun || !map.IsFinalBossCleared || battle?.Phase != BattlePhase.Won ||
-                PlayerPrefs.GetInt(StoryClearKey, 0) == 1) return;
-            PlayerPrefs.SetInt(StoryClearKey, 1);
-            PlayerPrefs.Save();
+            if (Endless || PracticeRun || !map.IsFinalBossCleared || battle?.Phase != BattlePhase.Won ||
+                !RunMode.UnlockEndless()) return;
             RevealEndless = true;
         }
         // 투기장: 결과 창 제목·글 (이벤트 화면을 빌려 쓴다. null 이면 평소 길가 이벤트 문구)
         string arenaTitle, arenaBody;
-        internal bool FirstVictory=>won==1;
-        Vector2Int[] initialCells;
-        (ItemData data, Vector2Int cell)[] initialItems;
+        internal bool FirstVictory => Progress.Wins == 1;
+        Vector2Int[] initialCells => Progress.InitialCells;
+        (ItemData data, Vector2Int cell)[] initialItems => Progress.InitialItems;
         BattleController battle;
 
         void OnEnable()
@@ -122,11 +118,7 @@ namespace GameLab.UI
 
         void Start()
         {
-            initialCells=Bag.OpenCells.ToArray();
-            initialItems=Bag.Items.Select(i=>(i.Data,i.Position)).ToArray();
-            startMoney=Wallet.Gold;
-            StartingHealth=player.MaxHp;
-            StartingMana=player.MaxMp;
+            Progress.Bind(player, Wallet);
             ui.inventory.BindRun(ui);
             lootAudio.Prepare();
             ui.SyncDisplay();
@@ -140,29 +132,25 @@ namespace GameLab.UI
             if (endless && (Threads == null || !Threads.OwnsAdventurer(number) || !CanEquip(number, saved))) return false;
             StopObservingAwards();
             PlayerAnimation.SelectAdventurer(player, number);
-            Endless = false;
+            Progress.Active = false;
             ui.Park();
             ClearTerminal();
             if (endless) RunMode.BeginEndless();
             else RunMode.BeginStory();
             finishRoom=recover=null;
-            won=0;
             arenaTitle=arenaBody=null;
             resolving=false;
-            ui.testBag.Close();
-            PrepareBag(endless, saved);
-            adventureNumber = number;
+            Progress.Pack.Close();
             var profile = endless ? Profile(number) : default;
-            adventureRanks = profile.Valid ? profile.ranks : default;
+            Progress.Begin(number, profile.Valid ? profile.ranks : default, saved);
+            Bag.ResetGrid(Progress.Preparation.StartCells(initialCells, Bag.MaxWidth, Bag.MaxHeight));
             if (!EquipStarter(Bag, number, profile.Level))
             {
                 ToTitle();
                 return false;
             }
-            firstFightNumber = fightNumber;
             Level.ResetLevel();
-            Wallet.WithdrawUpTo(Wallet.Gold);
-            Wallet.Deposit(startMoney);
+            Progress.ResetGold(Wallet);
             ResetServices();
             RestartStory();
             EndlessOutfit=Endless ? StartingOutfit() : null;
@@ -171,7 +159,8 @@ namespace GameLab.UI
             DevStart();
 #endif
             NewJournal();
-            StartRecords();
+            awaitingLoop = abandoned = false;
+            Progress.RememberBest(PracticeRun);
             BeginBagProgress(preview);
             ObserveBagAwards();
             // 출발할 때 이전 모드의 특수 칸을 물려받지 않고 지도를 원래 시드로 복원
@@ -202,7 +191,7 @@ namespace GameLab.UI
             StopSequence();
             TrackEnemies(next);
             battle=next;
-            if (Endless) next.Pack?.SetMastery(adventureRanks);
+            if (Endless) next.Pack?.SetMastery(Progress.Ranks);
             WatchBoss();
             int borrowed=story?.TakeLoan(map.Current?.Type==NodeType.FinalBoss)??0;
             if(borrowed!=0){
@@ -213,9 +202,7 @@ namespace GameLab.UI
                 next.TurnStarted-=DefendOnce;
                 if(turn==1)player.AddBlock(6);
             }
-            fightNumber++;
-            rewards=null;
-            paid=false;
+            Progress.BeginFight();
             battle.BattleEnded+=BattleEnded;
             ListenForStrike();
             fighting=true;
@@ -234,7 +221,7 @@ namespace GameLab.UI
             // battlePanel.battle.BossEncounter=map.Current?.Type is NodeType.MidBoss or NodeType.FinalBoss;
             var place=battlePanel.Find("hud_place_0").texts;
             place[1].text=map.Data.FloorCount+"층";
-            place[2].gameObject.SetActive(false);
+            place[2].gameObject.SetActive(battle.Setup.Grade == MonsterGrade.FinalBoss);
             place[3].rectTransform.anchoredPosition=new Vector2(216, -20.89f);
             place[1].rectTransform.anchoredPosition=new Vector2(249, -20.89f);
             place[^1].text=arena && arena.Running ? $"투기장  {arena.CurrentFight} / {arena.FightCount}" : map.Current?.Type switch {
@@ -316,7 +303,7 @@ namespace GameLab.UI
             // 마지막 전투면 combat.Finish() 안에서 ArenaRun 이 끝 보상을 주고 Ended → ArenaEnded 가 불린다.
             if(victory && arena && arena.Running){
                 if(banner)banner.Unbind();
-                if (!ReplayingArenaWin) won++;
+                if (!ReplayingArenaWin) Progress.Win();
                 resolving=false;
                 combat.Finish();
                 yield break;
@@ -513,7 +500,7 @@ namespace GameLab.UI
             if (SavingBags) { StartCoroutine(WaitForBagSave(battle)); return; }
             if(battle.Phase==BattlePhase.Lost){StoryResult(false);return;}
             if(battle.Phase!=BattlePhase.Won)return;
-            won++;
+            Progress.Win();
             if(story?.Read(6)==true && map.Current?.Type==NodeType.MidBoss && !story.Read(7))
                 ReadStory(7,StartReward);
             else StartReward();
@@ -527,7 +514,7 @@ namespace GameLab.UI
 
         void Result(bool victory)
         {
-            if (Endless && journal?.Pending == true) SaveThreads();
+            if (Endless) Payments.FlushPending();
             // 전리품을 확정하면 resolving이 먼저 꺼진다. 모험 포기는 이미 닫힌 전투를 다시 끝내지 않는다.
             // hasBattleToClose = resolving;
             hasBattleToClose = !abandoned && battle?.Finished == true;
@@ -545,16 +532,15 @@ namespace GameLab.UI
         void ToTitle()
         {
             StopObservingAwards();
-            departure=null;
+            collection?.Restore(null);
             resumeAwards = collection != null && collection.Pending.Any();
             EndlessOutfit=null;
-            Endless = false;
+            Progress.Active = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             StopTools();
             if (PracticeRun) Root.RestoreSound();
-            Threads = ThreadWallet.Shared;
-            practiceThreads = null;
-            practiceBestLoop = practiceBestFloor = 0;
+            Payments.EndPractice();
+            Progress.ClearPractice();
             silentStart = false;
 #endif
             ClearTerminal();
@@ -643,7 +629,7 @@ namespace GameLab.UI
         {
             if(finishRoom==null)return;
             var complete=heal?recover:finishRoom;
-            restEnchants=0;
+            Progress.EndRest();
             finishRoom=recover=null;
             if (arenaBody == null) AwardFloor();
             // 투기장: 결과 창을 닫을 때 투기장 글을 지운다
@@ -708,8 +694,8 @@ namespace GameLab.UI
             string mode=Endless?$"무한 모드   ·   {loop}회차":"스토리 모드";
             bool before=Floor==0;
             string progress=before?"던전 입구":$"제{Floor}층";
-            logbook.Present(Root,Endless,mode,progress+"   ·   "+place,journey,won,kills,
-                arenaVictories,player.MaxMp,Bag.OpenCount,journal,before);
+            logbook.Present(Root,Endless,mode,progress+"   ·   "+place,journey,Progress.Wins,Progress.Kills,
+                Payments.ArenaVictories,player.MaxMp,Bag.OpenCount,journal,before);
         }
 
         internal void Present(string screen, BagItem item, bool selling)
@@ -737,7 +723,7 @@ namespace GameLab.UI
                     Button(0,UiShowcase.MapReturnCaption,"leave");
                     break;
                 case "result":
-                    SetLabels("panel_j-stats_0","도달 구간",Floor+"층","전투 승리",won+"회","소지 골드",Wallet.Gold+" G");
+                    SetLabels("panel_j-stats_0","도달 구간",Floor+"층","전투 승리",Progress.Wins+"회","소지 골드",Wallet.Gold+" G");
                     Button(1,"새 게임","new");
                     PresentReport();
                     break;
