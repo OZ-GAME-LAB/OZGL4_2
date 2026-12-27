@@ -181,6 +181,7 @@ namespace OZGL4.BattleCore
 
         // 12/19 전찬우 · 예측과 실제 사용 순서 및 비용 공유 · AI 확인 시 사용자에게 변경 안내
         internal int StrikeMana {get;private set;}
+        internal int GuardedStrikeSlot {get;private set;} = -1;
 
         bool ResolveSteps(BagItem source, int slot, Plan plan, int turn)
         {
@@ -241,6 +242,7 @@ namespace OZGL4.BattleCore
                 // 12/19 전찬우 · 3단계 직접 공격만 판정, 코어·룰렛·예측 제외 · AI 확인 시 사용자에게 변경 안내
                 bool awaken=projection==null && source==step && step.Record.id==Gauntlet.Id &&
                     step.Kills==Gauntlet.MaxKills && !step.Awakened;
+                if (projection == null) GuardedStrikeSlot = -1;
                 StrikeFury=0;
                 StrikeMana=step.Awakened?cost:0;
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links);

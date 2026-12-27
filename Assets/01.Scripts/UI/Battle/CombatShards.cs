@@ -28,6 +28,7 @@ namespace GameLab.UI
         int activeCount, ticked;
         bool plunge;
         ImpactResult result;
+        ImpactContact contact;
         Vector3 origin, stroke;
         Color dye;
         float pixelSize;
@@ -43,7 +44,7 @@ namespace GameLab.UI
 
         public void Dispose() => Object.Destroy(mesh);
 
-        public void Show(Camera view, Vector3 direction, float ground, float strength, int adventurer, Color ink, ImpactPath path, ImpactResult outcome)
+        public void Show(Camera view, Vector3 direction, float ground, float strength, int adventurer, Color ink, ImpactPath path, ImpactResult outcome, ImpactContact contact)
         {
             if (view && tracing && style == AttackStyle.Melee && adventurer == 1 && form && form.enabled)
             {
@@ -87,17 +88,23 @@ namespace GameLab.UI
                 Vector3.Dot(location - tr.position, tr.forward) * Mathf.Tan(view.fieldOfView * .5f * Mathf.Deg2Rad) / 540f;
             bool signature = shadow || silver;
             result = outcome;
-            if (adventurerStrike || riposte || outcome != ImpactResult.Normal)
+            this.contact = contact;
+            if (adventurerStrike || riposte || outcome != ImpactResult.Normal ||
+                contact is ImpactContact.Block or ImpactContact.Resist)
             {
                 // 같은 메시의 불티 일부를 깨진 조각이나 검 끝의 잔광으로 바꾼다.
                 // 반격은 돌진 중 움츠린 몸과 방패에 가리지 않도록 앞면에 맞춘다.
                 origin = riposte ? Vector3.MoveTowards(location, tr.position, .76f) : location + eye * .32f;
                 pixelSize = pixel;
                 stroke = axis;
-                dye = ink;
+                dye = contact == ImpactContact.Resist
+                    ? ImpactPalette.Contact(adventurer, ink, false) : ink;
             }
             activeCount = signature ? Count : adventurerStrike ? (shot ? 118 : 146) : 98;
             if (riposte) activeCount = 63;
+            if (contact == ImpactContact.Block) activeCount = 69;
+            if (contact == ImpactContact.Resist)
+                activeCount = Mathf.Min(activeCount, 90);
             for (int i = 0; i < activeCount; i++)
             {
                 bool streak = i < Ribbons;
@@ -116,7 +123,20 @@ namespace GameLab.UI
                 // 새 발광을 쌓지 않고 앞의 세 가닥만 무기 방향에 모은다. 장미 나선과 방어 파편은 그대로 둔다.
                 bool edge = main && adventurer != 0 && !spiral && !dew && !plunge;
                 if (edge) theta = (i - 1) * (shot || thrust ? .076f : .133f) + theta * .18f;
+                // 막은 불티는 방패에 닿은 각도에서 양쪽 테두리를 따라 튕긴다.
+                if (contact == ImpactContact.Block)
+                {
+                    float arc = main ? 1.31f : i % 6 == 4 ? .47f : 1.22f;
+                    theta = ((i & 1) == 0 ? arc : -arc) + theta * (main ? .28f : .18f);
+                }
                 var radial = axis * Mathf.Cos(theta) + side * Mathf.Sin(theta);
+                if (contact == ImpactContact.Resist)
+                {
+                    // 방어에 걸린 검끝에서 짧게 튀고 일부만 진행 방향으로 빠진다.
+                    float sign = (i & 1) == 0 ? 1 : -1;
+                    float deflected = i % 5 == 2 ? .89f : -.76f;
+                    radial = (axis * deflected + side * (.71f * sign) + radial * .42f).normalized;
+                }
                 var lateral = Vector3.Cross(radial, eye);
                 float reach = main ? (i == 0 ? 2.79f : 2.41f) : Random.Range(.72f, 3f);
                 if (Vector3.Dot(radial, up) > .66f) reach *= .78f;
@@ -155,7 +175,29 @@ namespace GameLab.UI
                 };
 
                 // 여러 가닥이 같은 궤도에서 갈라져 나온다. 크기 대신 거리와 잔광으로 강도를 표현한다.
+                if (contact == ImpactContact.Block)
+                {
+                    ref var spark = ref batch[i];
+                    spark.velocity *= streak ? .86f : .72f;
+                    spark.life *= streak ? .74f : .65f;
+                    spark.drag *= 1.13f;
+                    spark.delay *= .56f;
+                    spark.curve += axis * (size * .096f);
+                    spark.gravity *= .57f;
+                    if (main) spark.tail = .23f;
+                }
+
                 int trail = (i - Ribbons) % 7;
+                if (contact == ImpactContact.Resist)
+                {
+                    ref var spark = ref batch[i];
+                    spark.velocity *= main ? .8f : .62f;
+                    spark.curve *= .48f;
+                    spark.life *= streak ? .79f : .76f;
+                    spark.delay *= .69f;
+                    spark.gravity *= .74f;
+                    if (main) spark.tail = .20f;
+                }
                 if (trail > 0 && trail < 5)
                 {
                     ref var glint = ref batch[i];
@@ -170,6 +212,25 @@ namespace GameLab.UI
                 }
             }
             // 한 무리의 궤도를 다 만든 뒤 줄여야 뒤따르는 불티에 배율이 중복되지 않는다.
+            if (contact == ImpactContact.Breach)
+            {
+                activeCount = 83;
+                for (int i = 0; i < activeCount; i++)
+                {
+                    ref var shard = ref batch[i];
+                    int group = i < Ribbons ? i : (i - Ribbons) / 7;
+                    float s = (group & 1) == 0 ? 1 : -1;
+                    float spread = .18f + Mathf.Abs(Vector3.Dot(shard.velocity, side)) * .5f;
+                    bool rim = group % 4 == 3;
+                    var drift = rim ? axis * .36f : -axis * (i < 3 ? 1.76f : 1.02f);
+                    shard.velocity = shard.velocity * .23f + (drift + side * (spread * s)) * size;
+                    shard.curve += up * (.13f * size);
+                    shard.gravity *= rim ? 1.36f : 1.87f;
+                    shard.delay *= rim ? .35f : .86f;
+                    if (i < 3) shard.tail = .23f;
+                    if (rim) shard.color = Color.Lerp(shard.color, Color.white, .56f);
+                }
+            }
             if (shadow)
             {
                 for (int i = 0; i < activeCount; i++)
@@ -369,10 +430,31 @@ namespace GameLab.UI
                     indices.Add(before - 1); indices.Add(before); indices.Add(before + 1);
                 }
             }
+            if (contact == ImpactContact.Block && time < .115f)
+            {
+                float t = time / .115f;
+                var tangent = Vector3.Cross(stroke, eye) * pixelSize;
+                var point = origin + stroke * (t * 11 * pixelSize);
+                var edge = tangent * (14 + t * 29);
+                Line(local, point - edge, point + edge, 3.2f, dye, 1 - t);
+                Line(local, point + edge * .67f, point - edge * .37f, 1.85f, Color.white, (1 - t) * .9f);
+            }
             if (weapon == ImpactPath.Riposte && time < .17f)
                 RiposteEdge(local, time);
             else if (result != ImpactResult.Normal && time < .54f)
                 Accent(local, time);
+            else if (contact == ImpactContact.Resist)
+            {
+                if (time < .138f)
+                {
+                    float t = time / .138f;
+                    var across = Vector3.Cross(stroke, eye) * pixelSize;
+                    var stop = origin + stroke * (pixelSize * (8 - 13 * t));
+                    var leading = stop - stroke * (pixelSize * (43 - 34 * t));
+                    Line(local, leading, stop, 2.7f, dye, 1 - t);
+                    Line(local, stop - across * 22, stop + across * 27, 2.25f, dye, 1 - t * t);
+                }
+            }
             else if (adventurerStrike && result == ImpactResult.Normal && time < .16f)
                 ContactEdge(local, time);
             if (following && posed) FollowBlade(local);

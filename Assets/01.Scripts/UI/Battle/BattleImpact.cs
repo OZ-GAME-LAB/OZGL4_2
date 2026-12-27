@@ -7,6 +7,7 @@ using UnityEngine.Rendering;
 namespace GameLab.UI
 {
     internal enum ImpactResult { Normal, Stagger, Kill, BossKill }
+    internal enum ImpactContact { Default, Block, Breach, Resist, Hit, Heavy }
     internal enum ImpactPath { Slash, Thrust, Dive, Shot, Magic, Riposte }
 
     // 전투 판정이 끝난 뒤 실제 접촉 시점에만 호출한다. 피해량, 턴, 시간 배율에는 관여하지 않는다.
@@ -175,13 +176,14 @@ namespace GameLab.UI
         internal readonly struct Target
         {
             internal readonly MonsterUnit unit;
-            internal readonly bool direct, killed, stagger;
-            internal Target(MonsterUnit unit, bool direct, bool killed, bool stagger)
+            internal readonly bool direct, killed, stagger, resisted;
+            internal Target(MonsterUnit unit, bool direct, bool killed, bool stagger, bool resisted = false)
             {
                 this.unit = unit;
                 this.direct = direct;
                 this.killed = killed;
                 this.stagger = stagger;
+                this.resisted = resisted;
             }
         }
 
@@ -298,7 +300,9 @@ namespace GameLab.UI
                     Greatsword && !arrow && !magic ? (forward - Vector3.up * .82f).normalized : forward;
                 // 루시아의 연쇄 공격에도 공통 폭발을 덧붙이지 않는다.
                 bool authored = adventurer || actor && (actor.Lucia || (landed && (actor.Spellblade || actor.Berserker || actor.Clockwork || actor.Assassin)));
-                Burst(point, direction, from.y, tint, strength, actor ? actor.Adventurer : 0, path, authored, result);
+                var feel = result != ImpactResult.Normal || !hit.direct ? ImpactContact.Default :
+                    hit.resisted ? ImpactContact.Resist : heavy ? ImpactContact.Heavy : ImpactContact.Hit;
+                Burst(point, direction, from.y, tint, strength, actor ? actor.Adventurer : 0, path, authored, result, feel);
                 if (!ui.reduceMotion)
                     debris?.Emit(unit, surface, point, unit == focus.unit, heavy || dive, result,
                         actor ? actor.Adventurer : 0, tint);
@@ -448,8 +452,11 @@ namespace GameLab.UI
             }
             if (guard && actor && actor.Clockwork) point = actor.Clockwork.ShieldPoint;
             bool deflect = actor && actor.Assassin && guard && full;
+            if (deflect) tint = new Color32(90, 244, 198, 255);
+            else if (full && Clockwork) tint = new Color32(108, 235, 255, 255);
             Burst(point, guard ? forward : -forward, from.y, tint, heavy ? 1.32f : guard ? 1.04f : .87f,
-                authored: deflect || Adventurer || Clockwork || guard && Greatsword);
+                authored: deflect || Adventurer || Clockwork || guard && Greatsword,
+                contact: guard ? full ? ImpactContact.Block : ImpactContact.Breach : ImpactContact.Default);
             if (Clockwork) return;
 
             string key = guard ? full ? "Parry" : "Break" : hurt++ % 2 == 0 ? "Hurt1" : "Hurt2";
@@ -500,13 +507,13 @@ namespace GameLab.UI
 
         void Burst(Vector3 point, Vector3 direction, float floor, Color tint, float amount,
             int adventurer = 0, ImpactPath path = ImpactPath.Slash, bool authored = false,
-            ImpactResult result = ImpactResult.Normal)
+            ImpactResult result = ImpactResult.Normal, ImpactContact contact = ImpactContact.Default)
         {
             if (ui.reduceMotion || ui.HasModal || ui.IsBlocked) return;
             var burst = bursts[cursor++ % bursts.Length];
             // 받는 충격의 불티만 줄인다. 카메라 반동에는 원래 세기를 전달한다.
             float sparkSize = adventurer == 0 && authored ? amount * .62f : amount;
-            if (burst) burst.Strike(point, direction, floor, tint, sparkSize, camera, adventurer, path, authored, cursor, result);
+            if (burst) burst.Strike(point, direction, floor, tint, sparkSize, camera, adventurer, path, authored, cursor, result, contact);
 
             // 광역 공격이나 바로 이어지는 잔타는 가장 강한 한 번만 남긴다.
             if (!camera || pulse != null && Time.time - started < .05f && amount <= strength) return;
@@ -530,8 +537,10 @@ namespace GameLab.UI
             float size;
             (pulse, size) = (receiving, heavy, path) switch
             {
+                (true, _, _) when contact == ImpactContact.Block => (shotKick, 4.1f),
                 (true, true, _) => (weight, 5.6f),
                 (true, _, _) => (thrust, 4.8f),
+                (_, _, _) when contact == ImpactContact.Resist => (thrust, 7.7f),
                 (_, _, ImpactPath.Riposte) => (thrust, 7.5f),
                 (_, _, ImpactPath.Shot) => (shotKick, 7f),
                 (_, _, ImpactPath.Magic) => (spell, 8.65f),
@@ -539,6 +548,12 @@ namespace GameLab.UI
                 (_, _, ImpactPath.Thrust) => (thrust, 10.1f),
                 _ => (slash, 11.6f)
             };
+            if (contact == ImpactContact.Breach)
+            {
+                axis = -axis;
+                pulse = weight;
+                size = 5.6f;
+            }
             float pixels = Mathf.Min(size * amount, 14f);
             impulse = axis * (pixels * depth / (540f * camera.projectionMatrix.m11));
             shakeFrame = Time.frameCount;

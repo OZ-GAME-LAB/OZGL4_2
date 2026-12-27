@@ -159,6 +159,10 @@ namespace OZGL4.BattleCore
             if (projection != null) ProjectHit(slot, hit.damage);
             else
             {
+                // 같은 공격의 미리보기에서 방어만 제외한다. 관통이나 반올림으로 피해가 같다면 일반 타격이다.
+                if (guard && !hit.pierce && hit.ignoreGuard < 100 && hit.damage > 0 &&
+                    hit.damage < enemies.DirectHit(slot, hit.power, hit.magic, false, percent, true, 100))
+                    GuardedStrikeSlot = slot;
                 int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false,hit.ignoreGuard);
                 // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
                 hit.damage=applied;

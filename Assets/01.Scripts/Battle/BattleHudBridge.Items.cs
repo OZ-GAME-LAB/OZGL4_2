@@ -126,7 +126,8 @@ public sealed partial class BattleHudBridge
                 // targets[i] = new BattleImpact.Target(unit, slot == aim, bound.GetEnemy(slot).IsDead, stagger);
                 bool killed = bound.GetEnemy(slot).IsDead;
                 bool stagger = !killed && bound.Pack.Condition(slot).Exposed && exposedSlots.Add(slot);
-                targets[i] = new BattleImpact.Target(unit, slot == aim, killed, stagger);
+                targets[i] = new BattleImpact.Target(unit, slot == aim, killed, stagger,
+                    slot == aim && slot == bound.Pack.GuardedStrikeSlot);
             }
             struckSlots.Clear();
             cue.OnImpact(() => {
