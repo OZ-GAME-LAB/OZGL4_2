@@ -23,7 +23,7 @@ namespace GameLab.UI
         internal MerchantStock OpenStock(bool refresh = false)
         {
             if (!refresh && CurrentStock != null) return CurrentStock;
-            return rooms.Market.Open(Goods(), Floor, map.Data?.FloorCount ?? 0, Bag, Wallet.Gold, PendingEffect);
+            return rooms.Market.Open(Goods(), Floor, map.Data?.FloorCount ?? 0, Bag, Wallet.Gold, PendingEffect, ExtraStock());
         }
 
         ItemData[] NewWeapons() => rooms.Market.Weapons(Goods(), Floor, map.Data?.FloorCount ?? 0);

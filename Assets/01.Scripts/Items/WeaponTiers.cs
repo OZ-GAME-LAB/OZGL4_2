@@ -39,6 +39,7 @@ public static class WeaponTiers
         long depth = (RunMode.Loop - 1) * 15L + floor;
         if (depth < 8) return source;
         int rank = Rank(depth, node, random.Next(100));
+        while(rank>0 && !OZGL4.Growth.RunGrowth.TierAllowed(Id(row.id,rank)))rank--;
         if (rank < First(row.weaponType)) return source;
         var data = DataManager.Instance;
         return data && data.TryGetItem(Id(row.id, rank), out var item) && item &&

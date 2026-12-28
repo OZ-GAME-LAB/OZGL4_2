@@ -96,6 +96,11 @@ namespace GameLab.UI
             // 추가로 주는 관은 상점과 같은 층 진행도로 티어를 정한다
             Loot.Fill(Bag, CanDisplayLoot, combat.PipeCount,
                 rooms.Market.Progress(Floor, map.Data?.FloorCount ?? 0), map.Current);
+            GuaranteeTrove();
+            if(!OfferExchange())PresentChest();
+        }
+        void PresentChest()
+        {
             var offered=rewards.SelectMany(c=>c.items).ToArray();
             if(!ui.inventory.OpenRewards(offered,Math.Max(1,offered.Length),FinishLoot))
                 throw new InvalidOperationException("보상 데이터와 아이콘 연결을 확인하세요.");

@@ -114,7 +114,11 @@ namespace OZGL4.BattleCore
 
         void Damaged(int absorbed,int hp)
         {
-            if (projection == null) RecordAbsorption(absorbed, hp);
+            if (projection == null)
+            {
+                RecordAbsorption(absorbed, hp);
+                if(battle.Phase==BattlePhase.EnemyTurn)Record?.Block(battle.Turn,absorbed,hp);
+            }
             if (battle.Phase==BattlePhase.EnemyTurn)
             {
                 blocked+=absorbed;
@@ -132,6 +136,7 @@ namespace OZGL4.BattleCore
 
         internal void BeginTurn()
         {
+            if(projection==null)Record?.NextTurn();
             StartMasteryTurn();
             spent.Clear();
             first.Clear();
@@ -235,7 +240,13 @@ namespace OZGL4.BattleCore
         void Status(int slot,EffectKey key,int amount,int turns)
         {
             if (!Alive(slot) || !BattleStatus.TryCreate(key,amount,turns,out var status)) return;
-            if (projection == null) battle.Statuses.Apply(status,slot,out _);
+            if (projection == null)
+            {
+                int before=Condition(slot).Weakness;
+                battle.Statuses.Apply(status,slot,out _);
+                if(key==EffectKey.Weaken && Condition(slot).Weakness>before && battle.GetEnemy(slot).Attack>before)
+                    Record?.Weak(slot);
+            }
             else if (projection.Hp > 0 && enemies.Accepts(key)) Condition(slot).Apply(status);
         }
         void Neighbors(int slot,Action<int> apply)

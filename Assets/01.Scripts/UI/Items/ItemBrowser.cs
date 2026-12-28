@@ -36,8 +36,8 @@ namespace GameLab.UI
         internal bool HasPages => Total > PageSize;
         internal bool ViewerButton(Button button)=>inspection && (button==inspection.reset || button==inspection.spin);
         public int Page=>page;
-        internal bool OnlyCurrentFamily => UnlockCount == 1;
-        internal int UnlockId => selected < Total ? results[selected].item.Data.FamilyId : 0;
+        internal bool OnlyCurrentItem => UnlockCount == 1;
+        internal int UnlockId => OZGL4.Growth.ItemProgress.PurchaseId(CurrentId);
         public int CurrentId => selected < Total ? results[selected].item.Data.id : 0;
         [Serializable]
         public struct Section
@@ -133,9 +133,9 @@ namespace GameLab.UI
             foreach(var art in library.entries)
             {
                 var d=art.item.Data;
-                if(d.HasWeaponTiers && !d.IsTierWeapon)continue;
+                if(d.HasWeaponTiers && !d.IsTierWeapon && WeaponTiers.First(d.weaponType)==1)continue;
                 if(category.HasValue && category.Value!=d.category)continue;
-                if(unlocks && unlocks.LockedOnly && !unlocks.IsLocked(d.FamilyId))continue;
+                if(unlocks && unlocks.LockedOnly && !unlocks.IsLocked(d.id))continue;
                 if(d.displayName.IndexOf(filter,StringComparison.OrdinalIgnoreCase)<0 &&
                     (!d.IsTierWeapon || FamilyName(d).IndexOf(filter,StringComparison.OrdinalIgnoreCase)<0))continue;
                 int rank=ItemText.ShowTier(d)?(int)d.tier+1:0;
@@ -169,12 +169,12 @@ namespace GameLab.UI
             const int columns=3;
             results.Clear();
             selected=0;
-            var groups=matches.GroupBy(a=>(a.item.Data.IsTierWeapon,a.item.Data.FamilyId))
+            var groups=matches.GroupBy(a=>(IsTierWeapon:a.item.Data.HasWeaponTiers || a.item.Data.IsTierWeapon,a.item.Data.FamilyId))
                 .OrderBy(g=>g.Key.IsTierWeapon ? WeaponTiers.First(g.First().item.Data.weaponType)
                     : 4+(int)g.First().item.Data.category)
                 .ThenBy(g=>g.Key.IsTierWeapon ? g.Key.FamilyId : 0)
                 .ToList();
-            UnlockCount=groups.Count;
+            UnlockCount=matches.Count;
             while(groups.Count>0){
                 // 남은 칸에 통째로 들어가는 첫 묶음을 놓는다. 없으면 다음 줄까지 이어서 채운다.
                 int space=columns-results.Count%columns;
@@ -263,7 +263,7 @@ namespace GameLab.UI
                 float scale=ratio>1.35f?.9f:ratio>1.05f?.94f:.97f;
                 if(art.catalogScale>1.04f)scale=.9f;
                 icons[slot].rectTransform.localScale=Vector3.one*(art.catalogScale*scale);
-                if(unlocks)unlocks.Card(slot,data.FamilyId);
+                if(unlocks)unlocks.Card(slot,data.id);
                 w.graphic.enabled=false;
                 marks[slot].gameObject.SetActive(chosen);
                 icons[slot].sprite=art.sprite;
@@ -282,7 +282,7 @@ namespace GameLab.UI
             detail.anchor.gameObject.SetActive(Total>0);
             stats.anchor.gameObject.SetActive(Total>0);
             var entry=Total>0?results[selected]:null;
-            bool visible=inspection && inspection.Present(entry,unlocks && unlocks.IsLocked(UnlockId));
+            bool visible=inspection && inspection.Present(entry,unlocks && unlocks.IsLocked(CurrentId));
             portrait.gameObject.SetActive(!visible && entry!=null);
             if(entry==null){
                 detail.texts[0].text="";

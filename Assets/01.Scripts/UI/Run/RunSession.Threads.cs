@@ -109,6 +109,7 @@ namespace GameLab.UI
 
         void ArenaFinished(bool wonArena, int wins)
         {
+            CompleteArenaItems(wonArena,wins);
             bool banked = arena.State == ArenaRun.ArenaState.Retreated && wins > 0 && map.Current?.Type == NodeType.Arena;
             if ((wonArena || banked) && Payments.IsArenaNode(map.Current)) AwardFloor();
         }
@@ -119,7 +120,10 @@ namespace GameLab.UI
 
         void ArenaWon(int wins)
         {
-            if (CurrentJournal()) Payments.WinArena(map.Current, wins);
+            if (!CurrentJournal())return;
+            Payments.WinArena(map.Current, wins);
+            if(wins==1 && Payments.IsArenaNode(map.Current) && Payments.RecordedWin(loop,Floor,wins))
+                RecordItems(s=>!s.arena && (s.arena=true));
         }
 
         void AwardFloor(BattleSetup setup = null)

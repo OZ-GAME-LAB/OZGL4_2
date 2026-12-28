@@ -36,7 +36,7 @@ internal sealed class MarketCatalog
     }
 
     internal MerchantStock Open(ItemData[] available, int floor, int floors, BagInventory bag,
-        int gold, Func<ItemRecord, bool> pending)
+        int gold, Func<ItemRecord, bool> pending, ItemData extra=null)
     {
         bool later = floor >= largerShopFloor;
         int wanted = later ? stockCount.y : stockCount.x;
@@ -55,7 +55,8 @@ internal sealed class MarketCatalog
             goods[i] = StockItem(original, floor, available);
             if (original == linked) linked = goods[i];
         }
-        var next = MerchantStock.Create(goods, bag, Retail, side, linked, Stock);
+        var next = MerchantStock.Create(extra ? goods.Append(extra).ToArray() : goods, bag, Retail, side, linked, Stock);
+        if(next==null && extra)next=MerchantStock.Create(goods,bag,Retail,side,linked,Stock);
         if (next != null) Stock = next;
         return next;
     }

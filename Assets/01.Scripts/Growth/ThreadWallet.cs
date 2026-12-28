@@ -130,6 +130,18 @@ namespace OZGL4.Growth
             return Commit(next);
         }
 
+        internal bool PrepareItems(bool cleared,bool played)
+        {
+            if(!Available || !OZGL4.Growth.GrowthSave.TryParse(GrowthSave,out var state))return false;
+            if(state.migrated)return true;
+            var next=current.Copy();
+            int refund=ItemProgress.Migrate(state,cleared,played);
+            if(next.balance>long.MaxValue-refund)return false;
+            next.balance+=refund;
+            next.growth=state.ToJson();
+            return Commit(next);
+        }
+
         internal bool Reward(string id, int index, bool arena, int amount)
         {
             if (!Available || string.IsNullOrEmpty(id) || index < 1 || amount < 1 ||

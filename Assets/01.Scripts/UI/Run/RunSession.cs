@@ -96,6 +96,7 @@ namespace GameLab.UI
             StopTools();
 #endif
             rooms.CanRecordBest = null;
+            StopBook();
             UnbindThreads();
             rooms.ArenaRequested -= StartChallenge;
             if (arena) { arena.RoundBreak -= Intermission; arena.PackForLoot=false; }
@@ -202,6 +203,7 @@ namespace GameLab.UI
                 next.TurnStarted-=DefendOnce;
                 if(turn==1)player.AddBlock(6);
             }
+            BeginItemBattle(next);
             Progress.BeginFight();
             if (battlePanel.bag) battlePanel.bag.BeginHealthCue(ui.LowHealth);
             battle.BattleEnded+=BattleEnded;
@@ -268,6 +270,7 @@ namespace GameLab.UI
             if(inMenu)Resume();
             if(resolving || !fighting)return;
             StopGuide(true);
+            if(victory)FinishItemBattle();
             RecordBagVictory(victory);
             CloseBattleRecord();
             resolving=true;
@@ -710,6 +713,7 @@ namespace GameLab.UI
                     break;
                 case "rest":
                     restCount = RunRoomView.Rest(Page, player.CurrentHp, player.MaxHp, restAmount, Attempts);
+                    ShowStock();
                     break;
                 case "event":
                     // 투기장: 결과 창. 투기장 글이 있을 때만 쓰고, 아래 기존 길가 이벤트 화면은 그대로
@@ -818,7 +822,7 @@ namespace GameLab.UI
         void Update()
         {
             UpdateCollection();
-            if(ShowingBagAward)return;
+            if(ShowingBagAward || TickBook())return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             CheckTools();
 #endif

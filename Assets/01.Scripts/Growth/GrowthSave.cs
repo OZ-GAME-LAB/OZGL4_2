@@ -25,6 +25,11 @@ namespace OZGL4.Growth
         [SerializeField] List<Entry> ranks = new List<Entry>();
         [SerializeField] List<int> unlocked = new List<int>();
 
+        public bool migrated, cleared, promised, tree, dragon, arena;
+        public List<string> receipts = new();
+        public List<int> unread = new(), trials = new();
+        public int[] counts = new int[11];
+
         public int Rank(MemoryUpgrade type)
         {
             string key = type.ToString();
@@ -67,7 +72,12 @@ namespace OZGL4.Growth
                 save = null;
                 return false;
             }
-            return true;
+            if(save.cleared)save.promised=true;
+            save.receipts ??= new();
+            save.unread ??= new();
+            save.trials ??= new();
+            if(save.counts==null || save.counts.Length==0)save.counts=new int[11];
+            return save.counts.Length==ItemProgress.Goals.Length && Array.TrueForAll(save.counts,n=>n>=0 && n<=2);
         }
     }
 }

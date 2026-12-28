@@ -124,8 +124,14 @@ namespace OZGL4.BattleCore
         }
 
         int BasicPower(int amount) => battle.Statuses.ModifyPlayerDamage(amount+echo*3+borrowedPower+(boosted?0:boost));
-        internal int Basic(int slot,int amount) =>
-            enemies.DirectHit(slot,BasicPower(amount),false,piercing,100,false);
+        internal int Basic(int slot,int amount)
+        {
+            bool exposed=Condition(slot).Exposed;
+            int damage=enemies.DirectHit(slot,BasicPower(amount),false,piercing,100,false);
+            if(projection==null && damage>0)
+                Record?.Hit(battle.Turn,null,!Alive(slot),exposed,false,false,echo,bag);
+            return damage;
+        }
 
         internal void FinishBasic(int slot)
         {
@@ -167,6 +173,7 @@ namespace OZGL4.BattleCore
             // bool canMine=projection==null && CanMine(item,slot);
             bool canMine=projection==null && MiningTarget(item,slot);
             bool exposed=canMine && Condition(slot).Exposed;
+            bool wasExposed=Condition(slot).Exposed;
             bool guard=enemies.Guarded(slot);
             bool maker=ItemLinks.LeavesEcho(item);
             // 화살이 닿기 전의 체력을 쓴다. 화상, 연쇄, 반사 피해는 이 경로에 포함되지 않는다.
@@ -182,6 +189,13 @@ namespace OZGL4.BattleCore
                 int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false,hit.ignoreGuard,spare:d.id==11020);
                 // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
                 hit.damage=applied;
+                if(applied>0 && Record!=null && d.category==ItemCategory.Weapon)
+                {
+                    if(slot==0)Record.bosses.Add(d.FamilyId);
+                    Record.Hit(battle.Turn,item,!Alive(slot),wasExposed,
+                        d.id==11018 && forge.flipped && !forge.dagger && hit.beat.face>=6,
+                        hit.path.gate!=null,maker?0:echo,bag);
+                }
                 battle.ItemDamage(slot,applied);
                 if (applied > 0 && battle.BossRecord != null && battle.GetEnemy(slot) is { IsDead: true } killed)
                     battle.BossRecord.DirectKill(killed.MonsterId, hit.magic && d.category == ItemCategory.Weapon &&
@@ -219,7 +233,9 @@ namespace OZGL4.BattleCore
             }
             previous=item;
             previousSlot=slot;
+            bool canStagger=projection==null && slot==0 && Alive(slot) && !Condition(slot).Exposed;
             bool broke = Alive(slot) && Condition(slot).AddStagger(hit.stagger);
+            if(canStagger && hit.stagger>0)Record?.bosses.Add(d.FamilyId);
             if (broke && d.FamilyId==11004)
                 Neighbors(slot,n=>Condition(n).AddStagger(plus?3:2));
             // ResolveGrowth(item,slot,hit,canMine);
@@ -261,6 +277,7 @@ namespace OZGL4.BattleCore
             if (hit.path.gate!=null && Alive(slot)) ApplyPassage(slot,hit.path);
             if (d.Effect==EffectKey.Censer && Alive(slot) && Condition(slot).Burn>0)
             {
+                if(projection==null)Record?.Pulled();
                 BurnTick(slot,Condition(slot).TakeBurn()+(plus && !first.Contains(item)?2:0),item,links);
                 first.Add(item);
             }

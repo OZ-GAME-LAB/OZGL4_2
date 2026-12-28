@@ -82,7 +82,7 @@ namespace OZGL4.Growth
         [Tooltip("영구 강화 목록")]
         public Upgrade[] upgrades = Array.Empty<Upgrade>();
 
-        [Tooltip("처음에 잠겨 있는 아이템. 여기에 없는 아이템은 처음부터 나온다")]
+        [Tooltip("도감에서 재봉실로 열 수 있는 원형과 가격. 무료 해금 조건과 구매 시점은 ItemProgress에서 정한다.")]
         public Unlock[] unlocks = Array.Empty<Unlock>();
 
         public Upgrade Find(MemoryUpgrade type) => Array.Find(upgrades, u => u.type == type);

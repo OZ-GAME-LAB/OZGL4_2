@@ -79,33 +79,183 @@ MonoBehaviour:
     firstCost: 0
     costGrowth: 0
   unlocks:
+  - memo: "\uC740\uAE43 \uAC80"
+    itemId: 11004
+    price: 14
+  - memo: "\uB2EC\uC758 \uB9C8\uB3C4\uC11C"
+    itemId: 11005
+    price: 18
+  - memo: "\uAE4C\uB9C8\uADC0 \uC1A1\uACF3\uB2C8"
+    itemId: 11006
+    price: 16
+  - memo: "\uBD88\uC0AC\uC870\uC758 \uB3C4\uB07C"
+    itemId: 11007
+    price: 24
+  - memo: "\uC6D4\uAD11\uC758 \uC9C0\uD321\uC774"
+    itemId: 11008
+    price: 26
+  - memo: "\uADF8\uBBD0\uB0AB"
+    itemId: 11009
+    price: 22
+  - memo: "\uC131\uBB38 \uD30C\uC1C4\uB9DD\uCE58"
+    itemId: 11010
+    price: 24
   - memo: "\uAC15\uCCA0 \uC11D\uAD81"
     itemId: 11012
-    price: 12
-  - memo: "\uC1C4\uB3C4 \uCCA0\uD1F4"
-    itemId: 11013
-    price: 12
+    price: 16
+  - memo: "\uC7BF\uBE5B \uD5A5\uB85C"
+    itemId: 11014
+    price: 8
   - memo: "\uAD11\uB9E5 \uACE1\uAD2D\uC774"
     itemId: 11016
+    price: 18
+  - memo: "\uC591\uBA74 \uB2E8\uAC80"
+    itemId: 11018
     price: 12
+  - memo: "\uC2E4\uBC25 \uAC00\uC704"
+    itemId: 11019
+    price: 16
+  - memo: "\uC5EC\uC9C4 \uC410\uAE30"
+    itemId: 11021
+    price: 14
+  - memo: "\uC7BF\uBD88 \uD480\uBB34"
+    itemId: 11023
+    price: 14
+  - memo: "\uC138 \uC790\uB9E4\uC758 \uD640"
+    itemId: 11024
+    price: 18
+  - memo: "\uC131\uBCBD\uAC80"
+    itemId: 11027
+    price: 16
+  - memo: "\uAC08\uB798\uAC70\uC6B8"
+    itemId: 11029
+    price: 22
+  - memo: "\uD654\uB355 \uAC08\uD034"
+    itemId: 11030
+    price: 8
+  - memo: "\uB418\uCE58\uAE30 \uB9DD\uCE58"
+    itemId: 11031
+    price: 26
+  - memo: "\uC0AC\uC2AC \uC8FC\uC0AC\uC704"
+    itemId: 11034
+    price: 32
+  - memo: "\uACB0\uD22C\uC0AC\uC758 \uAC80"
+    itemId: 11201
+    price: 8
+  - memo: "\uC740\uB0A0\uAC1C \uAC80"
+    itemId: 11204
+    price: 10
+  - memo: "\uCD08\uC2B9\uB2EC\uC758 \uC11C"
+    itemId: 11205
+    price: 14
+  - memo: "\uD751\uAE43 \uB2E8\uAC80"
+    itemId: 11206
+    price: 12
+  - memo: "\uACF5\uC131 \uB9DD\uCE58"
+    itemId: 11210
+    price: 14
+  - memo: "\uBC14\uB78C\uC2DC\uC704"
+    itemId: 11211
+    price: 10
+  - memo: "\uCC99\uD6C4\uBCD1\uC758 \uC11D\uAD81"
+    itemId: 11212
+    price: 12
+  - memo: "\uC218\uBB38\uC7A5\uC758 \uCCA0\uD1F4"
+    itemId: 11213
+    price: 10
+  - memo: "\uC655\uC758 \uC11C\uC57D"
+    itemId: 11301
+    price: 20
+  - memo: "\uD669\uAE08 \uC1A1\uACE8\uB9E4"
+    itemId: 11304
+    price: 18
+  - memo: "\uC6D4\uC2DD\uC758 \uAE08\uC11C"
+    itemId: 11305
+    price: 24
+  - memo: "\uBC24\uC758 \uC1A1\uACF3\uB2C8"
+    itemId: 11306
+    price: 22
+  - memo: "\uBD88\uC0AC\uC870\uC758 \uB0A0\uAC1C"
+    itemId: 11307
+    price: 30
+  - memo: "\uB2EC\uC758 \uBA54\uC544\uB9AC"
+    itemId: 11308
+    price: 28
+  - memo: "\uADF8\uBBD0\uC758 \uC218\uD655\uC790"
+    itemId: 11309
+    price: 26
+  - memo: "\uC131\uCC44 \uD30C\uAD34\uC790"
+    itemId: 11310
+    price: 22
+  - memo: "\uD3ED\uD48D\uC758 \uB208"
+    itemId: 11311
+    price: 18
+  - memo: "\uD669\uB3D9 \uD1B1\uB2C8\uAD81"
+    itemId: 11312
+    price: 20
+  - memo: "\uBD89\uC740 \uC0DB\uBCC4"
+    itemId: 11313
+    price: 20
+  - memo: "\uC62C\uBE7C\uBBF8 \uAC00\uBA74"
+    itemId: 12004
+    price: 12
+  - memo: "\uD0DC\uC591 \uBC29\uD328"
+    itemId: 12005
+    price: 24
+  - memo: "\uC0AC\uC790\uC655\uC758 \uAC00\uBA74"
+    itemId: 12006
+    price: 22
+  - memo: "\uBC14\uB298\uBC1B\uC774 \uBC29\uD328"
+    itemId: 12008
+    price: 12
+  - memo: "\uB300\uC7A5\uC7A5\uC774 \uC55E\uCE58\uB9C8"
+    itemId: 12010
+    price: 16
+  - memo: "\uAE43\uD138 \uCCAD\uC625"
+    itemId: 13010
+    price: 6
   - memo: "\uC30D\uD64D\uC625"
     itemId: 13011
+    price: 14
+  - memo: "\uBA54\uC544\uB9AC \uC9C4\uC8FC"
+    itemId: 13012
+    price: 18
+  - memo: "\uC410\uAE30 \uD669\uC625"
+    itemId: 13013
+    price: 14
+  - memo: "\uD750\uB9B0 \uC624\uD314"
+    itemId: 13015
+    price: 12
+  - memo: "\uBD88\uC528 \uC11D\uB958\uC11D"
+    itemId: 13017
+    price: 10
+  - memo: "\uBB3C\uACB0 \uC6D4\uC7A5\uC11D"
+    itemId: 13019
+    price: 12
+  - memo: "\uD608\uC11D"
+    itemId: 13020
+    price: 14
+  - memo: "\uD654\uC0B4 \uC218\uC815"
+    itemId: 13021
+    price: 12
+  - memo: "\uAE08\uAC04 \uD669\uC218\uC815"
+    itemId: 13024
     price: 12
   - memo: "\uB9E5\uB3D9 \uCF54\uC5B4"
     itemId: 15001
-    price: 12
-  - memo: "\uBD88\uC0AC\uC870\uC758 \uB3C4\uB07C"
-    itemId: 11007
     price: 20
-  - memo: "\uC6D4\uAD11\uC758 \uC9C0\uD321\uC774"
-    itemId: 11008
-    price: 20
-  - memo: "\uC131\uBB38 \uD30C\uC1C4\uB9DD\uCE58"
-    itemId: 11010
-    price: 20
-  - memo: "\uC0AC\uC790\uC655\uC758 \uAC00\uBA74"
-    itemId: 12006
-    price: 20
+  - memo: "\uBD88\uC528 \uBD80\uC801"
+    itemId: 15006
+    price: 6
+  - memo: "\uB2EC\uC0D8 \uB4F1\uBD88"
+    itemId: 15007
+    price: 28
+  - memo: "\uB3C4\uBC15\uC0AC\uC758 \uC8FC\uC0AC\uC704"
+    itemId: 15009
+    price: 10
   - memo: "\uCE7C\uB0A0 \uB8F0\uB81B"
     itemId: 15010
-    price: 20
+    price: 26
+  - memo: "\uAD74\uC808 \uD504\uB9AC\uC998"
+    itemId: 15012
+    price: 14

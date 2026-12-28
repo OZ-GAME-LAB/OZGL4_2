@@ -1,4 +1,5 @@
 using OZGL4.Growth;
+using System.Linq;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -36,7 +37,10 @@ namespace GameLab.UI
         internal bool AtTitle => title;
         internal bool Revealing => rewarded!=0;
         public bool LockedOnly { get; private set; }
-        public bool IsLocked(int id) => closed.Contains(WeaponTiers.UnlockId(id));
+        GrowthSave state;
+        public bool IsLocked(int id) => closed.Contains(ItemProgress.PurchaseId(id));
+        string Condition(int id) => state!=null && IsLocked(id) && catalog is GrowthLedger ledger
+            ? ledger.UnlockHint(state,id) : "";
         bool CanBrowse => ui && ui.currentPanel == book.panel && ui.active.screen=="codex"
             && !ui.root.CapturesGameInput && !submitting;
         bool CanUnlock => title && CanBrowse && ui.FromTitle;
@@ -75,14 +79,15 @@ namespace GameLab.UI
             pending=rewarded=0;
             changed=false;
             closed.Clear();
+            state=(catalog as GrowthLedger)?.Items;
             int total=0;
             if(catalog!=null)
                 foreach(var entry in book.library.entries){
-                    if(!entry.item || entry.item.Data.IsTierWeapon)continue;
+                    if(!entry.item)continue;
                     int id=entry.item.Data.id;
-                    if(!catalog.TryGetPrice(id,out long fee) || fee<0)continue;
+                    if(!ItemProgress.IsUnlock(id))continue;
                     total++;
-                    if(!catalog.IsUnlocked(id))closed.Add(id);
+                    if(state!=null ? !ItemProgress.Open(state,id) : !catalog.IsUnlocked(id))closed.Add(id);
                 }
             bool show=total>0;
             account.SetActive(show);
@@ -132,7 +137,7 @@ namespace GameLab.UI
 
         internal void Card(int slot, int id)
         {
-            bool locked=closed.Contains(id);
+            bool locked=IsLocked(id);
             locks[slot].SetActive(locked);
             book.icons[slot].material=locked?monochrome:null;
             book.icons[slot].color=locked?new Color32(238,238,238,255):Color.white;
@@ -141,18 +146,6 @@ namespace GameLab.UI
         void DescribeUnlock(int id)
         {
             if(!title || !offerIntro || !offerTarget || !confirmLabel || !completeNote)return;
-            if(book.CurrentId!=id){
-                foreach(var entry in book.library.entries){
-                    if(!entry.item || entry.item.Data.id!=id)continue;
-                    var d=entry.item.Data;
-                    string tiers=ItemText.UnlockTiers(d);
-                    offerIntro.text=d.weaponType==WeaponType.Tier3Only?"3티어 전용 무기":"모든 티어가 함께 열려요.";
-                    offerTarget.text=$"{d.displayName}  ·  {tiers}";
-                    confirmLabel.text=$"{tiers} 해금";
-                    completeNote.text=offerTarget.text;
-                    return;
-                }
-            }
             offerIntro.text=normalIntro;
             offerTarget.text=normalTarget;
             confirmLabel.text=normalConfirm;
@@ -166,7 +159,7 @@ namespace GameLab.UI
             account.transform.parent.SetAsLastSibling();
             int current=book.UnlockId;
             DescribeUnlock(current);
-            bool locked=closed.Contains(current);
+            bool locked=current!=0 && IsLocked(book.CurrentId);
             var ink=locked?monochrome:null;
             book.inspection.renderer3D.SetEffect(ink);
             book.portrait.material=ink;
@@ -179,9 +172,24 @@ namespace GameLab.UI
             if(countLocks)lockedCount.text=$"잠긴 아이템  <color=#F4C778>{book.UnlockCount}종</color>";
             if(current==0){Footer(null);return;}
             if(!locked){Footer(book.inspection.renderer3D.gameObject.activeSelf?hint:null);return;}
+            string condition=Condition(book.CurrentId);
+            if(!string.IsNullOrEmpty(condition) && (!closed.Contains(current) || !title || !catalog.TryGetPrice(current,out _))){
+                notice.enableAutoSizing=true;
+                notice.fontSizeMin=14;
+                notice.fontSizeMax=23;
+                notice.text="<color=#FFE1A9>"+condition+"</color>";
+                Footer(error);return;
+            }
             if(!title){Footer(readOnly);return;}
             if(!wallet.Available || !catalog.TryGetPrice(current,out long fee) || fee<0){
                 Error("해금 정보를 불러오지 못했어요.");return;
+            }
+            if(offerIntro && offerTarget && !string.IsNullOrEmpty(condition)){
+                offerIntro.text="무료 해금 조건";
+                offerTarget.text=condition;
+                offerTarget.enableAutoSizing=true;
+                offerTarget.fontSizeMin=14;
+                offerTarget.fontSizeMax=20;
             }
             bool enough=wallet.Balance>=fee;
             amount.text=fee.ToString("N0");
@@ -253,7 +261,7 @@ namespace GameLab.UI
                 ui.root.Play(ui.root.style.sounds.expand);
                 Reload();
                 if(closed.Contains(id)){Error("해금 상태를 확인하지 못했어요.");return;}
-                if(filtered && book.OnlyCurrentFamily)LockedOnly=false;
+                if(filtered && book.OnlyCurrentItem)LockedOnly=false;
                 if(filtered && !LockedOnly)book.Refilter();
                 else book.RefreshPage();
                 lockedCount.gameObject.SetActive(false);

@@ -86,7 +86,7 @@ namespace GameLab.UI
             current = null;
             // 전찬우 · 자동 진입 전에 복원에 필요한 목록까지 확인해야 손상된 본문 대신 백업을 열 수 있다.
             if (data == null || data.finished || data.story?.read == null || data.story.heard == null ||
-                data.growth?.locked == null || data.threads?.amounts == null ||
+                data.growth?.locked == null || !RunGrowth.ValidItems(data.growth) || data.threads?.amounts == null ||
                 data.bag?.items == null || data.bag.items.Any(entry => entry == null)) return false;
 #if !UNITY_EDITOR && !DEVELOPMENT_BUILD
             if (data.practice) return false;
@@ -161,6 +161,7 @@ namespace GameLab.UI
             map.RestoreRun(savedMap, current);
 
             Progress.Active = true;
+            RestoreUnlocks(data);
             RestoreBagProgress(data);
             ObserveBagAwards();
             if (data.beforeFirstBattle) map.Select(map.Available[0]);

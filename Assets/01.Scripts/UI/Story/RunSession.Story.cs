@@ -47,7 +47,7 @@ namespace GameLab.UI
             if(!dialogue)
                 dialogue=Instantiate(Resources.Load<BagStoryView>("GameLab/Story/StoryStage"),Root.popupLayer,false);
             EndAside();
-            dialogue.Begin(this,story,floor,()=>{GiveBagTime(12);after?.Invoke();});
+            dialogue.Begin(this,story,floor,()=>{StoryItems(floor);GiveBagTime(12);after?.Invoke();});
         }
 
         internal event System.Action FirstBattleReady;

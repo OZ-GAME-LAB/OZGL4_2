@@ -80,6 +80,8 @@ namespace OZGL4.Growth
                 ? session.Threads : ThreadWallet.Shared);
 
             // 강화 화면에는 구매할 수 있는 목록을, 상점과 전리품에는 이번 판의 해금 상태를 연결
+            if(!session.IsPracticeRun)
+                (session.Threads ?? ThreadWallet.Shared).PrepareItems(Dungeon.RunMode.StoryCleared,Dungeon.RunMode.BestLoop>0);
             MemoryLoom.Bind(ui, catalog.screen, ledger);
             session.Unlocks = new RunItemFilter();
             session.ReadPreparation = ledger.ReadPreparation;

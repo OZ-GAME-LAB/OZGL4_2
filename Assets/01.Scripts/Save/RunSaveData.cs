@@ -198,6 +198,9 @@ namespace OZGL4.Save
     {
         public int damage, stagger, luck;
         public int[] locked = Array.Empty<int>();
+        public bool itemRules;
+        public int[] extra = Array.Empty<int>(), tierLocks = Array.Empty<int>(), exchanges = Array.Empty<int>();
+        public string runKey;
     }
 
     /// <summary>이번 판의 재봉실 획득 기록. 같은 층의 재봉실을 두 번 주지 않기 위해 쓴다</summary>

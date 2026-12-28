@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using GameLab.UI;
 
 namespace OZGL4.Growth
@@ -151,46 +152,36 @@ namespace OZGL4.Growth
 
         // ───────────── 아이템 해금 ─────────────
 
+        internal GrowthSave Items => TryLoad(out _,out var state) ? state : null;
+
         public bool IsUnlocked(int itemId)
         {
-            itemId = WeaponTiers.UnlockId(itemId);
-            return catalog.FindUnlock(itemId) == null || (TryLoad(out _, out GrowthSave save) && save.Owns(itemId));
+            if (!ItemProgress.Managed.Contains(ItemProgress.Root(itemId)) && itemId!=15001 && itemId==ItemProgress.Root(itemId))
+                return true;
+            return TryLoad(out _,out var state) && ItemProgress.Open(state,itemId);
         }
+
+        internal string UnlockHint(GrowthSave state,int id) => ItemProgress.Hint(state,id,catalog);
 
         public bool TryGetPrice(int itemId, out long price)
         {
-            GrowthCatalog.Unlock data = catalog.FindUnlock(WeaponTiers.UnlockId(itemId));
-            price = data == null ? 0 : data.price;
-            return data != null;
+            int id=ItemProgress.PurchaseId(itemId);
+            price=catalog.FindUnlock(id)?.price ?? 0;
+            return price>0 && TryLoad(out _,out var state) && ItemProgress.CanBuy(state,id);
         }
 
         public bool TryUnlock(int itemId, long expectedRevision, out string reason)
         {
-            reason = "해금할 수 없는 아이템이에요.";
-            GrowthCatalog.Unlock data = catalog.FindUnlock(WeaponTiers.UnlockId(itemId));
-            if (data == null) return false;
-            itemId = data.itemId;
-            long price = data.price;
-
-            reason = "해금 정보를 불러오지 못했어요.";
-            if (!TryLoad(out ThreadWallet wallet, out GrowthSave save)) return false;
-
-            reason = "이미 해금한 아이템이에요.";
-            if (save.Owns(itemId)) return false;
-
-            reason = "재봉실이 부족해요.";
-            if (wallet.Balance < price) return false;
-
+            itemId=ItemProgress.PurchaseId(itemId);
+            reason = "해금 조건과 보유한 재봉실을 다시 확인해 주세요.";
+            if (!TryLoad(out ThreadWallet wallet, out GrowthSave save) || wallet.Revision!=expectedRevision ||
+                !TryGetPrice(itemId,out long price) || wallet.Balance<price || !ItemProgress.Grant(save,itemId,false)) return false;
             reason = "해금을 저장하지 못했어요.";
-            save.Own(itemId);
             if (!wallet.TrySpend(price, expectedRevision, save.ToJson())) return false;
             reason = null;
             return true;
         }
 
-        // ───────────── 저장된 단계 읽기 ─────────────
-
-        /// <summary>저장된 단계의 효과가 0단계보다 얼마나 큰지. 저장값을 읽을 수 없으면 0</summary>
         public int SavedBonus(MemoryUpgrade type)
         {
             GrowthCatalog.Upgrade data = catalog.Find(type);

@@ -110,14 +110,17 @@ namespace OZGL4.BattleCore
             if (!ExperienceGranted || Chests == null) return false;
             foreach (var chest in Chests) remainder += chest.TakeGold();
             Chests = null;
+            RandomSlots.Clear();
             wallet.Deposit(remainder);
             return true;
         }
 
         // 지정된 아이템은 유지하고 나머지만 상자 등급에 맞춰 전투당 총 3~5개
+        internal readonly List<(Chest chest,int index)> RandomSlots = new();
         internal void Fill(BagInventory bag, Func<ItemData, bool> available, int pipeCount, float progress, Dungeon.MapNode node)
         {
             if (arena || filled || !ExperienceGranted || Chests == null) return;
+            RandomSlots.Clear();
             var rewards = Chests;
             var empty=rewards.Where(c=>c.items.Length==0).ToArray();
             if(empty.Length==0)return;
@@ -166,6 +169,7 @@ namespace OZGL4.BattleCore
                 if(queue==null || queue.Count==0){skipped++;continue;}
                 var item = queue.Dequeue();
                 var drop = node == null ? item : WeaponTiers.Supply(item, node.Floor, node.Type, tierRoll);
+                RandomSlots.Add((chest,chest.items.Length));
                 chest.items=chest.items.Append(drop == item || available(drop) ? drop : item).ToArray();
                 skipped=0;
                 count--;

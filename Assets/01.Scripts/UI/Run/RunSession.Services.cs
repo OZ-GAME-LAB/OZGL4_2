@@ -148,6 +148,7 @@ namespace GameLab.UI
                         if (order.BuyingNew && kind == ItemCategory.Consumable) received.DeliveryLoop = loop;
                         CheckShards(received);
                     }
+                    if(order.BuyingNew && !order.Selling)BoughtItem(order.Item.Record.FamilyId);
                     market.FinishTrade(Wallet.Gold, received);
                 }
                 AtMarket(change,kind);

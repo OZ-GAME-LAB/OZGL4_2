@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc183ff3c58720042951d399655b5740, type: 3}
+  m_Name: UnlockFolio
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UnlockFolio
+  room: {fileID: 2800000, guid: 58808fa154f5b474685fba6d9c2028b2, type: 3}
+  cover: {fileID: 2800000, guid: ddefe505c23b04247b0b85a1be3a17bf, type: 3}
+  liner: {fileID: 2800000, guid: ad6a76afb85227745b72f454463de626, type: 3}
+  clasp: {fileID: 2800000, guid: ffcb1f9610baf814da0f5ffac7ed795f, type: 3}
+  compass: {fileID: 2800000, guid: 2f638e0bc19ed094e86be936a92d06d6, type: 3}
+  curtain: {fileID: 4800000, guid: fcd586474a6e3c94ca154afd31492c18, type: 3}
+  codex: {fileID: 4800000, guid: 7ecdcca648bf2fc41a8a16bbe8977f14, type: 3}
+  sky: {fileID: 4800000, guid: 265ed70f453411c45afaaaecd51900a9, type: 3}
+  dial: {fileID: 4800000, guid: b5a977e3fa5ebed4e938540f00d705ae, type: 3}
+  gleam: {fileID: 4800000, guid: 6c2a808f7b0f64d4cbb1c5752679de44, type: 3}
+  patina: {fileID: 4800000, guid: 21c21bc8f7c7cea46a0cc5004069f1b3, type: 3}
+  draw: {fileID: 8300000, guid: df9775a713761264da60933858884cf8, type: 3}
+  release: {fileID: 8300000, guid: 5a58742899a95bb40a3c2b9202ffed66, type: 3}
+  facet: {fileID: 8300000, guid: 99116b7037290034d9b881bafb7b5280, type: 3}
+  settle: {fileID: 8300000, guid: cecc1f469be2f7346a071ddc18db50c3, type: 3}
+  pages: {fileID: 8300000, guid: aa6cf563e6ba089468bfc647efa7d99c, type: 3}
+  wake: {fileID: 8300000, guid: 22549f92374b39a4da43e4520c2acd0a, type: 3}
+  armor: {fileID: 8300000, guid: 2f9190ad8e6e92544b493cc5adf5308c, type: 3}
+  jewel: {fileID: 8300000, guid: 6925239208d6b13458fa5866576226f4, type: 3}
+  choice: {fileID: 2309937444139853908, guid: 8020ea2ab9b775e4c9b627ae7e48ca0d, type: 3}

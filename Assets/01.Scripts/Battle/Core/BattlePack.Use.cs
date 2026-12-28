@@ -352,6 +352,7 @@ namespace OZGL4.BattleCore
                 StrikeFury=0;
                 StrikeMana=step.Awakened?cost:0;
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links);
+                int blockBefore = projection?.Block ?? actor.CurrentBlock;
                 StrikeBeat = PrepareBeat(step,source==step);
                 var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost, source==step, core);
                 if (step.Record.category == ItemCategory.Consumable) ArmCitrine(step,links);
@@ -369,6 +370,7 @@ namespace OZGL4.BattleCore
                 threwDice |= step.Record.id == 11034;
                 Absorbed=awaken ? bag.Awaken(step) : null;
                 if(Absorbed!=null)StrikeReward=step;
+                Record?.Step(step,links,battle.Turn,actor.CurrentBlock-blockBefore);
                 Triggered?.Invoke(step, links, path);
                 if (step.Record.category == ItemCategory.Consumable) bag.Remove(step);
                 battle.ItemComplete();
@@ -417,6 +419,7 @@ namespace OZGL4.BattleCore
                 case EffectKey.Burn:
                     if (Condition(slot).Burn>0) Neighbors(slot,n=>Status(n,EffectKey.Burn,2,item.Enhancement>0?3:2));
                     Status(slot,EffectKey.Burn,amount,d.duration);
+                    if(projection==null && slot==0 && Condition(slot).Burn>0)Record?.bosses.Add(d.FamilyId);
                     break;
                 case EffectKey.Ember:Status(slot,EffectKey.Burn,amount,d.duration);break;
                 case EffectKey.Weaken:Status(slot,d.Effect,amount,d.duration);break;
