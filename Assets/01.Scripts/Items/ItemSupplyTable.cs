@@ -94,7 +94,7 @@ internal static class ItemSupplyTable
         {13020, (20, Season.Any,   2,  75)}, // 혈석
         {13021, (18, Season.Any,   2,  75)}, // 화살 수정
         {13024, (18, Season.Any,   2,  80)}, // 금간 황수정
-        {15011, (14, Season.Any,   2,  80)}, // 굴절 프리즘
+        {ItemLinks.PrismId, (14, Season.Any,   2,  80)}, // 굴절 프리즘
     };
 
     internal static bool Loot(int id, out int grade, out int weight)

@@ -321,7 +321,7 @@ namespace GameLab.UI
                 _ when ItemText.HasRoll(d.id)=>"피해 "+ItemText.DamageRange(d,0),
                 _ when d.id==13015=>"마나 −1",_ when d.id is 13016 or 13021=>"그로기 +2",
                 _ when d.id==13017=>"잔열 +1",_ when d.id==13019=>"여운 +1",_ when d.id==13020=>"피해 +4",
-                _ when d.id==13024=>"피해 +3",_ when d.id==15011=>"직각 굴절",
+                _ when d.id==13024=>"피해 +3",_ when d.id==ItemLinks.PrismId=>"직각 굴절",
                 "AdjacentAttackBonus" or "ColumnAttackBonus"=>"첫 직격 +"+d.value,
                 "Mana"=>"마나 +"+d.value,
                 "Heal"=>"체력 +"+d.value,

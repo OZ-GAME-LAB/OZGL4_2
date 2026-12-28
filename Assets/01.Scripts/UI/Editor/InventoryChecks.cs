@@ -696,7 +696,7 @@ namespace GameLab.UI
                         d.lootButton.onClick.Invoke();
                         var models=d.modelRewards.Select(x=>d.library.Find(x)).ToArray();
                         int[] forged={11018,11019,11020,11021,11023,11024,11025,11026,11027,11029,11030,11031,11034,
-                            12008,12010,13015,13016,13017,13019,13020,13021,13024,15011};
+                            12008,12010,13015,13016,13017,13019,13020,13021,13024,ItemLinks.PrismId};
                         var added=models.Where(a=>forged.Contains(a.item.Data.id)).ToArray();
                         Check(added.Length==23 && added.All(a=>!a.item.Data.IsTierWeapon && a.model &&
                             a.model.triangles.Length is >=6300 and <=12600 && a.sprite && a.item.Icon==a.sprite) &&

@@ -45,7 +45,7 @@ namespace GameLab.UI
             bool projectile=d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow;
             var hit=(drawTip || projectile) && enemy!=null && !enemy.IsDead && (ItemLinks.Direct(item)||d.Effect==EffectKey.Pierce)
                 ?pack.Predict(item,slot):null;
-            if(projectile || d.Effect==EffectKey.Gate || d.id is 13021 or 15011)PrepareShots(item,pack,slot,hit);
+            if(projectile || d.Effect==EffectKey.Gate || d.id is 13021 or ItemLinks.PrismId)PrepareShots(item,pack,slot,hit);
             PrepareRelay(item,pack,slot,prediction);
             if(!drawTip)return;
             if(relay!=null){RelayTip(entry);return;}
@@ -265,7 +265,7 @@ namespace GameLab.UI
                 string linked=first.Record.id switch {
                     11021=>"여진 피해 +4",13015=>"마나 −1",13016 or 13021=>"그로기 +2 포함",
                     13017=>"잔열 +1",13019=>"다음 턴 여운 +1",13020=>"피해 +4",13024=>"피해 +3",
-                    15011=>"직각 굴절",_=>null
+                    ItemLinks.PrismId=>"직각 굴절",_=>null
                 };
                 if(linked!=null){forecast.Row(label,linked,Badge(first),true);continue;}
                 int bonus=group.Sum(i=>InventoryActions.BaseAmount(i));
@@ -307,9 +307,9 @@ namespace GameLab.UI
                 case EffectKey.Moonwell:forecast.End("턴당 마나 회복",$"+{pack.ManaRefill}");return;
                 case EffectKey.Feather:forecast.End("첫 피격",ItemLinks.HasSpace(bag,item)?$"방어도 +{d.value}":"인접 빈칸 필요");return;
             }
-            if(d.id==15011 || d.id==13021){
+            if(d.id==ItemLinks.PrismId || d.id==13021){
                 if(shots.Count>0)forecast.Row(shots[0].weapon.Record.displayName,d.id==13021?"그로기 +2":"경로 전환");
-                forecast.End(d.id==15011?"굴절 경로":"변환된 화살",pack.UsedLink(d.id)?"이번 턴 사용함":shots.Count==0?"연결 안 됨":$"{shots.Count}개 연결");
+                forecast.End(d.id==ItemLinks.PrismId?"굴절 경로":"변환된 화살",pack.UsedLink(d.id)?"이번 턴 사용함":shots.Count==0?"연결 안 됨":$"{shots.Count}개 연결");
                 return;
             }
             if(d.id==Gauntlet.FadedShard){forecast.End("보석 조각","효과 없음");return;}

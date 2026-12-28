@@ -18,7 +18,7 @@ namespace GameLab.UI
                 return Compact(d)+extra;
             }
             if(d.id is 12008 or 12010)return $"방어도 {n} · {Compact(d)}";
-            if(d.id is 13015 or 13016 or 13017 or 13019 or 13020 or 13021 or 13024 or 15011)return Compact(d);
+            if(d.id is 13015 or 13016 or 13017 or 13019 or 13020 or 13021 or 13024 or ItemLinks.PrismId)return Compact(d);
             return d.effectKey switch {
                 "PhysicalDamage" or "ArcaneDamage" or "SiegeHammer" or "WindBow" or "SteelCrossbow" or "Flail" or "Censer"=>$"피해 {n} · {Compact(d)}",
                 "Crescent"=>$"방어도 {n} · 방패 사용 후 +{d.value}",
@@ -91,7 +91,7 @@ namespace GameLab.UI
                 13020=>"옆 무기가 분노를 두 겹 이상 쓰면\n반대편 무기의 다음 직격 피해가 4 늘어납니다.\n다음 내 턴이 끝나면 사라집니다.",
                 13021=>"변환문을 지난 화살이 수정에 닿으면\n그로기 +2. 턴마다 한 번 발동합니다.",
                 13024=>"옆의 소모품을 쓰거나 가위로 자르면\n옆 무기의 다음 직격 피해가 3 늘어납니다.\n턴마다 한 번 발동합니다.",
-                15011=>"열린 면으로 들어온 화살을\n직각으로 한 번 꺾습니다.\n프리즘은 빈칸으로 세지 않습니다.",
+                ItemLinks.PrismId=>"열린 면으로 들어온 화살을\n직각으로 한 번 꺾습니다.\n프리즘은 빈칸으로 세지 않습니다.",
                 _=>null
             };
             if(special!=null)return special;
@@ -185,7 +185,7 @@ namespace GameLab.UI
             13015=>"대각선 최저 눈에 마나 −1",13016=>"가로 방패 → 세로 그로기 +2",
             13017=>"옆 향로로 잔열 +1",13019=>"같은 세로줄 여운 1 회수",
             13020=>"분노로 반대편 피해 +4",13021=>"변환된 화살 그로기 +2",
-            13024=>"소모품 사용 후 피해 +3",15011=>"화살을 직각으로 굴절",
+            13024=>"소모품 사용 후 피해 +3",ItemLinks.PrismId=>"화살을 직각으로 굴절",
             11001=>"연속 베기 +2",11002=>"여운 +1",11003=>"방어 관통",11004=>"그로기 확산",11005=>$"화상 {d.value} × {d.duration}",
             11006=>"표식 피해 4",11007=>"분노당 +2",11008=>"여운 +2",11009=>"양옆 피해 4",11010=>"그로기 6",
             11011=>"빈칸당 +1",11012=>"그로기 3",11013=>"막은 피해 추가",11014=>"화상 1회 당김",

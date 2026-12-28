@@ -18,7 +18,7 @@ namespace GameLab.UI
 
         void PrepareShots(BagItem item,BattlePack pack,int slot,BattlePack.Strike hit)
         {
-            if(item.Record.Effect==EffectKey.Gate || item.Record.id is 13021 or 15011)
+            if(item.Record.Effect==EffectKey.Gate || item.Record.id is 13021 or ItemLinks.PrismId)
             {
                 foreach(var gear in pack.Inventory.Items)
                 {

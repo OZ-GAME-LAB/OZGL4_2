@@ -23,7 +23,7 @@ namespace GameLab.UI
         static Color StoneInk(int n)=>n switch {1=>azure,2=>gold,3=>garnet,_=>pearl};
         static Color LinkInk(BagItem link) => link.Record.id switch {
             11021=>gold,13015=>new Color32(228,209,255,255),13016=>jade,13017=>coal,13019=>moon,
-            13020=>garnet,13021=>new Color32(137,249,255,255),13024=>gold,15011=>azure,
+            13020=>garnet,13021=>new Color32(137,249,255,255),13024=>gold,ItemLinks.PrismId=>azure,
             _=>GemColor(link.Record.Effect)
         };
         Color Accent(int id,Color fallback)=>id switch {

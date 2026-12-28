@@ -120,6 +120,8 @@ public static partial class ItemLinks
         return result;
     }
 
+    public const int PrismId = 15012;
+
     public enum Passage { None, Burn, Stagger, Weaken }
 
     // 12/18 전찬우 추가 · 투사체 경로와 첫 변환문 판정 공유 · AI 확인 시 사용자에게 변경 안내
@@ -172,7 +174,7 @@ public static partial class ItemLinks
             {
                 if (gate == null) { gate = other; distance = length + 1; }
             }
-            else if (other.Record.id == 15011 && prism == null)
+            else if (other.Record.id == PrismId && prism == null)
             {
                 var north = Step[other.QuarterTurns];
                 var east = Step[(other.QuarterTurns + 1) % 4];

@@ -79,6 +79,8 @@ public sealed partial class BagInventory
         {
             if (entry == null) return false;
             ItemData data = find(entry.id);
+            // 구버전 저장에 남은 굴절 프리즘 번호를 복원할 때만 변환한다.
+            if (!data && entry.id == 15011) data = find(ItemLinks.PrismId);
             if (!data || !ValidItem(entry, data.Data, find)) return false;
             var item = new BagItem(nextUid++, data, entry.position);
             for (int i = 0; i < entry.turns; i++) item.ApplyTurn(1, item.Turned(1));
