@@ -410,16 +410,14 @@ namespace GameLab.UI
             for (int i = 0; i < 4; i++)
             {
                 var pick = lamps[i];
-                // pick.art.sprite = Icon(15007);
-                pick.art.sprite = Icon(15103);
+                pick.art.sprite = Icon(15007);
                 pick.button.interactable = !e.spent[i];
                 pick.light.enabled = e.done ? e.jackpot && i == e.lamp : i == e.chosen;
                 pick.label.text = e.spent[i] ? "꺼짐" : pick.light.enabled ? e.done ? "달샘 등불" : "선택" : "";
             }
             terms.text = e.done ? "" : $"경험치 +6    ·    남은 기회 {3 - e.turns}번    ·    다음 성공 확률 {Gold($"1/{4 - e.turns}")}";
             ShowOffer(kept, 0, 0, "지금 챙기면", e.Purse);
-            // ShowOffer(possible, 15007, 13001, "불이 붙으면", Mathf.Max(0, e.Purse - e.NextCost));
-            ShowOffer(possible, 15103, 13001, "불이 붙으면", Mathf.Max(0, e.Purse - e.NextCost));
+            ShowOffer(possible, 15007, 13001, "불이 붙으면", Mathf.Max(0, e.Purse - e.NextCost));
             if (e.done) return;
             note.text = e.FromWallet == 0
                 ? "샘에서 주운 골드로 던집니다. 마지막 시도에는 내 골드 10 G도 필요합니다."

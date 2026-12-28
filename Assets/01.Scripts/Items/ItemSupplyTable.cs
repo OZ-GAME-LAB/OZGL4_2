@@ -66,19 +66,13 @@ internal static class ItemSupplyTable
         {15002, (6, Season.Any,    1,  80)}, // 직선관
         {15003, (6, Season.Any,    1,  80)}, // 꺾임관
         {15004, (14, Season.Any,    2,  80)}, // 갈림관
-        {15005, (14, Season.Any,    2,  80)}, // 증폭관
-        // {15005, (22, Season.Any,    2, 100)}, // 변환문
-        {15101, (22, Season.Any,    2, 100)}, // 변환문
-        // {15006, (10, Season.Any,    1,  85)}, // 불씨 부적
-        {15102, (10, Season.Any,    1,  85)}, // 불씨 부적
-        // {15007, (26, Season.Any,    3, 100)}, // 달샘 등불
-        {15103, (26, Season.Any,    3, 100)}, // 달샘 등불
-        // {15008, (16, Season.Any,    2,  95)}, // 비상 주머니
-        {15104, (16, Season.Any,    2,  95)}, // 비상 주머니
-        // {15009, (12, Season.Any,    1,  70)}, // 도박사의 주사위
-        {15105, (12, Season.Any,    1,  70)}, // 도박사의 주사위
-        // {15010, (32, Season.Any,    3,  95)}  // 칼날 룰렛
-        {15106, (32, Season.Any,    3,  95)}  // 칼날 룰렛
+        {15101, (14, Season.Any,    2,  80)}, // 증폭관
+        {15005, (22, Season.Any,    2, 100)}, // 변환문
+        {15006, (10, Season.Any,    1,  85)}, // 불씨 부적
+        {15007, (26, Season.Any,    3, 100)}, // 달샘 등불
+        {15008, (16, Season.Any,    2,  95)}, // 비상 주머니
+        {15009, (12, Season.Any,    1,  70)}, // 도박사의 주사위
+        {15010, (32, Season.Any,    3,  95)}  // 칼날 룰렛
     };
 
     internal static bool Loot(int id, out int grade, out int weight)
