@@ -3005,7 +3005,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 3ad80511e6607f6489905c9203650b01, type: 2}
+  m_Sprite: {fileID: 21300000, guid: ac52836e436070d4889080d650979fc1, type: 2}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3014,7 +3014,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 2.5974026
+  m_PixelsPerUnitMultiplier: 2.6200874
 --- !u!114 &4403115432251137777
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3027,7 +3027,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3c606d36c9cb5ab46ad497aef515e084, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.OrnamentedFrame
-  centerPixels: {x: 196, y: 0}
+  centerPixels: {x: 182, y: 0}
 --- !u!1 &1259989376555782663
 GameObject:
   m_ObjectHideFlags: 0
