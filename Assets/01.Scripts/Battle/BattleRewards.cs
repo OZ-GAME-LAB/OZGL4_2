@@ -132,7 +132,7 @@ namespace OZGL4.BattleCore
             foreach(var item in database.AllItems){
                 if(!item)continue;
                 // 해금하지 않은 아이템은 상자에서 제외
-                if(!WeaponTiers.InSupply(item.Data))continue;
+                if(!WeaponTiers.InSupply(item.Data,node?.Floor ?? 0))continue;
                 var data=item.Data;
                 if(data.category==ItemCategory.Event || data.width<1 || data.height<1 ||
                    !ItemSupplyTable.Loot(data.id,out int grade,out int weight) ||

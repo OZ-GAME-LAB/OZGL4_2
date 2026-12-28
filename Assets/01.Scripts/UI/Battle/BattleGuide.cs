@@ -42,7 +42,6 @@ namespace GameLab.UI
             root=hud.GetComponentInParent<UiRoot>();
             slot=hud.panel.bagSlot;
             homeRotation=slot?slot.localRotation:Quaternion.identity;
-            canvas=hud.GetComponentInParent<Canvas>();
             slotHome=slot?slot.anchoredPosition:Vector2.zero;
             slotScale=slot?slot.localScale:Vector3.one;
             grid=hud.panel.bag?hud.panel.bag.grid:null;

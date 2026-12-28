@@ -54,14 +54,16 @@ namespace OZGL4.BattleCore
             public readonly int Cost;
             public readonly IReadOnlyList<BagItem> Links;
             public readonly ItemLinks.ProjectilePath Path;
+            internal readonly ItemBeat Beat;
 
-            internal StepForecast(BagItem source, BagItem item, int cost, List<BagItem> links, ItemLinks.ProjectilePath path)
+            internal StepForecast(BagItem source, BagItem item, int cost, List<BagItem> links, ItemLinks.ProjectilePath path, ItemBeat beat)
             {
                 Source = source;
                 Item = item;
                 Cost = cost;
                 Links = links;
                 Path = path;
+                Beat = beat;
             }
         }
 
@@ -69,7 +71,10 @@ namespace OZGL4.BattleCore
         {
             public BagItem RolledWeapon { get; private set; }
             public int ChanceDenominator { get; private set; }
-            internal void SkipRoll() { RolledWeapon=null; ChanceDenominator=1; }
+            internal int StoneRoll;
+            internal bool StoneUsed;
+            internal void SkipRoll() { RolledWeapon=null; ChanceDenominator=StoneUsed ? 3 : 1; }
+            internal void CountStone() { if (StoneUsed) ChanceDenominator *= 3; }
             public readonly IReadOnlyList<TargetForecast> Targets;
             internal readonly List<StepForecast> steps = new();
             public IReadOnlyList<StepForecast> Steps => steps;
@@ -129,44 +134,42 @@ namespace OZGL4.BattleCore
 
             // var key = item.Record.Effect;
             // if (key == EffectKey.BladeWheel)
-            if (plan.Wheel != null)
+            var branches = new List<Outcome>();
+            bool Branch(BagItem weapon, int denominator)
+            {
+                bool canSkip = weapon != null && !plan.MayAwaken;
+                for (int roll = 1; roll <= 3; roll++)
+                {
+                    var option = new Outcome(this,weapon,denominator) { StoneRoll = roll };
+                    new BattlePack(this,option).ResolveSteps(item,slot,plan,battle.Turn);
+                    option.CountStone();
+                    branches.Add(option);
+                    canSkip &= !option.Steps.Any(s => s.Source == plan.Wheel);
+                    if (!option.StoneUsed) break;
+                }
+                return canSkip;
+            }
+            if (plan.Wheel == null) Branch(null,1);
+            else
             {
                 var groups = plan.Options;
-                var branches = new Outcome[groups.Sum(g=>g.Count())];
-                int index = 0;
                 foreach (var group in groups)
-                    foreach (var weapon in group)
-                    {
-                        var option = new Outcome(this, weapon, groups.Count * group.Count());
-                        var copy = new BattlePack(this, option);
-                        // copy.ResolveSteps(item, slot, new[] { weapon }, WheelPercent(item, groups.Count), battle.Turn);
-                        copy.ResolveSteps(item,slot,plan,battle.Turn);
-                        // 처치 또는 강제 턴 종료로 추첨 전 중단
-                        // 12/19 전찬우 · 선행 건틀렛 피해는 룰렛별 예약 비용에 따라 달라짐 · AI 확인 시 사용자에게 변경 안내
-                        // if(index==0 && !option.Steps.Any(s=>s.Source==plan.Wheel))
-                        if(index==0 && !plan.MayAwaken && !option.Steps.Any(s=>s.Source==plan.Wheel))
-                        {
-                            option.SkipRoll();
-                            return new UseForecast(slot,plan,new[]{option});
-                        }
-                        branches[index++] = option;
-                    }
-                return new UseForecast(slot, plan, branches);
+                foreach (var weapon in group)
+                {
+                    if (!Branch(weapon,groups.Count * group.Count())) continue;
+                    // 룰렛에 도달하기 전에 모든 갈래가 끝나면 룰렛 확률은 표시하지 않는다.
+                    foreach (var branch in branches) branch.SkipRoll();
+                    return new UseForecast(slot,plan,branches.ToArray());
+                }
             }
-
-            var result = new Outcome(this, null, 1);
-            // 12/19 전찬우 · 복용 후 실제 회복량 예측 · AI 확인 시 사용자에게 변경 안내
-            // if (key == EffectKey.RemedyPouch) result.AutoDrink = !item.AutoDrink;
-            // else new BattlePack(this, result).ResolveSteps(item,slot,plan,battle.Turn);
-            new BattlePack(this, result).ResolveSteps(item,slot,plan,battle.Turn);
-            return new UseForecast(slot, plan, new[] { result });
+            return new UseForecast(slot,plan,branches.ToArray());
         }
 
-        // 읽기 전용 참조만 공유. 이벤트, 난수, 턴 전환, 아이템 제거는 실전 전용
         readonly Outcome projection;
         BattlePack(BattlePack live, Outcome outcome)
         {
             projection = outcome;
+            forge = live.forge;
             battle = live.battle;
             actor = live.actor;
             adventurer = live.adventurer;

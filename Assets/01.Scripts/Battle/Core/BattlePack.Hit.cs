@@ -15,6 +15,8 @@ namespace OZGL4.BattleCore
         public sealed class Strike
         {
             public int power,damage,stagger;
+            internal ItemBeat beat;
+            internal bool core;
             public ItemLinks.ProjectilePath path;
             public int TotalStagger => stagger + path.ExtraStagger;
             public bool pierce,magic,bowBonus;
@@ -33,7 +35,10 @@ namespace OZGL4.BattleCore
 
         // 12/19 전찬우 · 각성 타격별 실제 소모량 반영 · AI 확인 시 사용자에게 변경 안내
         // public Strike Predict(BagItem item,int slot,int percent=100)
-        public Strike Predict(BagItem item,int slot,int percent=100,int mana=-1)
+        public Strike Predict(BagItem item,int slot,int percent=100,int mana=-1) =>
+            Predict(item,slot,percent,mana,true,false,0,false);
+
+        Strike Predict(BagItem item,int slot,int percent,int mana,bool manual,bool core,int stone,bool paid)
         {
             var d=item.Record;
             // var hit=new Strike { power=d.value+Math.Max(0,item.Enhancement-1),
@@ -50,6 +55,10 @@ namespace OZGL4.BattleCore
                 11010=>plus && fresh ? 7:6,11012=>plus && fresh ? 4:3,
                 11013=>2,11014 or 14005=>0,_=>1
             };
+            int used = mana >= 0 ? mana : item.Awakened ? actor.CurrentMp : ManaCost(item,core);
+            hit.core = core;
+            PredictForge(item,slot,hit,manual,stone,used,paid);
+            power = hit.power;
             PredictGrowth(item,slot,hit);
             if (d.FamilyId==11001 && previous==item && slot==previousSlot && !swordBonus)
             {
@@ -101,16 +110,16 @@ namespace OZGL4.BattleCore
                 }
             }
             // 12/26 전찬우 · 장비와 연계 계산 후, 영구 강화와 적 보정 전 한 번만 적용. AI 검토 시 사용자에게 공유.
+            ApplyGems(item,slot,hit,used);
             hit.unmodifiedPower=hit.power;
-            int used = mana >= 0 ? mana : item.Awakened ? actor.CurrentMp : d.manaCost;
             PreviewTalent(item, slot, power, used, hit);
             hit.power+=hit.traitDamage;
             hit.stagger+=hit.traitStagger;
             hit.power=battle.Statuses.ModifyPlayerDamage(hit.power);
             hit.damage = projection == null
-                ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true,hit.ignoreGuard)
+                ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true,hit.ignoreGuard,spare:d.id==11020)
                 : Math.Clamp(enemies.ProjectPower(slot,hit.power,hit.magic,hit.pierce,percent,
-                    Condition(slot).Exposed,hit.ignoreGuard), 0, projection.Targets[slot].Hp);
+                    Condition(slot).Exposed,hit.ignoreGuard), 0, projection.Targets[slot].Hp - (d.id==11020?1:0));
             return hit;
         }
 
@@ -141,12 +150,19 @@ namespace OZGL4.BattleCore
         }
 
         // ItemLinks.ProjectilePath Attack(BagItem item,int slot,int percent,List<BagItem> links)
-        ItemLinks.ProjectilePath Attack(BagItem item,int slot,int percent,List<BagItem> links,int cost)
+        ItemLinks.ProjectilePath Attack(BagItem item,int slot,int percent,List<BagItem> links,int cost,bool manual,bool core)
         {
             var d=item.Record;
             bool plus=item.Enhancement>0;
             // var hit=Predict(item,slot,percent);
-            var hit=Predict(item,slot,percent,cost);
+            int stone = 0;
+            if (d.id==11024 && !forge.stones)
+            {
+                stone = projection?.StoneRoll ?? random.Next(1,4);
+                if (projection != null) projection.StoneUsed = true;
+            }
+            var hit=Predict(item,slot,percent,cost,manual,core,stone,true);
+            int consumedRage = IsBerserker ? hit.furyUsed : Rage(item);
             // 12/19 전찬우 · 그로기 진입타 제외, 처치와 추첨 구분 · AI 확인 시 사용자에게 변경 안내
             // bool canMine=projection==null && CanMine(item,slot);
             bool canMine=projection==null && MiningTarget(item,slot);
@@ -163,7 +179,7 @@ namespace OZGL4.BattleCore
                 if (guard && !hit.pierce && hit.ignoreGuard < 100 && hit.damage > 0 &&
                     hit.damage < enemies.DirectHit(slot, hit.power, hit.magic, false, percent, true, 100))
                     GuardedStrikeSlot = slot;
-                int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false,hit.ignoreGuard);
+                int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false,hit.ignoreGuard,spare:d.id==11020);
                 // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
                 hit.damage=applied;
                 battle.ItemDamage(slot,applied);
@@ -171,7 +187,7 @@ namespace OZGL4.BattleCore
                     battle.BossRecord.DirectKill(killed.MonsterId, hit.magic && d.category == ItemCategory.Weapon &&
                         item.Data.AttackStyle == AttackStyle.Magic);
             }
-            Drain(slot, hit.damage, wounded, d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow, cost);
+            Drain(slot, hit.damage, wounded, d.id==11020 || d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow, cost);
             links.AddRange(hit.links);
             // 곡괭이는 홍옥·녹옥의 다른 무기 몫을 남김
             foreach(var link in hit.links)
@@ -203,10 +219,12 @@ namespace OZGL4.BattleCore
             }
             previous=item;
             previousSlot=slot;
-            if (Alive(slot) && Condition(slot).AddStagger(hit.stagger) && d.FamilyId==11004)
+            bool broke = Alive(slot) && Condition(slot).AddStagger(hit.stagger);
+            if (broke && d.FamilyId==11004)
                 Neighbors(slot,n=>Condition(n).AddStagger(plus?3:2));
             // ResolveGrowth(item,slot,hit,canMine);
             ResolveGrowth(item,slot,hit,canMine,exposed);
+            CommitForge(item,slot,hit,links,consumedRage,broke);
             bool keepEcho=echoPlus;
             echoPlus=false;
             int savedEcho=echo, savedCarry=storedEcho;
@@ -243,7 +261,7 @@ namespace OZGL4.BattleCore
             if (hit.path.gate!=null && Alive(slot)) ApplyPassage(slot,hit.path);
             if (d.Effect==EffectKey.Censer && Alive(slot) && Condition(slot).Burn>0)
             {
-                Extra(slot,Condition(slot).TakeBurn()+(plus && !first.Contains(item)?2:0));
+                BurnTick(slot,Condition(slot).TakeBurn()+(plus && !first.Contains(item)?2:0),item,links);
                 first.Add(item);
             }
             if(d.Effect!=EffectKey.Censer)first.Add(item);

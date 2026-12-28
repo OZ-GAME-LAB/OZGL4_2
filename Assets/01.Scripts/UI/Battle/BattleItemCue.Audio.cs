@@ -27,6 +27,7 @@ namespace GameLab.UI
         int notesLeft;
         void PlayDue(float now)
         {
+            SoundAtContact(now);
             for(int i=0;i<notesLeft;){
                 var note=notes[i];
                 // 루시아는 가방 아이콘이 먼저 튀어도 실제 화살이 떠나는 순간에 시위 소리를 낸다.
@@ -52,7 +53,7 @@ namespace GameLab.UI
                 case Gesture.Blade:
                     At(hit * .09f, Impacts.Plain("PlainStep", null), .34f);
                     At(hit * (Heavy ? .766f : .80f),
-                        Impacts.Plain(Heavy ? "PlainSwingHeavy" : "PlainSwing", Heavy ? s.maul : s.blade), Heavy ? .44f : .52f);
+                        Impacts.Plain(Heavy ? "PlainSwingHeavy" : "PlainSwing", Heavy ? s.maul : s.blade), Id==11034?.136f : Id==11019?.22f : Heavy ? .44f : WeaponAudio.HasStrike(Id)?.34f:.52f);
                     if (!Impacts.HasWeaponAudio) At(hit, Heavy ? s.heavyHit : s.slice, .79f);
                     return true;
                 case Gesture.Shot:
@@ -76,6 +77,8 @@ namespace GameLab.UI
         void Score(AudioClip fallback)
         {
             notesLeft=0;
+            strikeQueued=accepted;
+            if(clips!=null && !reduced && accepted)SignatureSound(clips,ContactAt);
             if (Impacts?.AssassinSound == true && !InfiniteStrike &&
                 (gesture is Gesture.Blade or Gesture.Shot || gesture == Gesture.Cast && AttackCast ||
                  entry.source.Record.Effect is EffectKey.Block or EffectKey.Crescent or EffectKey.Boost)) return;
@@ -92,7 +95,7 @@ namespace GameLab.UI
                 PlayDue(0);
                 return;
             }
-            if(gems.Count>0)At(.052f,diceLink?s.die:s.bell,diceLink?.39f:.26f);
+            if(gems.Count>0 && linkAccent==0)At(.052f,diceLink?s.die:s.bell,diceLink?.39f:.26f);
             bool sword = Impacts != null && Impacts.Greatsword;
             bool rose = Impacts?.Succubus == true;
             bool authored = sword && Impacts.Steel?.Ready == true;

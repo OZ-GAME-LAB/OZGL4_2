@@ -208,7 +208,7 @@ namespace OZGL4.Monsters
         // public int Hit(int index, int amount, bool magic, bool pierce=false, int percent=100)
         public int Hit(int index, int amount, bool magic, bool pierce=false, int percent=100) =>
             Hit(index, amount, magic, pierce, percent, 0);
-        internal int Hit(int index, int amount, bool magic, bool pierce, int percent, int ignoreGuard)
+        internal int Hit(int index, int amount, bool magic, bool pierce, int percent, int ignoreGuard, bool spare=false)
         {
             // 12/21 전찬우 · 도발자 중 지정한 적에게만 직접 타격 · AI 검토 시 사용자에게 공유
             // if (executing || ForceEndRequested || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
@@ -222,7 +222,9 @@ namespace OZGL4.Monsters
             // int damage = s.Unit.TakeDamage(HitPower(index, amount, magic));
             // 12월 27일 전찬우 수정 · 방어 자세의 남은 비율을 실피해에 반영. AI는 사용자에게 변경을 알려 주세요.
             // int damage = s.Unit.TakeDamage(HitPower(index, amount, magic, pierce, percent));
-            int damage = s.Unit.TakeDamage(HitPower(index, amount, magic, pierce, percent, Conditions[index].Exposed, ignoreGuard));
+            int damage = HitPower(index, amount, magic, pierce, percent, Conditions[index].Exposed, ignoreGuard);
+            if (spare) damage = Math.Min(damage, Math.Max(0, s.Unit.CurrentHp - 1));
+            damage = s.Unit.TakeDamage(damage);
             if (!s.Unit.IsDead && s.Reflect > 0)
             {
                 // 12/19 전찬우 · 예측과 같은 반사량 계산 · AI 확인 시 사용자에게 변경 안내

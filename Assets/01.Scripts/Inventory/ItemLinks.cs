@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // 가방 좌표는 아래가 +Y. 출구와 사선도 아이콘과 함께 시계 방향으로 회전.
-public static class ItemLinks
+public static partial class ItemLinks
 {
     static readonly Vector2Int[] Step = { Vector2Int.down, Vector2Int.right, Vector2Int.up, Vector2Int.left };
     public static bool Direct(BagItem item) => item != null && item.Record.category == ItemCategory.Weapon &&
@@ -31,6 +31,17 @@ public static class ItemLinks
     public static bool Contact(BagItem source,BagItem other)
     {
         if (source==null || other==null || source==other) return false;
+        switch (source.Record.id)
+        {
+            case 11019: return other.Record.category == ItemCategory.Consumable && other.OccupiesLocal(Local(source,1,0) - other.Position);
+            case 11021: return Direct(other) && other.Record.id != 11021 && Beside(source,other);
+            case 13015: return Direct(other) && (other.Record.id is 11018 or 11024 or 11034 || other.Record.manaCost >= 2) && Diagonal(source,other);
+            case 13016: return Shield(other) && Aligned(source,other,false) || CanStagger(other) && Aligned(source,other,true);
+            case 13017: return other.Record.id == 11014 && Touches(source,other);
+            case 13019: return Direct(other) && !LeavesEcho(other) && Aligned(source,other,true);
+            case 13020: return Direct(other) && Touches(source,other);
+            case 13024: return (Direct(other) || other.Record.category == ItemCategory.Consumable) && Touches(source,other);
+        }
         var key=source.Record.Effect;
         if(key==EffectKey.WedgeAmber)return CanStagger(other) && Touches(source,other);
         // 12/19 전찬우 · 빛바랜 조각은 연계 제외 · AI 확인 시 사용자에게 변경 안내
@@ -116,14 +127,19 @@ public static class ItemLinks
     {
         public readonly Vector2Int origin, step;
         public readonly int open, length, distance;
-        public readonly BagItem gate;
+        public readonly BagItem gate, prism, crystal;
+        public readonly int bend;
+        public readonly Vector2Int exit;
+        public Vector2Int CellAt(int index) => bend == 0 || index <= bend
+            ? origin + step * index : origin + step * bend + exit * (index - bend);
 
         public Passage Effect => distance switch {
             1 => Passage.Burn, 2 => Passage.Stagger, >=3 => Passage.Weaken, _ => Passage.None
         };
         public int ExtraStagger => Effect==Passage.Stagger ? 2 : 0;
 
-        internal ProjectilePath(Vector2Int origin, Vector2Int step, int open, int length, BagItem gate, int distance)
+        internal ProjectilePath(Vector2Int origin, Vector2Int step, int open, int length, BagItem gate, int distance,
+            BagItem prism, int bend, Vector2Int exit, BagItem crystal)
         {
             this.origin=origin;
             this.step=step;
@@ -131,6 +147,10 @@ public static class ItemLinks
             this.length=length;
             this.gate=gate;
             this.distance=distance;
+            this.prism=prism;
+            this.bend=bend;
+            this.exit=exit;
+            this.crystal=crystal;
         }
     }
 
@@ -139,30 +159,36 @@ public static class ItemLinks
         if (item==null || item.Record.Effect is not (EffectKey.WindBow or EffectKey.SteelCrossbow)) return default;
         bool bow = item.Record.Effect == EffectKey.WindBow;
         int direction = ((bow ? 3 : 0) + item.QuarterTurns) % 4;
-        var local = new Vector2Int(bow ? 0 : 1, bow ? 1 : 0);
-        var size = new Vector2Int(item.Data.Data.width,item.Data.Data.height);
-        for (int i=0; i<item.QuarterTurns; i++)
+        var origin = Local(item, bow ? 0 : 1, bow ? 1 : 0);
+        var step = Step[direction];
+        var exit = step;
+        int open = 0, length = 0, distance = 0, bend = 0;
+        BagItem gate = null, prism = null, crystal = null;
+        for (var cell = origin + step; bag.IsOpen(cell); cell += exit)
         {
-            local = BagItem.TurnCell(local,size,1);
-            size = new Vector2Int(size.y,size.x);
-        }
-        var origin=item.Position+local;
-        var step=Step[direction];
-        int open=0, length=0, distance=0;
-        BagItem gate=null;
-        for (var cell=origin+step; bag.IsOpen(cell); cell+=step)
-        {
-            var other=bag.ItemAt(cell);
-            if (other!=null && other.Record.Effect!=EffectKey.Gate) break;
-            length++;
-            if (other==null) open++;
-            else if (gate==null)
+            var other = bag.ItemAt(cell);
+            if (other == null) open++;
+            else if (other.Record.Effect == EffectKey.Gate)
             {
-                gate=other;
-                distance=length;
+                if (gate == null) { gate = other; distance = length + 1; }
             }
+            else if (other.Record.id == 15011 && prism == null)
+            {
+                var north = Step[other.QuarterTurns];
+                var east = Step[(other.QuarterTurns + 1) % 4];
+                if (-step != north && -step != east) break;
+                exit = -step == north ? east : north;
+                prism = other;
+                bend = length + 1;
+            }
+            else
+            {
+                if (other.Record.id == 13021 && gate != null) crystal = other;
+                break;
+            }
+            length++;
         }
-        return new ProjectilePath(origin,step,open,length,gate,distance);
+        return new ProjectilePath(origin,step,open,length,gate,distance,prism,bend,exit,crystal);
     }
 
     public static List<BagItem> NearbyWeapons(BagInventory bag,BagItem center)

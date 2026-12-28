@@ -742,10 +742,10 @@ namespace GameLab.UI
             description.text=item.Record.Effect==EffectKey.RemedyPouch
                 ? $"작은 회복약   {item.Bottles} / {d.value}병"
                 : ItemText.Summary(item);
-            status.text=$"점유 {Count(item)}칸     마나 {(item.Awakened?"전부":d.manaCost.ToString())}"+(ItemLinks.Direct(item) || d.Effect==EffectKey.Block ? "     보석 +"+bonus : "");
+            status.text=$"점유 {Count(item)}칸     마나 {(item.Awakened?"전부":d.id==11034?"1~3":d.manaCost.ToString())}"+(ItemLinks.Direct(item) || d.Effect==EffectKey.Block ? "     보석 +"+bonus : "");
             if(d.category==ItemCategory.Gem){
                 int total=0;
-                foreach(var target in Model.Items)if(InventoryActions.Affects(item,target) || ItemLinks.Contact(item,target))total++;
+                foreach(var target in Model.Items)if(InventoryActions.Affects(item,target) || ItemLinks.Contact(item,target) || d.id==13021 && ItemLinks.Shot(Model,target).crystal==item)total++;
                 status.text=$"점유 {Count(item)}칸     효과를 받는 장비 {total}개";
             }
         }

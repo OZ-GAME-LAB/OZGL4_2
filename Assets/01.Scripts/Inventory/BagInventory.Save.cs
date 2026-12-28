@@ -11,6 +11,7 @@ public sealed partial class BagInventory
     {
         cells = openOrder.ToArray(),
         pendingCells = PendingCells,
+        lastMeal = LastMeal.HasValue ? 1 + (int)LastMeal.Value : 0,
         items = items.Select(item => new BagItemSave
         {
             id = item.Data.Data.id,
@@ -71,7 +72,9 @@ public sealed partial class BagInventory
     internal bool RestoreRun(BagSave save, Func<int, ItemData> find)
     {
         if (save?.items == null || !ValidCells(save.cells, save.pendingCells)) return false;
+        if (save.lastMeal != 0 && !Enum.IsDefined(typeof(ItemCategory), save.lastMeal - 1)) return false;
         ResetGrid(save.cells);
+        if (save.lastMeal != 0) LastMeal = (ItemCategory)(save.lastMeal - 1);
         foreach (var entry in save.items)
         {
             if (entry == null) return false;

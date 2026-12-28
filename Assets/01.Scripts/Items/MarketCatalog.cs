@@ -24,7 +24,7 @@ internal sealed class MarketCatalog
 
     internal ItemData[] Weapons(ItemData[] available, int floor, int floors) =>
         ItemSupplyTable.Weapons(available.Where(item => item.Data.category == ItemCategory.Weapon &&
-            WeaponTiers.InSupply(item.Data)), Progress(floor, floors), marketRoll)
+            WeaponTiers.InSupply(item.Data,floor)), Progress(floor, floors), marketRoll)
             .Select(item => StockItem(item, floor, available)).ToArray();
 
     ItemData StockItem(ItemData item, int floor, ItemData[] available)
@@ -40,7 +40,7 @@ internal sealed class MarketCatalog
         int wanted = later ? stockCount.y : stockCount.x;
         int side = Mathf.Clamp(later ? minimumSide.y : minimumSide.x, 3, 12);
         if (Stock == null) bag.ReleasePacts();
-        var pool = available.Where(i => i.Data.category != ItemCategory.Event && WeaponTiers.InSupply(i.Data)).ToArray();
+        var pool = available.Where(i => i.Data.category != ItemCategory.Event && WeaponTiers.InSupply(i.Data,floor)).ToArray();
         if (!TrySelect(pool, wanted, Progress(floor, floors), marketRoll, Stock, out var goods, out var recommendations))
             return null;
         var linked = later ? PreferLink(recommendations, goods, bag, gold, Retail, pending) : null;

@@ -19,6 +19,8 @@ namespace GameLab.UI
         [NonSerialized] public ItemAppearance appearance;
         [NonSerialized] public BagItem source;
         [NonSerialized] public Material effect;
+        [NonSerialized] internal Sprite faces;
+        [NonSerialized] internal InventoryLibrary diceLibrary;
         [NonSerialized] public int rank;
         [NonSerialized] public int magnitude;
     }
@@ -65,6 +67,7 @@ namespace GameLab.UI
         readonly List<TMP_Text> symbols=new();
         readonly List<Image> tiles=new();
         readonly List<Vector2Int> coords=new();
+        internal Vector2Int OpenCell(int index)=>coords[index];
         BagItemView held;
         UiRoot root;
         Image ghost,carried;

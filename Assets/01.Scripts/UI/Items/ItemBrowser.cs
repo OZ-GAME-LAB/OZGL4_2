@@ -19,6 +19,7 @@ namespace GameLab.UI
         public GameObject searchFrame, tierFrame;
         internal Image SelectedIcon=>icons[selected%PageSize];
         public ItemShapeGlyph footprint;
+        ItemShapeGlyph reach;
         public Sprite bookmark;
         public Button previous,next;
         public TMP_Text counter,empty;
@@ -300,9 +301,27 @@ namespace GameLab.UI
             foreach(var cell in BagInventory.ShapeCells(d,Vector2Int.zero))count++;
             stats.texts[1].text=count+"칸";
             if(footprint)footprint.Display(d,stats.texts[1]);
-            stats.texts[3].text=d.Effect is EffectKey.BladeWheel or EffectKey.PulseCore?"장비별":!ItemLinks.CanUse(d)?"패시브":d.manaCost==0?"없음":d.manaCost.ToString();
+            stats.texts[3].text=d.id==11034?"1~3":d.Effect is EffectKey.BladeWheel or EffectKey.PulseCore?"장비별":!ItemLinks.CanUse(d)?"패시브":d.manaCost==0?"없음":d.manaCost.ToString();
+            bool range=d.id is 13015 or 13016 or 13017 or 13019 or 13020 or 13021 or 13024;
+            stats.texts[2].text=range?"효과 범위":"마나";
+            if(range){
+                if(!reach){
+                    reach=new GameObject("Gem range",typeof(RectTransform),typeof(ItemShapeGlyph)).GetComponent<ItemShapeGlyph>();
+                    reach.rectTransform.SetParent(stats.texts[3].transform,false);
+                    reach.raycastTarget=false;
+                }
+                reach.enabled=true;
+                reach.ShowRange(d,stats.texts[3]);
+            }else if(reach && reach.enabled){
+                reach.enabled=false;
+                stats.texts[3].margin=Vector4.zero;
+            }
             stats.texts[4].text="효과";
             stats.texts[5].text=d.effectKey switch {
+                _ when ItemText.HasRoll(d.id)=>"피해 "+ItemText.DamageRange(d,0),
+                _ when d.id==13015=>"마나 −1",_ when d.id is 13016 or 13021=>"그로기 +2",
+                _ when d.id==13017=>"잔열 +1",_ when d.id==13019=>"여운 +1",_ when d.id==13020=>"피해 +4",
+                _ when d.id==13024=>"피해 +3",_ when d.id==15011=>"직각 굴절",
                 "AdjacentAttackBonus" or "ColumnAttackBonus"=>"첫 직격 +"+d.value,
                 "Mana"=>"마나 +"+d.value,
                 "Heal"=>"체력 +"+d.value,

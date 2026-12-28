@@ -121,7 +121,7 @@ namespace GameLab.UI
             var target=item;
             source=null;
             item=null;
-            if(!inventory.Remove(target) || !Allowed){
+            if(!inventory.Feed(target) || !Allowed){
                 Cancel();
                 return;
             }

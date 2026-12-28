@@ -56,6 +56,7 @@ namespace GameLab.UI
                     }
                 }
                 // 월드 접점에서 이미 터진 빛은 명패 아래에 다시 그리지 않는다.
+                SignatureContact(vh,at,size,age,i);
                 if(worldContact && Id!=Gauntlet.Id)continue;
                 if(Id==Gauntlet.Id){
                     float u=1-Pow(1-Clamp01(age/.32f),3);

@@ -24,7 +24,7 @@ namespace OZGL4.BattleCore
         internal event Action<int,MonsterUnit,int> RiposteQueued;
         internal bool ChainReady => adventurer == 6 && !chainSpent && ChainLead != null;
         internal bool CanChain(BagItem item) => ChainReady && (ChainLead != item || ranks.Active) && ItemLinks.Direct(item);
-        internal bool CanPay(BagItem weapon) => actor.CurrentMp >= (weapon.Awakened ? 1 : weapon.Record.manaCost);
+        internal bool CanPay(BagItem weapon) => actor.CurrentMp >= ManaCost(weapon);
 
         readonly MonsterEncounter enemies;
         readonly HashSet<BagItem> spent = new();
@@ -150,6 +150,7 @@ namespace OZGL4.BattleCore
             echo=battle.Turn<=echoUntil?storedEcho:0;
             storedEcho=0;
             if(echo==0)echoPlus=false;
+            BeginForge();
             if (battle.Turn==1)
                 feather=bag.Items.FirstOrDefault(i=>i.Record.Effect==EffectKey.Feather && ItemLinks.HasSpace(bag,i));
             foreach(var die in bag.Items)
@@ -174,13 +175,14 @@ namespace OZGL4.BattleCore
         {
             lastHit=lastShield=0;
             woundedThisTurn=false;
+            forge.counter=0;
             talent.emptyMana = actor.CurrentMp == 0;
             WindBarrier();
             foreach (var target in battle.Enemies)
             {
                 if (target.IsDead) continue;
                 int slot=target.Slot;
-                Extra(slot,Condition(slot).TakeBurn());
+                BurnTick(slot,Condition(slot).TakeBurn());
             }
             if (feather!=null && battle.Enemies.Any(e=>!e.IsDead && enemies.Preview(e.Slot)?.Strike==true))
             {
@@ -193,6 +195,7 @@ namespace OZGL4.BattleCore
         internal void AfterEnemy(EnemyTurnStep step)
         {
             // 적의 직격만 센다. 반사, 자해, 턴 종료 지속 피해는 행동 밖에서 처리된다.
+            ForgeAfterEnemy(step);
             talent.struck |= lastHit > 0 || lastShield > 0;
             if (IsBerserker && lastHit > 0 && step.PlayerDamage > 0)
             {

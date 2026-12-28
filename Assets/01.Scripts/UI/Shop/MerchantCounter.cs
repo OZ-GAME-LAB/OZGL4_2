@@ -198,6 +198,11 @@ namespace GameLab.UI
                 _=>"가방 배치 효과"
             };
             if(d.Effect is EffectKey.PulseCore or EffectKey.BladeWheel)return "발동한 장비의 마나 소모";
+            if(ItemText.HasRoll(d.id)){
+                string label=d.id==11034?"피해":"첫 타 피해";
+                string mana=d.id==11034?"1~3":d.manaCost.ToString();
+                return $"{label} {ItemText.DamageRange(d,item.Enhancement)}     <color=#A1E3E0>마나 {mana}</color>";
+            }
             int value=InventoryActions.BaseAmount(item);
             string stat=d.Effect switch {
                 EffectKey.Block or EffectKey.Crescent => $"기본 방어도 {value}",

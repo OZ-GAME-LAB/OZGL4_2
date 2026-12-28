@@ -16,7 +16,7 @@ namespace GameLab.UI
             if(entry==null || gesture==Gesture.None || !isActiveAndEnabled)return;
             window=rectTransform.rect;
             if(reduced || !accepted){
-                Glow(vh,center,pitch*.58f,tint,.35f*(1-elapsed/duration));
+                if(Id!=11034)Glow(vh,center,pitch*.58f,tint,.35f*(1-elapsed/duration));
                 return;
             }
             float t=elapsed;
@@ -24,7 +24,7 @@ namespace GameLab.UI
                 case Gesture.Shot:Fire(vh,t);break;
                 case Gesture.Pulse:case Gesture.Spin:Sequence(vh,t);break;
                 case Gesture.Blade:
-                    if(InfiniteStrike)break;
+                    if(InfiniteStrike || Id is 11019 or 11020 or 11021 or 11034)break;
                     if(Id==Gauntlet.Id)Punch(vh,t);
                     else if(Heavy || Dagger)Strike(vh,t);
                     else Slash(vh,t* .198f/ContactAt);
@@ -33,7 +33,8 @@ namespace GameLab.UI
                 case Gesture.Cast:Spell(vh,t);break;
                 case Gesture.Drink:Pour(vh,t);break;
             }
-            if(bound && entry.source.Record.WeaponTier >= 2)
+            if(bound)SignatureLight(vh,t);
+            if(bound && Id!=11034 && entry.source.Record.WeaponTier >= 2)
                 TierLight(vh, t, entry.source.Record.WeaponTier);
             if(routed)TracePath(vh,t-BranchStart);
             if(gems.Count>0 && bound && t<.54f)DrawRelay(vh,t);

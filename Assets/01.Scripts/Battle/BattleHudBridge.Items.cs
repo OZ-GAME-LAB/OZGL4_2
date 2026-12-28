@@ -110,7 +110,7 @@ public sealed partial class BattleHudBridge
         if (!Recording && recording) recording.FlushUnclaimed();
         if (!Recording || key is EffectKey.PulseCore or EffectKey.BladeWheel)
         {
-            cue.PlayItem(item,links,path);
+            cue.PlayItem(item,links,path,beat:bound?.Pack?.StrikeBeat ?? default);
             return;
         }
         // 사망한 적도 마지막 접촉은 표시한다. 조준만 했거나 상태만 바꾼 적은 제외한다.
@@ -167,7 +167,7 @@ public sealed partial class BattleHudBridge
         if (bound.Pack.IsBerserker) rage=bound.Pack.StrikeFury;
         // 12/19 전찬우 · 연쇄 타격별 소모 마나 전달 · AI 확인 시 사용자에게 변경 안내
         // cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated);
-        cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated,bound.Pack.StrikeMana);
+        cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated,bound.Pack.StrikeMana,bound.Pack.StrikeBeat);
         detonated = false;
     }
 

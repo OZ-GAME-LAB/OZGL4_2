@@ -29,7 +29,7 @@ public struct ItemRecord
     // 획득·저장은 고유 id로 구분하고 전투 규칙과 해금은 원형을 공유한다.
     public int FamilyId => IsTierWeapon ? weaponFamilyId : id;
     public bool IsTierWeapon => category == ItemCategory.Weapon && weaponFamilyId > 0;
-    public int WeaponTier => IsTierWeapon ? (int)tier + 1 : 0;
+    public int WeaponTier => IsTierWeapon ? (int)tier + 1 : WeaponTiers.SingleRank(id);
     public bool HasWeaponTiers => weaponType is WeaponType.AllTiers or WeaponType.FromTier2 or WeaponType.Tier3Only;
 
     /// <summary>effectKey 글자를 enum 으로 읽은 값. 알아볼 수 없는 글자면 EffectKey.Unknown</summary>

@@ -1102,7 +1102,22 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             {
                 // impacts?.PrepareAttack(item.Data.AttackStyle);
                 impacts?.PrepareAttack(item);
-                if (cue && ItemLinks.Direct(item)) cue.BeginSwing(item, match.Pack.Predict(item, slot), playerPresenter, item.Awakened ? playerStatus.CurrentMp : 0);
+                if (cue && ItemLinks.Direct(item))
+                {
+                    cue.BeginSwing(item, match.Pack.Predict(item, slot), playerPresenter, item.Awakened ? playerStatus.CurrentMp : 0);
+                    if (data.id == 11034 && hud.ContactPoint(IndexOf(slot)) is Vector3 mark)
+                    {
+                        var field = (RectTransform)hud.transform;
+                        var from = PlayerValueOrigin() - Vector2.up * 24;
+                        var rig = playerPresenter.GetComponentInChildren<Animator>();
+                        if (rig && rig.isHuman && rig.avatar && rig.avatar.isValid &&
+                            rig.GetBoneTransform(HumanBodyBones.RightHand) is Transform hand &&
+                            hud.Project(hand.position, out var palm))
+                            from = palm;
+                        var start = field.TransformPoint(from + new Vector2(field.rect.xMin, field.rect.yMax));
+                        cue.AimDice(itemLibrary, mark, start);
+                    }
+                }
                 return;
             }
             UseNow();
@@ -1307,7 +1322,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         // 12/18 전찬우 수정 · 보조 장비 가변 비용과 주머니 안내 · AI 확인 시 사용자에게 변경 안내
         if (bound?.Pack!=null)
         {
-            if (!ItemLinks.CanUse(data)) entry.cost=-1;
+            entry.cost=ItemLinks.CanUse(data) ? bound.Pack.ManaCost(item) : -1;
             if (data.Effect is EffectKey.BladeWheel or EffectKey.PulseCore)
                 entry.cost=bound.Pack.Preview(item,targetSlot).cost;
             entry.detail=data.description;

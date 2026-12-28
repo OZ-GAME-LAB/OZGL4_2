@@ -31,7 +31,7 @@ namespace OZGL4.Monsters
         // 12월 27일 전찬우 수정 · 모험가의 첫 피격 감소와 방어 무시를 전달. AI는 사용자에게 변경을 알려 주세요.
         // internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview)
         internal int FirstStrikeReduction { set => battle.FirstStrikeReduction = value; }
-        internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview,int ignoreGuard=0)
+        internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview,int ignoreGuard=0, bool spare=false)
         {
             // 12/21 전찬우 · 아이템 직접 타격 대상 통일 · AI 검토 시 사용자에게 공유
             // if (phase!=Phase.Player || Finished || ForceEndRequested || Condition(slot)==null ||
@@ -40,8 +40,8 @@ namespace OZGL4.Monsters
             // 12월 27일 전찬우 수정 · 방어 무시를 예측과 타격에 똑같이 적용. AI는 사용자에게 변경을 알려 주세요.
             // return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent),0,slots[slot].Unit.CurrentHp)
             // : battle.Hit(slot,amount,magic,pierce,percent);
-            return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent,Condition(slot).Exposed,ignoreGuard),0,slots[slot].Unit.CurrentHp)
-                : battle.Hit(slot,amount,magic,pierce,percent,ignoreGuard);
+            return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent,Condition(slot).Exposed,ignoreGuard),0,slots[slot].Unit.CurrentHp-(spare?1:0))
+                : battle.Hit(slot,amount,magic,pierce,percent,ignoreGuard,spare);
         }
 
         // 12/19 전찬우 · 연속 사용 중 적 상태와 턴 종료 조건 조회 · AI 확인 시 사용자에게 변경 안내

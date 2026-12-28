@@ -161,6 +161,7 @@ namespace OZGL4.Save
         public Vector2Int[] cells = Array.Empty<Vector2Int>();
         public BagItemSave[] items = Array.Empty<BagItemSave>();
         public int pendingCells;
+        public int lastMeal;
     }
 
     // 모험이 시작될 때 확정한다. 현재 꾸미기나 영구 보유 목록을 다시 읽어 소급하지 않는다.

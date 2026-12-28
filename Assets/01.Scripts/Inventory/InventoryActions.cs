@@ -50,7 +50,7 @@ public sealed class InventoryActions
                 case "AdjacentAttackBonus" when other.Record.category == ItemCategory.Weapon:
                     if (Math.Abs(p.x-point.x) + Math.Abs(p.y-point.y) == 1) return true;
                     break;
-                case "RowBlockBonus" when other.Record.effectKey == "Block":
+                case "RowBlockBonus" when ItemLinks.Shield(other):
                     if (p.y == point.y) return true;
                     break;
                 case "ColumnAttackBonus" when other.Record.category == ItemCategory.Weapon:

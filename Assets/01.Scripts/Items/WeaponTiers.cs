@@ -20,7 +20,16 @@ public static class WeaponTiers
     }
 
     // 계열마다 후보 하나만 넣어 티어 수가 많은 무기의 가중치가 늘지 않게 한다.
-    public static bool InSupply(ItemRecord item) => !item.IsTierWeapon;
+    // 독립형 무기는 원형이나 다른 티어를 생성하지 않는다.
+    internal static int SingleRank(int id) => id switch { 11027 => 2, 11029 or 11031 => 3, _ => 0 };
+    public static bool InSupply(ItemRecord item, int floor = 0)
+    {
+        if (item.IsTierWeapon) return false;
+        int rank = SingleRank(item.id);
+        if (rank == 0) return true;
+        long depth = (RunMode.Loop - 1L) * 15 + floor;
+        return RunMode.Endless && floor > 0 && depth >= (rank == 2 ? 4 : 11);
+    }
 
     internal static ItemData Supply(ItemData source, int floor, NodeType node, System.Random random)
     {

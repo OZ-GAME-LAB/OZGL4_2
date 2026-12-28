@@ -392,7 +392,7 @@ namespace GameLab.UI
                 if (accentHit) accentHit = Sound("KnightStagger");
                 else { impact = Sound("KnightStagger"); gain *= 1.45f; }
             }
-            ui.PlayAccent(impact, gain * body);
+            ui.PlayAccent(impact, gain * body * WeaponAudio.ImpactBlend(id));
             if (set != null)
                 monsterSounds.Play(ui, set, focus, magic, arrow, heavy || dive, id == Gauntlet.Id);
             else if (material != null)

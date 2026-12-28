@@ -22,12 +22,14 @@ namespace OZGL4.BattleCore
 
             // 12/19 전찬우 · 일반 장비 비용과 건틀렛당 1마나 확보 · AI 확인 시 사용자에게 변경 안내
             internal int gloves, fixedCost;
+            internal BattlePack owner;
+            internal bool core;
             internal bool MayAwaken => gloves>0 || Options!=null && Options.Any(g=>g.Any(w=>w.Awakened));
 
             internal (int minimum,int count,int rebate) Budget(int discount,BagItem rolled)
             {
                 int count=gloves+(rolled?.Awakened==true?1:0);
-                int normal=fixedCost+(rolled!=null && !rolled.Awakened?rolled.Record.manaCost:0);
+                int normal=fixedCost+(rolled!=null && !rolled.Awakened?owner.ManaCost(rolled,core):0);
                 int rebate=steps.Count>1 ? Math.Min(discount,Math.Max(0,normal-(count==0?1:0))) : 0;
                 return (normal-rebate+count,count,rebate);
             }
@@ -51,7 +53,7 @@ namespace OZGL4.BattleCore
 
         public Plan Preview(BagItem item,int slot)
         {
-            var plan=new Plan();
+            var plan=new Plan { owner=this, core=item?.Record.Effect==EffectKey.PulseCore };
             if (stopped || battle.Phase!=BattlePhase.PlayerTurn || bag.IsExpanding ||
                 item==null || bag.Find(item.Uid)!=item) { plan.error="지금은 사용할 수 없어.";return plan; }
             var d=item.Record;
@@ -72,7 +74,7 @@ namespace OZGL4.BattleCore
                     plan.steps.Add(node);
                     // plan.cost+=node.Record.manaCost;
                     if(node.Awakened)plan.gloves++;
-                    else plan.fixedCost+=node.Record.manaCost;
+                    else plan.fixedCost+=ManaCost(node,true);
                 }
                 if (plan.Valid && plan.steps.Count==0)
                     plan.error=nodes.Count==0?"화살촉 앞에 장비나 관을 연결해 줘.":
@@ -92,7 +94,7 @@ namespace OZGL4.BattleCore
                 plan.steps.Add(item);
                 // plan.cost=d.manaCost;
                 if(item.Awakened)plan.gloves++;
-                else plan.fixedCost=d.manaCost;
+                else plan.fixedCost=ManaCost(item);
             }
             // 12/19 전찬우 · 비상 주머니 사용 조건과 미리보기 통일 · AI 확인 시 사용자에게 변경 안내
             if(d.Effect==EffectKey.RemedyPouch)
@@ -117,6 +119,7 @@ namespace OZGL4.BattleCore
 
         public int Guard(BagItem item,List<BagItem> links=null)
         {
+            if (item.Record.id==12010) return InventoryActions.BaseAmount(item) + 3*Heat;
             int amount=InventoryActions.BaseAmount(item) + ShieldBonus(item, false);
             if (item.Record.Effect==EffectKey.Crescent)
                 return amount+(guarded?item.Record.value:0);
@@ -188,6 +191,7 @@ namespace OZGL4.BattleCore
         bool ResolveSteps(BagItem source, int slot, Plan plan, int turn)
         {
             int used = 0, paid = 0;
+            bool threwDice = false;
             bool core = source.Record.Effect == EffectKey.PulseCore;
             // 건틀렛이 쓰는 마나를 확정할 때만 추첨을 앞당김. 룰렛 사용 처리는 발동 시점에만
             BagItem rolled=projection?.RolledWeapon;
@@ -215,7 +219,7 @@ namespace OZGL4.BattleCore
                 }
                 // int cost = step.Record.manaCost;
                 // if (core && used == 1) cost = Math.Max(1 - paid, cost - source.Record.value);
-                int cost=step.Record.manaCost;
+                int cost=ManaCost(step,core);
                 if(step.Awakened)
                 {
                     // 같은 건틀렛도 발동당 1마나, 마지막 발동에 잔여분 합산
@@ -248,7 +252,9 @@ namespace OZGL4.BattleCore
                 StrikeFury=0;
                 StrikeMana=step.Awakened?cost:0;
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links);
-                var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost);
+                StrikeBeat = PrepareBeat(step,source==step);
+                var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost, source==step, core);
+                if (step.Record.category == ItemCategory.Consumable) ArmCitrine(step,links);
                 if (step.Record.category == ItemCategory.Weapon)
                 {
                     coreWeapon |= core;
@@ -256,10 +262,11 @@ namespace OZGL4.BattleCore
                 }
                 if (projection != null)
                 {
-                    if (projection.CompleteStep(new StepForecast(node, step, cost, links, path), echo, enemies)) break;
+                    if (projection.CompleteStep(new StepForecast(node, step, cost, links, path, StrikeBeat), echo, enemies)) break;
                     continue;
                 }
                 // 이번 타격과 보석 연계 정산 후 각성
+                threwDice |= step.Record.id == 11034;
                 Absorbed=awaken ? bag.Awaken(step) : null;
                 if(Absorbed!=null)StrikeReward=step;
                 Triggered?.Invoke(step, links, path);
@@ -267,6 +274,9 @@ namespace OZGL4.BattleCore
                 battle.ItemComplete();
             }
             // 12/26 전찬우 · 코어·룰렛과 건틀렛의 소모량을 확정한 뒤에만 환급. AI 검토 시 사용자에게 공유.
+            // 한 번에 결제한 연계는 예고한 눈으로 끝까지 처리한다. 미리보기에서는 난수를 쓰지 않는다.
+            if (threwDice && projection == null && battle.Turn == turn && battle.Phase == BattlePhase.PlayerTurn && !stopped)
+                RollWager();
             if (refundDue && battle.Turn==turn)
             {
                 refundDue=false;
@@ -280,23 +290,25 @@ namespace OZGL4.BattleCore
             return used > 0;
         }
 
-        ItemLinks.ProjectilePath Apply(BagItem item,int slot,int percent,List<BagItem> links,int cost)
+        ItemLinks.ProjectilePath Apply(BagItem item,int slot,int percent,List<BagItem> links,int cost,bool manual,bool core)
         {
             var d=item.Record;
             if (ItemLinks.Direct(item) || d.Effect==EffectKey.Pierce)
                 // return Attack(item,slot,percent,links);
-                return Attack(item,slot,percent,links,cost);
+                return Attack(item,slot,percent,links,cost,manual,core);
             int amount=InventoryActions.BaseAmount(item);
             switch(d.Effect)
             {
                 case EffectKey.Block:
                 case EffectKey.Crescent:
                     int block = Guard(item,links);
-                    ShieldBonus(item, true);
+                    if (d.id==12010) forge.heat=0;
+                    else ShieldBonus(item, true);
                     if (projection == null) battle.ItemBlock(block);
                     else projection.Block += block;
                     spent.UnionWith(links);
-                    guarded|=d.Effect==EffectKey.Block;
+                    ArmShield(item,links);
+                    guarded|=ItemLinks.Shield(item);
                     solar|=d.id==12005;
                     silver|=d.id==12003;
                     break;

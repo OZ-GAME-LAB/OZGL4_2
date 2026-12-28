@@ -71,7 +71,30 @@ internal static class ItemSupplyTable
         {15007, (26, Season.Any,    3, 100)}, // 달샘 등불
         {15008, (16, Season.Any,    2,  95)}, // 비상 주머니
         {15009, (12, Season.Any,    1,  70)}, // 도박사의 주사위
-        {15010, (32, Season.Any,    3,  95)}  // 칼날 룰렛
+        {15010, (32, Season.Any,    3,  95)}, // 칼날 룰렛
+        {11018, (14, Season.Early, 1,  90)}, // 양면 단검
+        {11019, (22, Season.Middle, 2,  85)}, // 실밥 가위
+        {11020, (16, Season.Early, 1,  65)}, // 포획 작살
+        {11021, (18, Season.Middle, 2,  75)}, // 여진 쐐기
+        {11023, (20, Season.Middle, 2,  90)}, // 잿불 풀무
+        {11024, (22, Season.Middle, 2,  70)}, // 세 자매의 홀
+        {11025, (14, Season.Early, 1,  75)}, // 허기진 송곳
+        {11026, (12, Season.Early, 1, 105)}, // 끝불검
+        {11027, (14, Season.Early, 1, 100)}, // 성벽검
+        {11029, (26, Season.Middle, 2,  75)}, // 갈래거울
+        {11030, (16, Season.Early, 1,  85)}, // 화덕 갈퀴
+        {11031, (22, Season.Middle, 2,  80)}, // 되치기 망치
+        {11034, (19, Season.Middle, 2,  75)}, // 사슬 주사위
+        {12008, (16, Season.Any,   2,  90)}, // 바늘받이 방패
+        {12010, (18, Season.Any,   2,  85)}, // 대장장이 앞치마
+        {13015, (18, Season.Any,   2,  80)}, // 흐린 오팔
+        {13016, (18, Season.Any,   2,  90)}, // 십자 비취
+        {13017, (18, Season.Any,   2,  80)}, // 불씨 석류석
+        {13019, (20, Season.Any,   2,  80)}, // 물결 월장석
+        {13020, (20, Season.Any,   2,  75)}, // 혈석
+        {13021, (18, Season.Any,   2,  75)}, // 화살 수정
+        {13024, (18, Season.Any,   2,  80)}, // 금간 황수정
+        {15011, (14, Season.Any,   2,  80)}, // 굴절 프리즘
     };
 
     internal static bool Loot(int id, out int grade, out int weight)
