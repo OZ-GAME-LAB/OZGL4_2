@@ -22,6 +22,24 @@ namespace GameLab.UI.Details
             var arrow = Field<TMP_Text>(road.ledger.transform, "To");
             var arrowHome = new OriginalRect(arrow);
             var odds = new LabelLayout(road.terms);
+            var hintColor = road.note.color;
+            var resultColor = road.summary.color;
+            var ledgerShade = Accent(road.terms.transform.parent, "Odds shadow", 1030, 99, (m, t) =>
+            {
+                m.Glow(0, 0, 515, 49, new Color32(5, 9, 24, 255));
+                m.Glow(0, 0, 398, 38, new Color32(5, 9, 24, 255), .92f);
+            });
+            Place(ledgerShade, 1245, 805, 1030, 99);
+            ledgerShade.transform.SetSiblingIndex(road.terms.transform.GetSiblingIndex());
+            float span = 0;
+            var payout = Accent(page, "Returned coins", 752, 144, (m, t) =>
+            {
+                m.Glow(0, 0, 376, 72, new Color32(5, 15, 38, 255));
+                m.Glow(0, 0, 257, 52, new Color32(6, 16, 39, 255), .87f);
+                GiltEnds(m, 0, span + 72, 126, new Color32(238, 204, 139, 202));
+            });
+            Place(payout, 1245, 571, 752, 144);
+            var coin = Badge(page, "Remaining gold", road.purse.texture, 49, 49);
             var tokens = road.kept;
             var prizes = road.possible;
             var fields = new[]
@@ -170,7 +188,8 @@ namespace GameLab.UI.Details
                     return;
                 }
 
-                Place(road.terms, 1245, 584, 1006, 45);
+                road.terms.color = new Color32(255, 232, 177, 255);
+                Place(road.terms, 1245, 805, 1006, 45);
                 Fit(road.terms, 23, 19);
                 // The current game's coin flight starts at this point.
                 Place(road.purse, 959, 690, 77, 77);
@@ -221,6 +240,20 @@ namespace GameLab.UI.Details
                     wasDone = done;
                     if (open || arranged == done)
                         Arrange(!done);
+                    bool cash = done && !road.ActiveEvent.jackpot;
+                    road.note.color = new Color32(255, 231, 196, 255);
+                    road.summary.color = cash ? new Color32(255, 226, 166, 255) : resultColor;
+                    ledgerShade.Show(arranged);
+                    payout.Show(cash);
+                    Set(coin, cash);
+                    if (cash)
+                    {
+                        span = road.summary.GetPreferredValues(road.summary.text).x * .5f;
+                        payout.SetVerticesDirty();
+                        coin.texture = road.purse.texture;
+                        coin.uvRect = road.purse.uvRect;
+                        Place(coin, 1245 + 32 - span - 46, 571, 49, 49);
+                    }
                     if (arranged)
                     {
                         var source = road.ActiveEvent;
@@ -272,6 +305,11 @@ namespace GameLab.UI.Details
                         water[j].SetVerticesDirty();
                     }
                 }
+            }, () =>
+            {
+                ledgerShade.Show(false);
+                road.note.color = hintColor;
+                road.summary.color = resultColor;
             });
         }
     }

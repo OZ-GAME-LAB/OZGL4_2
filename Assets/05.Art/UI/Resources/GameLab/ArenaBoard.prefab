@@ -1536,7 +1536,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5712302659033889004}
   - component: {fileID: 7420267950090140283}
-  - component: {fileID: 1839339725228131064}
+  - component: {fileID: 7810820434551912241}
   m_Layer: 0
   m_Name: "\uC778\uC7A5"
   m_TagString: Untagged
@@ -1561,7 +1561,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -183, y: 233}
-  m_SizeDelta: {x: 61, y: 61}
+  m_SizeDelta: {x: 55, y: 55}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7420267950090140283
 CanvasRenderer:
@@ -1571,7 +1571,7 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2820128174791443931}
   m_CullTransparentMesh: 1
---- !u!114 &1839339725228131064
+--- !u!114 &7810820434551912241
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1580,27 +1580,24 @@ MonoBehaviour:
   m_GameObject: {fileID: 2820128174791443931}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 1, g: 0.9607843, b: 0.8745098, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -3362416795525631333, guid: 90d00ff28aa6d1041a011c9c96155bed, type: 3}
-  m_Type: 0
-  m_PreserveAspect: 1
-  m_FillCenter: 1
-  m_FillMethod: 4
-  m_FillAmount: 1
-  m_FillClockwise: 1
-  m_FillOrigin: 0
-  m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_Texture: {fileID: 2800000, guid: 1a24c56505db18b44a4c9d8da7f8f336, type: 3}
+  m_UVRect:
+    serializedVersion: 2
+    x: 0.27209944
+    y: 0.6721915
+    width: 0.21961325
+    height: 0.29281768
 --- !u!1 &2914299236203629244
 GameObject:
   m_ObjectHideFlags: 0
@@ -1716,7 +1713,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.9137255, g: 0.7490196, b: 0.5058824, a: 1}
+  m_fontColor: {r: 1, g: 0.8862745, b: 0.6509804, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:

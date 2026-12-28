@@ -279,21 +279,30 @@ namespace GameLab.UI
             modeGlow=Trim(pane,BagTrim.Style.Pool,103,39,205,78,"ECAD514A");
             modeGem=Ink(pane,178,39,9,9,"ECC786").rectTransform;modeGem.localEulerAngles=Vector3.forward*45;
             list.gameObject.SetActive(false);
+            MakeLeave();
+        }
+        void MakeLeave()
+        {
             var leave=Screen("나가기 확인","04030BAC",out closeLeave);
-            var box=Ink(leave,960,540,772,354,"1E1413");box.raycastTarget=true;
-            Trim(box.transform,BagTrim.Style.Wash,386,111,771,222,"533523DB");
-            Trim(box.transform,BagTrim.Style.Inlay,386,177,772,354,"FFFFFF");
-            Label(box.transform,"변경한 내용이 있어.",386,88,620,78,37,"FFF0D5",true);
-            Label(box.transform,"지금 돌아가면 저장하지 않은 꾸미기가 사라져.",386,156,675,62,24);
+            var box=Ink(leave,960,540,806,398,"FFFAF5");
+            box.raycastTarget=true;
+            // Leave the centre strip open between the two 300 px borders at 120 reference PPU.
+            PanelOrnaments.Slice(box,"Exit",.54f);
+            box.gameObject.AddComponent<OrnamentedFrame>().centerPixels=new Vector2(206,0);
+            Trim(box.transform,BagTrim.Style.Pool,403,143,615,228,"49396544");
+            PanelOrnaments.Wings(box.transform,403,229,184,8,"E7B47392");
+            Ink(box.transform,403,229,6,6,"EFC989").rectTransform.localEulerAngles=Vector3.forward*45;
+            Label(box.transform,"변경한 내용이 있어.",403,116,620,78,37,"FFF0D5",true);
+            Label(box.transform,"지금 돌아가면 저장하지 않은 꾸미기가 사라져.",403,183,675,62,24,"ECDCCE");
             Button Command(string words,float x,Sprite face){
-                var hit=Ink(box.transform,x,263,300,74,"FFFFFF");hit.name=words;hit.sprite=face;
+                var hit=Ink(box.transform,x,285,300,74,"FFFFFF");hit.name=words;hit.sprite=face;
                 var caption=Label(hit.transform,words,150,36,277,54,23,"FFF0CA");
                 var btn=Click(hit);Hover(btn,Trim(hit.transform,BagTrim.Style.Pool,150,36,418,103,"FFB855"));
                 hit.gameObject.AddComponent<ButtonSurface>().caption=caption;
                 return btn;
             }
-            discard=Command("저장하지 않고 나가기",228,FindArt("Kit2secondary.278.74"));
-            stay=Command("계속 꾸미기",544,normal);
+            discard=Command("저장하지 않고 나가기",245,FindArt("Kit2secondary.278.74"));
+            stay=Command("계속 꾸미기",561,normal);
             leave.gameObject.SetActive(false);
         }
     }

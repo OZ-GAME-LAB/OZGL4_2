@@ -69,10 +69,32 @@ namespace GameLab.UI.Details
                 m.Glint(x - 5, y + 12, 21, light * .79f, Amber);
         }
 
+        static void GiltEnds(Inlay m, float x, float gap, float length, Color gold)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var start = x + side * gap;
+                m.Line(At(start, 0), At(start + side * length, 0), 1.6f, gold, Fade(gold, 0));
+                m.Bead(start, 0, 3, gold);
+            }
+        }
+
         void FitBouts(ArenaBoard board)
         {
             var chart = Field<RectTransform>(board, "대진표/승리 보상");
             LineLeather(chart.parent);
+            var venue = board.Venue;
+            var earnings = board.Earnings;
+            var trim = Accent(venue.transform.parent, "Duel", 550, 56, (m, t) =>
+                GiltEnds(m, 0, board.HeaderWidth * .5f + 9, 80, new Color32(234, 181, 113, 168)),
+                0, venue.rectTransform.anchoredPosition.y);
+            var chest = Accent(earnings.transform.parent, "Prize pool", 530, 68, (m, t) =>
+            {
+                m.Glow(0, 0, 251, 34, new Color32(171, 98, 49, 255), .28f);
+                float gap = earnings.GetPreferredValues(earnings.text).x * .5f + 19;
+                GiltEnds(m, 0, gap, 55, new Color32(222, 183, 119, 192));
+            }, 0, earnings.rectTransform.anchoredPosition.y);
+            chest.transform.SetSiblingIndex(earnings.transform.GetSiblingIndex());
             var state = Field<TMP_Text>(chart, "현재 체력");
             var legal = Field<TMP_Text>(chart, "안내");
             Inlay hp = null;
@@ -119,7 +141,7 @@ namespace GameLab.UI.Details
                 var glow = Field<RawImage>(original, "fx-halo");
                 var enemy = Field<Image>(row, "상대");
                 var label = progressLabels[j] = Field<TMP_Text>(row, "경기");
-                wash.color = Fade(wash.color, .26f);
+                wash.color = new Color32(149, 57, 54, 64);
                 glow.color = Fade(glow.color, .34f);
                 blazes[j] = new Polish(this, enemy);
                 Fit(label, 21, 18);
@@ -132,6 +154,8 @@ namespace GameLab.UI.Details
                     bool chosen = original.gameObject.activeSelf;
                     if (chosen)
                     {
+                        m.Glow(180, 0, 68, 21, new Color32(225, 135, 50, 255), .3f);
+                        GiltEnds(m, 180, 52, 15, new Color32(251, 196, 108, 217));
                         float hit = Part(t, .21f, 1);
                         for (int k = -1; k <= 1; k += 2)
                         {
@@ -165,6 +189,8 @@ namespace GameLab.UI.Details
 
                 if (open || current != previous)
                 {
+                    trim.SetVerticesDirty();
+                    chest.SetVerticesDirty();
                     previous = current;
                     start = Time.unscaledTime;
                     for (int j = 0; j < 3; j++)

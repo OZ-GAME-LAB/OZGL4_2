@@ -131,33 +131,36 @@ namespace GameLab.UI.Details
             float start = 0;
             var limit = Text(page, "Duration", road.story, 369, 42, 23, Quiet);
             var maximum = Text(page, "Mana", road.summary, 367, 60, 39, Linen);
-            var change = Text(page, "Gain", road.summary, 377, 69, 46, Pearl);
-            var name = Text(page, "Offered item", road.story, 380, 44, 22, Linen);
+            var change = Text(page, "Gain", road.summary, 377, 69, 46, new Color32(174, 234, 248, 255));
+            var name = Text(page, "Offered item", road.story, 380, 44, 22, new Color32(242, 216, 181, 255));
             float xText = 1437;
-            Place(limit, xText, 357, 369, 42);
-            Place(maximum, xText, 420, 367, 60);
-            Place(change, xText, 499, 377, 69);
-            Place(name, xText, 589, 380, 44);
+            Place(limit, xText, 407, 369, 42);
+            Place(maximum, xText, 480, 367, 60);
+            Place(change, xText, 559, 377, 69);
+            Place(name, xText, 660, 380, 44);
             var plaque = Accent(page, "Hearth rules", 818, 442, (m, t) =>
             {
-                m.Divide(0, 0, 286, Amber, .72f);
-                m.Rule(0, 190, 804, Amber, .55f);
-                m.Rule(0, -190, 804, Amber, .55f);
-                m.Bead(0, 190, 3.2f, Amber);
-                m.Bead(0, -190, 3.2f, Amber);
-                m.Rule(192, -73, 276, Amber, .65f);
+                m.Glow(-205, 0, 237, 214, new Color32(33, 98, 153, 255), .31f);
+                m.Divide(0, 0, 313, Amber, .72f);
+                m.Rule(0, 208, 827, Amber, .55f);
+                m.Rule(0, -208, 827, Amber, .55f);
+                m.Bead(0, 208, 3.2f, Amber);
+                m.Bead(0, -208, 3.2f, Amber);
+                m.Rule(197, -80, 284, Amber, .65f);
                 float step = Part(t, .31f, .86f);
-                m.Glint(99 + 182 * Ease(step), -73, 87, Rise(step) * .89f, Honey);
-                m.Spark(272, -73, 8, Rise(Part(t, .66f, 1)));
+                m.Glint(102 + 187 * Ease(step), -80, 87, Rise(step) * .89f, Honey);
+                m.Spark(280, -80, 8, Rise(Part(t, .66f, 1)));
             });
-            Place(plaque, 1245, 473, 817, 545);
+            Place(plaque, 1245, 533, 846, 445);
             plaque.transform.SetSiblingIndex(road.manaDrop.transform.GetSiblingIndex());
             // Trim the guard band between atlas rows. Enlarge only the active tile, never its neighbours.
             {
                 var region = road.manaDrop.uvRect;
                 region.yMin += region.height * .049f;
                 road.manaDrop.uvRect = region;
-                Place(road.manaDrop, 1040, 473, 304, 289);
+                var atlas = road.manaDrop.texture;
+                float height = 324 * (region.height * atlas.height) / (region.width * atlas.width);
+                Place(road.manaDrop, 1040, 533, 324, height);
             }
 
             var sparkle = Accent(road.manaDrop.transform, "Mana glint", 212, 176, (m, t) =>

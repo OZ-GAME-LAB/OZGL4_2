@@ -175,10 +175,6 @@ namespace GameLab.UI
                 notice = "연습용 재봉실   "+Threads.Balance+"개";
             },true,true);
             Key(8,"닫기",()=>{},true,false,false);
-#if UNITY_EDITOR
-            if (atTitle && Root.popupLayer.GetComponentInChildren<MemoryLoom>(true) is MemoryLoom loom && loom.IsExample)
-                Key(9,"해금 목록 예시",()=>loom.PreviewUnlocks());
-#endif
             if (atTitle) Key(10,"무한 모드 준비 테스트",()=>BeginEndless(new AdventurePreparation(3,3,true)));
             if (onMap)
             {

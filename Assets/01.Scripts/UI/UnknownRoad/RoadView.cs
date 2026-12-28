@@ -310,7 +310,8 @@ namespace GameLab.UI
             }
             collect.gameObject.SetActive(e.done);
             Position(collect, center, sign ? 755 : y);
-            Position(summary, center, sign ? 530 : e.kind == Enchant ? 695 : 764);
+            bool cash = e.kind == Well && e.done && !e.jackpot;
+            Position(summary, cash ? center + 32 : center, cash ? 571 : sign ? 530 : e.kind == Enchant ? 695 : 764);
             summary.gameObject.SetActive(e.done);
             Position(footer, center, sign ? (e.done ? 633 : 891) : 966);
             footer.text = e.Paid > 0 ? $"{Gold($"내 골드 −{e.Paid} G")}     ·     경험치 +6" :
@@ -321,7 +322,7 @@ namespace GameLab.UI
             threadLoss.gameObject.SetActive(e.kind==Thread && !e.done);
             note.gameObject.SetActive(!e.done && e.kind is not (Enchant or Gems));
             note.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, sign ? 610 : 1081);
-            Position(note, center, sign ? 682 : e.kind == Thread ? 783 : e.kind == Meal ? 777 : 805);
+            Position(note, center, e.kind == Well ? 583 : sign ? 682 : e.kind == Thread ? 783 : e.kind == Meal ? 777 : 805);
             switch (e.kind)
             {
                 case Enchant: Forge(); break;

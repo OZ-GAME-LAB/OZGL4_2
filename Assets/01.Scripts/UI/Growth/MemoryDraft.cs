@@ -12,12 +12,6 @@ namespace GameLab.UI
             0=>100+n*4,1=>n*5,2=>n*10,4=>12+n,5=>3+n,7=>n*10,9=>n+1,_=>n
         };
         internal int Balance{ get; private set; }=100;
-        internal bool SpendExample(int cost)
-        {
-            if (Spent != 0 || cost <= 0 || cost > Balance) return false;
-            Balance -= cost;
-            return true;
-        }
         internal int Spent{ get; private set; }
         internal int Left=>Balance-Spent;
         internal readonly int[] level=new int[10],saved=new int[10];

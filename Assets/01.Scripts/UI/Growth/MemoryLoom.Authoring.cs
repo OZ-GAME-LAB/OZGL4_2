@@ -9,6 +9,46 @@ using A=TMPro.TextAlignmentOptions;
 
 namespace GameLab.UI
 {
+    internal static class PanelOrnaments
+    {
+        internal static void Slice(Image frame,string name,float scale)
+        {
+            var path="Assets/05.Art/UI/Leather/"+name+"Panel.asset";
+            var sprite=AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if(!sprite || sprite.border==Vector4.zero)throw new System.InvalidOperationException(path);
+            frame.sprite=sprite;
+            frame.type=Image.Type.Sliced;
+            frame.pixelsPerUnitMultiplier=1/scale;
+        }
+
+        internal static RoadShade[] Wings(Transform parent,float x,float y,float length,float gap,string hex)
+        {
+            ColorUtility.TryParseHtmlString("#"+hex,out var tint);
+            var rays=new RoadShade[2];
+            for(int i=0;i<2;i++){
+                int side=i==0?-1:1;
+                var host=new GameObject("Gilt rule",typeof(RectTransform));
+                SceneManager.MoveGameObjectToScene(host,parent.gameObject.scene);
+                var line=rays[i]=host.AddComponent<RoadShade>();
+                line.raycastTarget=false;
+                line.start=tint;line.end=new Color(tint.r,tint.g,tint.b,0);
+                var r=line.rectTransform;
+                r.SetParent(parent,false);
+                r.anchorMin=r.anchorMax=Vector2.up;
+                r.anchoredPosition=new Vector2(x+side*(gap+length/2),-y);
+                r.sizeDelta=new Vector2(length,1.6f);
+                if(side<0)r.localRotation=Quaternion.Euler(0,0,180);
+                var gem=new GameObject("Point",typeof(RectTransform)).AddComponent<Image>();
+                gem.raycastTarget=false;gem.color=tint;
+                gem.rectTransform.SetParent(r,false);
+                gem.rectTransform.sizeDelta=new Vector2(4.3f,4.3f);
+                gem.rectTransform.anchoredPosition=new Vector2(-length/2,0);
+                gem.rectTransform.localRotation=Quaternion.Euler(0,0,45);
+            }
+            return rays;
+        }
+    }
+
     public sealed partial class MemoryLoom
     {
         const string Folder="Assets/05.Art/UI/";
@@ -103,9 +143,10 @@ namespace GameLab.UI
             var field=Trim(p,BagTrim.Style.Pool,x,y,w,h,"C48A4008");field.name=line;
             var light=Box(field.transform,"Selected",w/2,h/2,w,h);
             Trim(light,BagTrim.Style.Pool,w*.5f,h*.76f,w*1.08f,h*.91f,"FFB74435");
-            Line(light,w*.5f,h-1,w,"FDD48AFF");
+            Line(light,w*.5f,h-1,382,"FDD48AFF");
             Fill(light,w*.5f,h-1,6,6,"FFE3A3").rectTransform.localRotation=Quaternion.Euler(0,0,45);
-            var text=Label(field.transform,line,w/2,h*.5f,w-8,h-5,size,"FEEAC7",true);
+            PanelOrnaments.Wings(light,w/2,h/2,73,96,"E1B475AD");
+            var text=Label(field.transform,line,w/2,h*.5f-3,w-8,h-5,size,"FEEAC7",true);
             return new Tab{button=Click(field),text=text,highlight=light.gameObject};
         }
         CanvasGroup Shade(string name,string hex){
@@ -116,6 +157,14 @@ namespace GameLab.UI
         {
             var g=Box(parent,shape.ToString(),x,y,w,h).gameObject.AddComponent<TitleRelief>();
             g.raycastTarget=false;g.shape=shape;return g;
+        }
+        static readonly string[] headings={"전투 능력","모험 준비"};
+        void MakeTabs()
+        {
+            tabs=new Tab[headings.Length];
+            for(int i=0;i<tabs.Length;i++)
+                tabs[i]=Menu(board,headings[i],279+484*i,65,468,80,30);
+            Fill(board,521,64,1.3f,30,"E6B56562");
         }
         void Build(Scene scene)
         {
@@ -148,12 +197,9 @@ namespace GameLab.UI
             guard.blocksRaycasts=false;guard.interactable=false;copy.SetActive(true);
 
             board=Box(page,"Embroidery",1265,576,1042,922);
-            string[] headings={"전투 능력","모험 준비","아이템 해금"};
             Line(board,521,105,1110);
-            for(int i=0;i<tabs.Length;i++)
-                tabs[i]=Menu(board,headings[i],199+322*i,65,319,80,30);
-            step=Box(board,"Upgrades",521,461,1042,922).gameObject;
-            var p=step.transform;
+            MakeTabs();
+            var p=Box(board,"Upgrades",521,461,1042,922);
             weave=Metal(p,TitleRelief.Shape.Weave,521,193,1100,100);
             for(int i=0;i<2;i++)sections[i]=Box(p,headings[i],521,461,1042,922).gameObject;
             for(int i=0;i<rows.Length;i++)MakeRow(i);
@@ -187,8 +233,6 @@ namespace GameLab.UI
             Icon(cost.transform,11,24,28,32);
             fee=Label(cost.transform,"",65,28,44,39,23,"FFD89C");
 
-            BuildCatalogue();
-            notice=Label(board,"",521,697,900,39,20,"EACB9C");
             Line(board,521,724,1074,"E6BD8199");
             var pocket=Box(board,"Thread balance",232,790,460,54);
             var group=pocket.gameObject.AddComponent<HorizontalLayoutGroup>();

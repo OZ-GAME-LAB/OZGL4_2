@@ -8,18 +8,12 @@ namespace GameLab.UI
 {
     public sealed partial class MemoryLoom
     {
-        void Icon(Transform p,int i,float x,float y,float size){
-
+        RawImage Icon(Transform p,int i,float x,float y,float size)
+        {
             var raw=Art(p,"Growth/ThreadIcons",x,y,size,size);
-            var centers=new Vector2[]{
-                new(204,197),new(553,197),new(901,185),new(1257,206),
-                new(203,532),new(558,536),new(904,530),new(1252,539),
-                new(195,871),new(550,870),new(901,865),new(1276,874)
-            };
-            Vector2 center=centers[i];
-            int z=i==2?335:i==6||i==9||i==10?324:318;
-            raw.uvRect=new Rect((center.x-z/2f)/1448,1-(center.y+z/2f)/1086,z/1448f,z/1086f);
+            raw.uvRect=ThreadRegion(i);
             raw.color=new Color(1,.96f,.89f,1);
+            return raw;
         }
         void MakeRow(int i)
         {
@@ -56,15 +50,23 @@ namespace GameLab.UI
         void MakeDialog(){
             confirm=Shade("Review changes","080406C9");
             dialog=Center(confirm.transform,"Confirm");
-            reviewFrame=Art(dialog,"Growth/MemoryFrame",960,540,824,720).rectTransform;
-            title=Label(dialog,"",960,298,642,72,40,"FFE9BA",true);
+            var frame=Fill(dialog,960,540,836,726,"FFF9FF");
+            PanelOrnaments.Slice(frame,"Settings",.57f);
+            reviewFrame=frame.rectTransform;
+            var head=Box(reviewFrame,"Needle",0,62,260,60);
+            head.anchorMin=head.anchorMax=new Vector2(.5f,1);
+            reviewGlow=Trim(head,BagTrim.Style.Pool,130,83,718,240,"61419035");
+            needle=Icon(head,8,130,30,51);
+            needleRays=PanelOrnaments.Wings(head,130,29,99,32,"EAB96EA4");
+            title=Label(dialog,"",960,302,642,72,40,"FFEAC6",true);
             reviewTop=Trim(dialog,BagTrim.Style.Rule,960,358,654,1.5f,"C99554AC").rectTransform;
             reviewBottom=Trim(dialog,BagTrim.Style.Rule,960,644,654,1.5f,"C99554AC").rectTransform;
             reviewCenter=Fill(dialog,960,501,1,230,"C995546D").rectTransform;
             for(int i=0;i<entries.Length;i++){
                 var group=Box(dialog,"Change "+(i+1),960,501,292,44);
                 var item=entries[i]=new ReviewEntry{root=group};
-                item.label=Label(group,"",82,22,164,42,23,"F7EAD6",false,A.Left);
+                item.icon=Icon(group,i,-24,21,36);
+                item.label=Label(group,"",82,22,160,42,23,"F7EAD6",false,A.Left);
                 item.amount=Label(group,"",231,22,122,42,23,"F8CC84",false,A.Right);
             }
             question=Label(dialog,"",960,690,618,58,26,"FFE1A1");
