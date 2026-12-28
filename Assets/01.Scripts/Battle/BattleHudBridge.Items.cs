@@ -111,6 +111,8 @@ public sealed partial class BattleHudBridge
         if (!Recording || key is EffectKey.PulseCore or EffectKey.BladeWheel)
         {
             cue.PlayItem(item,links,path,beat:bound?.Pack?.StrikeBeat ?? default);
+            // 남은 전류가 벽까지 흐르는 연출은 마지막 장비 뒤에 이어진다.
+            if (key == EffectKey.PulseCore) cue.DrainAfter(bound.Pack);
             return;
         }
         // 사망한 적도 마지막 접촉은 표시한다. 조준만 했거나 상태만 바꾼 적은 제외한다.

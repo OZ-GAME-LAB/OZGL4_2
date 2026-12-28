@@ -140,6 +140,7 @@ namespace OZGL4.BattleCore
             refundSpent=refundDue=chainSpent=false;
             lastDirectPower=0;
             coreUsed=wheelUsed=guarded=solar=silver=false;
+            surge=0;
             swordBonus=twinBonus=flailBonus=piercing=boosted=false;
             mark=previousSlot=-1;
             previous=null;

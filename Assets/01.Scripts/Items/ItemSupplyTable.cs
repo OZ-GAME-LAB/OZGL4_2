@@ -66,6 +66,7 @@ internal static class ItemSupplyTable
         {15002, (6, Season.Any,    1,  80)}, // 직선관
         {15003, (6, Season.Any,    1,  80)}, // 꺾임관
         {15004, (14, Season.Any,    2,  80)}, // 갈림관
+        {15101, (14, Season.Any,    2,  80)}, // 증폭관
         {15005, (22, Season.Any,    2, 100)}, // 변환문
         {15006, (10, Season.Any,    1,  85)}, // 불씨 부적
         {15007, (26, Season.Any,    3, 100)}, // 달샘 등불
@@ -104,6 +105,14 @@ internal static class ItemSupplyTable
         weight = entry.weight;
         return known && grade is >= 1 and <= 3 && weight > 0;
     }
+
+    // 가방에 맥동 코어가 있으면 맥동 코어를 획득 후보에서 제외
+    internal static bool CoreOwned(ItemRecord data, BagInventory bag) =>
+        data.Effect == EffectKey.PulseCore && HasCore(bag);
+
+    // 가방에 맥동 코어가 있는지 여부
+    internal static bool HasCore(BagInventory bag) =>
+        bag != null && bag.Items.Any(i => i.Record.Effect == EffectKey.PulseCore);
 
     internal static int Price(ItemRecord data, int basePrice, int tierStep, int consumablePrice)
     {

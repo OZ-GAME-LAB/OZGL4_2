@@ -703,7 +703,12 @@ namespace GameLab.UI
                             added.Select(a=>a.model).Distinct().Count()==23,"single rank equipment, gems and prism");
                         Check(added.Count(a=>a.item.Data.WeaponTier==3)==2 && added.Count(a=>a.item.Data.WeaponTier==2)==1 &&
                             added.Single(a=>a.item.Data.id==11034).item.Data.ShapeText=="11","selected ranks and chained dice");
-                        var original=models.Where(a=>!a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
+                        var charge=models.Single(a=>a.item.Data.id==15101);
+                        var straight=models.Single(a=>a.item.Data.id==15002);
+                        Check(charge.item.Data.Effect==EffectKey.ChargePipe && charge.model==straight.model &&
+                            charge.modelMaterial!=straight.modelMaterial && charge.sprite!=straight.sprite &&
+                            charge.item.Icon==charge.sprite,"charge pipe model and art");
+                        var original=models.Where(a=>a!=charge && !a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
                         var tiers=models.Where(a=>a.item.Data.IsTierWeapon).ToArray();
                         Check(original.Length==55 && original.Select(a=>a.model).Distinct().Count()==55 &&
                             original.All(a=>a.model && a.model.triangles.Length is >=8700 and <=9000),"original item models");

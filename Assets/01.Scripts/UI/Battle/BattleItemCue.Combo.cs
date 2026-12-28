@@ -53,6 +53,41 @@ namespace GameLab.UI
             swinging = actor;
         }
 
+        // 마지막 장비가 발동한 뒤 남은 전류를 벽까지 흘려보내는 연출
+        OZGL4.BattleCore.BattlePack drainPack;
+        bool draining;
+        internal void DrainAfter(OZGL4.BattleCore.BattlePack pack) => drainPack = pack;
+
+        // 남은 전류가 지나갈 구간을 만들고 시작했으면 true
+        bool BeginDrain()
+        {
+            if (draining || drainPack == null || chainHead == null || chain.Count > 0 || swinging || reduced || !accepted) return false;
+            // 마지막 장비의 타격이 끝나기 전에는 기다린다.
+            if (elapsed < BranchStart) return false;
+            var ends = drainPack.CurrentEnds;
+            drainPack = null;
+            if (ends == null || ends.Count == 0) return false;
+            var offset = entry.position - entry.source.Position;
+            Vector2 Cell(Vector2Int at) => rectTransform.InverseTransformPoint(bag.grid.CellCenter(at + offset));
+            var path = new List<(Vector2 from, Vector2 to)>();
+            foreach (var tail in ends)
+            {
+                BuildPath(tail.from);
+                path.AddRange(route);
+                // 벽은 마지막 칸의 가운데에서 반 칸 더 나아간 자리다.
+                var edge = Cell(tail.end);
+                path.Add((Cell(tail.last), edge + (Cell(tail.end + tail.step) - edge) * .5f));
+            }
+            route.Clear();
+            route.AddRange(path);
+            routed = draining = true;
+            ScoreBranch();
+            return true;
+        }
+
+        // 벽까지 흐르는 연출이 아직 남아 있는지 확인한다.
+        bool Draining => BeginDrain() || draining && elapsed < BranchStart + (route.Count + 1.5f) * Leg;
+
         internal void BeforeStrike(InventoryLibrary library, Vector3? target)
         {
             growthArt=library;

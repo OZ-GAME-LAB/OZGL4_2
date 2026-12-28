@@ -31,6 +31,8 @@ namespace GameLab.UI
             finally { Flushing = false; }
             chainHead=null;
             routed=false;
+            draining=false;
+            drainPack=null;
             predecessors.Clear();
             route.Clear();
         }

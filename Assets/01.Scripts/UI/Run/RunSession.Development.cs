@@ -136,6 +136,14 @@ namespace GameLab.UI
                 if (!battle.UseItem(new BattleItemEffect(0, 100000), battle.DefaultTargetSlot, out _)) break;
         }
 
+        // 현재 마나를 amount 만큼 늘린다. 최대 마나가 모자라면 모자란 만큼만 최대 마나도 늘린다
+        void AddMana(int amount)
+        {
+            player.IncreaseMaxMp(player.CurrentMp + amount - player.MaxMp);
+            player.RestoreMp(amount);
+            notice = "마나   "+player.CurrentMp+" / "+player.MaxMp;
+        }
+
         // 개발용 오버레이. 게임과 같은 모달 스택으로 하단 입력 차단.
         void ShowTools()
         {
@@ -213,6 +221,13 @@ namespace GameLab.UI
             },true,true);
             Key(8,"닫기",()=>{},true,false,false);
             if (atTitle) Key(10,"무한 모드 준비 테스트",()=>BeginEndless(new AdventurePreparation(3,3,true)));
+            // 전투 중 마나 늘리기. 가득 차 있으면 최대 마나도 한계(MaxMpLimit)까지 함께 늘린다
+            if (fighting)
+            {
+                bool canAddMana = player.CurrentMp < player.MaxMpLimit;
+                Key(9,"마나 +1",()=>AddMana(1),canAddMana,true);
+                Key(10,"마나 "+player.MaxMpLimit+"까지 채우기",()=>AddMana(player.MaxMpLimit-player.CurrentMp),canAddMana,true);
+            }
             if (onMap)
             {
                 var entries = ui.inventory.library.entries;

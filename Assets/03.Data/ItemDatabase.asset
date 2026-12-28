@@ -730,8 +730,8 @@ MonoBehaviour:
     duration: 2
     width: 1
     height: 1
-    description: "\uD55C \uC801\uC758 \uACF5\uACA9\uB825\uC744 3 \uB0AE\uCD98\uB2E4.
-      \uB450 \uD134 \uC720\uC9C0."
+    description: "\uD55C \uC801\uC758 \uACF5\uACA9\uB825\uC744 3 \uB0AE\uCD98\uB2E4\n\uB450
+      \uD134 \uC720\uC9C0"
     shape: 1
     weaponType: 0
     weaponFamilyId: 0
@@ -1103,9 +1103,9 @@ MonoBehaviour:
     duration: 0
     width: 1
     height: 1
-    description: "\uD654\uC0B4\uCD09 \uC55E \uC7A5\uBE44\uB97C \uC4F0\uAC70\uB098
-      \uAD00\uC744 \uB530\uB77C\uAC04\uB2E4. \uB450 \uC7A5\uBE44 \uC774\uC0C1\uC774\uBA74
-      \uD569\uACC4\uC5D0\uC11C \uB9C8\uB098 1\uC744 \uBE80\uB2E4."
+    description: "\uB9C8\uB098\uB97C \uBAA8\uB450 \uC804\uB958\uB85C \uBC14\uAFD4
+      \uD654\uC0B4\uCD09 \uBC29\uD5A5\uC73C\uB85C \uC3DC\uB2E4. \uC9C0\uB098\uB294
+      \uC7A5\uBE44\uAC00 \uB9C8\uB098\uB97C \uC4F0\uBA70 \uCC28\uB840\uB85C \uBC1C\uB3D9\uD55C\uB2E4."
     shape: 1
     weaponType: 0
     weaponFamilyId: 0
@@ -1379,8 +1379,7 @@ MonoBehaviour:
     duration: 0
     width: 1
     height: 1
-    description: "\uBC29\uC5B4\uB97C \uBB34\uC2DC\uD558\uB294 \uD53C\uD574 8. \uC0AC\uC6A9\uD558\uBA74
-      \uC0AC\uB77C\uC9C4\uB2E4."
+    description: "\uBC29\uC5B4\uB97C \uBB34\uC2DC\uD558\uB294 \uD53C\uD574 8"
     shape: 1
     weaponType: 0
     weaponFamilyId: 0
@@ -1593,6 +1592,7 @@ MonoBehaviour:
   - {fileID: -3150590562500357791}
   - {fileID: -6347004156456024625}
   - {fileID: -3024563266975862426}
+  - {fileID: 3346543031822100086}
 --- !u!114 &78991818030050600
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1678,8 +1678,10 @@ MonoBehaviour:
     duration: 0
     width: 1
     height: 1
-    description: "\uB4E4\uC5B4\uC628 \uAE38\uC744 \uBE80 \uB450 \uAC08\uB798\uB97C
-      \uC704\uBD80\uD130 \uC2DC\uACC4 \uBC29\uD5A5\uC73C\uB85C \uD0D0\uC0C9\uD55C\uB2E4."
+    description: "\uC804\uB958\uB97C \uB4E4\uC5B4\uC628 \uAE38\uC744 \uBE80 \uB450
+      \uAC08\uB798\uB85C \uC808\uBC18\uC529 \uB098\uB208\uB2E4. \uD640\uC218\uBA74
+      \uB0A8\uB294 1\uC740 \uC0AC\uB77C\uC9C4\uB2E4. \uC804\uB958\uAC00 1\uC774\uBA74
+      \uC2DC\uACC4 \uBC29\uD5A5 \uCCAB \uAC08\uB798\uB85C\uB9CC \uD750\uB978\uB2E4."
     shape: 1
     weaponType: 0
     weaponFamilyId: 0
@@ -1834,7 +1836,7 @@ MonoBehaviour:
     duration: 0
     width: 1
     height: 1
-    description: "\uB9C8\uB098 2 \uD68C\uBCF5. \uCD5C\uB300\uCE58\uB97C \uB118\uC9C0
+    description: "\uB9C8\uB098 2 \uD68C\uBCF5\n\uCD5C\uB300\uCE58\uB97C \uB118\uC9C0
       \uC54A\uB294\uB2E4."
     shape: 1
     weaponType: 0
@@ -2149,6 +2151,37 @@ MonoBehaviour:
     weaponType: 3
     weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 80e61119ee30f4f4bbde73567ee1f18d, type: 3}
+  _attackStyle: 0
+--- !u!114 &3346543031822100086
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_15101
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 15101
+    displayName: "\uC99D\uD3ED\uAD00"
+    category: 4
+    tier: 1
+    manaCost: 0
+    effectKey: ChargePipe
+    value: 1
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uC591\uCABD\uC744 \uC9C1\uC120\uC73C\uB85C \uC787\uB294\uB2E4.
+      \uC9C0\uB098\uAC00\uB294 \uC804\uB958\uC758 \uB9C8\uB098\uB97C 1 \uB298\uB9B0\uB2E4.
+      \uAC19\uC740 \uC804\uB958\uC5D0\uB294 \uD55C \uBC88\uB9CC \uC801\uC6A9\uB41C\uB2E4."
+    shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
+  icon: {fileID: 21300000, guid: ce79987944ab494588e5409c2819b2f1, type: 3}
   _attackStyle: 0
 --- !u!114 &3523791761243547372
 MonoBehaviour:
@@ -2545,7 +2578,7 @@ MonoBehaviour:
     width: 1
     height: 1
     description: "\uB450 \uD134 \uB3D9\uC548 \uB9E4 \uD134 \uCCAB \uC9C1\uC811 \uACF5\uACA9\uC5D0
-      \uD53C\uD574 +3."
+      \uD53C\uD574 +3"
     shape: 1
     weaponType: 0
     weaponFamilyId: 0
@@ -2643,8 +2676,7 @@ MonoBehaviour:
     duration: 0
     width: 1
     height: 1
-    description: "\uCCB4\uB825 10 \uD68C\uBCF5. \uB9C8\uC2DC\uBA74 \uADF8 \uC790\uB9AC\uAC00
-      \uBE48\uB2E4."
+    description: "\uCCB4\uB825 10 \uD68C\uBCF5"
     shape: 1
     weaponType: 0
     weaponFamilyId: 0

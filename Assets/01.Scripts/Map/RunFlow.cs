@@ -561,6 +561,8 @@ namespace Dungeon
                             : i.Data.category != ItemCategory.Consumable && i.Data.category != ItemCategory.Event));   // 2026-12-21 한승범 | 이벤트 아이템 제외
             // 해금하지 않은 아이템은 후보에서 제외
             pool.RemoveAll(i => !WeaponTiers.InSupply(i.Data) || !OZGL4.Growth.RunGrowth.CanAppear(i.Data.id));
+            // 이미 가진 맥동 코어는 후보에서 제외
+            pool.RemoveAll(i => ItemSupplyTable.CoreOwned(i.Data, bag.Inventory));
             if (pool.Count == 0) return "(줄 수 있는 아이템이 없음)";
 
             ItemData item = pool[Random.Range(0, pool.Count)];

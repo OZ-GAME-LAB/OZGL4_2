@@ -10,6 +10,8 @@ namespace GameLab.UI
     internal sealed partial class BattleGuide
     {
         readonly Dictionary<BagItem,BagItem> parents=new();
+        // 각 아이템으로 전류가 들어온 구간
+        readonly Dictionary<BagItem,ItemLinks.CurrentLeg> legs=new();
         readonly List<BagItem> branch=new();
         readonly HashSet<BagItem> reached=new();
         BattleRelayView relayView;
@@ -52,7 +54,13 @@ namespace GameLab.UI
             }
             if(guaranteed==0)return;
             if(source.Record.Effect==EffectKey.PulseCore)
-                ItemLinks.Trace(pack.Inventory,source,edge:(from,to)=>parents[to]=from);
+                // ItemLinks.Trace(pack.Inventory,source,edge:(from,to)=>parents[to]=from);
+                // 가진 마나로 실제 전류가 지나갈 구간만 표시한다.
+                foreach(var leg in prediction.Plan.legs)
+                {
+                    parents[leg.to]=leg.from;
+                    legs[leg.to]=leg;
+                }
             relay=prediction;
             relaySource=source;
             if(source==lastRelay && Time.unscaledTime-relayLeft<.09f)linksAt=relayStart;
@@ -70,6 +78,7 @@ namespace GameLab.UI
             relay=null;
             relaySource=null;
             parents.Clear();
+            legs.Clear();
             branch.Clear();
             reached.Clear();
         }
@@ -110,6 +119,8 @@ namespace GameLab.UI
             bool wheel=entry.source==plan.Wheel;
             bool varied=relay.Outcomes.Any(o=>o.ManaSpent!=plan.cost);
             forecast.Begin(entry,entry.source,pipe?-1:plan.cost,limit:varied);
+            // 직접 누를 수 없는 룰렛의 발동 방법 안내
+            if (battle.Pack.CoreOnly(entry.source)) forecast.Row("맥동 코어로만 발동");
             if (relay.Outcomes.Any(o=>o.TraitDamage>0 || o.TraitStagger>0))
             {
                 var hits=relay.Outcomes;
@@ -147,13 +158,29 @@ namespace GameLab.UI
                     value=relay.Outcomes.Count==1?step.Item.Record.displayName:$"무기 {plan.Options.Count}종 중 하나";
                 forecast.Row($"{i+1}   {node.Record.displayName}",value,Badge(node),true);
             }
+            // 갈림관에서 두 갈래로 나뉜 전류를 시계 방향 순서로 보여 준다. 추첨에 따라 양이 바뀔 수 있으면 숫자는 뺀다.
+            foreach(var fork in plan.splits)
+                if(!pipe || entry.source==fork.Key)
+                    forecast.Row(fork.Key.Record.displayName,HasRoll?"전류를 반씩":$"전류 {fork.Value.first} · {fork.Value.second}",Badge(fork.Key),true);
+            // 증폭관이 전류를 늘리면 그 양을, 이미 늘어난 전류가 지나는 증폭관이면 적용되지 않는다는 것을 알려 준다.
+            var charger=plan.Charger;
+            if(charger!=null && (!pipe || entry.source==charger))
+                forecast.Row(charger.Record.displayName,$"전류 +{charger.Record.value}",Badge(charger),true);
+            else if(charger!=null && entry.source.Record.Effect==EffectKey.ChargePipe)
+                forecast.Row("이미 늘어난 전류는 더 늘지 않습니다.");
+            // 전류가 모자라 발동하지 못하는 장비가 있으면 알려 준다.
+            if(plan.Skipped)forecast.Row("전류가 모자란 장비는 지나칩니다.");
             if(limit<guaranteed)forecast.Row($"외 {guaranteed-limit}개");
-            if(guaranteed<plan.steps.Count)forecast.Row("대상이 쓰러지면 다음 공격은 건너뜁니다.");
+            // 뽑힌 무기의 마나에 따라 뒤에서 발동할 장비가 바뀔 수 있다.
+            if(guaranteed<plan.steps.Count && relay.Outcomes.Count>1)forecast.Row("추첨에 따라 이후 발동이 달라집니다.");
+            else if(guaranteed<plan.steps.Count)forecast.Row("대상이 쓰러지면 다음 공격은 건너뜁니다.");
             string countText=HasRoll?$"{guaranteed}회 발동":$"장비 {guaranteed}개 발동";
             if(pipe)forecast.End("맥동 코어 연결",$"{guaranteed}개 발동");
             else if(varied && relay.Outcomes.Count==1)forecast.End(countText,$"마나 {relay.Outcomes[0].ManaSpent} 사용");
             else if(plan.MayAwaken)forecast.End(countText,$"마나 {plan.cost} 사용");
-            else forecast.End(countText,guaranteed>1?"마나 1 절약":"단일 발동");
+            // else forecast.End(countText,guaranteed>1?"마나 1 절약":"단일 발동");
+            else if(relay.Outcomes.Count>1)forecast.End(countText,$"마나 {plan.cost} 사용");
+            else forecast.End(countText,plan.Leftover>0?$"남은 전류 {plan.Leftover}":"전류 모두 사용");
         }
 
         static Vector2Int Inlet(BagItem from,BagItem to)
@@ -188,32 +215,59 @@ namespace GameLab.UI
             reached.Clear();
             if(relaySource.Record.Effect==EffectKey.PulseCore)
             {
-                for(int i=0;i<guaranteed;i++)
+                // 아직 그리지 않은 앞 구간부터 end 까지 차례로 잇는다.
+                void Extend(BagItem end)
                 {
-                    var end=steps[i].Source;
                     branch.Clear();
                     for(var node=end;parents.TryGetValue(node,out var parent) && reached.Add(node);node=parent)
                         branch.Add(node);
                     for(int j=branch.Count-1;j>=0;j--)
                     {
-                        var to=branch[j];
-                        var from=parents[to];
-                        parents.TryGetValue(from,out var previous);
-                        relayView.Connect(from,Inlet(from,to),to,time,previous);
+                        var leg=legs[branch[j]];
+                        (Vector2Int,Vector2Int)? before=legs.TryGetValue(leg.from,out var past) ? (past.exit,past.entry) : null;
+                        relayView.Connect(leg.from,leg.exit,leg.entry,leg.to,time,before);
                         time+=.091f;
+                        // 전류를 늘려 준 증폭관에 늘어난 양을 표시한다.
+                        if(branch[j]==relay.Plan.Charger)
+                            relayView.Mark(branch[j],1,"+"+branch[j].Record.value,time-.019f,model,false);
                     }
+                }
+                for(int i=0;i<guaranteed;i++)
+                {
+                    var end=steps[i].Source;
+                    // branch.Clear();
+                    // for(var node=end;parents.TryGetValue(node,out var parent) && reached.Add(node);node=parent)
+                    //     branch.Add(node);
+                    // for(int j=branch.Count-1;j>=0;j--)
+                    // {
+                    //     var to=branch[j];
+                    //     var from=parents[to];
+                    //     parents.TryGetValue(from,out var previous);
+                    //     relayView.Connect(from,Inlet(from,to),to,time,previous);
+                    //     time+=.091f;
+                    // }
+                    Extend(end);
                     bool shared=relay.Outcomes.Any(o=>o.RolledWeapon==end);
                     relayView.Mark(end,i+1,(i+1).ToString(),time-.019f,model,shared);
                     if(end==relay.Plan.Wheel)rollAt=time;
                     time+=.116f;
                 }
+                // 추첨이 없을 때만 남은 전류의 끝이 정해지므로 벽까지 이어 그린다.
+                if(!HasRoll)
+                    foreach(var tail in relay.Plan.ends)
+                    {
+                        Extend(tail.from);
+                        relayView.Drain(tail,time);
+                        time+=.091f;
+                    }
             }
             if(!HasRoll)return;
             foreach(var choice in relay.Outcomes)
             {
                 var gear=choice.RolledWeapon;
                 var wheel=relay.Plan.Wheel;
-                relayView.Connect(wheel,Inlet(wheel,gear),gear,rollAt,null);
+                // relayView.Connect(wheel,Inlet(wheel,gear),gear,rollAt,null);
+                relayView.Connect(wheel,wheel.Position,Inlet(wheel,gear),gear,rollAt,null);
                 relayView.Mark(gear,0,Chance(choice.ChanceDenominator),rollAt+.072f,model,reached.Contains(gear));
             }
         }

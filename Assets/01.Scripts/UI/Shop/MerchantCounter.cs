@@ -193,11 +193,12 @@ namespace GameLab.UI
             if(!ItemLinks.CanUse(d))return d.Effect switch {
                 EffectKey.None=>"용도 불명",
                 EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe=>"장비 연결",
+                EffectKey.ChargePipe=>$"지나는 전류 +{d.value}",
                 EffectKey.Gate=>"투사체 통과 시 발동",
                 EffectKey.Moonwell=>"중복 적용 불가",
                 _=>"가방 배치 효과"
             };
-            if(d.Effect is EffectKey.PulseCore or EffectKey.BladeWheel)return "발동한 장비의 마나 소모";
+            if(d.Effect is EffectKey.PulseCore or EffectKey.BladeWheel)return d.Effect==EffectKey.PulseCore?"남은 마나 모두 소모":"발동한 장비의 마나 소모";
             if(ItemText.HasRoll(d.id)){
                 string label=d.id==11034?"피해":"첫 타 피해";
                 string mana=d.id==11034?"1~3":d.manaCost.ToString();

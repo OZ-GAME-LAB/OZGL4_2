@@ -345,7 +345,10 @@ namespace GameLab.UI
             }
             PlayDue(elapsed);
             if(ContinueChain())return;
-            if(!swinging && elapsed>=duration && chain.Count==0){
+            // if(!swinging && elapsed>=duration && chain.Count==0){
+            // 남은 전류가 벽에 닿을 때까지 마지막 장비의 연출을 유지한다.
+            if(!swinging && !Draining && elapsed>=duration && chain.Count==0){
+                if(draining){routed=draining=false;route.Clear();}
                 var next=hover;
                 bool stay=next && next==source && bound && !reduced;
                 Clear();

@@ -332,6 +332,7 @@ namespace GameLab.UI
                 "RemedyPouch"=>$"최대 {d.value}병","PulseCore" or "BladeWheel"=>"턴당 1회",
                 "WedgeAmber"=>"그로기 +"+d.value,"Gate"=>"거리별 변환","GamblerDie"=>"첫 타 +"+d.value,"EchoPearl"=>"최대 "+d.value+"겹","TwinRuby"=>"직격 +"+d.value,
                 "StraightPipe" or "ElbowPipe" or "ForkPipe"=>"연결","Crescent"=>$"방어 {d.value} / {d.value*2}","Feather"=>"첫 방어 +"+d.value,
+                "ChargePipe"=>"전류 +"+d.value,
                 "None" when d.id==Gauntlet.FadedShard=>"알 수 없음",
                 "Moonwell"=>"마나 +"+d.value,"ArenaToken"=>"무기 교체","SealedPact"=>"보석 획득",_=>"–"
             };

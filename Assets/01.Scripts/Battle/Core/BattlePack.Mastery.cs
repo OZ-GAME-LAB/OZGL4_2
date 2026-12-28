@@ -105,9 +105,10 @@ namespace OZGL4.BattleCore
         void WindBarrier()
         {
             if (adventurer != 2 || !coreWeapon && (!ranks.Active || talent.weaponMana < 2 || !talent.attacked)) return;
-            bool hasMana = actor.CanUseMp(1);
-            talent.ward = WardAmount(hasMana, coreWeapon);
-            if (hasMana) actor.UseMp(1);
+            bool powered = surge > 0 || actor.CanUseMp(1);
+            talent.ward = WardAmount(powered, coreWeapon);
+            if (surge > 0) surge = 0;
+            else if (powered) actor.UseMp(1);
             coreWeapon = false;
             talent.absorbed = 0;
             AddArmor(talent.ward);

@@ -36,7 +36,7 @@ namespace GameLab.UI
             {
                 1 => ranks.Active ? "방패와 공격을 번갈아 사용하면\n투자한 단계에 따라 피해, 방어도 또는\n방어 무시 효과를 얻습니다." :
                     "모험가 성장에서 포인트를 투자하면\n방패와 공격을 번갈아 사용할 때\n추가 효과가 생깁니다.",
-                2 => $"코어로 무기를 발동하면 턴이 끝날 때\n남은 <color=#FFCF79>마나 1</color>로 <color=#FFCF79>방어도 {9+ranks.first}</color>를 얻습니다.\n{(ranks.first == 0 ? "회차가 오르면 방벽도 강해집니다." : $"첫 {MasteryRanks.TensionTurns(ranks.first)}턴 동안만 단계 보너스를 받습니다.")}",
+                2 => $"코어로 무기를 발동하면 턴이 끝날 때\n남은 <color=#FFCF79>전류</color>로 <color=#FFCF79>방어도 {9+ranks.first}</color>를 얻습니다.\n{(ranks.first == 0 ? "회차가 오르면 방벽도 강해집니다." : $"첫 {MasteryRanks.TensionTurns(ranks.first)}턴 동안만 단계 보너스를 받습니다.")}",
                 3 => $"여운을 소모하는 첫 근접 무기 공격이\n적의 <color=#FFCF79>그로기를 2</color> 더 쌓습니다.\n여운 첫 겹의 피해는 {3+ranks.second}입니다.",
                 4 => (ranks.Passive > 0 ? "활이나 석궁으로 적을 맞히면" : "다친 적을 활이나 석궁으로 맞히면") +
                     $"\n직격 피해의 <color=#FFCF79>{20+2*ranks.first}%</color>를 회복합니다.\n최소 {2+ranks.first}, 적이 잃은 체력까지만 회복합니다.",
