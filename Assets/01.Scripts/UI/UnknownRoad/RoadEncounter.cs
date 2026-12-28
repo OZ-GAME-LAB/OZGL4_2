@@ -68,7 +68,8 @@ namespace GameLab.UI
             if (canEarnThread) pool.Add(RoadKind.Thread);
             if (Gems.Cast<int>().All(id => item(id))) pool.Add(RoadKind.Gems);
             if (menu.Count > 0) pool.Add(RoadKind.Meal);
-            if (!bag.Items.Any(i => i.Record.id == 15007) && item(15007) && item(13001)) pool.Add(RoadKind.Well);
+            // if (!bag.Items.Any(i => i.Record.id == 15007) && item(15007) && item(13001)) pool.Add(RoadKind.Well);
+            if (!bag.Items.Any(i => i.Record.id == 15103) && item(15103) && item(13001)) pool.Add(RoadKind.Well);
             if (target != null) pool.Add(RoadKind.Sign);
             if (pool.Count == 0) return;
 
@@ -147,7 +148,8 @@ namespace GameLab.UI
                         if (chosen == lamp)
                         {
                             jackpot = true;
-                            drops.Add(item(15007));
+                            // drops.Add(item(15007));
+                            drops.Add(item(15103));
                             drops.Add(item(13001));
                         }
                         else

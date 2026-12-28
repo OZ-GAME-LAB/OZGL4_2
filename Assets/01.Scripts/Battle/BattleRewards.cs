@@ -115,7 +115,9 @@ namespace OZGL4.BattleCore
         }
 
         // 지정된 아이템은 유지하고 나머지만 상자 등급에 맞춰 전투당 총 3~5개
-        internal void Fill(BagInventory bag, Func<ItemData, bool> available, int pipeChance)
+        // internal void Fill(BagInventory bag, Func<ItemData, bool> available, int pipeChance)
+        // 맥동 코어가 있으면 관 pipeCount개를 별도로 추가. progress는 층 진행도(0~1)
+        internal void Fill(BagInventory bag, Func<ItemData, bool> available, int pipeCount, float progress)
         {
             if (arena || filled || !ExperienceGranted || Chests == null) return;
             var rewards = Chests;
@@ -137,18 +139,25 @@ namespace OZGL4.BattleCore
                 if(data.category==ItemCategory.Event || data.width<1 || data.height<1 ||
                    !ItemSupplyTable.Loot(data.id,out int grade,out int weight) ||
                    data.Effect==EffectKey.Unknown)continue;
+                // 맥동 코어 중복 획득 방지
+                if(ItemSupplyTable.CoreOwned(data,bag))continue;
                 if(!available(item) || !taken.Add(data.id))continue;
                 (pools[grade-1]??=new()).Add((item,weight));
             }
+
+            // 관은 일반 전리품 후보에서 빼고 추가 지급 후보로만 사용
+            var pipes=pools.Where(p=>p!=null).SelectMany(p=>p).Select(e=>e.item)
+                .Where(d=>ItemLinks.IsPipe(d.Data.Effect)).ToArray();
+            foreach(var pool in pools)pool?.RemoveAll(e=>ItemLinks.IsPipe(e.item.Data.Effect));
 
             // 첫 바퀴에 상자마다 한 개씩. 같은 등급은 한 줄에서 순서대로 꺼내 중복 방지.
             int count=Math.Max(empty.Length,rewardRoll.Next(3,6)-rewards.Sum(c=>c.items.Length));
             // 영구 강화의 행운: 확률에 따라 전리품 하나 추가
             if(OZGL4.Growth.RunGrowth.RollLuck(rewardRoll))count++;
             int start=rewardRoll.Next(empty.Length);
-            // 가방에 맥동 코어가 있으면 pipeChance 확률로 전리품 한 자리를 관으로 채움. 관이 들어간 상자의 다음 상자부터 나머지를 채움
-            int pipeChest=PlacePipe(empty,pools,bag,pipeChance);
-            if(pipeChest>=0){start=(pipeChest+1)%empty.Length;count--;}
+            // // 가방에 맥동 코어가 있으면 pipeChance 확률로 전리품 한 자리를 관으로 채움. 관이 들어간 상자의 다음 상자부터 나머지를 채움
+            // int pipeChest=PlacePipe(empty,pools,bag,pipeChance);
+            // if(pipeChest>=0){start=(pipeChest+1)%empty.Length;count--;}
             var draws=new Queue<ItemData>[pools.Length];
             for(int i=0;i<empty.Length;i++){
                 int grade=empty[i].grade-1;
@@ -165,33 +174,47 @@ namespace OZGL4.BattleCore
                 count--;
             }
             if(count>0)Debug.LogWarning($"상자에 넣을 수 있는 전리품이 {count}개 부족합니다.");
+            AddPipes(empty,pipes,bag,pipeCount,progress);
         }
 
-        // 맥동 코어 연계 전리품. 직선관·꺾임관·갈림관 중 하나를 가중치로 뽑아 상자에 넣고 그 상자의 순번을 반환.
-        // 가방에 코어가 없거나 넣을 수 있는 관이 없으면 -1.
-        // 확률 판정에 실패하면 관을 일반 추첨 후보에서도 모두 빼고 -1. 그 전투에는 관이 나오지 않아 pipeChance가 최종 확률이 된다.
-        // 관은 자기 등급 이상의 상자에만 들어가고, 그중 등급이 가장 낮은 상자를 고른다.
-        int PlacePipe(Chest[] empty,List<(ItemData item,int weight)>[] pools,BagInventory bag,int pipeChance)
+        // // 맥동 코어 연계 전리품. 직선관·꺾임관·갈림관 중 하나를 가중치로 뽑아 상자에 넣고 그 상자의 순번을 반환.
+        // // 가방에 코어가 없거나 넣을 수 있는 관이 없으면 -1.
+        // // 확률 판정에 실패하면 관을 일반 추첨 후보에서도 모두 빼고 -1. 그 전투에는 관이 나오지 않아 pipeChance가 최종 확률이 된다.
+        // // 관은 자기 등급 이상의 상자에만 들어가고, 그중 등급이 가장 낮은 상자를 고른다.
+        // int PlacePipe(Chest[] empty,List<(ItemData item,int weight)>[] pools,BagInventory bag,int pipeChance)
+        // {
+        //     var pipes=pools.Take(empty.Max(c=>c.grade)).Where(p=>p!=null).SelectMany(p=>p)
+        //         .Where(e=>ItemLinks.IsPipe(e.item.Data.Effect)).ToArray();
+        //     if(pipes.Length==0)return -1;
+        //     // 코어가 없을 때도 일반 추첨 후보에서 관을 뺀다.
+        //     if(!bag.Items.Any(i=>i.Record.Effect==EffectKey.PulseCore) || rewardRoll.Next(100)>=pipeChance){
+        //         foreach(var pool in pools)pool?.RemoveAll(e=>ItemLinks.IsPipe(e.item.Data.Effect));
+        //         return -1;
+        //     }
+        //
+        //     var pipe=ItemSupplyTable.Draw(pipes,rewardRoll).First();
+        //     // 같은 관이 일반 추첨에서 또 나오지 않도록 후보에서 제외
+        //     foreach(var pool in pools)pool?.RemoveAll(e=>e.item==pipe);
+        //
+        //     ItemSupplyTable.Loot(pipe.Data.id,out int grade,out _);
+        //     int lowest=empty.Where(c=>c.grade>=grade).Min(c=>c.grade);
+        //     var slots=Enumerable.Range(0,empty.Length).Where(i=>empty[i].grade==lowest).ToArray();
+        //     int index=slots[rewardRoll.Next(slots.Length)];
+        //     empty[index].items=new[]{pipe};
+        //     return index;
+        // }
+
+        // 맥동 코어가 있을 때 일반 전리품과 별도로 관을 pipeCount개 추가 지급.
+        // 관마다 층 진행도에 따른 티어 확률로 따로 뽑으므로 같은 관이 두 번 나올 수 있다. 담을 상자는 무작위.
+        void AddPipes(Chest[] empty,ItemData[] pipes,BagInventory bag,int pipeCount,float progress)
         {
-            var pipes=pools.Take(empty.Max(c=>c.grade)).Where(p=>p!=null).SelectMany(p=>p)
-                .Where(e=>ItemLinks.IsPipe(e.item.Data.Effect)).ToArray();
-            if(pipes.Length==0)return -1;
-            // 코어가 없을 때도 일반 추첨 후보에서 관을 뺀다.
-            if(!bag.Items.Any(i=>i.Record.Effect==EffectKey.PulseCore) || rewardRoll.Next(100)>=pipeChance){
-                foreach(var pool in pools)pool?.RemoveAll(e=>ItemLinks.IsPipe(e.item.Data.Effect));
-                return -1;
+            if(pipes.Length==0 || !ItemSupplyTable.HasCore(bag))return;
+            for(int i=0;i<pipeCount;i++){
+                var shuffled=pipes.OrderBy(_=>rewardRoll.Next());
+                var pipe=MarketCatalog.ShelfOrder(shuffled,progress,rewardRoll).First();
+                var chest=empty[rewardRoll.Next(empty.Length)];
+                chest.items=chest.items.Append(pipe).ToArray();
             }
-
-            var pipe=ItemSupplyTable.Draw(pipes,rewardRoll).First();
-            // 같은 관이 일반 추첨에서 또 나오지 않도록 후보에서 제외
-            foreach(var pool in pools)pool?.RemoveAll(e=>e.item==pipe);
-
-            ItemSupplyTable.Loot(pipe.Data.id,out int grade,out _);
-            int lowest=empty.Where(c=>c.grade>=grade).Min(c=>c.grade);
-            var slots=Enumerable.Range(0,empty.Length).Where(i=>empty[i].grade==lowest).ToArray();
-            int index=slots[rewardRoll.Next(slots.Length)];
-            empty[index].items=new[]{pipe};
-            return index;
         }
     }
 }

@@ -53,6 +53,8 @@ namespace GameLab.UI
                 (item.Awakened && player.CurrentMp<=0) ||
                 (plan.steps.Count==0 && plan.cost==0) ? -1 : plan.cost;
             forecast.Begin(entry,item,mana);
+            // 직접 누를 수 없는 장비의 발동 방법 안내
+            if (pack.CoreOnly(item)) forecast.Row("맥동 코어로만 발동");
             if (pack.IsBerserker && d.FamilyId==11007)
                 forecast.Rule.text=item.Enhancement>0
                     ? "쌓은 분노를 모두 씁니다.\n한 칸당 피해 +10% (최소 2).\n3칸을 쓰면 1칸이 남습니다."
@@ -85,6 +87,8 @@ namespace GameLab.UI
                     foreach(var step in plan.steps.Take(visible))
                         forecast.Row(step.Record.displayName,"연결됨",Badge(step),true);
                     if(count>visible)forecast.Row($"외 {count-visible}개");
+                    // 발동할 수 있는 장비가 없으면 모자란 마나를 알려 준다.
+                    if(count==0){forecast.End(plan.error,"",true,true);return;}
                     forecast.FinishBody();
                 }
                 return;

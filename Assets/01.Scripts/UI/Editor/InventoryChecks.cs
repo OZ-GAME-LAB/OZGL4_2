@@ -1101,7 +1101,8 @@ namespace GameLab.UI
             ItemData Data(int id)=>library.entries.Single(a=>a.item.Data.id==id).item;
             var bag=new BagInventory();
             bag.ResetGrid(4,3);
-            bag.TryAdd(Data(15008),out var pouch);
+            // bag.TryAdd(Data(15008),out var pouch);
+            bag.TryAdd(Data(15104),out var pouch);
             Check(pouch!=null && pouch.Bottles==0 && pouch.Record.value==4,"empty remedy pouch");
             bag.TryAdd(Data(14002),out var mana);
             Check(!bag.Fill(mana,pouch) && bag.Items.Contains(mana),"keep non-healing potion");

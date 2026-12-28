@@ -47,9 +47,12 @@ public sealed class BattleDemo : MonoBehaviour
     public RunGold Gold { get; private set; }
     internal BattleRewards Rewards { get; private set; }
 
-    [Tooltip("맥동 코어를 장착했을 때 전리품에 관이 나올 확률(%)")]
-    [SerializeField, Range(0, 100)] private int pipeChance = 75;
-    internal int PipeChance => pipeChance;
+    // [Tooltip("맥동 코어를 장착했을 때 전리품에 관이 나올 확률(%)")]
+    // [SerializeField, Range(0, 100)] private int pipeChance = 75;
+    // internal int PipeChance => pipeChance;
+    [Tooltip("맥동 코어가 있을 때 전투 전리품에 추가로 주는 관 개수")]
+    [SerializeField, Range(0, 4)] private int pipeCount = 2;
+    internal int PipeCount => pipeCount;
 
     /// <summary>지금 전투가 MonsterEncounter 로 돌아가는지 (false 면 단순 규칙)</summary>
     public bool UsingEncounter { get; private set; }

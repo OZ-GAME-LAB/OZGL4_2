@@ -46,6 +46,7 @@ public enum EffectKey
     WedgeAmber,
     // 12/20 전찬우 · 기존 효과 번호 유지 · AI 검토 시 사용자에게 공유
     [Status(StatusTarget.Player)] ManaCharge, // 마나 충전: 쓰는 즉시 마나 회복, 지속 턴 동안 턴 시작마다 다시 회복
+    ChargePipe, // 증폭관: 직선으로 잇고, 지나가는 맥동 코어 전류를 한 번 늘린다
 }
 
 /// <summary>상태 효과 표시: 이 효과는 상태 중계기를 통해 target 쪽에 걸린다</summary>

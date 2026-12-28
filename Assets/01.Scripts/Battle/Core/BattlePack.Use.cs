@@ -32,6 +32,22 @@ namespace OZGL4.BattleCore
                 return (normal-rebate+count,count,rebate);
             }
 
+            // 코어 전류가 단계마다 쓰는 양. steps 와 순서가 같다.
+            internal readonly List<int> prices=new();
+            // 코어 전류가 각 단계에 닿았을 때의 양. steps 와 순서가 같다.
+            internal readonly List<int> currents=new();
+            // 이번 전류를 늘려 준 증폭관. 지나지 않으면 null
+            public BagItem Charger => pipes.FirstOrDefault(p=>p.Record.Effect==EffectKey.ChargePipe);
+            // 코어 전류가 지나간 구간과, 남은 전류가 벽에 닿은 자리
+            internal readonly List<ItemLinks.CurrentLeg> legs=new();
+            internal readonly List<ItemLinks.CurrentEnd> ends=new();
+            // 갈림관마다 첫 갈래와 둘째 갈래로 나뉜 전류
+            internal readonly Dictionary<BagItem,(int first,int second)> splits=new();
+            // 장비를 모두 지나고 남은 전류. 갈래가 여럿이면 갈래마다 남은 양을 더한다.
+            public int Leftover { get; internal set; }
+            // 전류가 모자라 발동하지 못하고 지나친 장비가 있는지
+            public bool Skipped { get; internal set; }
+
             internal bool AddWheel(BagInventory bag, BagItem wheel)
             {
                 if (Wheel!=null) return false;
@@ -49,6 +65,67 @@ namespace OZGL4.BattleCore
         public static bool NeedsTarget(BagItem item) => item.Record.category==ItemCategory.Weapon ||
             item.Record.Effect is EffectKey.Weaken or EffectKey.Pierce or EffectKey.SealBuff or EffectKey.Ember;
 
+        // 기계기사가 직접 누를 수 없고 맥동 코어 연결로만 발동하는 아이템인지 확인한다.
+        // 무기와 방어구, 무기를 대신 발동하는 칼날 룰렛이 해당한다.
+        public bool CoreOnly(BagItem item) => adventurer==2 && item!=null &&
+            (ItemLinks.Equipment(item) || item.Record.Effect==EffectKey.BladeWheel);
+
+        // 코어에서 남은 전류. 턴을 마칠 때 태엽 방벽을 세우는 데 쓴다.
+        int surge;
+
+        // 전류를 흘려 발동할 장비와 순서, 단계별 소모량을 계획에 담는다.
+        // 룰렛은 가장 비싼 무기까지 감당할 수 있을 때만 돌고, 뽑힌 무기만큼 전류를 쓴다.
+        // 각성한 건틀렛은 닿은 순간 그 갈래에 남은 전류를 모두 쓴다.
+        void Discharge(BagItem core,Plan plan,int mana,BagItem rolled)
+        {
+            int Price(BagItem gear,int power) => gear.Awakened ? power : gear.Record.manaCost;
+            plan.Leftover=ItemLinks.Flow(bag,core,mana,(node,power) =>
+            {
+                int cost;
+                if(node.Record.Effect==EffectKey.BladeWheel)
+                {
+                    if(wheelUsed || plan.Wheel!=null)return -1;
+                    var options=ItemLinks.NearbyWeapons(bag,node);
+                    if(options.Count==0)return -1;
+                    int highest=options.Max(w=>Price(w,power));
+                    cost=highest>power || rolled==null ? highest : Price(rolled,power);
+                    if(cost<=power)plan.AddWheel(bag,node);
+                }
+                else
+                {
+                    cost=Price(node,power);
+                    if(cost<=power)
+                    {
+                        plan.steps.Add(node);
+                        if(node.Awakened)plan.gloves++;
+                    }
+                }
+                if(cost>power)plan.Skipped=true;
+                else
+                {
+                    plan.prices.Add(cost);
+                    plan.currents.Add(power);
+                }
+                return cost;
+            },plan.pipes,plan.legs.Add,plan.ends.Add,(fork,first,second)=>plan.splits[fork]=(first,second));
+        }
+
+        // mana 로는 아무것도 발동하지 않을 때, 장비를 하나라도 발동하는 데 필요한 가장 적은 마나를 찾는다.
+        // 갈림관에서 전류가 나뉘므로 마나를 1씩 늘려 가며 실제로 흘려본다. 발동할 수 있는 장비가 없으면 0.
+        int ManaToFire(BagItem core,int mana)
+        {
+            const int limit=999;
+            if(!ItemLinks.Trace(bag,core).Any(gear=>gear.Record.Effect!=EffectKey.BladeWheel ||
+                !wheelUsed && ItemLinks.NearbyWeapons(bag,gear).Count>0))return 0;
+            while(++mana<limit)
+            {
+                var plan=new Plan();
+                Discharge(core,plan,mana,null);
+                if(plan.steps.Count>0)break;
+            }
+            return mana;
+        }
+
         public Plan Preview(BagItem item,int slot)
         {
             var plan=new Plan();
@@ -61,21 +138,30 @@ namespace OZGL4.BattleCore
                 if (coreUsed) plan.error="이번 턴에 코어를 이미 썼어.";
                 // plan.steps.AddRange(ItemLinks.Trace(bag,item,plan.pipes));
                 // plan.cost=plan.steps.Sum(i=>i.Record.manaCost);
-                var nodes=ItemLinks.Trace(bag,item,plan.pipes);
-                foreach(var node in nodes)
-                {
-                    if(node.Record.Effect==EffectKey.BladeWheel)
-                    {
-                        if(!wheelUsed)plan.AddWheel(bag,node);
-                        continue;
-                    }
-                    plan.steps.Add(node);
-                    // plan.cost+=node.Record.manaCost;
-                    if(node.Awakened)plan.gloves++;
-                    else plan.fixedCost+=node.Record.manaCost;
-                }
-                if (plan.Valid && plan.steps.Count==0)
-                    plan.error=nodes.Count==0?"화살촉 앞에 장비나 관을 연결해 줘.":
+                // var nodes=ItemLinks.Trace(bag,item,plan.pipes);
+                // foreach(var node in nodes)
+                // {
+                //     if(node.Record.Effect==EffectKey.BladeWheel)
+                //     {
+                //         if(!wheelUsed)plan.AddWheel(bag,node);
+                //         continue;
+                //     }
+                //     plan.steps.Add(node);
+                //     // plan.cost+=node.Record.manaCost;
+                //     if(node.Awakened)plan.gloves++;
+                //     else plan.fixedCost+=node.Record.manaCost;
+                // }
+                // if (plan.Valid && plan.steps.Count==0)
+                //     plan.error=nodes.Count==0?"화살촉 앞에 장비나 관을 연결해 줘.":
+                //         wheelUsed?"이번 턴에 룰렛을 이미 돌렸어.":"룰렛 옆에 직격 무기를 놓아 줘.";
+
+                // 가진 마나를 전부 전류로 내보낸다. 마나가 없을 때는 필요한 마나를 안내하려고 1로 경로를 잰다.
+                int power=Math.Max(1,actor.CurrentMp);
+                Discharge(item,plan,power,null);
+                // 발동할 수 있는 장비가 없으면 하나라도 발동하는 데 필요한 마나를 보여 준다.
+                plan.cost=plan.steps.Count>0 ? power : ManaToFire(item,power);
+                if (plan.Valid && plan.steps.Count==0 && plan.cost==0)
+                    plan.error=ItemLinks.Trace(bag,item).Count==0?"전류가 지나갈 길에 장비를 놓아 줘.":
                         wheelUsed?"이번 턴에 룰렛을 이미 돌렸어.":"룰렛 옆에 직격 무기를 놓아 줘.";
                 // if (plan.steps.Count>=2) plan.cost=Math.Max(1,plan.cost-d.value);
             }
@@ -100,9 +186,12 @@ namespace OZGL4.BattleCore
                 if(item.Bottles<=0 || item.HealPerBottle<=0) plan.error="주머니에 회복약이 없어.";
                 else if(actor.CurrentHp>=actor.MaxHp) plan.error="이미 체력이 가득 찼어.";
             }
-            if(plan.steps.Count>0)
+            // if(plan.steps.Count>0)
+            // 코어의 비용은 위에서 전류로 정했으므로 직접 사용한 장비만 계산한다.
+            if(plan.steps.Count>0 && d.Effect!=EffectKey.PulseCore)
             {
-                int discount=d.Effect==EffectKey.PulseCore?d.value:0;
+                // int discount=d.Effect==EffectKey.PulseCore?d.value:0;
+                int discount=0;
                 int minimum=plan.Wheel==null ? plan.Budget(discount,null).minimum :
                     plan.Options.Max(group=>group.Max(w=>plan.Budget(discount,w).minimum));
                 plan.cost=plan.MayAwaken?Math.Max(minimum,actor.CurrentMp):minimum;
@@ -137,6 +226,13 @@ namespace OZGL4.BattleCore
 
         internal bool TryUse(BagItem item,int slot,out string message,out int missingMana)
         {
+            // 코어 전용 장비를 직접 누르면 마나를 쓰지 않고 안내만 돌려준다.
+            if (CoreOnly(item))
+            {
+                missingMana=0;
+                message="맥동 코어에 연결해서 써야 해.";
+                return false;
+            }
             slot=battle.ResolveTarget(slot);
             Plan plan=Preview(item,slot);
             missingMana=plan.MissingMana;
@@ -181,6 +277,8 @@ namespace OZGL4.BattleCore
 
         // 12/19 전찬우 · 예측과 실제 사용 순서 및 비용 공유 · AI 확인 시 사용자에게 변경 안내
         internal int StrikeMana {get;private set;}
+        // 마지막 코어 전류가 벽에 닿은 자리. 가방 연출에 쓴다.
+        internal IReadOnlyList<ItemLinks.CurrentEnd> CurrentEnds {get;private set;}
         internal int GuardedStrikeSlot {get;private set;} = -1;
 
         bool ResolveSteps(BagItem source, int slot, Plan plan, int turn)
@@ -189,13 +287,32 @@ namespace OZGL4.BattleCore
             bool core = source.Record.Effect == EffectKey.PulseCore;
             // 건틀렛이 쓰는 마나를 확정할 때만 추첨을 앞당김. 룰렛 사용 처리는 발동 시점에만
             BagItem rolled=projection?.RolledWeapon;
-            if(plan.Wheel!=null && plan.MayAwaken)rolled??=Roll(plan.Options);
-            var (minimum, gloves, rebate)=plan.Budget(core?source.Record.value:0,rolled);
+            // if(plan.Wheel!=null && plan.MayAwaken)rolled??=Roll(plan.Options);
+            // var (minimum, gloves, rebate)=plan.Budget(core?source.Record.value:0,rolled);
+            // 코어도 뽑힌 무기에 따라 뒤로 흐르는 전류가 달라지므로 먼저 추첨한다.
+            if(plan.Wheel!=null && (core || plan.MayAwaken))rolled??=Roll(plan.Options);
+            int current=0, at=-1;
+            if(core)
+            {
+                current=actor.CurrentMp;
+                if(plan.Wheel!=null)
+                {
+                    plan=new Plan();
+                    Discharge(source,plan,current,rolled);
+                }
+                // 가진 마나를 한꺼번에 내보낸다. 쓰지 못한 전류도 마나로 돌아오지 않는다.
+                surge=plan.Leftover;
+                CurrentEnds=plan.ends;
+                if(projection==null)actor.UseMp(current);
+                else projection.Mp=0;
+            }
+            var (minimum, gloves, rebate)=plan.Budget(0,rolled);
             bool charged=gloves>0;
             int extra=(projection?.Mp??actor.CurrentMp)-minimum;
             foreach (var node in plan.steps)
             {
                 if (stopped || battle.Turn != turn || battle.Phase != BattlePhase.PlayerTurn) break;
+                at++;
                 bool roll=node==plan.Wheel;
                 if ((roll || NeedsTarget(node)) && !Alive(slot)) continue;
                 var step=node;
@@ -214,7 +331,9 @@ namespace OZGL4.BattleCore
                 // int cost = step.Record.manaCost;
                 // if (core && used == 1) cost = Math.Max(1 - paid, cost - source.Record.value);
                 int cost=step.Record.manaCost;
-                if(step.Awakened)
+                // 코어는 전류가 이 장비를 지나며 쓴 양을 그대로 쓴다.
+                if(core)cost=plan.prices[at];
+                else if(step.Awakened)
                 {
                     // 같은 건틀렛도 발동당 1마나, 마지막 발동에 잔여분 합산
                     cost=--gloves==0 ? 1+extra : 1;
@@ -225,11 +344,17 @@ namespace OZGL4.BattleCore
                     cost-=refund;
                     rebate-=refund;
                 }
-                else if(core && used==1)
+                // else if(core && used==1)
+                // {
+                //     cost=Math.Max(1-paid,cost-source.Record.value);
+                // }
+                // 코어의 마나는 이미 모두 빠져나갔으므로 이 장비를 지난 전류의 양만 기록한다.
+                if (core)
                 {
-                    cost=Math.Max(1-paid,cost-source.Record.value);
+                    if (projection == null)
+                        battle.BossRecord?.Step(source.Record.id, false, plan.currents[at], plan.currents[at]-cost);
                 }
-                if (projection == null)
+                else if (projection == null)
                 {
                     int before = actor.CurrentMp;
                     actor.UseMp(cost);
@@ -264,6 +389,8 @@ namespace OZGL4.BattleCore
                 if (step.Record.category == ItemCategory.Consumable) bag.Remove(step);
                 battle.ItemComplete();
             }
+            // 미리보기의 코어 소모량은 흘려보낸 마나 전부로 표시한다.
+            if (core && projection!=null) projection.ManaSpent=actor.CurrentMp;
             // 12/26 전찬우 · 코어·룰렛과 건틀렛의 소모량을 확정한 뒤에만 환급. AI 검토 시 사용자에게 공유.
             if (refundDue && battle.Turn==turn)
             {

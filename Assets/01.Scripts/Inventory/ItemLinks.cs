@@ -9,7 +9,10 @@ public static class ItemLinks
     public static bool Direct(BagItem item) => item != null && item.Record.category == ItemCategory.Weapon &&
         (item.Record.Effect != EffectKey.Burn || LeavesEcho(item));
     public static bool LeavesEcho(BagItem item) => item.Record.FamilyId is 11002 or 11008;
-    public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe;
+    // public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe;
+    // 전류와 홍옥 효과를 이어 주는 관인지 확인한다.
+    public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe or
+        EffectKey.ChargePipe;
     public static bool CanEnhance(ItemRecord data) => data.category == ItemCategory.Weapon ||
         data.category == ItemCategory.Armor && data.Effect != EffectKey.SealBuff ||
         data.Effect is EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus or EffectKey.RowBlockBonus;
@@ -66,15 +69,129 @@ public static class ItemLinks
         int side = (direction - pipe.QuarterTurns + 4) % 4;
         return pipe.Record.Effect switch {
             EffectKey.StraightPipe => side == 1 || side == 3,
+            // 증폭관은 직선관과 같은 양쪽 두 방향을 잇는다.
+            EffectKey.ChargePipe => side == 1 || side == 3,
             EffectKey.ElbowPipe => side == 0 || side == 3,
             EffectKey.ForkPipe => side != 1,
             _ => false
         };
     }
 
+    // 전류가 이어진 한 구간. 앞 아이템의 마지막 칸과 다음 아이템에 들어가는 칸을 함께 담는다.
+    public readonly struct CurrentLeg
+    {
+        public readonly BagItem from, to;
+        public readonly Vector2Int exit, entry;
+        internal CurrentLeg(BagItem from, BagItem to, Vector2Int exit, Vector2Int entry)
+        {
+            this.from=from;
+            this.to=to;
+            this.exit=exit;
+            this.entry=entry;
+        }
+    }
+
+    // 남은 전류가 가방 벽에 닿은 자리. last 는 마지막으로 지난 아이템의 칸, end 는 벽 앞 칸이다.
+    public readonly struct CurrentEnd
+    {
+        public readonly BagItem from;
+        public readonly Vector2Int last, end, step;
+        internal CurrentEnd(BagItem from, Vector2Int last, Vector2Int end, Vector2Int step)
+        {
+            this.from=from;
+            this.last=last;
+            this.end=end;
+            this.step=step;
+        }
+    }
+
+    // 맥동 코어의 전류를 화살촉 방향으로 흘려보내고, 벽까지 가고 남은 전류를 돌려준다.
+    // - 빈칸과 보석, 소모품은 그대로 지나가고 관을 만나면 관의 모양대로 꺾인다.
+    // - 장비와 룰렛을 만나면 spend(아이템, 남은 전류)가 정한 만큼 전류가 줄어든다.
+    //   음수이거나 남은 전류보다 크면 발동도 소모도 없이 지나간다.
+    // - 갈림관은 들어온 전류를 두 갈래로 반씩 나눈다. 홀수면 남는 1은 사라지고, 1이 들어오면 시계 방향 첫 갈래로만 간다.
+    //   갈래마다 전류가 따로 흐르며, 한 갈래에서 남은 전류는 다른 갈래로 넘어가지 않는다.
+    // - 증폭관을 지나면 전류가 그 관의 수치만큼 늘어난다. 한 번 쏜 전류에는 처음 지난 증폭관 하나만 적용된다.
+    public static int Flow(BagInventory bag, BagItem core, int power, Func<BagItem,int,int> spend,
+        List<BagItem> route = null, Action<CurrentLeg> leg = null, Action<CurrentEnd> wall = null,
+        Action<BagItem,int,int> split = null)
+    {
+        var passed = new HashSet<BagItem> { core };
+        // 이번 전류가 이미 늘어났는지
+        bool charged = false;
+        // 모든 갈래에서 쓰지 못하고 남은 전류의 합
+        long left = 0;
+        // power 는 이 갈래에 흐르는 전류
+        void Walk(BagItem from, Vector2Int last, int dir, int power)
+        {
+            var cell = last + Step[dir];
+            for (; power > 0 && bag.IsOpen(cell); cell += Step[dir])
+            {
+                var next = bag.ItemAt(cell);
+                // 여러 칸짜리 장비는 마지막으로 지난 칸에서 다음 구간이 이어진다.
+                if (next == from) { last = cell; continue; }
+                if (next == null) continue;
+                if (IsPipe(next.Record.Effect))
+                {
+                    int back = (dir + 2) % 4;
+                    if (!Port(next,back) || !passed.Add(next))
+                    {
+                        // 막힌 관 앞에서 멈춘 전류도 남은 전류로 센다.
+                        left += power;
+                        return;
+                    }
+                    route?.Add(next);
+                    leg?.Invoke(new CurrentLeg(from,next,last,cell));
+                    if (!charged && next.Record.Effect == EffectKey.ChargePipe)
+                    {
+                        charged = true;
+                        // 경로만 찾을 때는 전류가 int 최대치로 들어오므로 넘치지 않게 막는다.
+                        power = (int)Math.Min(int.MaxValue,(long)power+next.Record.value);
+                    }
+                    // 갈림관의 첫 갈래와 둘째 갈래로 갈 전류. 다른 관은 출구가 하나라 그대로 내보낸다.
+                    int share = power, second = 0;
+                    if (next.Record.Effect == EffectKey.ForkPipe)
+                    {
+                        second = power / 2;
+                        share = Math.Max(1,second);
+                        split?.Invoke(next,share,second);
+                    }
+                    for (int side=0; side<4; side++)
+                    {
+                        if (side == back || !Port(next,side)) continue;
+                        if (share > 0) Walk(next,cell,side,share);
+                        share = second;
+                    }
+                    return;
+                }
+                if (!Equipment(next) && next.Record.Effect != EffectKey.BladeWheel || passed.Contains(next)) continue;
+                int cost = spend(next,power);
+                // 지나치기만 한 장비는 전류가 더 많은 다른 갈래에서 발동할 수 있다.
+                if (cost < 0 || cost > power) continue;
+                passed.Add(next);
+                power -= cost;
+                leg?.Invoke(new CurrentLeg(from,next,last,cell));
+                from = next;
+                last = cell;
+            }
+            if (power <= 0) return;
+            left += power;
+            wall?.Invoke(new CurrentEnd(from,last,cell-Step[dir],Step[dir]));
+        }
+        Walk(core,core.Position,(1+core.QuarterTurns)%4,power);
+        return (int)Math.Min(int.MaxValue,left);
+    }
+
     public static List<BagItem> Trace(BagInventory bag, BagItem start, List<BagItem> route = null, Action<BagItem,BagItem> edge = null)
     {
         var result = new List<BagItem>();
+        // 코어는 마나 제한 없이 전류가 닿을 수 있는 모든 장비를 찾는다.
+        if (start.Record.Effect == EffectKey.PulseCore)
+        {
+            Flow(bag,start,int.MaxValue,(item,_) => { result.Add(item); return 0; },route,
+                link => edge?.Invoke(link.from,link.to));
+            return result;
+        }
         var visited = new HashSet<BagItem> { start };
         bool ruby = start.Record.Effect == EffectKey.AdjacentAttackBonus;
         void Walk(Vector2Int from, int dir)

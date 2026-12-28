@@ -100,7 +100,10 @@ namespace OZGL4.BattleCore
             int efficiency = coreWeapon ? 100 : 60;
             coreWeapon = false;
             int fallback = ranks.third switch { 1 => 30, 2 => 50, 3 => 70, _ => 0 };
-            if (actor.CanUseMp(1)) { actor.UseMp(1); fallback = 100; }
+            // 코어가 벽까지 흘려보낸 전류가 남아 있으면 마나 대신 그 전류로 방벽을 온전히 세운다.
+            if (surge > 0) { surge = 0; fallback = 100; }
+            else if (actor.CanUseMp(1)) { actor.UseMp(1); fallback = 100; }
+            // if (actor.CanUseMp(1)) { actor.UseMp(1); fallback = 100; }
             int scaled = Mathf.RoundToInt((5 + ranks.first) * Dungeon.RunMode.EnemyScale);
             talent.ward = (int)((long)scaled * efficiency * fallback / 10000);
             talent.absorbed = 0;

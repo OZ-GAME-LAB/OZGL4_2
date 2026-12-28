@@ -1065,6 +1065,12 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             //     playerPresenter.TryPlayItemAttack(match,slot,UseNow))
             // 12/22 전찬우 · 원거리·마법도 타격 전까지 선택 대상 고정 · AI 검토 시 사용자에게 공유
             var committed = data.category == ItemCategory.Weapon ? match.GetEnemy(slot) : null;
+            // 코어 전용 장비는 공격 모션 없이 거절 연출과 안내만 보여 준다.
+            if (match.Pack.CoreOnly(item))
+            {
+                UseNow();
+                return;
+            }
             // 기계기사의 코어는 경로부터 보여 주고 첫 무기가 닿을 때 전체 사용을 한 번 확정한다.
             if (data.Effect == EffectKey.PulseCore && playerPresenter &&
                 playerPresenter.TryGetComponent<PlayerAnimation>(out var pose) && pose.Clockwork)

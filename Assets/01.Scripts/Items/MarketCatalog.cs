@@ -17,7 +17,9 @@ internal sealed class MarketCatalog
     internal MerchantStock Stock { get; private set; }
     internal void Reset() => Stock = null;
 
-    float Progress(int floor, int floors) =>
+    // float Progress(int floor, int floors) =>
+    // 층 진행도. 1층 0, 마지막 층 직전 1
+    internal float Progress(int floor, int floors) =>
         Mathf.InverseLerp(1, floors > 2 ? floors - 1 : Mathf.Max(2, largerShopFloor), floor);
 
     int Retail(ItemData item) => ItemSupplyTable.Price(item.Data, basePrice, tierStep, consumablePrice);
@@ -33,7 +35,10 @@ internal sealed class MarketCatalog
         int wanted = later ? stockCount.y : stockCount.x;
         int side = Mathf.Clamp(later ? minimumSide.y : minimumSide.x, 3, 12);
         if (Stock == null) bag.ReleasePacts();
-        var pool = available.Where(i => i.Data.category != ItemCategory.Event && WeaponTiers.InSupply(i.Data)).ToArray();
+        // var pool = available.Where(i => i.Data.category != ItemCategory.Event && WeaponTiers.InSupply(i.Data)).ToArray();
+        // 이벤트 아이템, 등장하지 않는 무기, 이미 가진 맥동 코어는 진열에서 제외
+        var pool = available.Where(i => i.Data.category != ItemCategory.Event && WeaponTiers.InSupply(i.Data) &&
+            !ItemSupplyTable.CoreOwned(i.Data, bag)).ToArray();
         if (!TrySelect(pool, wanted, Progress(floor, floors), marketRoll, Stock, out var goods, out var recommendations))
             return null;
         var linked = later ? PreferLink(recommendations, goods, bag, gold, Retail, pending) : null;
@@ -78,7 +83,8 @@ internal sealed class MarketCatalog
     }
 
     // 보스 직전까지 1·2·3티어 가중치 6:3:1 → 1:3:6. 품목 수가 많은 티어도 같은 기준으로 추첨
-    static IEnumerable<ItemData> ShelfOrder(IEnumerable<ItemData> shuffled,float progress,System.Random rng)
+    // static IEnumerable<ItemData> ShelfOrder(IEnumerable<ItemData> shuffled,float progress,System.Random rng)
+    internal static IEnumerable<ItemData> ShelfOrder(IEnumerable<ItemData> shuffled,float progress,System.Random rng)
     {
         int low=Mathf.RoundToInt(Mathf.Lerp(60,10,progress));
         var tiers=shuffled.GroupBy(x=>x.Data.tier).Select(group=>(

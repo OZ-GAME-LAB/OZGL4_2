@@ -305,6 +305,7 @@ namespace GameLab.UI
                 "RemedyPouch"=>$"최대 {d.value}병","PulseCore" or "BladeWheel"=>"턴당 1회",
                 "WedgeAmber"=>"그로기 +"+d.value,"Gate"=>"거리별 변환","GamblerDie"=>"첫 타 +"+d.value,"EchoPearl"=>"최대 "+d.value+"겹","TwinRuby"=>"직격 +"+d.value,
                 "StraightPipe" or "ElbowPipe" or "ForkPipe"=>"연결","Crescent"=>$"방어 {d.value} / {d.value*2}","Feather"=>"첫 방어 +"+d.value,
+                "ChargePipe"=>"전류 +"+d.value,
                 "None" when d.id==Gauntlet.FadedShard=>"알 수 없음",
                 "Moonwell"=>"마나 +"+d.value,"ArenaToken"=>"무기 교체","SealedPact"=>"보석 획득",_=>"–"
             };
@@ -320,8 +321,10 @@ namespace GameLab.UI
                 11015=>"매 턴 첫 공격으로 그로기 2와 울림을 남깁니다.\n같은 턴에 다른 종류의 무기로 그 적의 그로기를\n쌓으면 2만큼 더 쌓입니다.",
                 11016=>"직격할 때마다 홍옥과 녹옥이 발동합니다.\n가방에 빈칸이 있으면 적을 처치할 때 보석을 얻습니다.\n그로기 상태인 적은 처치하지 않아도 35% 확률로 얻습니다.",
                 11017=>"직접 처치하면 기본 피해가 오릅니다. 전투당 최대 2회.\n2회에 철제 권갑, 6회에 기사의 맹세로 진화합니다.",
-                15008=>$"작은 회복약을 최대 {d.value}병까지 담습니다.\n전투 중 주머니를 누르면 한 병을 마십니다.",
-                15009=>$"서로 다른 직격 무기 2종 이상에 닿으면 매 턴 하나를 뽑습니다.\n뽑힌 무기의 첫 직격 피해가 {d.value} 증가합니다.\n같은 무기를 뽑은 주사위 수만큼 중첩됩니다.",
+                // 15008=>$"작은 회복약을 최대 {d.value}병까지 담습니다.\n전투 중 주머니를 누르면 한 병을 마십니다.",
+                15104=>$"작은 회복약을 최대 {d.value}병까지 담습니다.\n전투 중 주머니를 누르면 한 병을 마십니다.",
+                // 15009=>$"서로 다른 직격 무기 2종 이상에 닿으면 매 턴 하나를 뽑습니다.\n뽑힌 무기의 첫 직격 피해가 {d.value} 증가합니다.\n같은 무기를 뽑은 주사위 수만큼 중첩됩니다.",
+                15105=>$"서로 다른 직격 무기 2종 이상에 닿으면 매 턴 하나를 뽑습니다.\n뽑힌 무기의 첫 직격 피해가 {d.value} 증가합니다.\n같은 무기를 뽑은 주사위 수만큼 중첩됩니다.",
                 _=>ItemText.Rule(new BagItem(0,definition,Vector2Int.zero))
             };
         }

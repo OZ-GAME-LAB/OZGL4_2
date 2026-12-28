@@ -218,7 +218,8 @@ namespace GameLab.UI
             bool curse=family==Family.Weaken;
             if(ItemLinks.LeavesEcho(entry.source))Echo(vh,at,t);
             if(curse)Seal(vh,at,t);
-            if(family==Family.Heal || Id==15007)Restore(vh,t);
+            // if(family==Family.Heal || Id==15007)Restore(vh,t);
+            if(family==Family.Heal || Id==15103)Restore(vh,t);
             Glow(vh,at,pitch*.72f,tint,.47f*power);
             for(int i=0;i<3;i++){
                 float end=i*120+(curse?-1:1)*(190*charge+82*release);
