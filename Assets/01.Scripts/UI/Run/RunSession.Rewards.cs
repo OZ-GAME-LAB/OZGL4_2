@@ -92,7 +92,7 @@ namespace GameLab.UI
         void OpenChest()
         {
             if(rewards.Length==0){FinishLoot(Array.Empty<int>());return;}
-            Loot.Fill(Bag, CanDisplayLoot, combat.PipeChance);
+            Loot.Fill(Bag, CanDisplayLoot, combat.PipeChance, map.Current);
             var offered=rewards.SelectMany(c=>c.items).ToArray();
             if(!ui.inventory.OpenRewards(offered,Math.Max(1,offered.Length),FinishLoot))
                 throw new InvalidOperationException("보상 데이터와 아이콘 연결을 확인하세요.");

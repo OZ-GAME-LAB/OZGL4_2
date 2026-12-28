@@ -292,8 +292,8 @@ namespace GameLab.UI
             var d=entry.item.Data;
             portrait.sprite=entry.sprite;
             string type=d.IsTierWeapon ? $"{FamilyName(d)}   ·   {ItemText.Tier(d)}" : ItemText.Type(d);
-            detail.texts[0].text=type+(!WeaponTiers.InSupply(d)?"　·　미리보기":
-                d.HasWeaponTiers?"　·　기본형":d.category==ItemCategory.Consumable?"　·　1회용":"");
+            detail.texts[0].text=type+(d.HasWeaponTiers && !d.IsTierWeapon?"　·　기본형":
+                d.category==ItemCategory.Consumable?"　·　1회용":"");
             detail.texts[1].text=d.displayName;
             portrait.rectTransform.localScale=Vector3.one*Mathf.Min(1,entry.catalogScale*1.15f);
             int count=0;

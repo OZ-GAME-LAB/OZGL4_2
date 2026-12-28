@@ -13,7 +13,7 @@ internal sealed class MarketCatalog
     [Header("가격표에 없는 신규 상품의 기본가")]
     [Min(2)] public int basePrice=ItemSupplyTable.DefaultBase, tierStep=ItemSupplyTable.DefaultStep,
         consumablePrice=ItemSupplyTable.DefaultConsumable;
-    readonly System.Random marketRoll = new();
+    readonly System.Random marketRoll = new(), tierRoll = new();
     internal MerchantStock Stock { get; private set; }
     internal void Reset() => Stock = null;
 
@@ -24,7 +24,14 @@ internal sealed class MarketCatalog
 
     internal ItemData[] Weapons(ItemData[] available, int floor, int floors) =>
         ItemSupplyTable.Weapons(available.Where(item => item.Data.category == ItemCategory.Weapon &&
-            WeaponTiers.InSupply(item.Data)), Progress(floor, floors), marketRoll).ToArray();
+            WeaponTiers.InSupply(item.Data)), Progress(floor, floors), marketRoll)
+            .Select(item => StockItem(item, floor, available)).ToArray();
+
+    ItemData StockItem(ItemData item, int floor, ItemData[] available)
+    {
+        var next = WeaponTiers.Supply(item, floor, Dungeon.NodeType.Shop, tierRoll);
+        return next == item || Array.IndexOf(available, next) >= 0 ? next : item;
+    }
 
     internal MerchantStock Open(ItemData[] available, int floor, int floors, BagInventory bag,
         int gold, Func<ItemRecord, bool> pending)
@@ -37,6 +44,12 @@ internal sealed class MarketCatalog
         if (!TrySelect(pool, wanted, Progress(floor, floors), marketRoll, Stock, out var goods, out var recommendations))
             return null;
         var linked = later ? PreferLink(recommendations, goods, bag, gold, Retail, pending) : null;
+        for (int i = 0; i < goods.Length; i++)
+        {
+            var original = goods[i];
+            goods[i] = StockItem(original, floor, available);
+            if (original == linked) linked = goods[i];
+        }
         var next = MerchantStock.Create(goods, bag, Retail, side, linked, Stock);
         if (next != null) Stock = next;
         return next;
@@ -107,8 +120,8 @@ internal sealed class MarketCatalog
         if (goods.Length == 0 || bag.IsExpanding || bag.Items.Count == 0 || bag.UsedCount >= bag.OpenCount)
             return null;
 
-        var owned = bag.Items.Select(i => i.Record.id).ToHashSet();
-        var choices = ordered.Where(x => !owned.Contains(x.Data.id) && !unavailable(x.Data))
+        var owned = bag.Items.Select(i => i.Record.FamilyId).ToHashSet();
+        var choices = ordered.Where(x => !owned.Contains(x.Data.FamilyId) && !unavailable(x.Data))
             .OrderByDescending(x => price(x) <= gold);
         foreach (var item in choices)
         {

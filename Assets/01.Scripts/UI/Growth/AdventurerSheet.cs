@@ -313,12 +313,11 @@ namespace GameLab.UI
                     p.glow.enabled = paid || preview;
                     p.glow.color = preview ? new Color(.42f,.92f,.79f,.22f) : new Color(1,.74f,.32f,.22f);
                 }
-                var values = MasteryText.Values[H][i];
                 bool final = full && !changed;
                 a.comparison.SetActive(!final);
                 a.final.gameObject.SetActive(final);
-                a.current.text = a.final.text = values[start];
-                a.target.text = values[full || changed ? rank : rank + 1];
+                a.current.text = a.final.text = MasteryText.Value(H, i, start, saved.ranks);
+                a.target.text = MasteryText.Value(H, i, full || changed ? rank : rank + 1, draft);
                 if (auto)
                 {
                     a.priceLabel.text = full ? "누적 투자" : "다음 강화";

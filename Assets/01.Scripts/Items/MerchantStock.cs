@@ -10,7 +10,7 @@ internal sealed class MerchantStock
     readonly HashSet<BagItem> buybacks=new();
     internal IEnumerable<BagItem> Buybacks => Grid.Items.Where(buybacks.Contains);
     readonly HashSet<int> displayed = new();
-    internal bool WasDisplayed(ItemData item) => displayed.Contains(item.Data.id);
+    internal bool WasDisplayed(ItemData item) => displayed.Contains(item.Data.FamilyId);
     internal int RemainingProducts => Grid.Items.Count - buybacks.Count;
     public BagInventory Grid {get;}
     public Vector2Int Extent {get;}
@@ -91,7 +91,7 @@ internal sealed class MerchantStock
         for(int i=0;i<goods.Length;i++){
             var item=remaining.Find(it=>it.Data==goods[i]);
             quotes.Add(item,retail(goods[i]));
-            displayed.Add(item.Record.id);
+            displayed.Add(item.Record.FamilyId);
             if (goods[i] == linked) linkedItem = item;
             if(item.Record.category==ItemCategory.Weapon)originalWeapons.Add(item);
             remaining.Remove(item);
@@ -104,13 +104,13 @@ internal sealed class MerchantStock
     {
         if (token==null || token.Record.Effect!=EffectKey.ArenaToken || player.Find(token.Uid)!=token ||
             player.IsExpanding || Grid.IsExpanding) return 0;
-        var excluded=Grid.Items.Select(it=>it.Record.id).ToHashSet();
+        var excluded=Grid.Items.Select(it=>it.Record.FamilyId).ToHashSet();
         var weapons=Grid.Items.Where(originalWeapons.Contains).OrderByDescending(it=>it.Size.x*it.Size.y).ToArray();
         int swaps=0;
         foreach(var old in weapons)
         {
             var next=alternatives.FirstOrDefault(x=>x && x.Data.category==ItemCategory.Weapon &&
-                !excluded.Contains(x.Data.id) && Grid.CanPlace(x.Data,old.Position,old));
+                !excluded.Contains(x.Data.FamilyId) && Grid.CanPlace(x.Data,old.Position,old));
             if(!next || !Grid.Remove(old))continue;
             if(!Grid.TryAddAt(next,old.Position,out var replacement))
             {
@@ -123,8 +123,8 @@ internal sealed class MerchantStock
             originalWeapons.Remove(old);
             quotes.Remove(old);
             quotes[replacement]=retail(next);
-            excluded.Add(next.Data.id);
-            displayed.Add(next.Data.id);
+            excluded.Add(next.Data.FamilyId);
+            displayed.Add(next.Data.FamilyId);
             swaps++;
         }
         if (swaps>0)player.Remove(token);

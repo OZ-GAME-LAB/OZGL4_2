@@ -144,7 +144,7 @@ namespace GameLab.UI
                 c.divider.SetActive(i > 0);
                 c.highlight.SetActive(on);
                 c.label.text = i == 0 ? "기본" : $"{i}단계";
-                c.value.text = MasteryText.Values[H][row][i];
+                c.value.text = MasteryText.Value(H, row, i, draft);
                 c.cost.text = i == 0 ? "기본 효과" : auto ? $"누적 {3*i}P" : $"{MasteryRanks.Price(row, i-1)}P";
                 c.label.color = c.cost.color = on ? Gold : Beige;
                 c.value.color = on ? (active == target ? Gold : Mint) : Cream;

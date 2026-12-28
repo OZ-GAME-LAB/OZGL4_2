@@ -44,13 +44,13 @@ namespace OZGL4.BattleCore
         void StartMasteryTurn()
         {
             talent.paidDrain = 0;
-            if (!ranks.Active) return;
+            if (!ranks.Active && (adventurer != 1 || !Dungeon.RunMode.Endless)) return;
             bool ready = battle.Turn > 1;
             switch (adventurer)
             {
                 case 1:
                     talent.counter = ready && talent.struck;
-                    talent.swapped = talent.braced = talent.alternated = false;
+                    talent.swapped = talent.braced = false;
                     talent.shield = 0;
                     enemies.FirstStrikeReduction = 0;
                     break;
@@ -94,15 +94,21 @@ namespace OZGL4.BattleCore
             else projection.Block += amount;
         }
 
+        int WardAmount(bool hasMana, bool core)
+        {
+            int amount = Math.Max(9, Mathf.RoundToInt(5 * Dungeon.RunMode.EnemyScale));
+            if (battle.Turn <= MasteryRanks.TensionTurns(ranks.first)) amount += ranks.first;
+            int rate = hasMana ? 100 : MasteryRanks.ReserveRate(ranks.third, ranks.first);
+            return (int)((long)amount * (core ? 100 : 60) * rate / 10000);
+        }
+
         void WindBarrier()
         {
             if (adventurer != 2 || !coreWeapon && (!ranks.Active || talent.weaponMana < 2 || !talent.attacked)) return;
-            int efficiency = coreWeapon ? 100 : 60;
+            bool hasMana = actor.CanUseMp(1);
+            talent.ward = WardAmount(hasMana, coreWeapon);
+            if (hasMana) actor.UseMp(1);
             coreWeapon = false;
-            int fallback = ranks.third switch { 1 => 30, 2 => 50, 3 => 70, _ => 0 };
-            if (actor.CanUseMp(1)) { actor.UseMp(1); fallback = 100; }
-            int scaled = Mathf.RoundToInt((5 + ranks.first) * Dungeon.RunMode.EnemyScale);
-            talent.ward = (int)((long)scaled * efficiency * fallback / 10000);
             talent.absorbed = 0;
             AddArmor(talent.ward);
         }
@@ -132,7 +138,8 @@ namespace OZGL4.BattleCore
             int bonus = 0;
             if (adventurer == 1 && afterHit && !talent.braced)
             {
-                bonus = Percent(amount, ranks.second switch { 1 => 40, 2 => 60, 3 => 100, _ => 0 });
+                int rate = MasteryRanks.BraceRate(ranks.second);
+                bonus = battle.Turn <= 2 ? Percent(amount, rate) : Math.Min(3, Percent(amount, Math.Min(60, rate)));
                 if (commit) talent.braced = true;
             }
             if (adventurer == 1 && afterHit && !talent.alternated)
@@ -156,8 +163,11 @@ namespace OZGL4.BattleCore
                     bool returning = talent.counter && !talent.attacked && !HasShield;
                     if (!talent.swapped && (shield || returning))
                     {
-                        hit.traitDamage = shield ? Percent(Math.Min(talent.shield, power), 20 * p) :
-                            (p * Math.Max(5, power) + 19) / 20;
+                        int paired = Math.Min(talent.shield, power);
+                        if (battle.Turn <= 2)
+                            hit.traitDamage = shield ? Percent(paired, 20 * p) : (p * Math.Max(5, power) + 19) / 20;
+                        else if (p > 0)
+                            hit.traitDamage = shield ? Math.Min(1, Percent(paired, 20)) : 1;
                         hit.ignoreGuard = (r switch { 1 => 40, 2 => 70, 3 => 100, _ => 0 }) / (shield ? 1 : 2);
                         hit.swap = true;
                     }
@@ -175,7 +185,7 @@ namespace OZGL4.BattleCore
                     {
                         hit.resonance = true;
                         hit.traitDamage = realEcho || reverse ? (groggy ? 0 : p) : (p + 1) / 2;
-                        if (hit.spellBonus && d.manaCost >= 2) hit.traitDamage += Percent(power, p * 10);
+                        if (hit.spellBonus && d.manaCost >= 2) hit.traitDamage += Percent(power, MasteryRanks.ResonanceRate(p));
                         if (groggy || reverse || !realEcho) hit.traitDamage += passive;
                     }
                     break;
@@ -184,9 +194,9 @@ namespace OZGL4.BattleCore
                     hit.early = EarlyRage;
                     int layers = hit.early ? 3 : hit.furyUsed;
                     int level = layers == 3 ? p : 0;
-                    int frenzy = Math.Max(2 * layers + level, Percent(hit.power, 10 * layers + 5 * level));
+                    int frenzy = Math.Max(2 * layers + level, Percent(hit.power, layers == 3 ? MasteryRanks.FuryRate(level) : 10 * layers));
                     int extra = Math.Clamp(cost - 1, 0, 2);
-                    hit.traitDamage = frenzy + frenzy * extra * level / 8 + (layers == 3 ? r : 0);
+                    hit.traitDamage = frenzy + frenzy * extra * level / MasteryRanks.FuryDivisor(level) + (layers == 3 ? r : 0);
                     break;
                 case 6:
                     if (talent.ambush) hit.traitDamage = passive;
@@ -194,12 +204,18 @@ namespace OZGL4.BattleCore
                     bool same = ChainLead == item;
                     int priorSlot = previous != null ? previousSlot : talent.leadSlot;
                     int priorPower = previous != null ? lastDirectPower : talent.leadPower;
-                    int spike = Math.Max(4 + p, (int)(((long)hit.power + priorPower) * (25 + 5 * p) / 100));
+                    long combined = (long)hit.power + priorPower;
+                    int spike = !same && slot == priorSlot
+                        ? Math.Max(MasteryRanks.ChainMinimum(p), (int)(combined * MasteryRanks.ChainRate(p) / 100))
+                        : Math.Max(4 + p, (int)(combined * (25 + 5 * p) / 100));
                     if (slot == priorSlot)
                     {
                         hit.traitDamage += same ? spike / 2 : spike;
-                        if (!same && groggy && r > 0 && !battle.Enemies.Any(e => e.Slot != slot && Alive(e.Slot)))
-                            hit.traitDamage += r;
+                        if (!same && !battle.Enemies.Any(e => e.Slot != slot && Alive(e.Slot)))
+                        {
+                            if (groggy) hit.traitDamage += r;
+                            else hit.traitStagger = q;
+                        }
                     }
                     else if (!same)
                     {
@@ -249,7 +265,7 @@ namespace OZGL4.BattleCore
             }
         }
 
-        int MaxDrainPercent => ranks.second switch { 1 => 15, 2 => 18, 3 => 22, _ => 12 };
+        int MaxDrainPercent => MasteryRanks.DrainCap(ranks.second);
 
         void Drain(int slot, int damage, bool wounded, bool shot, int cost)
         {
@@ -285,7 +301,7 @@ namespace OZGL4.BattleCore
             {
                 bool deep = wounded && cost >= 2 && recovered >= Percent(actor.MaxHp, 10);
                 var condition = Condition(slot);
-                condition.DrainReduction = Math.Max(condition.DrainReduction, ranks.Passive * (deep ? 10 : 5));
+                condition.DrainReduction = Math.Max(condition.DrainReduction, ranks.Passive * (deep ? 5 : 2));
             }
         }
     }

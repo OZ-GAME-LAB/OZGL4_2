@@ -168,7 +168,7 @@ namespace GameLab.UI
             map.Generate(map.Data!=null && map.Current==null ? map.Data.Seed : 0, openingStory);
             flow.NewGame(showMap: !openingStory);
             // StatusReset에서 영구 강화가 적용됐다. 새 판에만 직업별 차이를 더한다.
-            if (number != 1)
+            if (endless)
             {
                 var kit = AdventurerKit.For(number);
                 int hp = player.MaxHp + kit.Health;

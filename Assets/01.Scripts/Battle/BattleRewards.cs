@@ -29,7 +29,7 @@ namespace OZGL4.BattleCore
         readonly BattleController owner;
         readonly RunGold wallet;
         readonly float multiplier;
-        readonly System.Random rewardRoll = new();
+        readonly System.Random rewardRoll = new(), tierRoll = new();
         bool arena, filled;
         internal Chest[] Chests { get; private set; }
         internal bool ExperienceGranted { get; private set; }
@@ -115,7 +115,7 @@ namespace OZGL4.BattleCore
         }
 
         // 지정된 아이템은 유지하고 나머지만 상자 등급에 맞춰 전투당 총 3~5개
-        internal void Fill(BagInventory bag, Func<ItemData, bool> available, int pipeChance)
+        internal void Fill(BagInventory bag, Func<ItemData, bool> available, int pipeChance, Dungeon.MapNode node)
         {
             if (arena || filled || !ExperienceGranted || Chests == null) return;
             var rewards = Chests;
@@ -127,7 +127,7 @@ namespace OZGL4.BattleCore
                 return;
             }
             filled = true;
-            var taken=rewards.SelectMany(c=>c.items).Select(d=>d.Data.id).ToHashSet();
+            var taken=rewards.SelectMany(c=>c.items).Select(d=>d.Data.FamilyId).ToHashSet();
             var pools=new List<(ItemData item,int weight)>[3];
             foreach(var item in database.AllItems){
                 if(!item)continue;
@@ -137,7 +137,7 @@ namespace OZGL4.BattleCore
                 if(data.category==ItemCategory.Event || data.width<1 || data.height<1 ||
                    !ItemSupplyTable.Loot(data.id,out int grade,out int weight) ||
                    data.Effect==EffectKey.Unknown)continue;
-                if(!available(item) || !taken.Add(data.id))continue;
+                if(!available(item) || !taken.Add(data.FamilyId))continue;
                 (pools[grade-1]??=new()).Add((item,weight));
             }
 
@@ -160,7 +160,9 @@ namespace OZGL4.BattleCore
                 var chest=empty[i%empty.Length];
                 var queue=draws[chest.grade-1];
                 if(queue==null || queue.Count==0){skipped++;continue;}
-                chest.items=chest.items.Append(queue.Dequeue()).ToArray();
+                var item = queue.Dequeue();
+                var drop = node == null ? item : WeaponTiers.Supply(item, node.Floor, node.Type, tierRoll);
+                chest.items=chest.items.Append(drop == item || available(drop) ? drop : item).ToArray();
                 skipped=0;
                 count--;
             }

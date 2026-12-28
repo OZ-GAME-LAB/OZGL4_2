@@ -12,6 +12,16 @@ namespace OZGL4.Growth
         public int Passive => Spent / 3;
         public bool Active => first + second + third > 0;
         public int Spent => Total(0, first) + Total(1, second) + Total(2, third);
+        internal static int BraceRate(int rank) => rank switch { 1 => 40, 2 => 60, 3 => 100, _ => 0 };
+        internal static int TensionTurns(int rank) => rank >= 3 ? 4 : 2;
+        internal static int ReserveRate(int rank, int tension) => rank > 0 ? 10 + 20 * rank : tension > 0 ? 20 : 0;
+        internal static int ResonanceRate(int rank) => Math.Min(35, 10 * rank);
+        internal static int DrainCap(int rank) => rank == 3 ? 17 : 12 + rank;
+        internal static int FuryRate(int rank) => 30 + 2 * rank;
+        internal static int FuryDivisor(int rank) => rank == 4 ? 18 : 16;
+        internal static int ChainMinimum(int rank) => 9 + 3 * rank;
+        internal static int ChainRate(int rank) => 30 + 5 * rank;
+
         public static int Cap(int row) => row == 0 ? 4 : 3;
         public static int Total(int row, int rank) => row switch
         {
@@ -54,7 +64,12 @@ namespace OZGL4.Growth
         internal int Remaining => Points - ranks.Spent;
         internal bool Valid => experience is >= 0 and <= MaxXp && ranks.Valid(Points) &&
             startXp >= 0 && startXp <= experience && paidLoop >= 0 && paidFloor >= 0;
-        internal static int Threshold(int level) => 10 * (level - 1) * level;
+        internal static int Threshold(int level) => level switch
+        {
+            2 => 12,
+            3 => 45,
+            _ => 10 * (level - 1) * level
+        };
         internal static int LevelAt(int xp)
         {
             int level = 1;

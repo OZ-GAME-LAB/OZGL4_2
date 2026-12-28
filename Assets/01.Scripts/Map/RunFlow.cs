@@ -607,7 +607,7 @@ namespace Dungeon
         private void StartNextLoop()
         {
             RunMode.NextLoop();
-            Debug.Log($"무한 모드 {RunMode.Loop}회차 시작 (적 능력치 x{RunMode.EnemyScale:0.00}, 최고 기록 {RunMode.BestText})");
+            Debug.Log($"무한 모드 {RunMode.Loop}회차 시작 (적 체력 x{RunMode.EnemyScale:0.00}, 최고 기록 {RunMode.BestText})");
 
             // 지도를 먼저 켜야 MapView 가 새 지도를 받는다
             gameFlow.ShowMap();

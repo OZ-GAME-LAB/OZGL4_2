@@ -60,7 +60,7 @@ namespace Dungeon
 
             GUILayout.BeginArea(new Rect(10, 10, 230, 150), box);
             GUILayout.Label(RunMode.Endless
-                ? $"무한 모드 · {RunMode.Loop}회차 · 적 x{RunMode.EnemyScale:0.00}"
+                ? $"무한 모드 · {RunMode.Loop}회차 · 적 체력 x{RunMode.EnemyScale:0.00}"
                 : "스토리 모드");
             GUILayout.Label($"최고 기록: {RunMode.BestText}");
 

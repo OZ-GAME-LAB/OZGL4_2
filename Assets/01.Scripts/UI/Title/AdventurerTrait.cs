@@ -28,7 +28,7 @@ namespace GameLab.UI
             limit.text = number switch
             {
                 1 => ranks.Active ? "턴당 1회" : "성장으로 개방",
-                4 => $"전투당 최대 체력의 {MasteryText.Values[3][1][ranks.second]}",
+                4 => $"전투당 최대 체력의 {MasteryRanks.DrainCap(ranks.second)}%",
                 5 => "적 턴마다 · 최대 3칸",
                 _ => "턴당 1회"
             };
@@ -36,14 +36,14 @@ namespace GameLab.UI
             {
                 1 => ranks.Active ? "방패와 공격을 번갈아 사용하면\n투자한 단계에 따라 피해, 방어도 또는\n방어 무시 효과를 얻습니다." :
                     "모험가 성장에서 포인트를 투자하면\n방패와 공격을 번갈아 사용할 때\n추가 효과가 생깁니다.",
-                2 => $"코어로 무기를 발동하면 턴이 끝날 때\n남은 <color=#FFCF79>마나 1</color>로 <color=#FFCF79>방어도 {5+ranks.first}</color>를 얻습니다.\n회차에 따라 방어도도 늘어납니다.",
+                2 => $"코어로 무기를 발동하면 턴이 끝날 때\n남은 <color=#FFCF79>마나 1</color>로 <color=#FFCF79>방어도 {9+ranks.first}</color>를 얻습니다.\n{(ranks.first == 0 ? "회차가 오르면 방벽도 강해집니다." : $"첫 {MasteryRanks.TensionTurns(ranks.first)}턴 동안만 단계 보너스를 받습니다.")}",
                 3 => $"여운을 소모하는 첫 근접 무기 공격이\n적의 <color=#FFCF79>그로기를 2</color> 더 쌓습니다.\n여운 첫 겹의 피해는 {3+ranks.second}입니다.",
                 4 => (ranks.Passive > 0 ? "활이나 석궁으로 적을 맞히면" : "다친 적을 활이나 석궁으로 맞히면") +
                     $"\n직격 피해의 <color=#FFCF79>{20+2*ranks.first}%</color>를 회복합니다.\n최소 {2+ranks.first}, 적이 잃은 체력까지만 회복합니다.",
                 5 => "체력을 잃으면 처음엔 분노 2칸, 이후 1칸씩.\n" +
                     (ranks.second > 0 ? "2칸부터 폭주하고 3칸을 쓰면 마나 +1.\n" : "3칸을 쓰면 폭주하고 마나 +1.\n") +
-                    $"폭주 피해 <color=#FFCF79>+{30 + ranks.first * 5}%</color> (최소 {6 + ranks.first})",
-                _ => $"다른 무기로 이어서 공격할 때 발동합니다.\n같은 적은 두 직격 합계의 <color=#FFCF79>{25+5*ranks.first}%</color>(최소 {4+ranks.first})만큼\n추가 피해를, 다른 적은 <color=#FFCF79>그로기 +{2+ranks.second}</color>를 받습니다."
+                    $"폭주 피해 <color=#FFCF79>+{MasteryRanks.FuryRate(ranks.first)}%</color> (최소 {6 + ranks.first})",
+                _ => $"다른 무기로 이어서 공격할 때 발동합니다.\n같은 적은 두 직격 합계의 <color=#FFCF79>{MasteryRanks.ChainRate(ranks.first)}%</color>(최소 {MasteryRanks.ChainMinimum(ranks.first)})만큼\n추가 피해를, 다른 적은 <color=#FFCF79>그로기 +{2+ranks.second}</color>를 받습니다."
             };
         }
 

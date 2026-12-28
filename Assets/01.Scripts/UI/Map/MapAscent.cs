@@ -20,7 +20,9 @@ namespace GameLab.UI
             root=owner;
             heading.text=$"{loop}회차 시작";
             int boost=Mathf.RoundToInt((scale-1f)*100);
-            detail.text=boost>0 ? $"적 체력과 공격력  <color=#FFE2A2>+{boost:N0}%</color>" : "적 체력과 공격력 유지";
+            int mid = Dungeon.RunMode.AttackAt(MonsterGrade.MidBoss, 0);
+            int final = Dungeon.RunMode.AttackAt(MonsterGrade.FinalBoss, 0);
+            detail.text=$"적 체력 +{boost:N0}%  ·  중간 보스 공격 {mid}  ·  최종 보스 공격 {final}";
             ribbon.transform.SetAsLastSibling();
             ribbon.gameObject.SetActive(true);
             ribbon.alpha=0;

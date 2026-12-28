@@ -120,6 +120,8 @@ namespace OZGL4.BattleCore
             int amount=InventoryActions.BaseAmount(item) + ShieldBonus(item, false);
             if (item.Record.Effect==EffectKey.Crescent)
                 return amount+(guarded?item.Record.value:0);
+            if (Dungeon.RunMode.Endless && adventurer == 1 && guarded && talent.swapped && item.Record.Effect == EffectKey.Block)
+                amount = Math.Min(amount, 5);
             foreach (var gem in bag.Items)
                 // 12/19 전찬우 · 연쇄 도중 새 청옥 발동 보류 · AI 확인 시 사용자에게 변경 안내
                 // if (!spent.Contains(gem) && gem.Record.Effect==EffectKey.RowBlockBonus && InventoryActions.Affects(gem,item))
