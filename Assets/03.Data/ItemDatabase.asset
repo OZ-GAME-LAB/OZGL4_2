@@ -573,8 +573,8 @@ MonoBehaviour:
     duration: 2
     width: 1
     height: 1
-    description: "\uD55C \uC801\uC758 \uACF5\uACA9\uB825\uC744 3 \uB0AE\uCD98\uB2E4.
-      \uB450 \uD134 \uC720\uC9C0."
+    description: "\uD55C \uC801\uC758 \uACF5\uACA9\uB825\uC744 3 \uB0AE\uCD98\uB2E4\n\uB450
+      \uD134 \uC720\uC9C0"
     shape: 1
     weaponType: 0
     weaponFamilyId: 0
@@ -1000,8 +1000,7 @@ MonoBehaviour:
     duration: 0
     width: 1
     height: 1
-    description: "\uBC29\uC5B4\uB97C \uBB34\uC2DC\uD558\uB294 \uD53C\uD574 8. \uC0AC\uC6A9\uD558\uBA74
-      \uC0AC\uB77C\uC9C4\uB2E4."
+    description: "\uBC29\uC5B4\uB97C \uBB34\uC2DC\uD558\uB294 \uD53C\uD574 8"
     shape: 1
     weaponType: 0
     weaponFamilyId: 0
@@ -1400,7 +1399,7 @@ MonoBehaviour:
     duration: 0
     width: 1
     height: 1
-    description: "\uB9C8\uB098 2 \uD68C\uBCF5. \uCD5C\uB300\uCE58\uB97C \uB118\uC9C0
+    description: "\uB9C8\uB098 2 \uD68C\uBCF5\n\uCD5C\uB300\uCE58\uB97C \uB118\uC9C0
       \uC54A\uB294\uB2E4."
     shape: 1
     weaponType: 0
@@ -1954,7 +1953,7 @@ MonoBehaviour:
     width: 1
     height: 1
     description: "\uB450 \uD134 \uB3D9\uC548 \uB9E4 \uD134 \uCCAB \uC9C1\uC811 \uACF5\uACA9\uC5D0
-      \uD53C\uD574 +3."
+      \uD53C\uD574 +3"
     shape: 1
     weaponType: 0
     weaponFamilyId: 0
@@ -2020,8 +2019,7 @@ MonoBehaviour:
     duration: 0
     width: 1
     height: 1
-    description: "\uCCB4\uB825 10 \uD68C\uBCF5. \uB9C8\uC2DC\uBA74 \uADF8 \uC790\uB9AC\uAC00
-      \uBE48\uB2E4."
+    description: "\uCCB4\uB825 10 \uD68C\uBCF5"
     shape: 1
     weaponType: 0
     weaponFamilyId: 0

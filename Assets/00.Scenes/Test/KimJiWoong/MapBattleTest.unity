@@ -6467,6 +6467,68 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7407551901349096234, guid: 68dee7e3f10e2694c8f98f77253fcada, type: 3}
   m_PrefabInstance: {fileID: 115158037}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1239253114
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1725630213}
+    m_Modifications:
+    - target: {fileID: 1990443213154675615, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_Name
+      value: PF_UiDetails
+      objectReference: {fileID: 0}
+    - target: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+--- !u!4 &1239253115 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6275016359073599540, guid: 67c9d824650a7c344a0a450f1a72d544, type: 3}
+  m_PrefabInstance: {fileID: 1239253114}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1241498114
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8623,6 +8685,7 @@ GameObject:
   - component: {fileID: 1725630211}
   - component: {fileID: 1725630214}
   - component: {fileID: 1725630215}
+  - component: {fileID: 1725630216}
   m_Layer: 0
   m_Name: Run UI
   m_TagString: Untagged
@@ -8643,12 +8706,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.RunSession
   routes: {fileID: 1534027327}
-  largerShopFloor: 10
-  stockCount: {x: 7, y: 14}
-  minimumSide: {x: 5, y: 7}
-  basePrice: 12
-  tierStep: 8
-  consumablePrice: 8
   enableDeveloperTools: 1
   lootStage: {fileID: 1945910172}
   lootMaterial: {fileID: 2100000, guid: 722d8a011832e174d831cc30d88200a9, type: 2}
@@ -8702,6 +8759,7 @@ MonoBehaviour:
     items:
     - {fileID: -565450350188636504, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
   defaultGold: {x: 10, y: 22, z: 36}
+  pipeChance: 75
   coffer: {fileID: 36273077}
   coin: {fileID: 934334390}
   lootAudio:
@@ -8729,6 +8787,12 @@ MonoBehaviour:
   battlePanel: {fileID: 1377795604}
   meters: {fileID: 759934224}
   arena: {fileID: 173007}
+  largerShopFloor: 10
+  stockCount: {x: 7, y: 14}
+  minimumSide: {x: 5, y: 7}
+  basePrice: 12
+  tierStep: 8
+  consumablePrice: 8
 --- !u!114 &1725630212
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8787,7 +8851,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1239253115}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1725630214
@@ -8818,6 +8883,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Save.RunAutosave
   resumeOnStart: 1
   continueButton: {fileID: 0}
+--- !u!114 &1725630216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1725630210}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9f850510ca7f2045a4c2d5c3306e6ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UnknownRoad
+  prefab: {fileID: 672145409865192739, guid: 313199d1f093ece42841f38a38d758d5, type: 3}
 --- !u!224 &1785519707 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7719228752154846453, guid: c320587f1ae54404cbed24373da1cbe2, type: 3}
