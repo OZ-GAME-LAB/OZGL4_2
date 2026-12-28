@@ -58,6 +58,43 @@ namespace GameLab.UI
 
         void Practice() => Payments.Practice();
 
+#if UNITY_EDITOR
+        public enum UiTest { Threads, Map, Road, Shop, Rest, Journal }
+        public static string RoadLabel(int index) => RoadView.TitleOf((RoadKind)index);
+
+        // 본편 UI 관리 재생에서만 기존 연습 기능과 방문 절차를 사용한다.
+        public void PreviewUi(UiTest test, int index = 0)
+        {
+            if (!OZGL4.Save.RunSaveFile.Isolated ||
+                UnityEditor.SessionState.GetString("GameLab.UI.Management.Live", "") != OZGL4.Save.RunSaveFile.SaveDirectory ||
+                !CanTest()) return;
+            if (Route == "title")
+            {
+                if (test == UiTest.Road && index >= 1 && index <= 6 && TryGetComponent<UnknownRoad>(out var road))
+                    TestRoad(road, (RoadKind)index);
+                else if (test == UiTest.Threads)
+                {
+                    Practice();
+                    Threads.Reward(Guid.NewGuid().ToString("N"), 1, false, 100);
+                }
+                else if (test == UiTest.Map)
+                {
+                    Practice();
+                    if (BeginEndless(default))
+                    {
+                        Wallet.Deposit(650);
+                        Status();
+                    }
+                }
+                return;
+            }
+            if (Route != "map" || !Endless || finishRoom != null) return;
+            if (test == UiTest.Journal) OpenJournal();
+            else if (test == UiTest.Shop) EnterShop(null, () => { });
+            else if (test == UiTest.Rest) EnterRest(null, 25, () => player.Heal(restAmount), () => { });
+        }
+#endif
+
         void SetSpeed(int speed)
         {
             normalSpeed ??= Time.timeScale;
