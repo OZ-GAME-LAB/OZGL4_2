@@ -17,12 +17,17 @@ namespace GameLab.UI
         PromptAction promptAction;
         BagItem discardTarget;
         bool choosingDiscard;
-        TMP_Text promptQuestion,acceptLabel,cancelLabel;
+        [SerializeField] TMP_Text promptQuestion;
+        [SerializeField] GameObject discardCover, lootCover, promptRow, discardRule;
+        [SerializeField] RectTransform leaveRule;
+        [SerializeField] RawImage retainedCoin;
+        internal RectTransform LeaveRule => leaveRule;
+        internal bool ShowsCoin => retainedCoin.gameObject.activeSelf;
+        TMP_Text acceptLabel,cancelLabel;
         public bool LeavingLoot => promptAction == PromptAction.LeaveLoot && discardPrompt.activeSelf && Show.root.HasModal;
 
         void BindDiscard()
         {
-            promptQuestion=discardName.transform.parent.Find("Confirm").GetComponent<TMP_Text>();
             acceptLabel=discardAccept.GetComponentInChildren<TMP_Text>(true);
             cancelLabel=discardCancel.GetComponentInChildren<TMP_Text>(true);
             discard.onClick.AddListener(() => AskDiscard(Selected));
@@ -57,9 +62,37 @@ namespace GameLab.UI
             Show.tooltip.Hide();
             promptAction = action;
             discardTarget = item;
+            PresentPrompt(action, count);
             PreviewItems(item, count);
-            ButtonSurface.Pair(discardCancel, discardAccept, action == PromptAction.LeaveLoot);
+            ButtonSurface.Pair(discardCancel, discardAccept, action is PromptAction.LeaveLoot or PromptAction.Discard);
             Show.root.OpenModal(discardPrompt, discardCancel.gameObject);
+        }
+
+        // Sorting and leaving share the same case. Only leaving has a second line for the gold.
+        void PresentPrompt(PromptAction action, int count)
+        {
+            bool discardItem = action == PromptAction.Discard;
+            bool leaving = action == PromptAction.LeaveLoot;
+            discardCover.SetActive(discardItem);
+            lootCover.SetActive(!discardItem);
+            promptRow.SetActive(count > 0);
+            discardRule.SetActive(!leaving);
+            leaveRule.gameObject.SetActive(leaving);
+            promptQuestion.fontSizeMin = leaving ? 22 : 25;
+            promptQuestion.fontSize = promptQuestion.fontSizeMax = leaving ? 25.5f : discardItem ? 32 : 29.5f;
+            promptQuestion.color = leaving ? new Color32(248,175,135,255) : new Color32(255,240,213,255);
+
+            int coins = leaving && Show.Run && Show.Loot?.HasCoins == true ? Show.Run.PendingCoins : 0;
+            retainedCoin.gameObject.SetActive(coins > 0);
+            var line = discardHint.rectTransform;
+            line.sizeDelta = new Vector2(coins > 0 ? 495 : 558, 42);
+            line.anchoredPosition = new Vector2(coins > 0 ? 21 : 0, 0);
+            if (coins > 0)
+            {
+                discardHint.text = $"남은 금화 {coins:N0}개는 자동으로 챙깁니다.";
+                float width = Mathf.Min(line.sizeDelta.x, discardHint.GetPreferredValues(discardHint.text).x);
+                retainedCoin.rectTransform.anchoredPosition = Vector2.left * (width * .5f + 6);
+            }
         }
 
         void CloseDiscard()
@@ -80,7 +113,6 @@ namespace GameLab.UI
                 var image = promptIcons[i];
                 var slot = (RectTransform)image.transform.parent;
                 slot.gameObject.SetActive(i < count);
-                slot.anchoredPosition = new Vector2((i - (count - 1) * .5f) * 100.8f, 70.8f);
                 image.sprite = null;
                 image.enabled = false;
             }

@@ -53,8 +53,14 @@ namespace GameLab.UI
 
         void Awake()
         {
-            if(previous)previous.onClick.AddListener(()=>Flip(-1));
-            if(next)next.onClick.AddListener(()=>Flip(1));
+            void BindPage(Button button, int step)
+            {
+                if(!button)return;
+                ButtonFinish.OutlineChoice(button,button.GetComponentInChildren<TMP_Text>(true));
+                button.onClick.AddListener(()=>Flip(step));
+            }
+            BindPage(previous,-1);
+            BindPage(next,1);
             // 추가 분류는 책을 닫거나 경로를 변경하지 않고 선택
             foreach(var tab in sections)
             {

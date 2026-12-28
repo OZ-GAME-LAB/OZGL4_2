@@ -18,6 +18,7 @@ namespace GameLab.UI
 
         void Awake()
         {
+            ButtonSurface.Pair(cancel,accept,true);
             cancel.onClick.AddListener(Cancel);
             accept.onClick.AddListener(()=>Close(true));
         }

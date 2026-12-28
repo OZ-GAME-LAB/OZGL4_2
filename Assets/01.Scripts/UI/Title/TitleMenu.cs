@@ -20,6 +20,8 @@ namespace GameLab.UI
         [SerializeField] AudioClip choose;
         [SerializeField] TMP_Text quit, best;
         [SerializeField] UiControl play;
+        [SerializeField] GameObject[] behindExit;
+        [SerializeField] TMP_Text exitQuestion;
 
         UiShowcase ui;
         AdventureGate gate;
@@ -38,12 +40,15 @@ namespace GameLab.UI
         {
             ui = owner;
             bool exit = data.route == "title/exit";
+            foreach (var layer in behindExit) layer.SetActive(!exit);
             ShowBest(Dungeon.RunMode.BestLoop, Dungeon.RunMode.BestFloor);
             menu.blocksRaycasts = menu.interactable = !exit;
             wardrobe.interactable = ui.Run;
             if (data.mode != "en" && quit.text=="종료") quit.text="게임 종료";
             foreach (var part in data.layout)
                 if (part.key == "logo_wordmark_0" && part.sprite) logo.sprite = part.sprite;
+                else if (exit && part.key == "panel_vellum_0" && part.labels.Length > 1)
+                    exitQuestion.text = part.labels[1].text;
             time = exit || ui.root.reduceMotion ? 2 : 0;
             drift = Vector2.zero;
             Draw();

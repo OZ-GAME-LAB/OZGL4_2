@@ -118,6 +118,7 @@ namespace GameLab.UI
 
         bool settingsPending,openingOptions;
         GameOptions options;
+        internal AdventureRetire RetirePrompt => options ? options.retirement : null;
         static string Aspect()
         {
             int x=Screen.width,y=Screen.height;

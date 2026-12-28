@@ -6,7 +6,6 @@ namespace GameLab.UI
     public sealed partial class RunSession
     {
         AdventureReport report;
-        AdventureRetire retire;
         bool hasBattleToClose;
 
         void PresentReport()
@@ -33,12 +32,11 @@ namespace GameLab.UI
 
         void PresentRetire()
         {
+            var retire = ui.RetirePrompt;
             bool show = Endless && !terminal && !inMenu && !resolving && !fighting && finishRoom == null &&
                 (!arena || !arena.Running);
-            if (!show) { if (retire) retire.gameObject.SetActive(false); return; }
-            if (!retire)
-                retire = Instantiate(Resources.Load<AdventureRetire>("GameLab/AdventureRetire"), Page.transform, false);
-            retire.Show(Root, Retire, PracticeRun);
+            retire.gameObject.SetActive(show);
+            if (show) retire.Show(Root, Retire, PracticeRun);
         }
 
         void Retire()

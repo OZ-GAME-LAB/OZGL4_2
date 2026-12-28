@@ -17,6 +17,8 @@ namespace GameLab.UI
         public bool selected;
         public Color normal=Color.white;
         bool hovered,focused,pressed;
+        internal bool Highlighted => hovered || focused;
+        internal bool Pressed => pressed;
         internal System.Func<bool> CanPress;
         UiRoot root;
         ButtonFinish finish;

@@ -149,21 +149,19 @@ namespace GameLab.UI
             int prefabs=UiValidation.Inspect(errors);
             Check(errors.Count==0,"UI references "+prefabs+" "+string.Join(", ",errors.Take(3)));
             CheckGallery(show);
-            // A pre-stretched screenshot passes all mesh ratio checks. Verify the source separately.
-            var original=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/05.Art/UI/Slices/folio_folio.asset");
-            var exit=show.samples.Resolve("title/exit").layout.Single(w=>w.key=="panel_vellum_0");
             var tooltip=show.tooltip.GetComponentInChildren<BattleItemTip>(true);
             var battleTip=show.panels.Where(p=>p.battle).Select(p=>p.battle.GetComponentInChildren<BattleItemTip>(true)).FirstOrDefault(t=>t);
             Check(tooltip && tooltip.mainTexture && !tooltip.raycastTarget && battleTip &&
                 PrefabUtility.GetCorrespondingObjectFromOriginalSource(tooltip)==PrefabUtility.GetCorrespondingObjectFromOriginalSource(battleTip),
                 "one item card prefab in combat and inventory");
-            Check(original && original.rect.width==original.rect.height && original.border.x>=150 &&
-                original.border.y>=150 && original.border.z>=150 && original.border.w>=150 &&
-                exit.sprite==original && exit.skin=="folio",
-                "exit uses the square folio source");
-            var title=show.panels.Single(p=>p.screenId=="title").Find(exit.key).graphic;
-            Check(new[]{title}.All(g=>g.TryGetComponent<OrnamentedFrame>(out var trim) &&
-                trim.enabled && trim.centerPixels.x>=140),"folio crest stays inside a fixed band");
+            var exit = show.panels.Single(p => p.screenId == "title").Find("panel_vellum_0");
+            var cover = exit.graphic;
+            var crescent = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/05.Art/UI/Leather/ExitPanel.asset");
+            Check(exit.usePrefabLayout && crescent && cover.sprite == crescent &&
+                cover.type == UnityEngine.UI.Image.Type.Sliced &&
+                crescent.border == new Vector4(353,300,353,300) &&
+                cover.TryGetComponent<OrnamentedFrame>(out var trim) && trim.enabled &&
+                trim.centerPixels == new Vector2(206,0),"exit keeps the crescent and corner trim at native scale");
             Check(show.inventory.ground && show.inventory.mat.sprite && show.inventory.picks.Length==6 &&
                 show.inventory.picks.All(p=>p && p.icon && p.surface),"ground and pickup references");
             var database=AssetDatabase.LoadAssetAtPath<ItemDatabase>("Assets/03.Data/ItemDatabase.asset");
