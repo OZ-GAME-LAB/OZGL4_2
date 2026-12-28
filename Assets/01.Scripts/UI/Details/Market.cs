@@ -121,7 +121,7 @@ namespace GameLab.UI.Details
             var anchor = R(button);
             var notice = Text(anchor.parent, "Free exchange exhausted", prompt, 235, 42, 21,
                 new Color32(214, 179, 135, 255), anchor.anchoredPosition.x, anchor.anchoredPosition.y);
-            notice.text = "무료 교체 소진";
+            notice.text = "교체 불가";
             notice.ForceMeshUpdate(true);
             float offset = notice.textBounds.extents.x + 13;
             Accent(notice.transform, "End of exchanges", 298, 40, (m, _) =>

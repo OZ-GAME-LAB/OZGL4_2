@@ -50,13 +50,17 @@ namespace GameLab.UI
 
         const string Textures="Assets/05.Art/UI/Resources/GameLab/Dressing/";
 
-        Button Link(Transform owner,string label,Mark icon,float x,float y,float w,float inset,float size=24)
+        internal static Button BackLink(Transform owner,string label,float y) =>
+            Link(owner,label,Mark.Back,1701,y,190,38,25);
+
+        static Button Link(Transform owner,string label,Mark icon,float x,float y,float w,float inset,float size=24)
         {
             var hit=Ink(owner,x,y,w,74,"FFFFFF00");hit.name=label;
             var t=hit.transform;
             Engrave(t,icon,inset,37,27);
             float start=inset+24;
-            Label(t,label,(w+start)/2,36,w-start,54,size,"F4DEBF",false,TextAlignmentOptions.Left);
+            var fonts=Required<UITypography>("Assets/03.Data/UI/UITypography.asset");
+            Caption(Area(t,"Text",(w+start)/2,36,w-start,54),label,fonts.body,size,"F4DEBF",TextAlignmentOptions.Left);
             var b=Click(hit);
             Hover(b,Trim(t,BagTrim.Style.Pool,w/2,43,w*1.18f,98,"F8BE70"));
             return b;
@@ -88,7 +92,7 @@ namespace GameLab.UI
             header.texts[0].text="무한 모드 전용";
             header.texts[1].text="가방 꾸미기";
             Trim(page,BagTrim.Style.Pool,1701,64,232,72,"090812A3");
-            back=Link(page,"돌아가기",Mark.Back,1701,64,190,38,25);
+            back=BackLink(page,"돌아가기",64);
         }
 
         void Build(Scene scene,BagRoomArt art)

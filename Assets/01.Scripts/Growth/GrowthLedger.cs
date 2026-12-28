@@ -137,10 +137,12 @@ namespace OZGL4.Growth
                 var type = (MemoryUpgrade)i;
                 GrowthCatalog.Upgrade data = catalog.Find(type);
                 int rank = draft.Ranks[i];
+                // 직업마다 시작 체력이 달라서 강화 화면에는 영구 강화로 늘어난 양만 보낸다.
+                int baseline = type == MemoryUpgrade.Health ? data.baseValue : 0;
                 view.Offers[type] = new MemoryOffer
                 {
                     Rank = rank, Limit = data.Limit,
-                    Current = data.Value(rank), Next = data.Value(rank + 1), Price = data.Cost(rank + 1),
+                    Current = data.Value(rank) - baseline, Next = data.Value(rank + 1) - baseline, Price = data.Cost(rank + 1),
                     Pending = rank > draft.Saved[i]
                 };
             }

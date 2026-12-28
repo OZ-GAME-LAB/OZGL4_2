@@ -202,13 +202,17 @@ namespace GameLab.UI
         }
         TMP_Text Label(Transform p,string s,float x,float y,float w,float h,float size,string color="F4DEBB",bool heading=false,TextAlignmentOptions align=TextAlignmentOptions.Center)
         {
-            var r=Area(p,"Text",x,y,w,h);
-            var text=r.gameObject.AddComponent<TextMeshProUGUI>();
             var fonts=root?root.style.typography:null;
 #if UNITY_EDITOR
             if(!fonts)fonts=UnityEditor.AssetDatabase.LoadAssetAtPath<UITypography>("Assets/03.Data/UI/UITypography.asset");
 #endif
-            text.font=heading?fonts.title:fonts.body;
+            return Caption(Area(p,"Text",x,y,w,h),s,heading?fonts.title:fonts.body,size,color,align);
+        }
+
+        static TMP_Text Caption(RectTransform r,string s,TMP_FontAsset font,float size,string color,TextAlignmentOptions align)
+        {
+            var text=r.gameObject.AddComponent<TextMeshProUGUI>();
+            text.font=font;
             text.fontSize=size;text.color=C(color);text.text=s;text.alignment=align;
             text.raycastTarget=false;text.textWrappingMode=TextWrappingModes.NoWrap;
             text.enableAutoSizing=false;text.fontSizeMin=size*.8f;text.fontSizeMax=size;
@@ -641,6 +645,15 @@ namespace GameLab.UI
             }
             category.raycastTarget=!jewelry && replay;
             category.GetComponent<Button>().interactable=category.raycastTarget;
+            if(category.raycastTarget){
+                // 제목 폭은 유지하고 연출 안내와 양쪽 여백만 클릭할 수 있게 한다.
+                var rect=category.rectTransform;
+                var exit=(RectTransform)back.transform;
+                float limit=exit.anchoredPosition.x+exit.rect.xMin-rect.anchoredPosition.x-12;
+                float half=Mathf.Min(limit,category.GetPreferredValues(category.text).x*.5f+12);
+                float inset=Mathf.Max(0,rect.rect.width*.5f-half);
+                category.raycastPadding=new Vector4(inset,0,inset,0);
+            }
             bool closed=bag.Folded,source=closed&&category.text.Length>0;
             category.gameObject.SetActive(source);
             float cy=closed?(source?126:95):65;

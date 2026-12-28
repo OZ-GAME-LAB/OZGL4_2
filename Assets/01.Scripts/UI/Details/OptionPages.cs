@@ -216,7 +216,7 @@ namespace GameLab.UI.Details
         {
             var key = line.rectTransform;
             string binding = line.text;
-            var tokens = Regex.Matches(binding, @"적\s+클릭|[+/]|[^\s+/]+");
+            var tokens = Regex.Matches(binding, @"클릭 · 드래그|적 클릭|[+/]|[^\s+/]+");
             if (tokens.Count == 0)
                 return;
             float cursor = key.rect.width * .5f;
@@ -227,16 +227,14 @@ namespace GameLab.UI.Details
             {
                 string word = tokens[j].Value;
                 bool operatorKey = word is "/" or "+";
-                bool pointer = word is "휠" or "적 클릭";
-                bool symbol = pointer;
-                // Key widths come from the body face. Arrow and digit keys share a cell.
+                bool pointer = word is "휠" or "적 클릭" or "클릭 · 드래그";
                 float glyph = line.GetPreferredValues(word).x;
-                float width = operatorKey ? Mathf.Max(12, glyph + 1) : pointer ? glyph + (symbol ? 25 : 0) : Mathf.Max(37, Mathf.Ceil(glyph) + 17);
+                float width = operatorKey ? Mathf.Max(12, glyph + 1) : pointer ? glyph + 25 : Mathf.Max(37, Mathf.Ceil(glyph) + 17);
                 float centre = cursor - width * .5f;
                 cursor -= width + 6.75f;
-                centres[j] = centre + (symbol ? 12.5f : 0);
+                centres[j] = centre + (pointer ? 12.5f : 0);
                 colours[j] = word == "Space" ? Honey : operatorKey ? Quiet : pointer ? Honey : Linen;
-                if (symbol)
+                if (pointer)
                 {
                     bool rotate = word == "휠";
                     Accent(key, "Pointer action", 20, 28, (g, _) => ReadingMouse(g, rotate), centre - width * .5f + 8.5f);

@@ -183,7 +183,7 @@ namespace GameLab.UI
             Label(page,"무한 모드",359,66,282,42,22,"F0C885",false,A.Left);
             Label(page,"영구 강화",399,115,362,79,47,"FFF1D8",true,A.Left);
             trial=Label(page,"미리보기",531,118,154,47,21,"D5BA91").gameObject;
-            back=Command(page,"타이틀로","secondary.215.66",1713,99,178,54,22,out _);
+            back=BagRoom.BackLink(page,"타이틀로",99);
 
             Trim(page,BagTrim.Style.Pool,389,944,800,114,"0F0805EB");
             var asset=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02.Prefabs/UI/02_TalkingBag/PF_TalkingBag.prefab");
@@ -221,9 +221,10 @@ namespace GameLab.UI
             line=Box(info,"Values",743,550,512,90).gameObject;
             Label(line.transform,"현재",134,22,211,35,20,"CEBDA9");
             Label(line.transform,"다음 단계",378,22,211,35,20,"EBC079");
-            before=Label(line.transform,"",134,59,220,45,33);
-            after=Label(line.transform,"",378,59,220,45,33,"FFDB91");
-            Label(line.transform,"→",256,45,73,51,33,"D2A064");
+            const float valueY=59;
+            before=Label(line.transform,"",134,valueY,220,45,33);
+            after=Label(line.transform,"",378,valueY,220,45,33,"FFDB91");
+            Label(line.transform,"→",256,valueY,73,51,33,"D2A064");
             current=Label(info,"",743,550,475,66,25,"F7D596");
             dec=Command(p,"−","ring.56.56",563,657,58,58,27,out _);
             inc=Command(p,"한 단계 추가","secondary.320.74",743,657,292,66,23,out price);
