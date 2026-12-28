@@ -27,7 +27,7 @@ namespace GameLab.UI
             cancelLabel=discardCancel.GetComponentInChildren<TMP_Text>(true);
             discard.onClick.AddListener(() => AskDiscard(Selected));
             trayDiscard.onClick.AddListener(ToggleDiscard);
-            discardCancel.onClick.AddListener(CloseDiscard);
+            discardCancel.onClick.AddListener(()=>CancelPrompt());
             discardAccept.onClick.AddListener(ConfirmDiscard);
         }
 
@@ -48,6 +48,7 @@ namespace GameLab.UI
         internal bool CancelPrompt(){
             if(!discardPrompt || !discardPrompt.activeSelf || !Show.root.HasModal)return false;
             CloseDiscard();
+            Show.root.DismissSound();
             return true;
         }
 

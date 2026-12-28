@@ -128,7 +128,7 @@ namespace GameLab.UI
             var callback=choose;
             choose=null;
             root.PlayButton();
-            root.CloseModal();
+            root.DismissModal();
             callback(next);
         }
         void Update()

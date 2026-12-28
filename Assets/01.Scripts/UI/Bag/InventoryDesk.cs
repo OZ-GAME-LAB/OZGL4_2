@@ -326,20 +326,34 @@ namespace GameLab.UI
         }
 
         // A quick drag has two distinct contacts, even when both fit inside the menu click cooldown.
-        void PlayBag(AudioClip clip,AudioClip fallback)
+        void PlayBag(AudioClip clip,AudioClip fallback,float gain=1f)
         {
             var root=Show.root;
-            if(!clip)clip=fallback;
-            if(!root.PlayContact(clip))return;
+            if(!clip){clip=fallback;gain=1f;}
+            if(!root.PlayContact(clip,gain))return;
             LastBagSound=clip;
             BagSoundCount++;
         }
         internal void LiftSound()
         {
             var clips=sounds?sounds.lift:null;
-            PlayBag(clips!=null && clips.Length>0?clips[liftIndex++%clips.Length]:null,Show.root.style.sounds.select);
+            PlayBag(clips!=null && clips.Length>0?clips[liftIndex++%clips.Length]:null,Show.root.style.sounds.select,1.32f);
         }
-        internal void PutSound(BagItem item)=>PlayBag(sounds?sounds.bag.For(item.Record.category):null,Show.root.style.sounds.hit);
+        internal void PutSound(BagItem item)
+        {
+            var category=item.Record.category;
+            float gain=category switch {
+                ItemCategory.Gem or ItemCategory.Support or ItemCategory.Event => 1.42f,
+                ItemCategory.Consumable => 1.35f,
+                _ => 1f
+            };
+            PlayBag(sounds?sounds.bag.For(category):null,Show.root.style.sounds.hit,gain);
+        }
+        void RejectPlacement(float gain=1f)
+        {
+            var root=Show.root;
+            root.PlayContact(root.Sounds?.invalidPlacement,gain,.14f);
+        }
         void PlaceSound(BagItem item,bool newLink)
         {
             Settle(item);
@@ -349,8 +363,8 @@ namespace GameLab.UI
                     if(view.isActiveAndEnabled && view.entry.source==item)
                         Show.Bag.Attend(view.icon.transform.position,.08f+Mathf.Min(4,Count(item))*.022f);
             }
-            PutSound(item);
             if(newLink)ActivateLinks(item);
+            else PutSound(item);
         }
         static bool Linked(BagItem a,BagItem b)=>InventoryActions.Affects(a,b) || InventoryActions.Affects(b,a) ||
             ItemLinks.Contact(a,b) || ItemLinks.Contact(b,a);
@@ -374,7 +388,7 @@ namespace GameLab.UI
         {
             HighlightLinks(item,false,true);
             linkHold=Show.root.reduceMotion?.42f:InventoryLinks.Duration;
-            PlayBag(sounds?sounds.link:null,Show.root.style.sounds.select);
+            PlayBag(sounds?sounds.link:null,Show.root.style.sounds.select,1.12f);
             if(links.MarkerCount>0)LookAtBag(links.rectTransform.TransformPoint(links.FirstContact),.25f);
         }
         void LookAtBag(Vector3 world,float duration)
@@ -474,7 +488,9 @@ namespace GameLab.UI
             if(!Sorting && Model.Fill(item,Model.ItemAt(pose.Position))){
                 var pouch=Model.ItemAt(pose.Position);
                 Select(pouch);
-                PutSound(pouch);
+                // 회복약을 담을 때는 일반 아이템 배치와 별개로 기존 주머니 소리를 유지한다.
+                if(sounds && sounds.fill)PlayBag(sounds.fill,Show.root.style.sounds.hit);
+                else PutSound(pouch);
                 Note(pouch.Bottles>=pouch.Record.value?"주머니가 가득 찼어요.":"회복약을 담았어요.");
                 return;
             }
@@ -488,7 +504,7 @@ namespace GameLab.UI
                 SetDownInBag(item,newLink);
                 RememberMove(item,before,"배치를 바꿨습니다.");
             }
-            else Note("빈칸으로 옮겨 주세요.");
+            else {RejectPlacement();Note("빈칸으로 옮겨 주세요.");}
         }
         void Rotate(BagItemView view,int direction,Vector2Int pivot)
         {
@@ -496,12 +512,12 @@ namespace GameLab.UI
             if(Expanding || item==null)return;
             var before=item.PreviewCopy();
             if(Model.TryRotate(item,direction,pivot)){
-                TurnSound(item);
                 if(!Show.root.reduceMotion)view.AnimateTurn(direction);
                 if(CreatesLink(item,before))ActivateLinks(item);
+                else TurnSound(item);
                 RememberMove(item,before,"90도 회전했습니다.");
             }
-            else Note("돌릴 자리가 부족합니다.");
+            else {RejectPlacement(.79f);Note("돌릴 자리가 부족합니다.");}
         }
 
         public void Use()

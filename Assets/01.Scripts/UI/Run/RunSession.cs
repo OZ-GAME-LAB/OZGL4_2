@@ -203,6 +203,7 @@ namespace GameLab.UI
                 if(turn==1)player.AddBlock(6);
             }
             Progress.BeginFight();
+            if (battlePanel.bag) battlePanel.bag.BeginHealthCue(ui.LowHealth);
             battle.BattleEnded+=BattleEnded;
             ListenForStrike();
             fighting=true;
@@ -527,6 +528,8 @@ namespace GameLab.UI
             terminal=true;
             resolving=false;
             ui.Show(victory?"result":"result/loss");
+            if (!victory && !abandoned && hasBattleToClose)
+                Root.PlayContact(Root.Sounds?.defeat, .89f);
         }
 
         void ToTitle()

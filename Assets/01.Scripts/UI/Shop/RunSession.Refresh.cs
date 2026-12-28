@@ -18,7 +18,7 @@ namespace GameLab.UI
             if (!market.ReplaceGoods(OpenStock(refresh: true))) return false;
             Progress.SpendRefresh();
             market.PresentRefresh(RefreshesLeft);
-            Root.PlayButton();
+            if (!Root.PlayContact(Root.Sounds?.restock, 1.08f)) Root.PlayButton();
             return true;
         }
     }

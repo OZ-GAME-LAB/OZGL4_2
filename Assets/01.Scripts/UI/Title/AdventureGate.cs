@@ -199,10 +199,9 @@ namespace GameLab.UI
         void Back()
         {
             if(!Ready)return;
-            Root.PlayButton();
             if(asking) Cancel();
-            else if(choosing)Page(false);
-            else Root.CloseModal();
+            else if(choosing){Root.PlayButton();Page(false);}
+            else Root.DismissModal();
         }
 
         void Select(int index)
@@ -324,6 +323,7 @@ namespace GameLab.UI
             if(!asking)return;
             Select(picked);
             FocusPortrait();
+            Root.DismissSound();
         }
 
         void FocusPortrait()

@@ -350,6 +350,7 @@ namespace GameLab.UI
         internal void FinishExchange(int count)
         {
             Draw();
+            if (count == 0) show.root.PlayContact(show.root.Sounds?.tradeDenied, .94f, .22f);
             Idle(count == 0 ? "지금은 바꿀 수 있는 무기가 없어요." : $"무기 {count}개를 새로 꺼냈어요.");
         }
 
@@ -358,6 +359,7 @@ namespace GameLab.UI
             if (received == null)
             {
                 Draw();
+                show.root.PlayContact(show.root.Sounds?.tradeDenied, .94f, .22f);
                 Idle("거래가 취소됐어요. 물건을 다시 골라 주세요.");
                 return;
             }

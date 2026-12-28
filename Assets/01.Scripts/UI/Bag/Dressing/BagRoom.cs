@@ -154,11 +154,11 @@ namespace GameLab.UI
                 tagButtons[i].onClick.AddListener(()=>SelectPin(k));
             }
         }
-        void Dismiss(){root.PlayButton();root.CloseModal();}
+        void Dismiss()=>root.DismissModal();
         void Leave()
         {
             if(ghost.gameObject.activeSelf){CancelDrag();return;}
-            if(!changed){root.CloseModal();return;}
+            if(!changed){root.DismissModal();return;}
             root.OpenModal(closeLeave.gameObject,stay.gameObject);
         }
         void Cancel()
@@ -532,7 +532,9 @@ namespace GameLab.UI
             }
             draft.selected=look.id;
             quip=pin=0;inBattle=jewelry=false;
-            root.PlayButton();Draw();Reveal(i);rig.Sound(bag.Folded?BagAcoustics.Cue.Close:BagAcoustics.Cue.Open,true);
+            Draw();Reveal(i);
+            if(!rig.Sound(bag.Folded?BagAcoustics.Cue.Close:BagAcoustics.Cue.Open,true))
+                root.PlayButton();
         }
 
         void UpdatePins()

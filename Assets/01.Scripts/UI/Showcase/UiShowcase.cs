@@ -359,7 +359,11 @@ namespace GameLab.UI
         {
             if(!Run && forge && forge.Busy)return;
             if (active?.screen == "settings")
+            {
                 (root.muted, root.volume, fullscreen) = settingsSnapshot;
+                root.DismissSound();
+            }
+            else if(Current=="title/exit" || Current=="battle/menu")root.DismissSound();
             if (Run && Run.Back(Current, active?.screen)) return;
             if (active == null) return;
             if(active.screen=="codex" && currentPanel.TryGetComponent<CodexBinding>(out var binding)){

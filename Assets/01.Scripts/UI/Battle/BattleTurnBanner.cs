@@ -110,6 +110,8 @@ namespace GameLab.UI
         {
             // 첫 턴에도 우측 표시는 실제 차례를 가리킨다. 가운데 제목만 한 번 바꾼다.
             opening = first && compass;
+            if (!first && !battle.Finished && root.Sounds)
+                root.PlayContact(enemy ? root.Sounds.enemyTurn : root.Sounds.playerTurn, enemy ? 1.21f : .88f, .23f);
             if (opening)
             {
                 dismissAt = -1;

@@ -193,6 +193,8 @@ namespace GameLab.UI
             page=p;
             selected=p*PageSize;
             RenderSelection();
+            var root=GetComponentInParent<UiRoot>();
+            if(root)root.PlayContact(root.Sounds?.pageTurn,.95f,.055f);
         }
         public bool Choose(string command)
         {

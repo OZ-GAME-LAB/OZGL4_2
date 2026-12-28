@@ -470,7 +470,7 @@ namespace GameLab.UI
                 }
                 foreach(var step in MoveGem(1,2,"same pair in a different cell"))yield return step;
                 foreach(var step in MoveGem(2,2,"break"))yield return step;
-                foreach(var step in MoveGem(0,3,"reconnect once"))yield return step;
+                foreach(var step in MoveGem(0,2,"link replaces the landing sound"))yield return step;
                 Check(!enabled || !d.sounds || d.LastBagSound==d.sounds.link,"link follows placement on contact");
                 Check(root.reduceMotion || (d.links.Sweeping && d.links.RisingCount==1),"one gear arrow with link sound");
                 Record($"BAG_LINK {d.LastBagSound?.name} playing={root.voice && root.voice.isPlaying}");

@@ -30,6 +30,9 @@ namespace GameLab.UI
         readonly Dictionary<AudioClip,float> cooldowns=new();
         Action dragCancel,targetingCancel;
         float lastSound=-1;
+        internal float VoiceLevel { get; private set; }
+        float buttonLevel, mixedVolume = -1;
+        internal UISoundProfile Sounds => style ? style.sounds : null;
         Coroutine fade;
         internal InventorySoundSet.Feedback Feedback { get; private set; }
 
@@ -70,30 +73,63 @@ namespace GameLab.UI
             BattleItemTips=PlayerPrefs.GetInt(TipPreference,1)==1;
             var sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);
             if(sounds)Feedback=sounds.feedback;
+            VoiceLevel=voice ? voice.volume : 1;
+            buttonLevel=buttonVoice ? buttonVoice.volume : 1;
+            MixVolume();
         }
 
         // 같은 입력으로 전용 효과음이 난 경우 공용 클릭 생략
-        int clickFrame=-1,contactFrame=-1;
+        int clickFrame=-1,contactFrame=-1,dismissFrame=-1;
+
+        // 사용 중인 두 채널에서 음량을 한 번만 적용해 이미 시작한 소리도 설정을 따른다.
+        void MixVolume()
+        {
+            float level=muted ? 0 : Mathf.Clamp01(volume);
+            if(mixedVolume==level)return;
+            mixedVolume=level;
+            if(voice)voice.volume=VoiceLevel*level;
+            if(buttonVoice)buttonVoice.volume=buttonLevel*level;
+            if(level>0)return;
+            if(voice)voice.Stop();
+            if(buttonVoice)buttonVoice.Stop();
+        }
+        internal void DismissSound()=>dismissFrame=Time.frameCount;
+        internal void SuppressClick()=>contactFrame=Time.frameCount;
+        internal void PlayBagHit(AudioClip hit) => Play(hit, voice, .56f);
+        internal void FocusSound()
+        {
+            if(clickFrame!=Time.frameCount && contactFrame!=Time.frameCount && dismissFrame!=Time.frameCount)
+                Play(Sounds?.focus,buttonVoice,.36f);
+        }
         public void PlayButton(AudioClip custom=null)
         {
-            if(custom)Play(custom,buttonVoice);
+            if(custom){SuppressClick();Play(custom,buttonVoice);}
             else clickFrame=Time.frameCount;
         }
         void LateUpdate()
         {
-            if(clickFrame==Time.frameCount && clickFrame!=contactFrame && style && style.sounds)
-                Play(Feedback.button ? Feedback.button : style.sounds.ButtonClick,buttonVoice);
+            MixVolume();
+            if(contactFrame==Time.frameCount || !Sounds)return;
+            if(dismissFrame==Time.frameCount && Sounds.dismiss)
+                Play(Sounds.dismiss,buttonVoice,.83f);
+            else if(clickFrame==Time.frameCount)
+                Play(Feedback.button ? Feedback.button : Sounds.ButtonClick,buttonVoice,.88f);
         }
-        internal bool PlayContact(AudioClip clip)
+        internal bool PlayContact(AudioClip clip,float gain=1f,float interval=0f)
         {
-            if(!PlayAccent(clip,1f))return false;
-            contactFrame=Time.frameCount;
+            if(!clip)return false;
+            SuppressClick();
+            float now=Time.unscaledTime;
+            if(interval>0 && cooldowns.TryGetValue(clip,out var until) && until>now)return false;
+            if(!PlayAccent(clip,gain))return false;
+            if(interval>0)cooldowns[clip]=now+interval;
             return true;
         }
         internal bool PlayAccent(AudioClip clip,float gain)
         {
             if(!clip || !voice || muted || !style || !style.sounds || volume<=0 || style.sounds.volume<=0)return false;
-            voice.PlayOneShot(clip,style.sounds.volume*Mathf.Clamp01(volume)*gain);
+            MixVolume();
+            voice.PlayOneShot(clip,style.sounds.volume*gain);
             return true;
         }
         public void Play(AudioClip clip)
@@ -102,14 +138,15 @@ namespace GameLab.UI
                 clip=Feedback.choose;
             Play(clip,voice);
         }
-        void Play(AudioClip clip,AudioSource channel)
+        void Play(AudioClip clip,AudioSource channel,float gain=1f)
         {
-            if (!clip || !channel || muted || !style || !style.sounds) return;
+            if (!clip || !channel || muted || volume<=0 || !Sounds || Sounds.volume<=0) return;
             float now=Time.unscaledTime;
             if(now-lastSound<.045f || cooldowns.TryGetValue(clip,out var until) && until>now)return;
             lastSound=now;
             cooldowns[clip]=now+style.sounds.cooldown;
-            channel.PlayOneShot(clip,style.sounds.volume*Mathf.Clamp01(volume));
+            MixVolume();
+            channel.PlayOneShot(clip,Sounds.volume*gain);
         }
         public void SetDrag(Action cancel) => dragCancel=cancel;
         public void SetTarget(Action cancel) => targetingCancel=cancel;
@@ -136,13 +173,19 @@ namespace GameLab.UI
             if(prev.group)prev.group.interactable=prev.enabled;
             if(EventSystem.current)EventSystem.current.SetSelectedGameObject(prev.focus && prev.focus.activeInHierarchy?prev.focus:null);
         }
+        internal void DismissModal()
+        {
+            if(!HasModal)return;
+            CloseModal();
+            DismissSound();
+        }
         public bool Cancel()
         {
             if(IsBlocked)return true;
             if(HasModal){
                 var back=stack.Peek().back;
                 if(back!=null)back();
-                else CloseModal();
+                else DismissModal();
                 return true;
             }
             if(Dragging){var reset=dragCancel;dragCancel=null;reset();return true;}

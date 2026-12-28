@@ -111,7 +111,7 @@ namespace GameLab.UI
                 Root.PlayButton();PresentBag();Refresh(false);
             });
             Listen(apply,()=>Ask(false));
-            Listen(no,()=>{Root.PlayButton();Root.CloseModal();});
+            Listen(no,Root.DismissModal);
             Listen(yes,Finish);
             Listen(inc,()=>Step(true));Listen(dec,()=>Step(false));
             for(int k=0;k<tabs.Length;k++){
@@ -135,7 +135,7 @@ namespace GameLab.UI
         {
             if(submitting || Root.NavigationScope!=room.transform)return;
             if(plan!=null && plan.Dirty){Ask(true);return;}
-            CancelEdit();Root.PlayButton();Root.CloseModal();
+            CancelEdit();Root.DismissModal();
         }
 
         void CancelEdit()
@@ -177,8 +177,8 @@ namespace GameLab.UI
 #if UNITY_EDITOR
             trial.SetActive(IsExample);
 #endif
-            Root.PlayButton();
-            Root.PlayAccent(turn,.55f);
+            if(turn)Root.PlayContact(turn,.74f);
+            else Root.PlayButton();
             Root.OpenModal(room.gameObject,back.gameObject,GoBack);
             entered=Time.unscaledTime;
             pressed=entered-1;
@@ -350,7 +350,7 @@ namespace GameLab.UI
                 if(pendingItem!=0){Purchase();return;}
                 long left=0;
                 if(leaving){
-                    CancelEdit();Root.PlayButton();
+                    CancelEdit();Root.DismissSound();
                 }else{
                     if(!growth.TryApply(out left,out string reason)){
                         question.text=string.IsNullOrWhiteSpace(reason)||reason.Length>22||reason.Contains("\n")||reason.Contains("\r")

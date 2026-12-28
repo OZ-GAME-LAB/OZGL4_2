@@ -17,7 +17,7 @@ namespace GameLab.UI
         [SerializeField] HudTrim portrait;
         UiRoot root;
 
-        void Awake() => close.Clicked+=_=>root.CloseModal();
+        void Awake() => close.Clicked+=_=>root.DismissModal();
 
         internal void Present(UiRoot owner, bool endless, string mode, string place, JourneyHud hud,
                               int wins, int defeated, int arenaWins, int mana, int cells, ThreadJournal log, bool first)

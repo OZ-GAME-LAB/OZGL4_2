@@ -50,7 +50,9 @@ namespace GameLab.UI
                 var stem = ambience[i] = gameObject.AddComponent<AudioSource>();
                 stem.playOnAwake = false;
                 stem.loop = true;
-                stem.clip = beds[i];
+                var sound = root.Sounds;
+                stem.clip = i == 0 && sound && sound.lantern ? sound.lantern :
+                    i == 1 && sound && sound.forgeRoom ? sound.forgeRoom : beds[i];
                 stem.volume = 0;
             }
             moon = Array.Find(sites[2].GetComponentsInChildren<Light>(true), l => l.type == LightType.Directional);
@@ -76,7 +78,7 @@ namespace GameLab.UI
             if (!grade) Build();
             gameObject.SetActive(true);
             LightScene();
-            foreach (var source in ambience) { source.volume = 0; source.Play(); }
+            foreach (var source in ambience) source.volume = 0;
             foreach (var fire in GetComponentsInChildren<ParticleSystem>())
                 if ((fire.transform.position - focus).sqrMagnitude < 380 && !fire.transform.parent.GetComponent<ParticleSystem>())
                 {
@@ -107,6 +109,7 @@ namespace GameLab.UI
             SetInputBlocked(false);
             ClearCurtain();
             awakeScene = walking = departing = false;
+            foreach (var source in ambience) if (source) source.Stop();
             foreach (var b in paused) if (b) b.enabled = true;
             paused.Clear();
             RenderSettings.sun = sun;
@@ -167,7 +170,13 @@ namespace GameLab.UI
             for (int i = 0; i < ambience.Length; ++i)
             {
                 float mix = i == area ? change : walking && i == 2 ? 1 - change : 0;
-                ambience[i].volume = Mathf.MoveTowards(ambience[i].volume, mix * level * tail, dt * 1.7f);
+                var source = ambience[i];
+                if (source.clip != beds[i]) mix *= i == 0 ? .47f : .54f;
+                if (i == 1) mix *= Mathf.Lerp(.48f, 1f, Smooth(.35f, 1.18f, pulseTime));
+                float target = mix * level * tail;
+                source.volume = level <= 0 ? 0 : Mathf.MoveTowards(source.volume, target, dt * 1.7f);
+                if (source.volume > 0 && !source.isPlaying) source.Play();
+                else if (source.volume <= 0 && source.isPlaying) source.Stop();
             }
             Compose(still ? 5 : age, still ? 0 : Time.unscaledTime);
         }

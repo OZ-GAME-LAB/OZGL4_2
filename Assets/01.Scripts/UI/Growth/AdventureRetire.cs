@@ -32,8 +32,7 @@ namespace GameLab.UI
 
         void Cancel()
         {
-            root.CloseModal();
-            root.PlayButton();
+            root.DismissModal();
         }
 
         internal void Show(UiRoot owner, Action onConfirm, bool practice)

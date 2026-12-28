@@ -16,7 +16,24 @@ MonoBehaviour:
   expand: {fileID: 8300000, guid: 5c1b415907c099e41a0f43125861a58c, type: 3}
   hit: {fileID: 8300000, guid: 40ecbb18f7c81634d8c3b5a56fea3db0, type: 3}
   jingle: {fileID: 8300000, guid: 93ce381f118b28940a68eae7887bcbcd, type: 3}
-  button: {fileID: 8300000, guid: fd427864d3adea747bf4b642a88b2d78, type: 3}
+  button: {fileID: 8300000, guid: 8b5b86e0f3215d442bdcc9b9b88f5436, type: 3}
+  dismiss: {fileID: 8300000, guid: 49cd66b1db33c814b987086192095b3d, type: 3}
+  focus: {fileID: 8300000, guid: db483d0bde44f8d4da6307d1ff801a55, type: 3}
+  pageTurn: {fileID: 8300000, guid: 7a3250d067742314784bcf744727494e, type: 3}
+  bagClasp: {fileID: 8300000, guid: 9560f0882c6339b41a0c04d4115b57a6, type: 3}
+  awardClasp: {fileID: 8300000, guid: 0efe793500805344fac28e918a4c11e5, type: 3}
+  invalidPlacement: {fileID: 8300000, guid: e2cf23fe5c472c94ab94c72f9db1fb3d, type: 3}
+  purchase: {fileID: 8300000, guid: a1fcf23824eba234fb04a94ce85298ba, type: 3}
+  exchange: {fileID: 8300000, guid: 1430ed5bba1dccf4482503794974815f, type: 3}
+  restock: {fileID: 8300000, guid: e4aa9b106a899d14c8720104bb596209, type: 3}
+  tradeDenied: {fileID: 8300000, guid: 760bd28f2e889ac4e9f10df771e209c0, type: 3}
+  lantern: {fileID: 8300000, guid: ffade9a31ba83474d8831681bfa9fafd, type: 3}
+  forgeRoom: {fileID: 8300000, guid: a8f372d95e116e941b7d51bf54caf86a, type: 3}
+  enemyTurn: {fileID: 8300000, guid: 42409df7a96acf8418b0bba30258522e, type: 3}
+  playerTurn: {fileID: 8300000, guid: 223df258a7a172a49b882aa9176ee2da, type: 3}
+  manaDenied: {fileID: 8300000, guid: a897b2b1da5a0844c89531711a631bec, type: 3}
+  lowPulse: {fileID: 8300000, guid: f398f225555770b42b5d2ad8fed5f093, type: 3}
+  defeat: {fileID: 8300000, guid: 76c5382b5f5b472409431fa1f291de1d, type: 3}
   items:
     blade: {fileID: 8300000, guid: 60e4f2a3b54c50648a54e914ca546e96, type: 3}
     dagger: {fileID: 8300000, guid: d7af1e95fb0f7f948bed164ed0339b33, type: 3}

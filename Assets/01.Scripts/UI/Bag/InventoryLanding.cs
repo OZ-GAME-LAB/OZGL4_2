@@ -46,8 +46,11 @@ namespace GameLab.UI
             nextCue[channel]=Time.unscaledTime+.06f;
             LastSound=clip;
             SoundCount++;
-            // A deliberate return must still be audible immediately after a selection click.
-            Root.voice.PlayOneShot(clip,sounds.volume*Mathf.Clamp01(Root.volume));
+            // 바닥에 닿을 때만 두 금속음의 크기를 맞춘다. 가방 안에 놓을 때는 별도 음원을 쓴다.
+            float gain = 1f;
+            if (category == ItemCategory.Weapon && clips is { Length: 2 } && clip != fallback)
+                gain = clip == clips[0] ? .48f : .72f;
+            Root.PlayAccent(clip,gain);
         }
         int count;
         public void Set(int i,Vector2 origin,float age,Vector2 size)

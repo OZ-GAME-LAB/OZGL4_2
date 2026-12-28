@@ -386,6 +386,12 @@ namespace GameLab.UI
                     if (stagger && heavy) accentHit = Sound("Stagger");
                 }
             }
+            bool mailBreak = stagger && focus.stagger && material == "Metal" && Sound("KnightStagger");
+            if (mailBreak)
+            {
+                if (accentHit) accentHit = Sound("KnightStagger");
+                else { impact = Sound("KnightStagger"); gain *= 1.45f; }
+            }
             ui.PlayAccent(impact, gain * body);
             if (set != null)
                 monsterSounds.Play(ui, set, focus, magic, arrow, heavy || dive, id == Gauntlet.Id);
@@ -398,7 +404,9 @@ namespace GameLab.UI
             if (accentHit)
             {
                 float level = stagger ? .93f : outcome == ImpactResult.BossKill ? .61f : magic ? .32f : .39f;
-                ui.PlayAccent(accentHit, level * (set != null ? .82f : 1f) * (Adventurer ? stagger ? .53f : .44f : 1f));
+                if (mailBreak) level *= 1.68f;
+                else if (Adventurer) level *= stagger ? .53f : .44f;
+                ui.PlayAccent(accentHit, level * (set != null ? .82f : 1f));
             }
         }
 
@@ -466,6 +474,12 @@ namespace GameLab.UI
                 string prefix = actor.Spellblade ? "Silver" : actor.Berserker ? "Great" : null;
                 if (prefix != null && Sound(prefix + key) is { } dressed) clip = dressed;
             }
+            float hitLevel = .98f;
+            if (!guard && (Greatsword || Succubus))
+            {
+                var contact = Sound((Succubus ? "RoseStrike" : "GreatLeather") + (key == "Hurt1" ? "1" : "2"));
+                if (contact) { clip = contact; hitLevel = 2.04f; }
+            }
             if (Adventurer)
             {
                 var local = guard ? full ? ((blocks++ & 1) == 0 ? "PlainBlock1" : "PlainBlock2") :
@@ -483,7 +497,7 @@ namespace GameLab.UI
                 ui.PlayAccent(ring, .49f);
             }
             else if (clip) ui.PlayAccent(clip, deflect ? .61f :
-                shield ? .64f : Adventurer ? guard ? .97f : .85f : .98f);
+                shield ? .64f : Adventurer ? guard ? .97f : .85f : hitLevel);
             if (!Adventurer && heavy && enemy.Grade == MonsterGrade.MidBoss) ui.PlayAccent(Sound("Quake"), .74f);
         }
 

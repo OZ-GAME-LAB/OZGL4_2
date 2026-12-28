@@ -656,7 +656,20 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (DelayPlayerHit) return;
         ShowBlockedStrike(null, blocked, hpDamage);
         hud.ShowValue(BattleValue.Hurt, hpDamage, PlayerValueOrigin(), Minimal);
-        if (bag != null && hpDamage > 0) bag.React(BagReaction.Hurt);
+        if (!bag || hpDamage <= 0) return;
+        // 반사 피해는 공격이 맞는 프레임에 한 번 들려준다. 두 번째 충격은 클립 안에 있다.
+        if (Recording && impacts != null && impacts.Sound("DragonRebound") is { } rebound &&
+            battleDemo && battleDemo.Stage != null && battleDemo.Stage.GetUnit(0) is { } boss &&
+            boss.Grade == MonsterGrade.FinalBoss)
+        {
+            var cue = recording;
+            recording.OnImpact(() => {
+                if (!bag || !cue || cue.Flushing || !uiRoot) return;
+                bag.React(BagReaction.Hurt, false);
+                uiRoot.PlayContact(rebound, 1.85f, .12f);
+            });
+        }
+        else bag.React(BagReaction.Hurt);
     }
 
     // 12/18 전찬우 수정 · 타격별 숫자·게이지·가방 반응 동기화
@@ -1020,6 +1033,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (!CanAct()) return;
         // 12/19 전찬우 수정 · 턴 전환 전 남은 타격 마감
         if (hud && hud.itemCue) hud.itemCue.FinishSequence();
+        if (uiRoot && uiRoot.Sounds && uiRoot.Sounds.enemyTurn) uiRoot.SuppressClick();
         battleDemo.EndTurn();
     }
 

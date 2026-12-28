@@ -167,6 +167,8 @@ namespace GameLab.UI
         internal void Deny(BagItem item,bool manaShort=false)
         {
             Prepare(item);
+            if (manaShort && root && bag && !bag.face.Speaking)
+                root.PlayContact(root.Sounds?.manaDenied, .79f, .35f);
             Resolve(false,manaShort);
         }
 

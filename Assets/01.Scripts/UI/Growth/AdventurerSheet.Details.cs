@@ -55,7 +55,7 @@ namespace GameLab.UI
             accept.onClick.AddListener(() =>
             {
                 if (!Open || !promptPage.activeInHierarchy || dialogTime < .15f) return;
-                CloseDialog();
+                DismissDialog(false);
                 if (refund) Save(default);
                 else if (pendingStep != 0) TurnPage(pendingStep);
                 else Exit();
@@ -94,11 +94,16 @@ namespace GameLab.UI
             if (gone < 1) return;
             dismissing = false;
             dialog.gameObject.SetActive(false);
+            if (notifyClose) root.DismissSound();
         }
 
-        void CloseDialog()
+        bool notifyClose;
+        void CloseDialog() => DismissDialog(true);
+
+        void DismissDialog(bool feedback)
         {
             if (!Open || !dialog.gameObject.activeSelf || dismissing) return;
+            notifyClose = feedback;
             dismissing = true;
             dialogExit = 0;
             dialog.blocksRaycasts = dialog.interactable = false;
@@ -107,7 +112,6 @@ namespace GameLab.UI
             var es = EventSystem.current;
             if (es) es.SetSelectedGameObject(restore && restore.activeInHierarchy ? restore : null);
             restore = null;
-            root.PlayButton();
         }
 
         void AskDiscard(int step)

@@ -58,7 +58,10 @@ namespace GameLab.UI
             if(!Pending)return;
             var done=answer;
             answer=null;
-            if(gameObject.activeSelf && owner && owner.HasModal)owner.CloseModal();
+            if(gameObject.activeSelf && owner && owner.HasModal){
+                if(accepted)owner.CloseModal();
+                else owner.DismissModal();
+            }
             owner=null;
             done(accepted);
         }

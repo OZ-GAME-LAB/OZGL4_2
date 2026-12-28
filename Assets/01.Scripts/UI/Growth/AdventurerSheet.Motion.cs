@@ -84,7 +84,7 @@ namespace GameLab.UI
         void Finish()
         {
             ReleasePortrait();
-            root.CloseModal();
+            root.DismissModal();
         }
         void AnimateJourney(float dt, bool still)
         {

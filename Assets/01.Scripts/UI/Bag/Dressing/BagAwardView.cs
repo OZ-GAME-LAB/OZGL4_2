@@ -29,7 +29,9 @@ namespace GameLab.UI
         BagLook skin;
         TMP_Text line;
         int phrase;
-        float zoom, hem, gain;
+        float zoom, hem, dialogueMix;
+        float SoundLevel => root.muted ? 0 : Mathf.Clamp01(root.volume) *
+            (root.style && root.style.sounds ? root.style.sounds.volume : 1);
         bool landed, replied, effectsStarted;
         const float ReplyAt = .94f;
         Sprite[] charms;
@@ -67,7 +69,8 @@ namespace GameLab.UI
             player.audioOutputMode = sound.clip ? VideoAudioOutputMode.None : VideoAudioOutputMode.AudioSource;
             player.clip = root.reduceMotion ? null : Resources.Load<VideoClip>(key);
             sound.outputAudioMixerGroup = root.voice ? root.voice.outputAudioMixerGroup : null;
-            sound.volume = gain = root.muted ? 0 : Mathf.Clamp01(root.volume) * (root.style && root.style.sounds ? root.style.sounds.volume : 1);
+            dialogueMix = 1;
+            sound.volume = SoundLevel;
             picture.texture = null;
             picture.color = Color.black;
             heading.gameObject.SetActive(fresh.Length > 0);
@@ -85,7 +88,11 @@ namespace GameLab.UI
             root.OpenModal(gameObject, advance.gameObject, Advance);
             Fit();
             Dress(look);
-            if (root.reduceMotion) Reveal();
+            if (root.reduceMotion)
+            {
+                Reveal();
+                root.PlayContact(root.Sounds?.awardClasp,.86f);
+            }
             else if (!player.clip) Fallback();
             else
             {
@@ -146,6 +153,11 @@ namespace GameLab.UI
             pressed = Time.frameCount;
             if (!finished) Reveal();
             else closing = true;
+        }
+
+        void LateUpdate()
+        {
+            if (root && sound) sound.volume = SoundLevel * dialogueMix;
         }
 
         void Update()
@@ -292,7 +304,7 @@ namespace GameLab.UI
             float speaking=Mathf.Clamp01((t-ReplyAt+.03f)/.88f);
             line.maxVisibleCharacters=Mathf.CeilToInt(line.text.Length*speaking);
             float duck=Mathf.SmoothStep(0,1,(t-ReplyAt+.2f)/.2f)*Mathf.SmoothStep(1,0,(t-ReplyAt-1.12f)/.38f);
-            sound.volume=gain*(1-.58f*duck);
+            dialogueMix=1-.58f*duck;
             PlaceBag(t);
         }
 

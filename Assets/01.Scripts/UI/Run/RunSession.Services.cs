@@ -153,7 +153,10 @@ namespace GameLab.UI
                 AtMarket(change,kind);
                 Status();
                 if(journey)journey.TradeChange(change);
-                Root.Play(Root.style.sounds.select);
+                var clip = order.WeaponExchange ? Root.Sounds.exchange :
+                    order.Selling ? Root.Feedback.sale : Root.Sounds.purchase;
+                if (clip) Root.PlayContact(clip, order.WeaponExchange ? .96f : .94f);
+                else Root.Play(Root.Sounds.select);
             }
             finally{trading=false;}
         }

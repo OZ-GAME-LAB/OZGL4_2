@@ -9,6 +9,7 @@ namespace GameLab.UI
         public UnityEngine.UI.RawImage lootStage;
         public Material lootMaterial;
         public bool Opening => ui && ui.Loot?.Opening == true;
+        internal bool CanPlayLootCue => sequence == null && !ShowingBagAward;
     }
 
     // 일반 전투와 미리보기 모두 같은 상자 연출을 쓴다.
@@ -79,6 +80,7 @@ namespace GameLab.UI
         List<RunCoin> piles => ui.coinPool;
         readonly List<Vector2> destinations = new();
         public bool Opening { get; private set; }
+        bool rareLoot;
         internal float Elapsed=>openingTime;
         float openingTime, openDuration;
         float[] offsets;
@@ -133,6 +135,9 @@ namespace GameLab.UI
             for (int i = 0; i < count; i++) PlacePile(i);
             lootStage.transform.SetAsLastSibling();
             openDuration = offsets[count - 1] + 2.02f;
+            // 여러 상자가 열려도 보상이 모두 공개되는 순간 한 번만 알린다.
+            rareLoot = System.Array.Exists(rewards, chest => chest.grade == 3 ||
+                System.Array.Exists(chest.items, item => item && item.Data.tier == ItemTier.Tier3));
             openingTime = 0;
             Opening = true;
             desk.PresentTrayActions(true);
@@ -286,6 +291,25 @@ namespace GameLab.UI
             var d = ui.inventory;
             if (d.Stage) d.Stage.EndReveal(d.picks);
             d.PresentTrayActions(false);
+            if (!rareLoot || !CanAnnounce || !Root.Feedback.rare) return;
+            // 건너뛰면 착지와 공개가 한 프레임에 몰린다. 첫 충격이 지난 뒤 한 번만 울린다.
+            if (openingTime < openDuration)
+            {
+                Root.SuppressClick();
+                ui.StartCoroutine(AnnounceAfterLanding(Root.reduceMotion ? .12f : .23f));
+            }
+            else Root.PlayContact(Root.Feedback.rare, .84f);
+        }
+
+        bool CanAnnounce => ui && ui.Loot == this && ui.inventory.Sorting && Root &&
+            !Root.muted && Root.volume > 0 && !Root.HasModal && !Root.IsBlocked &&
+            (!ui.Run || ui.Run.CanPlayLootCue);
+
+        System.Collections.IEnumerator AnnounceAfterLanding(float wait)
+        {
+            yield return new WaitForSecondsRealtime(wait);
+            if (CanAnnounce && !Root.Dragging)
+                Root.PlayAccent(Root.Feedback.rare, .84f);
         }
         internal void EndOpening()
         {

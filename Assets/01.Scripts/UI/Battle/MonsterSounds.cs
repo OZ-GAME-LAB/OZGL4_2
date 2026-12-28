@@ -78,6 +78,7 @@ namespace GameLab.UI
         readonly AudioClip step, snap, thud, wood, earth, drawBreath, throat;
         readonly Variation obsidianRise, azureWing, drakeLand, obsidianWind, obsidianFlare;
         readonly AudioClip shortWind, longWind, scabbard;
+        readonly Variation mail, crush, branches;
 
         internal void Accent(UiRoot ui, MonsterCue cue, MonsterUnit attacker)
         {
@@ -86,6 +87,7 @@ namespace GameLab.UI
             // 같은 동작의 끝과 다음 묶음의 시작이 겹치지 않게 기존 순환 방식을 쓴다.
             (Variation bank, float level) = cue switch
             {
+                MonsterCue.Branch => (branches, 1.03f),
                 MonsterCue.Ascend => (obsidianRise, .69f),
                 MonsterCue.RiseWing => (azureWing, .53f),
                 MonsterCue.Wing => (azureWing, .53f),
@@ -177,6 +179,9 @@ namespace GameLab.UI
 
         internal MonsterSounds(BattleImpact owner)
         {
+            mail = new Variation(owner, "KnightMail", 3);
+            crush = new Variation(owner, "DragonCrush", 3);
+            branches = new Variation(owner, "TreantBranch", 3);
             obsidianRise = new Variation(owner, "ObsidianRise", 2);
             azureWing = new Variation(owner, "AzureWing", 3);
             drakeLand = new Variation(owner, "DrakeLand", 2);
@@ -222,7 +227,14 @@ namespace GameLab.UI
             float now = Time.unscaledTime;
             float gain = magic ? .47f : arrow ? .55f : .63f;
             if (strong || hit.stagger) gain *= 1.1f;
-            set.Contact(ui, rapid ? gain * .48f : gain);
+            // 강타와 그로기에는 갑옷 잔향을 더하지 않는다.
+            if (set == knight && mail.Ready)
+            {
+                if (!hit.stagger && !strong) mail.Play(ui, gain * (rapid ? .71f : 1.56f));
+            }
+            else if (set == blackDragon && strong && !rapid && crush.Ready)
+                crush.Play(ui, gain * 2.12f);
+            else set.Contact(ui, rapid ? gain * .48f : gain);
 
             // 피격음 앞에 짧은 여백을 두어 타격음과 분리했다. 별도 지연 호출은 쓰지 않는다.
             if (hit.killed || now < nextVoice) return;

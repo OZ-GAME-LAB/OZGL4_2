@@ -46,6 +46,40 @@ namespace GameLab.UI
         bool warned,recovered,spent,opened,asked;
         bool InStoryBattle=>Owner && Owner.Run && Owner.Run.battlePanel.bag==this && Owner.Run.Conversation!=null;
 
+        bool pulseSent, pulseArmed;
+        float pulseTime;
+
+        internal void BeginHealthCue(bool alreadyLow)
+        {
+            pulseArmed = !alreadyLow;
+            pulseSent = false;
+            pulseTime = 0;
+        }
+
+        // 공격과 대사가 끝난 뒤에도 체력이 낮을 때만 전투당 한 번 울린다.
+        void CheckHealthCue(float dt)
+        {
+            var run=Owner ? Owner.Run : null;
+            if(!run || !run.battlePanel || run.battlePanel.bag!=this)return;
+            if(pulseSent)return;
+            if(!Owner.LowHealth){
+                pulseArmed=true;
+                pulseTime=0;
+                return;
+            }
+            bool takingHit=lastReaction==BagReaction.Hurt && motionTime<.40f;
+            bool waitingForLine=InStoryBattle && !warned;
+            if(!pulseArmed || takingHit || waitingForLine || !run.CanSpeakInBattle || run.Guiding ||
+               Arriving || Poked || aside || Folded || face.Speaking || grid.IsDragging){
+                pulseTime=0;
+                return;
+            }
+            pulseTime+=dt;
+            if(pulseTime<.24f)return;
+            pulseSent=true;
+            root.PlayAccent(root.Sounds?.lowPulse,1.06f);
+        }
+
         bool AskInBattle()
         {
             if(!InStoryBattle)return false;

@@ -520,7 +520,8 @@ namespace GameLab.UI
         }
         public void TurnOffer(BagItem item,int dir)
         {
-            if(!Sorting || Show.root.CapturesGameInput || !arrangement.Rotate(item,dir))return;
+            if(!Sorting || Show.root.CapturesGameInput)return;
+            if(!arrangement.Rotate(item,dir)){RejectPlacement(.79f);return;}
             MarkFloorMoved();
             TurnSound(item);
             int index=Array.FindIndex(picks,p=>p.Item==item);
@@ -538,12 +539,17 @@ namespace GameLab.UI
             var start=new LiftStart(pick);
             bool ok=arrangement.Pack(item);
             Placed(item,ok);
-            if(ok){LiftSound();FlyToBag(start,Motion.Pickup,CreatesLink(item));}
+            if(ok){
+                // 클릭으로 바로 담을 때는 착지나 연계만 들린다. 집는 소리는 드래그가 시작될 때 낸다.
+                Show.root.SuppressClick();
+                FlyToBag(start,Motion.Pickup,CreatesLink(item));
+            }
             if(ok && before!=item.QuarterTurns)Note("빈칸에 맞춰 돌려 담았습니다.");
         }
         void Placed(BagItem item,bool ok)
         {
             if(!ok){
+                RejectPlacement();
                 Note(Reward && IndexOf(arrangement.Offers,item)>=0 && arrangement.Taken>=arrangement.Limit?
                     $"전리품은 최대 {arrangement.Limit}개까지 담을 수 있습니다.":"빈칸이 맞지 않습니다. 물건을 돌리거나 옮겨 보세요.");
                 return;

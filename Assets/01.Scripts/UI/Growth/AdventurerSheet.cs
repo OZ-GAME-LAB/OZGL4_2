@@ -155,7 +155,6 @@ namespace GameLab.UI
 
         void Exit()
         {
-            root.PlayButton();
             if (root.reduceMotion) { Finish(); return; }
             closing = true;
             content.interactable = content.blocksRaycasts = false;
