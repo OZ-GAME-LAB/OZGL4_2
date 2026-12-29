@@ -135,12 +135,12 @@ namespace GameLab.UI
                 lesson = step;
                 bag.GuideLine(step switch
                 {
-                    Lesson.Intent => "적 머리 위에 다음 행동이 보여.\n공격할 적을 눌러 봐.",
+                    Lesson.Intent => "적 머리 위에 다음 행동이 보여.\n먼저 칠 상대를 눌러 봐.",
                     Lesson.Sword when usedShield => "방어도가 올랐어.\n이번엔 검으로 공격해 봐.",
                     Lesson.Sword => choseEnemy ? "좋아, 이제 내 안에 있는 검을 눌러 봐." : "금빛 원이 뜬 적을 공격할 거야.\n내 안의 검을 눌러 봐.",
                     Lesson.Mana => "검을 쓰면 마나가 하나 줄어.\n다음 턴에 다시 차.",
                     Lesson.Shield => "나무 방패를 눌러 봐.\n방어도만큼 피해를 막아 줘.",
-                    _ => "턴을 끝내면 적이 움직여.\n스페이스바를 눌러 봐."
+                    _ => "턴을 끝내면 적이 움직여.\n턴 종료나 스페이스바를 눌러 봐."
                 });
             }
             MarkLesson(step, bag);

@@ -445,7 +445,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             bound.GetEnemy(targetSlot) != shownEnemies[targetSlot])
         {
             var previous = shownEnemies[targetSlot];
-            if (previous != null && bag && bag.speech && bag.speech.text == TargetLine(previous, true))
+            if (previous != null && bag && bag.speech && bag.speech.text == TargetLine(previous))
                 bag.Say("", true);
             targetSlot = 0;
         }
@@ -833,19 +833,15 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             return;
         }
 
+        bool changed = targetSlot != slot;
         targetSlot = slot;
         ApplyTargetFocus();
         PlaySelectSound();
         // The boss plate already names the target. Don't talk over a bind or drain.
-        if (bag != null && bound.Encounter?.Boss == null) bag.Say(TargetLine(enemy, false));
+        if (changed && bag != null && bound.Encounter?.Boss == null) bag.Say(TargetLine(enemy));
     }
 
-    private static string TargetLine(EnemyState enemy, bool bossPattern)
-    {
-        string name = DisplayName(enemy);
-        bool open = bossPattern && name.Length > 0 && name[^1] is >= '가' and <= '힣' && (name[^1] - '가') % 28 == 0;
-        return name + (open ? "를 노린다!" : "을 노린다!");
-    }
+    private static string TargetLine(EnemyState enemy) => $"{DisplayName(enemy)}부터 치자.";
 
     // 대상이 없거나 쓰러졌으면 기본 대상(도발한 적 → 살아 있는 첫 적)으로 바꾸고 표시를 갱신한다
     private void RefreshTarget()
@@ -1059,7 +1055,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (bag == null) return;
         if (command == "talk")
         {
-            bag.Say("다음엔 뭘 꺼낼까?");
+            bag.AnswerInBattle();
             return;
         }
         if (command != "action") return;
@@ -1191,7 +1187,13 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                     // 12/21 전찬우 · 문구 변경과 무관한 마나 판정 · AI 검토 시 사용자에게 공유
                     // if (cue && ItemLinks.CanUse(data)) cue.Deny(item,feedback?.StartsWith("마나")==true);
                     if (cue && ItemLinks.CanUse(data)) cue.Deny(item,missingMana>0);
-                    if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
+                    if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback switch
+                    {
+                        "뿌리손을 직접 치면 풀립니다." => "뿌리손을 직접 쳐. 그럼 풀려.",
+                        "다시 공격하거나 턴을 넘기면 풀립니다." => "한 번 더 공격하거나 턴을 넘기면 풀려.",
+                        BattlePack.VineHint => "가시묘목을 쓰러뜨리면 덩굴이 풀려.",
+                        _ => feedback
+                    });
                     return;
                 }
                 if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);

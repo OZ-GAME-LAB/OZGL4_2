@@ -72,8 +72,12 @@ namespace GameLab.UI
             }else if(!face.Directed && !Folded){
                 pose.gaze=Vector2.Lerp(pose.gaze,new Vector2(.07f,.63f),.45f);
             }
+            if(replyBlink>0){
+                replyBlink=Max(0,replyBlink-dt);
+                if(!reduced)pose.blink=BagPose.Blink(.48f-replyBlink,0,.48f);
+            }
             pose.smile=pose.mouth=pose.zip=0;
-            face.Tick(dt,reduced,pose,false);
+            face.Tick(dt,reduced,pose,replyBlink>0);
             if(seam)seam.Set(VowSeam.Count,strain,0,1);
         }
     }

@@ -21,6 +21,7 @@ namespace GameLab.UI
         void TouchFace()
         {
             if(!root || root.CapturesGameInput || Arriving || Owner && Owner.Loot?.Opening==true)return;
+            if(InEndlessBattle && QuietSkin){AnswerInBattle();return;}
             if(Stitched){if(!Folded)face.Look(new Vector2(0,.83f),.48f);return;}
             var cursor=Pointer.current;
             if(!Owner || Owner.active?.screen=="dialogue" || Folded || cursor==null ||
@@ -56,6 +57,7 @@ namespace GameLab.UI
         {
             EndExpression();
             lastMealLine=null;
+            replyBlink=0;
             if(battleSpeech>0){Say("",true);battleSpeech=0;}
             face.ResetPose();
             quiet=dragTime=0;
@@ -111,11 +113,61 @@ namespace GameLab.UI
             mealTime=1.8f;
         }
 
+        // 같은 전투 패널을 다시 써도 순서를 이어 간다. 표시를 건너뛴 말은 세지 않는다.
+        int emptyLines,hurtLines,idleLines,answers;
+        BagLook lastBattleLook;
+        float replyBlink;
+        bool InEndlessBattle=>Owner && Owner.Run && Owner.Run.battlePanel && Owner.Run.battlePanel.bag==this && Owner.Run.Endless;
+        BagLook BattleLook=>runGear ? runGear.look : null;
+        (BagBattleLines voice,string first) battleLines=BagBattleLines.For(null);
+        bool QuietSkin=>BattleVoice().voice==null || Stitched;
+
+        (BagBattleLines voice,string first) BattleVoice()
+        {
+            var look=BattleLook;
+            if(look!=lastBattleLook){
+                lastBattleLook=look;
+                battleLines=BagBattleLines.For(look);
+                emptyLines=hurtLines=idleLines=answers=0;
+            }
+            return battleLines;
+        }
+
+        internal void AnswerInBattle()
+        {
+            if(!InEndlessBattle){Say("다음엔 뭘 꺼낼까?");return;}
+            if(Folded || Arriving || Poked || face.Speaking || speechAnchor.gameObject.activeSelf ||
+               !Owner.Run.CanSpeakInBattle)return;
+            if(QuietSkin){
+                if(root.reduceMotion)return;
+                if(Stitched || BattleLook?.id=="release"){
+                    face.Look(new Vector2(0,.83f),.48f);
+                    replyBlink=.48f;
+                }else if(runGear)runGear.Tug(.32f);
+                return;
+            }
+            var (voice,first)=BattleVoice();
+            Say(voice.Reply(answers++,first));
+        }
+
+        string BattleAside(string line)
+        {
+            var (voice,_)=BattleVoice();
+            return Expression switch{
+                BagExpression.Empty=>voice.Empty(emptyLines++),
+                BagExpression.Hurt=>voice.Hurt(hurtLines++),
+                BagExpression.Idle when (idleLines++&1)!=0=>"눈싸움이야? 나 눈 하나인데?",
+                _=>line
+            };
+        }
+
         void Comment(string text,AudioClip voice)
         {
             spoken=true;
             if(Stitched || !Owner || !root || root.CapturesGameInput ||
                speechAnchor.gameObject.activeSelf || face.Speaking || Folded || Arriving)return;
+            bool endless=!preview && InEndlessBattle;
+            if(endless && QuietSkin)return;
             float now=Time.unscaledTime;
             if(!preview){
                 if(Expression==BagExpression.Empty && now<emptyAgain ||
@@ -127,7 +179,7 @@ namespace GameLab.UI
             previousPosition=speechAnchor.anchoredPosition;
             bool battle=Owner.Run ? Owner.Run.battlePanel.bag==this : Owner.currentPanel && Owner.currentPanel.battle;
             UiWidget.Place(speechAnchor,battle ? new Rect(492,121,260,56) : new Rect(348,-76,244,54));
-            Say(text);
+            Say(endless?BattleAside(text):text);
             aside=true;
             battleSpeech=0;
             root.Play(voice);

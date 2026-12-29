@@ -131,16 +131,16 @@ namespace GameLab.UI
                 Remark.Mana=>(
                     story.Tone(second?"탈탈 털어도 안 나와.":"나도 바닥까지 뒤져 봤어.",
                                second?"아직 안 찼어. 잠깐만.":"하나 남았… 아, 단추네.",
-                               story.Read(12)?"아직 손가락은 움직여.":second?"더는 안 나와.":"다 썼어. 검은 어때?"),
+                               story.Read(12)?"아직 손가락은 움직여.":second?"더는 안 나와.":"다 썼어. 손에 힘 좀 풀어."),
                     story.Mood(Drained,Listen,Watch)),
                 Remark.Guard=>(
-                    story.Tone((story.PactSpoken&1)==0?"등은 내가 봐 줄게.":"왼쪽 비었어. 붙어!", "엎드려. 내가 막을게.",story.Read(10)?"가만있어. 내가 막을게.":"내 쪽으로 몸 돌려."),
+                    story.Tone((story.PactSpoken&1)==0?"등은 내가 봐 줄게.":"딱 붙어. 내 안감 두껍잖아.", "엎드려. 내가 막을게.",story.Read(10)?"가만있어. 내가 막을게.":"내 쪽으로 몸 돌려."),
                     story.Mood(Warm,Listen,Watch)),
                 Remark.Strike=>(
-                    story.Tone("손목 꺾지 마. 같이 쥐자.","한 번만 더 같이 쥐자.",story.Read(12)?"힘 빼. 네 손은 내가 쓸게.":(story.PactSpoken&1)==0?"네 손에 좀 익숙해졌어.":"잠깐. 내가 먼저 벨게."),
+                    story.Tone("손목 꺾지 마. 같이 쥐자.","한 번만 더 같이 쥐자.",story.Read(12)?"힘 빼. 네 손은 내가 쓸게.":(story.PactSpoken&1)==0?"네 손에 좀 익숙해졌어.":"이번엔 내가 먼저 칠게."),
                     story.Mood(Worried,Listen,Threat)),
                 Remark.Roots=>(
-                    story.Tone("뒤로 빠져. 저 팔, 여기까지 닿아.","뒤로 빠져. 저 팔, 여기까지 닿아.","왼쪽 뿌리부터. 손에 힘 빼."),
+                    story.Tone("저 팔 좀 봐. 여기까지 닿겠어.","뒤로 빠져. 저 팔, 여기까지 닿아.","저 녀석도 손에 힘이 잔뜩 들었네."),
                     story.Mood(Worried,Startle,Watch)),
                 Remark.Dragon=>(
                     story.Hunt?"눈 감아도 돼. 내가 보고 있어.":"불길만 봐. 뒤는 내가 볼게.",

@@ -144,7 +144,7 @@ namespace GameLab.UI
                 turn.FirstGear == repeatCandidate && Time.unscaledTime >= previewAt + .38f)
             {
                 rootReminder = turn;
-                status.panel.bag.Say("다른 장비를 써야 뿌리가 풀려.");
+                status.panel.bag.Say("다른 장비를 써 봐. 그래야 뿌리가 풀려.");
             }
             bool reduced=root && root.reduceMotion;
             for(int i=0;i<plates.Length;i++){

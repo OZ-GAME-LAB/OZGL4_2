@@ -136,7 +136,7 @@ namespace OZGL4.BattleCore
                 item==null || bag.Find(item.Uid)!=item) { plan.error="지금은 사용할 수 없어.";return plan; }
             var d=item.Record;
             if (IsBound(item)) { plan.error=VineHint; return plan; }
-            if (!ItemLinks.CanUse(d)) {plan.error="가방에 두면 효과가 적용돼.";return plan;}
+            if (!ItemLinks.CanUse(d)) {plan.error="이건 가방 안에 놔둬. 자리가 중요해.";return plan;}
             if (d.Effect==EffectKey.PulseCore)
             {
                 if (coreUsed) plan.error="이번 턴에 코어를 이미 썼어.";
@@ -218,7 +218,7 @@ namespace OZGL4.BattleCore
             if (CoreOnly(item))
             {
                 missingMana=0;
-                message="맥동 코어에 연결해서 써야 해.";
+                message="맥동 코어에 연결하고 코어를 눌러 봐.";
                 return false;
             }
             slot=battle.ResolveTarget(slot);
