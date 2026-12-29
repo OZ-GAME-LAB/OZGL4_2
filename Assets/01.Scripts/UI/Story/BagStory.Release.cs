@@ -9,7 +9,7 @@ namespace GameLab.UI
         IEnumerable<Beat> ReleasePlan()
         {
             yield return Note("가방이 내 눈을 피했다.").Feel(Guilty).After(.64f);
-            yield return Me("흑룡만 잡으면 되잖아. 다들 데리고 같이 내려오자.");
+            yield return Me(heroLines.rescuePlan);
             yield return Bag("……응.",Guilty).Pause(.58f);
             yield return Bag("있잖아. 부탁 하나만 해도 돼?",Plead).Pause(.46f);
             yield return Me("뭔데?");

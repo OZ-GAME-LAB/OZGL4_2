@@ -9,11 +9,21 @@ namespace GameLab.UI
     internal sealed partial class BagStory
     {
         [Serializable] sealed class Words { public string who="",text=""; }
+        [Serializable] sealed class HeroLines
+        {
+            public string entrustHand,lookInside,wakeFriend,rescuePlan;
+        }
         [Serializable] sealed class Script
         {
+            public HeroLines female,male;
             public Words[] wheel,freed,camp,split,register;
         }
         readonly Script script=JsonUtility.FromJson<Script>(Resources.Load<TextAsset>("GameLab/Story/StoryLines").text);
+        readonly HeroLines heroLines;
+
+        internal BagStory() : this(StoryArt.Default) { }
+        internal BagStory(StoryArt.Hero hero)=>heroLines=hero==StoryArt.Hero.Female?script.female:script.male;
+
         readonly HashSet<int> read=new();
         internal bool Read(int floor)=>read.Contains(floor);
         internal void Finish(int floor)=>read.Add(floor);
@@ -191,7 +201,7 @@ namespace GameLab.UI
             yield return Note("바늘이 다시 움직인다. 마지막 한 땀만 유난히 삐뚤다.","crooked").After(.64f);
             yield return Bag("검 쥘 때 손 아프지?",Worried).Pause(.34f);
             yield return Me("응.");
-            var pact=Say("가방","내가 잡아 줄까?",null,"넌 뒤를 봐 줘. 검은 내가 쥘게.","좋아. 내 손을 네게 맡길게.");
+            var pact=Say("가방","내가 잡아 줄까?",null,"넌 뒤를 봐 줘. 검은 내가 쥘게.",heroLines.entrustHand);
             pact.detail="이후 전투마다 뒤를 맡기면 방어도 +6, 손을 맡기면 첫 공격 +5.";
             yield return pact;
             bool hunt=Answer==1;
@@ -329,7 +339,7 @@ namespace GameLab.UI
             yield return Say("가방","너 나 버릴 거야?",null,
                 "화낼지도 몰라. 그래도 네 입으로 듣고 싶어.",
                 "안 버려. 힘들면 나중에 얘기해.",
-                "일단 내려와. 안을 확인해야겠어.").Feel(Plead).Pause(.78f);
+                heroLines.lookInside).Feel(Plead).Pause(.78f);
             int answer=Answer;
             ToldAtBridge=answer==0 && Trust>=2;
             if(answer==0 && !ToldAtBridge){

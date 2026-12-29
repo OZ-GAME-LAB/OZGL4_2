@@ -1,4 +1,16 @@
 {
+  "female": {
+    "entrustHand": "응. 내 손은 너한테 맡길게.",
+    "lookInside": "내려와. 안에 뭐가 있는지 내가 볼게.",
+    "wakeFriend": "……내 말 들려?",
+    "rescuePlan": "흑룡 잡고 나면 그 사람들한테 데려다줘. 다 같이 내려오자."
+  },
+  "male": {
+    "entrustHand": "좋아. 내 손을 네게 맡길게.",
+    "lookInside": "일단 내려와. 안을 확인해야겠어.",
+    "wakeFriend": "야, 괜찮아?",
+    "rescuePlan": "흑룡만 잡으면 되잖아. 다들 데리고 같이 내려오자."
+  },
   "wheel": [
     {
       "who": "",

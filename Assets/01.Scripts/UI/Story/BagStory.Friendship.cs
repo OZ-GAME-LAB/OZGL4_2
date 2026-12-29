@@ -36,7 +36,7 @@ namespace GameLab.UI
             yield return Note("앞주머니에서 내 장갑을 기워 줬던 바늘을 꺼냈다.","goldLoose").Feel(EyesShut);
             yield return Note("풀린 두 땀을 도로 꿰맸다.","goldMend").Feel(EyesShut).After(1.44f);
             yield return Note("한참이 지났다.","goldWake").Feel(Awaken).After(3.04f);
-            yield return Say("나","야, 괜찮아?","goldWake").After(.21f);
+            yield return Say("나",heroLines.wakeFriend,"goldWake").After(.21f);
             yield return Say("나","아까 어떻게 된 거야?","goldWake").Feel(Watch).After(.25f);
             yield return Say("가방","……","goldWake").Feel(Guilty).After(.44f);
             yield return Say("가방","그 금실을 끝까지 풀면…… 난 죽어.","goldWake").Feel(Drained).After(.21f);
