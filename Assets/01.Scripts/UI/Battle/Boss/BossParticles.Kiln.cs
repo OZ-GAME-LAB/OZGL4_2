@@ -149,15 +149,6 @@ namespace GameLab.UI
             var tint=new Color(1.5f,.214f,.029f,.34f*life);
             Quad(p+up*.041f,rightBank*breadth*2.37f,farBank*breadth*1.56f,tint,2,k);
             float profile=.24f+size*.95f;
-            if(refract && size>.54f)
-            {
-                var low=p+up*(.12f*profile);
-                var high=p+up*(1.82f*profile)+rightBank*(wind*.21f*profile);
-                var s=right*breadth;
-                var c=new Color(1,1,1,.116f*life);
-                Point(low-s,0,-1,7,k,c);Point(low+s,0,1,7,k,c);
-                Point(high-s,1,-1,7,k,c);Point(high+s,1,1,7,k,c);Face();
-            }
             // 낮은 불은 넓게, 중심부에서 갈라지는 불끝은 좁게 배치한다.
             var vertical=Vector3.Lerp(up,camera.transform.up,.34f).normalized;
             int count=size>1.16f?6:size>.77f?5:size>.42f?3:2;
@@ -184,6 +175,23 @@ namespace GameLab.UI
             Puff(p+up*.34f*profile,breadth*1.37f,new Color(1.1f,.136f,.016f,life*.24f),2);
         }
 
+        // Draw the refracted stone before the flames, embers and smoke.
+        void Heat(Vector3 p, float size, float wind, float k, float life, bool far)
+        {
+            if (life <= .002f) return;
+            float profile = .24f + .95f * size;
+            var across = camera.transform.right * (.39f + .86f * size);
+            var low = p + Vector3.up * ((far ? .11f : .36f) * profile);
+            var high = p + (Vector3.up * (far ? 2.54f : 3.14f) + rightBank * (.59f * wind)) * profile;
+            var tint = new Color(far ? 1 : 0, 0, 0, life * Mathf.Min(1, .22f + .76f * size));
+            Point(low - across, 0, -1, 32, k, tint);
+            Point(low + across, 0, 1, 32, k, tint);
+            Point(high - across, 1, -1, 32, k, tint);
+            Point(high + across, 1, 1, 32, k, tint);
+            Face();
+        }
+
+
         internal void Kiln(float age,float life,bool quiet,float attack)
         {
             if(life<=.001f)return;
@@ -202,6 +210,11 @@ namespace GameLab.UI
                 float f=Ramp(-1.16f+.54f*Rand(k),.07f+.19f*Rand(k+5),age);
                 if(f==0)continue;
                 float h=life*f*DepthGate(at);
+                if (litBed && refract && !quiet)
+                {
+                    float heat = Ramp(-.57f + .24f * Rand(k), .56f, age);
+                    Heat(at, r, wind, k, h * heat, i <= 7);
+                }
                 float rise=1.06f+.31f*Sin(3.31f*t+k)+.13f*Sin(6.14f*t+k);
                 Quad(at, rightBank*(1.31f+1.67f*r),farBank*(.94f+r),new Color(.62f*rise,0,0,h*.91f),19,k);
                 Quad(at+up*.13f,rightBank*(1.9f+2.52f*r),farBank*(1.81f+1.69f*r),new Color(1.67f,.16f,.023f,h*rise*.26f),2,k);

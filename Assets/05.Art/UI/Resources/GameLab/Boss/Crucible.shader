@@ -318,6 +318,46 @@ Shader "GameLab/Boss/Crucible"
                 return half4(mist, density);
             }
 
+            half4 HeatShimmer(float2 uv, float seed, half4 tint, float4 pixel)
+            {
+                if (_CameraOpaqueTexture_TexelSize.z <= 2) return 0;
+                float h = uv.x, x = uv.y;
+                float time = _Seconds * (1.16 + .34 * frac(seed * .93));
+                // Two rising currents share a slowly meandering centre.
+                float2 p = float2(x * 3.4, h * 5.4 - time) + seed;
+                float roll = noise(p * float2(.54,.67) + float2(.09*time,0)) - .5;
+                p.x += 1.55 * roll;
+                float2 flow = float2(noise(p),noise(p + 17.2)) - .5;
+                float2 fine = p * float2(2.34,2.07) + 1.7 * flow + float2(.14, -.64) * time;
+                flow += .52 * (float2(noise(fine),noise(fine + 9.4)) - .5);
+                float edge = abs(x + .37*roll + .13*flow.y);
+                float mask = smoothstep(.01,lerp(.28,.16,tint.r),h) * (1-smoothstep(.53,.99,h));
+                mask *= (1-smoothstep(.23,1,edge)) * (1-smoothstep(.83,1,abs(x)));
+                float density = saturate(tint.a * mask * (1.04 + .45*roll));
+                float2 screen = GetNormalizedScreenSpaceUV(pixel.xy);
+                float2 shift = flow * float2(12,7) * (1 + .45*tint.r) * _ScaledScreenParams.y / (1080 * _ScaledScreenParams.xy);
+                float2 at = saturate(screen + shift * (.48 + .52*density));
+                // Avoid pulling a foreground silhouette into the air behind it.
+                if (_CameraDepthTexture_TexelSize.z > 2)
+                {
+                    float z = LinearEyeDepth(SampleSceneDepth(at),_ZBufferParams);
+                    density *= smoothstep(-.02,.18,z - LinearEyeDepth(pixel.z,_ZBufferParams));
+                }
+                // Preserve the stone detail when URP provides a half-resolution colour copy.
+                half3 stone = SampleSceneColor(at);
+                if (_CameraOpaqueTexture_TexelSize.z < .8*_ScaledScreenParams.x)
+                {
+                    float2 dx = float2(_CameraOpaqueTexture_TexelSize.x,0);
+                    float2 dy = float2(0,_CameraOpaqueTexture_TexelSize.y);
+                    half3 side = SampleSceneColor(at-dx) + SampleSceneColor(at+dx)
+                               + SampleSceneColor(at-dy) + SampleSceneColor(at+dy);
+                    stone += clamp(.46*(stone - .25*side), -.28*stone, .28*stone);
+                }
+                half a = .87 * density * lerp(.57, 1, smoothstep(.02,.24,length(flow)));
+                return half4(stone*a, a);
+            }
+
+
             half4 Frag(V v):SV_Target
             {
                 float2 uv=v.data.xy;
@@ -325,6 +365,7 @@ Shader "GameLab/Boss/Crucible"
                 float seed=v.data.w;
                 half4 c=v.tint;
                 float r=dot(uv,uv);
+                [branch] if(mode>31.5) return HeatShimmer(uv,seed,c,v.screen);
                 [branch] if(mode>30.5) return Shear(uv,seed,c,v.screen.xy);
                 [branch] if(mode>29.5) return RimeSheet(uv,seed,c);
                 [branch] if(mode>28.5) return EclipseFlow(uv,seed,c);
