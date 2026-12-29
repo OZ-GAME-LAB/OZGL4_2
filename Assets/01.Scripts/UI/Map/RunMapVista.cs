@@ -1,3 +1,4 @@
+using GameLab.Illustrations;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -31,10 +32,96 @@ namespace GameLab.UI
         public Vector2 Focus => focus;
         public float Phase { get; private set; }
         public Dungeon.NodeType Kind => kind;
-        public override Texture mainTexture => painting ? painting : Texture2D.whiteTexture;
+        public override Texture mainTexture => surface ? surface : painting ? painting : Texture2D.whiteTexture;
+
+        // 그림을 고를 때만 런타임 파츠를 열고, 평소에는 원래 아틀라스 영역을 보관한다.
+        UiRoot root;
+        LiveIllustration live;
+        RenderTexture surface;
+        Wayside ring;
+        bool failed;
+        double elapsed;
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            root = GetComponentInParent<UiRoot>();
+            if (ring && kind == Dungeon.NodeType.Arena) ring.enabled = true;
+        }
+
+        protected override void OnDisable()
+        {
+            if (ring) ring.enabled = false;
+            CloseArt();
+            base.OnDisable();
+        }
+
+        void CloseArt()
+        {
+            live?.Dispose();
+            live = null;
+            surface = null;
+            failed = false;
+            elapsed = 0;
+        }
+
+        void LateUpdate()
+        {
+            if (!Application.isPlaying || !painting || failed || kind == Dungeon.NodeType.Arena) return;
+            if (root && root.reduceMotion)
+            {
+                if (live != null)
+                {
+                    CloseArt();
+                    SetMaterialDirty();
+                    SetVerticesDirty();
+                }
+                return;
+            }
+            if (root && (root.IsBlocked || root.HasModal) || canvasRenderer.cull || !canvas ||
+                !canvas.isActiveAndEnabled || canvasRenderer.GetInheritedAlpha() <= .001f) return;
+
+            try
+            {
+                if (live == null)
+                {
+                    if (SystemInfo.graphicsShaderLevel < 40 ||
+                        !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
+                    {
+                        failed = true;
+                        return;
+                    }
+                    string id = kind.ToString();
+                    var template = Resources.Load<Material>("GameLab/MapArt/" + id);
+                    if (!template || !template.shader || !template.shader.isSupported)
+                    {
+                        failed = true;
+                        return;
+                    }
+                    bool light = SystemInfo.graphicsMemorySize is > 0 and <= 2048 || Application.targetFrameRate is > 0 and <= 30;
+                    live = LiveIllustration.Open(id, template, painting, tile, light);
+                    surface = live.Frame(0, true, false);
+                    SetMaterialDirty();
+                    SetVerticesDirty();
+                    return;
+                }
+                elapsed += Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
+                live.Frame(elapsed, true, false);
+            }
+            catch (System.Exception error)
+            {
+                CloseArt();
+                failed = true;
+                SetMaterialDirty();
+                SetVerticesDirty();
+                Debug.LogWarning($"지도 삽화 {kind}의 원화를 표시합니다. {error.Message}", this);
+            }
+        }
 
         public void Show(Dungeon.NodeType type, Texture2D illustrations = null, Sprite extra = null)
         {
+            if (kind != type || (live != null && painting != (extra ? extra.texture : illustrations))) CloseArt();
+            if (ring && type != Dungeon.NodeType.Arena) ring.enabled = false;
             kind = type;
             int index = (int)type;
             // 삽화 경계의 여백을 남겨 축소 시 이웃 그림 번짐 방지
@@ -48,7 +135,20 @@ namespace GameLab.UI
                 Dungeon.NodeType.FinalBoss => 5,
                 _ => -1
             };
-            if (extra)
+            var arena = type == Dungeon.NodeType.Arena && root && root.style && root.style.arenaBoard
+                ? root.style.arenaBoard.GetComponentInChildren<Wayside>(true) : null;
+            if (arena && arena.RingArt)
+            {
+                painting = arena.RingArt;
+                aspect = 16f / 9f;
+                tile = new Rect(0, 0, 1, 1);
+                if (Application.isPlaying)
+                {
+                    if (!ring) ring = gameObject.AddComponent<Wayside>();
+                    ring.UseRing(arena);
+                }
+            }
+            else if (extra)
             {
                 painting = extra.texture;
                 var rect = extra.rect;
@@ -99,6 +199,7 @@ namespace GameLab.UI
             const float width = RunMapLayout.ArtWidth;
             float height = width / aspect;
             float zoom = 1 - .065f * (1 - reveal);
+            var areaUV = surface ? new Rect(0, 0, 1, 1) : tile;
             for (int y = 0; y <= rows; y++)
             for (int x = 0; x <= cols; x++)
             {
@@ -106,7 +207,7 @@ namespace GameLab.UI
                 float edge = Mathf.SmoothStep(0, 1, (.5f - Mathf.Abs(u)) / .12f)
                     * Mathf.SmoothStep(0, 1, (.5f - Mathf.Abs(v)) / .13f);
                 var pos = center + new Vector2(u * width, v * height);
-                var uv = tile.center + Vector2.Scale(tile.size, new Vector2(u, v)) * zoom;
+                var uv = areaUV.center + Vector2.Scale(areaUV.size, new Vector2(u, v)) * zoom;
                 mesh.AddVert(pos, new Color(1, 1, 1, edge * reveal), uv);
                 RunMapPaper.JoinGrid(mesh, x, y, cols);
             }

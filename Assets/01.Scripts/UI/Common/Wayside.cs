@@ -26,11 +26,23 @@ namespace GameLab.UI
         bool ring, active;
         float time;
 
+        // 대진표의 첫 초대장과 지도는 같은 원화, 메시, 셰이더를 쓴다.
+        internal Texture2D RingArt => painting ? painting.mainTexture as Texture2D : null;
+
+        internal void UseRing(Wayside source)
+        {
+            if (enabled && painting == source.painting && frame == source.frame) return;
+            painting = source.painting;
+            frame = source.frame;
+            if (!enabled) enabled = true;
+            else if (isActiveAndEnabled) Reconcile();
+        }
+
         void OnEnable()
         {
             view = GetComponent<Graphic>();
             root = GetComponentInParent<UiRoot>();
-            ring = view is Image;
+            ring = view is Image || view is RunMapVista;
             Reconcile();
         }
 
@@ -91,9 +103,10 @@ namespace GameLab.UI
 
         void LateUpdate()
         {
-            // The arena changes its overrideSprite on the same board between fights.
             if (Visible != active) Reconcile();
             if (!surface) return;
+            if (view is RunMapVista && (view.canvasRenderer.cull || !view.canvas || !view.canvas.isActiveAndEnabled ||
+                view.canvasRenderer.GetInheritedAlpha() <= .001f || root && (root.IsBlocked || root.HasModal))) return;
             if (!surface.IsCreated() && !surface.Create()) { Release(); return; }
             float step = Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
             time += Mathf.Min(.05f, step);

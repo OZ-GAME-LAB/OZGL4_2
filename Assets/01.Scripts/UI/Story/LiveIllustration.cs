@@ -71,6 +71,72 @@ namespace GameLab.Illustrations
                     return economy ? Prepare(id, template, painting, crop, 12f, patches, "lite8", 1920, 1080, 30, false, true)
                                    : Prepare(id, template, painting, crop, 12f, patches, "native8", 1920, 1080, 60, false, false);
                 }
+                case "FinalBoss":
+                {
+                    CheckTexture(template, "_AshSky");
+                    CheckTexture(template, "_Breath");
+                    CheckTexture(template, "_Mist");
+                    int[] patches = { 0, 32, 18, 10, 66, 64, 11, 62, 64, 20, 108, 92, 21, 53, 35, 22, 1, 1, 23, 1, 1, 30, 1, 1, 31, 74, 12, 32, 80, 20, 33, 78, 22, 34, 46, 8, 35, 43, 8, 100, 1, 1, 101, 1, 1, 102, 1, 1, 103, 1, 1, 104, 1, 1, 105, 1, 1, 106, 1, 1, 107, 1, 1, 108, 1, 1, 109, 1, 1, 110, 1, 1, 111, 1, 1, 112, 1, 1, 113, 1, 1, 114, 1, 1, 115, 1, 1, 116, 1, 1, 117, 1, 1, 118, 1, 1, 119, 1, 1, 120, 1, 1, 121, 1, 1, 122, 1, 1, 123, 1, 1, 124, 1, 1, 125, 1, 1, 126, 1, 1, 127, 1, 1, 128, 1, 1, 129, 1, 1, 130, 1, 1, 131, 1, 1, 132, 1, 1, 133, 1, 1, 134, 1, 1, 50, 1, 1, 60, 43, 7, 61, 47, 7, 51, 1, 1, 52, 1, 1, 53, 1, 1, 54, 1, 1, 55, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 864, 480, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1080, 600, 60, true, true);
+                }
+                case "Fight":
+                {
+                    CheckTexture(template, "_Woods");
+                    CheckTexture(template, "_Ranger");
+                    CheckTexture(template, "_Pike");
+                    CheckTexture(template, "_Gill");
+                    CheckTexture(template, "_Arm");
+                    CheckTexture(template, "_Blade");
+                    int[] patches = { 0, 1, 1, 1, 1, 1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 10, 3, 2, 11, 3, 2, 12, 3, 2, 13, 3, 2, 14, 90, 96, 20, 1, 1, 30, 154, 84, 40, 146, 112, 50, 1, 1, 60, 1, 1, 61, 1, 1, 62, 1, 1, 63, 1, 1, 64, 1, 1, 65, 1, 1, 66, 1, 1, 67, 1, 1, 68, 1, 1, 69, 1, 1, 70, 1, 1, 71, 1, 1, 72, 1, 1, 73, 1, 1, 74, 1, 1, 75, 1, 1, 76, 1, 1, 77, 1, 1, 78, 1, 1, 79, 1, 1, 80, 1, 1, 81, 1, 1, 82, 1, 1, 83, 1, 1, 84, 1, 1, 85, 1, 1, 86, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 864, 480, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1080, 600, 60, true, true);
+                }
+                case "Random":
+                {
+                    CheckTexture(template, "_Valley");
+                    CheckTexture(template, "_Corvid");
+                    CheckTexture(template, "_Turning");
+                    CheckTexture(template, "_Autumn");
+                    int[] patches = { 0, 1, 1, 1, 1, 1, 10, 5, 3, 11, 5, 3, 12, 5, 3, 13, 5, 3, 14, 5, 3, 20, 1, 1, 21, 1, 1, 30, 24, 16, 31, 6, 4, 32, 16, 24, 33, 4, 3, 34, 6, 5, 35, 28, 18, 36, 10, 14, 40, 32, 12, 41, 32, 12, 50, 7, 4, 51, 7, 4, 52, 7, 4, 53, 7, 4, 54, 7, 4, 55, 7, 4, 56, 7, 4 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balancedFull16", 864, 480, 60, true, false)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "full", 1080, 600, 60, true, false);
+                }
+                case "Rest":
+                {
+                    CheckTexture(template, "_Plate");
+                    CheckTexture(template, "_Kettle");
+                    CheckTexture(template, "_Details");
+                    int[] patches = { 0, 153, 99, 1, 1, 1, 10, 8, 22, 11, 8, 22, 12, 8, 22, 13, 8, 22, 14, 8, 22, 20, 12, 32, 21, 12, 32, 22, 12, 32, 23, 12, 32, 24, 12, 32, 25, 9, 30, 26, 9, 30, 4, 1, 4, 3, 1, 1, 15, 8, 24, 16, 8, 24, 17, 8, 24, 18, 8, 24, 2, 1, 1, 19, 6, 12, 30, 1, 1, 31, 1, 1, 32, 1, 1, 33, 1, 1, 34, 1, 1, 35, 1, 1, 36, 1, 1, 37, 1, 1, 38, 1, 1, 39, 1, 1, 40, 1, 1, 41, 1, 1, 42, 1, 1, 43, 1, 1, 44, 1, 1, 45, 1, 1, 46, 1, 1, 47, 1, 1, 60, 4, 3, 61, 4, 3, 62, 4, 3, 63, 4, 3, 64, 4, 3, 65, 4, 3 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 864, 480, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1080, 600, 60, true, true);
+                }
+                case "Shop":
+                {
+                    CheckTexture(template, "_Stall");
+                    CheckTexture(template, "_Keeper");
+                    CheckTexture(template, "_Moth");
+                    int[] patches = { 0, 1, 1, 1, 113, 105, 2, 18, 28, 3, 17, 33, 4, 146, 42, 5, 47, 45, 6, 49, 52, 7, 1, 1, 8, 1, 1, 10, 1, 1, 11, 1, 1, 12, 1, 1, 13, 1, 1, 14, 1, 1, 15, 1, 1, 16, 1, 1, 17, 1, 1, 18, 1, 1, 19, 1, 1, 20, 1, 1, 9, 20, 8 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 864, 480, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1080, 600, 60, true, true);
+                }
+                case "MidBoss":
+                {
+                    CheckTexture(template, "_Forest");
+                    CheckTexture(template, "_Litter");
+                    CheckTexture(template, "_Powder");
+                    int[] patches = { 0, 1, 1, 2, 52, 21, 3, 46, 24, 4, 51, 67, 5, 69, 83, 6, 54, 43, 7, 1, 1, 8, 1, 1, 9, 1, 1, 10, 101, 119, 20, 12, 7, 21, 12, 7, 22, 12, 7, 23, 12, 7, 24, 12, 7, 30, 1, 1, 31, 1, 1, 32, 1, 1, 33, 1, 1, 34, 1, 1, 35, 1, 1, 36, 1, 1, 37, 1, 1, 38, 1, 1, 39, 1, 1, 40, 1, 1, 41, 1, 1, 42, 1, 1, 43, 1, 1, 60, 4, 4, 61, 4, 4, 62, 4, 4, 63, 4, 4, 64, 4, 4, 65, 4, 4, 66, 4, 4, 67, 4, 4, 68, 4, 4, 11, 1, 1, 12, 1, 1, 13, 39, 50, 14, 19, 31, 15, 39, 45, 16, 62, 24, 72, 4, 4, 73, 4, 4, 74, 4, 4, 75, 4, 4, 76, 4, 4, 77, 4, 4 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 864, 480, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1080, 600, 60, true, true);
+                }
+                case "Elite":
+                {
+                    CheckTexture(template, "_Summits");
+                    CheckTexture(template, "_Maple");
+                    int[] patches = { 0, 1, 1, 1, 1, 1, 40, 4, 4, 41, 4, 4, 42, 4, 4, 43, 4, 4, 44, 4, 4, 2, 69, 72, 3, 81, 34, 4, 73, 44, 5, 73, 45, 6, 86, 69, 7, 44, 32, 8, 1, 1, 9, 1, 1, 10, 1, 1, 11, 44, 37, 12, 25, 46, 50, 4, 4, 51, 4, 4, 52, 4, 4, 53, 4, 4, 54, 4, 4, 55, 4, 4, 15, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 864, 480, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1080, 600, 60, true, true);
+                }
                 default: throw new ArgumentOutOfRangeException(nameof(id));
             }
         }

@@ -83,7 +83,7 @@ namespace GameLab.UI
             bool pause=wins>0;
             choose=resolve;
             between=pause;
-            if (venueArt) venueArt.overrideSprite=pause ? null : invitation;
+            if (venueArt) venueArt.overrideSprite=invitation;
             open=0;
             nextMark=null;
             place.text=pause ? $"투기장    /    {wins}승" : $"제{floor}층    /    연속 전투";
