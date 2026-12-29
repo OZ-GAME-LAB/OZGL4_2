@@ -40,6 +40,7 @@ namespace GameLab.UI
         void Awake()
         {
             Bag.Direction=this;
+            if(strap)strap.belt=Glove("wrist");
             PrepareVoice();
             tap.onClick.AddListener(()=>InputStep(false));
             skip.onClick.AddListener(()=>InputStep(true));

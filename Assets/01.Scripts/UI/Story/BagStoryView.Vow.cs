@@ -57,7 +57,7 @@ namespace GameLab.UI
                 "loafAlone"=>"wrongStitch",
                 _=>null
             };
-            if(next!=null)Resources.LoadAsync<Texture2D>("GameLab/Story/Backdrops/"+next);
+            if(next!=null)Resources.LoadAsync<Texture2D>(StoryArt.Path("Backdrops/"+next));
         }
 
         // 원래 맨 앞에 그리는 금장식을 입 뒤에 둔다. 같은 얼굴 좌표의 지퍼와 실밥이 함께 가린다.

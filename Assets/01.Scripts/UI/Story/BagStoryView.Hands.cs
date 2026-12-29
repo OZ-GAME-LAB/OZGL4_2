@@ -12,7 +12,7 @@ namespace GameLab.UI
         {
             if(id==null)return null;
             if(!gloves.TryGetValue(id,out var art)){
-                art=Resources.Load<Texture2D>("GameLab/Story/"+id);
+                art=StoryArt.Load(id);
                 gloves[id]=art;
             }
             return art;

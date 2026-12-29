@@ -256,7 +256,7 @@ namespace GameLab.UI
                 UiWidget.Place(shade,new Rect(home.x-32,-home.y+homeScale*320,480*homeScale+64,98));
                 if(!cut && fresh)Bag.face.ResetPose();
             }
-            if(shot is "catchFall" or "bladeLoop" or "tension" or "missed")Resources.Load<Texture2D>("GameLab/Story/fangs");
+            if(shot is "catchFall" or "bladeLoop" or "tension" or "missed")StoryArt.Load("fangs");
             if(fresh)background.Focus(0);
             caption.alpha=1;
             BeginVow(fresh);

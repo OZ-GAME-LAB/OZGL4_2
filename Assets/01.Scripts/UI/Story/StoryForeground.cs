@@ -18,9 +18,9 @@ namespace GameLab.UI
         internal static void PrepareBite()
         {
             // 도약 전에 불러와서 충돌 프레임에서는 디스크를 읽지 않는다.
-            Resources.Load<Texture2D>("GameLab/Story/fangs");
-            Resources.Load<Texture2D>("GameLab/Story/puncture");
-            Resources.Load<Texture2D>("GameLab/Story/trace");
+            StoryArt.Load("fangs");
+            StoryArt.Load("puncture");
+            StoryArt.Load("trace");
         }
 
         internal void Show(string next,float t,bool still,float lineTime=0)
@@ -44,7 +44,7 @@ namespace GameLab.UI
                     "ring" or "reach" or "ledger"=>next,
                     _=>HuntImage(next)
                 };
-                sheet=next is "predSeal" or "predSkid" or "predTether" or "predWaterLoop" or "predWipe"?Texture2D.whiteTexture:image==null?null:Resources.Load<Texture2D>("GameLab/Story/"+image);
+                sheet=next is "predSeal" or "predSkid" or "predTether" or "predWaterLoop" or "predWipe"?Texture2D.whiteTexture:image==null?null:StoryArt.Load(image);
                 SetMaterialDirty();
             }else if(!sheet || (still==reduced && t==time && (!HuntShot.Is(next) || lineTime==tug)))return;
             tug=lineTime;time=t;

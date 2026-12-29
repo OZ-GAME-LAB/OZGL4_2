@@ -189,7 +189,7 @@ namespace GameLab.UI
                 _=>Vector4.zero
             };
             if(frame.x>0 && !sky){
-                sky=Resources.Load<Texture2D>("GameLab/Story/Backdrops/ridges");
+                sky=StoryArt.Load("Backdrops/ridges");
                 if(sky)lens.SetTexture("_Ridges",sky);
             }
             if(frame.x>0 && Live)stage.backgroundColor=new Color(69/255f,97/255f,112/255f,0);
@@ -220,7 +220,7 @@ namespace GameLab.UI
             bool changed=!source || source.name!=key;
             if(changed || reduce || cue!=BagStory.Cue.None)StopEffect();
             if(changed){
-                source=Resources.Load<Texture2D>("GameLab/Story/Backdrops/"+key);
+                source=StoryArt.Load("Backdrops/"+key);
             }
             tint=key switch{
                 "rain" or "outpost"=>new Color(.61f,.78f,.92f),

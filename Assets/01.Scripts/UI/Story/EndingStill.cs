@@ -18,7 +18,7 @@ namespace GameLab.UI
                 "survivor"=>("predSign", .015f),
                 _=>(null, 0f)
             };
-            scene=art==null ? null : Resources.Load<Texture2D>("GameLab/Story/Backdrops/"+art);
+            scene=art==null ? null : StoryArt.Load("Backdrops/"+art);
             left=start;
             transform.parent.gameObject.SetActive(scene);
             SetAllDirty();
