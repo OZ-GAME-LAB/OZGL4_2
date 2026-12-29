@@ -1872,6 +1872,7 @@ GameObject:
   - component: {fileID: 8185109232663591681}
   - component: {fileID: 8443390788064975569}
   - component: {fileID: 5322534221097945031}
+  - component: {fileID: 5261762408053506644}
   m_Layer: 5
   m_Name: Frame
   m_TagString: Untagged
@@ -1926,7 +1927,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4e2ac2e9f81d74941afaf306139235eb, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 6d9a7ccf998126e428f3c3f760e9abdf, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1949,6 +1950,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UiBackdrop
   edgeFade: {fileID: 0}
+--- !u!114 &5261762408053506644
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2191143019616251960}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1fd0252f5385814e9dedf47eb4c9e9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.RoomBackdrop
 --- !u!1 &2411131411985711251
 GameObject:
   m_ObjectHideFlags: 0
@@ -5520,16 +5533,19 @@ MonoBehaviour:
   widgets:
   - key: background_scene_0
     anchor: {fileID: 5552201745678700986}
+    usePrefabLayout: 0
     graphic: {fileID: 56727203125801599}
     texts: []
     control: {fileID: 0}
   - key: room_journey_0
     anchor: {fileID: 6298191997735395981}
+    usePrefabLayout: 0
     graphic: {fileID: 8443390788064975569}
     texts: []
     control: {fileID: 0}
   - key: panel_j-header_0
     anchor: {fileID: 8628875898746015518}
+    usePrefabLayout: 0
     graphic: {fileID: 4184522239405707804}
     texts:
     - {fileID: 1339269724874551}
@@ -5537,6 +5553,7 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_vellum_0
     anchor: {fileID: 2275996529513250425}
+    usePrefabLayout: 0
     graphic: {fileID: 8626618481477214221}
     texts:
     - {fileID: 2796433177198781996}
@@ -5546,6 +5563,7 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_j-stats_0
     anchor: {fileID: 5805445692938916715}
+    usePrefabLayout: 0
     graphic: {fileID: 2907777138976465534}
     texts:
     - {fileID: 5358410661595738907}
@@ -5557,16 +5575,19 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_j-actions_0
     anchor: {fileID: 3571311401836670673}
+    usePrefabLayout: 0
     graphic: {fileID: 5569312344898234287}
     texts: []
     control: {fileID: 0}
   - key: panel_j-actions_1
     anchor: {fileID: 3866519896966842269}
+    usePrefabLayout: 0
     graphic: {fileID: 2319545237182095471}
     texts: []
     control: {fileID: 0}
   - key: hud_readout_0
     anchor: {fileID: 7286846040504297771}
+    usePrefabLayout: 0
     graphic: {fileID: 3157199841863059070}
     texts:
     - {fileID: 8821218697672217141}
@@ -5575,24 +5596,28 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: control_j-btn_0
     anchor: {fileID: 6362728706321095711}
+    usePrefabLayout: 0
     graphic: {fileID: 2825586431869901324}
     texts:
     - {fileID: 5885372928049631282}
     control: {fileID: 3951311535946250255}
   - key: control_j-btn_1
     anchor: {fileID: 9198252408985087503}
+    usePrefabLayout: 0
     graphic: {fileID: 62006113890478108}
     texts:
     - {fileID: 1504668239943019718}
     control: {fileID: 1242946428496923167}
   - key: control_j-btn_2
     anchor: {fileID: 1194425218011722249}
+    usePrefabLayout: 0
     graphic: {fileID: 8064249870680896538}
     texts:
     - {fileID: 314296667582334580}
     control: {fileID: 9082185451297756697}
   - key: control_j-btn_3
     anchor: {fileID: 824250337717210080}
+    usePrefabLayout: 0
     graphic: {fileID: 8361733973521894899}
     texts:
     - {fileID: 4754014116856250599}

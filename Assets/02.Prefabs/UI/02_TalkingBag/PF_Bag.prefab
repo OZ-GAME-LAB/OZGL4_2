@@ -743,7 +743,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cde652e6157ce074594c2be979395dd8, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 6d9a7ccf998126e428f3c3f760e9abdf, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -2016,16 +2016,19 @@ MonoBehaviour:
   widgets:
   - key: background_scene_0
     anchor: {fileID: 4483547939137235055}
+    usePrefabLayout: 0
     graphic: {fileID: 833654301619053232}
     texts: []
     control: {fileID: 0}
   - key: room_journey_0
     anchor: {fileID: 5410985172358083589}
+    usePrefabLayout: 0
     graphic: {fileID: 1572391078390494677}
     texts: []
     control: {fileID: 0}
   - key: panel_j-header_0
     anchor: {fileID: 220738542500885368}
+    usePrefabLayout: 0
     graphic: {fileID: 8411226649491672101}
     texts:
     - {fileID: 76820402769759220}
@@ -2033,6 +2036,7 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_vellum_0
     anchor: {fileID: 8675632413149382503}
+    usePrefabLayout: 0
     graphic: {fileID: 8111618445917752125}
     texts:
     - {fileID: 712703537434012788}
@@ -2043,6 +2047,7 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_j-stats_0
     anchor: {fileID: 8646057307647507816}
+    usePrefabLayout: 0
     graphic: {fileID: 720540758546762818}
     texts:
     - {fileID: 3884814607089623131}
@@ -2054,11 +2059,13 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: panel_j-actions_0
     anchor: {fileID: 1036241252689260672}
+    usePrefabLayout: 0
     graphic: {fileID: 2076010589681403261}
     texts: []
     control: {fileID: 0}
   - key: hud_readout_0
     anchor: {fileID: 8259910348892854826}
+    usePrefabLayout: 0
     graphic: {fileID: 8161885926530185245}
     texts:
     - {fileID: 229721617508430952}
@@ -2066,12 +2073,14 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: control_j-btn_0
     anchor: {fileID: 9094386754337109236}
+    usePrefabLayout: 0
     graphic: {fileID: 94377122036986599}
     texts:
     - {fileID: 8895948743904309269}
     control: {fileID: 1201568801738346724}
   - key: control_j-btn_1
     anchor: {fileID: 2935822401054764039}
+    usePrefabLayout: 0
     graphic: {fileID: 6324365615628233236}
     texts:
     - {fileID: 8109694470960023742}

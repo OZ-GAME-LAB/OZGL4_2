@@ -28,6 +28,63 @@ namespace GameLab.Illustrations
                 throw new ArgumentException("Expected the verified shader and material for " + id);
             switch (id)
             {
+                case "Zenith":
+                {
+                    CheckTexture(template, "_Behind");
+                    CheckTexture(template, "_Maple");
+                    CheckTexture(template, "_StencilArt");
+                    int[] patches = { 0, 1, 1, 1, 1, 1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 5, 28, 16, 6, 56, 20, 7, 40, 18, 8, 27, 14, 9, 1, 1, 10, 1, 1, 11, 48, 1, 12, 48, 1, 13, 48, 1, 14, 1, 1, 15, 1, 1, 16, 1, 1, 17, 1, 1, 18, 1, 1, 19, 1, 1, 20, 1, 1, 21, 1, 1, 22, 1, 1, 23, 1, 1, 24, 1, 1, 25, 1, 1, 26, 1, 1, 27, 20, 26, 28, 84, 4, 29, 84, 4, 30, 1, 1, 31, 1, 1, 32, 84, 4, 33, 84, 4, 34, 1, 1, 35, 1, 1, 36, 1, 1, 37, 1, 1, 38, 1, 1, 39, 1, 1, 40, 7, 19, 41, 7, 19, 42, 7, 19, 43, 7, 19, 44, 7, 19, 45, 1, 1, 46, 1, 1, 47, 1, 1, 48, 1, 1, 49, 1, 1, 50, 1, 1, 51, 1, 1, 52, 27, 9, 53, 31, 10, 54, 22, 8, 55, 1, 1, 56, 26, 50, 57, 44, 17, 58, 61, 33, 59, 35, 21, 60, 32, 20, 61, 6, 4, 62, 6, 4, 63, 6, 4, 64, 6, 4, 65, 6, 4, 66, 6, 4, 67, 6, 4, 68, 6, 4, 69, 6, 4, 70, 6, 4, 71, 6, 4, 72, 6, 4, 73, 6, 4, 74, 1, 1, 75, 1, 1, 76, 1, 1, 77, 1, 1, 78, 1, 1, 79, 1, 1, 80, 1, 1, 81, 1, 1, 82, 1, 1, 83, 1, 1, 84, 1, 1, 85, 1, 1, 86, 1, 1, 87, 1, 1, 88, 1, 1, 89, 1, 1, 90, 1, 1, 91, 1, 1, 92, 1, 1, 93, 1, 1, 94, 1, 1, 95, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "lite8", 1920, 1080, 30, false, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "native8", 1920, 1080, 60, false, false);
+                }
+                case "Starlight":
+                {
+                    CheckTexture(template, "_Behind");
+                    CheckTexture(template, "_StencilArt");
+                    int[] patches = { 0, 1, 1, 1, 1, 1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 1, 6, 1, 1, 7, 1, 1, 8, 1, 1, 9, 1, 1, 10, 1, 1, 11, 1, 1, 12, 1, 1, 13, 1, 1, 14, 1, 1, 15, 1, 1, 16, 1, 1, 17, 1, 1, 18, 23, 2, 19, 1, 1, 20, 23, 2, 21, 1, 1, 22, 1, 1, 23, 1, 1, 24, 1, 1, 25, 1, 1, 26, 1, 1, 27, 1, 1, 28, 1, 1, 29, 1, 1, 30, 1, 1, 31, 1, 1, 32, 1, 1, 33, 1, 1, 34, 1, 1, 35, 15, 12, 36, 15, 12, 37, 15, 12, 38, 95, 48, 39, 20, 18, 40, 17, 16, 45, 1, 1, 46, 1, 1, 47, 1, 1, 48, 1, 1, 49, 1, 1, 50, 1, 1, 51, 1, 1, 52, 1, 1, 53, 1, 1, 54, 1, 1, 55, 1, 1, 56, 1, 1, 57, 1, 1, 58, 1, 1, 59, 1, 1, 60, 1, 1, 61, 1, 1, 62, 1, 1, 63, 1, 1, 64, 1, 1, 65, 1, 1, 66, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "lite8", 1920, 1080, 30, false, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "native8", 1920, 1080, 60, false, false);
+                }
+                case "Leather":
+                {
+                    CheckTexture(template, "_Behind");
+                    CheckTexture(template, "_StencilArt");
+                    int[] patches = { 0, 1, 1, 1, 1, 1, 2, 1, 1, 3, 28, 24, 4, 5, 9, 5, 5, 9, 6, 5, 9, 7, 5, 9, 8, 5, 9, 9, 5, 9, 10, 1, 1, 11, 1, 1, 12, 1, 1, 13, 1, 1, 14, 1, 1, 15, 1, 1, 16, 1, 1, 17, 1, 1, 18, 1, 1, 19, 1, 1, 20, 14, 22, 21, 1, 1, 22, 1, 1, 23, 1, 1, 24, 1, 1, 25, 1, 1, 44, 86, 4, 45, 86, 4, 46, 1, 1, 26, 42, 3, 27, 42, 3, 28, 42, 3, 29, 42, 3, 30, 42, 3, 31, 42, 3, 32, 42, 3, 33, 42, 3, 34, 42, 3, 35, 42, 3, 36, 42, 3, 37, 42, 3, 38, 1, 1, 39, 1, 1, 40, 1, 1, 41, 1, 1, 42, 1, 1, 43, 1, 1, 50, 1, 1, 51, 1, 1, 52, 1, 1, 53, 1, 1, 54, 1, 1, 55, 1, 1, 56, 1, 1, 57, 1, 1, 58, 1, 1, 59, 1, 1, 60, 1, 1, 61, 1, 1, 62, 1, 1, 63, 1, 1, 64, 1, 1, 65, 1, 1, 66, 1, 1, 67, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "lite8", 1920, 1080, 30, false, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "native8", 1920, 1080, 60, false, false);
+                }
+                case "Orrery":
+                {
+                    CheckTexture(template, "_Behind");
+                    CheckTexture(template, "_StencilArt");
+                    int[] patches = { 0, 1, 1, 1, 1, 1, 2, 1, 1, 3, 40, 16, 4, 44, 15, 5, 108, 4, 6, 108, 4, 7, 108, 4, 8, 108, 4, 9, 1, 1, 10, 1, 1, 11, 108, 4, 12, 108, 4, 13, 108, 4, 14, 108, 4, 15, 1, 1, 16, 1, 1, 17, 1, 1, 18, 1, 1, 19, 1, 1, 20, 1, 1, 21, 1, 1, 22, 1, 1, 23, 1, 1, 24, 76, 91, 25, 1, 1, 26, 12, 35, 27, 1, 1, 28, 9, 42, 29, 1, 1, 30, 1, 1, 31, 1, 1, 32, 1, 1, 33, 1, 1, 34, 1, 1, 35, 1, 1, 36, 1, 1, 40, 1, 1, 41, 1, 1, 42, 1, 1, 43, 1, 1, 44, 1, 1, 45, 1, 1, 46, 1, 1, 47, 1, 1, 48, 1, 1, 49, 1, 1, 50, 1, 1, 51, 1, 1, 52, 1, 1, 53, 1, 1, 54, 1, 1, 55, 1, 1, 56, 1, 1, 57, 1, 1, 58, 1, 1, 59, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "lite8", 1920, 1080, 30, false, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "native8", 1920, 1080, 60, false, false);
+                }
+                case "Supper":
+                {
+                    CheckTexture(template, "_Behind");
+                    CheckTexture(template, "_StencilArt");
+                    int[] patches = { 0, 1, 1, 1, 1, 1, 2, 1, 1, 3, 20, 14, 4, 4, 9, 5, 4, 9, 6, 4, 9, 7, 4, 9, 8, 4, 9, 9, 4, 9, 10, 1, 1, 11, 1, 1, 12, 1, 1, 13, 1, 1, 14, 4, 38, 15, 4, 38, 16, 4, 38, 17, 4, 38, 20, 1, 1, 21, 1, 1, 22, 1, 1, 23, 1, 1, 24, 1, 1, 25, 1, 1, 26, 1, 1, 27, 1, 1, 28, 1, 1, 29, 1, 1, 30, 1, 1, 31, 1, 1, 32, 1, 1, 33, 1, 1, 34, 1, 1, 35, 1, 1, 36, 1, 1, 37, 1, 1, 38, 1, 1, 39, 1, 1, 40, 1, 1, 41, 1, 1, 42, 1, 1, 43, 1, 1, 44, 1, 1, 45, 1, 1, 46, 1, 1, 47, 1, 1, 48, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "lite8", 1920, 1080, 30, false, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "native8", 1920, 1080, 60, false, false);
+                }
+                case "Brocade":
+                {
+                    CheckTexture(template, "_Behind");
+                    CheckTexture(template, "_StencilArt");
+                    int[] patches = { 0, 1, 1, 1, 1, 1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 5, 46, 65, 6, 1, 1, 7, 1, 1, 8, 1, 1, 9, 1, 1, 10, 1, 1, 11, 1, 1, 12, 1, 1, 16, 1, 1, 17, 1, 1, 18, 1, 1, 19, 1, 1, 20, 1, 1, 21, 1, 1, 22, 1, 1, 23, 1, 1, 24, 1, 1, 25, 1, 1, 26, 1, 1, 27, 1, 1, 28, 1, 1, 29, 1, 1, 30, 1, 1, 31, 1, 1, 32, 1, 1, 33, 1, 1, 34, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "lite8", 1920, 1080, 30, false, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "native8", 1920, 1080, 60, false, false);
+                }
+                case "Balance":
+                {
+                    CheckTexture(template, "_Behind");
+                    CheckTexture(template, "_StencilArt");
+                    int[] patches = { 0, 1, 1, 1, 1, 1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 1, 6, 1, 1, 7, 1, 1, 8, 1, 1, 9, 1, 1, 10, 1, 1, 11, 1, 1, 12, 1, 1, 13, 1, 1, 14, 1, 1, 15, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "lite8", 1920, 1080, 30, false, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "native8", 1920, 1080, 60, false, false);
+                }
                 case "Summit":
                 {
                     CheckTexture(template, "_Back");

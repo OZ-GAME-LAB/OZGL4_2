@@ -2097,6 +2097,7 @@ GameObject:
   - component: {fileID: 2653023695868528943}
   - component: {fileID: 1364510549283338743}
   - component: {fileID: 6433197861722299432}
+  - component: {fileID: 7094093497945984839}
   m_Layer: 0
   m_Name: Illustration
   m_TagString: Untagged
@@ -2158,6 +2159,18 @@ MonoBehaviour:
     y: 0
     width: 1
     height: 1
+--- !u!114 &7094093497945984839
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 825487715537058238}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1fd0252f5385814e9dedf47eb4c9e9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.RoomBackdrop
 --- !u!1 &837779301084623616
 GameObject:
   m_ObjectHideFlags: 0

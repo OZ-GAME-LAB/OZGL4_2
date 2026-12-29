@@ -13,11 +13,11 @@ namespace GameLab.UI
 
         [MenuItem(Menu + "호숫가",false,100)] static void Lake() => Select("Lakeside");
         [MenuItem(Menu + "달샘",false,101)] static void Spring() => Select("Moonwell");
-        [MenuItem(Menu + "기존 타이틀",false,102)] static void Original() => Select(null);
+        [MenuItem(Menu + "호숫가 정지 화면",false,102)] static void Still() => Select(null);
 
         [MenuItem(Menu + "호숫가",true)]
         [MenuItem(Menu + "달샘",true)]
-        [MenuItem(Menu + "기존 타이틀",true)]
+        [MenuItem(Menu + "호숫가 정지 화면",true)]
         static bool Available() => EditorApplication.isPlaying && FindRoad();
 
         static UnityEngine.UI.RawImage FindRoad()
@@ -34,9 +34,11 @@ namespace GameLab.UI
             var road = FindRoad();
             if (!road) return;
             var vista = road.GetComponent<TitleVista>();
+            var embers = road.transform.parent.parent.Find("Embers");
             if (design == null)
             {
                 if (vista) vista.Show(null);
+                if (embers) embers.gameObject.SetActive(false);
                 if (previewEdge && previewEdge.gameObject == road.gameObject) previewEdge.enabled = false;
                 return;
             }
@@ -48,6 +50,7 @@ namespace GameLab.UI
             }
             if (!vista) vista = road.gameObject.AddComponent<TitleVista>();
             vista.Show(source);
+            if (embers) embers.gameObject.SetActive(design == "Moonwell");
             // The inactive title frame already defines how the room extends beyond 16:9.
             // Only attach the missing modifier on the live Road and leave authored effects alone.
             if (!road.TryGetComponent<UiBackdrop>(out _))

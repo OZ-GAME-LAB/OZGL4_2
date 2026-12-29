@@ -116,6 +116,7 @@ namespace GameLab.UI
                 if(pair.arraySize!=2 || !pair.GetArrayElementAtIndex(0).objectReferenceValue ||
                     !pair.GetArrayElementAtIndex(1).objectReferenceValue) errors.Add("공용 카드 하단 문구 참조");
             }
+            CheckBackgrounds(errors);
             var scene=UnityEngine.SceneManagement.SceneManager.GetSceneByPath(Path);
             if(scene.isLoaded){
                 foreach(var ui in scene.GetRootGameObjects().SelectMany(o=>o.GetComponentsInChildren<UiShowcase>(true))){
@@ -133,6 +134,65 @@ namespace GameLab.UI
                 if(dep.StartsWith("Assets/ThirdParty/"))errors.Add("공급사 의존성 "+dep);
             return guids.Length;
         }
+        // 재생 중에 그림을 교체하는 화면도 편집 상태와 재진입 시 같은 원화를 보여야 한다.
+        static void CheckBackgrounds(List<string> errors)
+        {
+            const string ui = "Assets/02.Prefabs/UI/";
+            const string art = "Assets/05.Art/UI/";
+            var samples = AssetDatabase.LoadAssetAtPath<UiExamples>("Assets/03.Data/UI/Showcase/UiExamples.asset");
+            if (!samples) { errors.Add("UI 화면 예시 누락"); return; }
+
+            void CheckRoom(string id, string prefab, string texture, string alternate = null)
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<GameObject>(ui + prefab + ".prefab");
+                var expected = AssetDatabase.LoadAssetAtPath<Sprite>(art + texture + ".png");
+                var panel = asset ? asset.GetComponent<UiPanel>() : null;
+                var frame = panel ? panel.Find("room_journey_0")?.graphic : null;
+                if (!expected || !frame || frame.sprite != expected)
+                    errors.Add(prefab + " 기본 배경 확인");
+                var other = alternate == null ? null : AssetDatabase.LoadAssetAtPath<Sprite>(art + alternate + ".png");
+                foreach (var row in samples.entries.Concat(samples.variations).Where(e => e.screen == id))
+                {
+                    var sprite = row.route == "result/loss" ? other : expected;
+                    if (!sprite || !row.layout.Any(part => part.key == "room_journey_0" && part.sprite == sprite))
+                        errors.Add(row.route + " 예시와 기본 배경이 다릅니다.");
+                }
+            }
+
+            CheckRoom("title", "08_Title/PF_Title", "Title/Vistas/LakesideStill");
+            CheckRoom("loading", "07_System/PF_Loading", "Title/Vistas/Spring");
+            CheckRoom("result", "05_Reward/PF_Result", "Resources/GameLab/EndingArt/SummitStill", "Illustrations/Waiting");
+            CheckRoom("expand", "02_TalkingBag/PF_Expand", "Views/LeatherWorkshop");
+            CheckRoom("bag", "02_TalkingBag/PF_Bag", "Views/LeatherWorkshop");
+
+            var lake = AssetDatabase.LoadAssetAtPath<Texture2D>(art + "Title/Vistas/LakesideStill.png");
+            var live = AssetDatabase.LoadAssetAtPath<Material>(art + "Title/Vistas/Lakeside.mat");
+            void CheckTitle(TitleVista title, string label)
+            {
+                if (!title || !title.enabled || !title.TryGetComponent<UnityEngine.UI.RawImage>(out var road) || road.texture != lake)
+                {
+                    errors.Add(label + " 타이틀 정지 화면 확인");
+                    return;
+                }
+                using var fields = new SerializedObject(title);
+                if (!live || fields.FindProperty("artwork").objectReferenceValue != live)
+                    errors.Add(label + " 타이틀 호숫가 연출 확인");
+                var stage = title.transform.parent;
+                foreach (var part in new[] {"Moon", "Sunset", "Eye", "Brass", "Embers"})
+                {
+                    var layer = (part == "Embers" ? stage.parent : stage).Find(part);
+                    if (layer && layer.gameObject.activeSelf) errors.Add(label + " 이전 타이틀 효과가 켜져 있습니다. " + part);
+                }
+            }
+
+            var titleAsset = AssetDatabase.LoadAssetAtPath<GameObject>(ui + "08_Title/PF_Title.prefab");
+            if (titleAsset) CheckTitle(titleAsset.GetComponentInChildren<TitleVista>(true), titleAsset.name);
+            if (Application.isPlaying) return;
+            foreach (var view in Resources.FindObjectsOfTypeAll<TitleVista>())
+                if (view.gameObject.scene.isLoaded && !UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(view.gameObject.scene))
+                    CheckTitle(view, view.gameObject.scene.name);
+        }
+
         [MenuItem("GameLab/UI/참조 검사")]
         public static void Run(){
             var errors=new List<string>();int count=Inspect(errors);
