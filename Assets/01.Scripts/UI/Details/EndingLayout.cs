@@ -100,13 +100,12 @@ namespace GameLab.UI.Details
             {
                 if (showcase.Current == "result/loss")
                     return EndArt.Rain;
-                if (!still.gameObject.activeInHierarchy)
-                    return EndArt.Bell;
-                return still.mainTexture.name switch
+                return still.Ending switch
                 {
-                    "predSign" => EndArt.Ink,
-                    "vowRepaired" => EndArt.Needle,
-                    _ => EndArt.Bread
+                    "bread" => EndArt.Bread,
+                    "survivor" => EndArt.Ink,
+                    "release" => EndArt.Needle,
+                    _ => EndArt.Bell
                 };
             }
 

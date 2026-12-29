@@ -60,6 +60,20 @@ namespace GameLab.UI
                 int k=h.currentVertCount;
                 V(p-s,a);V(p+s,a);V(q+s,end);V(q-s,end);Tri(h,k);
             }
+            // Fade across the last display pixel of the title filigree even at fractional canvas scales.
+            void Filament(Vector2 p,Vector2 q,float width,Color a,Color end)
+            {
+                float feather=.84f/Mathf.Max(canvas ? canvas.scaleFactor : 1,.3f);
+                Vector2 normal=Vector2.Perpendicular((q-p).normalized);
+                Vector2 core=normal*Mathf.Max(.035f,width*.5f-feather*.39f);
+                Vector2 fringe=core+normal*feather;
+                int k=h.currentVertCount;
+                V(p-core,a);V(p+core,a);V(q+core,end);V(q-core,end);Tri(h,k);
+                V(p-fringe,Fade(a,0));V(p+fringe,Fade(a,0));
+                V(q+fringe,Fade(end,0));V(q-fringe,Fade(end,0));
+                h.AddTriangle(k+4,k,k+3);h.AddTriangle(k+4,k+3,k+7);
+                h.AddTriangle(k+1,k+5,k+6);h.AddTriangle(k+1,k+6,k+2);
+            }
             void Dot(Vector2 p,float radius,Color c)
             {
                 int k=h.currentVertCount;
@@ -138,11 +152,11 @@ namespace GameLab.UI
                 case Shape.Dial:
                     for(int sign=-1;sign<=1;sign+=2){
                         var v=Vector2.right*sign;
-                        Bar(v*48,v*w,1,Fade(sun,.7f),Fade(sun,0));
+                        Filament(v*48,v*w,1.28f,Fade(sun,.7f),Fade(sun,0));
                         Dot(v*102,3,Fade(sun,.75f));
                         for(int i=0;i<32;i++){
                             Vector2 Point(float t)=>new(144*t-72,sign*9*t*(4-4*t));
-                            Bar(Point(i/32f),Point((i+1)/32f),1,Fade(sun,.6f),Fade(sun,.6f));
+                            Filament(Point(i/32f),Point((i+1)/32f),1.12f,Fade(sun,.6f),Fade(sun,.6f));
                         }
                     }
                     break;
@@ -237,15 +251,27 @@ namespace GameLab.UI
                     for(int j=0;j<200;j++){
                         float p=j/200f,n=(j+1)/200f;
                         var c=Fade(Color.Lerp(bronze,sun,Mathf.Sin(p*Mathf.PI)),Mathf.Sin(p*Mathf.PI)*1.5f);
-                        Bar(Wave(p,1),Wave(n,1),1.3f,c,c);
-                        if(j%2==0)Bar(Wave(p,-1),Wave(n,-1),1,c,c);
+                        if(longLine){
+                            Bar(Wave(p,1),Wave(n,1),1.3f,c,c);
+                            if(j%2==0)Bar(Wave(p,-1),Wave(n,-1),1,c,c);
+                        }
+                        else{
+                            Filament(Wave(p,1),Wave(n,1),1.45f,c,c);
+                            var fine=Fade(c,.49f);
+                            Filament(Wave(p,-1),Wave(n,-1),1.08f,fine,fine);
+                        }
                     }
                     if(!longLine){
                         Star(Vector2.zero,16,sun);
                         Dot(Wave(.3f,1),3,sun);Dot(Wave(.7f,1),3,sun);
                     }
                     float pos=Mathf.Repeat(clock*.18f,1);
-                    Shine(Wave(pos,1),11,Fade(sun,Mathf.Sin(Mathf.PI*pos)));
+                    if(longLine)Shine(Wave(pos,1),11,Fade(sun,Mathf.Sin(Mathf.PI*pos)));
+                    else{
+                        float level=Mathf.Sin(Mathf.PI*pos);
+                        Shine(Wave(pos,1),12,Fade(sun,.43f*level));
+                        Star(Wave(pos,1),5.4f,Fade(hot,.93f*level));
+                    }
                     break;
                 case Shape.Hoop:
                     for(int i=0;i<8;i++){

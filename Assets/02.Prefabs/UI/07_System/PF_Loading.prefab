@@ -558,6 +558,107 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!1 &4092820030545279336
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 11413727304487796}
+  - component: {fileID: 2697005170331240533}
+  - component: {fileID: 8860082914847354350}
+  - component: {fileID: 3107770300817956686}
+  - component: {fileID: 7226580069944223612}
+  m_Layer: 5
+  m_Name: Moonlit pass
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &11413727304487796
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4092820030545279336}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5645211527477859207}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &2697005170331240533
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4092820030545279336}
+  m_CullTransparentMesh: 1
+--- !u!114 &8860082914847354350
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4092820030545279336}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage
+  m_Material: {fileID: 2100000, guid: f4922dd6af5a7c94ea615610a6f7e773, type: 2}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Texture: {fileID: 2800000, guid: 7281e164a89be9642b27048173278c81, type: 3}
+  m_UVRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+--- !u!114 &3107770300817956686
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4092820030545279336}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b314978629a0ba8489274d2313f92f49, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UiBackdrop
+  edgeFade: {fileID: 0}
+--- !u!114 &7226580069944223612
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4092820030545279336}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0f16bed1e143584c881fbe15954680d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.Wayside
+  painting: {fileID: 2100000, guid: 2988a47e395c81b41bcd05b486f294da, type: 2}
+  frame: {fileID: 2100000, guid: f4922dd6af5a7c94ea615610a6f7e773, type: 2}
 --- !u!1 &4571462511904886173
 GameObject:
   m_ObjectHideFlags: 0
@@ -871,16 +972,19 @@ MonoBehaviour:
   widgets:
   - key: background_scene_0
     anchor: {fileID: 5026490060371763680}
+    usePrefabLayout: 0
     graphic: {fileID: 7429718259220822437}
     texts: []
     control: {fileID: 0}
   - key: room_journey_0
     anchor: {fileID: 4321117959929746407}
+    usePrefabLayout: 0
     graphic: {fileID: 2670070923431906902}
     texts: []
     control: {fileID: 0}
   - key: panel_j-loading_0
     anchor: {fileID: 7966409864610516499}
+    usePrefabLayout: 0
     graphic: {fileID: 5319583242602367755}
     texts:
     - {fileID: 8649372821298646139}
@@ -890,17 +994,20 @@ MonoBehaviour:
     control: {fileID: 0}
   - key: control_j-btn_0
     anchor: {fileID: 793755991276867153}
+    usePrefabLayout: 0
     graphic: {fileID: 8392870436908730434}
     texts:
     - {fileID: 2057792895268829584}
     control: {fileID: 7321419482145811009}
   - key: panel_j-actions_0
     anchor: {fileID: 6654394327413654325}
+    usePrefabLayout: 0
     graphic: {fileID: 49459462893555798}
     texts: []
     control: {fileID: 0}
   - key: control_j-btn_1
     anchor: {fileID: 5379710614082479566}
+    usePrefabLayout: 0
     graphic: {fileID: 3878190418155742173}
     texts:
     - {fileID: 715373600018094808}
@@ -954,7 +1061,8 @@ RectTransform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 11413727304487796}
   m_Father: {fileID: 4321117959929746407}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}

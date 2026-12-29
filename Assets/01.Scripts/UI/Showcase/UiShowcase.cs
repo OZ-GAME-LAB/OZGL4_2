@@ -285,8 +285,16 @@ namespace GameLab.UI
         {
             panel.transform.SetParent(root.screens,false);
             panel.Render(data.layout);
-            if (panel.screenId=="result" && panel.GetComponentInChildren<EndingStill>(true) is EndingStill still)
-                still.Show(null);
+            if (panel.screenId=="result")
+            {
+                bool clear=data.route=="result";
+                if (panel.GetComponentInChildren<EndingStill>(true) is EndingStill still)
+                    still.Show(clear ? "clear" : null);
+                if (clear)
+                    panel.Find("panel_vellum_0").texts[2].text="던전의 모든 층을 정복했습니다.";
+                var defeat=panel.GetComponentInChildren<LivingBackdrop>(true);
+                if (defeat) defeat.gameObject.SetActive(data.route=="result/loss");
+            }
             if(panel.screenId=="title" && panel.TryGetComponent<TitleMenu>(out var home))
                 home.Present(this,data);
             if(panel.screenId=="expand"){

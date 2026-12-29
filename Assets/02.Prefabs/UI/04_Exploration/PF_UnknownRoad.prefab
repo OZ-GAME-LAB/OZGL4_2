@@ -1720,6 +1720,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 3009398742304983623}
   - {fileID: 1635497939994902693}
   - {fileID: 2409702728579264708}
   - {fileID: 252298241305726376}
@@ -2782,6 +2783,7 @@ GameObject:
   - component: {fileID: 4734044790241474535}
   - component: {fileID: 5969567433490602164}
   - component: {fileID: 806452615838369903}
+  - component: {fileID: 663287536680114556}
   m_Layer: 0
   m_Name: Backdrop
   m_TagString: Untagged
@@ -2836,13 +2838,29 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: cd136b4fa63d1aa4a9ee8dbd97ff1076, type: 3}
+  m_Texture: {fileID: 2800000, guid: bb261183cb9d256408ba433cfcd1f6b0, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
     y: 0
     width: 1
     height: 1
+--- !u!114 &663287536680114556
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1840361527841066128}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: df7c9e514dc08154f81032fc02908020, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.LivingBackdrop
+  paintings:
+  - {fileID: 2100000, guid: e3e824a064357a548b6ce06f82c3c88d, type: 2}
+  - {fileID: 2100000, guid: 486d1c5cf3916fe4ba03b26d7a14a8f5, type: 2}
+  visibility: {fileID: 0}
 --- !u!1 &1843585770701169932
 GameObject:
   m_ObjectHideFlags: 0
@@ -3907,6 +3925,71 @@ MonoBehaviour:
   end: {r: 0.9019608, g: 0.59607846, b: 0.26666668, a: 0}
   vertical: 0
   radial: 0
+--- !u!1 &2364766947135676890
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1554159424961607077}
+  - component: {fileID: 7740091018724276931}
+  - component: {fileID: 5337131608843455569}
+  m_Layer: 0
+  m_Name: Rim shade
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1554159424961607077
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2364766947135676890}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7155632070581838217}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 1628, y: -707}
+  m_SizeDelta: {x: 540, y: 137}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &7740091018724276931
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2364766947135676890}
+  m_CullTransparentMesh: 1
+--- !u!114 &5337131608843455569
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2364766947135676890}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c537f695fffc9e4c8a7dae67a7d67b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.HeaderShade
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.02745098, g: 0.02745098, b: 0.078431375, a: 0.5019608}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &2393569804778929309
 GameObject:
   m_ObjectHideFlags: 0
@@ -4527,6 +4610,10 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1554159424961607077}
+  - {fileID: 7936916263784440795}
+  - {fileID: 4621508699679703378}
+  - {fileID: 5916576183326153292}
   - {fileID: 5777070649640085679}
   - {fileID: 7487670542614058695}
   - {fileID: 9221200946507086945}
@@ -6388,7 +6475,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   start: {r: 0.07450981, g: 0.050980393, b: 0.08627451, a: 0}
-  end: {r: 0.08627451, g: 0.05490196, b: 0.09803922, a: 0.91764706}
+  end: {r: 0.08627451, g: 0.05490196, b: 0.09803922, a: 0.775}
   vertical: 0
   radial: 0
 --- !u!1 &3465416547565392574
@@ -9694,6 +9781,71 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!1 &4727954955115533413
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5916576183326153292}
+  - component: {fileID: 6091926397174771328}
+  - component: {fileID: 2904297272698748612}
+  m_Layer: 0
+  m_Name: Floor shade
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &5916576183326153292
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4727954955115533413}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7155632070581838217}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 288, y: -117}
+  m_SizeDelta: {x: 716, y: 275}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &6091926397174771328
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4727954955115533413}
+  m_CullTransparentMesh: 1
+--- !u!114 &2904297272698748612
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4727954955115533413}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c537f695fffc9e4c8a7dae67a7d67b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.HeaderShade
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.02745098, g: 0.02745098, b: 0.078431375, a: 0.6509804}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &4753684536110597841
 GameObject:
   m_ObjectHideFlags: 0
@@ -10658,6 +10810,71 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RectMask2D
   m_Padding: {x: 0, y: 0, z: 0, w: 0}
   m_Softness: {x: 0, y: 0}
+--- !u!1 &5222728459507562441
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4621508699679703378}
+  - component: {fileID: 3239171066693159300}
+  - component: {fileID: 801781728650429404}
+  m_Layer: 0
+  m_Name: Canopy shade
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &4621508699679703378
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5222728459507562441}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7155632070581838217}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 1223, y: -157}
+  m_SizeDelta: {x: 1590, y: 315}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &3239171066693159300
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5222728459507562441}
+  m_CullTransparentMesh: 1
+--- !u!114 &801781728650429404
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5222728459507562441}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c537f695fffc9e4c8a7dae67a7d67b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.HeaderShade
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.02745098, g: 0.02745098, b: 0.078431375, a: 0.6039216}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &5373612979036543202
 GameObject:
   m_ObjectHideFlags: 0
@@ -10869,8 +11086,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  start: {r: 0.08627451, g: 0.05490196, b: 0.09803922, a: 0.91764706}
-  end: {r: 0.08627451, g: 0.05490196, b: 0.09803922, a: 0.91764706}
+  start: {r: 0.08627451, g: 0.05490196, b: 0.09803922, a: 0.775}
+  end: {r: 0.08627451, g: 0.05490196, b: 0.09803922, a: 0.775}
   vertical: 0
   radial: 0
 --- !u!1 &5496638511138334360
@@ -11470,11 +11687,11 @@ MonoBehaviour:
   backdrop: {fileID: 806452615838369903}
   emblem: {fileID: 2984935286959316389}
   scenes:
-  - {fileID: 2800000, guid: cd136b4fa63d1aa4a9ee8dbd97ff1076, type: 3}
+  - {fileID: 2800000, guid: bb261183cb9d256408ba433cfcd1f6b0, type: 3}
   - {fileID: 2800000, guid: 0d9077bb1b9576d47adad59337343f20, type: 3}
   - {fileID: 2800000, guid: c3d831c7a175a4441b6b283e404f71df, type: 3}
   - {fileID: 2800000, guid: 2d675e0189129804a99049594da97b29, type: 3}
-  - {fileID: 2800000, guid: 2155dea06ae57f041b95b2270c36b850, type: 3}
+  - {fileID: 2800000, guid: dc6cce2c2c3c5ea4d8f9c5f6836bb163, type: 3}
   - {fileID: 2800000, guid: 67de214d50d3dad46b0e2eb8c85c8df0, type: 3}
   pages:
   - {fileID: 918520790151013329}
@@ -11775,6 +11992,71 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &5824650906670036994
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3009398742304983623}
+  - component: {fileID: 6070459766527004947}
+  - component: {fileID: 185560151065056606}
+  m_Layer: 0
+  m_Name: Floor shade
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &3009398742304983623
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5824650906670036994}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4950257912473573841}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 305, y: -128}
+  m_SizeDelta: {x: 715, y: 294}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &6070459766527004947
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5824650906670036994}
+  m_CullTransparentMesh: 1
+--- !u!114 &185560151065056606
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5824650906670036994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c537f695fffc9e4c8a7dae67a7d67b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.HeaderShade
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.02745098, g: 0.02745098, b: 0.078431375, a: 0.85882354}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &5851014646548637040
 GameObject:
   m_ObjectHideFlags: 0
@@ -14339,7 +14621,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  start: {r: 0.08627451, g: 0.05490196, b: 0.09803922, a: 0.91764706}
+  start: {r: 0.08627451, g: 0.05490196, b: 0.09803922, a: 0.775}
   end: {r: 0.07450981, g: 0.050980393, b: 0.08627451, a: 0}
   vertical: 0
   radial: 0
@@ -18173,6 +18455,71 @@ MonoBehaviour:
   end: {r: 0.9019608, g: 0.59607846, b: 0.26666668, a: 0}
   vertical: 0
   radial: 0
+--- !u!1 &8742080596598321271
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7936916263784440795}
+  - component: {fileID: 4251432685171491039}
+  - component: {fileID: 5259229195555819881}
+  m_Layer: 0
+  m_Name: Reward shade
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &7936916263784440795
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8742080596598321271}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7155632070581838217}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 1245, y: -767}
+  m_SizeDelta: {x: 1068, y: 145}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &4251432685171491039
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8742080596598321271}
+  m_CullTransparentMesh: 1
+--- !u!114 &5259229195555819881
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8742080596598321271}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c537f695fffc9e4c8a7dae67a7d67b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.HeaderShade
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.02745098, g: 0.02745098, b: 0.078431375, a: 0.85882354}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &8789268341342864949
 GameObject:
   m_ObjectHideFlags: 0

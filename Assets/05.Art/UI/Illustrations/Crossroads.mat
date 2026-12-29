@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Crossroads
+  m_Shader: {fileID: 4800000, guid: 7fb4a42083e66eb47bca67495fbc40bb, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _SCENE_CROSSROADS
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Accent:
+        m_Texture: {fileID: 2800000, guid: f089308b08f4d2d43b39b53f6af99636, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Actor:
+        m_Texture: {fileID: 2800000, guid: 46c3c85a2197de142bf9bb2f1163a06f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Canopy:
+        m_Texture: {fileID: 2800000, guid: 6ae5a6a0a45898842982b39fbcde1bf5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Clean:
+        m_Texture: {fileID: 2800000, guid: e64023626102e6844b30113f70e55aa5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Cloth:
+        m_Texture: {fileID: 2800000, guid: 3a2d749b17f616341a274b6417047969, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Leaves:
+        m_Texture: {fileID: 2800000, guid: ecd1e170731cabb4eaa82cf44bd73208, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: c6ffc489b7fdfa541b1ceda4e15277d8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Objects:
+        m_Texture: {fileID: 2800000, guid: 5410fb1eb78578c4d956a290f0e136c1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SkyLayer:
+        m_Texture: {fileID: 2800000, guid: 47eabc4f4627cbf49bde512fc5d553de, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Steel:
+        m_Texture: {fileID: 2800000, guid: 94e8570280699fe408f58dd74ef35e2c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Scene: 0
+    m_Colors: []
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

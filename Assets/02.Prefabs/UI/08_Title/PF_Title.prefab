@@ -4386,6 +4386,8 @@ GameObject:
   - component: {fileID: 5080056837918393146}
   - component: {fileID: 5105408091113142260}
   - component: {fileID: 4725531590244224170}
+  - component: {fileID: 6821778481161647909}
+  - component: {fileID: 1520607191966214306}
   m_Layer: 0
   m_Name: Road
   m_TagString: Untagged
@@ -4447,6 +4449,32 @@ MonoBehaviour:
     y: 0
     width: 1
     height: 1
+--- !u!114 &6821778481161647909
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5029302869170504262}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9374534715ccf2142bb6f41d9ab14787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.TitleVista
+  artwork: {fileID: 2100000, guid: 5c1b413355dfbf14692fe4319d43a5e5, type: 2}
+--- !u!114 &1520607191966214306
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5029302869170504262}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b314978629a0ba8489274d2313f92f49, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UiBackdrop
+  edgeFade: {fileID: 2100000, guid: 05c46213f2406334ba0fed92def9c2ac, type: 2}
 --- !u!1 &5091932375031624048
 GameObject:
   m_ObjectHideFlags: 0

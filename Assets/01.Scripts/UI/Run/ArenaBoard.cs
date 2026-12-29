@@ -22,6 +22,8 @@ namespace GameLab.UI
         [SerializeField] TMP_Text title, place, balance, health, stakes, detail, forward, back;
         [SerializeField] Button proceed, leave;
         [SerializeField] Sprite normal, elite, boss;
+        [SerializeField] Image venueArt;
+        [SerializeField] Sprite invitation;
         [SerializeField] AudioClip invite, victory;
         [SerializeField] Bout[] bouts;
         internal TMP_Text Venue => place;
@@ -81,6 +83,7 @@ namespace GameLab.UI
             bool pause=wins>0;
             choose=resolve;
             between=pause;
+            if (venueArt) venueArt.overrideSprite=pause ? null : invitation;
             open=0;
             nextMark=null;
             place.text=pause ? $"투기장    /    {wins}승" : $"제{floor}층    /    연속 전투";

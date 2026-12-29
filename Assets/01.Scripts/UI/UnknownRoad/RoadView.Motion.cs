@@ -212,6 +212,8 @@ namespace GameLab.UI
             });
             chewing = false;
             if (toss) coin.gameObject.SetActive(false);
+            if ((toss || forge) && backdrop.TryGetComponent<LivingBackdrop>(out var painting))
+                painting.Respond(start.x, 1);
             if (eat)
             {
                 food.rectTransform.anchoredPosition = home;

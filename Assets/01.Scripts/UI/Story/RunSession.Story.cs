@@ -115,14 +115,8 @@ namespace GameLab.UI
             fields[0].text="던전 클리어    ·    "+ending;
             fields[1].text=title;
             fields[2].text=words;
-            var room=panel.Find("room_journey_0");
             var still=panel.GetComponentInChildren<EndingStill>(true);
             if(still)still.Show(path);
-            if(path!="hunger")return;
-            var scene=owner.samples.Resolve("result/loss");
-            if(scene?.layout==null || room==null || !room.graphic)return;
-            foreach(var art in scene.layout)
-                if(art.key==room.key && art.sprite)room.graphic.sprite=art.sprite;
         }
 
         void StoryResult(bool win)

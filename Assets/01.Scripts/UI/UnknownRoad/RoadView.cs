@@ -241,6 +241,8 @@ namespace GameLab.UI
             Root.Play(Root.style.sounds.select);
             Render();
             lightShow.Burst(Focus(), Honey, .45f);
+            if ((e.kind == Enchant || e.kind == Well) && backdrop.TryGetComponent<LivingBackdrop>(out var painting))
+                painting.Respond(Focus().x, .38f);
         }
 
         void PreviewSeal(int index)
