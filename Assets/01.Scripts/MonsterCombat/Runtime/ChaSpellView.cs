@@ -55,6 +55,7 @@ namespace OZGL4.Monsters
         FishmanSpell fishSpell;
         Vector3 start, finish;
         internal float Frame => frame;
+        internal float ImpactFrame => performance ? performance.contact : 0;
         float frame;
         bool released;
         MonsterSpeedProfile profile;

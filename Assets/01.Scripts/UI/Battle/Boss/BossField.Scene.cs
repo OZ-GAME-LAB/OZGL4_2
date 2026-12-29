@@ -9,9 +9,11 @@ namespace GameLab.UI
     internal sealed partial class BossField
     {
         GameObject stage;
+        BossMatter matter;
+        Vector3 stageRight, stageEye;
         Volume volume;
         VolumeProfile grade;
-        Light rim, glow, hearth, ruin;
+        Light rim, glow, hearth, ruin, fill;
         AudioSource sound, air;
         AudioClip arrival, strike, heavy, guard, power, reflect, veil, tick, chain;
         float clock;
@@ -74,6 +76,13 @@ namespace GameLab.UI
             glow=Lamp("Action light",5.8f);
             rim.color=dragon?new Color(1,.325f,.094f):new Color(.20f,1,.67f);
             rim.transform.position=origin+facing*new Vector3(-2,dragon?2.17f:3.18f,-2.84f);
+            if (!dragon)
+            {
+                fill=Lamp("Light through the canopy",6.8f);
+                fill.color=new Color(1,.854f,.51f);
+                var toViewer=Vector3.ProjectOnPlane(lens.transform.position-origin,Vector3.up).normalized;
+                fill.transform.position=origin+toViewer*2.63f+Vector3.up*3.02f-lens.transform.right*.63f;
+            }
             if (dragon && particles!=null)
             {
                 hearth=Lamp("Embers by the altar",7.73f);
@@ -91,7 +100,7 @@ namespace GameLab.UI
                 s.volume=0;
                 return s;
             }
-            sound=Source();air=Source();air.loop=true;
+            sound=Source();foley=Source();air=Source();air.loop=true;
             AudioClip Sfx(string name)=>Resources.Load<AudioClip>("GameLab/Boss/"+name);
             arrival=Sfx(dragon?"Cinders":"Understory");
             strike=Sfx(dragon?"Hiss":"Knurl");
@@ -117,7 +126,9 @@ namespace GameLab.UI
             float master=root.muted || !root.style || !root.style.sounds?0:
                 Clamp01(root.volume)*root.style.sounds.volume*gain;
             sound.pitch=Clamp(Time.timeScale,.01f,3);
-            sound.volume=master;
+            foley.pitch=sound.pitch;
+            foley.volume=master;
+            sound.volume=master*OriginalGain();
             air.pitch=Clamp(Time.timeScale,.54f,1.25f);
             float dip=showing?SmoothStep(0,1,InverseLerp(0,.16f,notice))*(1-SmoothStep(0,1,InverseLerp(.55f,1.39f,notice))):0;
             air.volume=master*weather*(dragon?.35f:.31f)*(1-.31f*dip);
@@ -137,6 +148,7 @@ namespace GameLab.UI
                 hearth.intensity=weather*(34+6*Sin(3.38f*t)+4*Sin(8.89f*t)+12*wave);
                 ruin.intensity=weather*(26+3*Sin(6.17f*t)+5*Sin(2.74f*t)+9*wave);
             }
+            if(fill) fill.intensity=weather*12.2f;
             rim.intensity=weather*(dragon?39:75)*(.95f+.05f*Sin(t*3.4f)+.05f*Sin(t*5.14f));
             glow.intensity=0;
             if (particles==null) return;
@@ -146,7 +158,18 @@ namespace GameLab.UI
                 else particles.Glen(still?12:age,weather,still);
                 if (!still && age>=-.56f && age<1.97f) particles.Wake(origin,facing,dragon,age);
             }
-            if (showing && !still)
+            if (second && shift < 0 && !closing && (!still || encounter.Boss?.Move == OZGL4.Monsters.BossMove.Rain) && matter == null)
+            {
+                stageRight = Vector3.ProjectOnPlane(lens.transform.right, Vector3.up).normalized;
+                stageEye = (lens.transform.position - origin - Vector3.up * 2).normalized;
+                matter = new BossMatter(lens, floor, boss, dragon);
+            }
+            FadeResidue(still || closing || root.HasModal);
+            matter?.Begin(t, still || closing || root.HasModal);
+            if (matter != null && second && !closing && !still && shift < 0) PrepareCasting(dt);
+            bool custom = PaintPattern(t, dt);
+            PaintEmbers();
+            if (showing && !still && !custom)
             {
                 float lit=SmoothStep(0,1,InverseLerp(0,.27f,notice))*(1-SmoothStep(0,1,InverseLerp(.58f,1.53f,notice)));
                 bool attack=action is "강공격" or "공격";
@@ -171,10 +194,96 @@ namespace GameLab.UI
             {
                 if (dragon && head && igniteTime<.73f && !showing)
                     particles.FlashBreath(head,jaw,igniteTime,second);
-                if (contactTime<1.29f)
+                if (!specialContact && contactTime<1.29f)
                     particles.ContactDust(impactAt,facing,dragon,contactTime,second);
             }
+            if (matter != null && !still && !closing && !specialContact && contactTime < .84f && !root.HasModal)
+                matter.Spall(impactAt, contactTime, dragon, dragon ? .79f : 1.09f);
+            if (matter!=null && second && !still && !closing && shift<0 && !root.HasModal)
+            {
+                ScorePerformance();
+                var step = actors.PatternBeat;
+                if (dragon)
+                {
+                    if (step == null) Fly(actors.Airborne);
+                    else Plunge();
+                    DrawMirror(encounter.Boss, step);
+                }
+                else SlamArc();
+                if (dragon) BlastChain();
+                Landmarks(step);
+                DrawShockwave();
+                FlushStreaks();
+            }
+            matter?.Draw();
             particles.Draw(t);
+        }
+
+        // Only these leaf emitters are used. Keep the parent flashes, magic circles
+        // and camera effects out of the battle. Imported prefabs are never edited.
+        readonly System.Collections.Generic.List<ParticleSystem> residue = new();
+        void Puff(ParticleSystem source, Vector3 at, Vector3 normal, float scale, Color tint, int count)
+        {
+            if (!source || !stage || still || closing || root.HasModal || scale <= .01f) return;
+            ParticleSystem system = Instantiate(source, stage.transform);
+            system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            system.transform.SetPositionAndRotation(at, Quaternion.FromToRotation(Vector3.forward, normal));
+            system.transform.localScale = Vector3.one * scale;
+            system.gameObject.layer = stage.layer;
+            system.useAutoRandomSeed = false;
+            system.randomSeed = (uint)(103 + 41 * count + (int)(clock * 31));
+            var main = system.main;
+            main.loop = main.playOnAwake = false;
+            main.startDelay = 0;
+            main.startColor = tint;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.stopAction = ParticleSystemStopAction.None;
+            var emission = system.emission;
+            emission.enabled = false;
+            system.gameObject.SetActive(true);
+            system.Play(false);
+            system.Emit(count);
+            residue.Add(system);
+        }
+
+        void FadeResidue(bool hide)
+        {
+            for (int i = residue.Count - 1; i >= 0; i--)
+            {
+                var ps = residue[i];
+                if (!ps) { residue.RemoveAt(i); continue; }
+                if (!hide && ps.particleCount > 0) continue;
+                ps.gameObject.SetActive(false);
+                Destroy(ps.gameObject);
+                residue.RemoveAt(i);
+            }
+        }
+
+        void LoosenEarth(Vector3 at, float strength)
+        {
+            if (!art) art = OZGL4.Monsters.BossMoveArt.Load();
+            if (!art) return;
+            at.y = floor.transform.position.y + floor.SampleHeight(at) + .066f;
+            var tint = dragon ? new Color(.87f,.59f,.45f,.51f) : new Color(.67f,.68f,.5f,.44f);
+            Puff(art.grit, at, Vector3.up, strength, tint, 11);
+            Puff(art.pebbles, at, Vector3.up, strength * .89f, new Color(.77f,.71f,.64f,.87f), 9);
+        }
+
+        void HeatBurst(Vector3 at, Vector3 axis, float strength)
+        {
+            if (!art) art = OZGL4.Monsters.BossMoveArt.Load();
+            if (!art) return;
+            Puff(art.smoke, at, Vector3.up, strength * .54f, new Color(.64f,.41f,.31f,.29f), 4);
+            Puff(art.sparks, at, axis, strength * .62f, new Color(1,.55f,.123f,.76f), 8);
+        }
+
+        void SnapResin(Vector3 at, float strength)
+        {
+            if (!art) art = OZGL4.Monsters.BossMoveArt.Load();
+            if (!art) return;
+            Puff(art.crack, at, Vector3.up, strength * .47f, new Color(1,.61f,.21f,.85f), 11);
+            Puff(art.chips, at, Vector3.up, strength * .34f, new Color(.73f,.33f,.081f,.87f), 6);
         }
 
         void FreeScene()
@@ -189,6 +298,9 @@ namespace GameLab.UI
                 foreach(var part in grade.components) Destroy(part);
                 Destroy(grade);
             }
+            residue.Clear();
+            matter?.Dispose();
+            matter=null;
             particles?.Dispose();
             particles=null;
         }

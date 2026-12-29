@@ -32,6 +32,8 @@ namespace OZGL4.Monsters
             return ItemUses == 0;
         }
 
+        internal void ClearReflection() => reflectEnd = reflect = 0;
+
         internal void Buff(MonsterActionRecord action)
         {
             if (action.key == Key.SelfBuff)

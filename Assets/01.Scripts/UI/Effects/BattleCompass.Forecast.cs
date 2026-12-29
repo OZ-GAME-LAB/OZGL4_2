@@ -16,7 +16,8 @@ namespace GameLab.UI
         float sealX;
 
         // 전투 시작에 쓴 나침반이 완전히 닫힌 뒤에만 쓴다. 입력을 받는 별도 창을 만들지 않는다.
-        internal bool BeginForecast(BattleSymbols symbols,bool dragon,string title,string value,bool second,int limit)
+        internal bool BeginForecast(BattleSymbols symbols,bool dragon,string title,string value,bool second,int limit,
+            string hint = null, Sprite technique = null)
         {
             if (!AvailableForForecast || announcing || symbols==null) return false;
             defensive = title is "방어" or "반사";
@@ -24,6 +25,7 @@ namespace GameLab.UI
             bool stopped=title=="턴 강제 종료";
             sign = stopped ? symbols.gem : title=="행동 미공개" ? symbols.inspect :
                 defensive ? symbols.shield : symbols.sword;
+            if (technique) sign = technique;
             if (!sign) return false;
             (accent,flare) = title switch {
                 "행동 미공개" => (0x5a6b74,0xbbd6da),
@@ -33,6 +35,12 @@ namespace GameLab.UI
                 "공격 강화" => (0xca761e,0xffd67c),
                 _ => (0xca3920,0xff9970)
             };
+            if (technique && title != "행동 미공개")
+            {
+                if (technique == symbols.shield) (accent, flare) = (0x428bc9, 0xa5eaff);
+                else if (technique == symbols.heal) (accent, flare) = (0x5b9832, 0xc6f69c);
+                else if (technique == symbols.gem) (accent, flare) = (0x9763d8, 0xedc6ff);
+            }
             string who = dragon ? "흑룡" : "트렌트";
             announcing = true;
             originalRich = caption.richText;
@@ -40,6 +48,7 @@ namespace GameLab.UI
             caption.fontSize = 35.5f;
             caption.characterSpacing = 1.5f;
             string line=stopped ? $"장비 사용 {limit}회" : $"{who}의 다음 행동  ·  {(second?2:1)}페이즈";
+            if (!string.IsNullOrWhiteSpace(hint)) line = hint;
             caption.text = $"<size=19.5><color=#F5CE92>{line}</color></size>\n" +
                            $"<color=#FFF4D9>{title}</color> <b><color=#{flare:X6}>{value}</color></b>";
             caption.ForceMeshUpdate(true,true);
@@ -55,6 +64,8 @@ namespace GameLab.UI
         {
             if (!announcing) return;
             announcing = false;
+            if (detailing && caption) caption.OnPreRenderText -= AlignWarning;
+            detailing = false;
             sign = null;
             if (caption) { caption.richText = originalRich; caption.text=""; }
             if (visibility && !owner) visibility.alpha=0;
@@ -75,6 +86,16 @@ namespace GameLab.UI
             var size = ((RectTransform)transform).rect.size;
             float fit = Min(size.x/1920,size.y/1080);
             if (fit <= 0) return;
+            if (announcing && detailing)
+            {
+                plate.localScale = Vector3.one * fit;
+                plate.anchoredPosition = new Vector2(0, size.y * .5f - 540 * fit);
+                wasCounter = false;
+                WarningFrame(elapsed, still);
+                if (counter) Gauge(counter, limit, remains, tick, snap, still, second);
+                Submit(2);
+                return;
+            }
             const float y = ForecastY;
             float t = still ? .87f : elapsed;
             float reveal = Ease(0,.31f,t);

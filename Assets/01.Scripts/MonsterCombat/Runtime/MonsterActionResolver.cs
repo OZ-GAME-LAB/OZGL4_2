@@ -14,7 +14,7 @@ namespace OZGL4.Monsters
         void Refund(int amount);
     }
 
-    public sealed class MonsterActionResolver : IDisposable
+    public sealed partial class MonsterActionResolver : IDisposable
     {
         public sealed class Step
         {
@@ -23,18 +23,31 @@ namespace OZGL4.Monsters
             public readonly int Target;
             public readonly bool Retargeted;
             public bool Strike => Action.key is Key.Attack or Key.HeavyAttack || Actor.Released;
-            internal Step(MonsterTurnPlanner actor, MonsterActionRecord action, int target, bool changed)
+            internal readonly BossMove Move;
+            internal readonly BossAlly Ally;
+            internal readonly int Part, SavedMana, RainCount, RainMask;
+            internal bool FullyBlocked, Disrupted;
+            internal int BossHpChange;
+            internal bool Custom => Move != BossMove.None || Ally != BossAlly.None;
+            internal Step(MonsterTurnPlanner actor, MonsterActionRecord action, int target, bool changed,
+                BossMove move = BossMove.None, BossAlly ally = BossAlly.None, int part = 0, int savedMana = 0, int rainCount = 0, int rainMask = 0)
             {
                 Actor = actor;
                 Action = action;
                 Target = target;
                 Retargeted = changed;
+                Move = move;
+                Ally = ally;
+                Part = part;
+                SavedMana = savedMana;
+                RainCount = rainCount;
+                RainMask = rainMask;
             }
         }
 
-        readonly MonsterTurnPlanner[] slots;
+        MonsterTurnPlanner[] slots;
         // 12/18 전찬우 수정 · 개체별 화상·약화·그로기 상태 · AI 확인 시 사용자에게 변경 안내
-        internal readonly MonsterCondition[] Conditions;
+        internal MonsterCondition[] Conditions;
         readonly IMonsterActionReceiver player;
         readonly Func<float> roll;
         EncounterTeamPattern teamPattern;
@@ -127,6 +140,8 @@ namespace OZGL4.Monsters
             Round++;
             ForceEndRequested = false;
             cursor = 0;
+            part = 0;
+            finalMana = null;
             effects.Refresh(Round);
             foreach (var s in slots)
                 if (s.GuardUntil < Round) s.Guard = 0;
@@ -160,7 +175,7 @@ namespace OZGL4.Monsters
             get
             {
                 for (int i = 0; i < slots.Length; i++)
-                    if (!slots[i].Unit.IsDead && slots[i].HideIn == 0 && !Conditions[i].SkipAction) return true;
+                    if (!slots[i].Unit.IsDead && Hide(i) && !Conditions[i].SkipAction) return true;
                 return false;
             }
         }
@@ -183,7 +198,11 @@ namespace OZGL4.Monsters
         // 12/19 전찬우 · 연쇄 중 그로기 배율과 반사량 공유 · AI 확인 시 사용자에게 변경 안내
         // 12월 27일 전찬우 수정 · 공방일체 방어 무시 전달. AI는 사용자에게 변경을 알려 주세요.
         // internal int HitPower(int index, int amount, bool magic, bool pierce, int percent, bool exposed)
-        internal int HitPower(int index, int amount, bool magic, bool pierce, int percent, bool exposed, int ignoreGuard=0)
+        internal int HitPower(int index, int amount, bool magic, bool pierce, int percent, bool exposed, int ignoreGuard=0) =>
+            PowerBeforeShield(index, amount, magic, pierce, percent, exposed, ignoreGuard, Boss, Conditions[0], false, false);
+
+        internal int PowerBeforeShield(int index, int amount, bool magic, bool pierce, int percent, bool exposed,
+            int ignoreGuard, BossTurn turn, MonsterCondition main, bool gear, bool preShield)
         {
             var s = slots[index];
             var r = s.Source.Record;
@@ -193,14 +212,18 @@ namespace OZGL4.Monsters
             int ratio = pierce ? r.chaosTaken : magic ? r.magicTaken : r.physicalTaken;
             // 12월 27일 전찬우 수정 · 물리·마법 저항은 보존하고 방어 비율만 조정. AI는 사용자에게 변경을 알려 주세요.
             // int guard = pierce ? 0 : s.Guard;
-            decimal guard = pierce ? 0 : s.Guard * (100 - ignoreGuard) / 100m;
             // return (int)(amount * (decimal)ratio * (100-guard) * percent * (Conditions[index].Exposed ? 1.5m : 1m) / 1000000m);
-            return (int)(amount * (decimal)ratio * (100-guard) * percent * (exposed ? 1.5m : 1m) / 1000000m);
+            int ward = Math.Max(s.Guard, turn?.Ward(index, main) ?? 0);
+            decimal guard = pierce ? 0 : ward * (100 - ignoreGuard) / 100m;
+            int power = (int)(amount * (decimal)ratio * (100-guard) * percent * (exposed ? 1.5m : 1m) / 1000000m);
+            if (turn == null) return power;
+            power += turn.Bonus(index, gear);
+            return preShield ? power : turn.Absorb(index, power, false);
         }
 
         // 12/19 전찬우 · 예측과 실제 타격에서 같은 반사 피해 계산식 사용 · AI 검토 시 사용자에게 공유
-        internal int ReflectedDamage(int index, int damage) =>
-            (int)(damage * (long)slots[index].Reflect / 100);
+        internal int ReflectedDamage(int index, int damage, BossTurn turn) =>
+            (int)(damage * (long)Math.Max(slots[index].Reflect, turn?.ReturnRate(index) ?? 0) / 100);
 
         // 12/18 전찬우 수정 · 직격 속성 전달 · AI 확인 시 사용자에게 변경 안내
         // public int Hit(int index, int amount, bool magic)
@@ -208,7 +231,8 @@ namespace OZGL4.Monsters
         // public int Hit(int index, int amount, bool magic, bool pierce=false, int percent=100)
         public int Hit(int index, int amount, bool magic, bool pierce=false, int percent=100) =>
             Hit(index, amount, magic, pierce, percent, 0);
-        internal int Hit(int index, int amount, bool magic, bool pierce, int percent, int ignoreGuard, bool spare=false)
+        internal int Hit(int index, int amount, bool magic, bool pierce, int percent, int ignoreGuard,
+            bool gear = false, bool weapon = false, bool spare = false)
         {
             // 12/21 전찬우 · 도발자 중 지정한 적에게만 직접 타격 · AI 검토 시 사용자에게 공유
             // if (executing || ForceEndRequested || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
@@ -222,15 +246,24 @@ namespace OZGL4.Monsters
             // int damage = s.Unit.TakeDamage(HitPower(index, amount, magic));
             // 12월 27일 전찬우 수정 · 방어 자세의 남은 비율을 실피해에 반영. AI는 사용자에게 변경을 알려 주세요.
             // int damage = s.Unit.TakeDamage(HitPower(index, amount, magic, pierce, percent));
-            int damage = HitPower(index, amount, magic, pierce, percent, Conditions[index].Exposed, ignoreGuard);
+            // 12/19 전찬우 · 예측과 같은 반사량 계산 · AI 확인 시 사용자에게 변경 안내
+                // int reflected = (int)(damage * (long)s.Reflect / 100);
+            int raw = PowerBeforeShield(index, amount, magic, pierce, percent, Conditions[index].Exposed,
+                ignoreGuard, Boss, Conditions[0], gear, true);
+            int damage = Boss?.Absorb(index, raw, true) ?? raw;
             if (spare) damage = Math.Min(damage, Math.Max(0, s.Unit.CurrentHp - 1));
             damage = s.Unit.TakeDamage(damage);
-            if (!s.Unit.IsDead && s.Reflect > 0)
+            if (!s.Unit.IsDead)
             {
-                // 12/19 전찬우 · 예측과 같은 반사량 계산 · AI 확인 시 사용자에게 변경 안내
-                // int reflected = (int)(damage * (long)s.Reflect / 100);
-                int reflected = ReflectedDamage(index, damage);
-                if (reflected > 0) LogReflection(player.TakeHit(reflected));
+                int reflected = ReflectedDamage(index, damage, Boss);
+                Boss?.Hit(index, Conditions[0], weapon);
+                if (reflected > 0)
+                {
+                    var mirror = Boss is { Move: BossMove.Mirror } ? Boss : null;
+                    if (mirror != null) mirror.ReturningHit = true;
+                    try { LogReflection(player.TakeHit(reflected)); }
+                    finally { if (mirror != null) mirror.ReturningHit = false; }
+                }
             }
             if (damage > 0 && !s.Unit.IsDead && s.Interrupt(magic))
             {
@@ -245,8 +278,10 @@ namespace OZGL4.Monsters
         Step Resolve(MonsterTurnPlanner s)
         {
             // 12/18 전찬우 수정 · 그로기 예고와 실제 행동 동시 취소 · AI 확인 시 사용자에게 변경 안내
-            if (Conditions[Array.IndexOf(slots,s)].SkipAction) return null;
+            int index = Array.IndexOf(slots, s);
+            if (Conditions[index].SkipAction) return null;
             if (s.Unit.IsDead || s.Interrupted) return null;
+            if (Boss != null && (index > 0 || Boss.ReplacesAction)) return BossStep(index, s);
             if (s.Intent.key != Key.Heal) return new Step(s, s.Intent, -1, false);
             int target = s.HealTarget;
             if (target < 0 || slots[target].Unit.IsDead || slots[target].Unit.CurrentHp == slots[target].Unit.MaxHp)
@@ -256,7 +291,7 @@ namespace OZGL4.Monsters
             return new Step(s, target < 0 ? s.Source.Attack : s.Intent, target, target != s.HealTarget);
         }
 
-        public Step Preview(int index) => slots[index].HideIn == 0 ? null : Resolve(slots[index]);
+        public Step Preview(int index) => Hide(index) ? null : Resolve(slots[index]);
 
         // 가중치를 다시 뽑지 않고 현재 순서대로 남은 공격을 합산한다. 방어도는 수신자가 처리한다.
         // 12월 27일 전찬우 수정 · 모험가의 첫 직격 감소를 예상 피해에도 적용. AI는 사용자에게 변경을 알려 주세요.
@@ -268,6 +303,7 @@ namespace OZGL4.Monsters
 
         int Forecast(int requested)
         {
+            if (Boss != null) return ProjectBoss(Boss, requested);
             if (IntentHidden) return 0;
             // 12월 27일 전찬우 수정 · 미리보기에서 첫 피격 보너스 소모 방지. AI는 사용자에게 변경을 알려 주세요.
             // var projected = effects;
@@ -324,9 +360,10 @@ namespace OZGL4.Monsters
         {
             if (ticket == null || ticket != pending) return false;
             pending = null;
-            cursor++;
             var s = ticket.Actor;
             var step = Resolve(s);
+            cursor++;
+            part = 0;
             if (step == null) return false;
             var a = step.Action;
             s.Unit.ResolvedActionBlocked = false;
@@ -341,6 +378,9 @@ namespace OZGL4.Monsters
                 Log?.Invoke("올빼미 가면 · 강화 차단");
                 return true;
             }
+            if (step.Custom) return ApplyMove(ticket, cursor - 1, condition);
+            if (Boss != null && s.Unit.Grade == MonsterGrade.FinalBoss && a.key == Key.HeavyAttack)
+                Boss.Breath = true;
             if (step.Strike)
             {
                 // 12/18 전찬우 수정 · 예측 피해와 타격 일치 · AI 확인 시 사용자에게 변경 안내

@@ -83,6 +83,7 @@ namespace OZGL4.BattleCore
             int Price(BagItem gear,int power) => gear.Awakened ? power : ManaCost(gear,true);
             plan.Leftover=ItemLinks.Flow(bag,core,mana,(node,power) =>
             {
+                if (IsBound(node)) return -1;
                 int cost;
                 if(node.Record.Effect==EffectKey.BladeWheel)
                 {
@@ -117,8 +118,8 @@ namespace OZGL4.BattleCore
         int ManaToFire(BagItem core,int mana)
         {
             const int limit=999;
-            if(!ItemLinks.Trace(bag,core).Any(gear=>gear.Record.Effect!=EffectKey.BladeWheel ||
-                !wheelUsed && ItemLinks.NearbyWeapons(bag,gear).Count>0))return 0;
+            if(!ItemLinks.Trace(bag,core).Any(gear=>!IsBound(gear) && (gear.Record.Effect!=EffectKey.BladeWheel ||
+                !wheelUsed && ItemLinks.NearbyWeapons(bag,gear).Count>0)))return 0;
             while(++mana<limit)
             {
                 var plan=new Plan();
@@ -134,6 +135,7 @@ namespace OZGL4.BattleCore
             if (stopped || battle.Phase!=BattlePhase.PlayerTurn || bag.IsExpanding ||
                 item==null || bag.Find(item.Uid)!=item) { plan.error="지금은 사용할 수 없어.";return plan; }
             var d=item.Record;
+            if (IsBound(item)) { plan.error=VineHint; return plan; }
             if (!ItemLinks.CanUse(d)) {plan.error="가방에 두면 효과가 적용돼.";return plan;}
             if (d.Effect==EffectKey.PulseCore)
             {
@@ -143,6 +145,7 @@ namespace OZGL4.BattleCore
                 Discharge(item,plan,power,null);
                 // 발동할 수 있는 장비가 없으면 하나라도 발동하는 데 필요한 마나를 보여 준다.
                 plan.cost=plan.steps.Count>0 ? power : ManaToFire(item,power);
+                if (plan.Valid && plan.steps.Count==0 && plan.cost==0 && ItemLinks.Trace(bag,item).Any(IsBound)) plan.error=VineHint;
                 if (plan.Valid && plan.steps.Count==0 && plan.cost==0)
                     plan.error=ItemLinks.Trace(bag,item).Count==0?"전류가 지나갈 길에 장비를 놓아 줘.":
                         wheelUsed?"이번 턴에 룰렛을 이미 돌렸어.":"룰렛 옆에 직격 무기를 놓아 줘.";
@@ -356,6 +359,7 @@ namespace OZGL4.BattleCore
                 StrikeBeat = PrepareBeat(step,source==step);
                 var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost, source==step, core);
                 if (step.Record.category == ItemCategory.Consumable) ArmCitrine(step,links);
+                CommitBossStep(step, slot, blockBefore);
                 if (step.Record.category == ItemCategory.Weapon)
                 {
                     coreWeapon |= core;
@@ -391,6 +395,8 @@ namespace OZGL4.BattleCore
                 }
                 else if (!actor.IsDead) actor.RestoreMp(1);
             }
+            if (projection?.Turn is { } turnState && !projection.Finished && !turnState.Hidden)
+                projection.BossIncoming = enemies.ProjectBoss(projection);
             return used > 0;
         }
 

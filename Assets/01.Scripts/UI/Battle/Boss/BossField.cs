@@ -17,6 +17,8 @@ namespace GameLab.UI
         readonly BattleController battle;
         readonly MonsterEncounter encounter;
         readonly BattleHud hud;
+        RectTransform turnRibbon;
+        Vector2 ribbonHome;
         readonly ChaTierView actors;
         readonly Camera lens;
         readonly Terrain floor;
@@ -72,14 +74,19 @@ namespace GameLab.UI
             leftHand=fire?null:Joint("TreantLPalm");
             rightHand=fire?null:Joint("TreantRPalm");
             origin=boss.position;
+            heroAnchor=view.player.position;
             var aim=Vector3.ProjectOnPlane(view.player.position-origin,Vector3.up);
             facing=aim.sqrMagnitude>.01f?Quaternion.LookRotation(aim):boss.rotation;
             try
             {
                 SetupScene();
+                hud.BossEffects = this;
+                actors.BossAccent=VoiceAction;
+                actors.ReducePatternMotion=ShortCast;
                 battle.BattleEnded+=Conclude;
                 stopListening=WatchContact(actors,Ignite,Contact);
                 RenderPipelineManager.beginContextRendering+=Render;
+                RenderPipelineManager.endContextRendering+=RestoreDive;
             }
             catch { Dispose(); throw; }
         }
@@ -98,6 +105,7 @@ namespace GameLab.UI
             };
         }
         float igniteTime=9, contactTime=9;
+        readonly Vector3 heroAnchor;
         Vector3 impactAt;
         void Ignite()
         {
@@ -107,9 +115,13 @@ namespace GameLab.UI
         {
             if (disposed || !actors.player || still || root.reduceMotion) return;
             impactAt=actors.player.position;
+            if (actors.PatternBeat == null) OriginalImpact();
+            if (second && !dragon && actors.PlayingMove == BossMove.Fog && actors.PlayingKey == MonsterActionKey.Attack)
+                Shake(heroAnchor, .582f, 1.31f, true, false);
+            specialContact = second && actors.PatternBeat != null;
             contactTime=0;
         }
-        // 마지막 타격에는 예고만 닫는다. 승패 컷신 끝까지 같은 전장을 유지한다.
+        // 마지막 타격부터 승패 컷신 끝까지 같은 전장을 유지한다.
         bool closing, witnessed, victory, rewardShown;
         float tail, peak;
         internal void Release()
@@ -122,6 +134,13 @@ namespace GameLab.UI
         {
             if (disposed || closing) return;
             if (!second || weather<=0) { Dispose(); return; }
+            // Settle waits for this same playback before the defeat cutscene.
+            // The result can arrive while the killing blow is still queued.
+            if (!won && battle.Phase == BattlePhase.Lost && actors && actors.Tracks(battle) &&
+                actors.PlayingActions && hud && hud.isActiveAndEnabled && run && !run.InBossShot)
+                return;
+            RestoreTurnRibbon();
+            ShowLimitNotice(false);
             closing=true;
             victory=won;
             peak=weather;
@@ -129,6 +148,9 @@ namespace GameLab.UI
             pressed=false;
             left=-1;
             if (sound) sound.Stop();
+            if (foley) foley.Stop();
+            EndVine();
+            relays.Clear();
         }
         void EaseOut()
         {
@@ -158,6 +180,21 @@ namespace GameLab.UI
             Mix(still?0:gain);
         }
 
+        // Render-only framing. Logic, aim tests and the next ability see the original camera.
+        bool framed;
+        Vector3 viewHome;
+        Quaternion cameraHome;
+        void RestoreDive(ScriptableRenderContext _, List<Camera> cameras)
+        {
+            RestoreJoints();
+            if (framed && lens)
+            {
+                lens.transform.position = viewHome;
+                lens.transform.rotation = cameraHome;
+            }
+            framed = false;
+        }
+
         void Render(ScriptableRenderContext _,List<Camera> cameras)
         {
             if (disposed || lastFrame==Time.frameCount) return;
@@ -172,6 +209,15 @@ namespace GameLab.UI
                 if (!hud || !hud.turnBanner || !actors || !actors.isActiveAndEnabled || !boss || !actors.player)
                 { Dispose(); return; }
                 Show();
+                float lift = Max(actors.PatternBeat?.DiveFraming ?? 0, actors.BreathLift);
+                if (lift > 0 && !still && !disposed && !framed)
+                {
+                    var tr = lens.transform;
+                    viewHome = tr.position;
+                    cameraHome = tr.rotation;
+                    framed = true;
+                    tr.position += (tr.up * 2.58f - tr.forward * 2.79f) * lift;
+                }
             }
             catch(Exception ex){Dispose(); Debug.LogException(ex);}
         }
@@ -196,6 +242,86 @@ namespace GameLab.UI
             pressed=snapAge<1.05f;
         }
 
+        // The tenth item can hand control to an enemy before its own animation
+        // has finished. Keep the limit notice by the gems, clear of the cast.
+        const string LimitNotice = "· 턴 강제 종료";
+        string heldCounter;
+
+        void ShowLimitNotice(bool hold)
+        {
+            if (hold)
+            {
+                if (counter && counter.text != LimitNotice)
+                {
+                    heldCounter = counter.text;
+                    counter.text = LimitNotice;
+                    counter.ForceMeshUpdate();
+                }
+                return;
+            }
+
+            if (heldCounter == null) return;
+            if (counter && counter.text == LimitNotice) counter.text = heldCounter;
+            heldCounter = null;
+            // A short cast can finish before the burst animation runs out.
+            snapAge = Max(snapAge, 1.05f);
+            pressed = false;
+        }
+
+        bool ShortCast() => !root || root.reduceMotion || skipped==battle.Turn;
+
+        (string tag, string name) performing;
+        float castAge;
+
+        void FinishAction()
+        {
+            if (performing.name == null) return;
+            performing = default;
+            compass.EndForecast();
+            castAge = 0;
+        }
+
+        DragonLight reflection;
+        DragonCast mirrorCast;
+        float reflectionAge, lightHit;
+        int lastVisibleHp;
+
+        void ShowReflection(float dt)
+        {
+            if (!dragon) return;
+            if (second || closing || battle.Finished || encounter.ActiveEffects(0).reflect == 0)
+            {
+                if (reflection != null)
+                {
+                    reflection.Dispose();
+                    reflection = null;
+                }
+                return;
+            }
+
+            int hp = hud.Guide?.DisplayedHealth(0) ?? 0;
+            if (reflection == null)
+            {
+                bool atCast = actors.PlayingKey == MonsterActionKey.ReflectBuff && actors.PassedCue(MonsterCue.Ward);
+                if (!heart || !atCast && (actors.PlayingActions || hud.turnBanner.ShowingEnemy ||
+                    battle.Phase != BattlePhase.PlayerTurn)) return;
+                var skin = boss.GetComponentInChildren<MonsterAppearance>();
+                if (!skin || !skin.TryGetComponent<MonsterSpeedProfile>(out var profile)) return;
+                mirrorCast = profile.CastFor(MonsterActionKey.ReflectBuff);
+                if (mirrorCast == null) return;
+                reflection = new DragonLight(profile.dragonVfx.scales, skin.Facing);
+                lastVisibleHp = hp;
+                reflectionAge = lightHit = 0;
+            }
+            // The simulation can be ahead of the attack animation. Flash on presented damage.
+            if (hp > 0 && lastVisibleHp - hp >= 2) lightHit = 1;
+            lastVisibleHp = hp;
+            if (!still) reflectionAge += dt;
+            reflection.Sustain(mirrorCast, heart.position, facing * Vector3.forward, -lens.transform.forward,
+                still ? 1 : reflectionAge, still ? 0 : lightHit);
+            lightHit = MoveTowards(lightHit, 0, dt * 4.6f);
+        }
+
         void Show()
         {
             float dt=Time.deltaTime;
@@ -204,9 +330,18 @@ namespace GameLab.UI
             if (shift>=0)
             {
                 if (hud.isActiveAndEnabled && shift<3.98f) skipped=battle.Turn;
+                if (!second && hud.turnBanner.transform is RectTransform ribbon)
+                {
+                    // Leave the centre seal clear while the turn title fades.
+                    turnRibbon = ribbon;
+                    ribbonHome = ribbon.anchoredPosition;
+                    ribbon.anchoredPosition = new Vector2(0, -52);
+                }
                 second=true;
             }
-            still=root.reduceMotion || skipped==battle.Turn;
+            still=ShortCast();
+            PrepareArrival();
+            if (!root.HasModal) SettleValues(still || encounter.Boss != observed);
             bool blocked=root.HasModal || !hud.isActiveAndEnabled || root.CapturesGameInput;
             if (root.HasModal)
             {
@@ -214,9 +349,12 @@ namespace GameLab.UI
                 Mix(0);
                 return;
             }
-            ObserveLimit(step);
+            ShowReflection(dt);
+            if (!battle.Finished) ObserveLimit(step);
+            else { pressed=false; left=-1; }
             if (second)
             {
+                PrepareSounds();
                 age=shift>=0?shift-4f:Max(-dt,age)+dt;
                 weather=SmoothStep(0,1,InverseLerp(-1.27f,.24f,age));
                 if (shift>=0 && !reacted && shift>=3.44f)
@@ -231,26 +369,56 @@ namespace GameLab.UI
                 turn=battle.Turn;
                 elapsed=0;
             }
+            bool forced = second && dragon && !battle.Finished && hud.turnBanner.ShowingEnemy &&
+                (pressed || heldCounter != null);
+            ShowLimitNotice(forced);
+            bool acting = second && !blocked && shift < 0 && actors.PlayingActions &&
+                compass.AvailableForForecast && (hud.turnBanner.ShowingEnemy || actors.PatternBeat?.Entrance == true);
+            var actual = acting ? BossWarning.Performing(actors) : default;
+            float subAge = -1, fade = 1;
+            if (acting && !still) DescribeBeat(ref actual, out subAge, out fade);
+            if (performing != actual) FinishAction();
             bool clear=!blocked && !pressed && shift<0 && battle.Phase==BattlePhase.PlayerTurn && !actors.PlayingActions &&
                 !hud.turnBanner.ShowingEnemy && !(hud.itemCue && hud.itemCue.Presenting) && compass.AvailableForForecast;
-            if(locking && (!pressed || clear || blocked)) { compass.EndForecast(); locking=false; }
+            if(locking && (forced || !pressed || clear || blocked || actual.name != null)) { compass.EndForecast(); locking=false; }
+            bool tactic = clear && BossWarning.Active(encounter.Boss) && run.player;
             if (clear)
             {
-                elapsed+=step;
-                if (turn!=announced && elapsed<.65f && VisibleRow) StartCue();
+                elapsed += step;
+                if (!showing && VisibleRow && (tactic || turn != announced && elapsed < .65f)) StartCue(tactic);
             }
-            if (showing && (!clear || !VisibleRow || action!=row.texts[0].text || amount!=row.texts[2].text ||
-                (action=="행동 미공개")!=encounter.IntentHidden || notice>=BattleCompass.ForecastTime))
+            if (showing && (!clear || !VisibleRow || detail != tactic ||
+                !detail && (action != row.texts[0].text || amount != row.texts[2].text ||
+                (action == "행동 미공개") != encounter.IntentHidden || notice >= BattleCompass.ForecastTime)))
                 FinishCue();
+            if (showing && detail) RefreshWarning();
 
             bool count=dragon && limit>0 && counter && counter.isActiveAndEnabled && !blocked && shift<0 &&
                 compass.AvailableForForecast && (left>=0 || pressed);
-            if(count && pressed && !clear && !showing && !locking)
+            if(count && pressed && !forced && actual.name == null && !clear && !showing && !locking)
                 locking=compass.BeginForecast(hud.symbols,true,"턴 강제 종료","",second,limit);
-            if (showing || count)
+            if (actual.name != null)
+            {
+                if (performing.name == null && actors.PatternBeat?.Entrance == true &&
+                    battle.Phase == BattlePhase.PlayerTurn && battle.GetEnemy(0) is { IsDead: false } caster)
+                {
+                    // This is the new summon itself. Drop the last attack left on the
+                    // boss plate, without unlocking input or showing the next forecast.
+                    hud.Guide?.Enemy(0, caster, "");
+                }
+                performing = actual;
+                castAge += step;
+                var playing = actors.PatternBeat;
+                float tail = playing == null ? 1 : 1 - SmoothStep(0, 1, InverseLerp(.907f, 1, playing.Phase));
+                if (subAge >= 0) { castAge = subAge; tail = fade; }
+                compass.ShowAction(actual.tag, actual.name, castAge, tail, still,
+                    forced && count ? counter : null, limit, snapAge);
+                panelInUse = true;
+            }
+            else if (showing || count)
             {
                 compass.Forecast(showing?notice:locking?snapAge*1.98f:-1,still,showing?row.graphic.rectTransform:null,
-                    count?counter:null,limit,left,debtAge,snapAge,second);
+                    count?counter:null,limit,forced?0:left,debtAge,snapAge,second);
                 panelInUse=true;
             }
             else if (panelInUse) Suppress();
@@ -262,53 +430,112 @@ namespace GameLab.UI
 
         bool VisibleRow=>row?.texts?.Length>2 && row.graphic && row.graphic.isActiveAndEnabled;
 
-        void StartCue()
+        bool detail, explainedVeil;
+        BattlePack.Outcome lastAim;
+        int lastSlot;
+        (int, int, int, int, int, int) warningState;
+        bool needsText;
+
+        void RefreshWarning()
+        {
+            var state = encounter.Boss;
+            var main = encounter.Condition(0);
+            int live = (state.Alive(1) ? 1 : 0) | (state.Alive(2) ? 2 : 0) | (state.Alive(3) ? 4 : 0);
+            int flags = live | (main.SkipAction ? 8 : 0) | (state.Spent ? 16 : 0) |
+                (state.Revealed ? 32 : 0) | (state.Cut ? 64 : 0);
+            var key = (flags, state.Gear, state.Direct, main.Stagger, run.player.CurrentBlock, run.player.CurrentMp);
+            var aim = hud.Guide?.Aim;
+            int slot = hud.Guide?.AimSlot ?? -1;
+            if (!needsText && key == warningState && aim == lastAim && slot == lastSlot) return;
+            lastAim = aim;
+            lastSlot = slot;
+            warningState = key;
+            needsText = false;
+            compass.ShowWarning(BossWarning.Read(encounter, run.player, battle.PendingDamage, aim, slot), notice);
+        }
+
+        void StartCue(bool tactic)
         {
             string text=row.texts[0].text;
             string value=row.texts[2].text;
+            bool special = BossTell.Read(encounter, hud.symbols, 0, out var tell);
             // 미공개 턴에는 행동, 수치, 색상, 소리 어느 쪽으로도 내부 결정을 드러내지 않는다.
             if (encounter.IntentHidden)
             {
                 if (text!="행동 미공개") return;
                 value="";
             }
-            else if (text is not ("공격" or "강공격" or "반사" or "방어" or "공격 강화") ||
-                string.IsNullOrWhiteSpace(value) || value=="?") return;
-            if (!compass.BeginForecast(hud.symbols,dragon,text,value,second,limit)) return;
-            action=text;amount=value;
-            announced=turn;
-            showing=true;
-            notice=0;
-            if (!still)
+            else if (!tactic && !special && (text is not ("공격" or "강공격" or "반사" or "방어" or "공격 강화") ||
+                string.IsNullOrWhiteSpace(value) || value=="?")) return;
+            bool firstVeil = !dragon && !second && encounter.IntentHidden && !explainedVeil;
+            if (!compass.BeginForecast(hud.symbols, dragon,
+                special && !encounter.IntentHidden ? tell.Title : text, value, second, limit,
+                firstVeil ? "세 턴마다 행동을 숨깁니다." : tell.Hint, tell.Icon)) return;
+            if (firstVeil) explainedVeil = true;
+            bool first = announced != turn;
+            detail = needsText = tactic;
+            action = text;
+            amount = value;
+            announced = turn;
+            showing = true;
+            notice = first ? 0 : 2.61f;
+            if (first && !still)
             {
                 var sound=text switch {
                     "강공격"=>heavy, "방어"=>guard, "공격 강화"=>power, "반사"=>reflect,
                     "행동 미공개"=>veil, _=>strike
                 };
-                Sound(sound,second?.73f:.55f);
+                if (special || !tactic)
+                    Sound(special && !encounter.IntentHidden ? PatternClip(encounter.Boss.Move) : sound,
+                        special ? .48f : second ? .5f : .47f);
             }
         }
 
         void FinishCue()
         {
             if (!showing) return;
-            showing=false;
+            showing = detail = false;
             if (compass!=null) compass.EndForecast();
         }
         void Suppress()
         {
             FinishCue();
+            FinishAction();
             if (panelInUse && compass!=null) compass.ReleaseForecast();
             panelInUse=locking=false;
         }
+        void RestoreTurnRibbon()
+        {
+            if (turnRibbon) turnRibbon.anchoredPosition = ribbonHome;
+            turnRibbon = null;
+        }
+
         public void Dispose()
         {
             if(disposed)return;
+            RestoreTurnRibbon();
+            ShowLimitNotice(false);
             disposed=true;
             stopListening?.Invoke();
+            if (actors && actors.BossAccent == VoiceAction) actors.BossAccent = null;
+            if (actors && actors.ReducePatternMotion == ShortCast) actors.ReducePatternMotion = null;
             battle.BattleEnded-=Conclude;
             RenderPipelineManager.beginContextRendering-=Render;
+            RenderPipelineManager.endContextRendering-=RestoreDive;
+            RestoreDive(default, null);
             Suppress();
+            ClearProps();
+            if (hud && hud.BossEffects == this)
+            {
+                hud.BossEffects = null;
+                hud.bagStatus.PendingVine = null;
+            }
+            relays.Clear();
+            DisposeArrival();
+            DisposeWind();
+            DisposeGlass();
+            DisposeEarth();
+            reflection?.Dispose();
             FreeScene();
         }
     }

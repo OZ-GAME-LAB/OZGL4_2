@@ -18,6 +18,15 @@ namespace OZGL4.Monsters
         readonly Key[] history = new Key[9];
         int count;
         internal bool SecondPhase { get; private set; }
+        internal bool SupportingAttack { get; set; }
+        internal bool AfterBreath { get; set; }
+
+        internal bool Allows(Key key)
+        {
+            foreach (var entry in pool)
+                if (entry.weight > 0 && keys[entry.actionId] == key) return true;
+            return false;
+        }
         bool recovering;
 
         void Record(Key key)
@@ -144,7 +153,7 @@ namespace OZGL4.Monsters
             bool guardExit = last == Defend && guard > 0;
             bool justHit = last == HeavyAttack;
             int gap = turn - heavyTurn;
-            bool allowHeavy = !opening && !hidden && !near && !prevented.HasValue && reflect == 0
+            bool allowHeavy = !SupportingAttack && !opening && !hidden && !near && !prevented.HasValue && reflect == 0
                 && (heavyTurn == 0 || gap >= 2) && (power == 0 || (SecondPhase && last == SelfBuff));
             bool allowSetup = !opening && !near && !busy && !prevented.HasValue && quiet < 2;
             int total = 0;
@@ -190,7 +199,7 @@ namespace OZGL4.Monsters
                                 w *= 2;
                             break;
                         case ReflectBuff:
-                            if (!allowSetup || (mirrorTurn > 0 && turn - mirrorTurn < 5))
+                            if (AfterBreath || !allowSetup || (mirrorTurn > 0 && turn - mirrorTurn < 5))
                                 w = 0;
                             break;
                         default:

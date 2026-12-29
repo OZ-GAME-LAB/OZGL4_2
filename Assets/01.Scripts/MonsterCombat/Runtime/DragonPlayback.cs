@@ -37,10 +37,63 @@ namespace OZGL4.Monsters
         Quaternion turn;
         AllyTurn allyTurn;
         internal float Frame => frame;
+        internal float OfferingTime { get; private set; }
+        internal bool Empowered => charged;
+        internal bool LongFlight => Playing && cast.boss && cast.Strike && cast.landFrame >= 130;
+        internal float Touchdown => Playing ? cast.landFrame : 0;
+        internal float ToWave => Playing ? (WaveFrame - clock) / (cast.sampleRate > 0 ? cast.sampleRate : Fps) : 0;
         // 12/26 전찬우 · 비행 중 반격이 명패에 묻히지 않게 시전 중인 용의 목을 겨냥한다. AI 검토 시 사용자에게 공유.
         internal Vector3? RipostePoint => Playing
             ? Vector3.Lerp(rig[Chest].position, rig[Head].position, .84f)
             : (Vector3?)null;
+        // The cast clock drives the live jet, while the sampled skeleton keeps its
+        // complete sweep. Only the airborne discharge expands between the contacts.
+        bool charged;
+        int waves;
+        float discharge;
+        internal int Wave { get; private set; }
+        float WaveFrame => cast.hitFrame + (Wave - 1) * DragonBreath.WaveGap;
+        internal bool NeedsWave => charged && Playing && onImpact == null && Wave < waves &&
+            clock >= WaveFrame + DragonBreath.WaveGap - 18;
+        internal float Framing => charged && Playing
+            ? .69f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(9, 84, frame)) *
+                (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(cast.landFrame - 48, cast.landFrame + 12, frame))) : 0;
+
+        internal void ArmWave(Action contact)
+        {
+            if (!NeedsWave) return;
+            Wave++;
+            onImpact = contact;
+        }
+
+        float PoseTime(float time)
+        {
+            if (!charged || time <= cast.hitFrame || waves <= 1) return time;
+            float extra = DragonBreath.Extended(waves);
+            float u = Mathf.InverseLerp(cast.hitFrame, cast.hitFrame + 38 + extra, time);
+            float easing = Mathf.Lerp(u, Mathf.SmoothStep(0, 1, u), .32f);
+            return time - extra * easing;
+        }
+
+        void ResistJet(float time)
+        {
+            float fired = time - cast.eventFrame;
+            float until = DragonBreath.FireEnd(waves) - fired;
+            float energy = Mathf.SmoothStep(0,1,Mathf.InverseLerp(-6,4,fired)) *
+                Mathf.SmoothStep(0,1,Mathf.InverseLerp(-6,6,until));
+            if (energy <= .001f) return;
+            float impact = 0;
+            for (int i = 0; i < waves; i++)
+            {
+                float age = fired - i * DragonBreath.WaveGap;
+                if (age > 0) impact += Mathf.Sin(age * .277f) * Mathf.Exp(-age * .106f);
+            }
+            Transform skull = rig[Head];
+            Vector3 side = Vector3.Cross(Vector3.up, (target.bounds.center - skull.position).normalized).normalized;
+            float effort = .38f * Mathf.Sin(fired * .99f) + .29f * Mathf.Sin(fired * 1.43f);
+            skull.rotation = Quaternion.AngleAxis((-3.12f * impact + effort) * energy, side) * skull.rotation;
+        }
+
         float frame, clock, travelCorrection;
         // 12/26 전찬우 · 목과 브레스는 계속 움직이고, 귀환 비행만 반격을 기다린다. AI 검토 시 사용자에게 공유.
         float liftOff;
@@ -60,7 +113,7 @@ namespace OZGL4.Monsters
         }
 
         public bool Begin(MonsterUnit unit, MonsterAppearance model, MonsterUnit recipient, Collider player,
-            float ground, DragonVfx library, DragonCast cast, Action contact)
+            float ground, DragonVfx library, DragonCast cast, Action contact, bool flameAltar, int hits = 1)
         {
             if (!player || !model.Facing || !Camera.main || (cast.kind == DragonTechnique.Heal && !recipient))
                 return false;
@@ -109,7 +162,11 @@ namespace OZGL4.Monsters
             if (allyTurn != null) allyTurn.Airborne = !cast.receiverMotion;
             turn = Quaternion.LookRotation(forward) * Quaternion.Inverse(Quaternion.LookRotation(cast.heading));
             travelCorrection = Mathf.Clamp(path.magnitude / cast.reach - 1, -.62f, .5f);
-            frame = clock = 0;
+            charged = flameAltar && cast.boss && cast.kind == DragonTechnique.Inferno && cast.sampleRate > 0;
+            waves = charged ? Mathf.Clamp(hits, 1, 3) : 1;
+            Wave = 1;
+            OfferingTime = 0;
+            discharge = frame = clock = 0;
             liftOff = FirstLift();
 
             retreatFrame = 0;
@@ -133,7 +190,7 @@ namespace OZGL4.Monsters
                     breath ??= new DragonBreath(parent, library);
                     if (pressure == null || pressure.Length < last + 1) pressure = new float[last + 1];
                     for (int i = 0; i <= last; ++i) pressure[i] = data[i * stride + stride - Channels];
-                    breath.Reset(cast, pressure);
+                    breath.Reset(cast, pressure, charged, waves);
                 }
                 return true;
             }
@@ -215,7 +272,7 @@ namespace OZGL4.Monsters
                 End();
                 return;
             }
-            if (view.HoldingRiposte && retreatFrame > cast.hitFrame)
+            if (!charged && view.HoldingRiposte && retreatFrame > cast.hitFrame)
                 clock = view.BeforeRetreat(frame, clock, cast.hitFrame, retreatFrame);
             if (stage && !cast.Strike)
             {
@@ -231,8 +288,19 @@ namespace OZGL4.Monsters
                 stage.Cue(cue, clock, cast.eventFrame, lead * (cast.sampleRate > 0 ? cast.sampleRate : Fps));
             }
 
-            frame = Mathf.Min(last, clock);
-            clock += Time.deltaTime * (cast.sampleRate > 0 ? cast.sampleRate : Fps) * MotionRate();
+            if (NeedsWave) clock = Mathf.Min(clock, WaveFrame + DragonBreath.WaveGap - 16);
+            discharge = onImpact == null ? clock : Mathf.Min(clock, WaveFrame);
+            frame = Mathf.Min(last, PoseTime(discharge));
+            float step = Time.deltaTime;
+            // The surviving flame altar feeds the wind-up. All three contacts are
+            // still evaluated on this same clock, including pauses for a counter.
+            if (charged && stage && stage.ShowOffering && OfferingTime < 1.032f)
+            {
+                float release = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.655f, .981f, OfferingTime));
+                step *= Mathf.Lerp(.154f, 1, release);
+                OfferingTime += Time.deltaTime;
+            }
+            clock += step * (cast.sampleRate > 0 ? cast.sampleRate : Fps) * MotionRate();
             if (stage && cast.boss && cast.Strike)
             {
                 if (cast.landFrame > 0) stage.Cue(MonsterCue.Gale, frame, 45, 8);
@@ -243,8 +311,6 @@ namespace OZGL4.Monsters
                 if (cast.landFrame > 0) stage.Cue(MonsterCue.HeavyLand, frame, cast.landFrame, 1);
             }
 
-            if (onImpact != null && frame >= cast.hitFrame)
-                frame = cast.hitFrame;
             if (stage && !cast.boss && cast.Strike)
             {
                 stage.Cue(MonsterCue.Wing, frame, 16, 2);
@@ -283,7 +349,8 @@ namespace OZGL4.Monsters
                 {
                     var aim = target.ClosestPoint(target.bounds.center - forward * .5f + Vector3.up * .2f);
                     var spellFocus = cast.kind == DragonTechnique.Heal ? support.Focus : rig[Chest].position;
-                    breath.Draw(lens, rig, aim, (int)frame, origin.y, spellFocus);
+                    if (charged) ResistJet(discharge);
+                    breath.Draw(lens, rig, aim, (int)frame, origin.y, spellFocus, (int)discharge);
                 }
                 SignalImpact();
                 return;
@@ -389,7 +456,7 @@ namespace OZGL4.Monsters
 
         void SignalImpact()
         {
-            if (onImpact != null && frame >= cast.hitFrame)
+            if (onImpact != null && discharge >= WaveFrame)
             {
                 var signal = onImpact;
                 onImpact = null;
@@ -504,6 +571,7 @@ namespace OZGL4.Monsters
                 effects.SetActive(false);
             }
             onImpact = null;
+            charged = false;
             cast = null;
             allyTurn = null;
             data = default;

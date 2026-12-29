@@ -118,7 +118,8 @@ namespace Dungeon
         internal void FinishFight()
         {
             if (battle != null)
-                foreach (var enemy in battle.Enemies) Count(enemy);
+                foreach (var enemy in battle.Enemies)
+                    if (!battle.IsCompanion(enemy.Slot)) Count(enemy);
             Track(null);
         }
 

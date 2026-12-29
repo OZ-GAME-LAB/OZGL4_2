@@ -24,7 +24,8 @@ public sealed class BattleStage
         spawner != null ? spawner.Spawned : System.Array.Empty<MonsterSpawner.SpawnedMonster>();
 
     /// <summary>slot 의 몬스터 오브젝트 (연출용). 없으면 null</summary>
-    public MonsterUnit GetUnit(int slot) => unitsBySlot.TryGetValue(slot, out var unit) ? unit : null;
+    public MonsterUnit GetUnit(int slot) => unitsBySlot.TryGetValue(slot, out var unit) ? unit :
+        bound?.IsCompanion(slot) == true ? bound.Encounter?.UnitAt(slot) : null;
 
     /// <summary>스포너 Inspector 설정(Group Id / Monster Ids)대로 몬스터를 만든다.</summary>
     public List<EnemySpec> BuildDefault()

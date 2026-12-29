@@ -93,6 +93,11 @@ namespace OZGL4.Monsters
             torch.type = LightType.Point;
             torch.shadows = LightShadows.None;
             torch.range = art.Flying ? 3.4f : 3.02f;
+            if (art.Flying)
+            {
+                leftWing = Array.Find(rig, bone => bone && bone.name == "YoungDragonLWing1");
+                rightWing = Array.Find(rig, bone => bone && bone.name == "YoungDragonRWing1");
+            }
             Active = Changing = true;
         }
 
@@ -164,15 +169,53 @@ namespace OZGL4.Monsters
             root.position = pivot + (root.position - pivot) * art.scale[art.Last];
         }
 
+        // Unfold only the two wing roots. The wrists, fingers and membrane keep their
+        // authored animation and the four legs keep the original idle contacts.
+        Transform leftWing, rightWing;
+        Quaternion leftHome, rightHome;
+        float spread;
+        bool lifted;
+
+        void SpreadWings(bool fan)
+        {
+            spread = MoveTowards(spread, fan && !view.IsGroggy ? 1 : 0, Time.deltaTime * (fan ? 2.25f : 5.4f));
+            if (spread <= 0 || !leftWing || !rightWing) return;
+            leftHome = leftWing.localRotation;
+            rightHome = rightWing.localRotation;
+            lifted = true;
+            float strength = SmoothStep(0, 1, spread);
+            var side = Vector3.ProjectOnPlane(rightWing.position - leftWing.position, Vector3.up).normalized;
+            var advance = Vector3.Cross(side, Vector3.up);
+            void Fan(Transform wing, Vector3 outward)
+            {
+                if (wing.childCount == 0) return;
+                var axis = (wing.GetChild(0).position - wing.position).normalized;
+                var opened = (axis + outward * .33f + Vector3.up * .38f + advance * .09f).normalized;
+                var tilt = Quaternion.FromToRotation(axis, opened);
+                wing.rotation = Quaternion.Slerp(Quaternion.identity, tilt, strength) * wing.rotation;
+            }
+            Fan(leftWing, -side);
+            Fan(rightWing, side);
+        }
+
+        void RestoreWings()
+        {
+            if (!lifted) return;
+            if (leftWing) leftWing.localRotation = leftHome;
+            if (rightWing) rightWing.localRotation = rightHome;
+            lifted = false;
+        }
+
         // 트렌트 골반 배율은 추가 연출이다. 다음 프레임의 접지 계산에 두 번 반영하지 않는다.
         internal void BeforeAnimation()
         {
+            RestoreWings();
             if (Active && !art.Flying && rig[art.scaleRoot])
                 rig[art.scaleRoot].localScale = baseScale;
         }
 
         // 기존 연출의 LateUpdate 뒤에 실행해 쿼터뷰 자세를 유지한다.
-        internal void Tick(float dragonFrame, float treantFrame)
+        internal void Tick(float dragonFrame, float treantFrame, bool fan = false)
         {
             if (!Active) return;
             if (!unit || !view || unit.IsDead || !view.isActiveAndEnabled)
@@ -253,6 +296,7 @@ namespace OZGL4.Monsters
                     var pivot = view.Facing.position;
                     root.position = pivot + (root.position - pivot) * size;
                 }
+                if (art.Flying) SpreadWings(fan);
                 root.localScale = baseScale * size;
                 if (Striking)
                 {
@@ -324,6 +368,7 @@ namespace OZGL4.Monsters
                 Object.Destroy(local.Find(MonsterActionKey.HeavyAttack).motion);
                 Object.Destroy(local);
             }
+            RestoreWings();
             if (rig[art.scaleRoot]) rig[art.scaleRoot].localScale = baseScale;
             for (int i = 0; i < skins.Length; i++)
             {

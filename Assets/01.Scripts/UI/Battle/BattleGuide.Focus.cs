@@ -83,7 +83,14 @@ namespace GameLab.UI
                     }
             }
             forecast.ShowDice(pair);
-            forecast.PlaceBesideBag((RectTransform)grid.transform,status.panel.bag.speechAnchor);
+            // The left shrine and the flowering totem share the normal item
+            // tooltip lane. Keep their last turn and break reward in view.
+            var turn = source?.ItemTarget.Boss;
+            RectTransform reward = turn != null && (turn.Bloom || turn.Move == OZGL4.Monsters.BossMove.Altar)
+                && turn.Alive(1) && status.plates.Length > 1 ? status.plates[1] : null;
+            var mana = status.panel.bag.mana;
+            forecast.PlaceBesideBag((RectTransform)grid.transform,status.panel.bag.speechAnchor,reward,
+                mana ? mana.transform as RectTransform : null);
         }
 
         void RestoreGuide()

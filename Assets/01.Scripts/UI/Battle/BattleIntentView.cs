@@ -26,11 +26,19 @@ namespace GameLab.UI
         UiRoot root;
         BattleController battle;
         EncounterEnemySide source;
+        bool bossHints;
+        TextWrappingModes originalWrap;
         int shown = -1;
         internal bool Inspecting(int index) => shown == index;
 
         internal void Bind(BattleHud owner, BattleController fight, EncounterEnemySide enemies)
         {
+            bossHints = fight.Setup.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
+            if (bossHints)
+            {
+                originalWrap = body.textWrappingMode;
+                body.textWrappingMode = TextWrappingModes.Normal;
+            }
             hud = owner;
             root = owner.GetComponentInParent<UiRoot>();
             battle = fight;
@@ -44,6 +52,8 @@ namespace GameLab.UI
         internal void Unbind()
         {
             for (int i=0; i<marks.Length; i++) Clear(i);
+            if (bossHints && body) body.textWrappingMode = originalWrap;
+            bossHints = false;
             battle = null;
             source = null;
         }
@@ -68,6 +78,13 @@ namespace GameLab.UI
             text.text = label;
             text.color = tint;
             frame.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Ceil(text.GetPreferredValues(label).x)+26);
+        }
+
+        internal void ShowOrb(int index)
+        {
+            if (source == null || (uint)index >= actions.Length) return;
+            if (BossTell.Read(source.ItemTarget, hud.symbols, index, out var hint))
+                actions[index] = (hint.Icon, hint.Title, hint.Tip);
         }
 
         internal void Show(int i, int slot, MonsterActionResolver.Step step,
@@ -98,8 +115,33 @@ namespace GameLab.UI
                     : "이번 턴까지 받는 피해가 1.5배입니다.\n턴이 끝나면 일어나서 다시 행동합니다.",art.inspect,Stunned);
             if(source.IsTaunting(slot))
                 Status("도발","도발 중인 적 중 하나를 공격할 수 있어요.",art.shield,taunt);
-            if(state.reflect>0)
-                Status("반사",$"처치하지 못하면 준 피해의 {state.reflect}%를 돌려받습니다. ({state.turns}턴)",art.shield,reflect);
+            var turn = source.ItemTarget.Boss;
+            if (turn != null && turn.Alive(slot))
+            {
+                switch (turn.Role(slot))
+                {
+                    case BossAlly.Thorn when turn.BoundItem is { } captive:
+                        string item = captive.Record.displayName;
+                        Status(item.Length <= 9 ? $"{item} 봉인" : "아이템 봉인", $"덩굴에 묶인 아이템은 {item}입니다.\n가시묘목을 처치하면 다시 쓸 수 있습니다.",
+                            captive.Data.Icon ? captive.Data.Icon : art.inspect, new Color32(204, 242, 134, 255));
+                        break;
+                    case BossAlly.Flower when turn.Bloom:
+                        Status("이번 턴까지", "지금 깨면 체력을 12 회복하고 트렌트에게 그로기를 3 쌓습니다.", art.heal, Positive);
+                        break;
+                    case BossAlly.Flame:
+                        Status("파괴 시 브레스 약화", "화염 제단을 깨면 브레스가 한 번만 적중합니다.", art.staff, taunt);
+                        break;
+                    case BossAlly.Scale:
+                        Status("파괴 시 방어도 +14", "비늘 제단을 깨면 방어도를 14 얻습니다.", art.shield, guard);
+                        break;
+                }
+            }
+            if (slot == 0 && turn is { Shield: > 0 })
+                Status($"보호막 {turn.Shield}", $"이번 턴에 받는 피해를 {turn.Shield} 더 막습니다.", art.shield, guard);
+            if (slot == 0 && turn?.ReturnRate(0) > 0)
+                Status(BossMove.Mirror.Name(), "첫 직격 피해의 절반이 돌아옵니다. 두 번째 직격에 피해 4가 더해집니다.", art.shield, reflect);
+            else if(state.reflect>0)
+                Status(slot == 0 && source.ItemTarget.UnitAt(slot)?.Grade == MonsterGrade.FinalBoss && state.turns > 0 ? $"반사 {state.turns}턴" : "반사",$"처치하지 못하면 준 피해의 {state.reflect}%를 돌려받습니다. ({state.turns}턴)",art.shield,reflect);
             if(state.guard>0)
                 Status("방어",$"관통 공격을 제외한 피해를 {state.guard}% 덜 받습니다.",art.shield,guard);
             if(condition?.Burn>0)
@@ -115,6 +157,8 @@ namespace GameLab.UI
             if(condition?.Exposed==true)gauges[i]=states[i];
             if(condition?.SkipAction==true)actions[i]=states[i];
             else if(state.interrupted)actions[i]=(art.inspect,"시전 차단","시전 중이던 행동이 취소됐습니다.");
+            else if (BossTell.Read(source.ItemTarget, art, slot, out var tell))
+                actions[i] = (tell.Icon, tell.Title, tell.Tip);
             else if(step==null)actions[i]=(art.inspect,"행동 미공개","이 적의 다음 행동은 알 수 없습니다.");
             else if(step.Strike){
                 int damage=source.ItemTarget.PreviewDamage(slot);
@@ -188,7 +232,7 @@ namespace GameLab.UI
                 float line = Mathf.Max(heading.GetPreferredValues(hint.title).x+55,body.GetPreferredValues(hint.message).x+35);
                 float width = Mathf.Clamp(Mathf.Ceil(line),235,440);
                 tip.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,width);
-                float height=Mathf.Ceil(body.GetPreferredValues(hint.message,width-30,Mathf.Infinity).y);
+                float height=Mathf.Ceil(body.GetPreferredValues(hint.message,width-(bossHints ? 32 : 30),Mathf.Infinity).y);
                 float extra=Mathf.Max(0,height-22);
                 tip.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,68+extra);
                 body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,23.2f+extra);
@@ -204,7 +248,7 @@ namespace GameLab.UI
         void PlaceTip(int index)
         {
             var area=((RectTransform)transform).rect;
-            var center=hud.HintCenter(index,tip.rect.size);
+            var center=hud.HintCenter(index,tip.rect.size,bossHints);
             tip.localPosition=new Vector3(center.x+area.xMin,center.y+area.yMax,0);
         }
     }

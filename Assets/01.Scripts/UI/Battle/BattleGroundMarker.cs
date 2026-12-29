@@ -45,7 +45,12 @@ namespace GameLab.UI
             Reset();
         }
 
-        public void Reset() => unit = facing = null;
+        OZGL4.Monsters.BossCompanion companion;
+        public void Reset()
+        {
+            unit = facing = null;
+            companion = null;
+        }
 
         public void Draw(Camera view, Transform feet)
         {
@@ -54,6 +59,7 @@ namespace GameLab.UI
             if (changed)
             {
                 unit = feet;
+                feet.TryGetComponent(out companion);
                 facing = feet.TryGetComponent<MonsterAppearance>(out var body) && body.Facing ? body.Facing : feet;
                 ink.SetFloat(Onset, Time.time);
             }
@@ -80,7 +86,8 @@ namespace GameLab.UI
 
         void UpdateFootprint(bool changed)
         {
-            var center = facing.position + facing.rotation * new Vector3(look.offset.x, 0, look.offset.y);
+            var center = companion ? facing.position :
+                facing.position + facing.rotation * new Vector3(look.offset.x, 0, look.offset.y);
             center.y = 0;
             if (changed || (center - last).sqrMagnitude > .0001f) Conform(center);
         }
@@ -88,7 +95,7 @@ namespace GameLab.UI
         void Conform(Vector3 center)
         {
             last = center;
-            float spacing = look.radius * 2.4f / Steps;
+            float spacing = (companion ? companion.Footprint : look.radius) * 2.4f / Steps;
             float baseY = floor.transform.position.y + .035f;
             for (int z = 0; z < Row; z++)
             for (int x = 0; x < Row; x++)

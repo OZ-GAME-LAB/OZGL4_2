@@ -20,7 +20,7 @@ namespace OZGL4.BattleCore
             if (target==null || target.IsDead) return;
             target.SetHp(enemySide.GetHp(slot));
             if (amount>0) EnemyDamaged?.Invoke(slot,amount,target.Hp);
-            if (target.IsDead) EnemyDied?.Invoke(slot);
+            if (target.IsDead) ReportDeath(slot);
         }
 
         internal void ItemBlock(int value)

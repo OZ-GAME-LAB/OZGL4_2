@@ -211,13 +211,13 @@ namespace OZGL4.BattleCore
                 enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
             bool wasAlive = !target.IsDead;
             target.SetHp(enemySide.GetHp(target.Slot));
-            if (wasAlive && target.IsDead && applied > 0) BossRecord?.BasicKill(target.MonsterId, empty);
+            if (wasAlive && target.IsDead && applied > 0 && !IsCompanion(target.Slot)) BossRecord?.BasicKill(target.MonsterId, empty);
             EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
-            if (wasAlive && target.IsDead) EnemyDied?.Invoke(target.Slot);
+            if (wasAlive && target.IsDead) ReportDeath(target.Slot);
             // 12/18 전찬우 · 기본 공격 명중 후 표식과 여운을 한 번만 소모 · AI 검토 시 사용자에게 공유
             Pack?.FinishBasic(target.Slot);
 
-            AfterPlayerAction();
+            AfterPlayerAction(target.Slot);
         }
 
         /// <summary>MP 1을 써서 방어도를 얻는다.</summary>
@@ -268,7 +268,7 @@ namespace OZGL4.BattleCore
                 bool wasAlive = !target.IsDead;
                 target.SetHp(enemySide.GetHp(target.Slot));
                 EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
-                if (wasAlive && target.IsDead) EnemyDied?.Invoke(target.Slot);
+                if (wasAlive && target.IsDead) ReportDeath(target.Slot);
             }
 
             // 상태 효과: 몬스터 대상은 피해를 준 대상에게 (그 사이 쓰러졌으면 건너뜀), 플레이어 대상은 플레이어에게
@@ -326,13 +326,14 @@ namespace OZGL4.BattleCore
             Phase = BattlePhase.EnemyTurn;
             // 12/18 전찬우 · 화상으로 전투가 끝나면 적 행동 생략 · AI 검토 시 사용자에게 공유
             Pack?.BeforeEnemy();
+            CollectCompanions();
             if (Pack != null && CheckEnd()) return;
             enemySide.BeginEnemyTurn(guardedThisTurn);
             while (!player.IsDead && enemySide.TryPlayNext(out EnemyTurnStep step))
                 // 12/18 전찬우 · 적 행동마다 방패 반사 피해를 먼저 반영한 뒤 결과 전달 · AI 검토 시 사용자에게 공유
                 // EnemyActed?.Invoke(step);
             {
-                BossRecord?.EnemyAction();
+                if (!IsCompanion(step.Slot) && (step.Ticket?.Part ?? 0) == 0) BossRecord?.EnemyAction();
                 Pack?.AfterEnemy(step);
                 EnemyActed?.Invoke(step);
             }
@@ -347,8 +348,9 @@ namespace OZGL4.BattleCore
         // ───────────── 내부 ─────────────
 
         // 공격·방어 한 번이 끝난 뒤: 승패 확인 → 적 쪽 패턴(강제 턴 종료) 확인 → 화면 갱신
-        private void AfterPlayerAction()
+        private void AfterPlayerAction(int meleeSlot = 0)
         {
+            CollectCompanions(meleeSlot);
             if (CheckEnd()) return;
 
             if (enemySide.NotifyPlayerAction())
@@ -376,6 +378,7 @@ namespace OZGL4.BattleCore
             player.ResetBlock();
             if (keep > 0) player.AddBlock(keep);
             enemySide.OnPlayerTurnStarted();
+            SyncCompanions();
             // 달샘 등불: 적이 깎은 마나를 되돌릴 수 있도록 마나 감소 뒤에 추가 회복 (최대 MP 까지, 첫 턴 제외)
             if (Turn > 1) Pack?.RestoreLanternMana(player);
             Statuses.NotifyPlayerTurnStarted(Turn);
@@ -392,7 +395,7 @@ namespace OZGL4.BattleCore
             {
                 bool wasAlive = !enemy.IsDead;
                 enemy.SetHp(enemySide.GetHp(enemy.Slot));
-                if (wasAlive && enemy.IsDead) EnemyDied?.Invoke(enemy.Slot);
+                if (wasAlive && enemy.IsDead) ReportDeath(enemy.Slot);
             }
         }
 
@@ -402,10 +405,15 @@ namespace OZGL4.BattleCore
             if (Finished) return true;
 
             if (player.IsDead) Phase = BattlePhase.Lost;
-            else if (EnemyHp == 0) Phase = BattlePhase.Won;
+            else if (Encounter?.Boss != null ? enemies[0].IsDead : EnemyHp == 0) Phase = BattlePhase.Won;
             else return false;
 
             // 12/18 전찬우 · 전투 종료 후 피격으로 이전 무기에 분노가 쌓이는 문제 방지 · AI 검토 시 사용자에게 공유
+            if (Encounter?.Boss != null)
+            {
+                Encounter.Dismiss();
+                for (int i = 1; i < enemies.Count; i++) enemies[i].SetHp(0);
+            }
             Pack?.Dispose();
             Statuses.ClearAll();
             BattleEnded?.Invoke(Phase == BattlePhase.Won);

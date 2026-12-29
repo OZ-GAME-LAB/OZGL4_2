@@ -46,7 +46,7 @@ namespace OZGL4.Monsters
             public void Refund(int amount) => gold.Deposit(amount);
         }
 
-        readonly MonsterTurnPlanner[] slots;
+        MonsterTurnPlanner[] slots;
         readonly MonsterActionResolver battle;
         readonly Receiver receiver;
         readonly EncounterBossPattern[] patterns;
@@ -54,7 +54,7 @@ namespace OZGL4.Monsters
         Step pending;
         public int Round => battle.Round;
         public bool Finished => phase == Phase.Closed || !receiver.Player || receiver.Player.IsDead ||
-            slots.Any(s => !s.Unit) || slots.All(s => s.Unit.IsDead);
+            slots.Any(s => !s.Unit) || (Boss != null ? slots[0].Unit.IsDead : slots.All(s => s.Unit.IsDead));
         public bool IntentHidden => !Finished && battle.IntentHidden;
         public bool ForceEndRequested => !Finished && battle.ForceEndRequested;
         public int ItemUses => slots.Max(s => s.ItemUses);
@@ -104,9 +104,9 @@ namespace OZGL4.Monsters
                     patterns[i] = pattern;
                 }
             }
-            battle = new MonsterActionResolver(slots, receiver, testRoll);
+            battle = new MonsterActionResolver(slots, receiver, testRoll) { Hero = player };
             foreach (var s in slots) s.Unit.BattleAttached = true;
-            try { battle.BeginAttached(); }
+            try { battle.BeginAttached(); PrepareBoss(); }
             catch { Dispose(); throw; }
         }
 
@@ -120,7 +120,9 @@ namespace OZGL4.Monsters
         {
             if (Finished || slot < 0 || slot >= slots.Length || slots[slot].Unit.IsDead) return default;
             var actor = slots[slot];
-            return (actor.Interrupted, actor.Guard, actor.Reflect, actor.ReflectTurns);
+            int mirror = Boss?.ReturnRate(slot) ?? 0;
+            return (actor.Interrupted, Ward(slot, Boss, battle.Conditions[0]),
+                Math.Max(actor.Reflect, mirror), mirror > 0 ? 1 : actor.ReflectTurns);
         }
 
         // 12/18 전찬우 수정 · 반사·시전 차단 없이 대상 체력 감소량 조회
@@ -148,6 +150,7 @@ namespace OZGL4.Monsters
         public bool BeginEnemyTurn(bool usedGuard)
         {
             if (phase != Phase.Player || Finished) return false;
+            battle.CaptureMana();
             receiver.Guarded = usedGuard;
             phase = Phase.Enemy;
             return true;
@@ -182,6 +185,7 @@ namespace OZGL4.Monsters
                 for (int i = 0; i < patterns.Length; i++)
                     patterns[i]?.Observe(battle.Round, battle.Conditions[i].SkipAction, battle.ForceEndRequested);
             battle.CompleteRound();
+            PrepareBoss();
             phase = Phase.Player;
             return true;
         }
@@ -193,6 +197,8 @@ namespace OZGL4.Monsters
             pending = null;
             battle.Dispose();
             foreach (var s in slots) if (s.Unit) s.Unit.BattleAttached = false;
+            if (Boss != null)
+                for (int i = 1; i < slots.Length; i++) ReleaseCompanion(slots[i].Unit);
         }
     }
 }

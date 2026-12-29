@@ -1,4 +1,5 @@
 using OZGL4.BattleCore;
+using OZGL4.Monsters;
 using UnityEngine;
 
 namespace GameLab.UI
@@ -9,13 +10,17 @@ namespace GameLab.UI
         readonly BattleController battle;
         readonly EncounterEnemySide source;
         readonly PlayerStatus player;
-        readonly BattlePlate[] plates;
+        BattlePlate[] plates;
         readonly BagGrid grid;
         readonly BattleHud status;
         readonly BattleIntentView details;
         int selected=-1;
         BagEntry inspected;
         BattlePack.Outcome projected;
+        internal BattlePack.Outcome Aim { get; private set; }
+        internal int AimSlot { get; private set; } = -1;
+        BossTurn rootReminder;
+        BagItem repeatCandidate;
         int demoDamage;
         float previewAt;
         bool wasPresenting;
@@ -55,6 +60,22 @@ namespace GameLab.UI
             tip=forecast?forecast.rectTransform:null;
         }
 
+        internal void Extend(UiWidget[] labels)
+        {
+            int old = plates.Length;
+            if (status.VisibleCount > old)
+            {
+                System.Array.Resize(ref plates, status.VisibleCount);
+                for (int i = old; i < plates.Length; i++)
+                    plates[i] = new BattlePlate(labels, status.symbols, i, status.PlateFinish);
+            }
+            projected = null;
+            if (selected >= plates.Length) selected = 0;
+        }
+
+        internal int DisplayedHealth(int index) =>
+            (uint)index < (uint)plates.Length ? plates[index].ShownHp : 0;
+
         internal void ShowHealth(int index,int hp)
         {
             if(index>=0 && index<plates.Length)plates[index].ShowHealth(hp);
@@ -88,6 +109,12 @@ namespace GameLab.UI
             // 지나가는 칸에서는 명패가 번쩍이지 않도록 잠깐 대기
             if(entry!=inspected)previewAt=Time.unscaledTime+.064f;
             if(entry!=null && entry.source!=inspected?.source)quietUntil=0;
+            if (entry != inspected)
+            {
+                var turn = source?.ItemTarget.Boss;
+                repeatCandidate = turn is { Move: BossMove.Roots, Cut: false } &&
+                    turn.FirstGear == entry?.source ? turn.FirstGear : null;
+            }
             inspected=entry;
             Refresh();
         }
@@ -108,6 +135,17 @@ namespace GameLab.UI
         void PreviewHealth(bool inspecting,bool presenting)
         {
             bool ready=inspecting && Time.unscaledTime>=previewAt;
+            var turn = source?.ItemTarget.Boss;
+            AimSlot = !presenting && PlayerReady && turn != null && selected >= 0 && selected < battle.Enemies.Count &&
+                !battle.Enemies[selected].IsDead ? battle.Enemies[selected].Slot : -1;
+            Aim = ready && turn != null && projected?.Turn?.Round == turn.Round ? projected : null;
+            if (ready && repeatCandidate != null && repeatCandidate == inspected.source &&
+                turn is { Move: BossMove.Roots, Cut: false } && turn != rootReminder &&
+                turn.FirstGear == repeatCandidate && Time.unscaledTime >= previewAt + .38f)
+            {
+                rootReminder = turn;
+                status.panel.bag.Say("다른 장비를 써야 뿌리가 풀려.");
+            }
             bool reduced=root && root.reduceMotion;
             for(int i=0;i<plates.Length;i++){
                 var enemy=battle.Enemies[i];
@@ -119,7 +157,7 @@ namespace GameLab.UI
                     if(details)details.Clear(i);
                 }
                 // 판정 직후부터 명중 신호까지 명패에 표시 중인 예측 유지
-                var target=ready && !enemy.IsDead ? projected?.Targets[enemy.Slot] : null;
+                var target=ready && !enemy.IsDead && enemy.Slot < projected?.Targets.Count ? projected.Targets[enemy.Slot] : null;
                 bool valid=target!=null && target.Before==enemy.Hp;
                 plate.DrawStagger(valid && target.Hp>0 ? target.Condition.Stagger : 0,reduced);
                 if(presenting && !enemy.IsDead && plate.ShownHp>enemy.Hp)continue;
@@ -135,6 +173,8 @@ namespace GameLab.UI
         {
             // 기존 단일 대상 초기화 대신 이번 검사 결과만 보관
             // for(int i=0;i<plates.Length;i++)plates[i].Predict(0);
+            Aim = null;
+            AimSlot = -1;
             ResetLinks();
             projected=null;
             demoDamage=0;
@@ -143,6 +183,7 @@ namespace GameLab.UI
 
         public void Used(BagItem item)
         {
+            repeatCandidate = null;
             status.ReportItem(item);
             var data=item.Record;
             if (data.Effect == EffectKey.Boost && player)

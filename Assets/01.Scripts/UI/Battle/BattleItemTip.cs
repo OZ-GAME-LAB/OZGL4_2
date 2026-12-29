@@ -83,7 +83,8 @@ namespace GameLab.UI
         }
 
         // 전투 중에는 가방 칸과 화살 경로를 비워 둔다. 마우스와 키보드 모두 같은 위치를 쓴다.
-        internal void PlaceBesideBag(RectTransform grid, RectTransform speech)
+        internal void PlaceBesideBag(RectTransform grid, RectTransform speech, RectTransform reward = null,
+            RectTransform mana = null)
         {
             const float inset=12, rim=40, offset=72;
             var panel=rectTransform;
@@ -108,6 +109,33 @@ namespace GameLab.UI
                 if(position.x+half.x>lower.x-gap && position.x-half.x<upper.x+gap &&
                    position.y+half.y>lower.y-gap && position.y-half.y<upper.y+gap)
                     position.y=Mathf.Max(bounds.yMin+inset+half.y,lower.y-gap-half.y);
+            }
+            if (reward && reward.gameObject.activeInHierarchy)
+            {
+                Vector2 lower = area.InverseTransformPoint(reward.TransformPoint(reward.rect.min));
+                Vector2 upper = area.InverseTransformPoint(reward.TransformPoint(reward.rect.max));
+                // Use the space on the flap when a normal tooltip would cover
+                // a target. Keep the mana strip and the floor heading clear.
+                if (mana && mana.gameObject.activeInHierarchy && position.x + half.x > lower.x - inset)
+                {
+                    Vector2 strip = area.InverseTransformPoint(mana.TransformPoint(
+                        new Vector2(mana.rect.center.x, mana.rect.yMax)));
+                    float baseY = strip.y + inset;
+                    float room = bounds.yMax - bounds.height * .148f - baseY;
+                    float fit = Mathf.Min(scale, room / size.y);
+                    if (fit >= .79f && strip.x - size.x * fit * .5f >= bounds.xMin + inset &&
+                        strip.x + size.x * fit * .5f <= edge + rim)
+                    {
+                        panel.localScale = new Vector3(fit, fit, 1);
+                        panel.localPosition = new Vector2(strip.x, baseY + size.y * fit * .5f);
+                        return;
+                    }
+                }
+                float below = lower.y - 22 - half.y;
+                if (position.x + half.x > lower.x - inset && position.x - half.x < upper.x + inset &&
+                    position.y - half.y < upper.y + 38 && position.y > below &&
+                    below - half.y >= bounds.yMin + inset)
+                    position.y = below;
             }
             panel.localPosition=position;
         }

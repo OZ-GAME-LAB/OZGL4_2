@@ -109,6 +109,9 @@ Shader "OZGL4/Monsters/Boss Phase"
             AlphaToMask[_AlphaToMask]
 
             HLSLPROGRAM
+            // The first phase cut shows the full character as this variant becomes visible.
+            // Wait for its editor pass instead of drawing the cyan placeholder.
+            #pragma editor_sync_compilation
             #pragma target 2.0
 
             // -------------------------------------
@@ -201,6 +204,123 @@ float3 _CHACore,_CHALight; float4 _RidgeColor;
 float4 _CHAPhase,_CHAGain;
 float4x4 _CHAHead;
 float HeatFalloff(float x){return exp2(-1.43*x*x);}
+// Treant phase skin only. In bind space the left and right boughs are on
+// opposite sides of x=0. The resin follows the same vertex weights as the bark.
+float _CHAWear;
+float4 _CHADrake; // ward, gale, open throat, time
+float4 _CHAResin; // right, left, time, fracture
+float ResinArea(float3 p, float4 bone)
+{
+    float arm=saturate(bone.y*.57+bone.w*.67);
+    float shoulder=smoothstep(.37,.91,abs(p.x))*bone.x;
+    float tip=smoothstep(1.58,1.99,p.y+.097*sin(p.z*12.4+p.x*8.2));
+    float rim=1-smoothstep(3.57,4.14,p.y+.174*sin(p.x*6.1+p.z*4));
+    return saturate((arm+shoulder*.66)*tip*rim*(1-smoothstep(.12,.36,bone.z)));
+}
+float SapCoat(float3 rest, float4 bone)
+{
+    float amount=lerp(_CHAResin.x,_CHAResin.y,smoothstep(-.24,.24,rest.x));
+    float reach=abs(rest.y-2.52)*.43+.087*sin(7.61*rest.x+rest.z*13);
+    return ResinArea(rest,bone)*smoothstep(reach-.13,reach+.32,amount*1.3-.2)*saturate(4*amount);
+}
+void WetBark(inout SurfaceData skin, float3 rest, float4 anatomy, float2 uv, float shade, float luma)
+{
+    float wet=SapCoat(rest,anatomy);
+    if(wet<.002) return;
+    float clock=_CHAResin.z;
+    float curve=rest.x*5.7+sin(rest.y*2.14)+rest.z*4.21;
+    float pools=.5+.32*sin(curve*2.57+rest.y*4)+.18*sin(curve*4.04+rest.y*5.3);
+    float cavity=smoothstep(.003,.041,shade-luma*.88);
+    float slit=saturate(.66*(1-smoothstep(.005,.063,luma))+.6*cavity);
+    float knot=rest.y+.18*sin(curve*1.74)+.084*sin(rest.z*17.2+rest.x*9.4);
+    float sap=saturate(.44*slit+.29*pools+.28*cavity+.14);
+    float finger=smoothstep(.22,.64,wet) * smoothstep(.19,.76,pools+.24*slit);
+    float mixWet=smoothstep(.18,.62,wet)*smoothstep(.39,.89,sap+.08*wet)*(.38+.62*finger);
+    float edge=saturate(1-abs(mixWet-.47)*3.6)*smoothstep(.32,.72,sap);
+    float strata=sin(curve*3.21+rest.y*3.92+rest.z*5);
+    float glint=smoothstep(.81,.99,cos(knot*5.2+curve+sin(curve*2.65)-.46*clock));
+    float fissure=abs(frac(knot*1.61+curve*.076+.061*strata)-.5);
+    float width=max(fwidth(fissure),.006);
+    float broken=(1-smoothstep(.009,.027+width,fissure))*_CHAResin.w;
+    float pearl=smoothstep(.69,.97,cos(2.13*curve+knot*2.47));
+    float sapSeam=(1-smoothstep(.018,.067+width,abs(frac(knot*1.13+.16*strata)-.5)))*pearl;
+    float rivulet = smoothstep(.84,.99,cos(1.48*curve+.66*strata+rest.y*.66));
+    float transmission=sap*(.27+.66*cavity)+.168*pools+.123*rivulet;
+    float3 amber=lerp(float3(.103,.029,.007),float3(.45,.107,.011),transmission);
+    float3 saplight=float3(1,.334,.067);
+    // Keep the original ridges, normal map and cool forest reflection under the glaze.
+    skin.albedo=lerp(skin.albedo,skin.albedo*float3(1.28,.81,.53)+amber*.42,mixWet);
+    skin.metallic=lerp(skin.metallic,.042,mixWet);
+    skin.smoothness=lerp(skin.smoothness,.49+.214*slit,mixWet);
+    skin.emission=lerp(skin.emission,skin.emission*.33+
+        saplight*(.033+.91*transmission*transmission+.21*glint*slit)+
+        float3(.73,.283,.068)*broken*.94,mixWet)+edge*saplight*.081+mixWet*saplight*(.47*sapSeam);
+}
+
+// Shared rest-space coordinates keep the glints still on each scale during a wing beat.
+void DrakeMarks(inout SurfaceData skin, float3 rest, float4 mask, float shade, float luma)
+{
+    float clock = _CHADrake.w;
+    float flank = abs(rest.x);
+    float plate = smoothstep(.005,.027,luma);
+    float groove = smoothstep(.002,.026,shade - luma*.84);
+    float peak = smoothstep(.004,.029,luma - shade*.74);
+    float z = rest.z + .069*sin(rest.x*8 - rest.y*10.3);
+    float wing = smoothstep(.04,.77,mask.y) * smoothstep(.27,.64,flank);
+    float reach = saturate(.34*flank + .36*(2.31-z));
+    float shell = smoothstep(0,.30,1.33*_CHADrake.y - reach);
+    float wind = shell*wing;
+    float ring = sin(rest.y*4.32 + z*2.1 - 2.57*clock) * .5 + .5;
+    float shoulder = saturate(mask.w + .33*mask.x) * smoothstep(1.73,2.39,rest.y);
+    float ward = _CHADrake.x * shoulder * smoothstep(.26,1.1,z) * (.16+.61*ring*ring);
+    float3 ice = lerp(float3(.035,.103,.178),float3(.19,.522,.74),peak);
+    float3 cold = 0;
+    cold += ward * ice * (.32 + .33*groove + .43*peak);
+    float cooled = saturate(wind + .47*ward);
+    skin.smoothness = lerp(skin.smoothness,.57,cooled);
+    skin.emission = skin.emission*(1-.72*cooled) + cold;
+    if (wind > .002)
+    {
+        // Overlapping bands run along the existing wing in rest space. The base scales
+        // and their normal map define the gaps and the reflective bevel of each ridge.
+        float3 p = float3(flank,rest.y,rest.z);
+        float grain = saturate(.64*peak+.51*groove+.18*plate);
+        float arc = p.x*.67 - p.z*.72 + p.y*.24;
+        float crosswise = p.x*.54 + p.z*.45 - p.y*.64;
+        float fold = arc*5.3 + .13*sin(crosswise*19.4 + sin(arc*3.1)) + .14*grain;
+        float crease = abs(frac(fold)-.5);
+        float joint = 1-smoothstep(.012,.111,crease);
+        float lip = 1-smoothstep(.008,.095,abs(crease-.132));
+        float edge = smoothstep(.091,.37,crease);
+        float facet = saturate(.49*grain+.29*plate+.29*edge+.25*lip);
+        float sweep = .5+.5*sin(4.1*reach-3.67*clock-.61*crosswise);
+        float silk = pow(sweep,8.0);
+        float3 metal = lerp(float3(.012,.015,.028),float3(.186,.238,.292),facet*facet);
+        float3 seams = lerp(float3(.095,.29,.49),float3(1.25,.297,.061),_CHAWear);
+        float3 sheen = lerp(float3(.081,.16,.246),float3(.39,.66,.82),facet);
+        float3 edgeLight = sheen*(.21*lip+.22*peak+.07*edge+silk*(.09+.52*lip+.51*peak));
+        float3 fire = seams*joint*(.24+.25*groove+.17*silk+.34*_CHAWear);
+        skin.albedo = lerp(skin.albedo,metal*(1-.75*joint),.85*wind);
+        skin.metallic = lerp(skin.metallic,.52+.29*facet,wind);
+        skin.smoothness = lerp(skin.smoothness,.31+.38*facet,wind);
+        // A second, narrow reflection rides the individual scale ridges on the downstroke.
+        float wake = abs(frac(.35*arc+.217*flank-.83*clock+.032*grain)-.5);
+        float brush = (1-smoothstep(.012,.159,wake)) * (.24+.76*peak);
+        float3 silver = lerp(float3(.32,.69,.94),float3(.91,.42,.14),_CHAWear);
+        edgeLight += silver * brush * (.24 + .61*lip + .34*edge);
+        skin.emission = lerp(skin.emission,edgeLight+fire+skin.emission*.16,wind);
+    }
+    // Fire gathers under the throat plates. Keep the black scales between the hot gaps.
+    float coil = smoothstep(2.51,3.16,z) * (1 - smoothstep(3.28,3.81,rest.y));
+    float throat = mask.x * coil * (1 - smoothstep(.26,.46,flank));
+    float pulse = .72 + .28 * sin(6.19*clock - (rest.y+z)*3.18);
+    float vein = groove*(.47+.53*pulse) + .23*pow(1-plate,2);
+    float3 ember = float3(.66,.084,.009)*(.49+.47*plate) + float3(2.63,.51,.035)*vein;
+    float split = 1-smoothstep(.013,.055,abs(frac((rest.y+z*.61)*4.4+flank*.69)-.5));
+    ember += float3(1.37,.48,.13)*split*(.32+.68*peak);
+    skin.emission += _CHADrake.z * throat * ember * (.48+.74*pulse);
+}
+
 void BossEmission(inout SurfaceData skin, float3 pos,float2 uv, float4 anatomy,float3 rest)
 {
   #if defined(CHA_GROWTH_PLATE)
@@ -302,6 +422,7 @@ void BossEmission(inout SurfaceData skin, float3 pos,float2 uv, float4 anatomy,f
 
  skin.smoothness*=1-.16*heat;
  }else{
+    if (_CHAResin.x+_CHAResin.y>.0001) WetBark(skin,rest,anatomy,uv,shade,luma);
     float chest=anatomy.x,arm=anatomy.y,face=anatomy.z,fore=anatomy.w;
     float back=smoothstep(-.34,.43,rest.z);
     float heart=HeatFalloff((rest.y-3.28)/.60)*HeatFalloff(rest.x/.58)*(.52+.48*back);
@@ -334,6 +455,8 @@ void BossEmission(inout SurfaceData skin, float3 pos,float2 uv, float4 anatomy,f
  }
  skin.albedo*=1-.33*saturate(heat)*saturate(soak);
  skin.emission+=heat*(lower*coal+upper*(white+eye+ext));
+ if (dragon>.5 && dot(_CHADrake.xyz,float3(1,1,1))>.0001)
+     DrakeMarks(skin,rest,anatomy,shade,luma);
  #endif
 }
 
@@ -487,6 +610,11 @@ Varyings LitPassVertex(Attributes input)
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
+    if (_CHAResin.x+_CHAResin.y>.0001 && _CHAGain.x<.5)
+    {
+        float coating = SapCoat(input.rest,input.heatWeights);
+        input.positionOS.xyz += input.normalOS * (.013*coating*coating);
+    }
     VertexPositionInputs vertexInput = GetVertexPositionInputs(input.positionOS.xyz);
 
     // normalWS and tangentWS already normalize.

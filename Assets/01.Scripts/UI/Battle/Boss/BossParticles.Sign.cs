@@ -75,6 +75,23 @@ namespace GameLab.UI
             var broad=Vector3.Cross(edge,camera.transform.forward).normalized*width;
             Quad((p+q)*.5f,edge*.608f,broad,tint,9,0);
         }
+        internal void PollenKnot(Vector3 p, float grip, float t)
+        {
+            var look = camera.transform;
+            float bloom = Sin(PI * grip);
+            var gold = new Color(1.82f,1.08f,.16f);
+            Puff(p + look.forward * .45f, .97f, Opacity(new Color(.48f,1,.073f),(.26f + bloom) * grip), 2);
+            Flare(p - look.forward * .36f, .31f + bloom * .42f, gold, grip * (.13f + .067f*Sin(t*4) + bloom));
+            for(int i=0;i<7;i++)
+            {
+                float angle = i * 2.327f + t * .66f;
+                float age = Repeat(t * .76f + Rand(i),1);
+                var branch = look.right * Cos(angle) + look.up * Sin(angle);
+                var point = p + branch * (.48f + .24f * age) + Vector3.up * .15f * age;
+                Puff(point, .054f, Opacity(gold, grip * Sin(PI*age) * .89f), 2);
+            }
+        }
+
         void Flare(Vector3 p,float radius,Color tint,float a)
         {
             if(a<=.004f)return;

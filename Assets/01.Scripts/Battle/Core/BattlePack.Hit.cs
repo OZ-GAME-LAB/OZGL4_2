@@ -15,6 +15,7 @@ namespace OZGL4.BattleCore
         public sealed class Strike
         {
             public int power,damage,stagger;
+            internal int beforeShield;
             internal ItemBeat beat;
             internal bool core;
             public ItemLinks.ProjectilePath path;
@@ -78,7 +79,7 @@ namespace OZGL4.BattleCore
                     hit.power+=shot.open+(hit.bowBonus?2:0);
                 }
             }
-            if (plus && d.FamilyId==11003 && fresh && enemies.Guarded(slot)) hit.stagger+=2;
+            if (plus && d.FamilyId==11003 && fresh && HasGuard(slot)) hit.stagger+=2;
             if (!ItemLinks.LeavesEcho(item))
             {
                 if (adventurer == 3 && !spellSpent && echo > 0 && d.category == ItemCategory.Weapon &&
@@ -116,10 +117,15 @@ namespace OZGL4.BattleCore
             hit.power+=hit.traitDamage;
             hit.stagger+=hit.traitStagger;
             hit.power=battle.Statuses.ModifyPlayerDamage(hit.power);
-            hit.damage = projection == null
-                ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true,hit.ignoreGuard,spare:d.id==11020)
-                : Math.Clamp(enemies.ProjectPower(slot,hit.power,hit.magic,hit.pierce,percent,
-                    Condition(slot).Exposed,hit.ignoreGuard), 0, projection.Targets[slot].Hp - (d.id==11020?1:0));
+            if (projection == null)
+                hit.damage = enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true,hit.ignoreGuard,spare:d.id==11020);
+            else
+            {
+                hit.beforeShield = enemies.ProjectStrike(slot, hit.power, hit.magic, hit.pierce, percent,
+                    Condition(slot), hit.ignoreGuard, projection.Turn, Condition(0));
+                hit.damage = Math.Clamp(projection.Turn?.Absorb(slot, hit.beforeShield, false) ?? hit.beforeShield,
+                    0, projection.Targets[slot].Hp - (d.id==11020?1:0));
+            }
             return hit;
         }
 
@@ -127,7 +133,7 @@ namespace OZGL4.BattleCore
         internal int Basic(int slot,int amount)
         {
             bool exposed=Condition(slot).Exposed;
-            int damage=enemies.DirectHit(slot,BasicPower(amount),false,piercing,100,false);
+            int damage=enemies.DirectHit(slot,BasicPower(amount),false,piercing,100,false,gear:false,weapon:false);
             if(projection==null && damage>0)
                 Record?.Hit(battle.Turn,null,!Alive(slot),exposed,false,false,echo,bag);
             return damage;
@@ -144,7 +150,7 @@ namespace OZGL4.BattleCore
             borrowedPower=0;
             piercing=false;
             if(boost>0)boosted=true;
-            if (mark>=0 && Math.Abs(mark-slot)==1 && Alive(mark))
+            if (mark>=0 && Adjacent(mark,slot,CurrentBoss?.HasTargets==true) && Alive(mark))
             {
                 Extra(mark,4);
                 if(markPlus && Alive(mark)) Condition(mark).AddStagger(2);
@@ -174,19 +180,24 @@ namespace OZGL4.BattleCore
             bool canMine=projection==null && MiningTarget(item,slot);
             bool exposed=canMine && Condition(slot).Exposed;
             bool wasExposed=Condition(slot).Exposed;
-            bool guard=enemies.Guarded(slot);
+            bool guard=HasGuard(slot);
             bool maker=ItemLinks.LeavesEcho(item);
             // 화살이 닿기 전의 체력을 쓴다. 화상, 연쇄, 반사 피해는 이 경로에 포함되지 않는다.
             bool wounded = adventurer == 4 && battle.GetEnemy(slot) is EnemyState victim &&
                 (projection?.Targets[slot].Hp ?? victim.Hp) < victim.MaxHp;
-            if (projection != null) ProjectHit(slot, hit.damage);
+            if (projection != null)
+            {
+                projection.Turn?.Absorb(slot, hit.beforeShield, true);
+                ProjectHit(slot, hit.damage);
+                if (Alive(slot)) projection.Turn?.Hit(slot, Condition(0), d.category == ItemCategory.Weapon);
+            }
             else
             {
                 // 같은 공격의 미리보기에서 방어만 제외한다. 관통이나 반올림으로 피해가 같다면 일반 타격이다.
                 if (guard && !hit.pierce && hit.ignoreGuard < 100 && hit.damage > 0 &&
                     hit.damage < enemies.DirectHit(slot, hit.power, hit.magic, false, percent, true, 100))
                     GuardedStrikeSlot = slot;
-                int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false,hit.ignoreGuard,spare:d.id==11020);
+                int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false,hit.ignoreGuard,weapon:d.category==ItemCategory.Weapon,spare:d.id==11020);
                 // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
                 hit.damage=applied;
                 if(applied>0 && Record!=null && d.category==ItemCategory.Weapon)
@@ -197,7 +208,7 @@ namespace OZGL4.BattleCore
                         hit.path.gate!=null,maker?0:echo,bag);
                 }
                 battle.ItemDamage(slot,applied);
-                if (applied > 0 && battle.BossRecord != null && battle.GetEnemy(slot) is { IsDead: true } killed)
+                if (applied > 0 && !battle.IsCompanion(slot) && battle.BossRecord != null && battle.GetEnemy(slot) is { IsDead: true } killed)
                     battle.BossRecord.DirectKill(killed.MonsterId, hit.magic && d.category == ItemCategory.Weapon &&
                         item.Data.AttackStyle == AttackStyle.Magic);
             }

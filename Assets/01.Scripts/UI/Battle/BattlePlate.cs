@@ -17,6 +17,24 @@ namespace GameLab.UI
     // 명패 하나에 행동 아이콘, 선택 테두리, 체력과 예상 감소량을 한 번에 표시
     internal sealed class BattlePlate
     {
+        readonly UiWidget widget;
+        Details.BossPlateRows rows;
+        bool compact;
+        string HealthLabel => compact ? ShownHp.ToString() : $"{ShownHp} / {maxHealth}";
+
+        void Compact(bool next)
+        {
+            if (compact == next) return;
+            compact = next;
+            if (next)
+            {
+                if (!rows && !frame.TryGetComponent(out rows)) rows=frame.gameObject.AddComponent<Details.BossPlateRows>();
+                rows.Compact(widget);
+            }
+            else if (rows) rows.Restore(widget);
+            text[4].color=next?new Color32(255,237,197,255):new Color32(231,214,191,255);
+        }
+
         readonly BattleSymbols art;
         readonly Material panel;
         readonly TMP_Text[] text;
@@ -43,7 +61,7 @@ namespace GameLab.UI
 
         public BattlePlate(UiWidget[] labels, BattleSymbols symbols, int index, Shader finish)
         {
-            var widget=labels[index];
+            widget=labels[index];
             focused=labels[0].EnemyLayout.sprite;
             normal=labels[1].EnemyLayout.sprite;
             art=symbols;
@@ -107,7 +125,7 @@ namespace GameLab.UI
             ShownHp=hp;
             panel.SetFloat(HealthId,(float)hp/maxHealth);
             Predict(0,false);
-            text[4].text=$"{hp} / {maxHealth}";
+            text[4].text=HealthLabel;
         }
 
         // public void Predict(int loss)=>panel.SetFloat(LossId,(float)loss/maxHealth);
@@ -118,7 +136,7 @@ namespace GameLab.UI
                 panel.SetFloat(LossId,(float)loss/maxHealth);
                 revealing=loss>0;
                 if(loss==0){
-                    text[4].text=$"{ShownHp} / {maxHealth}";
+                    text[4].text=HealthLabel;
                     predictedLabel=null;
                     return;
                 }
@@ -145,6 +163,12 @@ namespace GameLab.UI
             if(changed)Predict(0,false);
             panel.SetFloat(HealthId,(float)enemy.Hp/maxHealth);
             if(details)details.Clear(order-1);
+            Compact(source?.ItemTarget?.Boss?.Role(enemy.Slot)==BossAlly.Fireball);
+            if(compact) {
+                if(details)details.ShowOrb(order-1);
+                text[4].text=predictedLoss>0 ? predictedLabel : HealthLabel;
+                return;
+            }
             text[0].color=new Color32(255,240,211,255);
             text[2].color=new Color32(255,203,127,255);
             var condition=source?.ItemTarget?.Condition(enemy.Slot);
@@ -165,6 +189,11 @@ namespace GameLab.UI
                 if(state.interrupted){
                     Intent(art.inspect,"시전 차단");
                     text[0].color=BattleIntentView.Positive;
+                    return;
+                }
+                if (BossTell.Read(source.ItemTarget, art, enemy.Slot, out var tell))
+                {
+                    Intent(tell.Icon, tell.Short, tell.Value);
                     return;
                 }
                 if(step!=null && step.Action.key==Key.Heal && step.Target>=0){
@@ -223,6 +252,7 @@ namespace GameLab.UI
 
         public void Release()
         {
+            if(frame)Compact(false);
             if(text[4]){
                 Predict(0,false);
                 text[4].richText=originalRichText;

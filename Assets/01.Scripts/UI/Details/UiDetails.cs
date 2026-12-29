@@ -75,7 +75,6 @@ namespace GameLab.UI.Details
             RevealPlates(hud);
             HeroEnamel(hud);
             hud.PlateFinish = sheen;
-            InstallBoss(hud);
             WhenCreated(() => hud.Readout, body => GuardTransition(hud, body));
             OpenClasp(Run.battlePanel.bag);
             SetExample(showcase.inventory);

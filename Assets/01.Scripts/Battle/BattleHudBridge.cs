@@ -82,7 +82,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
     private bool CanAct() =>
         isActiveAndEnabled && bound != null && bound.Phase == BattlePhase.PlayerTurn &&
-        !IsPlayerActing && pendingImpacts.Count == 0 && (!hud || !hud.turnBanner || !hud.turnBanner.ShowingEnemy) &&
+        !IsPlayerActing && (!hud || hud.BossEffects?.Resolving != true) &&
+        pendingImpacts.Count == 0 && (!hud || !hud.turnBanner || !hud.turnBanner.ShowingEnemy) &&
         (!uiRoot || (!uiRoot.HasModal && !uiRoot.IsBlocked));
 
     private TalkingBag bag;              // HUD 안의 가방 화면
@@ -432,17 +433,42 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // private bool hiddenIntent;
 
 
+    private void RefreshCompanions()
+    {
+        if (bound.Encounter?.Boss == null || hud == null || shownEnemies == null) return;
+        int count = Mathf.Min(bound.Enemies.Count, hud.plates.Length);
+        bool changed = count != shownEnemies.Length;
+        for (int i = 1; i < count && !changed; i++)
+            changed = shownEnemies[i] != bound.Enemies[i];
+        if (!changed) return;
+        if (targetSlot > 0 && targetSlot < shownEnemies.Length &&
+            bound.GetEnemy(targetSlot) != shownEnemies[targetSlot])
+        {
+            var previous = shownEnemies[targetSlot];
+            if (previous != null && bag && bag.speech && bag.speech.text == TargetLine(previous, true))
+                bag.Say("", true);
+            targetSlot = 0;
+        }
+        BuildAnchors(bound);
+        hud.Companions(anchors);
+    }
+
     private void RefreshEnemies()
     {
+        // The resolver can finish the battle before the queued boss attack makes contact.
+        if (bound.Phase == BattlePhase.Lost && bound.Encounter?.Boss != null &&
+            hitSource && hitSource.Tracks(bound) && hitSource.PlayingActions) return;
         // 12/18 전찬우 수정 · 돌진 중 다음 턴 예고가 먼저 뜨는 문제
         if (hud && hud.turnBanner && hud.turnBanner.ShowingEnemy && !bound.Finished) return;
         // 12/21 전찬우 · 피격 예고 카드 정리 · AI 검토 시 사용자에게 공유
         // hiddenIntent = false;
 
+        RefreshCompanions();
         if (shownEnemies == null) return;
         for (int i = 0; i < shownEnemies.Length; i++)
         {
             EnemyState enemy = shownEnemies[i];
+            if (hud && hud.BossEffects?.Holding(enemy.Slot) == true) continue;
             // 12/19 전찬우 · 타격 전에 적 명패 체력이 먼저 줄어드는 현상 방지 · AI 검토 시 사용자에게 공유
             if (!enemy.IsDead && bound.Phase==BattlePhase.PlayerTurn && pendingImpacts.ContainsKey(enemy.Slot)) continue;
             if (!enemy.IsDead && hitSource && hitSource.WaitingForRiposte(enemy.Slot)) continue;
@@ -516,7 +542,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         if (playerStatus == null || panel == null || bound == null) return;
         // 12/18 전찬우 수정 · 다음 타격의 체력·방어도 선반영 방지
-        if (DelayPlayerHit) return;
+        if (DelayPlayerHit || hud && hud.BossEffects?.HoldingPlayer == true) return;
 
         int hp = playerStatus.CurrentHp;
         int maxHp = playerStatus.MaxHp;
@@ -584,6 +610,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (hud == null || damage <= 0) return;
         // 12/19 전찬우 · 사망 처리는 지연 없이 유지하고 아이템 피격만 연출에 맞춰 대기 · AI 검토 시 사용자에게 공유
         if (hitSource && hitSource.WaitingForRiposte(slot)) return;
+        if (hud.BossEffects?.Relay(slot, damage, hp, Refresh) == true) return;
         if (Recording && impacts != null && !struckSlots.Contains(slot)) struckSlots.Add(slot);
         if (Recording && hp>0) QueueDamage(slot,damage,hp);
         else PresentDamage(slot,damage);
@@ -621,6 +648,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // 방어: 플레이어 쪽에 방어도 숫자
     private void OnPlayerGuarded(int amount)
     {
+        if (hud && hud.BossEffects?.RelayPlayer(BattleValue.Block, amount, RefreshPlayer) == true) return;
         // 12/19 전찬우 · 방어도 숫자가 아이템 발동보다 먼저 뜨는 현상 방지 · AI 검토 시 사용자에게 공유
         if (Recording)
         {
@@ -654,8 +682,11 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (bound == null || hud == null) return;
         // 12/18 전찬우 수정 · 반사 피해는 즉시, 적 공격은 접촉 시 표시
         if (DelayPlayerHit) return;
-        ShowBlockedStrike(null, blocked, hpDamage);
-        hud.ShowValue(BattleValue.Hurt, hpDamage, PlayerValueOrigin(), Minimal);
+        if (hud.BossEffects?.RelayReflection(blocked, hpDamage, RefreshPlayer) != true)
+        {
+            ShowBlockedStrike(null, blocked, hpDamage);
+            hud.ShowValue(BattleValue.Hurt, hpDamage, PlayerValueOrigin(), Minimal);
+        }
         if (!bag || hpDamage <= 0) return;
         // 반사 피해는 공격이 맞는 프레임에 한 번 들려준다. 두 번째 충격은 클립 안에 있다.
         if (Recording && impacts != null && impacts.Sound("DragonRebound") is { } rebound &&
@@ -690,6 +721,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // 회복: 플레이어 쪽에 회복 숫자
     private void OnPlayerHealed(int amount)
     {
+        if (hud && hud.BossEffects?.RelayPlayer(BattleValue.Heal, amount, RefreshPlayer) == true) return;
         // 12/19 전찬우 · 회복 숫자가 아이템 발동보다 먼저 뜨는 현상 방지 · AI 검토 시 사용자에게 공유
         if (Recording)
         {
@@ -804,7 +836,15 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         targetSlot = slot;
         ApplyTargetFocus();
         PlaySelectSound();
-        if (bag != null) bag.Say($"{DisplayName(enemy)}을 노린다!");
+        // The boss plate already names the target. Don't talk over a bind or drain.
+        if (bag != null && bound.Encounter?.Boss == null) bag.Say(TargetLine(enemy, false));
+    }
+
+    private static string TargetLine(EnemyState enemy, bool bossPattern)
+    {
+        string name = DisplayName(enemy);
+        bool open = bossPattern && name.Length > 0 && name[^1] is >= '가' and <= '힣' && (name[^1] - '가') % 28 == 0;
+        return name + (open ? "를 노린다!" : "을 노린다!");
     }
 
     // 대상이 없거나 쓰러졌으면 기본 대상(도발한 적 → 살아 있는 첫 적)으로 바꾸고 표시를 갱신한다
@@ -1006,7 +1046,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     private void RefreshMana()
     {
         if (bag == null || playerStatus == null) return;
-        bag.mana.Display(playerStatus.CurrentMp, playerStatus.MaxMp, 0);
+        int visibleMana = hud != null && hud.BossEffects != null
+            ? hud.BossEffects.ShownMana(playerStatus) : playerStatus.CurrentMp;
+        bag.mana.Display(visibleMana, playerStatus.MaxMp, 0);
         // 마나가 바뀌면 통합 HUD 의 비용 표시도 갱신
         if (hud != null) hud.CostChanged?.Invoke();
     }

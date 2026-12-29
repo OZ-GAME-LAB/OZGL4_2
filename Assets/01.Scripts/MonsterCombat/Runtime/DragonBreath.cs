@@ -14,6 +14,11 @@ namespace OZGL4.Monsters
         readonly Sample[] samples = new Sample[Capacity];
         readonly DragonVfx library;
         DragonCast cast;
+        internal const int WaveGap = 42;
+        internal static int Extended(int waves) => 24 * (waves - 1);
+        internal static int FireEnd(int waves) => waves == 3 ? 61 + Extended(waves) : 14 + (waves - 1) * WaveGap;
+        int waves;
+        bool stoked;
         float[] pressure;
         int last = -1;
         public DragonBreath(Transform parent, DragonVfx library) : base(parent, library, library.breathShader)
@@ -21,10 +26,12 @@ namespace OZGL4.Monsters
             this.library = library;
         }
 
-        public void Reset(DragonCast cast, float[] pressure)
+        public void Reset(DragonCast cast, float[] pressure, bool flameAltar, int hits = 1)
         {
             Hide();
             this.cast = cast;
+            stoked = flameAltar && cast.boss && cast.kind == DragonTechnique.Inferno;
+            waves = Mathf.Clamp(hits, 1, 3);
             this.pressure = pressure;
             last = -1;
         }
@@ -64,7 +71,7 @@ namespace OZGL4.Monsters
             return Vector3.Lerp(samples[a % Capacity].mouth, samples[Mathf.Min(last, a + 1) % Capacity].mouth, time - a);
         }
 
-        public void Draw(Camera camera, Transform[] rig, Vector3 aim, int frame, float ground, Vector3 focus)
+        public void Draw(Camera camera, Transform[] rig, Vector3 aim, int frame, float ground, Vector3 focus, int discharge = -1)
         {
             BeginFrame(camera);
             if (cast == null || frame < 0 || !camera || rig == null || rig.Length <= 71 || !rig[15] || !rig[44] || !rig[70] || !rig[71])
@@ -79,8 +86,9 @@ namespace OZGL4.Monsters
             var chest = rig[44].position;
             var foot = Vector3.Lerp(hip, chest, .57f);
             foot.y = ground;
-            Record(frame, new Sample { mouth = mouth, foot = foot, heading = Vector3.ProjectOnPlane(chest - hip, up).normalized });
-            int elapsed = frame - cast.eventFrame;
+            int fireFrame = stoked && discharge >= 0 ? discharge : frame;
+            Record(fireFrame, new Sample { mouth = mouth, foot = foot, heading = Vector3.ProjectOnPlane(chest - hip, up).normalized });
+            int elapsed = fireFrame - cast.eventFrame;
             bool massive = scale > 1.5f && (cast.kind is DragonTechnique.Dive or DragonTechnique.Plunder or DragonTechnique.Heal);
             Wash(frame, scale, massive);
             switch (cast.kind)
@@ -198,7 +206,7 @@ namespace OZGL4.Monsters
                 float gain = pressure[j];
                 if (gain < .03f)
                     continue;
-                Sample sample = samples[j % Capacity];
+                Sample sample = samples[(last - index + j) % Capacity];
                 var side = Vector3.Cross(up, sample.heading);
                 for (int e = 0; e < (massive ? 6 : 4); e++)
                 {
@@ -384,7 +392,7 @@ namespace OZGL4.Monsters
             bool acid = thorn || cast.kind == DragonTechnique.Bolt;
             bool elite = cast.elite;
             float transit = cast.hitFrame - cast.eventFrame;
-            float end = fire ? 61 : wind || thorn ? 9 : magic ? 5 : 6;
+            float end = stoked ? FireEnd(waves) : fire ? 61 : wind || thorn ? 9 : magic ? 5 : 6;
             if (transit <= 0 || f < -(fire ? 26 : 12) || f > end + transit + 42)
                 return;
             Vector3 axis = (aim - mouth).normalized;
@@ -396,6 +404,20 @@ namespace OZGL4.Monsters
             var soot = Color.Lerp(new Color(.024f, .019f, .018f), shade, .11f);
             float gain = S(fire ? -24 : -11, 0, f) * (1 - S(end - 3, end + 6, f));
             float power = fire ? 1.68f : thorn ? 1.27f : elite ? 1.12f : 1;
+            // Each pressure peak travels with the embers that left the mouth on
+            // its beat. Keep the hot center narrow and flare only the outer fire.
+            float Pulse(float launched)
+            {
+                int i = Mathf.Clamp(Mathf.RoundToInt(launched / WaveGap), 0, waves - 1);
+                float d = launched - i * WaveGap - 1;
+                return (i == 2 ? 1.24f : 1) * S(-5, 0, d) * S(14, 2, d);
+            }
+            if (stoked)
+            {
+                power *= 1.24f;
+                rim = Color.Lerp(rim, new Color(1.94f, .195f, .013f), .58f);
+                hot = new Color(2.42f, 1.32f, .53f);
+            }
             var near = mouth + axis * sc * (fire ? -.016f : .016f);
             if (wind)
                 hot = Color.Lerp(rim, hot, .66f);
@@ -430,14 +452,35 @@ namespace OZGL4.Monsters
                 // 순간적인 불빛은 남기고 방패 앞에 머무는 연기와 열기만 줄인다.
                 float taper = .34f * (1 - .62f * S(-5, 0, push) * (1 - S(1, 10, push)));
 
-                for (int z = 0; z < 88; z++)
+                if (stoked)
+                {
+                    // Sparks converge just inside the jaws. Leave the teeth readable as the jet opens.
+                    float draw = S(-24, -10, f) * S(3, -3, f);
+                    for (int j = 0; j < 34 && draw > 0; j++)
+                    {
+                        int seed = 757 + j * 7;
+                        float u = (f + 24 - R(seed) * 14) / (7 + R(seed + 1) * 7);
+                        if (u <= 0 || u >= 1) continue;
+                        var v = Normal(j) + axis * (.12f + R(seed + 3) * .54f);
+                        var ember = near + sc * (v * ((1 - u) * (.21f + .48f * R(seed + 2))) + axis * .045f);
+                        Sprite(ember, -v, .062f * sc, .009f * sc, Color.Lerp(rim, hot, u),
+                            draw * S(0, .27f, u) * S(1, .75f, u), 2, t + j);
+                    }
+                    float peak = Pulse(f) * core;
+                    Sprite(near + axis * (.075f * sc), axis, .34f * sc, .166f * sc, hot, .65f * draw + .48f * peak, 1, t);
+                    Sprite(near + axis * (.195f * sc), axis, .44f * sc, .089f * sc, hot, .77f * peak, 4, t * .72f);
+                    Sprite(near, axis, .39f * sc, .26f * sc, rim, .56f * draw, 3, t * .95f);
+                }
+
+                for (int z = 0; z * .84f <= end; z++)
                 {
                     float age = (f + .35f - z * .84f);
-                    if (age < 0 || z * .84f > end || age > transit + 14)
+                    if (age < 0 || age > transit + 14)
                         continue;
                     float s = Mathf.Min(1, age / transit);
                     var n = Normal(z);
                     float w = (Mathf.Lerp(.59f, 1, S(0, .26f, s))) * (fire ? .65f : .46f) * (.24f + 1.04f * s) * (.77f + R(z) * .61f);
+                    if (stoked) w *= 1 + (.48f + .46f * Pulse(z * .84f)) * S(.018f, .46f, s);
                     w *= 1 - taper * S(.63f, .99f, s);
 
                     float life = S(-1, 2, age) * (1 - S(transit - 2, transit + 14, age)) * S(end + 1, end - 6, z * .84f);
@@ -446,13 +489,15 @@ namespace OZGL4.Monsters
                     Sprite(p + n * w * .19f, axis + n * .32f, w * 1.53f, w * 1.24f, shade, life * .96f, 1, t + z * .58f);
                 }
 
-                for (int z = 0; z < 108; z++)
+                for (int z = 0; z * .61f <= end; z++)
                 {
                     float age = f + .4f - z * .61f;
-                    if (age < 0 || z * .61f > end || age > transit + 4)
+                    if (age < 0 || age > transit + 4)
                         continue;
                     float s = Mathf.Min(1, age / transit);
                     float w = (Mathf.Lerp(.62f, 1, S(0, .29f, s))) * (fire ? .65f : .44f) * (.27f + .88f * s) * (.68f + R(z + 55) * .7f);
+                    float crest = stoked ? Pulse(z * .61f) : 0;
+                    if (stoked) w *= 1 + (.48f + .43f * crest) * S(.026f, .5f, s);
                     w *= 1 - taper * .9f * S(.65f, 1, s);
 
                     var n = Normal(z + 30);
@@ -461,6 +506,28 @@ namespace OZGL4.Monsters
                     Sprite(p, axis + n * .43f, w * 1.65f, w * 1.02f, rim, life * .66f, 4, t + z * .65f);
                     if (z % 2 == 0)
                         Sprite(p - n * w * .3f, axis, w * 1.3f, w * .66f, hot, life * .59f, 4, t + z * .37f);
+                    if (stoked)
+                    {
+                        // Larger tongues move with the parcel of fire, never ahead of the combat hit.
+                        float roll = (.84f + .16f * Mathf.Sin(z * .36f + s * 2.3f)) * S(.04f, .33f, s);
+                        float heat = life * roll * S(1.02f, .76f, s);
+                        var shear = side * Mathf.Cos(.32f * z + s * 3) + ortho * Mathf.Sin(.32f * z + s * 3);
+                        var spine = PathAt(s, age) + up * (.105f * Mathf.Sin(s * 3.14f));
+                        var fringe = spine + shear * (w * (.69f + .45f * R(z + 119)));
+                        Sprite(fringe, axis + shear * .48f, .97f * w, .54f * w, rim, .74f * heat, 7, t * 1.3f + z);
+                        if (crest > .01f)
+                        {
+                            var eddy = Vector3.Cross(axis, shear);
+                            var tongue = spine + (shear + eddy * .37f) * (w * .84f);
+                            Sprite(tongue, axis + eddy * .65f, w * .98f, w * .48f,
+                                new Color(1.48f, .118f, .009f), .76f * heat * crest, 7, z * .91f + t);
+                            Sprite(spine - eddy * (.09f * w), axis, 1.16f * w, .36f * w,
+                                hot, .66f * life * crest, 4, .81f * z + t);
+                        }
+                        if ((z & 1) == 0)
+                            Sprite(spine + shear * (.18f * w), axis, 1.32f * w, .59f * w,
+                                new Color(2.57f, 1.28f, .36f), .54f * life, 4, t * 1.17f + z);
+                    }
                     if (z % 3 == 1)
                         Sprite(p + n * w * 1.45f, axis + n * .25f, .085f, .016f, rim, life * .9f, 2, t);
                 }
@@ -539,9 +606,16 @@ namespace OZGL4.Monsters
             if (push >= 0)
             {
                 Sprite(aim, side, .63f * power, .49f * power, rim, .47f * punch, 3, t);
-                for (int z = 0; z < (fire ? 48 : thorn ? 27 : 16); z++)
+                int count = stoked ? Mathf.CeilToInt(end * .94f) : fire ? 48 : thorn ? 27 : 16;
+                if (stoked)
                 {
-                    float a = push - (fire ? z * end / 48f : z * .23f);
+                    float spark = Pulse(push) * punch;
+                    Sprite(aim - axis * .34f, side, .91f * power, .36f * power, hot, .51f * spark, 3, t * .73f);
+                    Sprite(aim, up, .54f * power, .39f * power, rim, .61f * spark, 7, t);
+                }
+                for (int z = 0; z < count; z++)
+                {
+                    float a = push - (fire ? z * end / count : z * .23f);
                     if (a < 0 || a > 30)
                         continue;
                     float age = a / 30f;

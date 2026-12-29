@@ -58,6 +58,20 @@ SubShader{
   float light=saturate(dot(l,n));
   float move=along-lerp(1.39,-1.63,phase)+.26*(f-.45);
   float patch=exp2(-2.3*move*move);
+  // Residual refraction follows the animated normals. The original cast uses role 2.
+  if(role>4.5){
+    float grazes=pow(1-saturate(dot(n,look)),2.9)*smoothstep(-.18,.2,dot(geo,look));
+    float shard=pow(shine,22)*(.5+.5*shade);
+    float hair=exp2(-28*move*move)*(.28+.72*smoothstep(.15,.61,fine));
+    float crack=smoothstep(.15,.77,fine*.48+f*.51+.15*shade);
+    float hit=smoothstep(.98,1.4,_Pulse.x);
+    float rim=grazes*(.32+.68*crack)*(.42+.88*patch+.39*hair);
+    float3 plum=float3(.36,.078,.88);
+    float3 silver=float3(.44,.63,1.12);
+    float3 iridescent=lerp(plum,silver,saturate(.13+.38*hair+.72*shard+hit*.35));
+    float gleam=hit*.062+rim*.48+hair*.15+patch*(shard*.37+.029*crack)+.016*shade;
+    return half4(iridescent*gleam*_Pulse.x*(.13+.87*support),0);
+  }
   if(v<.5){
     // A broad light source moves with the pose. Grazing edges are attenuated.
     float wet=pow(shine,12);

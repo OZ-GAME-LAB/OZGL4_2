@@ -15,22 +15,26 @@ Shader "GameLab/Boss/Crucible"
             ZWrite Off
             Cull Off
             HLSLPROGRAM
+            #pragma editor_sync_compilation
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma target 3.5
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             TEXTURE2D(_BedFlame); SAMPLER(sampler_BedFlame);
             TEXTURE2D(_HighFlame); SAMPLER(sampler_HighFlame);
             CBUFFER_START(UnityPerMaterial)
                 float _Seconds;
+                float4 _Canopy;
             CBUFFER_END
             struct In { float3 position:POSITION; float4 tint:COLOR; float4 data:TEXCOORD0; };
-            struct V { float4 screen:SV_POSITION; float4 tint:COLOR; float4 data:TEXCOORD0; };
+            struct V { float4 screen:SV_POSITION; float4 tint:COLOR; float4 data:TEXCOORD0; float3 world:TEXCOORD1; };
             V Vert(In a)
             {
                 V v;
                 v.screen=TransformWorldToHClip(a.position);
+                v.world=a.position;
                 v.tint=a.tint;
                 v.data=a.data;
                 return v;
@@ -282,6 +286,38 @@ Shader "GameLab/Boss/Crucible"
                 return half4(col*c.a,c.a);
             }
 
+            #include "Portents.hlsl"
+
+            // x follows the span. y measures distance from a moving pressure front.
+            // Advect vapour along the curl and leave gaps at the ends of the shear.
+            half4 Shear(float2 uv, float seed, half4 tint, float2 pixel)
+            {
+                float clock = _Seconds * 2.7;
+                float2 film = float2(uv.x * 4.6 + seed, uv.y * 1.4 + clock);
+                float billow = noise(film + sin(film.yx * 1.8) * .18);
+                float n = plume(film*1.72 + float2(.39*clock, billow*.71));
+                float d = uv.y + (billow-.5)*.23 + (n-.5)*.18;
+                float fibres = noise(float2(film.x*2.6, d*19.0 - clock*1.37 + 1.81*n));
+                float roll = plume(float2(film.x*2.1 + .44*n, d*6.8 + 1.3*clock));
+                float rim = exp2(-abs(d) * 15) * (.14 + 1.12*smoothstep(.24,.69,n));
+                float wake = smoothstep(-.89,-.28,d) * (1-smoothstep(-.24,.27,d));
+                float vapour = wake * smoothstep(.23,.8,roll+.42*(fibres-.46));
+                float thread = exp2(-abs(d+.22+.27*billow-.13*roll) * 44) * smoothstep(.34,.71,fibres);
+                float lift = tint.a * (1-smoothstep(.45,1,abs(uv.x))) * (1-smoothstep(.76,1,abs(uv.y)));
+                float3 light = tint.rgb * (.66*rim + .31*thread + .49*vapour + .03*wake);
+                float density = saturate(lift*(.21*rim + .36*vapour));
+                float3 mist = light*lift;
+                [branch] if (seed >= 0 && _CameraOpaqueTexture_TexelSize.z > 2)
+                {
+                    float2 screen = GetNormalizedScreenSpaceUV(pixel);
+                    float2 deflect = float2(.006*(n-.52), .008*(billow-.48)+.002) * (rim + wake);
+                    float bend = saturate(.69 * lift * wake);
+                    mist += SampleSceneColor(saturate(screen+deflect))*bend*(1-density);
+                    density += bend*(1-density);
+                }
+                return half4(mist, density);
+            }
+
             half4 Frag(V v):SV_Target
             {
                 float2 uv=v.data.xy;
@@ -289,6 +325,16 @@ Shader "GameLab/Boss/Crucible"
                 float seed=v.data.w;
                 half4 c=v.tint;
                 float r=dot(uv,uv);
+                [branch] if(mode>30.5) return Shear(uv,seed,c,v.screen.xy);
+                [branch] if(mode>29.5) return RimeSheet(uv,seed,c);
+                [branch] if(mode>28.5) return EclipseFlow(uv,seed,c);
+                [branch] if(mode>27.5) return MirrorSheen(uv,seed,c,v.screen.xy);
+                [branch] if(mode>26.5) return Loam(uv,seed,c,v.world,v.screen.xy);
+                [branch] if(mode>25.5) return Slipstream(uv,seed,c);
+                [branch] if(mode>24.5) return ForestVeil(v.world,v.screen.xy,seed);
+                [branch] if(mode>23.5) return Sigil(uv,seed,c);
+                [branch] if(mode>22.5) return AfterRing(uv,seed,c);
+                [branch] if(mode>21.5) return Corona(uv,seed,c);
                 [branch] if(mode>20.5) return Fracture(uv,seed,c);
                 [branch] if(mode>19.5) return CoalHeart(uv,seed,c);
                 [branch] if(mode>18.5) return CooledGround(uv,seed,c);

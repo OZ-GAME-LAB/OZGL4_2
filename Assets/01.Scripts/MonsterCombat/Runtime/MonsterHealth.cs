@@ -43,6 +43,9 @@ namespace OZGL4.Monsters
             return restored;
         }
 
+        // End of a temporary target's lifetime. This is not a kill.
+        internal void Retire() => CurrentHp = 0;
+
         public void Reset() => CurrentHp = MaxHp;
     }
 }

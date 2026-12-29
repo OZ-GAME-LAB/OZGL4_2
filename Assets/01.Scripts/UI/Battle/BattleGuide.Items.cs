@@ -32,6 +32,17 @@ namespace GameLab.UI
                 return;
             }
             var d=item.Record;
+            if (pack.IsBound(item))
+            {
+                if (forecast && status.ItemTips)
+                {
+                    forecast.Begin(entry,item,-1);
+                    forecast.Rule.text = BattlePack.VineHint;
+                    forecast.Row("덩굴 봉인", "사용 불가");
+                    forecast.FinishBody();
+                }
+                return;
+            }
             var enemy=selected>=0?battle.Enemies[selected]:null;
             int slot=enemy?.Slot??-1;
             // 단일 결과만 적 명패에 반영
@@ -55,6 +66,15 @@ namespace GameLab.UI
             forecast.Begin(entry,item,mana);
             // 직접 누를 수 없는 장비의 발동 방법 안내
             if (pack.CoreOnly(item)) forecast.Row("맥동 코어로만 발동");
+            if (projected?.BossIncoming is int risk && source is { IntentHidden:false } &&
+                (projected.ForcedEnd || risk != source.ItemTarget.IncomingDamage || projected.Block != player.CurrentBlock))
+                forecast.Row(projected.ForcedEnd ? "강제 종료 시 피해" : "턴 종료 시 피해",
+                    Mathf.Max(0, risk - projected.Block).ToString());
+            if (projected?.Turn != null && slot > 0 && projected.Targets[slot].Hp == 0)
+            {
+                if (projected.Turn.Role(slot) == OZGL4.Monsters.BossAlly.Scale) forecast.Row("비늘 제단", "방어도 +14");
+                if (projected.Targets[0].Damage > 0) forecast.Row("본체 피해", projected.Targets[0].Damage.ToString());
+            }
             if (pack.IsBerserker && d.FamilyId==11007)
                 forecast.Rule.text=item.Enhancement>0
                     ? "쌓은 분노를 모두 씁니다.\n한 칸당 피해 +10% (최소 2).\n3칸을 쓰면 1칸이 남습니다."
@@ -187,11 +207,11 @@ namespace GameLab.UI
             if (hit.traitStagger>0) forecast.Row(pack.TraitName,$"그로기 +{hit.traitStagger} 포함");
             if (hit.ignoreGuard>0 && !hit.pierce) forecast.Row("틈새 베기",$"방어 {hit.ignoreGuard}% 무시");
             if (hit.traitArmor>0) forecast.Row("연속 교대",$"방어도 +{hit.traitArmor}");
-            if (projected!=null && pack.IsSuccubus && projected.Block>player.CurrentBlock)
+            if (projected!=null && pack.IsSuccubus && projected.Block>player.CurrentBlock && projected.Turn?.Role(slot)!=OZGL4.Monsters.BossAlly.Scale)
                 forecast.Row("핏빛 장막",$"방어도 +{projected.Block-player.CurrentBlock}");
             if (hit.spellBonus) forecast.Row("마력 공명","그로기 +2 포함");
             if (projected!=null && projected.Hp>player.CurrentHp)
-                forecast.Row("피의 갈증",$"체력 +{projected.Hp-player.CurrentHp}");
+                forecast.Row(projected.Turn?.Role(slot)==OZGL4.Monsters.BossAlly.Flower?"수액":"피의 갈증",$"체력 +{projected.Hp-player.CurrentHp}");
             if (projected!=null && !item.Awakened && (hit.traitDamage>0 || hit.traitStagger>0))
                 forecast.Row(hit.furyUsed==3?"마나 1 회복 후":"남은 마나",$"{player.CurrentMp} → {projected.Mp}");
             if(hit.resonates)forecast.Row("울림 발동","그로기 +2 포함");

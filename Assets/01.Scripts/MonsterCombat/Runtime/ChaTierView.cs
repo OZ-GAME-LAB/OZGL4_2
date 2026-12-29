@@ -18,10 +18,132 @@ namespace OZGL4.Monsters
     public sealed class ChaTierView : MonoBehaviour
     {
         public Transform player, ground;
+        internal bool PhaseTwo => current?.Encounter?.Boss != null;
+        internal BossBeat PatternBeat { get; private set; }
+        // Original breath and slam clips run outside PatternBeat.
+        // Keep the identity that was committed, even if the next turn is already in the model.
+        internal BossMove PlayingMove { get; private set; }
+        internal MonsterActionKey? PlayingKey { get; private set; }
+        internal DragonPlayback Airborne => dragon;
+        internal float SpellFrame => spells?.Frame ?? 0;
+        internal float SpellImpact => spells?.ImpactFrame ?? 0;
+        internal bool ShowOffering => ReducePatternMotion != null && !Quiet;
+        internal int BreathWave => dragon?.Wave ?? 1;
+        internal float BreathLift => PlayingCharged && !Quiet ? dragon?.Framing ?? 0 : 0;
+        internal bool PlayingCharged { get; private set; }
+        internal Vector3 FlightAnchor { get; set; }
+        internal bool TailFollows => attacks.Count != 0 && attacks.Peek().ticket is { Move: BossMove.Dive, Part: 1 };
+        internal float HatchAge { get; private set; } = -1;
+        BossMoveArt moveArt;
+        internal AnimationClip HatchPose => moveArt ? moveArt.uncoil : null;
+        int revealed;
+        // Input stays locked across the phase cut. That lock must not shorten the next cast.
+        internal System.Func<bool> ReducePatternMotion;
+        bool Quiet => ReducePatternMotion?.Invoke() == true;
+
+        // Read the same fracture curve as TreantGround. A riposte can hold the pose
+        // mid-strike, so the returning roots cannot run on a second timer.
+        internal bool TreantReturn(out Vector3 foot, out float phase)
+        {
+            foot = default;
+            phase = 0;
+            if (spells == null || !activeView || !activeView.Facing ||
+                !activeView.TryGetComponent<MonsterSpeedProfile>(out var profile) ||
+                !profile.treantVfx || !profile.treantVfx.leaping) return false;
+            var leap = profile.phaseAsset;
+            float frame = spells.Frame;
+            if (!leap || leap.fracture == null || frame < leap.landing || frame >= leap.fracture.Length - 1)
+                return false;
+            foot = activeView.Facing.position;
+            int i = (int)frame;
+            phase = Mathf.Lerp(leap.fracture[i], leap.fracture[i + 1], frame - i);
+            return true;
+        }
+
+        // Only targets that can be interrupted must arrive before the player can act.
+        // Held attacks (including rain) stay with their committed enemy action.
+        bool FanningWings()
+        {
+            if (current == null || current.Finished || PlayingActions || Quiet) return false;
+            var encounter = current.Encounter;
+            return encounter?.Boss is { Move: BossMove.Wing } turn && !turn.Broken(encounter.Condition(0));
+        }
+
+        bool ArrivalPending()
+        {
+            if (current == null || current.Finished || revealed == current.Turn) return false;
+            var turn = current.Encounter?.Boss;
+            return turn != null && (turn.Spawns || turn.HasTargets && turn.Round > 1 &&
+                (HasNewPet(1) || HasNewPet(2)));
+        }
+
+        bool HasNewPet(int slot)
+        {
+            var unit = demo.Stage.GetUnit(slot);
+            return unit && !unit.IsDead && unit.TryGetComponent<BossCompanion>(out var member) && member.Arrived == current.Turn;
+        }
+
+        internal void RevealCompanions()
+        {
+            if (current == null || current.Finished) return;
+            revealed = current.Turn;
+            for (int i = 1; i < current.Enemies.Count; i++)
+            {
+                var unit = demo.Stage.GetUnit(i);
+                if (unit && unit.TryGetComponent<BossCompanion>(out var member)) member.Reveal(Quiet);
+            }
+        }
+
+        IEnumerator Perform(MonsterUnit actor, MonsterAppearance view, BossMove move, MonsterActionResolver.Step ticket)
+        {
+            if (!moveArt) moveArt = BossMoveArt.Load();
+            if (!moveArt)
+            {
+                if (ticket == null) RevealCompanions();
+                yield break;
+            }
+            // The resolver still commits one result per hit. Count only this cast's
+            // uninterrupted run, since a lethal hit can truncate it at any point.
+            int shots = 0;
+            if (ticket is { Move: BossMove.Rain, Ally: BossAlly.None, RainCount: > 0 })
+            {
+                shots = 1;
+                foreach (var next in attacks)
+                {
+                    if (shots >= ticket.RainCount || next.unit != actor ||
+                        next.ticket is not { Move: BossMove.Rain, Ally: BossAlly.None } drop ||
+                        drop.Part != ticket.Part + shots || drop.RainCount != ticket.RainCount) break;
+                    shots++;
+                }
+            }
+            var beat = new BossBeat(this, moveArt, actor, view, move, ticket, Quiet, Contact, shots,
+                ReducePatternMotion != null ? current?.Encounter?.Boss : null);
+            PatternBeat = beat;
+            try
+            {
+                while (PatternBeat == beat && !beat.Done)
+                {
+                    yield return null;
+                    if (PatternBeat != beat || !beat.NextDrop || counterSlot >= 0) continue;
+                    var next = attacks.Dequeue();
+                    activeHit = next.hit;
+                    beat.FollowDrop(next.ticket);
+                    if (activeHit.HasValue) StrikeStarting?.Invoke();
+                }
+                if (ticket == null) RevealCompanions();
+                while (counterSlot >= 0) yield return null;
+            }
+            finally
+            {
+                if (actor && actor.TryGetComponent<BossCompanion>(out var member)) member.Queued = false;
+                PatternBeat = null;
+            }
+        }
+
 
         // 12/18 전찬우 수정 · 개별 타격 직후 체력·방어도 보관
         // readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient)> attacks = new();
-        readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, PlayerHit? hit)> attacks = new();
+        readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, PlayerHit? hit, MonsterActionResolver.Step ticket, bool flameAltar, BossMove pattern)> attacks = new();
         internal readonly struct PlayerHit
         {
             internal readonly int hp, block, damage, fury;
@@ -43,7 +165,11 @@ namespace OZGL4.Monsters
         // 12/26 전찬우 · 방어 연출에 실제 공격자를 전달. AI 검토 시 사용자에게 공유.
         internal MonsterUnit IncomingAttacker => activeHit?.attacker;
         int pendingHits;
+        // The boss stage can voice an authored action at the same sample as the
+        // default accent. Ambient signals and phase transitions keep the common kit.
+        internal System.Func<MonsterCue, bool> BossAccent;
         internal event System.Action<MonsterCue> Cued;
+        internal bool PassedCue(MonsterCue cue) => (cues & (1u << (int)cue)) != 0;
         uint cues;
 
         // 클립의 해당 동작을 처음 지날 때만 재생한다. 반격 대기나 배속 전환으로 같은 시각을 다시 지날 수 있다.
@@ -54,7 +180,8 @@ namespace OZGL4.Monsters
                 return;
             // 빠른 재생에서 건너뛴 소리도 시점은 지나갔다. 감속한 뒤에 뒤늦게 울리지 않게 한다.
             cues |= bit;
-            if (audible) Cued?.Invoke(cue);
+            if (audible && (PlayingKey == null || BossAccent?.Invoke(cue) != true))
+                Cued?.Invoke(cue);
         }
 
         internal event System.Action<PlayerHit> HitPresented;
@@ -125,6 +252,7 @@ namespace OZGL4.Monsters
                 if (current.Pack!=null) current.Pack.RiposteQueued-=QueueRiposte;
                 current.EnemyActed -= ShowAttack;
                 current.EnemyDied -= ShowDefeat;
+                if (current.Encounter?.Actors == this) current.Encounter.Actors = null;
             }
             foreach (var visual in defeats)
                 if (visual) Destroy(visual);
@@ -147,7 +275,12 @@ namespace OZGL4.Monsters
             pendingHits = 0;
             if (playback != null) StopCoroutine(playback);
             playback = null;
+            PlayingMove = BossMove.None;
+            PlayingKey = null;
+            PlayingCharged = false;
             attacks.Clear();
+            PatternBeat = null;
+            revealed = 0;
             if (motion) motion.Cancel();
         }
 
@@ -155,11 +288,15 @@ namespace OZGL4.Monsters
         internal float GroundAt(Vector3 point) => ground.position.y +
             (ground.TryGetComponent<Terrain>(out var terrain) ? terrain.SampleHeight(point) : 0f);
 
+        internal Vector3 AdventurerHome { get; private set; }
+
         void Bind(BattleController battle)
         {
             Unbind();
             if (!ground) return;
+            if (player) AdventurerHome = player.position;
             current = battle;
+            if (battle.Encounter != null) battle.Encounter.Actors = this;
             foreach (var enemy in battle.Enemies)
             {
                 var unit = demo.Stage.GetUnit(enemy.Slot);
@@ -251,6 +388,20 @@ namespace OZGL4.Monsters
         void ShowAttack(EnemyTurnStep step)
         {
             var unit = demo.Stage.GetUnit(step.Slot);
+            if (unit && step.Ticket is { Custom: true } move)
+            {
+                if (unit.ResolvedActionBlocked) return;
+                if (move.Ally == BossAlly.None && move.Move is BossMove.Grove or BossMove.Sap or BossMove.Nest) return;
+                if (move.Ally != BossAlly.None && unit.TryGetComponent<BossCompanion>(out var member))
+                    member.Queued = true;
+                var key = move.Strike && move.Action.value > 0 ? MonsterActionKey.Attack : MonsterActionKey.SelfBuff;
+                bool original = move.Ally == BossAlly.None && move.Move is BossMove.Altar or BossMove.Slam;
+                // Preserve the altar result on this cast. The encounter can advance while the view is playing.
+                bool flameAltar = original && move.Move == BossMove.Altar &&
+                    current?.Encounter?.Boss is { Move: BossMove.Altar } turn && turn.Alive(1);
+                Enqueue(unit, key, null, step.PlayerDamage, original ? null : move, flameAltar);
+                return;
+            }
             if (!unit || unit.IsDead) return;
             if (step.PlayerDamage <= 0)
             {
@@ -290,7 +441,8 @@ namespace OZGL4.Monsters
             => Enqueue(unit, action, recipient, 0);
 
         // 12/18 전찬우 수정 · 전부 막은 공격도 같은 모션 경로 사용
-        void Enqueue(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, int damage)
+        void Enqueue(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, int damage,
+            MonsterActionResolver.Step ticket = null, bool flameAltar = false)
         {
             // attacks.Enqueue((unit, action, recipient));
             EndEntrances();
@@ -302,12 +454,14 @@ namespace OZGL4.Monsters
                 hit = new PlayerHit(vitals, damage, unit, current.Pack?.Fury??0);
                 pendingHits++;
             }
-            if (action == MonsterActionKey.Attack && unit.ResolvedAction == MonsterActionKey.HeavyAttack &&
+            if (ticket == null && action == MonsterActionKey.Attack && unit.ResolvedAction == MonsterActionKey.HeavyAttack &&
                 unit.TryGetComponent<MonsterSpeedProfile>(out var profile) &&
                 (profile.CastFor(MonsterActionKey.HeavyAttack) != null ||
                  profile.Performance(MonsterActionKey.HeavyAttack) || profile.Select(MonsterActionKey.HeavyAttack, 0) != null))
                 action = MonsterActionKey.HeavyAttack;
-            attacks.Enqueue((unit, action, recipient, hit));
+            var pattern = ticket == null && current?.Encounter?.Boss is { } turn && unit == demo.Stage.GetUnit(0)
+                ? turn.Move : BossMove.None;
+            attacks.Enqueue((unit, action, recipient, hit, ticket, flameAltar, pattern));
             playback ??= StartCoroutine(PlayAttacks());
         }
 
@@ -319,7 +473,7 @@ namespace OZGL4.Monsters
             HitPresented?.Invoke(hit);
             if (!activeView || !hit.attacker || !counterHits.TryGetValue(hit.attacker,out var pending)) return;
             counterSource=hit.attacker;
-            counterSlot=pending.slot;
+            counterSlot=pending.Peek().slot;
             counterAge=0;
             // 12/26 전찬우 · 반격 궤적과 접촉 효과가 같은 몸통 위치를 사용한다. AI 검토 시 사용자에게 공유.
             // activeView.HoldStrike();
@@ -334,7 +488,8 @@ namespace OZGL4.Monsters
         }
 
         // 12/26 전찬우 · 여러 적의 판정이 먼저 끝나도 각 공격자의 반격만 접촉 시점에 표시. AI 검토 시 사용자에게 공유.
-        readonly Dictionary<MonsterUnit,(int slot,int damage)> counterHits=new();
+        // A sustained action may trigger a riposte on more than one fully blocked hit.
+        readonly Dictionary<MonsterUnit,Queue<(int slot,int damage)>> counterHits=new();
         MonsterUnit counterSource;
         AssassinActor assassin;
         int counterSlot=-1;
@@ -345,13 +500,15 @@ namespace OZGL4.Monsters
         internal bool WaitingForRiposte(int slot)
         {
             foreach (var result in counterHits.Values)
-                if (result.slot==slot) return true;
+                if (result.Peek().slot==slot) return true;
             return false;
         }
 
         void QueueRiposte(int slot,MonsterUnit unit,int damage)
         {
-            if (Tracks(current) && models.ContainsKey(unit)) counterHits[unit]=(slot,damage);
+            if (!Tracks(current) || !models.ContainsKey(unit)) return;
+            if (!counterHits.TryGetValue(unit, out var queue)) counterHits[unit] = queue = new();
+            queue.Enqueue((slot,damage));
         }
 
         void CounterContact()
@@ -359,8 +516,10 @@ namespace OZGL4.Monsters
             if (counterLanded || counterSlot<0) return;
             counterLanded=true;
             counterAge=0;
-            if (counterHits.Remove(counterSource,out var result))
+            if (counterHits.TryGetValue(counterSource,out var queue))
             {
+                var result = queue.Dequeue();
+                if (queue.Count == 0) counterHits.Remove(counterSource);
                 // 12/26 전찬우 · 반격이 닿은 순간에 명패와 타격 효과만 갱신한다. AI 검토 시 사용자에게 공유.
                 // if (activeView) activeView.SampleRiposte(.012f);
                 RipostePresented?.Invoke(result.slot,result.damage);
@@ -464,14 +623,16 @@ namespace OZGL4.Monsters
                     if (phase.Owns(activeView)) phase.PrepareTreantStrike();
 
             spells?.Tick();
+            if (counterSlot < 0) PatternBeat?.Tick();
             if (phases.Count > 0)
             {
-                if (playback == null && PendingPhase() != null)
+                if (playback == null && (PendingPhase() != null || ArrivalPending()))
                     playback = StartCoroutine(PlayAttacks());
                 foreach (var phase in phases)
-                    phase.Tick(dragon?.Frame ?? 0, spells?.Frame ?? 0);
+                    phase.Tick(dragon?.Frame ?? 0, spells?.Frame ?? 0, FanningWings());
                 if (BossShiftTime>=0) BossShiftPosed?.Invoke(BossShiftTime);
             }
+            if (counterSlot < 0) PatternBeat?.FinishPose();
             // 12/26 전찬우 · 보스 페이즈 갱신 후 진형과 선택 표시가 동일한 입장 상태를 보도록 통일. AI 검토 시 사용자에게 공유.
             // if (formation) formation.Follow(activeView, entrances.Count > 0);
             if (formation) formation.Follow(activeView, PlayingEntrances);
@@ -518,7 +679,30 @@ namespace OZGL4.Monsters
                 if (attacks.Count == 0)
                 {
                     var next = PendingPhase();
-                    if (next == null) break;
+                    if (next == null)
+                    {
+                        if (ArrivalPending())
+                        {
+                            var owner = demo.Stage.GetUnit(0);
+                            var turn = current.Encounter.Boss;
+                            if (turn.Spawns && owner && owner.TryGetComponent<MonsterAppearance>(out var casting))
+                                yield return Perform(owner, casting, turn.Move, null);
+                            else
+                            {
+                                RevealCompanions();
+                                if (turn.Hatched && !Quiet)
+                                {
+                                    try
+                                    {
+                                        for (HatchAge = 0; HatchAge < .963f; HatchAge += Time.deltaTime)
+                                            yield return null;
+                                    }
+                                    finally { HatchAge = -1; }
+                                }
+                            }
+                        }
+                        break;
+                    }
                     cues = 0;
 
                     next.Begin();
@@ -534,10 +718,16 @@ namespace OZGL4.Monsters
                 }
                 // 12/18 전찬우 수정 · 모션 취소 시에도 미표시 결과만 반영
                 // var (unit, action, recipient) = attacks.Dequeue();
-                var (unit, action, recipient, hit) = attacks.Dequeue();
+                var (unit, action, recipient, hit, ticket, flameAltar, pattern) = attacks.Dequeue();
                 activeHit = hit;
                 try
                 {
+                    if (unit && ticket is { Ally: not BossAlly.None })
+                    {
+                        if (activeHit.HasValue) StrikeStarting?.Invoke();
+                        yield return Perform(unit, null, ticket.Move, ticket);
+                        continue;
+                    }
                     if (!unit || !unit.TryGetComponent<MonsterAppearance>(out var view)) continue;
                     // while (unit && !unit.IsDead && view && view.Reacting) yield return null;
                     // 12/20 전찬우 · 일어나는 도중 공격 모션이 겹치는 문제 방지 · AI 검토 시 사용자에게 공유
@@ -549,6 +739,15 @@ namespace OZGL4.Monsters
                     var (hands, role, feet) = model;
                     activeView = view;
                     cues = 0;
+                    if (ticket != null)
+                    {
+                        if (activeHit.HasValue) StrikeStarting?.Invoke();
+                        yield return Perform(unit, view, ticket.Move, ticket);
+                        continue;
+                    }
+                    PlayingKey = action;
+                    PlayingMove = pattern;
+                    PlayingCharged = flameAltar;
                     if (action == MonsterActionKey.HeavyAttack)
                         foreach (var phase in phases)
                             if (phase.Matches(unit)) phase.Striking = true;
@@ -568,12 +767,31 @@ namespace OZGL4.Monsters
                     if (profile && profile.CastFor(action) is { } cast)
                     {
                         dragon ??= new DragonPlayback(transform);
+                        int hits = 1;
+                        if (flameAltar)
+                        {
+                            foreach (var part in attacks)
+                            {
+                                if (part.unit != unit || !part.flameAltar || hits >= 3) break;
+                                hits++;
+                            }
+                        }
                         if (dragon.Begin(unit, view, recipient, target, GroundAt(unit.transform.position),
-                            profile.dragonVfx, cast, Contact))
+                            profile.dragonVfx, cast, Contact, flameAltar, hits))
                         {
                             // 12/26 전찬우 · 짧은 시전이 먼저 끝나도 단검이 닿기 전에는 다음 적으로 넘어가지 않는다. AI 검토 시 사용자에게 공유.
                             // while (dragon != null && dragon.Playing) yield return null;
-                            while ((dragon != null && dragon.Playing) || counterSlot >= 0) yield return null;
+                            while ((dragon != null && dragon.Playing) || counterSlot >= 0)
+                            {
+                                yield return null;
+                                // Keep the single original flight. Each committed impact has its
+                                // own HP, block and fury snapshot. Never invent a hit after death.
+                                if (counterSlot >= 0 || dragon == null || !dragon.NeedsWave) continue;
+                                var part = attacks.Dequeue();
+                                activeHit = part.hit;
+                                dragon.ArmWave(Contact);
+                                if (activeHit.HasValue) StrikeStarting?.Invoke();
+                            }
                             continue;
                         }
                     }
@@ -592,6 +810,9 @@ namespace OZGL4.Monsters
                 }
                 finally
                 {
+                    PlayingMove = BossMove.None;
+                    PlayingKey = null;
+                    PlayingCharged = false;
                     foreach (var phase in phases) phase.Striking = false;
                     // 12/26 전찬우 · 중단되거나 화면에 모델이 없는 공격도 표시 대기를 남기지 않는다. AI 검토 시 사용자에게 공유.
                     // ReleaseFeet();
@@ -599,8 +820,12 @@ namespace OZGL4.Monsters
                     Contact();
                     CounterContact();
                     ReleaseRiposte();
-                    if (unit && counterHits.Remove(unit,out var missed))
-                        RipostePresented?.Invoke(missed.slot,missed.damage);
+                    if (unit && counterHits.Remove(unit,out var remaining))
+                        while (remaining.Count > 0)
+                        {
+                            var missed = remaining.Dequeue();
+                            RipostePresented?.Invoke(missed.slot,missed.damage);
+                        }
                     ReleaseFeet();
                 }
             }

@@ -32,7 +32,6 @@ public sealed class EncounterEnemySide : IEnemySide, IEnemyStatusReceiver, IStat
     // 후속 AI 인계 · 변경 내용과 이유를 사용자에게 안내
     internal bool IntentHidden => encounter.IntentHidden;
     internal (bool interrupted, int guard, int reflect, int turns) ActiveEffects(int slot) => encounter.ActiveEffects(slot);
-    private readonly List<MonsterUnit> units;   // slot 순서 = MonsterEncounter 안의 순서
     private readonly PlayerStatus player;
     private bool firstTurn = true;              // 첫 플레이어 턴은 적 턴 뒤가 아니므로 AfterPlayerRefill 을 부르지 않는다
 
@@ -41,10 +40,9 @@ public sealed class EncounterEnemySide : IEnemySide, IEnemyStatusReceiver, IStat
     /// <summary>몬스터 쪽의 상태 요청 (BattleController 가 구독해서 중계기로 넘긴다)</summary>
     public event Action<BattleStatus, int> StatusRequested;
 
-    private EncounterEnemySide(MonsterEncounter encounter, List<MonsterUnit> units, PlayerStatus player)
+    private EncounterEnemySide(MonsterEncounter encounter, PlayerStatus player)
     {
         this.encounter = encounter;
-        this.units = units;
         this.player = player;
         encounter.Log += RelayLog;
         if ((object)encounter is IStatusSource source) source.StatusRequested += RelayStatus;
@@ -63,20 +61,18 @@ public sealed class EncounterEnemySide : IEnemySide, IEnemyStatusReceiver, IStat
         if (data == null) { error = "DataManager 없음"; return false; }
 
         var monsters = new List<MonsterSpawner.SpawnedMonster>();
-        var units = new List<MonsterUnit>();
         foreach (var monster in spawned)
         {
             if (monster.Unit == null) continue;
             if (monster.MonsterId <= 0) { error = $"{monster.Unit.name} 에 몬스터 ID 가 없음"; return false; }
             monsters.Add(monster);
-            units.Add(monster.Unit);
         }
         if (monsters.Count == 0) { error = "생성된 몬스터 없음"; return false; }
 
         try
         {
             var encounter = new MonsterEncounter(monsters, data, player, gold);
-            side = new EncounterEnemySide(encounter, units, player);
+            side = new EncounterEnemySide(encounter, player);
             return true;
         }
         catch (Exception e)
@@ -87,7 +83,7 @@ public sealed class EncounterEnemySide : IEnemySide, IEnemyStatusReceiver, IStat
         }
     }
 
-    public int GetHp(int slot) => slot >= 0 && slot < units.Count && units[slot] ? units[slot].CurrentHp : 0;
+    public int GetHp(int slot) => encounter.UnitAt(slot) is { } unit && unit ? unit.CurrentHp : 0;
 
     public int ForcedTarget => encounter.ForcedTarget;
     // 12/21 전찬우 · 실전 도발 상태 전달 · AI 검토 시 사용자에게 공유
@@ -97,7 +93,7 @@ public sealed class EncounterEnemySide : IEnemySide, IEnemyStatusReceiver, IStat
 
     public string GetIntent(int slot)
     {
-        if (slot < 0 || slot >= units.Count || !units[slot] || units[slot].IsDead) return "";
+        if (GetHp(slot) <= 0) return "";
 
         var step = encounter.Preview(slot);
         if (step == null) return "?";
@@ -122,11 +118,13 @@ public sealed class EncounterEnemySide : IEnemySide, IEnemyStatusReceiver, IStat
         var ticket = encounter.Next();
         if (ticket == null) return false;
 
-        int slot = units.IndexOf(ticket.Actor.Unit);
+        int slot = 0;
+        while (slot < encounter.UnitCount && encounter.UnitAt(slot) != ticket.Actor.Unit) slot++;
+        if (slot == encounter.UnitCount) throw new InvalidOperationException("행동 대상이 교체됐습니다.");
         string name = string.IsNullOrEmpty(ticket.Action.displayName) ? ticket.Action.key.ToString() : ticket.Action.displayName;
         int before = player.CurrentHp;
         encounter.Impact(ticket);
-        step = new EnemyTurnStep(slot, name, before - player.CurrentHp);
+        step = new EnemyTurnStep(slot, name, before - player.CurrentHp, ticket);
         return true;
     }
 

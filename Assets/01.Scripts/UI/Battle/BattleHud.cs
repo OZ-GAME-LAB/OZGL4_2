@@ -2,12 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using BossMoveArt = OZGL4.Monsters.BossMoveArt;
+using BossAlly = OZGL4.Monsters.BossAlly;
 namespace GameLab.UI
 {
     // 몬스터 모션(100) 적용 후 최종 위치 투영
     [DefaultExecutionOrder(160)]
     public sealed class BattleHud : MonoBehaviour
     {
+        internal BossField BossEffects { get; set; }
         public RectTransform[] plates;
         public RectTransform targetRing,traveller;
         public TMP_Text health,defense,damage;
@@ -76,6 +79,7 @@ namespace GameLab.UI
         // 대상과 명패는 전투마다 한 번만 연다. 이후의 공격이나 설정 창은 등장이 아니다.
         internal bool Entering { get; private set; }
         internal event System.Action ArrivalStarted;
+        internal bool AimingAt(int index) => ShowMarker && target == index;
         bool ShowMarker => target>=0 && !Entering;
         public event System.Action<int> TargetChosen;
         internal System.Action OpenSettings,CostChanged;
@@ -86,6 +90,8 @@ namespace GameLab.UI
             public int id;
             public Transform head,feet;
             internal OZGL4.Monsters.MonsterAppearance appearance;
+            internal OZGL4.Monsters.BossCompanion companion;
+            internal bool Present => !companion || head && companion.ShowPlate;
             public bool isTargetable;
         }
         Camera world;
@@ -94,10 +100,14 @@ namespace GameLab.UI
         sealed class Silhouette
         {
             public SkinnedMeshRenderer[] body;
+            public Transform[] bones;
+            public BossMoveArt.Tip[] canopy;
             public float clearance=float.NaN;
             public Vector2 anchor;
         }
         Silhouette[] silhouettes;
+        bool escort;
+        internal bool UsesBossLayout => presentation && presentation.PhaseTwo;
         Rect[] heads;
         readonly List<Vector3> vertices = new();
         Mesh sample;
@@ -114,6 +124,7 @@ namespace GameLab.UI
             presentation=source;
             Entering=source && bindings is { Length: >0 };
             if(Entering)ArrivalStarted?.Invoke();
+            escort=false;
             world=sceneCamera;actors=bindings;
             if(actors!=null)for(int i=0;i<actors.Length;i++)
                 if(actors[i].feet)actors[i].feet.TryGetComponent(out actors[i].appearance);
@@ -126,6 +137,26 @@ namespace GameLab.UI
             canvas=GetComponentInParent<Canvas>()?.rootCanvas;
             ShowCount(bindings==null?0:bindings.Length);
         }
+        internal void Companions(Anchor[] bindings)
+        {
+            actors = bindings;
+            escort = bindings.Length > 1;
+            for (int i = 0; i < actors.Length; i++)
+            {
+                if (actors[i].feet)
+                {
+                    actors[i].feet.TryGetComponent(out actors[i].appearance);
+                    if (i > 0) actors[i].feet.TryGetComponent(out actors[i].companion);
+                }
+                if (i >= 3 && enemyLabels[i].EnemyLayout == null)
+                    enemyLabels[i].Apply(enemyLabels[2].EnemyLayout, panel.style);
+            }
+            MonsterFocus?.Bind(world, actors);
+            InvalidateSilhouettes();
+            ShowCount(bindings.Length);
+            Guide?.Extend(enemyLabels);
+        }
+
         void Awake(){
             owner=GetComponentInParent<UiRoot>();
             intents=GetComponent<BattleIntentView>();
@@ -146,7 +177,7 @@ namespace GameLab.UI
         public void ShowCount(int n){
             expected=VisibleCount=Mathf.Clamp(n,0,actors==null?plates.Length:Mathf.Min(plates.Length,actors.Length));
             for(int i=0;i<plates.Length;i++){
-                plates[i].gameObject.SetActive(i<VisibleCount);
+                plates[i].gameObject.SetActive(i<VisibleCount && (actors==null || actors[i].Present));
                 // if(i<VisibleCount && actors!=null && enemyLabels!=null)HudLayout.Enemy(enemyLabels[i]);
                 if(Guide==null && i<VisibleCount && actors!=null && enemyLabels!=null)HudLayout.Enemy(enemyLabels[i]);
                 targets[i].interactable=i<VisibleCount&&(actors==null||actors[i].isTargetable);
@@ -169,6 +200,10 @@ namespace GameLab.UI
         }
         public void Impact(string label,Vector2 origin,Color color,bool minimal){
             numbers.Show(BattleValue.Status,label,origin,minimal,color);
+        }
+        internal void ReflectionValue(int damage,Vector2 at,bool minimal)
+        {
+            numbers.Show(BattleValue.Hurt, "반사  -" + damage, at, minimal, Color.white, 30);
         }
         public void ShowValue(BattleValue kind,int amount,Vector2 origin,bool minimal){
             if(amount<=0)return;
@@ -342,20 +377,40 @@ namespace GameLab.UI
         Vector2 PlacePlate(int index,Vector2 head)
         {
             var bounds=PlateBounds(index);
+            if (actors[index].companion && actors[index].companion.Orb)
+            {
+                var at = head + Vector2.up * (bounds.height * .5f + 13);
+                occupied[index] = new Rect(at + bounds.min, bounds.size);
+                return at;
+            }
             var center=head+Vector2.up*(PlateSize(plates[index]).y*.5f+24);
+            if (index == 0 && UsesBossLayout)
+            {
+                // Keep the boss above horns and branches, clear of the centred two-line cue.
+                var field = Field();
+                float cueRight = ((RectTransform)transform).rect.width * .5f + 268;
+                center.x = Mathf.Clamp(head.x, cueRight - bounds.xMin, field.xMax - bounds.xMax);
+                center.y = field.yMax - bounds.yMax;
+                occupied[index] = new Rect(center + bounds.min, bounds.size);
+                return center;
+            }
+            if (escort && index > 0) center.y += 13;
             var wanted=new Rect(center+bounds.min,bounds.size);
             occupied[index]=NearestFree(wanted,index);
             return occupied[index].min-bounds.min;
         }
 
         // 기존 위치와 인접 명패의 네 변만 후보로 사용. 머리 아래로 내려가는 후보는 마지막 순위
-        Rect NearestFree(Rect wanted,int count)
+        Rect NearestFree(Rect wanted,int count,bool reserveNotice=false)
         {
             const float gap=8;
             var field=Field();
             var best=wanted;
-            int obstacles=count+expected;
-            Rect Block(int i)=>i<count ? occupied[i] : heads[i-count];
+            var area=((RectTransform)transform).rect.size;
+            float fit=Mathf.Min(area.x/1920,area.y/1080);
+            var notice=new Rect(area.x*.5f-266*fit,-276*fit,532*fit,190*fit);
+            int obstacles=count+expected+(reserveNotice ? 1 : 0);
+            Rect Block(int i)=>i==count+expected ? notice : i<count ? occupied[i] : heads[i-count];
             float score=float.PositiveInfinity;
             for(int x=0;x<=obstacles*2;x++)
             {
@@ -394,11 +449,11 @@ namespace GameLab.UI
             return best;
         }
 
-        internal Vector2 HintCenter(int index,Vector2 size)
+        internal Vector2 HintCenter(int index,Vector2 size,bool reserveNotice=false)
         {
             var box=occupied[index];
             var wanted=new Rect(box.center.x-size.x*.5f,box.yMax+10,size.x,size.y);
-            return NearestFree(wanted,expected).center;
+            return NearestFree(wanted,expected,reserveNotice).center;
         }
 
         internal Vector2 DamageOrigin(int index)
@@ -430,10 +485,15 @@ namespace GameLab.UI
             silhouettes=new Silhouette[actors.Length];
             for(int i=0;i<actors.Length;i++){
                 var feet=actors[i].feet;
-                var parts=feet ? feet.GetComponentsInChildren<SkinnedMeshRenderer>() : System.Array.Empty<SkinnedMeshRenderer>();
+                var parts=feet ? feet.GetComponentsInChildren<SkinnedMeshRenderer>(escort) : System.Array.Empty<SkinnedMeshRenderer>();
                 var upper=System.Array.FindAll(parts,skin=>System.Array.Exists(skin.bones,
                     bone=>bone && bone.name.IndexOf("Head",System.StringComparison.OrdinalIgnoreCase)>=0));
-                silhouettes[i]=new Silhouette{body=upper.Length>0?upper:parts};
+                var shape=silhouettes[i]=new Silhouette{body=upper.Length>0?upper:parts};
+                var companion=actors[i].companion;
+                if(companion && shape.body.Length==1 && companion.Role is BossAlly.Bud or BossAlly.Thorn or BossAlly.Shell){
+                    shape.bones=shape.body[0].bones;
+                    shape.canopy=BossMoveArt.Branches(companion.Role,shape.body[0],shape.bones);
+                }
             }
             if(!sample){
                 sample=new Mesh{name="HUD silhouette"};
@@ -448,6 +508,17 @@ namespace GameLab.UI
             Vector3 point=default;
             foreach(var skin in shape.body){
                 if(!skin || !skin.enabled || !skin.gameObject.activeInHierarchy || skin.forceRenderingOff || !skin.sharedMesh)continue;
+                // 묘목 셋의 명패는 같은 포즈의 가지 끝을 투영한다. 모델이 바뀌면 원래 계산을 쓴다.
+                if(shape.canopy!=null){
+                    foreach(var tip in shape.canopy){
+                        var worldTip=tip.Position(shape.bones);
+                        var screen=clip*new Vector4(worldTip.x,worldTip.y,worldTip.z,1);
+                        if(screen.w<=0 || screen.y/screen.w<=highest)continue;
+                        highest=screen.y/screen.w;
+                        point=worldTip;
+                    }
+                    continue;
+                }
                 skin.BakeMesh(sample,useScale:true);
                 sample.GetVertices(vertices);
                 var matrix=clip*skin.transform.localToWorldMatrix;
@@ -476,7 +547,11 @@ namespace GameLab.UI
                 var a=actors[i];
                 var shape=silhouettes[i];
                 var travel=a.appearance?a.appearance.HudTravel:Vector3.zero;
-                bool on=a.head && Project(a.head.position+travel,out shape.anchor);
+                // The enemy banner holds the old intent until all attacks finish.
+                // Keep the queued cast visible. Clear its plate when the exit starts.
+                bool hidden=!a.Present;
+                if(hidden && i==target)groundMarker?.Reset();
+                bool on=!hidden && a.head && Project(a.head.position+travel,out shape.anchor);
                 plates[i].gameObject.SetActive(on);
                 heads[i]=default;
                 if(!on){occupied[i]=default;continue;}

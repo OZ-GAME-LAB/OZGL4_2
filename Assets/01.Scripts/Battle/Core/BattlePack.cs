@@ -190,6 +190,7 @@ namespace OZGL4.BattleCore
                 int slot=target.Slot;
                 BurnTick(slot,Condition(slot).TakeBurn());
             }
+            battle.CollectCompanions();
             if (feather!=null && battle.Enemies.Any(e=>!e.IsDead && enemies.Preview(e.Slot)?.Strike==true))
             {
                 actor.AddBlock(feather.Record.value);
@@ -235,7 +236,10 @@ namespace OZGL4.BattleCore
             if (amount <= 0 || !Alive(slot)) return;
             if (projection == null) battle.ItemDamage(slot, enemies.ExtraHit(slot, amount));
             else if (projection.Hp > 0)
-                projection.Targets[slot].Hit(MonsterEncounter.ExtraPower(amount, Condition(slot).Exposed), false);
+            {
+                int power = MonsterEncounter.ExtraPower(amount, Condition(slot).Exposed);
+                projection.Targets[slot].Hit(projection.Turn?.Absorb(slot, power, true) ?? power, false);
+            }
         }
         void Status(int slot,EffectKey key,int amount,int turns)
         {
@@ -251,6 +255,12 @@ namespace OZGL4.BattleCore
         }
         void Neighbors(int slot,Action<int> apply)
         {
+            if (CurrentBoss?.HasTargets == true)
+            {
+                for (int i = 0; i < battle.Enemies.Count; i++)
+                    if (Adjacent(slot, i, true) && Alive(i)) apply(i);
+                return;
+            }
             if(Alive(slot-1)) apply(slot-1);
             if(Alive(slot+1)) apply(slot+1);
         }

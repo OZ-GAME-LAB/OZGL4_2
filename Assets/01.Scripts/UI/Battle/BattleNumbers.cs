@@ -94,7 +94,7 @@ namespace GameLab.UI
             return Vector2.zero;
         }
 
-        public void Show(BattleValue kind,string text,Vector2 at,bool minimal,Color tint)
+        public void Show(BattleValue kind,string text,Vector2 at,bool minimal,Color tint,float fontSize=0)
         {
             if(string.IsNullOrEmpty(text))return;
             var e=Rent();
@@ -110,7 +110,7 @@ namespace GameLab.UI
                 BattleValue.Heal=>new Color32(102,221,165,255),BattleValue.Block=>new Color32(114,184,234,255),_=>tint};
             var label=e.label;
             // 회복량과 상태 문구는 한 줄 크기로 통일하고 피해 숫자의 강조는 유지한다.
-            label.fontSize=kind switch {BattleValue.Damage=>40, BattleValue.Hurt=>36, _=>24};
+            label.fontSize=fontSize>0 ? fontSize : kind switch {BattleValue.Damage=>40, BattleValue.Hurt=>36, _=>24};
             label.colorGradient=new VertexGradient(high,high,low,low);
             label.text=text;
             label.gameObject.SetActive(true);

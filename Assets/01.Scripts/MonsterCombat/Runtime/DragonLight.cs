@@ -16,7 +16,8 @@ namespace OZGL4.Monsters
         {
             this.shader = shader;
             foreach (var skin in actor.GetComponentsInChildren<SkinnedMeshRenderer>())
-                if (skin.enabled && skin.sharedMesh && !skin.forceRenderingOff)
+                // A sustained sheen may coexist with a cast. Never copy another light layer.
+                if (skin.enabled && skin.sharedMesh && !skin.forceRenderingOff && skin.name != "Scale light")
                     Attach(skin, grain);
         }
         void Attach(SkinnedMeshRenderer model, Texture grain)
@@ -73,9 +74,6 @@ namespace OZGL4.Monsters
         public void Apply(DragonCast cast, float age, Vector3 body, Vector3 axis, Vector3 viewer)
         {
             var key = cast.kind;
-            var size = cast.size;
-            var v = cast.surface;
-            var tint = cast.tint;
             float kind = 0, gain = 1, rise = 13, hold = 7, tail = 28;
             if (cast.Strike)
             {
@@ -107,14 +105,27 @@ namespace OZGL4.Monsters
                 tail = 15;
             }
             float a = gain * Fade(age, -rise, 1) * Fade(age, tail, hold);
-            bool Lit = a > .004f;
+            Paint(cast, body, axis, viewer, a, Mathf.InverseLerp(-rise, tail, age), kind);
+        }
+
+        // Continue the original refraction on the animated scales without replaying the burst.
+        internal void Sustain(DragonCast cast, Vector3 body, Vector3 axis, Vector3 viewer, float age, float hit)
+        {
+            float sweep = .5f + .45f * Mathf.Sin(age * 1.86f);
+            float gain = Fade(age, 0, .34f) * (.84f + .084f * Mathf.Sin(4.1f * age)) + .62f * hit;
+            Paint(cast, body, axis, viewer, gain, sweep, 5);
+        }
+
+        void Paint(DragonCast cast, Vector3 body, Vector3 axis, Vector3 viewer, float a, float phase, float kind)
+        {
+            bool lit = a > .004f;
             foreach (var r in layers)
-            if (r)
-                r.enabled = Lit;
-            if (!Lit)
-                return;
+                if (r) r.enabled = lit;
+            if (!lit) return;
+            var v = cast.surface;
+            var size = cast.size;
+            var tint = cast.tint;
             var warm = Color.Lerp(tint, Color.white, v == 2 ? .24f : .43f);
-            float phase = Mathf.InverseLerp(-rise, tail, age);
             foreach (var m in mats)
             {
                 m.SetVector("_Pulse", new Vector4(a, v, phase, kind));

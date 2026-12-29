@@ -19,6 +19,21 @@ namespace OZGL4.Monsters
         readonly Func<float> roll;
         bool forced;
         internal bool SecondPhase => memory.SecondPhase;
+        BossMovePicker moves;
+
+        internal BossTurn Prepare(int round, MonsterCondition state)
+        {
+            moves ??= new BossMovePicker(actor.Source.Record.grade == MonsterGrade.FinalBoss);
+            return moves.Prepare(actor, round, state, memory, player.MaxMp, roll);
+        }
+
+#if UNITY_EDITOR
+        internal void Rehearse(BossMove move)
+        {
+            moves ??= new BossMovePicker(actor.Source.Record.grade == MonsterGrade.FinalBoss);
+            moves.Rehearsal = move;
+        }
+#endif
 
         internal static EncounterBossPattern Attach(MonsterTurnPlanner slot, DataManager db, PlayerStatus player)
         {
@@ -56,6 +71,11 @@ namespace OZGL4.Monsters
 
         MonsterActionRecord Choose(int round)
         {
+            if (moves?.Current is { } turn)
+            {
+                memory.SupportingAttack = turn.ExtraStrike;
+                memory.AfterBreath = turn.Breath;
+            }
             var key = memory.Choose(round, actor.Unit.CurrentHp, actor.Guard, actor.PowerTurns,
                 actor.ReflectTurns, actor.ItemUses, forced, roll, null, player.MaxMp, actor.HideIn);
             return actor.Source.ByKey(key);

@@ -15,7 +15,10 @@ namespace GameLab.UI
         Camera view;
         BattleHud.Anchor[] targets;
         SkinnedMeshRenderer[][] bodies;
+        MeshRenderer[][] ornaments;
+        CapsuleCollider[] shapes;
         int active = -1;
+        internal bool Hovered(int index) => active >= 0 && targets[active].id == index;
         float opacity;
 
         internal BattleMonsterFocus(Shader shader)
@@ -30,9 +33,20 @@ namespace GameLab.UI
             view = camera;
             targets = actors;
             bodies = new SkinnedMeshRenderer[actors?.Length ?? 0][];
+            ornaments = new MeshRenderer[bodies.Length][];
+            shapes = new CapsuleCollider[bodies.Length];
+            bool escort = bodies.Length > 1 && actors[1].feet &&
+                actors[1].feet.TryGetComponent<OZGL4.Monsters.BossCompanion>(out _);
             for (int i = 0; i < bodies.Length; i++)
-                bodies[i] = actors[i].feet ? actors[i].feet.GetComponentsInChildren<SkinnedMeshRenderer>() :
+            {
+                var feet = actors[i].feet;
+                bool companion = feet && feet.TryGetComponent<OZGL4.Monsters.BossCompanion>(out _);
+                bodies[i] = feet ? feet.GetComponentsInChildren<SkinnedMeshRenderer>(escort || companion) :
                     System.Array.Empty<SkinnedMeshRenderer>();
+                if (!companion) continue;
+                ornaments[i] = feet.GetComponentsInChildren<MeshRenderer>(true);
+                if (bodies[i].Length == 0) feet.TryGetComponent(out shapes[i]);
+            }
         }
 
         internal void Release()
@@ -62,6 +76,11 @@ namespace GameLab.UI
             for (int i = 0; i < bodies.Length; i++)
             {
                 if (!targets[i].isTargetable || !targets[i].feet) continue;
+                if (shapes[i] && shapes[i].Raycast(ray, out var touch, nearest))
+                {
+                    nearest = touch.distance;
+                    hit = i;
+                }
                 foreach (var skin in bodies[i])
                 {
                     if (!Visible(skin) || !skin.bounds.IntersectRay(ray, out float entry) || entry >= nearest) continue;
@@ -105,6 +124,7 @@ namespace GameLab.UI
         sealed class Silhouette
         {
             public SkinnedMeshRenderer[] parts;
+            public MeshRenderer[] props;
             public Material material;
         }
 
@@ -129,11 +149,16 @@ namespace GameLab.UI
             using (var pass = graph.AddRasterRenderPass<Silhouette>("Monster silhouette", out var data))
             {
                 data.parts = bodies[active];
+                data.props = ornaments[active];
                 data.material = ink;
                 pass.SetRenderAttachment(mask, 0);
                 pass.SetRenderAttachmentDepth(camera.activeDepthTexture, AccessFlags.Read);
                 pass.SetRenderFunc(static (Silhouette draw, RasterGraphContext ctx) =>
                 {
+                    if (draw.props != null)
+                        foreach (var prop in draw.props)
+                            if (prop && prop.isVisible && prop.enabled && prop.gameObject.activeInHierarchy)
+                                ctx.cmd.DrawRenderer(prop, draw.material, 0, 0);
                     foreach (var part in draw.parts)
                     {
                         if (!Visible(part)) continue;

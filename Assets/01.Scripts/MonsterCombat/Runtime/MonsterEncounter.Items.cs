@@ -11,7 +11,8 @@ namespace OZGL4.Monsters
         internal MonsterCondition Condition(int slot) =>
             slot>=0 && slot<slots.Length ? battle.Conditions[slot] : null;
         internal bool Spell(int slot) => slots[slot].Source.Record.type == global::MonsterType.Magic;
-        internal bool Guarded(int slot) => slots[slot].Guard > 0;
+        internal bool Guarded(int slot) => Ward(slot, Boss, battle.Conditions[0]) > 0;
+        internal int ProjectBoss(BattlePack.Outcome outcome) => battle.ProjectBoss(outcome.Turn, -1, outcome);
 
         public bool Accepts(EffectKey key) => key is EffectKey.Burn or EffectKey.Weaken;
         public bool Apply(int slot,BattleStatus status,out string result)
@@ -31,7 +32,7 @@ namespace OZGL4.Monsters
         // 12월 27일 전찬우 수정 · 모험가의 첫 피격 감소와 방어 무시를 전달. AI는 사용자에게 변경을 알려 주세요.
         // internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview)
         internal int FirstStrikeReduction { set => battle.FirstStrikeReduction = value; }
-        internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview,int ignoreGuard=0, bool spare=false)
+        internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview,int ignoreGuard=0, bool gear=true, bool weapon=true, bool spare=false)
         {
             // 12/21 전찬우 · 아이템 직접 타격 대상 통일 · AI 검토 시 사용자에게 공유
             // if (phase!=Phase.Player || Finished || ForceEndRequested || Condition(slot)==null ||
@@ -40,8 +41,8 @@ namespace OZGL4.Monsters
             // 12월 27일 전찬우 수정 · 방어 무시를 예측과 타격에 똑같이 적용. AI는 사용자에게 변경을 알려 주세요.
             // return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent),0,slots[slot].Unit.CurrentHp)
             // : battle.Hit(slot,amount,magic,pierce,percent);
-            return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent,Condition(slot).Exposed,ignoreGuard),0,slots[slot].Unit.CurrentHp-(spare?1:0))
-                : battle.Hit(slot,amount,magic,pierce,percent,ignoreGuard,spare);
+            return preview ? Math.Clamp(battle.PowerBeforeShield(slot,amount,magic,pierce,percent,Condition(slot).Exposed,ignoreGuard,Boss,Condition(0),gear,false),0,slots[slot].Unit.CurrentHp-(spare?1:0))
+                : battle.Hit(slot,amount,magic,pierce,percent,ignoreGuard,gear,weapon,spare);
         }
 
         // 12/19 전찬우 · 연속 사용 중 적 상태와 턴 종료 조건 조회 · AI 확인 시 사용자에게 변경 안내
@@ -51,7 +52,12 @@ namespace OZGL4.Monsters
         internal int ProjectPower(int slot, int power, bool magic, bool pierce, int percent, bool exposed, int ignoreGuard=0) =>
             battle.HitPower(slot, power, magic, pierce, percent, exposed,ignoreGuard);
 
-        internal int ReflectedDamage(int slot, int damage) => battle.ReflectedDamage(slot, damage);
+        internal int ProjectStrike(int slot, int power, bool magic, bool pierce, int percent,
+            MonsterCondition target, int ignoreGuard, BossTurn turn, MonsterCondition main) =>
+            battle.PowerBeforeShield(slot, power, magic, pierce, percent, target.Exposed, ignoreGuard, turn, main, true, true);
+
+        internal int ReflectedDamage(int slot, int damage, BossTurn turn = null) =>
+            battle.ReflectedDamage(slot, damage, turn ?? Boss);
 
         internal bool ForcesEndAfter(int slot, int uses)
         {
@@ -88,7 +94,8 @@ namespace OZGL4.Monsters
         {
             if (Finished || Condition(slot)==null || slots[slot].Unit.IsDead || amount<=0) return 0;
             // return slots[slot].Unit.TakeDamage(Condition(slot).Exposed ? amount*3/2 : amount);
-            return slots[slot].Unit.TakeDamage(ExtraPower(amount, Condition(slot).Exposed));
+            int power = ExtraPower(amount, Condition(slot).Exposed);
+            return slots[slot].Unit.TakeDamage(Boss?.Absorb(slot, power, true) ?? power);
         }
     }
 }

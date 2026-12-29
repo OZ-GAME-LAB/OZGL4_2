@@ -16,7 +16,7 @@ namespace GameLab.UI
         public RawImage markTemplate, echoBar, flight;
         public TMP_Text echoName, echoValue;
 
-        enum Mark { None, Echo, Rage, Bottles, Spent, Lucky, Locked }
+        enum Mark { None, Echo, Rage, Bottles, Spent, Lucky, Locked, Vine = 8, Root }
         readonly struct State
         {
             internal readonly Mark kind;
@@ -34,11 +34,13 @@ namespace GameLab.UI
             internal readonly Dictionary<BagItem,State> items=new();
             internal readonly Dictionary<BagItem,int> lucky=new();
             internal int echo, fury;
+            internal BagItem rootGear;
 
             internal void Read(BattlePack pack,Dictionary<int,EffectKey> effects)
             {
                 items.Clear();
                 lucky.Clear();
+                rootGear=pack.RootGear;
                 echo=pack.Echo;
                 fury=pack.Fury;
                 var inventory=pack.Inventory.Items;
@@ -48,6 +50,11 @@ namespace GameLab.UI
                     if(!effects.TryGetValue(record.id,out var key))effects[record.id]=key=record.Effect;
                     if(key==EffectKey.GamblerDie && !pack.Spent(item) && pack.ChosenWeapon(item) is { } chosen)
                         lucky[chosen]=lucky.TryGetValue(chosen,out int n)?n+1:1;
+                    if (pack.IsBound(item))
+                    {
+                        items[item] = new State(Mark.Vine);
+                        continue;
+                    }
                     if(record.FamilyId==11007 && !pack.IsBerserker)items[item]=new State(Mark.Rage,pack.Rage(item));
                     else if(key==EffectKey.RemedyPouch)items[item]=new State(Mark.Bottles,item.Bottles);
                     else if(key==EffectKey.SealedPact)items[item]=new State(Mark.Locked);
@@ -70,7 +77,7 @@ namespace GameLab.UI
             Color original;
             Mark kind;
             int count,previous;
-            float changed;
+            float changed, opened = -1;
 
             internal Stamp(RawImage template,Material material)
             {
@@ -82,9 +89,10 @@ namespace GameLab.UI
 
             internal void Hide()
             {
-                if(owner && kind==Mark.Spent)owner.icon.color=original;
+                if(owner && kind is Mark.Spent or Mark.Vine)owner.icon.color=original;
                 if(image)image.gameObject.SetActive(false);
                 kind=Mark.None;
+                opened=-1;
                 owner=null;
                 source=null;
             }
@@ -114,8 +122,21 @@ namespace GameLab.UI
                 return point;
             }
 
+            internal bool Opening(BagItemView view, bool reduced)
+            {
+                if (kind != Mark.Vine || reduced || view != owner || view.entry.source != source)
+                    return false;
+                if (opened < 0) opened = Time.unscaledTime;
+                float progress = (Time.unscaledTime - opened) / .51f;
+                if (progress >= 1) return false;
+                view.icon.color = original;
+                ink.SetVector(Params, new Vector4((int)Mark.Vine, progress, .44f * (1 - progress), 0));
+                return true;
+            }
+
             internal void Draw(BagItemView view,State state,bool upper,bool reduced)
             {
+                opened=-1;
                 bool fresh=owner!=view || source!=view.entry.source || kind!=state.kind;
                 if(fresh){
                     Hide();
@@ -136,8 +157,27 @@ namespace GameLab.UI
                 if(kind==Mark.Spent)
                     view.icon.color=Color.Lerp(original,new Color(.54f,.53f,.53f,1),Mathf.SmoothStep(0,1,age/.21f));
                 var area=((RectTransform)view.transform).rect.size;
+                if (kind == Mark.Vine)
+                {
+                    // Only cover occupied squares. A concave item may have another item in its notch.
+                    bool solid = view.entry.cells == null ||
+                        view.entry.cells.Length == view.entry.size.x * view.entry.size.y;
+                    float cell = Mathf.Min(view.owner.Pitch, Mathf.Min(area.x, area.y));
+                    Vector2 size = solid ? area : Vector2.one * cell;
+                    var wrap = image.rectTransform;
+                    wrap.sizeDelta = size;
+                    wrap.localScale = Vector3.one;
+                    wrap.anchoredPosition = solid ? Vector2.zero :
+                        Corner(view.entry, area, view.owner.CellStep, true, cell * .5f);
+                    label.gameObject.SetActive(false);
+                    view.icon.color = Color.Lerp(original, new Color(.58f,.66f,.56f,original.a),
+                        Mathf.SmoothStep(0,1,age/.27f));
+                    ink.SetVector(Params,new Vector4((int)kind,0,age,0));
+                    ink.SetVector(Shape,new Vector4(size.x,size.y,cell,1));
+                    return;
+                }
                 bool words=kind==Mark.Rage && area.x>86;
-                bool corner=kind is Mark.Spent or Mark.Locked or Mark.Lucky;
+                bool corner=kind is Mark.Spent or Mark.Locked or Mark.Lucky or Mark.Root;
                 bool multiple=kind==Mark.Lucky && count>1;
                 float width=kind==Mark.Rage?(words?81:52):kind==Mark.Bottles?74:multiple?34:21;
                 float ratio=corner?Mathf.Clamp(view.owner.Pitch/49,.83f,1):Mathf.Min(1,(area.x-1)/width);
@@ -161,6 +201,7 @@ namespace GameLab.UI
             }
         }
 
+        Stamp rootMark;
         readonly Dictionary<BagItemView,Stamp> slots=new();
         readonly Dictionary<int,EffectKey> effects=new();
         readonly Frame live=new();
@@ -324,6 +365,8 @@ namespace GameLab.UI
             travelCount=amount;
         }
 
+        internal BagItem PendingVine { get; set; }
+
         internal void Tick(bool visible,bool casting,bool showingRelay)
         {
             if(pack==null || !grid)return;
@@ -333,7 +376,7 @@ namespace GameLab.UI
             }
             float now=Time.unscaledTime;
             Header(visible,now);
-            BagItemView origin=null;
+            BagItemView origin=null, marked=null;
             var views=grid.Items;
             for(int i=0;i<views.Count;i++){
                 var view=views[i];
@@ -363,12 +406,26 @@ namespace GameLab.UI
                     if(star==null)stars.Add(view,star=new Stamp(markTemplate,Ink()));
                     star.Draw(view,new State(Mark.Lucky,count),current.items.ContainsKey(item),Reduced);
                 }else star?.Hide();
+                if (current.rootGear == item) marked = view;
                 if(item==traveller)origin=view;
+                if (stamp != null && (!current.items.TryGetValue(item, out var next) || next.kind != Mark.Vine)
+                    && stamp.Opening(view, Reduced)) continue;
+                if (item == PendingVine)
+                {
+                    stamp?.Hide();
+                    continue;
+                }
                 if(current.items.TryGetValue(item,out var state)){
                     if(stamp==null)slots.Add(view,stamp=new Stamp(markTemplate,Ink()));
                     stamp.Draw(view,state,false,Reduced);
                 }else stamp?.Hide();
             }
+            if (marked)
+            {
+                rootMark ??= new Stamp(markTemplate, Ink());
+                rootMark.Draw(marked, new State(Mark.Root), true, Reduced);
+            }
+            else rootMark?.Hide();
             Travel(origin,now);
         }
 
@@ -428,6 +485,9 @@ namespace GameLab.UI
             grid=null;
             root=null;
             traveller=null;
+            rootMark?.Release();
+            rootMark = null;
+            live.rootGear = null;
             live.items.Clear();
             effects.Clear();
             live.lucky.Clear();

@@ -74,7 +74,59 @@ Shader "GameLab/UI/BattleBagStatus"
              float3 inkDark=float3(.085,.046,.036),gold=float3(1,.835,.53),whiteHot=float3(1,.954,.82);
              float a=saturate(age*5);
              float beat=4*a*(1-a);
-             if(m>6.5){
+             if(m>8.5){
+                float d=length(p);
+                cover(o,inkDark,ink(d-10));
+                cover(o,brass((p.y-p.x)*.09),ink(d-9));
+                cover(o,float3(.038,.15,.11),ink(d-7.7));
+                float tick=min(sline(p,float2(-4,0),float2(-1,-3)),sline(p,float2(-1,-3),float2(4,3.5)));
+                cover(o,float3(.69,1,.78),ink(tick-1.12));
+             }else if(m>7.5){
+                // Two brambles draw in from opposite corners, then clasp over the item.
+                // Work in cell space so a two-cell shield keeps the same line weight.
+                float2 q=p*(54/max(1,clock));
+                float2 edge=wh*(27/max(1,clock));
+                float2 axis=normalize(edge);
+                float diag=length(edge);
+                float clasp=smoothstep(.17,.42,age);
+                [unroll]for(int stem=0;stem<2;stem++){
+                  float flip=stem==0?1:-1;
+                  float2 w=float2(q.x,q.y*flip);
+                  float2 v=float2(dot(w,axis),dot(w,float2(-axis.y,axis.x)));
+                  float u=v.x/diag;
+                  float height=2.28*sin(v.x*.24+flip*1.7)*(1-u*u);
+                  float y=v.y-height;
+                  float f=smoothstep(-.08,.055,(age-stem*.045)*3.5-1+abs(u));
+                  float k=1-smoothstep(.84,1,abs(u));
+                  float radius=(2.91-.68*abs(u)+.32*sin(v.x*1.43))*k*f;
+                  float vein=abs(y)-radius;
+                  float emerge=f*k;
+                  cover(o,float3(.018,.034,.02),ink(vein-1.18)*emerge);
+                  cover(o,float3(.13,.234,.112),ink(vein)*emerge);
+                  cover(o,float3(.35,.55,.19),ink(vein+.75)*emerge);
+                  cover(o,float3(.83,.92,.45),ink(abs(y-.86)-.38)*ink(vein)*emerge);
+                  float h=abs(v.x)+stem*3;
+                  float leaf=frac((h-6)*.057)*17.54-8.77;
+                  float2 tip=float2(leaf,-flip*y*sign(v.x));
+                  float l=saturate(tip.y/7.6);
+                  float width=(1.92-.99*l)*sin(l*3.14159);
+                  float d=abs(tip.x+4.6*l*l+1.2*l)-width;
+                  float a=emerge*smoothstep(0,2,tip.y)*(1-smoothstep(6.6,8,tip.y));
+                  cover(o,float3(.025,.064,.032),ink(d-1.02)*a);
+                  cover(o,lerp(float3(.34,.57,.21),gold,l),ink(d)*a);
+                }
+                float2 lockAt=q/max(.02,clasp);
+                float disk=length(lockAt);
+                cover(o,inkDark,ink(disk-10.65)*clasp);
+                cover(o,brass((lockAt.y-lockAt.x)*.081),ink(disk-9.44)*clasp);
+                cover(o,float3(.042,.109,.069),ink(disk-8.34)*clasp);
+                float release=smoothstep(0,.19,n);
+                float2 hoop=lockAt-float2(-1.5,1.8)*release;
+                float shackle=length(float2(hoop.x,max(hoop.y-2,0)));
+                float latch=min(max(abs(shackle-3),-hoop.y+release*(hoop.x>0?2:-2)),boxDistance(lockAt+float2(0,2),4,3,1));
+                cover(o,gold,ink(latch-.7)*clasp);
+                cover(o,inkDark,ink(length(lockAt+float2(0,2))-1.24)*clasp);
+             }else if(m>6.5){
                 float2 start=_PulseSpec.xy, end=_PulseSpec.zw;
                 float2 axis=normalize(end-start+float2(.001,.001));
                 float2 crosswise=float2(-axis.y,axis.x);

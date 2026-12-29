@@ -9,11 +9,17 @@ namespace OZGL4.BattleCore
         public readonly string Action;     // 행동 이름 (공격, 방어, 회복 ...)
         public readonly int PlayerDamage;  // 이 행동으로 플레이어 HP가 깎인 양 (방어도에 막힌 양 제외)
 
+        internal readonly Monsters.MonsterActionResolver.Step Ticket;
+
+        internal EnemyTurnStep(int slot, string action, int playerDamage, Monsters.MonsterActionResolver.Step ticket)
+            : this(slot, action, playerDamage) => Ticket = ticket;
+
         public EnemyTurnStep(int slot, string action, int playerDamage)
         {
             Slot = slot;
             Action = action;
             PlayerDamage = playerDamage;
+            Ticket = null;
         }
     }
 

@@ -85,6 +85,10 @@ namespace OZGL4.BattleCore
             public int Block { get; internal set; }
             public int Echo { get; internal set; }
             // public bool? AutoDrink { get; internal set; }
+            internal readonly BossTurn Turn;
+            internal int? BossIncoming;
+            // Keep recoil separate from heals, item costs and the next enemy action.
+            internal int RecoilLoss, RecoilBlocked;
             public bool ForcedEnd { get; internal set; }
 
             internal Outcome(BattlePack pack, BagItem weapon, int denominator)
@@ -95,13 +99,14 @@ namespace OZGL4.BattleCore
                 foreach (var enemy in pack.battle.Enemies)
                     targets[enemy.Slot] = new TargetForecast(enemy.Hp, pack.Condition(enemy.Slot));
                 Targets = targets;
+                Turn = pack.enemies.Boss?.Copy();
                 Hp = pack.actor.CurrentHp;
                 Mp = pack.actor.CurrentMp;
                 Block = pack.actor.CurrentBlock;
                 Echo = pack.echo;
             }
 
-            public bool Finished => Hp == 0 || !Targets.Any(t => t.Hp > 0);
+            public bool Finished => Hp == 0 || (Turn != null ? Targets[0].Hp == 0 : !Targets.Any(t => t.Hp > 0));
 
             internal bool CompleteStep(StepForecast step, int echo, MonsterEncounter encounter)
             {
@@ -221,9 +226,16 @@ namespace OZGL4.BattleCore
             var target = projection.Targets[slot];
             target.Hit(damage, true);
             if (target.Hp > 0)
+                ProjectRecoil(enemies.ReflectedDamage(slot, damage, projection.Turn));
+        }
+
+        void ProjectRecoil(int reflected)
+        {
+            if (reflected > 0)
             {
-                int reflected = enemies.ReflectedDamage(slot, damage);
                 int absorbed = Math.Min(projection.Block, reflected);
+                projection.RecoilBlocked += absorbed;
+                projection.RecoilLoss += Math.Min(projection.Hp, reflected - absorbed);
                 projection.Block -= absorbed;
                 projection.Hp = Math.Max(0, projection.Hp - (reflected - absorbed));
                 // 12월 27일 전찬우 수정 · 연계 도중 반사 피해로 소모된 장막도 예측에 반영. AI는 사용자에게 변경을 알려 주세요.

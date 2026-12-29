@@ -90,6 +90,9 @@ namespace OZGL4.Monsters
                 hud = FindFirstObjectByType<BattleHud>();
             if (!hud || !hud.isActiveAndEnabled || hud.gameObject.scene != gameObject.scene)
                 return;
+            // Phase two is positioned in BattleHud with the full warning and all target bounds.
+            if (hud.UsesBossLayout)
+                return;
             var area = ((RectTransform)hud.transform).rect;
             var bag = hud.panel.bagSlot;
             float left = bag && bag.gameObject.activeInHierarchy ? bag.anchoredPosition.x + BattleHud.PlateSize(bag).x + 14.4f : 12;
