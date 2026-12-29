@@ -38,6 +38,10 @@ namespace OZGL4.Monsters
         internal AnimationClip HatchPose => moveArt ? moveArt.uncoil : null;
         int revealed;
         // Input stays locked across the phase cut. That lock must not shorten the next cast.
+        internal GameLab.UI.UiRoot MotionUi { get; set; }
+        internal float ActionSpeed => MotionUi ? MotionUi.AttackSpeed : 1f;
+        internal float MotionStep(float untilHit, float dt) =>
+            dt * GameLab.UI.BattlePace.Around(ActionSpeed, untilHit, dt);
         internal System.Func<bool> ReducePatternMotion;
         bool Quiet => ReducePatternMotion?.Invoke() == true;
 
@@ -303,6 +307,7 @@ namespace OZGL4.Monsters
                 if (!unit || !unit.TryGetComponent<MonsterAppearance>(out var view)) continue;
                 // view.SetGround(ground.position.y);
                 float height = GroundAt(unit.transform.position);
+                view.MotionStage = this;
                 view.SetGround(height);
                 view.IdlePhase = enemy.Slot switch { 1 => .34f, 2 => .69f, _ => 0f };
                 var hands = view.TwoHandCast || (view.TryGetComponent<MonsterSpeedProfile>(out var p) &&
@@ -801,7 +806,7 @@ namespace OZGL4.Monsters
                         yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact, profile, variant);
                     else if (role == null && action == MonsterActionKey.Attack && (unit.Type != MonsterType.Magic || hands == null))
                         // yield return motion.ShowStrike(unit, target);
-                        yield return motion.ShowStrike(unit, target, Contact);
+                        yield return motion.ShowStrike(unit, target, Contact, ActionSpeed);
                     else
                         // yield return spells.Play(unit, view, hands, action, recipient, target, role);
                         yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact);

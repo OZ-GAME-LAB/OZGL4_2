@@ -213,6 +213,15 @@ namespace GameLab.UI
             active?.mode=="danger" || previewHP>0 && previewHP<=14;
         internal bool FirstLoot => Run ? Run.FirstVictory : wins<=1;
 
+        // 같은 화면에서 장비를 고르거나 거래할 때는 원래 시간을 쓴다.
+        internal bool TimedTransition(string from, string to) => (from, to) switch
+        {
+            ("map", "shop" or "rest") or ("shop", "map") or ("rest", "forge") => true,
+            ("map", "battle") => Routes && Routes.Selected?.Type == Dungeon.NodeType.Fight,
+            (_, "codex") or ("codex", _) => from != to,
+            _ => false
+        };
+
         void Switch(UiExample next,BagItem item=null,bool selling=false)
         {
             headers?.Finish();
@@ -230,7 +239,9 @@ namespace GameLab.UI
             }
             if(next.screen=="forge" && (!CanReturn || active?.screen is not ("bag" or "settings")))forgeFromBag=false;
             var panel=System.Array.Find(panels,p=>p.screenId==next.screen);
-            var fire=!root.reduceMotion && active?.screen=="rest" && next.screen=="forge"
+            bool timed=navigate && TimedTransition(previous,next.screen);
+            bool skip=timed && root.SkipTransition;
+            var fire=!skip && active?.screen=="rest" && next.screen=="forge"
                 ?panel.GetComponentInChildren<ForgeArrival>(true):null;
             var camp=fire && fire.Ready?currentPanel.GetComponent<CanvasGroup>():null;
             // 휴식처는 마력 부여 입장 연출이 끝날 때까지 이전 패널을 함께 보여 준다.
@@ -238,7 +249,7 @@ namespace GameLab.UI
 
             var binding = navigate && active.screen == "codex" ? currentPanel.GetComponent<CodexBinding>() : null;
             bool openingShop = rehearsal && !hadBag && !root.reduceMotion && next.screen == "shop" && previous != "settings";
-            if (navigate && active.screen != "reward" && !binding && !camp && !openingShop) root.ShowTransition();
+            if (navigate && active.screen != "reward" && !binding && !camp && !openingShop) root.ShowTransition(timed);
             searchQuery = query;
             AfterChange();
 
@@ -251,7 +262,8 @@ namespace GameLab.UI
 
             ShowPlace(previous);
             if (camp) { fire.Begin(this, camp); return; }
-            PlayEntrance(binding, navigate || first, hadBag, openingShop);
+            if (!skip) PlayEntrance(binding, navigate || first, hadBag, openingShop, timed);
+            else if (binding) binding.Open(root);
         }
 
         void ReplacePanel(UiPanel panel, UiExample next, bool keepPrevious)
@@ -270,11 +282,11 @@ namespace GameLab.UI
             RenderScreen(currentPanel, active);
         }
 
-        void PlayEntrance(CodexBinding binding, bool entering, bool hadBag, bool openingShop)
+        void PlayEntrance(CodexBinding binding, bool entering, bool hadBag, bool openingShop, bool timed)
         {
             if (binding) binding.Open(root);
             else if (entering && currentPanel.TryGetComponent<UiEntrance>(out var entrance))
-                entrance.Play(root);
+                entrance.Play(root, timed ? root.TransitionRate : 1f);
 
             // 상점 첫 진입은 지도와 동기화. 정리·거래·성장 전환 시 재등장 방지
             if (!Routes || root.reduceMotion || hadBag) return;
@@ -368,8 +380,15 @@ namespace GameLab.UI
             if(!Run && forge && forge.Busy)return;
             if (active?.screen == "settings")
             {
+                bool reset = options && (options.Changed || settingsSnapshot != (root.muted,root.volume,fullscreen));
                 (root.muted, root.volume, fullscreen) = settingsSnapshot;
                 root.DismissSound();
+                if (reset)
+                {
+                    options.Revert(fullscreen, Aspect());
+                    SettingsReturn(true);
+                    return;
+                }
             }
             else if(Current=="title/exit" || Current=="battle/menu")root.DismissSound();
             if (Run && Run.Back(Current, active?.screen)) return;

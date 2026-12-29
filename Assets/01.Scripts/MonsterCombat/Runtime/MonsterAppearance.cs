@@ -264,6 +264,7 @@ namespace OZGL4.Monsters
         internal Vector3 HudTravel => facing
             ? Vector3.ProjectOnPlane(facing.position - transform.position, Vector3.up)
             : Vector3.zero;
+        internal ChaTierView MotionStage { get; set; }
         internal bool Reacting => pose == Pose.Hit || pose == Pose.Death;
 
         KnightVeil knight;
@@ -731,7 +732,13 @@ namespace OZGL4.Monsters
         // {
         //     if (!HoldingRiposte || Dying) AdvancePose(Time.deltaTime);
         // }
-        void LateUpdate() => AdvancePose(Time.deltaTime);
+        void LateUpdate()
+        {
+            // 피격의 첫 멈춤과 사망 연출은 그대로 두고 반격을 기다리는 뒷부분만 줄인다.
+            float rate = pose == Pose.Hit && MotionStage
+                ? GameLab.UI.BattlePace.After(MotionStage.ActionSpeed, elapsed) : 1f;
+            AdvancePose(Time.deltaTime * rate);
+        }
 
         void AdvancePose(float delta)
         {

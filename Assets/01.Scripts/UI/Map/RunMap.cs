@@ -89,6 +89,9 @@ namespace GameLab.UI
         Action<MapNode> choose;
         float topY, goalY, velocity, elapsed, entryTime;
         bool dragging, reduce;
+        TransitionClock travelClock;
+        bool SkipTravel => reduce || root && root.SkipTransition &&
+            selected?.Type is NodeType.Shop or NodeType.Rest or NodeType.Fight;
         const float OpenTime = .86f;
         float scrollAge;
         Vector2 paperOrigin;
@@ -291,7 +294,8 @@ namespace GameLab.UI
             pending = selected;
             entryTime = 0;
             goalY = Target(pending.Floor);
-            if (reduce) Arrive();
+            if (SkipTravel) { Arrive(); return; }
+            travelClock=RunMapGate.TravelClock(root, selected.Type, TravelTime, vista.Focus.x);
         }
 
         void Arrive()
@@ -304,8 +308,8 @@ namespace GameLab.UI
                 Display(map, choose, reduce);
                 return;
             }
-            if (reduce) map.Select(node);
-            else gate.Enter(this, map, node, entryTime, TravelTime);
+            if (SkipTravel) map.Select(node);
+            else gate.Enter(this, map, node, entryTime, TravelTime, travelClock);
         }
 
         protected override void OnDisable()
@@ -361,7 +365,7 @@ namespace GameLab.UI
             elapsed += dt;
             if (Entering)
             {
-                if (Mathf.Abs(topY - goalY) < 6 && scrollAge >= .51f) entryTime += dt;
+                if (Mathf.Abs(topY - goalY) < 6 && scrollAge >= .51f) entryTime += travelClock.Step(dt);
                 if (entryTime >= TravelTime * .18f) { Arrive(); return; }
             }
             if (!dragging && topY != goalY)

@@ -251,6 +251,13 @@ namespace OZGL4.Monsters
                 return;
             }
             float delta = Time.deltaTime;
+            if (!reduced && stage && stage.ActionSpeed > 1f)
+            {
+                // 불비의 첫 명중부터 마지막 명중까지는 원래 연타 간격을 유지한다.
+                bool falling = RainShots > 1 && age >= DropContact(0) * duration &&
+                    age < DropContact(RainShots - 1) * duration;
+                if (!falling) delta = stage.MotionStep(ContactAt * duration - age, delta);
+            }
             Elapsed += delta;
             if (!reduced && Move == Wing && Ally == BossAlly.None && Phase < .965f)
             {

@@ -61,7 +61,7 @@ namespace GameLab.UI.Details
             Label(1, "Setting 1", "Detail 1");
             Label(2, "Reduce motion", "Motion detail");
             frame.AtHeight(opt.switches[3], a);
-            frame.AtHeight(opt.switches[4], c);
+            frame.AtHeight(opt.switches[4], b);
             frame.AtHeight(Field<RectTransform>(page, "Gold leaf"), (a + b) * .5f);
             frame.AtHeight(Field<RectTransform>(page, "Motion line"), (b + c) * .5f);
             // The first emblem includes its foot. The second is a bare display, so it
@@ -75,24 +75,16 @@ namespace GameLab.UI.Details
             frame.AtHeight(outline, frame.Y(outline) + b - frame.Y(Field<RectTransform>(outline, "Screen rim")));
             for (int j = 0; j < 3; j++)
                 frame.AtHeight(Field<RectTransform>(page, "Motion bar " + j), c + (1 - j) * 10);
-            Fit(ratio, 26.5f, 17);
-            ratio.color = Honey;
-            // The read-only digits sit on the same axis as the two real buttons.
-            ratio.rectTransform.anchoredPosition += At(-.8f, 0);
-            frame.AtHeight(ratio, b + 14.8f);
-            // Dimensions are read from the very viewport used by UiShowcase.Aspect.
-            // No resolution setter and no fullscreen or display API calls here.
-            var detailText = Field<TMP_Text>(page, "Detail 1");
-            var pixels = Text(ratio.transform, "Viewport pixels", detailText, 174, 29, 19.5f, Quiet, 0, -33.5f);
+            // 화면 비율과 픽셀 수는 전체 화면 설명에 함께 표시한다.
+            frame.AtHeight(ratio, a - 22);
             int previousWidth = -1, previousHeight = -1;
             Listen(ratio, first =>
             {
                 int w = UnityEngine.Screen.width, h = UnityEngine.Screen.height;
-                if (!first && w == previousWidth && h == previousHeight)
-                    return;
+                if (!first && w == previousWidth && h == previousHeight) return;
                 previousWidth = w;
                 previousHeight = h;
-                pixels.text = w > 0 && h > 0 ? w + " × " + h : "";
+                if (w > 0 && h > 0) opt.ShowResolution(w, h);
             });
         }
 

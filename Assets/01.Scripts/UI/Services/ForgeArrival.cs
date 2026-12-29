@@ -100,9 +100,14 @@ namespace GameLab.UI
             face.rectTransform.anchoredPosition = home;
         }
 
+        TransitionClock timeline;
+        VisitStage visit;
         internal void Begin(UiShowcase ui, CanvasGroup previous)
         {
             camp = previous;
+            visit = ui.visits;
+            timeline = new TransitionClock(root.TransitionRate, Duration,
+                (.16f*Duration,.45f*Duration,.30f), (WaveStart,WaveStart+WaveSpan,.54f));
             basis = room.rectTransform.anchoredPosition;
             SavePortrait(etching);
             material = plate;
@@ -166,8 +171,9 @@ namespace GameLab.UI
         internal void Advance(float dt)
         {
             if (!arriving) return;
-            age += dt;
-            if (age >= Duration || root.reduceMotion || !Bag.isActiveAndEnabled)
+            age += timeline.Step(dt);
+            if (visit && visit.isActiveAndEnabled) visit.SampleArrival(VisitStage.WalkDuration + age);
+            if (age >= Duration || root.SkipTransition || !Bag.isActiveAndEnabled)
             {
                 // 화면이 닫히는 중에는 형제 순서를 바꿀 수 없다. 입장이 끝난 경우에만 궤적을 맨 앞으로 보낸다.
                 if (orbit.gameObject.activeInHierarchy) orbit.transform.SetAsLastSibling();

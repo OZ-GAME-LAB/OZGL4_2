@@ -8,8 +8,9 @@ namespace GameLab.UI
     // The HUD owns the instances and the material. The combat layer supplies the actual result.
     sealed class BattleNumbers
     {
-        const int Capacity=8;
+        const int Capacity=12;
         readonly CanvasGroup layer;
+        readonly Rect[] nameplates;
         readonly Material ink;
         readonly Entry[] entries=new Entry[Capacity];
 
@@ -17,7 +18,7 @@ namespace GameLab.UI
         {
             public TMP_Text label;
             public BattleValue kind;
-            public float time,duration;
+            public float time,duration,halfWidth;
             public bool minimal;
             public Vector2 origin,offset;
             public bool Active=>time<duration;
@@ -35,9 +36,10 @@ namespace GameLab.UI
             return new AnimationCurve(keys);
         }
 
-        public BattleNumbers(CanvasGroup parent,TMP_Text source,TMP_FontAsset font)
+        public BattleNumbers(CanvasGroup parent,TMP_Text source,TMP_FontAsset font,Rect[] occupied)
         {
             layer=parent;
+            nameplates=occupied;
             layer.alpha=0;
             layer.interactable=layer.blocksRaycasts=false;
             ink=new Material(font.material){name="Battle ink",hideFlags=HideFlags.HideAndDontSave};
@@ -77,19 +79,32 @@ namespace GameLab.UI
         // Fan successive hits away from the same target without moving any existing numbers.
         Vector2 Offset(Entry next)
         {
-            float half=next.label.preferredWidth*.55f+6f;
+            float half=next.halfWidth;
             var bounds=((RectTransform)layer.transform).rect;
-            for(int i=0;i<Capacity;i++){
-                float x=((i+1)/2)*(i%2==0?1:-1)*Mathf.Max(55.2f,half*2);
-                var pos=next.origin+new Vector2(x,0);
-                if(pos.x<half || pos.x>bounds.width-half)continue;
-                bool free=true;
-                foreach(var other in entries){
-                    if(other==next || !other.Active)continue;
-                    var delta=other.origin+other.offset-pos;
-                    if(Mathf.Abs(delta.y)<62.4f && Mathf.Abs(delta.x)<half+other.label.preferredWidth*.55f){free=false;break;}
+            // 같은 곳의 연타는 세 개씩 펼친다. 명패를 지날 때만 옆 칸을 더 쓴다.
+            float stride=Mathf.Max(75f,half*2+13f);
+            float direction=next.origin.y-3*84f < -bounds.height+48f ? 1f : -1f;
+            for(int row=0;row<4;row++){
+                for(int column=0,usable=0;column<5 && usable<3;column++){
+                    int slot=column switch { 1=>-1, 2=>1, 3=>-2, 4=>2, _=>0 };
+                    var pos=next.origin+new Vector2(slot*stride,row*84f*direction);
+                    if(pos.x<half || pos.x>bounds.width-half || pos.y < -bounds.height+30 || pos.y > -30)continue;
+                    bool free=true;
+                    if(next.kind==BattleValue.Damage){
+                        // 위로 48, 바깥으로 13만큼 움직이는 전체 경로를 확인한다.
+                        var travel=Rect.MinMaxRect(pos.x-half-13,pos.y-26,pos.x+half+13,pos.y+74);
+                        foreach(var plate in nameplates)
+                            if(plate.width>0 && travel.Overlaps(plate)){ free=false; break; }
+                    }
+                    if(!free)continue;
+                    usable++;
+                    foreach(var other in entries){
+                        if(other==next || !other.Active)continue;
+                        var delta=other.origin+other.offset-pos;
+                        if(Mathf.Abs(delta.y)<62.4f && Mathf.Abs(delta.x)<half+other.halfWidth){free=false;break;}
+                    }
+                    if(free)return pos-next.origin;
                 }
-                if(free)return pos-next.origin;
             }
             return Vector2.zero;
         }
@@ -115,6 +130,7 @@ namespace GameLab.UI
             label.text=text;
             label.gameObject.SetActive(true);
             label.transform.SetAsLastSibling();
+            e.halfWidth=label.preferredWidth*.55f+6f;
             e.offset=Offset(e);
             layer.transform.SetAsLastSibling();
             layer.alpha=1;

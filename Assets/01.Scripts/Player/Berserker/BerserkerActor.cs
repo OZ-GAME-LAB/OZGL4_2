@@ -350,6 +350,13 @@ public sealed partial class BerserkerActor : MonoBehaviour
             rate += .334f * Ease(.018f, .161f, t) * (1 - Ease(.544f, .706f, t))
                   + .31f * tuck - .472f * roll + .36f * rise;
         }
+        if (host)
+        {
+            float contact = action == HeavyState ? Slam : action == Regular ? Cut :
+                action == Sweep ? Wave : action == Lift ? Cast : 0;
+            if (contact > 0) rate *= host.AttackRate((contact - t) * state.length);
+            else if (action == Forward || action == Back) rate *= host.TravelRate;
+        }
         actor.speed = restSpeed * rate;
     }
 

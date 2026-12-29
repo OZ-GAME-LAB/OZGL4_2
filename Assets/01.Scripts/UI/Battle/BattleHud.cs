@@ -164,7 +164,7 @@ namespace GameLab.UI
             heads=new Rect[plates.Length];
             enemyLabels=new UiWidget[plates.Length];
             for(int i=0;i<plates.Length;i++)enemyLabels[i]=panel.Find("enemy_nameplate_"+i);
-            numbers=new BattleNumbers(value,damage,panel.style.typography.title);
+            numbers=new BattleNumbers(value,damage,panel.style.typography.title,occupied);
             for(int i=0;i<targets.Length;i++){
                 int index=i;
                 targets[i].onClick.AddListener(()=>Choose(index));

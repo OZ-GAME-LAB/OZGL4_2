@@ -147,7 +147,8 @@ namespace GameLab.UI
             float zoom = .189f * Sin(swing - .386f) + .095f * Sin(main * 1.866f + .61f);
             float roll = .59f * Sin(main * .947f + 2.72f) + .218f * Cos(swing + .135f);
             float tail = deepImpact ? .161f * Ease(.041f, .116f, z) * (1 - Ease(.173f, .556f, z)) : 0;
-            float lensForce = amp * (1 - Ease(.412f, .68f, t));
+            // 카메라만 고정하고 바닥 충격파와 접촉 효과는 남긴다.
+            float lensForce = root.ScreenShake ? amp * (1 - Ease(.412f, .68f, t)) : 0f;
             var tr = lens.transform;
             FrameCamera();
             float vertical = (h * kind * y + tail * .68f * Cos(29.64f * z)) * lensForce;

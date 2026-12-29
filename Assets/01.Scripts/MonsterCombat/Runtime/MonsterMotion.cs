@@ -59,7 +59,7 @@ namespace OZGL4.Monsters
         // 12/18 전찬우 수정 · 근접 접촉 및 투사체 도착 프레임 전달
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         // internal IEnumerator ShowStrike(MonsterUnit unit, Collider target)
-        internal IEnumerator ShowStrike(MonsterUnit unit, Collider target, Action onContact = null)
+        internal IEnumerator ShowStrike(MonsterUnit unit, Collider target, Action onContact = null, float speed = 1f)
         {
             if (Busy || !target || !unit || unit.IsDead) yield break;
             int token = ++generation;
@@ -67,11 +67,11 @@ namespace OZGL4.Monsters
             try
             {
                 // yield return Play(unit, MonsterActionKey.Attack, true, target, () => false, token, true);
-                yield return Play(unit, MonsterActionKey.Attack, true, target, () => false, token, true, onContact);
+                yield return Play(unit, MonsterActionKey.Attack, true, target, () => false, token, true, onContact, speed);
                 // 12/26 전찬우 · 기본 돌진도 반격 피격 후 복귀한다. AI 검토 시 사용자에게 공유.
                 // 12/26 전찬우 · 기본 공격도 무기를 거둔 뒤 복귀 이동만 기다리도록 아래로 이동. AI 검토 시 사용자에게 공유.
                 // while (token==generation && look && look.HoldingRiposte && !look.Dying) yield return null;
-                if (token == generation) yield return Recover(token, true);
+                if (token == generation) yield return Recover(token, true, speed);
             }
             finally
             {
@@ -79,7 +79,7 @@ namespace OZGL4.Monsters
             }
         }
 
-        IEnumerator Recover(int token, bool presentation)
+        IEnumerator Recover(int token, bool presentation, float speed = 1f)
         {
             if (!presentation) yield return new WaitForSeconds(contactSeconds);
             if (token != generation) yield break;
@@ -92,7 +92,7 @@ namespace OZGL4.Monsters
             if (look && !visual)
             {
                 float start = travel + (presentation ? Time.deltaTime : contactSeconds);
-                for (float t = start; token == generation && look && t < look.FollowThrough; t += Time.deltaTime)
+                for (float t = start; token == generation && look && t < look.FollowThrough; t += Time.deltaTime * GameLab.UI.BattlePace.After(speed, t - travel))
                 {
                     if (presentation && look.Reacting) yield break;
                     look.Return(t, 0);
@@ -102,7 +102,7 @@ namespace OZGL4.Monsters
             if (!visual) yield break;
             var end = visual.localPosition;
             float duration = look ? travel + look.FollowThrough : returnSeconds;
-            for (float t = presentation ? Time.deltaTime : 0; token == generation && visual && t < duration; t += Time.deltaTime)
+            for (float t = presentation ? Time.deltaTime : 0; token == generation && visual && t < duration; t += Time.deltaTime * GameLab.UI.BattlePace.After(speed, t))
             {
                 if (presentation && (!look || look.Dying)) yield break;
                 // 12/26 전찬우 · 공격 클립은 끝까지 재생하고 남은 반격 동안에는 그 자리에서 대기한다. AI 검토 시 사용자에게 공유.
@@ -123,7 +123,7 @@ namespace OZGL4.Monsters
         IEnumerator Play(MonsterUnit unit, MonsterActionKey action, bool reach, Collider target,
             // 12/18 전찬우 수정 · 연출 전용 적중 알림
             // Func<bool> finished, int token, bool presentation = false)
-            Func<bool> finished, int token, bool presentation = false, Action onContact = null)
+            Func<bool> finished, int token, bool presentation = false, Action onContact = null, float speed = 1f)
         {
             if (!unit || unit.IsDead) yield break;
             var body = unit.GetComponentInChildren<Collider>();
@@ -152,7 +152,7 @@ namespace OZGL4.Monsters
             {
                 if (look)
                 {
-                    for (float t = 0; t < look.Windup; t += Time.deltaTime)
+                    for (float t = 0; t < look.Windup; t += Time.deltaTime * GameLab.UI.BattlePace.Before(speed, look.Windup - t, Time.deltaTime))
                     {
                         if (token != generation || !unit || unit.IsDead || !target || finished()) yield break;
                         look.AttackAt(t);
@@ -185,7 +185,8 @@ namespace OZGL4.Monsters
                 destination = surface + (start - surface).normalized * (projectile.transform.lossyScale.x * .5f);
             }
             float duration = !look ? travelSeconds : cast ? travel : travel + look.Windup;
-            for (float t = 0; ; t += Time.deltaTime)
+            for (float t = 0; ; t += Time.deltaTime *
+                (cast ? 1 : GameLab.UI.BattlePace.Before(speed, duration - t, Time.deltaTime)))
             {
                 if (token != generation || !unit || unit.IsDead || !target || finished()) yield break;
                 if (cast)

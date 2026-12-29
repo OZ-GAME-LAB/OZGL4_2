@@ -59,10 +59,15 @@ namespace GameLab.UI
             if (motion) motion.AttackImpacted += Remember;
             if (actor)
             {
+                actor.BattleUi = ui;
                 stop = hero.gameObject.AddComponent<PlayerHitStop>();
                 stop.enabled = false;
             }
-            if (stage) stage.HideSignals = Hidden;
+            if (stage)
+            {
+                stage.MotionUi = ui;
+                stage.HideSignals = Hidden;
+            }
 
             hero.Struck += Receive;
 
@@ -134,7 +139,11 @@ namespace GameLab.UI
 
         public void Dispose()
         {
-            if (stage) stage.HideSignals = null;
+            if (stage)
+            {
+                if (stage.MotionUi == ui) stage.MotionUi = null;
+                stage.HideSignals = null;
+            }
 
             debris?.Dispose();
             falls.Clear();
@@ -145,6 +154,7 @@ namespace GameLab.UI
             if (stage) stage.Cued -= PlayMonsterCue;
             if (hero) hero.Struck -= Receive;
             if (motion) motion.AttackImpacted -= Remember;
+            if (actor && actor.BattleUi == ui) actor.BattleUi = null;
             if (stop)
             {
                 stop.enabled = false;
@@ -549,7 +559,7 @@ namespace GameLab.UI
             if (burst) burst.Strike(point, direction, floor, tint, sparkSize, camera, adventurer, path, authored, cursor, result, contact);
 
             // 광역 공격이나 바로 이어지는 잔타는 가장 강한 한 번만 남긴다.
-            if (!camera || pulse != null && Time.time - started < .05f && amount <= strength) return;
+            if (!ui.ScreenShake || !camera || pulse != null && Time.time - started < .05f && amount <= strength) return;
 
             var tr = camera.transform;
             float depth = camera.orthographic ? 1f : Vector3.Dot(point - tr.position, tr.forward);
@@ -662,7 +672,7 @@ namespace GameLab.UI
                 aura.Draw(view, actor.VisualAnimator, actor.Adventurer, motion && motion.IsAttacking, ui.reduceMotion);
             if (pulse == null) return;
             float age = Time.time - started;
-            if (!ui || ui.reduceMotion || ui.IsBlocked || ui.HasModal || age >= pulse[pulse.length - 1].time)
+            if (!ui || !ui.ScreenShake || ui.reduceMotion || ui.IsBlocked || ui.HasModal || age >= pulse[pulse.length - 1].time)
             {
                 pulse = null;
                 return;

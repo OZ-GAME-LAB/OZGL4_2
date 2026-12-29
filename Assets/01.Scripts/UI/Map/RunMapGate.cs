@@ -27,7 +27,33 @@ namespace GameLab.UI
         bool returning, visiting;
         Vector2 pivot;
         System.Action returned;
-        internal void Reopen(RunMap map, UiRoot owner, System.Action done)
+        TransitionClock timeline;
+        VisitStage visit;
+        const float ReturnTime = .82f;
+        const float RestTime = 1.39f;
+        static float BagStart(float x) => Mathf.Lerp(.59f, .705f, Mathf.InverseLerp(-690, 230, x));
+
+        // 지도, 보관함, 가방과 입력 잠금은 한 시계를 이어 쓴다.
+        internal static TransitionClock TravelClock(UiRoot owner, NodeType type, float length, float x)
+        {
+            if (!owner || owner.TransitionRate <= 1) return default;
+            float rate = owner.TransitionRate;
+            float start = length * .18f;
+            if (type == NodeType.Shop)
+            {
+                float seat = MerchantLid.SeatTime;
+                float end = start + seat + MerchantLid.Duration;
+                return new TransitionClock(rate, end, (0, length, .42f), (seat-.44f, seat+.45f, .52f), (seat+.40f, end, .62f));
+            }
+            if (type == NodeType.Rest)
+                return new TransitionClock(rate, start+RestTime, (0, length, .42f), (length, start+RestTime, .32f));
+            if (type != NodeType.Fight) return default;
+            float hide = length * BagStart(x);
+            float finish = Mathf.Max(length, hide + TalkingBag.UnfoldAt + owner.style.bag.foldSeconds);
+            return new TransitionClock(rate, finish, (0, length, .35f), (hide+.06f, finish, .5f));
+        }
+
+        internal void Reopen(RunMap map, UiRoot owner, System.Action done, bool shop)
         {
             route = map;
             root = owner;
@@ -36,6 +62,7 @@ namespace GameLab.UI
             pageHome = page.anchoredPosition;
             pageScale = page.localScale;
             clock = 0;
+            timeline = shop ? new TransitionClock(owner.TransitionRate, ReturnTime, (.11f,.66f,.44f)) : default;
             returned = done;
             Running = returning = true;
             transform.SetAsLastSibling();
@@ -48,7 +75,7 @@ namespace GameLab.UI
         }
         void RevealMap()
         {
-            float t = Mathf.Clamp01(clock / .82f);
+            float t = Mathf.Clamp01(clock / ReturnTime);
             float opening = .97f * (1 - 1.12f * t + .12f * Smooth(Mathf.InverseLerp(.18f, 1, t)));
             float zoom = .096f * Smooth(Mathf.InverseLerp(.1f, .86f, opening));
             page.localScale = pageScale * (1 + zoom);
@@ -94,7 +121,7 @@ namespace GameLab.UI
             target.Arrive(delay, swoop, unfold);
         }
 
-        internal void Enter(RunMap map, MapController controller, MapNode node, float elapsed, float length)
+        internal void Enter(RunMap map, MapController controller, MapNode node, float elapsed, float length, TransitionClock travel)
         {
             if (Running) return;
             route = map;
@@ -107,6 +134,8 @@ namespace GameLab.UI
             root.ResetView();
             Running = true;
             startClock = clock = elapsed;
+            timeline = travel;
+            visit = ui.visits;
             visiting = ui.visits && ui.visits.isActiveAndEnabled;
             duration = length;
             transform.SetAsLastSibling();
@@ -133,7 +162,7 @@ namespace GameLab.UI
                 root.Play(battle ? breach : threshold);
             if (bag)
             {
-                float start = Mathf.Lerp(.59f, .705f, Mathf.InverseLerp(-690, 230, route.vista.Focus.x));
+                float start = BagStart(route.vista.Focus.x);
                 bag.DrivenByTransition = true;
                 Welcome(bag, visiting && lid && lid.Playing ? MerchantLid.BagTime : Mathf.Max(0, duration * start - elapsed));
             }
@@ -142,7 +171,7 @@ namespace GameLab.UI
 
         void Update()
         {
-            if (Running) Advance(Mathf.Min(.07f, Time.unscaledDeltaTime));
+            if (Running) Advance(timeline.Step(Mathf.Min(.07f, Time.unscaledDeltaTime)));
         }
 
         void Advance(float dt)
@@ -168,7 +197,8 @@ namespace GameLab.UI
             if (lid && lid.Playing) lid.Sample(visiting ? clock - startClock - MerchantLid.SeatTime : clock - duration);
             // 프레임 지연 시에도 가방과 덮개에 같은 시간 간격 적용
             if (bag && dt > 0) bag.Animate(dt, false);
-            if (visiting && clock - startClock < 1.39f) return;
+            if (visiting && visit) visit.SampleArrival(clock - startClock);
+            if (visiting && clock - startClock < RestTime) return;
             if (!page && (!lid || !lid.Playing) && (!bag || !bag.Arriving)) Finish();
         }
 
@@ -211,6 +241,7 @@ namespace GameLab.UI
                 bag.FinishArrival();
             }
             bag = null;
+            visit = null;
             returning = visiting = false;
             gameObject.SetActive(false);
         }

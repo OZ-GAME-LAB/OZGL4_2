@@ -31,6 +31,15 @@ namespace GameLab.UI
         bool fog, awakeScene, walking, departing;
         bool blockingInput;
         float density, age, departure, pulseTime;
+        TransitionClock exitClock;
+        internal const float WalkDuration = 2.32f;
+        int sampledFrame = -1;
+        internal void SampleArrival(float seconds)
+        {
+            if (root.TransitionRate <= 1) return;
+            age = seconds;
+            sampledFrame = Time.frameCount;
+        }
         int area;
         public bool Busy => walking || departing;
         internal void Pulse() => pulseTime = 0;
@@ -141,7 +150,7 @@ namespace GameLab.UI
             departure = 0;
             pulseTime = 10;
             bool shopPreview = area == 0 && owner.rehearsal && previous is not ("settings" or "bag" or "shop");
-            if (!walking) age = (previous == "map" || shopPreview) && !root.reduceMotion ? 0 : 5;
+            if (!walking) age = (previous == "map" || shopPreview) && !root.SkipTransition ? 0 : 5;
             // 상점은 덮개와 가방이 독립적으로 등장
             if (area != 0 && age < 3)
             {
@@ -155,8 +164,8 @@ namespace GameLab.UI
         {
             float dt = Mathf.Min(Time.unscaledDeltaTime, .07f);
             bool still = root.reduceMotion;
-            if (!walking) age += dt;
-            if (departing) departure += dt;
+            if (!walking && sampledFrame != Time.frameCount) age += dt;
+            if (departing) departure += exitClock.Step(dt);
             pulseTime += dt;
             if (!Busy && curtain)
             {
@@ -183,7 +192,7 @@ namespace GameLab.UI
 
         internal bool ToFont()
         {
-            if (!isActiveAndEnabled || area != 2 || root.reduceMotion) return false;
+            if (!isActiveAndEnabled || area != 2 || root.SkipTransition) return false;
             if (!Busy) StartCoroutine(Travel());
             return true;
         }
@@ -195,7 +204,9 @@ namespace GameLab.UI
             root.PlayAccent(guidingSpark, 1);
             var old = ui.currentPanel.GetComponent<CanvasGroup>();
             area = 1;
-            for (age = 0; age < 2.32f; age += Mathf.Min(.07f, Time.unscaledDeltaTime))
+            var walk = new TransitionClock(root.TransitionRate, WalkDuration,
+                (.04f,.46f,.30f), (.42f,1.77f,.46f), (1.93f,WalkDuration,.36f));
+            for (age = 0; age < WalkDuration; age += walk.Step(Mathf.Min(.07f, Time.unscaledDeltaTime)))
             {
                 if (old) old.alpha = 1 - Smooth(.04f, .46f, age);
                 yield return null;
@@ -208,7 +219,7 @@ namespace GameLab.UI
 
         internal bool Depart(Action finish, int health = 0, int gain = 0, int maximum = 0)
         {
-            if (!isActiveAndEnabled || root.reduceMotion || !ui.Routes) return false;
+            if (!isActiveAndEnabled || root.reduceMotion || !ui.Routes || area == 0 && root.SkipTransition) return false;
             if (!Busy) StartCoroutine(Leave(finish, health, gain, maximum));
             return true;
         }
@@ -232,6 +243,7 @@ namespace GameLab.UI
             var result = meter ? Array.Find(page.GetComponentsInChildren<TMP_Text>(true), x => x.text == (health + gain).ToString()) : null;
             var color = result ? result.color : Color.white;
             float duration = shop ? 1.38f : camp ? 1.46f : .95f;
+            exitClock = shop ? new TransitionClock(root.TransitionRate, duration, (.01f,.84f,.38f), (.45f,1.17f,.37f)) : default;
             try
             {
                 if (bag) bag.SetFolded(true, true);
@@ -276,7 +288,7 @@ namespace GameLab.UI
             root.ResetView();
             root.PlayAccent(wind, 1);
             root.PlayAccent(gate.unroll, .18f);
-            gate.Reopen(ui.Routes, root, Hide);
+            gate.Reopen(ui.Routes, root, Hide, shop);
         }
     }
 }

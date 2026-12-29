@@ -30,7 +30,7 @@ namespace GameLab.UI
         Vector3 backScale;
         Vector3 alpha;
         Vector3 shelfScale, tradeScale, stageScale;
-        const float Duration = 1.465f;
+        internal const float Duration = 1.465f;
         const int StageWidth = 1472, StageHeight = 1256;
         const int LidCenter = 360, ViewCenter = 222;
         RenderTexture surface;

@@ -25,12 +25,13 @@ namespace GameLab.UI
         AudioClip openSound,closeSound;
         Action returnTo;
         float time;
+        TransitionClock timeline;
         bool sounded;
 
         public void Open(UiRoot ui)
         {
             root=ui;
-            if(root.reduceMotion || !material || !material.shader.isSupported)return;
+            if(root.SkipTransition || !material || !material.shader.isSupported)return;
             if(!openSound)openSound=Resources.Load<AudioClip>("GameLab/BookOpen03");
             if(!closeSound)closeSound=Resources.Load<AudioClip>("GameLab/BookClose03");
             Begin(false,null);
@@ -39,7 +40,7 @@ namespace GameLab.UI
         {
             if(Busy)return;
             if(TryGetComponent<CodexUnlocks>(out var unlocks) && unlocks.CancelPending())return;
-            if(!root || root.reduceMotion || !material || !material.shader.isSupported){next();return;}
+            if(!root || root.SkipTransition || !material || !material.shader.isSupported){next();return;}
             Begin(true,next);
         }
         void Begin(bool close,Action next)
@@ -65,6 +66,9 @@ namespace GameLab.UI
             stage.transform.SetSiblingIndex(spread.transform.parent.GetSiblingIndex()+1);
             spread.enabled=false;
             time=0;
+            timeline=close
+                ? new TransitionClock(root.TransitionRate,Closing,(.09f*Closing,.94f*Closing,.45f))
+                : new TransitionClock(root.TransitionRate,Opening,(.08f*Opening,.89f*Opening,.45f));
             sounded=false;
             returnTo=next;
             Busy=true;
@@ -76,8 +80,8 @@ namespace GameLab.UI
         void Update()
         {
             if(!Busy)return;
-            time+=Mathf.Min(.065f,Time.unscaledDeltaTime);
-            if(!root.IsBlocked || root.reduceMotion || time>=(ClosingNow?Closing:Opening)){Finish();return;}
+            time+=timeline.Step(Mathf.Min(.065f,Time.unscaledDeltaTime));
+            if(!root.IsBlocked || root.SkipTransition || time>=(ClosingNow?Closing:Opening)){Finish();return;}
             Sample(time);
         }
         public void Sample(float seconds)

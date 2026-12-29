@@ -150,6 +150,22 @@ public class PlayerAnimation : MonoBehaviour
         _playerStatus.StatusReset -= HandleStatusReset;
     }
 
+    internal GameLab.UI.UiRoot BattleUi { get; set; }
+    internal float TravelRate => BattleUi ? BattleUi.AttackSpeed : 1f;
+    double? lastStrike;
+    internal void BeginStrike() => lastStrike=null;
+    internal void MarkStrike() => lastStrike=Time.timeAsDouble;
+
+    // 애니메이션 이벤트 이후 투사체가 도착하기까지는 가속하지 않는다.
+    internal float AttackRate(float untilRelease)
+    {
+        float rate=TravelRate;
+        if(rate<=1f)return 1f;
+        return lastStrike.HasValue
+            ? GameLab.UI.BattlePace.After(rate,(float)(Time.timeAsDouble-lastStrike.Value))
+            : GameLab.UI.BattlePace.Before(rate,untilRelease,Time.deltaTime);
+    }
+
     // 12/20 전찬우 · Attack 1.25배, 검 끝이 뻗는 14/45 지점까지 가방 예비 동작 동기화 · AI 검토 시 사용자에게 공유
     internal float SwingProgress
     {

@@ -17,7 +17,6 @@ namespace GameLab.UI.Details
             SpaceKeyRows(opt);
         }
 
-        bool MinimalMotion(GameOptions opt) => Calm || opt.ReduceOnPage;
         // A circular bevel and a capsule are the same machined section with different
         // lengths of the straight middle. Draw a single closed contour at each radius.
         // Edge AA comes from joined strips, including the seams at 12 and 6 o'clock.
@@ -101,7 +100,7 @@ namespace GameLab.UI.Details
             });
             Listen(ctl, first =>
             {
-                var quiet = MinimalMotion(opt);
+                var quiet = Calm;
                 bool next = opt.SwitchedOn(ctl);
                 bool changed = on != next;
                 // Leave the button finish neutral. The sliding lever shows its actual state.
@@ -220,7 +219,7 @@ namespace GameLab.UI.Details
             bool signalling = false;
             Listen(slider, first =>
             {
-                var quiet = MinimalMotion(opt);
+                var quiet = Calm;
                 bool engaged = focus.Hot || focus.Held;
                 float v = slider.normalizedValue;
                 bool refresh = false;

@@ -24,9 +24,13 @@ namespace GameLab.UI
         float clock,end;
         public bool Running {get;private set;}
 
-        public void Play(UiRoot owner)
+        float rate;
+        public void Play(UiRoot owner) => Play(owner, 1f);
+
+        internal void Play(UiRoot owner, float speed)
         {
             Finish();
+            rate=speed;
             if(owner.reduceMotion)return;
             root=owner;
             clock=end=0;
@@ -56,7 +60,7 @@ namespace GameLab.UI
         void Update()
         {
             if(!Running)return;
-            clock+=Mathf.Min(Time.unscaledDeltaTime,.1f);
+            clock+=Mathf.Min(Time.unscaledDeltaTime,.1f)*rate;
             if(clock>=end || root.reduceMotion)Finish();
             else Sample(clock);
         }

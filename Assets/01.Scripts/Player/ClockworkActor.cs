@@ -554,7 +554,7 @@ public sealed class ClockworkActor : MonoBehaviour
             bool followStep = Attacking && turnDuration > 0 && Quaternion.Angle(turnTo, facing) < .01f;
             bool braceStep = move == Move.Shield && raised && focus;
             if (!followStep && !braceStep && (move == Move.Shield || Attacking)) Face(facing, dt);
-            Tick(dt);
+            Tick(dt * MotionRate());
             if (braceStep) FaceTarget(dt);
             else if (followStep && turnDuration > 0) ContinueTurn(dt);
             else ReleaseTurn(dt);
@@ -619,7 +619,7 @@ public sealed class ClockworkActor : MonoBehaviour
         float v = Mathf.Clamp01((time - start - glide) / tail);
         if (!back)
         {
-            float fast = Ramp(Time.timeScale, 1.5f, 3f);
+            float fast = Ramp(Time.timeScale * (host ? host.TravelRate : 1f), 1.5f, 3f);
             return Mathf.Lerp(landing.Evaluate(v), quickLanding.Evaluate(v), fast);
         }
         // 착지 직전의 재생 속도를 그대로 받고, 발이 닿은 뒤에만 속도를 바꾼다.
@@ -648,6 +648,18 @@ public sealed class ClockworkActor : MonoBehaviour
     static readonly AnimationCurve charge = new(
         new Keyframe(0, 0, 90, 90), new Keyframe(.224f, 20, 69, 69),
         new Keyframe(.51f, 39, 69, 69), new Keyframe(.768f, 63, 78, 78));
+
+    float MotionRate()
+    {
+        if (!host || !Attacking) return 1f;
+        if (move == Move.Cut && phase == 2) return host.AttackRate(.233f - age);
+        if (phase == 1 && move != Move.Cut)
+        {
+            float release = move == Move.Volley ? 24f / 68 : 28f / 71;
+            return host.AttackRate(duration * release - age);
+        }
+        return host.AttackRate(float.PositiveInfinity);
+    }
 
     void Tick(float dt)
     {

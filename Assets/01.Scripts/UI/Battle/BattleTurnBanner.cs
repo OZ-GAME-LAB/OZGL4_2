@@ -35,7 +35,11 @@ namespace GameLab.UI
         bool reveal, announced;
         static readonly int Phase=Shader.PropertyToID("_Phase");
         static readonly int Enemy=Shader.PropertyToID("_Enemy");
-        const float Life=1.28f;
+        internal int EnemyTurn => enemyTurn;
+        float Life => root.BattlePercent switch
+        {
+            125 => 1.12f, 150 => 1.02f, 200 => .90f, 300 => .80f, _ => 1.28f
+        };
 
         internal void Bind(BattleController next,ChaTierView presentation,UiPanel panel,UiRoot owner)
         {
@@ -131,7 +135,7 @@ namespace GameLab.UI
         {
             if(battle==null || (battle.Finished && !ShowingEnemy) || root.IsBlocked || root.HasModal)return;
             if(enemyTurn>0 && battle.Phase==BattlePhase.PlayerTurn &&
-               elapsed>=Life && (!actors || !actors.PlayingActions)){
+               !battle.Finished && elapsed>=Life && (!actors || !actors.PlayingActions && !WaitingForImpact)){
                 enemyTurn=0;
                 ResetActions();
                 PlayerReady?.Invoke();
@@ -163,11 +167,12 @@ namespace GameLab.UI
                 return;
             }
             float x=Mathf.Clamp01(elapsed/Life);
-            float enter=Mathf.SmoothStep(0,1,x/.21f);
-            float exit=Mathf.SmoothStep(0,1,(x-.71f)/.29f);
+            bool fast=root.BattlePercent>100;
+            float enter=Mathf.SmoothStep(0,1,fast ? elapsed/.105f : x/.21f);
+            float exit=Mathf.SmoothStep(0,1,fast ? (elapsed-Life+.15f)/.15f : (x-.71f)/.29f);
             bool reduced=root.reduceMotion;
             opacity.alpha=enter*(1-exit);
-            title.rectTransform.anchoredPosition=Vector2.up*(reduced?0:8*(enter-1)+5*exit);
+            title.rectTransform.anchoredPosition=Vector2.up*(reduced ? 0 : fast ? 4*(enter-1)+3*exit : 8*(enter-1)+5*exit);
             foil.SetFloat(Phase,reduced?.46f:x);
             if(x>=1)reveal=false;
         }

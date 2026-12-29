@@ -6,6 +6,14 @@ public sealed class LuciaMagic : MonoBehaviour
 {
     public Transform target;
     internal Vector3? battleTarget;
+    internal static float TimeToRelease(AnimatorStateInfo state)
+    {
+        int k=System.Array.IndexOf(Attacks,state.shortNameHash);
+        if(k<0)return 0f;
+        float release=Release[k]>0?Release[k]:Hit[k];
+        return (release-SourcePhase(k,state.normalizedTime))*Duration[k];
+    }
+
     internal static float SwingProgress(AnimatorStateInfo state)
     {
         int k=System.Array.IndexOf(Attacks,state.shortNameHash);

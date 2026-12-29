@@ -56,7 +56,7 @@ namespace OZGL4.Monsters
         Vector3 start, finish;
         internal float Frame => frame;
         internal float ImpactFrame => performance ? performance.contact : 0;
-        float frame;
+        float frame, previousStep;
         bool released;
         MonsterSpeedProfile profile;
         MonsterPerformance performance;
@@ -314,7 +314,7 @@ namespace OZGL4.Monsters
         {
             var motion = knight.motion;
             float time = elapsed * SampleRate;
-            elapsed += Time.deltaTime;
+            elapsed += MotionStep((LeadIn + motion.contact - time) / SampleRate, Time.deltaTime);
             float next = Mathf.Clamp(time - LeadIn, 0, motion.Last);
             // 누적 오차로 접촉이 다음 틱에 두 번 샘플링되는 것을 방지한다.
             float whole = Mathf.Round(next);
@@ -350,6 +350,8 @@ namespace OZGL4.Monsters
                 notify();
             }
         }
+
+        float MotionStep(float untilHit, float dt) => stage ? stage.MotionStep(untilHit, dt) : dt;
 
         void SamplePerformance()
         {
@@ -399,7 +401,7 @@ namespace OZGL4.Monsters
                         pace += .21f * Ease(p.contact + 6, p.contact + 15) * Ease(p.returning + 5, p.returning);
                 }
             }
-            elapsed += Time.deltaTime * pace;
+            elapsed += MotionStep((p.contact - frame) / rate, Time.deltaTime * pace);
             if (stage && action is Key.Heal or Key.ChargeHeavyAttack or Key.AllyDamageUp or Key.SelfBuff)
                 stage.Cue(action == Key.Heal ? MonsterCue.Heal :
                     action == Key.ChargeHeavyAttack ? MonsterCue.Charge : MonsterCue.Rally, frame, p.release,
@@ -663,11 +665,12 @@ namespace OZGL4.Monsters
                 {
                     float back = MonsterSpeedProfile.RetreatPhase(variant, speed, pattern != null) * VariantFrames;
                     float active = view.BeforeRetreat(frame, next, contact, back);
-                    elapsed -= Time.deltaTime * ((next - active) / (next - frame));
+                    elapsed -= previousStep * ((next - active) / (next - frame));
                     next = active;
                 }
                 frame = frame < contact && next >= contact ? contact : next;
-                elapsed += Time.deltaTime;
+                previousStep = MotionStep((contact - frame) / (SampleRate * durationScale), Time.deltaTime);
+                elapsed += previousStep;
             }
             float Ease(float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a,b,frame));
             float turn = role == null ? Ease(0,30)*(1-Ease(Release+40,End)) : Ease(2,41)-Ease(191,239);
@@ -802,7 +805,8 @@ namespace OZGL4.Monsters
             // if (variant == null) frame += Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
             if (variant == null)
             {
-                float next = frame + Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
+                float dt = Time.deltaTime * (role?.Rate(action, destination, frame) ?? 1f);
+                float next = frame + MotionStep((arrival - frame) / SampleRate, dt) * SampleRate;
                 frame = melee ? view.BeforeRetreat(frame, next, release, role.RetreatFrame) : next;
             }
         }

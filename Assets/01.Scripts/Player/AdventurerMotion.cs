@@ -66,6 +66,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
         return 4 * u * (1 - u);
     }
 
+    PlayerAnimation host;
     internal void Begin(Animator avatar, PlayerWeaponVisual equipment, AttackStyle style, Vector3 position, Quaternion turn, Vector3 point, Turn track)
     {
         keepHeading = track != null;
@@ -73,6 +74,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
         raised = changingFoot ? track.Lift : Vector2.zero;
         if (TryGetComponent<AdventurerGuard>(out var guard)) guard.enabled = false;
         rig = avatar;
+        if (!host) host = GetComponent<PlayerAnimation>();
         root = avatar.transform;
         gear = equipment;
         home = root.position;
@@ -156,8 +158,13 @@ internal sealed class AdventurerMotion : MonoBehaviour
         int n = Mathf.Clamp(Mathf.CeilToInt(dt * 240), 1, 24);
         float h = dt / (duration * n);
         float next = t;
+        float release = action == Shot ? BowRelease : action == Cast ? SpellRelease : hit;
         for (int i = 0; i < n; i++)
-            next += h * pace.Evaluate(next + h * .5f * pace.Evaluate(next));
+        {
+            float speed = host ? host.AttackRate((release - next) * duration) : 1f;
+            float step = h * speed;
+            next += step * pace.Evaluate(next + step * .5f * pace.Evaluate(next));
+        }
         if (t < hit && next >= hit) next = hit + .00008f;
         rig.speed = normalSpeed * duration * (next - t) / dt;
         if (!recovering && !blend && action != Shot && t >= (action == Slash ? .854f : .817f))

@@ -4,7 +4,7 @@ namespace GameLab.UI
 {
     public sealed partial class TalkingBag
     {
-        const float UnfoldAt = .33f;
+        internal const float UnfoldAt = .33f;
         float arrivalTime, landing = 1;
         bool sliding, unfolding;
         RectTransform carrier;

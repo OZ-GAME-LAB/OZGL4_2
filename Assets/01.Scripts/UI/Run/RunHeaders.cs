@@ -121,7 +121,7 @@ namespace GameLab.UI
         readonly Dictionary<UiPanel, Bar> bars = new();
         readonly List<Part> incoming = new(4), outgoing = new(4);
         UiPanel current;
-        float age, delay;
+        float age, delay, speed;
         bool returningMeters;
 
         internal RunHeaders(UiShowcase show)
@@ -148,8 +148,10 @@ namespace GameLab.UI
             Finish();
             var old = current ? bars.GetValueOrDefault(current) : null;
             var next = page ? bars.GetValueOrDefault(page) : null;
+            bool timed = ui.TimedTransition(current ? current.screenId : null, page ? page.screenId : null);
+            speed = timed ? ui.root.TransitionRate : 1f;
             current = page;
-            if (ui.root.reduceMotion)
+            if (ui.root.reduceMotion || timed && ui.root.SkipTransition)
             {
                 if (ui.Run && ui.Run.meters) ui.Run.meters.Follow(next?.status?.rect, ui.root.screens);
                 return;
@@ -194,7 +196,7 @@ namespace GameLab.UI
             else if (growth && growth.gameObject.activeInHierarchy) page = growth;
             if (current != page) Bind(page);
             if (incoming.Count + outgoing.Count == 0) return;
-            age += dt;
+            age += dt * speed;
             if (ui.root.reduceMotion || age >= delay + .56f && !Gated)
             {
                 Finish();

@@ -126,6 +126,7 @@ public class PlayerAttackMotion : MonoBehaviour
         }
 
         _isAttacking = true;
+        _playerAnimation.BeginStrike();
         _isImpactReceived = false;
         _isImpactApplied = false;
         _isFinishReceived = false;
@@ -283,7 +284,7 @@ public class PlayerAttackMotion : MonoBehaviour
         }
         while (elapsed < duration)
         {
-            elapsed += Time.deltaTime;
+            elapsed += Time.deltaTime * _playerAnimation.TravelRate;
             float progress = Mathf.Clamp01(elapsed / duration);
             // _moveRoot.position = Vector3.LerpUnclamped(fromPosition, toPosition, EaseOutCubic(progress));
             // float blend = EaseOutCubic(progress);
@@ -326,7 +327,7 @@ public class PlayerAttackMotion : MonoBehaviour
         float duration = retreat ? BerserkerActor.ReturnSeconds : _playerAnimation.Berserker ? .085f : _returnDuration;
         while (elapsed < duration)
         {
-            elapsed += Time.deltaTime;
+            elapsed += Time.deltaTime * _playerAnimation.TravelRate;
             float progress = Mathf.Clamp01(elapsed / duration);
             // _moveRoot.position = Vector3.LerpUnclamped(fromPosition, toPosition, EaseInOutQuad(progress));
             // float blend = EaseInOutQuad(progress);
@@ -456,6 +457,7 @@ public class PlayerAttackMotion : MonoBehaviour
     private void ApplyImpact()
     {
         _isImpactApplied = true;
+        if (_playerAnimation) _playerAnimation.MarkStrike();
         Action contact = _onContact;
         _onContact = null;
 

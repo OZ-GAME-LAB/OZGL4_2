@@ -276,6 +276,7 @@ namespace GameLab.UI
         bool ShortCast() => !root || root.reduceMotion || skipped==battle.Turn;
 
         (string tag, string name) performing;
+        int forecastTurn = -1;
         float castAge;
 
         void FinishAction()
@@ -382,6 +383,10 @@ namespace GameLab.UI
             var actual = acting ? BossWarning.Performing(actors) : default;
             float subAge = -1, fade = 1;
             if (acting && !still) DescribeBeat(ref actual, out subAge, out fade);
+            // 판정은 이미 다음 턴일 수 있다. 실제로 공개한 예고와 같은 적 차례에만 중복 문구를 거둔다.
+            if (hud.turnBanner.ShowingEnemy && forecastTurn == hud.turnBanner.EnemyTurn &&
+                actors.HatchAge < 0 && actors.PatternBeat?.Entrance != true &&
+                actual.tag is "발동" or "연계" or "약화" or "흡수") actual = default;
             if (performing != actual) FinishAction();
             bool clear=!blocked && !pressed && shift<0 && battle.Phase==BattlePhase.PlayerTurn && !actors.PlayingActions &&
                 !hud.turnBanner.ShowingEnemy && !(hud.itemCue && hud.itemCue.Presenting) && compass.AvailableForForecast;
@@ -481,6 +486,7 @@ namespace GameLab.UI
             detail = needsText = tactic;
             action = text;
             amount = value;
+            forecastTurn = encounter.IntentHidden ? -1 : turn;
             announced = turn;
             showing = true;
             notice = first ? 0 : 2.61f;

@@ -187,6 +187,13 @@ namespace GameLab.UI
 
         void Act(ref BagPose pose,float dt)
         {
+            // 체력 판정이 먼저 끝나도 실제로 맞기 전에는 가방이 피격 대사를 시작하지 않는다.
+            if(Expression==BagExpression.Hurt && !spoken && Owner && Owner.Run){
+                var panel=Owner.Run.battlePanel;
+                if(panel && panel.bag==this && panel.battle && panel.battle.turnBanner &&
+                   panel.battle.turnBanner.WaitingForImpact)
+                    dt=Mathf.Min(dt,Mathf.Max(0,1.25f-expressionTime)*(1-Mathf.Exp(-4f*dt)));
+            }
             expressionTime+=dt;
             var profile=face.timing;
             var (delay,duration,line,clip)=Expression switch{

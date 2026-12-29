@@ -274,7 +274,7 @@ public sealed class SpellbladeActor : MonoBehaviour
     void Step(float time)
     {
         if (!mover) return;
-        Pace(Tempo.Evaluate(time));
+        Pace(Tempo.Evaluate(time) * (host ? host.AttackRate(MeleeImpact - time) : 1f));
         float turn = Ramp(0,.133f,time);
         mover.SetPositionAndRotation(Vector3.Lerp(origin,contact,Travel.Evaluate(time)),
             Quaternion.Slerp(facing,aimRotation,turn));
@@ -671,7 +671,11 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (key == Slash) Step(state.normalizedTime);
         else
         {
-            if (key == Ranged && mover) Pace(ExchangeTempo.Evaluate(state.normalizedTime * ShotSeconds));
+            if (key == Ranged && mover)
+                Pace(ExchangeTempo.Evaluate(state.normalizedTime * ShotSeconds) *
+                    (host ? host.AttackRate((Release - state.normalizedTime) * ShotSeconds) : 1f));
+            else if (key == Magic && host && host.TravelRate > 1f)
+                Pace(host.AttackRate((MagicImpact - state.normalizedTime) * state.length));
             else StopTempo();
             if (key == Ranged || key == Magic) Pivot(key, state.normalizedTime);
         }

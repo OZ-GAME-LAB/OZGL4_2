@@ -448,6 +448,7 @@ namespace GameLab.UI
             position.y = Max(Ground(position)+.29f,position.y);
             var target = origin + basis * at;
             var look = Quaternion.LookRotation(target-position);
+            if (!root.ScreenShake) shock = 0;
             position += look * new Vector3(Sin(clock*97)*.042f,Sin(clock*68)*.069f,0)*shock;
             look *= Quaternion.Euler(0,0,roll+.7f*Sin(clock*39)*shock);
             float distance = Vector3.Distance(position,target);

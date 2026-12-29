@@ -291,16 +291,30 @@ namespace OZGL4.Monsters
             if (NeedsWave) clock = Mathf.Min(clock, WaveFrame + DragonBreath.WaveGap - 16);
             discharge = onImpact == null ? clock : Mathf.Min(clock, WaveFrame);
             frame = Mathf.Min(last, PoseTime(discharge));
+            float rate = cast.sampleRate > 0 ? cast.sampleRate : Fps;
             float step = Time.deltaTime;
+            if (stage && stage.ActionSpeed > 1)
+            {
+                // 강화 브레스는 다음 타격을 대기열에서 꺼내기 전에도 앞뒤 두 접촉을 보호한다.
+                float contact = cast.Strike ? WaveFrame : cast.eventFrame;
+                float next = (contact - clock) / rate;
+                float previous = Wave > 1 ? (clock - (contact - DragonBreath.WaveGap)) / rate : float.PositiveInfinity;
+                if (charged && onImpact == null && Wave < waves)
+                {
+                    previous = -next;
+                    next += DragonBreath.WaveGap / rate;
+                }
+                step = Mathf.Min(stage.MotionStep(next, step), step * GameLab.UI.BattlePace.After(stage.ActionSpeed, previous));
+            }
             // The surviving flame altar feeds the wind-up. All three contacts are
             // still evaluated on this same clock, including pauses for a counter.
             if (charged && stage && stage.ShowOffering && OfferingTime < 1.032f)
             {
                 float release = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.655f, .981f, OfferingTime));
+                OfferingTime += step;
                 step *= Mathf.Lerp(.154f, 1, release);
-                OfferingTime += Time.deltaTime;
             }
-            clock += step * (cast.sampleRate > 0 ? cast.sampleRate : Fps) * MotionRate();
+            clock += step * rate * MotionRate();
             if (stage && cast.boss && cast.Strike)
             {
                 if (cast.landFrame > 0) stage.Cue(MonsterCue.Gale, frame, 45, 8);

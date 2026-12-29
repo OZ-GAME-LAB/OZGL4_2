@@ -188,16 +188,18 @@ public sealed class LuciaActor : MonoBehaviour
             // 이후 state.length에는 매 프레임 바꾼 배속이 반영되므로 처음 길이만 쓴다.
             duration = state.length;
         }
+        float speed = host && host.TravelRate > 1f && (curve == thrustOffset || curve == diveOffset ||
+            curve == drawOffset || curve == spellPace) ? host.AttackRate(LuciaMagic.TimeToRelease(state)) : 1f;
         if (curve != thrustOffset && curve != diveOffset && curve != drawOffset)
         {
-            actor.speed = baseSpeed * curve.Evaluate(state.normalizedTime);
+            actor.speed = baseSpeed * curve.Evaluate(state.normalizedTime) * speed;
             return;
         }
         // 이번 프레임이 지나는 구간의 평균 배속을 써서 타격 시점을 유지한다.
         float dt = Time.deltaTime / duration;
         if (dt < .000001f) return;
-        float next = curve.Evaluate(state.normalizedTime - offset + dt);
-        actor.speed = baseSpeed * (1f + (next - offset) / dt);
+        float next = curve.Evaluate(state.normalizedTime - offset + dt * speed);
+        actor.speed = baseSpeed * (speed + (next - offset) / dt);
         offset = next;
     }
 

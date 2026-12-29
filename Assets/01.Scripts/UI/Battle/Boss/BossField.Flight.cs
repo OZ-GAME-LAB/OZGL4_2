@@ -32,7 +32,7 @@ namespace GameLab.UI
             float fall = 1 - Ease(h ? 75 : 74, h ? 117 : 121, f);
             float atTop = gather * fall;
             float ride = Ease(14, 73, f) * (1 - Ease(touching - 32, touching + 16, f));
-            float landing = Ease(touching - 13, touching - 1, f) * (1 - Ease(touching, touching + 10, f));
+            float landing = root.ScreenShake ? Ease(touching - 13, touching - 1, f) * (1 - Ease(touching, touching + 10, f)) : 0;
             if (ride < .00001f && atTop < .00001f)
                 return;
             float high = ride * 1.34f + atTop * (h ? 1.527f : 1.642f) + .635f * Ease(touching - 51, touching - 34, f) * (1 - Ease(touching - 9, touching + 12, f));
@@ -126,7 +126,7 @@ namespace GameLab.UI
             if (!slam) return;
             float w = Ease(.06f, .703f, u) * (1 - Ease(.81f, 1.23f, u));
             float brace = Ease(.669f, .942f, u) * (1 - Ease(1.08f, 1.56f, u));
-            float shake = a >= 0 ? .27f * Exp(-a * 13.69f) * Sin(a * 54.27f) : 0;
+            float shake = root.ScreenShake && a >= 0 ? .27f * Exp(-a * 13.69f) * Sin(a * 54.27f) : 0;
             Reframe(.879f * w - .183f * shake, .93f * w - .882f * brace + .24f * shake, -.34f * brace);
             if (a < 0 || a > 1.24f)
                 return;
@@ -216,7 +216,7 @@ namespace GameLab.UI
             float v = beat.Phase / con;
             float u = beat.Elapsed - beat.Duration * con;
             float arc = beat.DiveFraming;
-            float bump = beat.Landed ? .29f * Exp(-Max(0, u) * 15.3f) * Sin(47 * u) : 0;
+            float bump = root.ScreenShake && beat.Landed ? .29f * Exp(-Max(0, u) * 15.3f) * Sin(47 * u) : 0;
             Reframe(2.312f * arc - .171f * bump, 4.315f * arc + .233f * bump, -.146f * arc);
             if (beat.Landed)
             {

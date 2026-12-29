@@ -126,7 +126,7 @@ namespace OZGL4.Monsters
                 ground.DrawGuard(camera, guard, home, front, frame);
                 hands?.Show(guard, frame, camera);
             }
-            frame += Time.deltaTime * 60;
+            frame += stage.MotionStep((36 - frame) / 60, Time.deltaTime) * 60;
         }
 
         void Clear()

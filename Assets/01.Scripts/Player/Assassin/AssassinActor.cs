@@ -312,6 +312,11 @@ internal sealed partial class AssassinActor : MonoBehaviour
                          - .12f * Ramp(age, 54, 59) * (1 - Ramp(age, 66, 73)),
             _ => 1
         };
+        if (Attacking && host)
+        {
+            float release = action == Move.Throw ? 29 : action == Move.Fire ? 37 : impact;
+            rate *= host.AttackRate((release - age) / (60 * speed * rate));
+        }
         age += dt * speed * 60 * rate;
         if (action == Move.Idle) age %= frames;
         else age = Mathf.Min(age, frames);

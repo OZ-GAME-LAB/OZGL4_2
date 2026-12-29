@@ -18,7 +18,14 @@ namespace GameLab.UI
         public Image inputBlocker;
         public AudioSource voice;
         [SerializeField] AudioSource buttonVoice;
+        // 전체 동작을 멈추는 검수 도구용 플래그. 사용자 설정은 해당 전환에서만 적용한다.
         public bool reduceMotion, muted;
+        internal int TransitionPercent { get; private set; } = 100;
+        internal int BattlePercent { get; private set; } = 100;
+        internal bool ScreenShake { get; private set; } = true;
+        internal bool SkipTransition => reduceMotion || TransitionPercent == MotionSettings.Skip;
+        internal float TransitionRate => SkipTransition ? 1f : TransitionPercent * .01f;
+        internal float AttackSpeed => BattlePercent * .01f;
         public float volume=1;
         public bool IsBlocked => inputBlocker && inputBlocker.gameObject.activeSelf;
         public bool HasModal => stack.Count!=0;
@@ -37,7 +44,10 @@ namespace GameLab.UI
         internal InventorySoundSet.Feedback Feedback { get; private set; }
 
         const string CostPreference="GameLab.UI.Battle.ManaCost";
-        const string MotionPreference="GameLab.UI.ReduceMotion";
+        const string LegacyMotion="GameLab.UI.ReduceMotion";
+        const string TransitionPreference="GameLab.UI.TransitionPercent";
+        const string BattlePreference="GameLab.Battle.AnimationSpeedPercent";
+        const string ShakePreference="GameLab.UI.ScreenShake";
         const string TipPreference="GameLab.UI.Battle.ItemTips";
         const string VolumePreference="GameLab.UI.VolumePercent";
         const string MutePreference="GameLab.UI.Muted";
@@ -46,17 +56,24 @@ namespace GameLab.UI
 
         internal bool ShowManaCosts {get;private set;}
         internal bool BattleItemTips {get;private set;}
-        internal void CommitOptions(bool costs, bool tips, bool reduce, bool remember)
+        internal void CommitOptions(bool costs, bool tips, bool shake, int transitionPercent, int battlePercent, bool remember)
         {
-            if(ShowManaCosts==costs && BattleItemTips==tips && reduceMotion==reduce &&
+            transitionPercent=MotionSettings.Valid(MotionSettings.Transitions,transitionPercent);
+            battlePercent=MotionSettings.Valid(MotionSettings.Combat,battlePercent);
+            if(ShowManaCosts==costs && BattleItemTips==tips && ScreenShake==shake &&
+                TransitionPercent==transitionPercent && BattlePercent==battlePercent &&
                 (!remember || savedSound == (muted, volume))) return;
             ShowManaCosts=costs;
             BattleItemTips=tips;
-            reduceMotion=reduce;
+            ScreenShake=shake;
+            TransitionPercent=transitionPercent;
+            BattlePercent=battlePercent;
             if(!remember) return;
             PlayerPrefs.SetInt(CostPreference,costs?1:0);
             PlayerPrefs.SetInt(TipPreference,tips?1:0);
-            PlayerPrefs.SetInt(MotionPreference,reduce?1:0);
+            PlayerPrefs.SetInt(ShakePreference,shake?1:0);
+            PlayerPrefs.SetInt(TransitionPreference,transitionPercent);
+            PlayerPrefs.SetInt(BattlePreference,battlePercent);
             PlayerPrefs.SetInt(VolumePreference,Mathf.Clamp(Mathf.RoundToInt(volume * 100), 0, 100));
             PlayerPrefs.SetInt(MutePreference,muted?1:0);
             PlayerPrefs.Save();
@@ -68,7 +85,11 @@ namespace GameLab.UI
             volume = Mathf.Clamp(PlayerPrefs.GetInt(VolumePreference, Mathf.RoundToInt(volume * 100)), 0, 100) * .01f;
             muted = PlayerPrefs.GetInt(MutePreference, muted ? 1 : 0) == 1;
             savedSound = (muted, volume);
-            reduceMotion=PlayerPrefs.GetInt(MotionPreference,reduceMotion?1:0)==1;
+            bool legacy=PlayerPrefs.GetInt(LegacyMotion,0)==1;
+            TransitionPercent=MotionSettings.Valid(MotionSettings.Transitions,
+                PlayerPrefs.GetInt(TransitionPreference,legacy ? MotionSettings.Skip : 100));
+            BattlePercent=MotionSettings.Valid(MotionSettings.Combat,PlayerPrefs.GetInt(BattlePreference,100));
+            ScreenShake=PlayerPrefs.GetInt(ShakePreference,legacy ? 0 : 1)!=0;
             ShowManaCosts=PlayerPrefs.GetInt(CostPreference,0)==1;
             BattleItemTips=PlayerPrefs.GetInt(TipPreference,1)==1;
             var sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);
@@ -192,16 +213,17 @@ namespace GameLab.UI
             if(targetingCancel!=null){var reset=targetingCancel;targetingCancel=null;reset();return true;}
             return false;
         }
-        public void ShowTransition()
+        public void ShowTransition() => ShowTransition(false);
+        internal void ShowTransition(bool timed)
         {
             if(!isActiveAndEnabled || !transition || !inputBlocker)return;
             if(fade!=null)StopCoroutine(fade);
-            if(reduceMotion){Release();return;}
-            fade=StartCoroutine(Fade());
+            if(reduceMotion || timed && SkipTransition){Release();return;}
+            fade=StartCoroutine(Fade(timed ? TransitionRate : 1f));
         }
-        IEnumerator Fade(){
+        IEnumerator Fade(float rate){
             inputBlocker.gameObject.SetActive(true);
-            var duration=Mathf.Max(.01f,style.motion.enter);
+            var duration=Mathf.Max(.01f,style.motion.enter / rate);
             for(float t=0;t<duration;t+=Time.unscaledDeltaTime){
                 transition.alpha=1-style.motion.ease.Evaluate(t/duration);
                 yield return null;

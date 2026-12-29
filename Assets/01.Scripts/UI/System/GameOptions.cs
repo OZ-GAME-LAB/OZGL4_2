@@ -16,12 +16,61 @@ namespace GameLab.UI
         // The brass switch still uses the original neutral button surface.
         public Sprite tabOff, enabledSprite, disabledSprite;
         UiShowcase ui;
-        bool costs, tips, reduce;
+        [System.Serializable]
+        public sealed class SpeedControl
+        {
+            public UiControl previous, next;
+            public TMP_Text value;
+            int[] steps;
+            int index;
+            internal int Percent => steps[index];
+
+            internal void Bind(int[] choices, System.Action changed = null)
+            {
+                steps=choices;
+                previous.Clicked+=_=>Move(-1,changed);
+                next.Clicked+=_=>Move(1,changed);
+            }
+
+            void Move(int offset, System.Action changed)
+            {
+                Set(steps[Mathf.Clamp(index+offset,0,steps.Length-1)]);
+                changed?.Invoke();
+            }
+
+            internal void Set(int percent)
+            {
+                index=Mathf.Max(0,System.Array.IndexOf(steps,percent));
+                value.text=MotionSettings.Label(Percent);
+                SetEnabled(previous,index>0);
+                SetEnabled(next,index<steps.Length-1);
+            }
+
+            void SetEnabled(UiControl control, bool enabled)
+            {
+                control.button.interactable=enabled;
+                // 화살표가 대체 글꼴로 그려져도 같은 밝기를 쓴다.
+                string arrow=control==previous ? "‹" : "›";
+                control.label.text=enabled ? arrow : "<alpha=#52>"+arrow;
+                control.Refresh();
+            }
+        }
+
+        public SpeedControl transitions, combat;
+        public TMP_Text motionHint;
+        bool costs, tips, shake;
         int active;
-        internal bool ReduceOnPage => reduce;
         readonly System.Collections.Generic.HashSet<UiControl> toggled = new();
         internal bool SwitchedOn(UiControl control) => toggled.Contains(control);
-        internal bool Changed => costs!=ui.root.ShowManaCosts || tips!=ui.root.BattleItemTips || reduce!=ui.root.reduceMotion;
+        internal bool Changed => costs!=ui.root.ShowManaCosts || tips!=ui.root.BattleItemTips ||
+            shake!=ui.root.ScreenShake || transitions.Percent!=ui.root.TransitionPercent || combat.Percent!=ui.root.BattlePercent;
+
+        void Hint() => motionHint.text=transitions.Percent switch
+        {
+            MotionSettings.Skip => "화면이 바로 바뀝니다. 가방 정리와 전투는 그대로입니다.",
+            100 => "기본 속도로 재생합니다. 3.5배 다음은 생략입니다.",
+            _ => "화면을 여닫는 속도입니다. 3.5배 다음은 생략입니다."
+        };
 
         void Awake()
         {
@@ -34,7 +83,9 @@ namespace GameLab.UI
             switches[1].Clicked+=_=>{ tips=!tips; Paint(switches[1],tips); };
             switches[2].Clicked+=_=>ui.Handle("enable-fx");
             switches[3].Clicked+=_=>ui.Handle("screen");
-            switches[4].Clicked+=_=>{ reduce=!reduce; Paint(switches[4],reduce); };
+            switches[4].Clicked+=_=>{ shake=!shake; Paint(switches[4],shake); };
+            transitions.Bind(MotionSettings.Transitions,Hint);
+            combat.Bind(MotionSettings.Combat);
             cancel.Clicked+=_=>ui.Back();
             apply.Clicked+=_=>ui.Handle("apply");
             volume.onValueChanged.AddListener(v=>
@@ -58,17 +109,32 @@ namespace GameLab.UI
             {
                 costs=ui.root.ShowManaCosts;
                 tips=ui.root.BattleItemTips;
-                reduce=ui.root.reduceMotion;
+                shake=ui.root.ScreenShake;
+                transitions.Set(ui.root.TransitionPercent);
+                combat.Set(ui.root.BattlePercent);
+                Hint();
                 Tab(ui.active.mode switch { "display"=>2, "keys"=>3, _=>0 });
             }
             Paint(switches[0],costs);
             Paint(switches[1],tips);
             Paint(switches[2],!ui.root.muted);
             Paint(switches[3],fullscreen);
-            Paint(switches[4],reduce);
+            Paint(switches[4],shake);
             volume.SetValueWithoutNotify(Mathf.RoundToInt(ui.root.volume*100));
             volumeText.text=Mathf.RoundToInt(volume.value)+"%";
-            ratio.text=aspect;
+            ShowResolution(Screen.width, Screen.height, aspect);
+        }
+
+        internal void Revert(bool fullscreen, string aspect)
+        {
+            int tab=active;
+            Bind(ui,true,fullscreen,aspect);
+            Tab(tab);
+        }
+
+        internal void ShowResolution(int width, int height, string aspect=null)
+        {
+            ratio.text="현재 화면 비율　"+(aspect ?? UiShowcase.Aspect())+"　"+width+" × "+height;
         }
 
         void Paint(UiControl option, bool enabledNow)
@@ -93,6 +159,6 @@ namespace GameLab.UI
         }
 
         internal void ShowReturn(string text) => cancel.label.text=text;
-        internal void Commit(bool remember) => ui.root.CommitOptions(costs,tips,reduce,remember);
+        internal void Commit(bool remember) => ui.root.CommitOptions(costs,tips,shake,transitions.Percent,combat.Percent,remember);
     }
 }
