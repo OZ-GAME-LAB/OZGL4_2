@@ -156,6 +156,8 @@ namespace GameLab.UI
                     value="추첨에 따라 변동";
                 if(node==plan.Wheel)
                     value=relay.Outcomes.Count==1?step.Item.Record.displayName:$"무기 {plan.Options.Count}종 중 하나";
+                // 복제관이 추가한 발동은 마나 대신 효과 비율을 보여 준다.
+                if(step.Copier!=null)value=$"추가 발동 · 효과 {step.Copier.Record.value}%";
                 forecast.Row($"{i+1}   {node.Record.displayName}",value,Badge(node),true);
             }
             // 갈림관에서 두 갈래로 나뉜 전류를 시계 방향 순서로 보여 준다. 추첨에 따라 양이 바뀔 수 있으면 숫자는 뺀다.
@@ -168,14 +170,21 @@ namespace GameLab.UI
                 forecast.Row(charger.Record.displayName,$"전류 +{charger.Record.value}",Badge(charger),true);
             else if(charger!=null && entry.source.Record.Effect==EffectKey.ChargePipe)
                 forecast.Row("이미 늘어난 전류는 더 늘지 않습니다.");
+            if(entry.source.Record.Effect==EffectKey.ValvePipe)forecast.Row("누르면 열린 쪽이 바뀝니다.");
             // 전류가 모자라 발동하지 못하는 장비가 있으면 알려 준다.
             if(plan.Skipped)forecast.Row("전류가 모자란 장비는 지나칩니다.");
             if(limit<guaranteed)forecast.Row($"외 {guaranteed-limit}개");
             // 뽑힌 무기의 마나에 따라 뒤에서 발동할 장비가 바뀔 수 있다.
             if(guaranteed<plan.steps.Count && relay.Outcomes.Count>1)forecast.Row("추첨에 따라 이후 발동이 달라집니다.");
-            else if(guaranteed<plan.steps.Count)forecast.Row("대상이 쓰러지면 다음 공격은 건너뜁니다.");
-            string countText=HasRoll?$"{guaranteed}회 발동":$"장비 {guaranteed}개 발동";
-            if(pipe)forecast.End("맥동 코어 연결",$"{guaranteed}개 발동");
+            // else if(guaranteed<plan.steps.Count)forecast.Row("대상이 쓰러지면 다음 공격은 건너뜁니다.");
+            // 대상이 쓰러지면 다음 적으로 이어지므로, 턴이 끝나거나 전투가 끝날 때만 남은 장비가 멈춘다고 알려 준다.
+            else if(guaranteed<plan.steps.Count)
+                forecast.Row(relay.Outcomes[0].ForcedEnd?"턴이 끝나 남은 장비는 멈춥니다.":"전투가 끝나 남은 장비는 멈춥니다.");
+            // string countText=HasRoll?$"{guaranteed}회 발동":$"장비 {guaranteed}개 발동";
+            // 같은 장비가 두 번 발동할 수 있으면 장비 수 대신 발동 횟수로 적는다.
+            bool repeats=steps.Take(guaranteed).Any(s=>s.Copier!=null);
+            string countText=HasRoll || repeats?$"{guaranteed}회 발동":$"장비 {guaranteed}개 발동";
+            if(pipe)forecast.End("맥동 코어 연결",repeats?$"{guaranteed}회 발동":$"{guaranteed}개 발동");
             else if(varied && relay.Outcomes.Count==1)forecast.End(countText,$"마나 {relay.Outcomes[0].ManaSpent} 사용");
             else if(plan.MayAwaken)forecast.End(countText,$"마나 {plan.cost} 사용");
             // else forecast.End(countText,guaranteed>1?"마나 1 절약":"단일 발동");
@@ -247,6 +256,13 @@ namespace GameLab.UI
                     //     time+=.091f;
                     // }
                     Extend(end);
+                    // 추가 발동은 순번이 겹치지 않도록 장비 대신 복제관에 늘어난 횟수를 표시한다.
+                    if(steps[i].Copier!=null)
+                    {
+                        relayView.Mark(steps[i].Copier,1,"+1",time-.019f,model,false);
+                        time+=.116f;
+                        continue;
+                    }
                     bool shared=relay.Outcomes.Any(o=>o.RolledWeapon==end);
                     relayView.Mark(end,i+1,(i+1).ToString(),time-.019f,model,shared);
                     if(end==relay.Plan.Wheel)rollAt=time;

@@ -33,6 +33,10 @@ namespace GameLab.UI
         [UnityEngine.Serialization.FormerlySerializedAs("bud")] public ItemAppearance iron;
         [UnityEngine.Serialization.FormerlySerializedAs("bloom")] public ItemAppearance oath;
         public ItemAppearance infinity;
+        [Tooltip("밸브관의 아래쪽 갈래가 열린 모습입니다. 위쪽이 열린 모습은 아이템 목록의 그림을 씁니다.")]
+        public ItemAppearance valveDown;
+        // 밸브관의 아래쪽 갈래가 열렸을 때의 그림. 위쪽이 열렸거나 그림이 없으면 null
+        ItemAppearance Turned(BagItem item) => item.ValveTurn!=0 && valveDown?.sprite ? valveDown : null;
         public ItemAppearance Find(BagItem item)=>item.Awakened && infinity?.item==item.Data ?
             infinity : Find(item.Data,item.Kills);
         public ItemAppearance Find(ItemData data,int kills)
@@ -60,7 +64,8 @@ namespace GameLab.UI
 
         public BagEntry Present(BagItem item, bool reduceMotion)
         {
-            var a = Find(item) ?? new ItemAppearance { item = item.Data, sprite = item.Data.Icon };
+            // var a = Find(item) ?? new ItemAppearance { item = item.Data, sprite = item.Data.Icon };
+            var a = Turned(item) ?? Find(item) ?? new ItemAppearance { item = item.Data, sprite = item.Data.Icon };
             var d = item.Record;
             var cells = new System.Collections.Generic.List<Vector2Int>();
             foreach (var p in item.OccupiedCells()) cells.Add(p-item.Position);

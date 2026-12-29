@@ -76,7 +76,8 @@ namespace GameLab.UI
             var b=At(port);
             var direction=(b-a).normalized;
             bool roll=from.Record.Effect==EffectKey.BladeWheel;
-            bool bend=from.Record.Effect==EffectKey.ElbowPipe;
+            // bool bend=from.Record.Effect==EffectKey.ElbowPipe;
+            bool bend=ItemLinks.Bends(from);
             if(bend && previous!=null)
             {
                 // var incoming=(a-At(previous.Position)).normalized;
@@ -84,7 +85,8 @@ namespace GameLab.UI
                 float side=Vector2.Dot(Vector2.Perpendicular(incoming),direction);
                 Quad(Part.Bend,a,Vector2.one*(.57f*pitch),delay-.043f,side,0,incoming);
             }
-            float end=ItemLinks.IsPipe(to.Record.Effect)?(to.Record.Effect==EffectKey.ElbowPipe?-1:0):1;
+            // float end=ItemLinks.IsPipe(to.Record.Effect)?(to.Record.Effect==EffectKey.ElbowPipe?-1:0):1;
+            float end=ItemLinks.IsPipe(to.Record.Effect)?(ItemLinks.Bends(to)?-1:0):1;
             var extent=new Vector2((b-a).magnitude+.24f*pitch,.48f*pitch);
             Quad(roll?Part.Option:Part.Pipe,(a+b)*.5f,extent,delay,end,bend?.19f:previous==null||roll?.29f:0,direction);
         }

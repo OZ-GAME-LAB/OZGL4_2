@@ -80,16 +80,45 @@ public sealed partial class BattleHudBridge
         recording.OnImpact(() => {
             if (actor && actor.isActiveAndEnabled && actor.TryGetComponent<MonsterUnit>(out var unit) && !unit.IsDead)
                 actor.React(false);
+            // 마지막 타격을 기다리며 서 있는 몸도 앞선 타격에 반응한다.
+            else if (actor && actor.DefeatVisual is { } body && body && body.isActiveAndEnabled && !body.Dying)
+                body.React(false);
+        });
+    }
+
+    // 판정으로는 쓰러졌지만 쓰러뜨린 장비가 화면에서 아직 닿지 않은 적
+    readonly HashSet<int> falling = new();
+
+    // 쓰러뜨린 피해 숫자를 띄우고 명패를 내리는 일을 그 장비가 닿는 순간까지 미룬다.
+    void QueueFall(int slot, int damage)
+    {
+        var match = bound;
+        falling.Add(slot);
+        recording.OnImpact(() => {
+            if (bound != match || !falling.Contains(slot)) return;
+            if (hud && hud.isActiveAndEnabled) PresentDamage(slot, damage);
+            falling.Remove(slot);
+            int index = IndexOf(slot);
+            if (index >= 0)
+            {
+                anchors[index].head = null;
+                anchors[index].isTargetable = false;
+            }
+            Refresh();
         });
     }
 
     void QueueDamage(int slot, int damage, int hp)
     {
+        // 대상이 바뀐 장비도 자기 대상을 기준으로 표시한다.
+        aim = bound.Pack.StrikeSlot;
         if (slot == aim && affected.Contains(slot)) detonated = true;
         if (!affected.Contains(slot)) affected.Add(slot);
         recording.OnImpact(() => {
             var target = bound?.GetEnemy(slot);
-            if (target != null && !target.IsDead && hud && hud.isActiveAndEnabled)
+            // if (target != null && !target.IsDead && hud && hud.isActiveAndEnabled)
+            // 아직 쓰러지는 모습을 보여 주지 않은 적은 앞선 타격의 체력과 숫자를 그대로 표시한다.
+            if (target != null && (!target.IsDead || falling.Contains(slot)) && hud && hud.isActiveAndEnabled)
             {
                 hud.Guide?.ShowHealth(IndexOf(slot),hp);
                 PresentDamage(slot,damage);
@@ -115,6 +144,9 @@ public sealed partial class BattleHudBridge
             if (key == EffectKey.PulseCore) cue.DrainAfter(bound.Pack);
             return;
         }
+        // 이번 장비의 실제 대상으로 조준을 맞춘다.
+        aim = bound.Pack.StrikeSlot;
+        if (hud.ContactPoint(IndexOf(aim)) is Vector3 point) cue.AimAt(point);
         // 사망한 적도 마지막 접촉은 표시한다. 조준만 했거나 상태만 바꾼 적은 제외한다.
         if (struckSlots.Count > 0)
         {

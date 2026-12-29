@@ -288,6 +288,10 @@ namespace GameLab.UI
         {
             var banner=battlePanel.battle.turnBanner;
             while(!victory && banner && banner.WaitingForImpact)yield return null;
+            // 마지막 적을 쓰러뜨린 장비가 화면에 닿을 때까지 승리 화면 전환을 기다린다.
+            while (victory && owner==battle && isActiveAndEnabled && battlePanel.battle.itemCue && battlePanel.battle.itemCue.isActiveAndEnabled &&
+                   combat && combat.TryGetComponent<OZGL4.Monsters.ChaTierView>(out var stage) && stage.WaitingForFall)
+                yield return null;
             if (owner != battle || !isActiveAndEnabled) yield break;
             if (!victory && !Root.reduceMotion && !IsBossBattle && player &&
                 player.TryGetComponent<PlayerAnimation>(out var hero))

@@ -492,6 +492,11 @@ namespace GameLab.UI
                         shape.clearance=Mathf.Lerp(shape.clearance,offset+4,1-Mathf.Exp(-6*Time.unscaledDeltaTime));
                     shape.anchor.y+=shape.clearance;
                 }
+                // 마지막 타격을 기다리는 적은 원래 모델이 꺼져 있으므로 직전 명패 높이를 유지한다.
+                else if(a.feet && !a.feet.gameObject.activeInHierarchy && !float.IsNaN(shape.clearance)){
+                    shape.anchor.y+=shape.clearance;
+                    top=shape.anchor;
+                }
                 float left=Mathf.Min(p.x,top.x)-36, right=Mathf.Max(p.x,top.x)+36;
                 heads[i]=Rect.MinMaxRect(left,top.y-70,right,top.y);
             }

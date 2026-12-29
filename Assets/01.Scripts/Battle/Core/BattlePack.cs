@@ -103,6 +103,7 @@ namespace OZGL4.BattleCore
             pickLinks=new HashSet<BagItem>();
             random = new System.Random();
             actor.Damaged+=Damaged;
+            ResetValves();
         }
 
         public void Dispose()
@@ -110,6 +111,7 @@ namespace OZGL4.BattleCore
             if(stopped)return;
             stopped=true;
             actor.Damaged-=Damaged;
+            ResetValves();
         }
 
         void Damaged(int absorbed,int hp)
@@ -233,12 +235,16 @@ namespace OZGL4.BattleCore
         void Extra(int slot,int amount)
         {
             if (amount <= 0 || !Alive(slot)) return;
+            // 복제관의 추가 발동이면 비율만큼만 준다.
+            amount = Share(amount);
             if (projection == null) battle.ItemDamage(slot, enemies.ExtraHit(slot, amount));
             else if (projection.Hp > 0)
                 projection.Targets[slot].Hit(MonsterEncounter.ExtraPower(amount, Condition(slot).Exposed), false);
         }
         void Status(int slot,EffectKey key,int amount,int turns)
         {
+            // 복제관의 추가 발동이면 상태 수치도 비율만큼만 건다.
+            amount = Share(amount);
             if (!Alive(slot) || !BattleStatus.TryCreate(key,amount,turns,out var status)) return;
             if (projection == null)
             {

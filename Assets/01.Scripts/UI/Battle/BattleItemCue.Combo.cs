@@ -8,7 +8,9 @@ namespace GameLab.UI
 {
     public sealed partial class BattleItemCue
     {
-        readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,BeatData beat)> chain=new();
+        // readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,BeatData beat)> chain=new();
+        // 차례를 기다리는 장비 연출. point 는 그 장비가 노리는 적의 화면 위치다.
+        readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,BeatData beat,Vector3? point)> chain=new();
         readonly List<(Vector2 from,Vector2 to)> route=new();
         int chainFrame=-1;
         BagItem chainHead;
@@ -94,6 +96,9 @@ namespace GameLab.UI
             targetPoint=target;
         }
 
+        // 다음에 등록할 장비 연출이 향할 적의 위치를 바꾼다.
+        internal void AimAt(Vector3 target)=>targetPoint=target;
+
         internal void PlayItem(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,
             int echo=0,int rage=0,bool fire=false,int mana=0,BeatData beat=default)
         {
@@ -168,7 +173,8 @@ namespace GameLab.UI
             // 코어 안의 추첨도 발동 순서에 맞춰 재생
             if (key==EffectKey.BladeWheel && chainHead?.Record.Effect==EffectKey.PulseCore && chainFrame==Time.frameCount)
             {
-                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat));
+                // chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat));
+                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat,targetPoint));
                 return;
             }
             if (key is EffectKey.PulseCore or EffectKey.BladeWheel)
@@ -179,7 +185,8 @@ namespace GameLab.UI
             }
             else if (chainFrame==Time.frameCount && chainHead!=null)
             {
-                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat));
+                // chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat));
+                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat,targetPoint));
                 return;
             }
             else FinishSequence();
@@ -249,6 +256,8 @@ namespace GameLab.UI
             if(elapsed<(reduced?.14f:delay))return false;
             var next=chain.Dequeue();
             routed=false;
+            // 이 장비가 실제로 맞힌 적을 향해 재생한다.
+            targetPoint=next.point;
             StartCue(next.item,next.links,next.path,next.hit,next.echo,next.rage,next.fire,next.mana,next.beat);
             if(entry==null)FinishSequence();
             return true;

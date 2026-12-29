@@ -38,6 +38,8 @@ namespace OZGL4.BattleCore
             internal readonly List<int> prices=new();
             // 코어 전류가 각 단계에 닿았을 때의 양. steps 와 순서가 같다.
             internal readonly List<int> currents=new();
+            // 복제관이 추가한 발동이면 그 복제관, 원래 발동이면 null. 코어를 쓸 때만 채우며 steps 와 순서가 같다.
+            internal readonly List<BagItem> copiers=new();
             // 이번 전류를 늘려 준 증폭관. 지나지 않으면 null
             public BagItem Charger => pipes.FirstOrDefault(p=>p.Record.Effect==EffectKey.ChargePipe);
             // 코어 전류가 지나간 구간과, 남은 전류가 벽에 닿은 자리
@@ -107,10 +109,39 @@ namespace OZGL4.BattleCore
                 {
                     plan.prices.Add(cost);
                     plan.currents.Add(power);
+                    plan.copiers.Add(null);
                 }
                 return cost;
-            },plan.pipes,plan.legs.Add,plan.ends.Add,(fork,first,second)=>plan.splits[fork]=(first,second));
+            },plan.pipes,plan.legs.Add,plan.ends.Add,(fork,first,second)=>plan.splits[fork]=(first,second),
+            (gear,copier) =>
+            {
+                // 방금 발동한 장비를 전류 소모 없이 바로 뒤에 한 번 더 넣는다.
+                plan.steps.Add(gear);
+                plan.prices.Add(0);
+                plan.currents.Add(plan.currents[^1]-plan.prices[^2]);
+                plan.copiers.Add(copier);
+            });
         }
+
+        // 밸브관의 열린 갈래를 반대쪽으로 바꾼다. 내 턴에만 바꿀 수 있고 마나와 횟수 제한은 없다.
+        internal bool TurnValve(BagItem valve)
+        {
+            if (stopped || revealing || battle.Phase!=BattlePhase.PlayerTurn || valve==null ||
+                valve.Record.Effect!=EffectKey.ValvePipe || bag.Find(valve.Uid)!=valve) return false;
+            valve.ValveTurn=1-valve.ValveTurn;
+            return true;
+        }
+
+        // 전투를 시작하고 끝낼 때 모든 밸브관을 처음 열린 갈래로 되돌린다.
+        void ResetValves()
+        {
+            foreach (var item in bag.Items) item.ValveTurn=0;
+        }
+
+        // 지금 발동의 효과 비율(%). 복제관의 추가 발동일 때만 100보다 작다.
+        int copyPower=100;
+        // 추가 발동의 수치에 비율을 적용한다. 소수점은 버리고, 원래 효과가 있으면 최소 1을 남긴다.
+        int Share(int amount) => copyPower==100 || amount<=0 ? amount : Math.Max(1,amount*copyPower/100);
 
         // mana 로는 아무것도 발동하지 않을 때, 장비를 하나라도 발동하는 데 필요한 가장 적은 마나를 찾는다.
         // 갈림관에서 전류가 나뉘므로 마나를 1씩 늘려 가며 실제로 흘려본다. 발동할 수 있는 장비가 없으면 0.
@@ -257,7 +288,7 @@ namespace OZGL4.BattleCore
             // 12/19 전찬우 · 채굴한 보석은 다음 사용부터 · AI 확인 시 사용자에게 변경 안내
             // finally { revealing=false; }
             // finally { newShard=null; revealing=false; }
-            finally { StrikeMana=0; Absorbed=null; freshGems.Clear(); revealing=false; }
+            finally { StrikeMana=0; Absorbed=null; copyPower=100; freshGems.Clear(); revealing=false; }
         }
 
         // 12/19 전찬우 · 예측과 실제 사용 순서 및 비용 공유 · AI 확인 시 사용자에게 변경 안내
@@ -265,6 +296,22 @@ namespace OZGL4.BattleCore
         // 마지막 코어 전류가 벽에 닿은 자리. 가방 연출에 쓴다.
         internal IReadOnlyList<ItemLinks.CurrentEnd> CurrentEnds {get;private set;}
         internal int GuardedStrikeSlot {get;private set;} = -1;
+        // 지금 발동 중인 장비가 노리는 적의 slot
+        internal int StrikeSlot {get;private set;} = -1;
+
+        // 대상이 쓰러졌을 때 이어서 노릴 적을 고른다.
+        // 도발 중인 적이 먼저이고, 없으면 살아 있는 적 중 slot 이 가장 앞선 적이다. 미리보기에서는 예상 체력으로 판단한다.
+        int NextTarget()
+        {
+            int first=-1;
+            foreach (var enemy in battle.Enemies)
+            {
+                if (!Alive(enemy.Slot)) continue;
+                if (enemies.IsTaunting(enemy.Slot)) return enemy.Slot;
+                if (first<0) first=enemy.Slot;
+            }
+            return first;
+        }
 
         bool ResolveSteps(BagItem source, int slot, Plan plan, int turn)
         {
@@ -299,7 +346,19 @@ namespace OZGL4.BattleCore
                 if (stopped || battle.Turn != turn || battle.Phase != BattlePhase.PlayerTurn) break;
                 at++;
                 bool roll=node==plan.Wheel;
-                if ((roll || NeedsTarget(node)) && !Alive(slot)) continue;
+                // if ((roll || NeedsTarget(node)) && !Alive(slot)) continue;
+                // 코어 전류로 발동하는 장비는 대상이 쓰러졌으면 살아 있는 다음 적을 노린다. 남은 적이 없을 때만 건너뛴다.
+                if ((roll || NeedsTarget(node)) && !Alive(slot))
+                {
+                    int next=core ? NextTarget() : -1;
+                    if (next<0) continue;
+                    slot=next;
+                }
+                // 추가 발동이면 비율을 정한다. 룰렛은 앞에서 뽑은 무기를 그대로 다시 쓴다.
+                var copier=at<plan.copiers.Count ? plan.copiers[at] : null;
+                copyPower=copier?.Record.value ?? 100;
+                // 화면 연출이 이번 장비의 실제 대상을 따라가도록 알린다.
+                if (projection==null) StrikeSlot=slot;
                 var step=node;
                 if(roll)
                 {
@@ -310,7 +369,9 @@ namespace OZGL4.BattleCore
                         wheelUsed=true;
                         // step=Roll(plan.Options);
                         step=rolled??Roll(plan.Options);
-                        Triggered?.Invoke(node,new[]{step},default);
+                        // Triggered?.Invoke(node,new[]{step},default);
+                        // 추가 발동은 룰렛을 다시 돌리지 않으므로 회전 연출을 내보내지 않는다.
+                        if(copier==null)Triggered?.Invoke(node,new[]{step},default);
                     }
                 }
                 int cost=ManaCost(step,core);
@@ -327,13 +388,15 @@ namespace OZGL4.BattleCore
                     cost-=refund;
                     rebate-=refund;
                 }
+                // 추가 발동의 위력은 원래 발동이 쓴 전류를 기준으로 계산하되, 실제로는 전류를 쓰지 않는다.
+                int basis=copier==null ? cost : plan.prices[at-1];
                 // else if(core && used==1)
                 // {
                 // }
                 // 코어의 마나는 이미 모두 빠져나갔으므로 이 장비를 지난 전류의 양만 기록한다.
                 if (core)
                 {
-                    if (projection == null)
+                    if (projection == null && copier == null)
                         battle.BossRecord?.Step(source.Record.id, false, plan.currents[at], plan.currents[at]-cost);
                 }
                 else if (projection == null)
@@ -350,11 +413,14 @@ namespace OZGL4.BattleCore
                     step.Kills==Gauntlet.MaxKills && !step.Awakened;
                 if (projection == null) GuardedStrikeSlot = -1;
                 StrikeFury=0;
-                StrikeMana=step.Awakened?cost:0;
+                // StrikeMana=step.Awakened?cost:0;
+                StrikeMana=step.Awakened?basis:0;
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links);
                 int blockBefore = projection?.Block ?? actor.CurrentBlock;
                 StrikeBeat = PrepareBeat(step,source==step);
-                var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost, source==step, core);
+                // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost, source==step, core);
+                var path = Apply(step, slot, (roll ? 100+plan.WheelBonus : 100)*copyPower/100, links, basis, source==step, core);
+                copyPower=100;
                 if (step.Record.category == ItemCategory.Consumable) ArmCitrine(step,links);
                 if (step.Record.category == ItemCategory.Weapon)
                 {
@@ -363,7 +429,7 @@ namespace OZGL4.BattleCore
                 }
                 if (projection != null)
                 {
-                    if (projection.CompleteStep(new StepForecast(node, step, cost, links, path, StrikeBeat), echo, enemies)) break;
+                    if (projection.CompleteStep(new StepForecast(node, step, cost, links, path, StrikeBeat, copier), echo, enemies)) break;
                     continue;
                 }
                 // 이번 타격과 보석 연계 정산 후 각성
@@ -405,7 +471,8 @@ namespace OZGL4.BattleCore
             {
                 case EffectKey.Block:
                 case EffectKey.Crescent:
-                    int block = Guard(item,links);
+                    // int block = Guard(item,links);
+                    int block = Share(Guard(item,links));
                     if (d.id==12010) forge.heat=0;
                     else ShieldBonus(item, true);
                     if (projection == null) battle.ItemBlock(block);

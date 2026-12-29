@@ -12,7 +12,9 @@ public static partial class ItemLinks
     // public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe;
     // 전류와 홍옥 효과를 이어 주는 관인지 확인한다.
     public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe or
-        EffectKey.ChargePipe;
+        EffectKey.ChargePipe or EffectKey.ValvePipe or EffectKey.CopyPipe;
+    // 들어온 길을 직각으로 꺾어 내보내는 관인지 확인한다. 밸브관은 어느 갈래를 열어도 몸통과 직각이다.
+    internal static bool Bends(BagItem pipe) => pipe.Record.Effect is EffectKey.ElbowPipe or EffectKey.ValvePipe;
     public static bool CanEnhance(ItemRecord data) => data.category == ItemCategory.Weapon ||
         data.category == ItemCategory.Armor && data.Effect != EffectKey.SealBuff ||
         data.Effect is EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus or EffectKey.RowBlockBonus;
@@ -82,11 +84,18 @@ public static partial class ItemLinks
             EffectKey.StraightPipe => side == 1 || side == 3,
             // 증폭관은 직선관과 같은 양쪽 두 방향을 잇는다.
             EffectKey.ChargePipe => side == 1 || side == 3,
+            // 복제관도 직선관과 같은 양쪽 두 방향을 잇는다.
+            EffectKey.CopyPipe => side == 1 || side == 3,
+            // 밸브관은 T자의 몸통과 열린 갈래 하나만 잇는다. 닫힌 갈래는 막혀 있다.
+            EffectKey.ValvePipe => side == 3 || side == ValveOutlet(pipe),
             EffectKey.ElbowPipe => side == 0 || side == 3,
             EffectKey.ForkPipe => side != 1,
             _ => false
         };
     }
+
+    // 돌리지 않은 그림을 기준으로 밸브관의 열린 갈래가 있는 면. 처음에는 위쪽이 열려 있다.
+    static int ValveOutlet(BagItem valve) => valve.ValveTurn == 0 ? 0 : 2;
 
     // 전류가 이어진 한 구간. 앞 아이템의 마지막 칸과 다음 아이템에 들어가는 칸을 함께 담는다.
     public readonly struct CurrentLeg
@@ -123,17 +132,21 @@ public static partial class ItemLinks
     // - 갈림관은 들어온 전류를 두 갈래로 반씩 나눈다. 홀수면 남는 1은 사라지고, 1이 들어오면 시계 방향 첫 갈래로만 간다.
     //   갈래마다 전류가 따로 흐르며, 한 갈래에서 남은 전류는 다른 갈래로 넘어가지 않는다.
     // - 증폭관을 지나면 전류가 그 관의 수치만큼 늘어난다. 한 번 쏜 전류에는 처음 지난 증폭관 하나만 적용된다.
+    // - 복제관을 지나면 그 전류가 다음에 발동하는 장비를 copy(장비, 복제관)로 알려 준다. 추가 발동은 전류를 쓰지 않는다.
+    //   장비 없이 복제관을 연달아 지나면 마지막 하나만 적용되고, 갈림관 뒤에서는 두 갈래를 통틀어 먼저 발동한 장비 하나에만 적용된다.
     public static int Flow(BagInventory bag, BagItem core, int power, Func<BagItem,int,int> spend,
         List<BagItem> route = null, Action<CurrentLeg> leg = null, Action<CurrentEnd> wall = null,
-        Action<BagItem,int,int> split = null)
+        Action<BagItem,int,int> split = null, Action<BagItem,BagItem> copy = null)
     {
         var passed = new HashSet<BagItem> { core };
         // 이번 전류가 이미 늘어났는지
         bool charged = false;
+        // 이미 장비를 추가로 발동시킨 복제관
+        var copied = new HashSet<BagItem>();
         // 모든 갈래에서 쓰지 못하고 남은 전류의 합
         long left = 0;
-        // power 는 이 갈래에 흐르는 전류
-        void Walk(BagItem from, Vector2Int last, int dir, int power)
+        // power 는 이 갈래에 흐르는 전류, copier 는 다음 장비를 기다리는 복제관
+        void Walk(BagItem from, Vector2Int last, int dir, int power, BagItem copier)
         {
             var cell = last + Step[dir];
             for (; power > 0 && bag.IsOpen(cell); cell += Step[dir])
@@ -159,6 +172,7 @@ public static partial class ItemLinks
                         // 경로만 찾을 때는 전류가 int 최대치로 들어오므로 넘치지 않게 막는다.
                         power = (int)Math.Min(int.MaxValue,(long)power+next.Record.value);
                     }
+                    if (next.Record.Effect == EffectKey.CopyPipe) copier = next;
                     // 갈림관의 첫 갈래와 둘째 갈래로 갈 전류. 다른 관은 출구가 하나라 그대로 내보낸다.
                     int share = power, second = 0;
                     if (next.Record.Effect == EffectKey.ForkPipe)
@@ -170,7 +184,7 @@ public static partial class ItemLinks
                     for (int side=0; side<4; side++)
                     {
                         if (side == back || !Port(next,side)) continue;
-                        if (share > 0) Walk(next,cell,side,share);
+                        if (share > 0) Walk(next,cell,side,share,copier);
                         share = second;
                     }
                     return;
@@ -181,6 +195,11 @@ public static partial class ItemLinks
                 if (cost < 0 || cost > power) continue;
                 passed.Add(next);
                 power -= cost;
+                if (copier != null)
+                {
+                    if (copied.Add(copier)) copy?.Invoke(next,copier);
+                    copier = null;
+                }
                 leg?.Invoke(new CurrentLeg(from,next,last,cell));
                 from = next;
                 last = cell;
@@ -189,7 +208,7 @@ public static partial class ItemLinks
             left += power;
             wall?.Invoke(new CurrentEnd(from,last,cell-Step[dir],Step[dir]));
         }
-        Walk(core,core.Position,(1+core.QuarterTurns)%4,power);
+        Walk(core,core.Position,(1+core.QuarterTurns)%4,power,null);
         return (int)Math.Min(int.MaxValue,left);
     }
 
