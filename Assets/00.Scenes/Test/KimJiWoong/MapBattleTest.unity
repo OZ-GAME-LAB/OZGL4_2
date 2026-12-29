@@ -212,6 +212,7 @@ MonoBehaviour:
   monsterSpawner: {fileID: 921572947}
   useMonsterEncounter: 1
   startGold: 0
+  pipeCount: 2
 --- !u!114 &173004
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -258,7 +259,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleChestDropper
   combat: {fileID: 173003}
-  session: {fileID: 1725630211}
   normalChest: 1
   eliteChest: 2
   midBossChest: 3
@@ -7307,11 +7307,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 10df6882a2286e3459768fbf89f38358, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Dungeon.RunFlow
+  upgradesPerRest: 1
+  Market:
+    largerShopFloor: 10
+    stockCount: {x: 7, y: 14}
+    minimumSide: {x: 5, y: 7}
+    basePrice: 12
+    tierStep: 8
+    consumablePrice: 8
+  Payments:
+    eventExtra: {x: 0, y: 1}
+    eliteExtra: {x: 2, y: 4}
+    midBossExtra: {x: 3, y: 4}
+    finalBossExtra: {x: 6, y: 7}
+    firstWin: {x: 1, y: 2}
+    secondWin: {x: 2, y: 3}
+    thirdWin: {x: 3, y: 4}
   map: {fileID: 2092815230}
   mapRoot: {fileID: 2092815229}
   gameFlow: {fileID: 1565148296}
   player: {fileID: 0}
-  battle: {fileID: 0}
+  battle: {fileID: 173003}
   restHealRatio: 0.3
   randomEvents:
   - {fileID: 11400000, guid: 1e6fa9f0c12d4780ad0437be568fdcb3, type: 2}
@@ -8758,8 +8774,6 @@ MonoBehaviour:
     experience: 0
     items:
     - {fileID: -565450350188636504, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
-  defaultGold: {x: 10, y: 22, z: 36}
-  pipeChance: 75
   coffer: {fileID: 36273077}
   coin: {fileID: 934334390}
   lootAudio:
@@ -8770,14 +8784,6 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 1b319a48418632646ad7a5edb65c1059, type: 3}
     - {fileID: 8300000, guid: 59edd92caed58a149a1177f39cf9c462, type: 3}
     - {fileID: 8300000, guid: 3b3a4239a19e818429265b2cc1ada2c6, type: 3}
-  upgradesPerRest: 1
-  eventExtra: {x: 0, y: 1}
-  eliteExtra: {x: 2, y: 4}
-  midBossExtra: {x: 3, y: 4}
-  finalBossExtra: {x: 6, y: 7}
-  firstWin: {x: 1, y: 2}
-  secondWin: {x: 2, y: 3}
-  thirdWin: {x: 3, y: 4}
   ui: {fileID: 1725630212}
   flow: {fileID: 1565148296}
   rooms: {fileID: 1389749415}
@@ -8787,12 +8793,6 @@ MonoBehaviour:
   battlePanel: {fileID: 1377795604}
   meters: {fileID: 759934224}
   arena: {fileID: 173007}
-  largerShopFloor: 10
-  stockCount: {x: 7, y: 14}
-  minimumSide: {x: 5, y: 7}
-  basePrice: 12
-  tierStep: 8
-  consumablePrice: 8
 --- !u!114 &1725630212
 MonoBehaviour:
   m_ObjectHideFlags: 0

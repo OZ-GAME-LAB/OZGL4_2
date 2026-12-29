@@ -9,9 +9,12 @@ namespace GameLab.UI
 {
     internal sealed partial class BattleGuide
     {
-        readonly Dictionary<BagItem,BagItem> parents=new();
-        // 각 아이템으로 전류가 들어온 구간
-        readonly Dictionary<BagItem,ItemLinks.CurrentLeg> legs=new();
+        // readonly Dictionary<BagItem,BagItem> parents=new();
+        // 예상 전류가 지나갈 구간과, 그중 경로에 그린 구간의 순번
+        readonly List<ItemLinks.CurrentLeg> legs=new();
+        readonly HashSet<int> drawn=new();
+        // 같은 자리에 겹쳐 그리지 않도록 이미 그린 선의 양 끝을 담는다.
+        readonly HashSet<(Vector2Int exit,Vector2Int entry)> lines=new();
         readonly List<BagItem> branch=new();
         readonly HashSet<BagItem> reached=new();
         BattleRelayView relayView;
@@ -19,6 +22,18 @@ namespace GameLab.UI
         BagItem relaySource,lastRelay;
         float relayStart,relayLeft;
         int guaranteed;
+        // 코어 미리보기에 한 번에 보여 주는 장비와 관의 최대 개수
+        const int RelayRows=4;
+        // 가방 위에 그리는 예상 전류 길의 최대 길이. 코어에서 나온 전류가 지나는 관과 장비를 하나씩 세고 빈칸은 세지 않는다.
+        const int RelaySteps=4;
+
+        // index 번째 구간이 코어에서 몇 번째로 지나는 관이나 장비인지 센다. 갈림관 뒤에서는 갈래마다 따로 이어서 센다.
+        static int Distance(IReadOnlyList<ItemLinks.CurrentLeg> legs,int index)
+        {
+            int count=0;
+            for(;index>=0;index=legs[index].previous)count++;
+            return count;
+        }
 
         void PrepareRelay(BagItem item,BattlePack pack,int slot,BattlePack.UseForecast prediction)
         {
@@ -56,11 +71,7 @@ namespace GameLab.UI
             if(source.Record.Effect==EffectKey.PulseCore)
                 // ItemLinks.Trace(pack.Inventory,source,edge:(from,to)=>parents[to]=from);
                 // 가진 마나로 실제 전류가 지나갈 구간만 표시한다.
-                foreach(var leg in prediction.Plan.legs)
-                {
-                    parents[leg.to]=leg.from;
-                    legs[leg.to]=leg;
-                }
+                legs.AddRange(prediction.Plan.legs);
             relay=prediction;
             relaySource=source;
             if(source==lastRelay && Time.unscaledTime-relayLeft<.09f)linksAt=relayStart;
@@ -77,8 +88,10 @@ namespace GameLab.UI
             if(relayView)relayView.gameObject.SetActive(false);
             relay=null;
             relaySource=null;
-            parents.Clear();
+            // parents.Clear();
             legs.Clear();
+            drawn.Clear();
+            lines.Clear();
             branch.Clear();
             reached.Clear();
         }
@@ -86,7 +99,8 @@ namespace GameLab.UI
         // 같은 경로의 두 칸 사이에서만 강조 유지
         bool AtRelaySeam()
         {
-            if(!relayView || !relayView.gameObject.activeSelf || Mouse.current==null || parents.Count==0)return false;
+            // if(!relayView || !relayView.gameObject.activeSelf || Mouse.current==null || parents.Count==0)return false;
+            if(!relayView || !relayView.gameObject.activeSelf || Mouse.current==null || drawn.Count==0)return false;
             var canvas=grid.content.GetComponentInParent<Canvas>();
             var camera=canvas && canvas.renderMode!=RenderMode.ScreenSpaceOverlay?canvas.worldCamera:null;
             if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(grid.content,Mouse.current.position.ReadValue(),camera,out var local))return false;
@@ -94,13 +108,23 @@ namespace GameLab.UI
             {
                 if(!view.isActiveAndEnabled || view.entry?.source!=relaySource)continue;
                 var offset=view.entry.position-relaySource.Position;
-                foreach(var edge in parents)
+                // foreach(var edge in parents)
+                // {
+                //     if(!ItemLinks.IsPipe(edge.Key.Record.Effect) || !reached.Contains(edge.Key))continue;
+                //     var first=grid.CellCenter(edge.Key.Position+offset);
+                //     var last=grid.CellCenter(edge.Value.Position+offset);
+                //     Vector2 gap=local-(Vector2)grid.content.InverseTransformPoint((first+last)*.5f);
+                //     if(gap.magnitude<grid.Pitch*.36f && (edge.Key.Position.x==edge.Value.Position.x?
+                //         Mathf.Abs(gap.y):Mathf.Abs(gap.x))<BagGrid.ItemGap)return true;
+                // }
+                foreach(int index in drawn)
                 {
-                    if(!ItemLinks.IsPipe(edge.Key.Record.Effect) || !reached.Contains(edge.Key))continue;
-                    var first=grid.CellCenter(edge.Key.Position+offset);
-                    var last=grid.CellCenter(edge.Value.Position+offset);
+                    var leg=legs[index];
+                    if(!ItemLinks.IsPipe(leg.to.Record.Effect))continue;
+                    var first=grid.CellCenter(leg.entry+offset);
+                    var last=grid.CellCenter(leg.exit+offset);
                     Vector2 gap=local-(Vector2)grid.content.InverseTransformPoint((first+last)*.5f);
-                    if(gap.magnitude<grid.Pitch*.36f && (edge.Key.Position.x==edge.Value.Position.x?
+                    if(gap.magnitude<grid.Pitch*.36f && (leg.entry.x==leg.exit.x?
                         Mathf.Abs(gap.y):Mathf.Abs(gap.x))<BagGrid.ItemGap)return true;
                 }
                 break;
@@ -146,7 +170,10 @@ namespace GameLab.UI
                 return;
             }
 
-            int limit=guaranteed>5?4:guaranteed;
+            // int limit=guaranteed>5?4:guaranteed;
+            // 앞에서부터 정해진 개수까지만 보여 준다. 장비가 적어 자리가 남으면 관의 효과도 보여 준다.
+            int limit=Mathf.Min(guaranteed,RelayRows);
+            int room=RelayRows-limit;
             for(int i=0;i<limit;i++)
             {
                 var step=steps[i];
@@ -156,26 +183,47 @@ namespace GameLab.UI
                     value="추첨에 따라 변동";
                 if(node==plan.Wheel)
                     value=relay.Outcomes.Count==1?step.Item.Record.displayName:$"무기 {plan.Options.Count}종 중 하나";
+                // 복제관이 추가한 발동은 마나 대신 효과 비율을 보여 준다.
+                if(step.Copier!=null)value=$"추가 발동 · 효과 {step.Copier.Record.value}%";
                 forecast.Row($"{i+1}   {node.Record.displayName}",value,Badge(node),true);
             }
             // 갈림관에서 두 갈래로 나뉜 전류를 시계 방향 순서로 보여 준다. 추첨에 따라 양이 바뀔 수 있으면 숫자는 뺀다.
             foreach(var fork in plan.splits)
-                if(!pipe || entry.source==fork.Key)
+                // if(!pipe || entry.source==fork.Key)
+                if(pipe?entry.source==fork.Key:room-->0)
                     forecast.Row(fork.Key.Record.displayName,HasRoll?"전류를 반씩":$"전류 {fork.Value.first} · {fork.Value.second}",Badge(fork.Key),true);
             // 증폭관이 전류를 늘리면 그 양을, 이미 늘어난 전류가 지나는 증폭관이면 적용되지 않는다는 것을 알려 준다.
+            // 초기화관이 작동하면 바뀐 전류의 양을 보여 준다.
             var charger=plan.Charger;
-            if(charger!=null && (!pipe || entry.source==charger))
-                forecast.Row(charger.Record.displayName,$"전류 +{charger.Record.value}",Badge(charger),true);
-            else if(charger!=null && entry.source.Record.Effect==EffectKey.ChargePipe)
+            // if(charger!=null && (!pipe || entry.source==charger))
+            //     forecast.Row(charger.Record.displayName,$"전류 +{charger.Record.value}",Badge(charger),true);
+            // else if(charger!=null && entry.source.Record.Effect==EffectKey.ChargePipe)
+            foreach(var change in plan.boosts.GroupBy(p=>p))
+            {
+                if(pipe?entry.source!=change.Key:room--<=0)continue;
+                var data=change.Key.Record;
+                string amount=data.Effect==EffectKey.ResetPipe?$"전류를 {Mathf.Max(1,data.value)}로 초기화":
+                    $"전류 +{data.value}"+(change.Count()>1?$" × {change.Count()}회":"");
+                forecast.Row(data.displayName,amount,Badge(change.Key),true);
+            }
+            if(charger!=null && entry.source.Record.Effect==EffectKey.ChargePipe && !plan.boosts.Contains(entry.source))
                 forecast.Row("이미 늘어난 전류는 더 늘지 않습니다.");
+            if(entry.source.Record.Effect==EffectKey.ResetPipe)forecast.Row("이미 쓴 무기도 다시 발동합니다.");
+            if(entry.source.Record.Effect==EffectKey.ValvePipe)forecast.Row("누르면 열린 쪽이 바뀝니다.");
             // 전류가 모자라 발동하지 못하는 장비가 있으면 알려 준다.
             if(plan.Skipped)forecast.Row("전류가 모자란 장비는 지나칩니다.");
-            if(limit<guaranteed)forecast.Row($"외 {guaranteed-limit}개");
+            // if(limit<guaranteed)forecast.Row($"외 {guaranteed-limit}개");
+            // 같은 장비가 두 번 이상 발동하면 장비 수 대신 발동 횟수로 적는다.
+            bool repeats=steps.Take(guaranteed).GroupBy(s=>s.Source).Any(g=>g.Count()>1);
             // 뽑힌 무기의 마나에 따라 뒤에서 발동할 장비가 바뀔 수 있다.
             if(guaranteed<plan.steps.Count && relay.Outcomes.Count>1)forecast.Row("추첨에 따라 이후 발동이 달라집니다.");
-            else if(guaranteed<plan.steps.Count)forecast.Row("대상이 쓰러지면 다음 공격은 건너뜁니다.");
-            string countText=HasRoll?$"{guaranteed}회 발동":$"장비 {guaranteed}개 발동";
-            if(pipe)forecast.End("맥동 코어 연결",$"{guaranteed}개 발동");
+            // else if(guaranteed<plan.steps.Count)forecast.Row("대상이 쓰러지면 다음 공격은 건너뜁니다.");
+            // 대상이 쓰러지면 다음 적으로 이어지므로, 턴이 끝나거나 전투가 끝날 때만 남은 장비가 멈춘다고 알려 준다.
+            else if(guaranteed<plan.steps.Count)
+                forecast.Row(relay.Outcomes[0].ForcedEnd?"턴이 끝나 남은 장비는 멈춥니다.":"전투가 끝나 남은 장비는 멈춥니다.");
+            // string countText=HasRoll?$"{guaranteed}회 발동":$"장비 {guaranteed}개 발동";
+            string countText=HasRoll || repeats?$"{guaranteed}회 발동":$"장비 {guaranteed}개 발동";
+            if(pipe)forecast.End("맥동 코어 연결",repeats?$"{guaranteed}회 발동":$"{guaranteed}개 발동");
             else if(varied && relay.Outcomes.Count==1)forecast.End(countText,$"마나 {relay.Outcomes[0].ManaSpent} 사용");
             else if(plan.MayAwaken)forecast.End(countText,$"마나 {plan.cost} 사용");
             // else forecast.End(countText,guaranteed>1?"마나 1 절약":"단일 발동");
@@ -213,24 +261,40 @@ namespace GameLab.UI
             var model=forecast?forecast.Caption:null;
             float time=0,rollAt=0;
             reached.Clear();
+            drawn.Clear();
+            lines.Clear();
             if(relaySource.Record.Effect==EffectKey.PulseCore)
             {
-                // 아직 그리지 않은 앞 구간부터 end 까지 차례로 잇는다.
-                void Extend(BagItem end)
+                // 길이 제한 안에 있어서 그리는 구간인지 확인한다.
+                bool Near(int index)=>Distance(legs,index)<=RelaySteps;
+                // 아직 그리지 않은 앞 구간부터 end 번째 구간까지 차례로 잇는다. 길이 제한을 넘는 구간은 그리지 않는다.
+                void Extend(int end)
                 {
-                    branch.Clear();
-                    for(var node=end;parents.TryGetValue(node,out var parent) && reached.Add(node);node=parent)
-                        branch.Add(node);
-                    for(int j=branch.Count-1;j>=0;j--)
+                    while(!Near(end))end=legs[end].previous;
+                    var path=new List<ItemLinks.CurrentLeg>();
+                    for(;end>=0 && drawn.Add(end);end=legs[end].previous)path.Add(legs[end]);
+                    for(int j=path.Count-1;j>=0;j--)
                     {
-                        var leg=legs[branch[j]];
-                        (Vector2Int,Vector2Int)? before=legs.TryGetValue(leg.from,out var past) ? (past.exit,past.entry) : null;
+                        var leg=path[j];
+                        (Vector2Int,Vector2Int)? before=null;
+                        if(leg.previous>=0)before=(legs[leg.previous].exit,legs[leg.previous].entry);
+                        // 같은 고리를 다시 도는 구간은 이미 그린 선을 그대로 둔다.
+                        if(!lines.Add((leg.exit,leg.entry)))continue;
                         relayView.Connect(leg.from,leg.exit,leg.entry,leg.to,time,before);
                         time+=.091f;
-                        // 전류를 늘려 준 증폭관에 늘어난 양을 표시한다.
-                        if(branch[j]==relay.Plan.Charger)
-                            relayView.Mark(branch[j],1,"+"+branch[j].Record.value,time-.019f,model,false);
+                        // 전류를 늘려 준 증폭관에는 늘어난 양을, 초기화관에는 바뀐 양을 표시한다.
+                        // if(branch[j]==relay.Plan.Charger)
+                        if(reached.Add(leg.to) && relay.Plan.boosts.Contains(leg.to))
+                            relayView.Mark(leg.to,1,(leg.to.Record.Effect==EffectKey.ResetPipe?"→":"+")+leg.to.Record.value,time-.019f,model,false);
                     }
+                }
+                // 그린 길 안에서 전류가 돌아와 다시 발동하는 횟수. 복제관이 추가한 발동은 세지 않는다.
+                int Times(int count,BagItem gear)
+                {
+                    int times=0;
+                    for(int j=0;j<count;j++)
+                        if(steps[j].Source==gear && steps[j].Copier==null && Near(relay.Plan.arrivals[j]))times++;
+                    return times;
                 }
                 for(int i=0;i<guaranteed;i++)
                 {
@@ -246,8 +310,29 @@ namespace GameLab.UI
                     //     relayView.Connect(from,Inlet(from,to),to,time,previous);
                     //     time+=.091f;
                     // }
-                    Extend(end);
+                    Extend(relay.Plan.arrivals[i]);
+                    // 그리지 않은 장비에는 순번도 표시하지 않는다.
+                    if(!Near(relay.Plan.arrivals[i]))continue;
+                    // 추가 발동은 순번이 겹치지 않도록 장비 대신 복제관에 늘어난 횟수를 표시한다.
+                    if(steps[i].Copier!=null)
+                    {
+                        relayView.Mark(steps[i].Copier,1,"+1",time-.019f,model,false);
+                        time+=.116f;
+                        continue;
+                    }
                     bool shared=relay.Outcomes.Any(o=>o.RolledWeapon==end);
+                    // 다시 발동하는 장비에는 처음 순번을 그대로 두고, 위쪽에 전체 발동 횟수를 한 번만 더한다.
+                    int nth=Times(i+1,end);
+                    if(nth>1)
+                    {
+                        if(nth==2 && !shared)
+                        {
+                            int total=Times(guaranteed,end);
+                            relayView.Mark(end,total,"×"+total,time-.019f,model,true,false);
+                        }
+                        time+=.116f;
+                        continue;
+                    }
                     relayView.Mark(end,i+1,(i+1).ToString(),time-.019f,model,shared);
                     if(end==relay.Plan.Wheel)rollAt=time;
                     time+=.116f;
@@ -256,12 +341,16 @@ namespace GameLab.UI
                 if(!HasRoll)
                     foreach(var tail in relay.Plan.ends)
                     {
-                        Extend(tail.from);
+                        Extend(tail.leg);
+                        // 벽까지 가는 선은 제한 길이를 다 쓰지 않은 길에만 잇는다.
+                        if(Distance(legs,tail.leg)>=RelaySteps)continue;
                         relayView.Drain(tail,time);
                         time+=.091f;
                     }
             }
-            if(!HasRoll)return;
+            // if(!HasRoll)return;
+            // 룰렛까지 그린 길이 닿지 않으면 추첨 확률도 표시하지 않는다.
+            if(!HasRoll || relaySource!=relay.Plan.Wheel && !reached.Contains(relay.Plan.Wheel))return;
             foreach(var choice in relay.Outcomes)
             {
                 var gear=choice.RolledWeapon;

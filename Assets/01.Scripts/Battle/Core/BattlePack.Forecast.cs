@@ -55,8 +55,11 @@ namespace OZGL4.BattleCore
             public readonly IReadOnlyList<BagItem> Links;
             public readonly ItemLinks.ProjectilePath Path;
             internal readonly ItemBeat Beat;
+            // 이 발동을 추가한 복제관. 원래 발동이면 null
+            internal readonly BagItem Copier;
 
-            internal StepForecast(BagItem source, BagItem item, int cost, List<BagItem> links, ItemLinks.ProjectilePath path, ItemBeat beat)
+            // internal StepForecast(BagItem source, BagItem item, int cost, List<BagItem> links, ItemLinks.ProjectilePath path, ItemBeat beat)
+            internal StepForecast(BagItem source, BagItem item, int cost, List<BagItem> links, ItemLinks.ProjectilePath path, ItemBeat beat, BagItem copier=null)
             {
                 Source = source;
                 Item = item;
@@ -64,6 +67,7 @@ namespace OZGL4.BattleCore
                 Links = links;
                 Path = path;
                 Beat = beat;
+                Copier = copier;
             }
         }
 

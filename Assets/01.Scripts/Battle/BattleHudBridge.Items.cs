@@ -50,6 +50,10 @@ public sealed partial class BattleHudBridge
         var actors = anchors;
         // 12/20 전찬우 · 그로기 모션과 게이지를 같은 타격에 표시 · AI 검토 시 사용자에게 공유
         var presentation = hitSource;
+        // 코어 연쇄는 발동한 무기마다 공격 동작을 따로 재생한다.
+        var striker = playerPresenter;
+        if (striker) striker.HoldAutoAttack = striker.RepeatsStrikes &&
+            item.Record.Effect is EffectKey.PulseCore or EffectKey.BladeWheel;
         try
         {
             if (presentation) presentation.QueueItemContact = cue.OnImpact;
@@ -62,6 +66,7 @@ public sealed partial class BattleHudBridge
         }
         finally
         {
+            if (striker) striker.HoldAutoAttack = false;
             if (presentation) presentation.QueueItemContact = null;
             foreach (var anchor in actors)
                 if (anchor.feet && anchor.feet.TryGetComponent<MonsterUnit>(out var unit))
@@ -75,22 +80,70 @@ public sealed partial class BattleHudBridge
         }
     }
 
+    // 연쇄에서 차례가 된 무기로 slot 의 적을 공격하는 동작을 시작한다. 적에게 닿는 순간 onContact 를 부른다.
+    bool StartStrike(BagItem item, int slot, Action onContact)
+    {
+        if (!isActiveAndEnabled || bound == null || !playerPresenter || !battleDemo || battleDemo.Stage == null) return false;
+        var unit = battleDemo.Stage.GetUnit(slot);
+        if (!unit) return false;
+        // 선택 표시와 상관없이 이번 무기가 맞힌 적을 향한다.
+        FacePlayerToward(unit.transform);
+        if (!playerPresenter.TryPlayItemAttack(bound, slot, onContact, item.Data.AttackStyle, true)) return false;
+        impacts?.PrepareAttack(item);
+        return true;
+    }
+
+    // 연쇄 공격 동작이 남아 있는지 확인한다. 그동안 입력과 적의 행동, 승리 자세를 미룬다.
+    bool StrikesPending() => hud && hud.itemCue && hud.itemCue.Striking;
+
+    // 지금 쓰러진 적을 연쇄 차례가 올 때까지 세워 두어야 하는지 확인한다.
+    bool StrikeWaits() => hud && hud.itemCue && hud.itemCue.NextStrikeWaits;
+
     void QueueReaction(MonsterAppearance actor)
     {
         if (!Recording) { actor.React(false); return; }
         recording.OnImpact(() => {
             if (actor && actor.isActiveAndEnabled && actor.TryGetComponent<MonsterUnit>(out var unit) && !unit.IsDead)
                 actor.React(false);
+            // 마지막 타격을 기다리며 서 있는 몸도 앞선 타격에 반응한다.
+            else if (actor && actor.DefeatVisual is { } body && body && body.isActiveAndEnabled && !body.Dying)
+                body.React(false);
+        });
+    }
+
+    // 판정으로는 쓰러졌지만 쓰러뜨린 장비가 화면에서 아직 닿지 않은 적
+    readonly HashSet<int> falling = new();
+
+    // 쓰러뜨린 피해 숫자를 띄우고 명패를 내리는 일을 그 장비가 닿는 순간까지 미룬다.
+    void QueueFall(int slot, int damage)
+    {
+        var match = bound;
+        falling.Add(slot);
+        recording.OnImpact(() => {
+            if (bound != match || !falling.Contains(slot)) return;
+            if (hud && hud.isActiveAndEnabled) PresentDamage(slot, damage);
+            falling.Remove(slot);
+            int index = IndexOf(slot);
+            if (index >= 0)
+            {
+                anchors[index].head = null;
+                anchors[index].isTargetable = false;
+            }
+            Refresh();
         });
     }
 
     void QueueDamage(int slot, int damage, int hp)
     {
+        // 대상이 바뀐 장비도 자기 대상을 기준으로 표시한다.
+        aim = bound.Pack.StrikeSlot;
         if (slot == aim && affected.Contains(slot)) detonated = true;
         if (!affected.Contains(slot)) affected.Add(slot);
         recording.OnImpact(() => {
             var target = bound?.GetEnemy(slot);
-            if (target != null && !target.IsDead && hud && hud.isActiveAndEnabled)
+            // if (target != null && !target.IsDead && hud && hud.isActiveAndEnabled)
+            // 아직 쓰러지는 모습을 보여 주지 않은 적은 앞선 타격의 체력과 숫자를 그대로 표시한다.
+            if (target != null && (!target.IsDead || falling.Contains(slot)) && hud && hud.isActiveAndEnabled)
             {
                 hud.Guide?.ShowHealth(IndexOf(slot),hp);
                 PresentDamage(slot,damage);
@@ -102,6 +155,10 @@ public sealed partial class BattleHudBridge
     {
         var cue = hud.itemCue;
         var key = item.Record.Effect;
+        // 이번 장비까지 전류가 흘러온 길을 연출에 알린다.
+        cue.ArriveBy(bound?.Pack?.StrikeLeg ?? -1);
+        // 이번 장비가 노린 적을 연출에 알린다.
+        cue.StrikeAt(bound?.Pack?.StrikeSlot ?? -1);
         // 영약은 더 센 강화만 유지하므로 중첩을 뜻하는 덧셈 표시는 쓰지 않는다.
         if (key == EffectKey.Boost)
         {
@@ -121,6 +178,9 @@ public sealed partial class BattleHudBridge
             if (key == EffectKey.PulseCore) cue.DrainAfter(bound.Pack);
             return;
         }
+        // 이번 장비의 실제 대상으로 조준을 맞춘다.
+        aim = bound.Pack.StrikeSlot;
+        if (hud.ContactPoint(IndexOf(aim)) is Vector3 point) cue.AimAt(point);
         // 사망한 적도 마지막 접촉은 표시한다. 조준만 했거나 상태만 바꾼 적은 제외한다.
         if (absorbed) struckSlots.Add(0);
         if (struckSlots.Count > 0)
@@ -172,6 +232,8 @@ public sealed partial class BattleHudBridge
         int spent = ItemLinks.Direct(item) ? Mathf.Max(0,echo-bound.Pack.Echo) : 0;
         echo = bound.Pack.Echo;
         charges.TryGetValue(item,out int rage);
+        // 같은 무기가 연쇄 중에 다시 발동하면 그때 남아 있는 분노만 보여 준다.
+        if (charges.ContainsKey(item)) charges[item] = bound.Pack.Rage(item);
         // 12/26 전찬우 · 연계 중 실제 분노를 쓴 무기에서만 효과 표시. AI 검토 시 사용자에게 공유.
         if (bound.Pack.IsBerserker) rage=bound.Pack.StrikeFury;
         // 12/19 전찬우 · 연쇄 타격별 소모 마나 전달 · AI 확인 시 사용자에게 변경 안내

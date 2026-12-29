@@ -132,14 +132,16 @@ public class PlayerBattlePresenter : MonoBehaviour
     internal bool TryPlayItemAttack(BattleController match, int slot, System.Action onContact,
         // 12/26 전찬우 · 모험가별 공격 위치와 전용 방어 효과 반영. AI 검토 시 사용자에게 공유.
     // AttackStyle style = AttackStyle.Melee)
-        AttackStyle style = AttackStyle.Melee)
+        AttackStyle style = AttackStyle.Melee, bool chained = false)
     {
         if (!_isAutoPlayingAttack || !isActiveAndEnabled || _battle != match || !_battleDemo ||
             _battleDemo.Stage == null || !_attackMotion || !_attackMotion.isActiveAndEnabled ||
             !_playerAnimation || !_playerAnimation.isActiveAndEnabled || IsPlayingAction ||
             (_playerStatus && _playerStatus.IsDead) || _destroyToken.IsCancellationRequested) return false;
         var unit = _battleDemo.Stage.GetUnit(slot);
-        if (!unit || unit.IsDead) return false;
+        // if (!unit || unit.IsDead) return false;
+        // 연쇄 공격은 판정이 먼저 끝나므로, 화면에 아직 서 있는 적이면 공격 동작을 재생한다.
+        if (!unit || unit.IsDead && !(chained && IsStanding(unit))) return false;
 
         if (_weaponVisual != null)
         {
@@ -149,6 +151,25 @@ public class PlayerBattlePresenter : MonoBehaviour
         _attackMotion.PlayAttackAsync(MeleeContact(unit, style), _destroyToken, onContact, style).Forget();
         return true;
     }
+
+    // 판정으로는 쓰러졌지만 마지막 타격을 기다리며 서 있는 적인지 확인한다.
+    private static bool IsStanding(MonsterUnit unit)
+    {
+        return unit.TryGetComponent<MonsterAppearance>(out var view) && view.DefeatVisual &&
+            view.DefeatVisual.isActiveAndEnabled && !view.DefeatVisual.Dying;
+    }
+
+    // 한 번의 사용으로 무기가 여러 번 발동할 때 매번 다가가 공격하는 모험가인지 확인한다.
+    internal bool RepeatsStrikes => _playerAnimation && _playerAnimation.Clockwork;
+
+    // 공격을 마치고 대기 자세로 돌아올 때까지 남은 시간(초)
+    internal float ActionRemaining => IsPlayingAction && RepeatsStrikes ? _playerAnimation.Clockwork.Remaining : 0f;
+
+    // 연쇄가 발동마다 공격 동작을 재생하는 동안에는 피해 신호로 돌진하지 않는다.
+    internal bool HoldAutoAttack { get; set; }
+
+    // 연쇄 공격이 아직 남아 있는지 알려 준다. 승리 자세는 이 공격이 모두 끝난 뒤에 취한다.
+    internal System.Func<bool> StrikesPending { get; set; }
 
     public UniTask PlayAttackAsync(int slot, CancellationToken cancellationToken)
     {
@@ -478,7 +499,8 @@ public class PlayerBattlePresenter : MonoBehaviour
     {
         // 12/20 전찬우 · 이미 돌진한 공격의 피해로 재돌진 방지 · AI 검토 시 사용자에게 공유
         // if (_isAutoPlayingAttack == false)
-        if (!_isAutoPlayingAttack || IsPlayingAction)
+        // if (!_isAutoPlayingAttack || IsPlayingAction)
+        if (!_isAutoPlayingAttack || IsPlayingAction || HoldAutoAttack)
         {
             return;
         }
@@ -551,7 +573,9 @@ public class PlayerBattlePresenter : MonoBehaviour
 
     private async UniTaskVoid PlayVictoryAsync(BattleController battle, CancellationToken cancellationToken)
     {
-        while (_attackMotion != null && _attackMotion.IsAttacking)
+        // while (_attackMotion != null && _attackMotion.IsAttacking)
+        // 다음 공격을 기다리는 사이에 승리 자세가 먼저 나오지 않게 한다.
+        while (_battle == battle && StrikesPending?.Invoke() == true || _attackMotion != null && _attackMotion.IsAttacking)
         {
             await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
         }

@@ -194,6 +194,9 @@ namespace GameLab.UI
                 EffectKey.None=>"용도 불명",
                 EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe=>"장비 연결",
                 EffectKey.ChargePipe=>$"지나는 전류 +{d.value}",
+                EffectKey.ValvePipe=>"전투 중 눌러서 방향 전환",
+                EffectKey.CopyPipe=>$"다음 장비 추가 발동 {d.value}%",
+                EffectKey.ResetPipe=>$"전류를 {d.value}로 · 무기 한 번 더",
                 EffectKey.Gate=>"투사체 통과 시 발동",
                 EffectKey.Moonwell=>"중복 적용 불가",
                 _=>"가방 배치 효과"

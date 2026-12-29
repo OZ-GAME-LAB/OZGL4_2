@@ -27,6 +27,8 @@ namespace OZGL4.Monsters
         // bool releasing;
         bool releasing, stagedBoss;
         float entryFrames, defeatHold;
+        // 그로기 상태에서 쓰러졌는지
+        bool fellGroggy;
 
         // 공격이 닿은 프레임에만 호출한다. 보스 컷신은 별도의 DefeatTime을 그대로 쓴다.
         internal void AccentContact(bool stagger, bool boss)
@@ -404,6 +406,7 @@ namespace OZGL4.Monsters
         internal void React(bool dead)
         {
             if (IsGroggy && !dead) return;
+            if (dead) fellGroggy = IsGroggy && !releasing;
             IsGroggy = false;
             if (dead) SetCharging(false);
             if (!graph.IsValid()) return;
@@ -432,7 +435,9 @@ namespace OZGL4.Monsters
         }
 
         // 스포너가 즉시 비활성화한 경우에만 외형을 분리해 기존 사망 그래프로 재생한다.
-        internal GameObject PlayDefeatVisual(Transform parent, float floor)
+        // stand 이면 쓰러지지 않고 서서 기다리며, Collapse 를 부를 때 넘어진다.
+        // internal GameObject PlayDefeatVisual(Transform parent, float floor)
+        internal GameObject PlayDefeatVisual(Transform parent, float floor, bool stand = false)
         {
             if (!directModel || !facing || !death || gameObject.activeInHierarchy) return null;
 
@@ -455,11 +460,30 @@ namespace OZGL4.Monsters
             if (knight) knight.AttachToDefeat(copy);
             visual.SetActive(true);
             copy.SetGround(floor);
-            copy.React(true);
-            copy.HideAfterDeath();
+            // copy.React(true);
+            // copy.HideAfterDeath();
+            if (stand) copy.StandLike(this);
+            else copy.Collapse();
             copy.temporaryVisual = true;
             DefeatVisual = copy;
             return visual;
+        }
+
+        // 사망 동작을 시작하고 끝나면 모습을 감춘다.
+        internal void Collapse()
+        {
+            React(true);
+            HideAfterDeath();
+        }
+
+        // 쓰러지기 직전의 대기 박자와 그로기 자세를 이어받는다.
+        void StandLike(MonsterAppearance origin)
+        {
+            IdlePhase = origin.IdlePhase;
+            groggy = origin.groggy;
+            stagedBoss = origin.stagedBoss || origin.knight;
+            if (origin.fellGroggy && SetGroggy(true)) groggyFrame = origin.groggyFrame;
+            AdvancePose(0);
         }
 
         public void HideAfterDeath()

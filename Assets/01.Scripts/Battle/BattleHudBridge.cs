@@ -82,7 +82,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
     private bool CanAct() =>
         isActiveAndEnabled && bound != null && bound.Phase == BattlePhase.PlayerTurn &&
-        !IsPlayerActing && (!hud || hud.BossEffects?.Resolving != true) &&
+        !IsPlayerActing && !StrikesPending() && (!hud || hud.BossEffects?.Resolving != true) &&
         pendingImpacts.Count == 0 && (!hud || !hud.turnBanner || !hud.turnBanner.ShowingEnemy) &&
         (!uiRoot || (!uiRoot.HasModal && !uiRoot.IsBlocked));
 
@@ -292,6 +292,13 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                 impacts = new BattleImpact(transform, worldCamera ? worldCamera : Camera.main, uiRoot,
                     playerPresenter, presentation);
                 hud.itemCue.Impacts = impacts;
+                hud.itemCue.BindStrikes(playerPresenter, StartStrike);
+                playerPresenter.StrikesPending = StrikesPending;
+                if (presentation)
+                {
+                    presentation.HoldActions = StrikesPending;
+                    presentation.HoldLastFall = StrikeWaits;
+                }
                 playerPresenter.Struck += ShowBlockedStrike;
             }
             hud.Attach(worldCamera != null ? worldCamera : Camera.main, anchors, presentation);
@@ -336,12 +343,17 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         {
             hud.itemCue.Impacts = null;
             hud.itemCue.FinishSequence();
+            hud.itemCue.BindStrikes(null, null);
         }
+        if (playerPresenter) playerPresenter.StrikesPending = null;
+        if (battleDemo && battleDemo.TryGetComponent<OZGL4.Monsters.ChaTierView>(out var actors))
+            actors.HoldActions = actors.HoldLastFall = null;
         if (playerPresenter) playerPresenter.Struck -= ShowBlockedStrike;
         impacts?.Dispose();
         impacts = null;
         struckSlots.Clear();
         pendingImpacts.Clear();
+        falling.Clear();
         if (bound.Pack!=null) bound.Pack.Triggered-=OnTriggered;
         bound.Changed -= Refresh;
         bound.TurnStarted -= OnTurnStarted;
@@ -420,7 +432,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (bound == null || panel == null) return;
 
         RefreshEnemies();
-        RefreshTarget();
+        // RefreshTarget();
+        // 노리던 적이 화면에서 쓰러진 뒤에 다음 적으로 선택 표시를 옮긴다.
+        if (bound.Finished || !falling.Contains(targetSlot)) RefreshTarget();
         RefreshPlace();
         RefreshTurn();
         RefreshPlayer();
@@ -472,6 +486,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             // 12/19 전찬우 · 타격 전에 적 명패 체력이 먼저 줄어드는 현상 방지 · AI 검토 시 사용자에게 공유
             if (!enemy.IsDead && bound.Phase==BattlePhase.PlayerTurn && pendingImpacts.ContainsKey(enemy.Slot)) continue;
             if (!enemy.IsDead && hitSource && hitSource.WaitingForRiposte(enemy.Slot)) continue;
+
+            // 마지막 타격이 화면에 닿기 전에는 이름표를 그대로 둔다.
+            if (falling.Contains(enemy.Slot)) continue;
 
             // 쓰러진 몬스터는 이름표를 숨기고 대상에서 뺀다 (머리 위치가 없으면 HUD 가 이름표를 끈다)
             if (enemy.IsDead)
@@ -613,6 +630,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (hud.BossEffects?.Relay(slot, damage, hp, Refresh) == true) return;
         if (Recording && impacts != null && !struckSlots.Contains(slot)) struckSlots.Add(slot);
         if (Recording && hp>0) QueueDamage(slot,damage,hp);
+        // 연쇄 중 쓰러진 적은 쓰러뜨린 장비가 닿을 때 숫자와 명패를 함께 정리한다.
+        else if (Recording && hitSource && hitSource.HoldsFall(slot)) QueueFall(slot,damage);
         else PresentDamage(slot,damage);
     }
 
@@ -1105,6 +1124,16 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         // 12/18 전찬우 수정 · 실전 가방 조합 우선, 데모 경로 유지 · AI 확인 시 사용자에게 변경 안내
         if (bound.Pack != null)
         {
+            // 밸브관을 누르면 열린 갈래를 바꾸고 바뀐 경로와 예상 피해를 다시 그린다.
+            if (data.Effect == EffectKey.ValvePipe)
+            {
+                if (cue) cue.FinishSequence();
+                if (!bound.Pack.TurnValve(item)) return;
+                PlaySelectSound();
+                RefreshBag();
+                if (hud != null) hud.CostChanged?.Invoke();
+                return;
+            }
             RefreshTarget();
             var panelGuide = hud ? hud.Guide : null;
             int slot = targetSlot;
@@ -1135,7 +1164,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                     {
                         committed = match.GetEnemy(slot);
                         impacts?.PrepareAttack(first);
-                        if (cue) cue.BeginPulse(item, core.pipes, first, playerPresenter);
+                        // if (cue) cue.BeginPulse(item, core.pipes, first, playerPresenter);
+                        if (cue) cue.BeginPulse(item, core, playerPresenter);
                         return;
                     }
                 }

@@ -36,6 +36,8 @@ public sealed class BagItem
     // 12/19 전찬우 · 권갑마다 각성 여부 보관 · AI 확인 시 사용자에게 변경 안내
     public bool Awakened { get; internal set; }
     internal int DeliveryLoop { get; set; }
+    // 밸브관에서 열린 갈래 (돌리지 않은 그림 기준 0 위쪽, 1 아래쪽). 전투 중에만 바뀐다.
+    internal int ValveTurn { get; set; }
     public ItemRecord Record
     {
         get

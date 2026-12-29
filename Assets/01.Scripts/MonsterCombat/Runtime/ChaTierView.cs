@@ -261,6 +261,7 @@ namespace OZGL4.Monsters
             foreach (var visual in defeats)
                 if (visual) Destroy(visual);
             defeats.Clear();
+            standing.Clear();
             current = null;
             foreach (var unit in models.Keys)
                 if (unit) unit.PresentationRequested -= QueueAction;
@@ -385,9 +386,44 @@ namespace OZGL4.Monsters
             if (!unit || !models.ContainsKey(unit) || !unit.TryGetComponent<MonsterAppearance>(out var view)) return;
             // var visual = view.PlayDefeatVisual(transform, ground.position.y);
             EndEntrances();
-            var visual = view.PlayDefeatVisual(transform, GroundAt(unit.transform.position));
-            if (visual) defeats.Add(visual);
+            // var visual = view.PlayDefeatVisual(transform, GroundAt(unit.transform.position));
+            // if (visual) defeats.Add(visual);
+            // 연쇄 공격 중이면 몸을 세워 두었다가 쓰러뜨린 장비가 닿는 순간 넘어뜨린다.
+            bool stand = HoldsFall(slot);
+            var visual = view.PlayDefeatVisual(transform, GroundAt(unit.transform.position), stand);
+            if (!visual) return;
+            defeats.Add(visual);
+            if (!stand) return;
+            standing.Add(visual);
+            var body = view.DefeatVisual;
+            QueueItemContact(() =>
+            {
+                standing.Remove(visual);
+                if (visual && body) body.Collapse();
+            });
         }
+
+        // 판정은 끝났지만 아직 넘어지지 않고 서 있는 몸
+        readonly List<GameObject> standing = new();
+        internal bool WaitingForFall => standing.Count > 0;
+
+        // 쓰러지는 모습을 아이템이 닿을 때까지 미룰지 확인한다.
+        // 보스전의 마지막 적은 전용 처치 연출이 바로 이어지므로 미루지 않는다.
+        internal bool HoldsFall(int slot)
+        {
+            if (QueueItemContact == null || current == null) return false;
+            if (current.Setup.Grade is not (MonsterGrade.MidBoss or MonsterGrade.FinalBoss)) return true;
+            foreach (var enemy in current.Enemies)
+                if (enemy.Slot != slot && !enemy.IsDead) return true;
+            // return false;
+            // 연쇄의 뒤쪽 공격이 보스를 쓰러뜨리면 그 공격이 닿을 때까지 세워 둔다.
+            return HoldLastFall?.Invoke() == true;
+        }
+
+        // 지금 판정하는 공격이 연쇄 차례를 기다리는지 알려 준다.
+        internal System.Func<bool> HoldLastFall { get; set; }
+        // 플레이어의 연쇄 공격이 끝나지 않아 적의 행동과 보스 변신을 미뤄야 하는지 알려 준다.
+        internal System.Func<bool> HoldActions { get; set; }
 
         // 코어가 피해 계산을 끝낸 뒤 발생하는 이벤트다. 연출에서 피해를 호출하지 않는다.
         void ShowAttack(EnemyTurnStep step)
@@ -680,6 +716,8 @@ namespace OZGL4.Monsters
             yield return null;
             while (true)
             {
+                // 플레이어의 연쇄 공격이 모두 끝난 뒤에 움직인다.
+                while (HoldActions?.Invoke() == true) yield return null;
                 // 이전 턴에 예약된 공격과 적중 처리를 끝낸 뒤 전환한다.
                 if (attacks.Count == 0)
                 {

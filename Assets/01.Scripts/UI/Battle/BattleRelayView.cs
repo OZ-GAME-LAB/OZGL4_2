@@ -76,7 +76,8 @@ namespace GameLab.UI
             var b=At(port);
             var direction=(b-a).normalized;
             bool roll=from.Record.Effect==EffectKey.BladeWheel;
-            bool bend=from.Record.Effect==EffectKey.ElbowPipe;
+            // bool bend=from.Record.Effect==EffectKey.ElbowPipe;
+            bool bend=ItemLinks.Bends(from);
             if(bend && previous!=null)
             {
                 // var incoming=(a-At(previous.Position)).normalized;
@@ -84,7 +85,8 @@ namespace GameLab.UI
                 float side=Vector2.Dot(Vector2.Perpendicular(incoming),direction);
                 Quad(Part.Bend,a,Vector2.one*(.57f*pitch),delay-.043f,side,0,incoming);
             }
-            float end=ItemLinks.IsPipe(to.Record.Effect)?(to.Record.Effect==EffectKey.ElbowPipe?-1:0):1;
+            // float end=ItemLinks.IsPipe(to.Record.Effect)?(to.Record.Effect==EffectKey.ElbowPipe?-1:0):1;
+            float end=ItemLinks.IsPipe(to.Record.Effect)?(ItemLinks.Bends(to)?-1:0):1;
             var extent=new Vector2((b-a).magnitude+.24f*pitch,.48f*pitch);
             Quad(roll?Part.Option:Part.Pipe,(a+b)*.5f,extent,delay,end,bend?.19f:previous==null||roll?.29f:0,direction);
         }
@@ -98,7 +100,9 @@ namespace GameLab.UI
             Quad(Part.Pipe,(a+b)*.5f,new Vector2((b-a).magnitude,.48f*pitch),delay,0,0,direction);
         }
 
-        internal void Mark(BagItem item,int ordinal,string caption,float delay,TMP_Text model,bool shared)
+        // internal void Mark(BagItem item,int ordinal,string caption,float delay,TMP_Text model,bool shared)
+        // framed 가 false 이면 이미 테두리가 있는 아이템에 배지만 더한다.
+        internal void Mark(BagItem item,int ordinal,string caption,float delay,TMP_Text model,bool shared,bool framed=true)
         {
             bool chance=ordinal==0;
             int count=0;
@@ -110,7 +114,8 @@ namespace GameLab.UI
                 if(count==0 || c.y<top.y || c.y==top.y && c.x>top.x)top=c;
                 count++;
             }
-            if(count==item.Size.x*item.Size.y && !(shared && chance))
+            // if(count==item.Size.x*item.Size.y && !(shared && chance))
+            if(framed && count==item.Size.x*item.Size.y && !(shared && chance))
             {
                 var end=item.Position+item.Size-Vector2Int.one;
                 var bounds=Vector2.Scale(item.Size,cell)+Vector2.one*3;

@@ -41,6 +41,12 @@ public sealed class ClockworkActor : MonoBehaviour
     Move move;
     internal bool Attacking => move is Move.Cut or Move.Volley or Move.Spire;
     internal float Progress { get; private set; }
+    // 공격을 마치고 대기 자세로 돌아올 때까지 남은 시간(초). 아직 휘두르기 전이면 길게 잡는다.
+    internal float Remaining => !Attacking ? 0 : phase == 3 ? duration - age :
+        phase == 4 ? duration - age + SettleFeet :
+        !impacted ? 2f :
+        duration - age + (move == Move.Cut ? TravelDuration(true) : 0) + SettleFeet;
+    const float SettleFeet = .156f;
     internal float FallProgress => move == Move.Fall && duration > 0 ? Mathf.Clamp01(age / duration) : 0;
     internal bool HasSound => bank.Count > 0;
     internal Vector3 ShieldPoint => palm ? palm.position + transform.forward * .065f : transform.position + Vector3.up;
@@ -832,6 +838,6 @@ public sealed class ClockworkActor : MonoBehaviour
     void Recover()
     {
         phase = 3;
-        To("EaseFeet", .156f, move == Move.Cut ? .15f : .078f);
+        To("EaseFeet", SettleFeet, move == Move.Cut ? .15f : .078f);
     }
 }

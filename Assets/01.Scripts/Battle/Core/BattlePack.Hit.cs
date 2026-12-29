@@ -116,6 +116,8 @@ namespace OZGL4.BattleCore
             PreviewTalent(item, slot, power, used, hit);
             hit.power+=hit.traitDamage;
             hit.stagger+=hit.traitStagger;
+            // 복제관의 추가 발동이면 그로기도 비율만큼만 쌓는다.
+            hit.stagger=Share(hit.stagger);
             hit.power=battle.Statuses.ModifyPlayerDamage(hit.power);
             if (projection == null)
                 hit.damage = enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true,hit.ignoreGuard,spare:d.id==11020);
@@ -248,7 +250,8 @@ namespace OZGL4.BattleCore
             bool broke = Alive(slot) && Condition(slot).AddStagger(hit.stagger);
             if(canStagger && hit.stagger>0)Record?.bosses.Add(d.FamilyId);
             if (broke && d.FamilyId==11004)
-                Neighbors(slot,n=>Condition(n).AddStagger(plus?3:2));
+                // Neighbors(slot,n=>Condition(n).AddStagger(plus?3:2));
+                Neighbors(slot,n=>Condition(n).AddStagger(Share(plus?3:2)));
             // ResolveGrowth(item,slot,hit,canMine);
             ResolveGrowth(item,slot,hit,canMine,exposed);
             CommitForge(item,slot,hit,links,consumedRage,broke);
@@ -258,7 +261,8 @@ namespace OZGL4.BattleCore
             SpendDirect(slot);
             if (maker)
             {
-                int layers=d.FamilyId==11008?2:1;
+                // int layers=d.FamilyId==11008?2:1;
+                int layers=Share(d.FamilyId==11008?2:1);
                 var pearl=bag.Items.FirstOrDefault(i=>i.Record.Effect==EffectKey.EchoPearl && ItemLinks.Touches(i,item));
                 if (pearl!=null) links.Add(pearl);
                 echo=pearl!=null ? Math.Min(3,savedEcho+layers) : Math.Max(savedEcho,layers);
@@ -302,7 +306,7 @@ namespace OZGL4.BattleCore
             switch (path.Effect)
             {
                 case ItemLinks.Passage.Burn: Status(slot,EffectKey.Burn,2,2); break;
-                case ItemLinks.Passage.Stagger: Condition(slot).AddStagger(path.ExtraStagger); break;
+                case ItemLinks.Passage.Stagger: Condition(slot).AddStagger(Share(path.ExtraStagger)); break;
                 case ItemLinks.Passage.Weaken: Status(slot,EffectKey.Weaken,3,1); break;
             }
         }
