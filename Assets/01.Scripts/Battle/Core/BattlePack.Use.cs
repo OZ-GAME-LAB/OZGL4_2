@@ -52,7 +52,7 @@ namespace OZGL4.BattleCore
         public Plan Preview(BagItem item,int slot)
         {
             var plan=new Plan();
-            if (stopped || battle.Phase!=BattlePhase.PlayerTurn || bag.IsExpanding ||
+            if (stopped || battle.KnightBusy || battle.Phase!=BattlePhase.PlayerTurn || bag.IsExpanding ||
                 item==null || bag.Find(item.Uid)!=item) { plan.error="지금은 사용할 수 없어.";return plan; }
             var d=item.Record;
             if (!ItemLinks.CanUse(d)) {plan.error="가방에 두면 효과가 적용돼.";return plan;}
@@ -107,7 +107,9 @@ namespace OZGL4.BattleCore
                     plan.Options.Max(group=>group.Max(w=>plan.Budget(discount,w).minimum));
                 plan.cost=plan.MayAwaken?Math.Max(minimum,actor.CurrentMp):minimum;
             }
-            if (plan.Valid && (plan.Wheel!=null || plan.steps.Any(NeedsTarget)) && !Alive(battle.ResolveTarget(slot))) plan.error="공격할 대상이 없어.";
+            if (plan.Valid && (plan.Wheel!=null || plan.steps.Any(NeedsTarget)) && !Alive(battle.ResolveTarget(slot)) &&
+                !(enemies.Knights?.IsSoul(slot) == true && battle.CanTarget(slot) &&
+                  (plan.Wheel != null || plan.steps.Any(IsDirect)))) plan.error="공격할 대상이 없어.";
             if (plan.Valid && !actor.CanUseMp(plan.cost)){
                 plan.MissingMana=plan.cost-actor.CurrentMp;
                 plan.error=$"마나가 {plan.MissingMana} 더 필요해.";
@@ -182,9 +184,17 @@ namespace OZGL4.BattleCore
         // 12/19 전찬우 · 예측과 실제 사용 순서 및 비용 공유 · AI 확인 시 사용자에게 변경 안내
         internal int StrikeMana {get;private set;}
 
+        bool IsDirect(BagItem item) => ItemLinks.Direct(item) || item.Record.Effect == EffectKey.Pierce;
+        Monsters.Knights.KnightBattle KnightState => projection?.Knights ?? enemies.Knights?.Fight;
+        Monsters.Knights.Target knightTarget;
+        bool followUp;
+
         bool ResolveSteps(BagItem source, int slot, Plan plan, int turn)
         {
             int used = 0, paid = 0;
+            var fight = KnightState;
+            followUp = false;
+            if (fight != null && fight.CanTarget(slot)) knightTarget = fight.Select(slot);
             bool core = source.Record.Effect == EffectKey.PulseCore;
             // 건틀렛이 쓰는 마나를 확정할 때만 추첨을 앞당김. 룰렛 사용 처리는 발동 시점에만
             BagItem rolled=projection?.RolledWeapon;
@@ -196,7 +206,14 @@ namespace OZGL4.BattleCore
             {
                 if (stopped || battle.Turn != turn || battle.Phase != BattlePhase.PlayerTurn) break;
                 bool roll=node==plan.Wheel;
-                if ((roll || NeedsTarget(node)) && !Alive(slot)) continue;
+                if (roll || NeedsTarget(node))
+                {
+                    if (fight != null && (roll || IsDirect(node)))
+                    {
+                        if (fight.ResolveTarget(knightTarget,followUp) < 0) continue;
+                    }
+                    else if (!Alive(slot)) continue;
+                }
                 var step=node;
                 if(roll)
                 {
@@ -244,6 +261,11 @@ namespace OZGL4.BattleCore
                 StrikeMana=step.Awakened?cost:0;
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links);
                 var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost);
+                if (fight != null)
+                {
+                    if (IsDirect(step)) followUp = true;
+                    for (int i=0; i<fight.Count; i++) fight.MatchGauge(i,Condition(i));
+                }
                 if (core && step.Record.category == ItemCategory.Weapon) coreWeapon = true;
                 if (projection != null)
                 {

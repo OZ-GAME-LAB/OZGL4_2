@@ -164,6 +164,18 @@ namespace GameLab.UI
                     }
                 }
             }
+            if (source?.ItemTarget.Knights is { } knights)
+            {
+                var knightHint = knights.Hint(enemy.Slot);
+                Intent(step?.Strike == true ? art.sword : art.inspect, knightHint);
+                if (details) details.Knight(order-1,knightHint,knights.Fight.State(enemy.Slot));
+                return;
+            }
+            if (source?.ItemTarget.Fish is { } fish && fish.Hint(enemy.Slot) is string hint) {
+                Intent(step?.Strike == true ? art.sword : art.inspect, hint,
+                    fish.ShowStrikeValue(enemy.Slot) ? source.ItemTarget.PreviewDamage(enemy.Slot).ToString() : "");
+                return;
+            }
             if(step==null){
                 if(source==null && amount.Length>0)Intent(art.sword,"공격",amount);
                 else Intent(art.inspect,phase is BattlePhase.Won or BattlePhase.Lost?"전투 종료":"행동 미공개");

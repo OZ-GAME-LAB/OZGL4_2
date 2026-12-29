@@ -88,6 +88,8 @@ namespace OZGL4.BattleCore
             pickLinks=new HashSet<BagItem>();
             random = new System.Random();
             actor.Damaged+=Damaged;
+            if (enemies.Knights != null) enemies.Knights.Forecast = KnightDamage;
+            if (enemies.Fish != null) enemies.Fish.PlayerForecast = FishmanDamage;
         }
 
         public void Dispose()
@@ -95,10 +97,14 @@ namespace OZGL4.BattleCore
             if(stopped)return;
             stopped=true;
             actor.Damaged-=Damaged;
+            if (enemies.Knights != null) enemies.Knights.Forecast = null;
+            if (enemies.Fish != null) enemies.Fish.PlayerForecast = null;
         }
 
         void Damaged(int absorbed,int hp)
         {
+            if (enemies.Fish is { } fish && (fish.Reacting ||
+                battle.Phase == BattlePhase.EnemyTurn && fish.LastWasStone)) return;
             if (battle.Phase==BattlePhase.EnemyTurn)
             {
                 blocked+=absorbed;
@@ -160,7 +166,7 @@ namespace OZGL4.BattleCore
             {
                 if (target.IsDead) continue;
                 int slot=target.Slot;
-                Extra(slot,Condition(slot).TakeBurn());
+                Extra(slot,Condition(slot).TakeBurn(), Monsters.Knights.Origin.Burn);
             }
             if (feather!=null && battle.Enemies.Any(e=>!e.IsDead && enemies.Preview(e.Slot)?.Strike==true))
             {
@@ -172,10 +178,15 @@ namespace OZGL4.BattleCore
 
         internal void AfterEnemy(EnemyTurnStep step)
         {
+            if (enemies.Fish?.LastWasStone == true)
+            {
+                lastHit = lastShield = 0;
+                return;
+            }
             if (silver && lastShield>0 && lastHit==0 && enemies.Spell(step.Slot))
             {
                 silver=false;
-                Extra(step.Slot,Math.Min(lastShield,4));
+                Extra(step.Slot,Math.Min(lastShield,4), Monsters.Knights.Origin.Reflect);
             }
             lastShield=lastHit=0;
             // 12/19 전찬우 · 적 행동 후 자동 복용 해제 · AI 확인 시 사용자에게 변경 안내
@@ -188,12 +199,16 @@ namespace OZGL4.BattleCore
             // Triggered?.Invoke(pouch,Array.Empty<BagItem>(),default);
         }
 
-        void Extra(int slot,int amount)
+        void Extra(int slot,int amount, Monsters.Knights.Origin source = Monsters.Knights.Origin.Splash)
         {
             if (amount <= 0 || !Alive(slot)) return;
-            if (projection == null) battle.ItemDamage(slot, enemies.ExtraHit(slot, amount));
+            if (projection == null) battle.ItemDamage(slot, enemies.ExtraHit(slot, amount, source));
             else if (projection.Hp > 0)
-                projection.Targets[slot].Hit(MonsterEncounter.ExtraPower(amount, Condition(slot).Exposed), false);
+            {
+                int power = MonsterEncounter.ExtraPower(amount, Condition(slot).Exposed);
+                projection.Knights?.Indirect(slot, power, source);
+                projection.Targets[slot].Hit(power, false);
+            }
         }
         void Status(int slot,EffectKey key,int amount,int turns)
         {

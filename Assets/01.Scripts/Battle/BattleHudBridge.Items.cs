@@ -34,9 +34,9 @@ public sealed partial class BattleHudBridge
             return match.Pack.TryUse(item,slot,out feedback,out missingMana);
 
         cue.FinishSequence();
-        aim = slot;
+        aim = match.PhysicalTarget(slot);
         // 12/19 전찬우 · 처치 전 흡수 연출 시작점 보관 · AI 확인 시 사용자에게 변경 안내
-        cue.BeforeStrike(itemLibrary,slot>=0 ? hud.ContactPoint(IndexOf(slot)) : null);
+        cue.BeforeStrike(itemLibrary,aim>=0 ? hud.ContactPoint(IndexOf(aim)) : null);
         echo = match.Pack.Echo;
         charges.Clear();
         foreach (var entry in match.Pack.Inventory.Items)
@@ -51,6 +51,7 @@ public sealed partial class BattleHudBridge
         var presentation = hitSource;
         try
         {
+            if (match.Knights != null) match.Knights.Contact = cue.OnImpact;
             if (presentation) presentation.QueueItemContact = cue.OnImpact;
             foreach (var anchor in actors)
                 if (anchor.feet && anchor.feet.TryGetComponent<MonsterUnit>(out var unit))
@@ -61,6 +62,7 @@ public sealed partial class BattleHudBridge
         }
         finally
         {
+            if (match.Knights != null) match.Knights.Contact = null;
             if (presentation) presentation.QueueItemContact = null;
             foreach (var anchor in actors)
                 if (anchor.feet && anchor.feet.TryGetComponent<MonsterUnit>(out var unit))

@@ -183,22 +183,34 @@ public sealed class DataManager : MonoBehaviour
         }
     }
 
+    // 편성 전투 동안만 ID 조회에 사용한다. 일반 목록 및 추첨 후보에는 섞지 않는다.
+    internal MonsterDatabase MonsterSource => monsterDatabase;
+    internal MonsterRecord[] KnightRowsInPlay { get; set; }
+    internal MonsterDatabase EncounterVariants { get; set; }
+
     // ───────────── 몬스터 조회 API ─────────────
 
     /// <summary>ID로 몬스터 하나를 찾는다. 없으면 null 을 돌려준다.</summary>
     public MonsterData GetMonster(int id)
     {
-        monstersById.TryGetValue(id, out var monster);
-        return monster;
+        if (monstersById.TryGetValue(id, out var monster)) return monster;
+        return EncounterVariants ? EncounterVariants.Find(id) : null;
     }
 
     /// <summary>ID로 몬스터를 찾는다. 찾으면 true.</summary>
-    public bool TryGetMonster(int id, out MonsterData monster) => monstersById.TryGetValue(id, out monster);
+    public bool TryGetMonster(int id, out MonsterData monster)
+    {
+        monster = GetMonster(id);
+        return monster != null;
+    }
 
     /// <summary>ID로 몬스터의 실제 값(HP, 행동 확률 등)을 바로 꺼낸다. 없으면 false.</summary>
     public bool TryGetMonsterRecord(int id, out MonsterRecord record)
     {
-        if (monstersById.TryGetValue(id, out var monster))
+        if (KnightRowsInPlay != null)
+            foreach (var row in KnightRowsInPlay)
+                if (row.id == id) { record = row; return true; }
+        if (TryGetMonster(id, out var monster))
         {
             record = monster.Data;
             return true;

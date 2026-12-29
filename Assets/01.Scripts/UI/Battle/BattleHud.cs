@@ -76,12 +76,53 @@ namespace GameLab.UI
         internal System.Action OpenSettings,CostChanged;
         internal System.Action<BagEntry> InspectCost;
         // internal bool BossEncounter { get; set; }
+#if UNITY_EDITOR
+        internal UiWidget PracticeSlot(int index) => enemyLabels[index];
+        internal UiWidget PracticePlate => plates.Length > 3 ? PracticeSlot(3) : null;
+
+        internal void SetPracticePlate(int count)
+        {
+            if (plates.Length == count) return;
+            for (int i=count; i<plates.Length; i++)
+            {
+                plates[i].gameObject.SetActive(false);
+                Destroy(plates[i].gameObject);
+            }
+            int begin = plates.Length;
+            System.Array.Resize(ref plates, count);
+            System.Array.Resize(ref targets, count);
+            System.Array.Resize(ref enemyLabels, count);
+            System.Array.Resize(ref heads, count);
+            System.Array.Resize(ref occupied, count);
+            intents.ResizeMarks(count);
+            var source = enemyLabels[2];
+            for (int i=begin; i<count; i++)
+            {
+                int index=i;
+                var copy = Instantiate(source.anchor, source.anchor.parent, false);
+                copy.name = "enemy_nameplate_" + i;
+                Transform Map(Transform part) => part == source.anchor ? copy :
+                    Map(part.parent).GetChild(part.GetSiblingIndex());
+                plates[i] = copy;
+                enemyLabels[i] = new UiWidget {
+                    key = copy.name, anchor = copy,
+                    graphic = Map(source.graphic.transform).GetComponent<Image>(),
+                    texts = System.Array.ConvertAll(source.texts, text => Map(text.transform).GetComponent<TMP_Text>())
+                };
+                targets[i] = copy.GetComponent<Button>();
+                targets[i].onClick.AddListener(() => Choose(index));
+                intents.SetPracticeMark(i,Map(intents.MarkFrame(2)).GetComponentInChildren<TMP_Text>(true));
+            }
+        }
+#endif
+
         public int VisibleCount{get;private set;}
         [System.Serializable] public struct Anchor{
             public int id;
             public Transform head,feet;
             internal OZGL4.Monsters.MonsterAppearance appearance;
             public bool isTargetable;
+            internal bool knight;
         }
         Camera world;
         Anchor[] actors;
@@ -322,6 +363,17 @@ namespace GameLab.UI
         {
             var bounds=PlateBounds(index);
             var center=head+Vector2.up*(PlateSize(plates[index]).y*.5f+24);
+            #if UNITY_EDITOR
+            if(actors[index].knight && expected==5)
+            {
+                // 마지막 자리가 왼쪽 가방까지 밀리지 않도록 다섯 명의 표시 폭부터 확보한다.
+                var field=Field();
+                float x=field.xMax-bounds.xMax;
+                for(int i=expected-1;i>index;i--)
+                    x-=PlateBounds(i).width+8;
+                center.x=Mathf.Min(center.x,x);
+            }
+#endif
             var wanted=new Rect(center+bounds.min,bounds.size);
             occupied[index]=NearestFree(wanted,index);
             return occupied[index].min-bounds.min;
@@ -454,14 +506,28 @@ namespace GameLab.UI
             for(int i=0;i<expected;i++){
                 var a=actors[i];
                 var shape=silhouettes[i];
-                var travel=a.appearance?a.appearance.HudTravel:Vector3.zero;
-                bool on=a.head && Project(a.head.position+travel,out shape.anchor);
+                var fixedTop=a.knight && a.head ? (Vector3?)a.head.position : a.appearance?a.appearance.StationaryCrown:null;
+                bool on=a.head && Project(fixedTop ?? (a.head.position+(a.appearance?a.appearance.HudTravel:Vector3.zero)),out shape.anchor);
                 plates[i].gameObject.SetActive(on);
                 heads[i]=default;
                 if(!on){occupied[i]=default;continue;}
                 var p=shape.anchor;
                 var top=p;
-                if(Crown(shape,clip,out var crown)){
+                if(fixedTop.HasValue && !a.knight){
+                    // 멀록은 도발 표시가 켜지기 전부터 같은 자리를 확보한다.
+                    var plate=plates[i];
+                    var area=plate.rect;
+                    if(intents && intents.MarkFrame(i) is {} badge)Include(ref area,badge);
+                    var ceiling=Field().yMax-area.yMax*plate.localScale.y-PlateSize(plate).y*.5f;
+                    shape.anchor.y=Mathf.Min(p.y,ceiling-24);
+                    if(p.y<=ceiling)top.y=shape.anchor.y;
+                    else{
+                        // 머리 위가 좁으면 전열 왼쪽을 먼저 쓴다. 오른쪽 끝 개체의 자리는 비워 둔다.
+                        shape.anchor.x-=PlateSize(plate).x*.25f;
+                        top.x=shape.anchor.x;
+                    }
+                }
+                else if(!a.knight && Crown(shape,clip,out var crown)){
                     top=crown;
                     // 고개를 들 때는 즉시 확보하고 숙일 때만 천천히 복귀
                     float offset=top.y-p.y;

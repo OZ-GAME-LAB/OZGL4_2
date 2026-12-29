@@ -48,6 +48,7 @@ namespace GameLab.UI
             }
             transform.SetAsLastSibling();
             battle.EnemyActed+=EnemyAction;
+            battle.KnightTurnStarted+=BeginEnemyDisplay;
             battle.TurnStarted+=PlayerTurn;
         }
 
@@ -55,6 +56,7 @@ namespace GameLab.UI
         {
             if(battle!=null){
                 battle.EnemyActed-=EnemyAction;
+                battle.KnightTurnStarted-=BeginEnemyDisplay;
                 battle.TurnStarted-=PlayerTurn;
             }
             battle=null;
@@ -75,6 +77,11 @@ namespace GameLab.UI
         {
             // damage+=step.PlayerDamage;
             if(!actors || !actors.Tracks(battle))damage+=step.PlayerDamage;
+            BeginEnemyDisplay();
+        }
+
+        void BeginEnemyDisplay()
+        {
             if(enemyTurn==battle.Turn)return;
             enemyTurn=battle.Turn;
             hud.Guide?.EnemyResult(true,0);

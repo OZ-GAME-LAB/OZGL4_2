@@ -110,6 +110,7 @@ namespace GameLab.UI
             bool wheel=entry.source==plan.Wheel;
             bool varied=relay.Outcomes.Any(o=>o.ManaSpent!=plan.cost);
             forecast.Begin(entry,entry.source,pipe?-1:plan.cost,limit:varied);
+            if (relay.Outcomes.Count == 1) ReactionRows(relay.Outcomes[0]);
             if(wheel)
             {
                 foreach(var group in relay.Outcomes.GroupBy(o=>(o.RolledWeapon.Record.id,o.RolledWeapon.Awakened)))

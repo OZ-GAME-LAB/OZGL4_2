@@ -1,4 +1,5 @@
 ﻿using System;
+using OZGL4.Monsters.Knights;
 using System.Collections.Generic;
 using OZGL4.BattleCore;
 using TMPro;
@@ -32,6 +33,10 @@ public sealed class BattleDemo : MonoBehaviour
     [SerializeField] private UnityEvent won, lost;
     [Tooltip("전투 시작 시 스폰 지점에 몬스터를 생성할 스포너 (선택)")]
     [SerializeField] private MonsterSpawner monsterSpawner;
+    [SerializeField] private KnightCatalog knightCatalog;
+    private MonsterRecord[] knightRows;
+    internal bool FiveSeatPractice { get; private set; }
+    public KnightCatalog Knights => knightCatalog;
     [Tooltip("켜면 몬스터 담당의 MonsterEncounter(시트 행동·특수 패턴)로 싸운다. 데이터가 부족하면 자동으로 단순 규칙을 쓴다")]
     [SerializeField] private bool useMonsterEncounter = true;
     [Tooltip("이번 판 시작 골드 (몬스터 골드 훔치기용)")]
@@ -86,6 +91,9 @@ public sealed class BattleDemo : MonoBehaviour
             return;
         }
 
+#if UNITY_EDITOR
+        if (!knightCatalog) knightCatalog = UnityEditor.AssetDatabase.LoadAssetAtPath<KnightCatalog>(KnightCatalogPath);
+#endif
         battlePlayer = new PlayerStatusBattleAdapter(_playerStatus);
         Gold = new RunGold(startGold);
         stage = new BattleStage(monsterSpawner);
@@ -137,8 +145,24 @@ public sealed class BattleDemo : MonoBehaviour
         }
         if (!enabled) return;
 
-        EndCurrentBattle();
         MonsterGrade grade = GradeOf(node.Type);
+        if (node.KnightKey > 0 && node.Type is Dungeon.NodeType.Fight or Dungeon.NodeType.Elite or Dungeon.NodeType.Random)
+        {
+            if (!knightCatalog || !knightCatalog.TryGetRoom(node.KnightKey, out var room) ||
+                !room.Available(node.Floor, grade == MonsterGrade.Elite))
+                throw new InvalidOperationException($"기사 지도와 편성 불일치 {node.Floor}층 {node.KnightKey}");
+            BeginFormation(knightCatalog, room.Key, node.Floor);
+            node.KnightStarted = true;
+            return;
+        }
+        if (node.FishmanKey != 0 && useMonsterEncounter && monsterSpawner &&
+            OZGL4.Monsters.FishmanRoutes.CanStart(node, grade, monsterSpawner.Capacity, out var fishmen))
+        {
+            BeginFormation(fishmen, node.FishmanKey, node.Floor);
+            node.FishmanStarted = true;
+            return;
+        }
+        EndCurrentBattle();
         StartBattle(node.Floor, grade, stage.BuildFor(node.Floor, grade));
     }
 
@@ -173,6 +197,11 @@ public sealed class BattleDemo : MonoBehaviour
 
         var setup = new BattleSetup(round, grade, enemies, attack, blockAmount);
         IEnemySide enemySide = CreateEnemySide(setup, hasMonsters);
+        if (!UsingEncounter && stage.Spawned.Count > 0 && (stage.Spawned[0].Unit?.FormationSlot != null || knightRows != null))
+        {
+            enemySide.Dispose();
+            throw new InvalidOperationException("지정 편성은 단순 전투로 대체할 수 없습니다.");
+        }
         // 12/18 전찬우 수정 · 단순 전투는 기본 예고 유지
         EncounterPreview = enemySide as EncounterEnemySide;
 
@@ -188,7 +217,95 @@ public sealed class BattleDemo : MonoBehaviour
         Battle.Start();
     }
 
+    private MonsterDatabase encounterVariants;
+#if UNITY_EDITOR
+    internal bool FourSeatPractice { get; private set; }
+#endif
+
+    private void ReleaseVariants()
+    {
+        if (encounterVariants && DataManager.Instance && DataManager.Instance.EncounterVariants == encounterVariants)
+            DataManager.Instance.EncounterVariants = null;
+        if (knightRows != null && DataManager.Instance && ReferenceEquals(DataManager.Instance.KnightRowsInPlay, knightRows))
+            DataManager.Instance.KnightRowsInPlay = null;
+        knightRows = null;
+        FiveSeatPractice = false;
+        encounterVariants = null;
+#if UNITY_EDITOR
+        FourSeatPractice = false;
+#endif
+    }
+
+    // 지도 추첨과 분리된 고정 편성. 누락된 데이터는 이전 전투를 종료하기 전에 확인한다.
+    public void BeginFormation(OZGL4.Monsters.EncounterSet set, int key) => BeginFormation(set, key, 0);
+
+    private void BeginFormation(OZGL4.Monsters.EncounterSet set, int key, int floor)
+    {
+        if (!enabled || !useMonsterEncounter || !monsterSpawner || !DataManager.Instance ||
+            !PlayerBag.Instance || PlayerBag.Instance.Inventory == null || !set ||
+            !set.TryGetFormation(key, out var group))
+            throw new InvalidOperationException($"전투 편성 {key} 또는 가방을 확인하세요.");
+        bool practice = false;
+#if UNITY_EDITOR
+        practice = gameObject.scene.path == "Assets/00.Scenes/Test/CHA/CHA_BuildScene.unity" &&
+            !group.enabled && group.code == "M06" && group.slots.Length == 4;
+#endif
+        if (group.slots.Length > 3 && !practice)
+            throw new NotSupportedException("네 자리 편성은 CHA 복제씬 M06 연습 전용입니다.");
+        var members = set.Prepare(group, DataManager.Instance);
+        EndCurrentBattle();
+        try
+        {
+            DataManager.Instance.EncounterVariants = encounterVariants = set.Variants;
+#if UNITY_EDITOR
+            FourSeatPractice = practice;
+#endif
+            monsterSpawner.SpawnFormation(group.slots, members, practice);
+            int round = floor > 0 ? floor : (group.floors.Length == 0 ? 1 : group.floors[0]);
+            StartBattle(round, group.grade, stage.CollectSpecs());
+        }
+        catch
+        {
+            ReleaseVariants();
+            stage.Clear();
+            throw;
+        }
+    }
+
     // 적 쪽 규칙을 고른다. MonsterEncounter 를 먼저 시도하고, 안 되면 단순 규칙.
+#if UNITY_EDITOR
+    public const string KnightCatalogPath = "Assets/03.Data/Monster/Knights/KnightCatalog.asset";
+#endif
+    public void BeginFormation(KnightCatalog catalog, int key, int floor = 0)
+    {
+        if (!enabled || !useMonsterEncounter || !monsterSpawner || !DataManager.Instance || !_playerStatus ||
+            !PlayerBag.Instance || PlayerBag.Instance.Inventory == null || !catalog || !catalog.TryGetRoom(key, out var room))
+            throw new InvalidOperationException($"기사 편성 {key} 또는 전투 연결 누락");
+        bool practice = false;
+#if UNITY_EDITOR
+        practice = !room.Map && floor == 0 && gameObject.scene.path == "Assets/00.Scenes/Test/CHA/CHA_BuildScene.unity";
+#endif
+        if (floor != 0 && !room.Available(floor, room.Elite)) throw new ArgumentException("기사 출현 층 오류");
+        var rows = catalog.Prepare(DataManager.Instance.MonsterSource, key, practice ? 5 : monsterSpawner.Capacity, practice);
+        var fight = new KnightBattle(key, Rules.Text, _playerStatus.CurrentHp, _playerStatus.MaxMp, Gold.Gold,
+            enemyScale: Dungeon.RunMode.EnemyScale);
+        EndCurrentBattle();
+        try
+        {
+            FiveSeatPractice = practice;
+            monsterSpawner.SpawnKnights(catalog, rows, fight, practice);
+            DataManager.Instance.KnightRowsInPlay = knightRows = rows;
+            StartBattle(floor == 0 ? room.MinFloor : floor, room.Elite ? MonsterGrade.Elite : MonsterGrade.Normal, stage.CollectSpecs());
+        }
+        catch
+        {
+            fight.Abandon();
+            EndCurrentBattle();
+            stage.Clear();
+            throw;
+        }
+    }
+
     private IEnemySide CreateEnemySide(BattleSetup setup, bool hasMonsters)
     {
         UsingEncounter = false;
@@ -200,6 +317,7 @@ public sealed class BattleDemo : MonoBehaviour
                 UsingEncounter = true;
                 return encounter;
             }
+            if (knightRows != null) throw new InvalidOperationException($"기사 전투 연결 실패 {error}");
             Debug.LogWarning($"[BattleDemo] MonsterEncounter 를 쓸 수 없어 단순 규칙으로 싸웁니다: {error}", this);
         }
         return new SimpleEnemySide(setup, battlePlayer);
@@ -210,11 +328,13 @@ public sealed class BattleDemo : MonoBehaviour
     {
         stage?.Unbind();
         screen?.Unbind();
+        ReleaseVariants();
         if (Battle == null) return;
         Battle.Log -= OnBattleLog;
         // 12/18 전찬우 수정 · 이전 전투 참조 해제
         EncounterPreview = null;
         Battle.Dispose();
+        Battle = null;
     }
 
     // 전투 기록을 콘솔에 남긴다 (전투 로그 UI가 생기면 그쪽에서 Battle.Log 를 구독)
@@ -260,6 +380,7 @@ public sealed class BattleDemo : MonoBehaviour
             else lost.Invoke();
         }
         stage.Clear();
+        ReleaseVariants();
     }
 
     // 지금 씬을 다시 불러온다 (전투 단독 테스트용)

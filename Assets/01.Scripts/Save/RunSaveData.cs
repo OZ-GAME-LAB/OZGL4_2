@@ -49,6 +49,8 @@ namespace OZGL4.Save
     [Serializable]
     public sealed class MapSave
     {
+        public int knightVersion;
+        public int fishmanVersion;
         public int seed;
 
         // 마지막으로 끝낸 칸. -1 이면 던전 입구
@@ -61,6 +63,10 @@ namespace OZGL4.Save
     public sealed class NodeSave
     {
         public int floor, lane, type;
+        public int knightKey;
+        public int fishmanKey;
+        public bool knightStarted;
+        public bool fishmanStarted;
         public int roadEvent;
         public bool visited;
 

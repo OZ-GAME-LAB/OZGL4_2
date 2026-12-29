@@ -68,7 +68,7 @@ namespace GameLab.UI
         {
             if(!enemy.IsDead && battle.Pack?.Condition(enemy.Slot) is {} condition)
                 plates[index].ShowStagger(condition.Stagger);
-            if(!enemy.IsDead)plates[index].Update(enemy,source,battle.Phase,amount,details);
+            if(!enemy.IsDead || battle.Knights?.IsSoul(enemy.Slot) == true)plates[index].Update(enemy,source,battle.Phase,amount,details);
             else if(details)details.Clear(index);
         }
 

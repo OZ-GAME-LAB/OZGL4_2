@@ -29,6 +29,11 @@ namespace GameLab.UI
         int shown = -1;
         internal bool Inspecting(int index) => shown == index;
 
+#if UNITY_EDITOR
+        internal void ResizeMarks(int count) => System.Array.Resize(ref marks,count);
+        internal void SetPracticeMark(int index,TMP_Text mark) => marks[index] = mark;
+#endif
+
         internal void Bind(BattleHud owner, BattleController fight, EncounterEnemySide enemies)
         {
             hud = owner;
@@ -96,7 +101,9 @@ namespace GameLab.UI
                 Status("그로기",condition.SkipAction
                     ? "적이 행동을 한 번 쉽니다.\n다음 플레이어 턴까지 받는 피해가 1.5배가 됩니다."
                     : "이번 턴까지 받는 피해가 1.5배입니다.\n턴이 끝나면 일어나서 다시 행동합니다.",art.inspect,Stunned);
-            if(source.IsTaunting(slot))
+            if (source.ItemTarget.Fish?.Thorns(slot) is int thorns && thorns > 0)
+                Status("가시 도발",$"첫 직격에 가시 피해 {thorns}을 돌려줍니다.",art.shield,taunt);
+            else if(source.IsTaunting(slot))
                 Status("도발","도발 중인 적 중 하나를 공격할 수 있어요.",art.shield,taunt);
             if(state.reflect>0)
                 Status("반사",$"처치하지 못하면 준 피해의 {state.reflect}%를 돌려받습니다. ({state.turns}턴)",art.shield,reflect);
@@ -115,6 +122,8 @@ namespace GameLab.UI
             if(condition?.Exposed==true)gauges[i]=states[i];
             if(condition?.SkipAction==true)actions[i]=states[i];
             else if(state.interrupted)actions[i]=(art.inspect,"시전 차단","시전 중이던 행동이 취소됐습니다.");
+            else if (source.ItemTarget.Fish is { } fish && fish.Detail(slot) is string detail)
+                actions[i]=(art.inspect,fish.Hint(slot) ?? step?.Action.displayName ?? "대기",detail);
             else if(step==null)actions[i]=(art.inspect,"행동 미공개","이 적의 다음 행동은 알 수 없습니다.");
             else if(step.Strike){
                 int damage=source.ItemTarget.PreviewDamage(slot);
@@ -137,6 +146,22 @@ namespace GameLab.UI
                     _ => default
                 };
             }
+        }
+
+        internal void Knight(int i,string label, OZGL4.Monsters.Knights.KnightSlot slot)
+        {
+            var description = slot.Form == OZGL4.Monsters.Knights.Form.Soul
+                ? "다음 두 플레이어 턴에 직접 타격하면 소멸합니다. 방치하면 최대 체력의 1/3로 부활합니다."
+                : slot.Cancel.Length > 0 ? "이번 행동이 취소되었습니다." : slot.Intent switch {
+                    OZGL4.Monsters.Knights.Move.Cover => "지정된 동료가 받을 첫 직격을 대신 받습니다.",
+                    OZGL4.Monsters.Knights.Move.Order => "동료가 한 번 더 공격합니다. 동료의 차례는 유지됩니다.",
+                    OZGL4.Monsters.Knights.Move.Double => "두 번 연속 공격합니다. 각 타격에 방어와 반격을 적용합니다.",
+                    OZGL4.Monsters.Knights.Move.Drain => "직접 피해를 주면 마나 흡수를 막습니다.",
+                    OZGL4.Monsters.Knights.Move.Steal => "방어하면 막습니다. 훔친 골드는 처치하면 돌려받습니다.",
+                    OZGL4.Monsters.Knights.Move.Raise => "다음 차례에 강공격을 합니다. 그로기에 걸리면 준비가 풀립니다.",
+                    _ => label
+                };
+            actions[i]=(hud.symbols.inspect,label,description);
         }
 
         static string Duration(int turns) => turns==int.MaxValue?"":$" ({turns}턴 남음)";

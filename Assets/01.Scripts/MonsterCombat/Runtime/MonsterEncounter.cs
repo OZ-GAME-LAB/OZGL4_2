@@ -59,11 +59,19 @@ namespace OZGL4.Monsters
         public bool ForceEndRequested => !Finished && battle.ForceEndRequested;
         public int ItemUses => slots.Max(s => s.ItemUses);
         // 모든 효과 처리 후 한 번만 호출. true이면 호출자가 평소의 적 턴을 시작한다.
-        public bool NotifyItemUsed() => phase == Phase.Player && !Finished && battle.ItemUsed();
+        public bool NotifyItemUsed()
+        {
+            if (phase != Phase.Player || Finished) return false;
+            if (Knights != null) { Knights.Observe(); Knights.SyncGauge(); return false; }
+            return battle.ItemUsed();
+        }
         public int ForcedTarget => battle.Taunt;
         // 12/21 전찬우 · 도발 상태 개별 조회 · AI 검토 시 사용자에게 공유
         public bool IsTaunting(int slot) => battle.IsTaunting(slot);
-        public int PendingDamage => Finished ? 0 : Math.Min(receiver.Player.CurrentHp,
+        public int PendingDamage => Finished ? 0 :
+            Knights != null ? phase == Phase.Player ? Knights.Forecast?.Invoke(-1) ?? 0 : 0 :
+            phase == Phase.Player && Fish?.PlayerForecast != null ? Fish.PlayerForecast(-1) :
+            Math.Min(receiver.Player.CurrentHp,
             Math.Max(0, battle.Incoming() - receiver.Player.CurrentBlock));
         public event Action<string> Log { add => battle.Log += value; remove => battle.Log -= value; }
 
@@ -76,7 +84,7 @@ namespace OZGL4.Monsters
             receiver = new Receiver(player, gold);
             slots = spawned.Select(x => new MonsterTurnPlanner(x.Unit, data, x.MonsterId, true)).ToArray();
             if (slots.Any(s => s.Unit.BattleAttached)) throw new InvalidOperationException("이미 등록된 몬스터");
-            if (testRoll == null)
+            if (testRoll == null && slots.All(p => p.Unit.KnightFight == null))
             {
                 for (int i = 0; i < slots.Length; i++)
                 {
@@ -87,14 +95,24 @@ namespace OZGL4.Monsters
                 }
             }
             battle = new MonsterActionResolver(slots, receiver, testRoll);
+            battle.AttachKnights(player, gold);
             foreach (var s in slots) s.Unit.BattleAttached = true;
             try { battle.BeginAttached(); }
             catch { Dispose(); throw; }
         }
 
         public Step Preview(int slot) => Finished || slot < 0 || slot >= slots.Length ? null : battle.Preview(slot);
-        public int PreviewDamage(int slot) => Finished || slot < 0 || slot >= slots.Length ? 0 : battle.AttackPreview(slot);
+        public int PreviewDamage(int slot) => Finished || slot < 0 || slot >= slots.Length ? 0 :
+            Knights != null ? Knights.Forecast?.Invoke(slot) ?? 0 :
+            phase == Phase.Player && Fish?.PlayerForecast != null ? Fish.PlayerForecast(slot) : battle.AttackPreview(slot);
         public bool Acted(int slot) => battle.Finished(slot);
+        internal FishmanPattern Fish => battle.Fish;
+        internal Knights.KnightCombat Knights => battle.Knights;
+        internal void AfterStrike(int slot)
+        {
+            Knights?.SyncGauge();
+            if (phase == Phase.Player && Fish != null) battle.RespondToStrike(slot, () => Finished);
+        }
 
         // 12/18 전찬우 · 명패용 활성 효과 조회
         // 후속 AI 인계 · 변경 내용과 이유를 사용자에게 안내
@@ -113,12 +131,19 @@ namespace OZGL4.Monsters
             // if (phase != Phase.Player || Finished || ForceEndRequested || slot < 0 || slot >= slots.Length ||
             //     (ForcedTarget >= 0 && ForcedTarget != slot)) return 0;
             if (phase != Phase.Player || Finished || ForceEndRequested || !battle.CanTarget(slot)) return 0;
+            if (Knights != null) slot = Knights.Actual(slot);
             return Math.Clamp(battle.HitPower(slot, power, false), 0, slots[slot].Unit.CurrentHp);
         }
 
         public bool TryHit(int slot, int damage, bool magic, out int applied)
         {
             applied = 0;
+            if (Knights != null)
+            {
+                if (damage <= 0 || phase != Phase.Player || !Knights.Fight.CanTarget(slot)) return false;
+                applied = Knights.Direct(Knights.Fight.Select(slot), damage, false);
+                return true;
+            }
             // 12/21 전찬우 · 기본 공격 대상 통일 · AI 검토 시 사용자에게 공유
             // if (phase != Phase.Player || Finished || ForceEndRequested || damage <= 0 || slot < 0 || slot >= slots.Length ||
             //     slots[slot].Unit.IsDead || (ForcedTarget >= 0 && ForcedTarget != slot)) return false;
@@ -130,6 +155,7 @@ namespace OZGL4.Monsters
         public bool BeginEnemyTurn(bool usedGuard)
         {
             if (phase != Phase.Player || Finished) return false;
+            Knights?.Begin(usedGuard);
             receiver.Guarded = usedGuard;
             phase = Phase.Enemy;
             return true;
@@ -157,6 +183,7 @@ namespace OZGL4.Monsters
         {
             if (phase != Phase.Refill || Finished) return false;
             phase = Phase.Applying;
+            if (Knights != null) receiver.QueueManaLoss(Knights.Finish());
             receiver.AfterRefill();
             if (phase == Phase.Closed) return false;
             // Read the outgoing turn before CompleteRound clears stagger and the forced-turn flag.
@@ -164,6 +191,7 @@ namespace OZGL4.Monsters
                 for (int i = 0; i < patterns.Length; i++)
                     patterns[i]?.Observe(battle.Round, battle.Conditions[i].SkipAction, battle.ForceEndRequested);
             battle.CompleteRound();
+            Knights?.Observe();
             phase = Phase.Player;
             return true;
         }

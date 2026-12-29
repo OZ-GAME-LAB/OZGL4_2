@@ -35,6 +35,7 @@ namespace OZGL4.BattleCore
         {
             var d=item.Record;
             // var hit=new Strike { power=d.value+Math.Max(0,item.Enhancement-1),
+            if (KnightState != null) slot = KnightState.Redirect(slot);
             int power=InventoryActions.AttackPower(item,mana<0?actor.CurrentMp:mana);
             var hit=new Strike { power=power,
                 pierce=piercing || d.Effect==EffectKey.Pierce,
@@ -138,6 +139,26 @@ namespace OZGL4.BattleCore
             bool plus=item.Enhancement>0;
             // var hit=Predict(item,slot,percent);
             var hit=Predict(item,slot,percent,cost);
+            var fight = KnightState;
+            if (fight != null)
+            {
+                slot = fight.ResolveTarget(knightTarget,followUp);
+                if (slot < 0) throw new InvalidOperationException("기사 타격 대상 만료");
+                int power = enemies.ProjectPower(slot,hit.power,hit.magic,hit.pierce,percent,false);
+                if (projection != null)
+                {
+                    int hp = fight.State(slot).Hp;
+                    if (!fight.Strike(knightTarget,fight.NextInput,power,followUp:followUp))
+                        throw new InvalidOperationException("기사 예측 대상 만료");
+                    hit.damage = hp - fight.State(slot).Hp;
+                    if (hp == 0) return hit.path;
+                }
+                else if (fight.State(slot).Form == Monsters.Knights.Form.Soul)
+                {
+                    enemies.Knights.Direct(knightTarget,0,followUp);
+                    return hit.path;
+                }
+            }
             // 12/19 전찬우 · 그로기 진입타 제외, 처치와 추첨 구분 · AI 확인 시 사용자에게 변경 안내
             // bool canMine=projection==null && CanMine(item,slot);
             bool canMine=projection==null && MiningTarget(item,slot);
@@ -151,11 +172,12 @@ namespace OZGL4.BattleCore
             if (projection != null) ProjectHit(slot, hit.damage);
             else
             {
-                int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false);
+                int applied=fight == null ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false)
+                    : enemies.Knights.Direct(knightTarget,enemies.ProjectPower(slot,hit.power,hit.magic,hit.pierce,percent,false),followUp);
                 // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
                 hit.damage=applied;
                 battle.ItemDamage(slot,applied);
-                if (applied > 0 && battle.BossRecord != null && battle.GetEnemy(slot) is { IsDead: true } killed)
+                if (applied > 0 && battle.FirstBody(slot) && battle.BossRecord != null && battle.GetEnemy(slot) is { IsDead: true } killed)
                     battle.BossRecord.DirectKill(killed.MonsterId, hit.magic && d.category == ItemCategory.Weapon &&
                         item.Data.AttackStyle == AttackStyle.Magic);
             }
@@ -231,6 +253,11 @@ namespace OZGL4.BattleCore
                 first.Add(item);
             }
             if(d.Effect!=EffectKey.Censer)first.Add(item);
+            if (enemies.Fish != null)
+            {
+                if (projection == null) enemies.AfterStrike(slot);
+                else ProjectReaction(slot);
+            }
             return hit.path;
         }
 

@@ -32,6 +32,9 @@ namespace OZGL4.Monsters
         private int? externalAttack;
         internal bool InitializedExternally => externalAttack.HasValue;
         internal bool BattleAttached { get; set; }
+        internal Knights.KnightBattle KnightFight { get; set; }
+        internal MonsterRecord KnightRow { get; set; }
+        internal EncounterSet.Spawn FormationSlot { get; set; }
 
         public MonsterType Type => type;
         public bool IsElite => isElite;
@@ -82,7 +85,7 @@ namespace OZGL4.Monsters
             var state = new MonsterHealth(hp);
             state.Damaged += changed =>
             {
-                if (this && TryGetComponent<MonsterAppearance>(out var appearance))
+                if (KnightFight == null && this && TryGetComponent<MonsterAppearance>(out var appearance))
                 {
                     // 12/19 전찬우 · 처치 판정은 지연 없이 유지하고 생존한 적의 피격만 접촉과 동기화 · AI 검토 시 사용자에게 공유
                     if (changed.CurrentHp > 0 && ItemHit != null)

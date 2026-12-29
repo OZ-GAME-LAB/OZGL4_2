@@ -96,10 +96,16 @@ namespace GameLab.UI
             return new MapSave
             {
                 seed = data.Seed,
+                knightVersion = data.KnightVersion,
+                fishmanVersion = data.FishmanVersion,
                 current = current != null ? index[current] : -1,
                 nodes = all.Select(node => new NodeSave
                 {
                     floor = node.Floor,
+                    knightKey = node.KnightKey,
+                    knightStarted = node.KnightStarted,
+                    fishmanKey = node.FishmanKey,
+                    fishmanStarted = node.FishmanStarted,
                     lane = node.Lane,
                     type = (int)node.Type,
                     visited = node.Visited,
@@ -118,7 +124,7 @@ namespace GameLab.UI
             int count = save.nodes.Length;
             if (save.current < -1 || save.current >= count) return false;
 
-            var result = new MapData { Seed = save.seed };
+            var result = new MapData { Seed = save.seed, KnightVersion = save.knightVersion, FishmanVersion = save.fishmanVersion };
             var all = new List<MapNode>(count);
             foreach (var node in save.nodes)
             {
@@ -127,6 +133,16 @@ namespace GameLab.UI
                 if (node.floor == result.FloorCount + 1) result.Floors.Add(new List<MapNode>());
                 if (node.floor < 1 || node.floor != result.FloorCount || !Enum.IsDefined(typeof(NodeType), node.type)) return false;
                 var made = new MapNode { Floor = node.floor, Lane = node.lane, Type = (NodeType)node.type, Visited = node.visited, RoadEvent = node.roadEvent };
+                if (save.knightVersion == OZGL4.Monsters.Knights.KnightRoutes.Version)
+                {
+                    made.KnightKey = node.knightKey;
+                    made.KnightStarted = node.knightStarted && node.visited;
+                }
+                if (save.fishmanVersion == OZGL4.Monsters.FishmanRoutes.Version && made.KnightKey == 0)
+                {
+                    made.FishmanKey = node.fishmanKey;
+                    made.FishmanStarted = node.fishmanStarted && node.visited && node.fishmanKey != 0;
+                }
                 result.Floors[node.floor - 1].Add(made);
                 all.Add(made);
             }

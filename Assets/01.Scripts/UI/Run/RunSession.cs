@@ -300,7 +300,8 @@ namespace GameLab.UI
             yield return new WaitForSecondsRealtime(Root.reduceMotion?.06f:.56f);
             // 12/19 전찬우 · 마지막 처치로 진화할 때만 결합 연출 후 전리품 전환
             var cue=battlePanel.battle.itemCue;
-            while(victory && owner==battle && isActiveAndEnabled && !Root.reduceMotion && cue && cue.FinishingGrowth)
+            while(victory && owner==battle && isActiveAndEnabled && !Root.reduceMotion &&
+                  (owner.KnightBusy || cue && cue.FinishingGrowth))
                 yield return null;
             if(owner!=battle || !isActiveAndEnabled)yield break;
             // 투기장: 투기장 중 승리일 때만 아래 평소 승리 처리보다 먼저 빠져나가는 분기

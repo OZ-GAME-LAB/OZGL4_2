@@ -20,6 +20,10 @@ namespace Dungeon
 
     public class MapNode
     {
+        internal int KnightKey;
+        internal int FishmanKey;
+        internal bool KnightStarted;
+        internal bool FishmanStarted;
         public int Floor;  //층수. 1층부터 시작함
         public int Lane;   // 라인(가지)
         public NodeType Type;
@@ -37,6 +41,8 @@ namespace Dungeon
     // 지도 전체. Floors[0] = > 1층임
     public class MapData
     {
+        internal int KnightVersion;
+        internal int FishmanVersion;
         public int Seed;
         public readonly List<List<MapNode>> Floors = new List<List<MapNode>>();
 

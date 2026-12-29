@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c06a1b4733fc5a83b4f7b515edb8a1e7, type: 3}
+  m_Name: KnightCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.Knights.KnightCatalog
+  database: {fileID: 0}
+  entries: []
+  roles:
+  - {fileID: 9175992761773543628, guid: 3cfc986aca8d5a5dbbd02e7d661d9987, type: 3}
+  - {fileID: 5915907208650422939, guid: 6c0a0931c67556cc98eacbca3f3888d1, type: 3}
+  - {fileID: 4870478373427563006, guid: 9a71689ba73859bba1f62b724c62d6de, type: 3}
+  - {fileID: 8111080897472041333, guid: 78069593c46751b38093dbe5ef69f047, type: 3}
+  - {fileID: 4759146961786848507, guid: 745a2e5d659653ecb173085e10b790cf, type: 3}
+  - {fileID: 53827883770907970, guid: 5a84d2d8013456acb6c75e3639233ad1, type: 3}
+  - {fileID: 9175992761773543628, guid: 5b87115ede905675abadeff6a5e43863, type: 3}

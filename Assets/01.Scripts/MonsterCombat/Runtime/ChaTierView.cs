@@ -18,16 +18,20 @@ namespace OZGL4.Monsters
         internal readonly struct PlayerHit
         {
             internal readonly int hp, block, damage;
+            internal readonly bool guarded;
             internal readonly MonsterUnit attacker;
-            internal PlayerHit(PlayerStatus status, int loss, MonsterUnit attacker)
+            internal PlayerHit(PlayerStatus status, int loss, MonsterUnit attacker, bool guarded)
             {
                 this.attacker = attacker;
+                this.guarded = guarded;
                 hp = status.CurrentHp;
                 block = status.CurrentBlock;
                 damage = loss;
             }
         }
         PlayerStatus vitals;
+        bool blocked;
+        void RecordBlock(int amount, int _) => blocked = amount > 0;
         PlayerHit? activeHit;
         // 12/26 전찬우 · 방어 연출에 실제 공격자를 전달. AI 검토 시 사용자에게 공유.
         internal MonsterUnit IncomingAttacker => activeHit?.attacker;
@@ -36,9 +40,12 @@ namespace OZGL4.Monsters
         internal event System.Action StrikeStarting; // 12/22 신영준 ·막기 타이밍 추가
         internal bool PendingHits => pendingHits > 0;
         internal bool Tracks(BattleController battle) =>
-            current != null && current == battle && vitals && target && isActiveAndEnabled && models.Count > 0;
+            current != null && current == battle && vitals && target && isActiveAndEnabled && (models.Count > 0 || knights != null);
         readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role, MonsterFooting.ActionIK feet)> models = new();
         readonly List<MonsterEntrancePlayer> entrances = new();
+        readonly List<FishmanMotion> school = new();
+        FishmanPattern fishPlan;
+        int? beforeStone;
         // 12/20 전찬우 · 각 몬스터의 그로기 진입과 회복을 실전 판정에 연결 · AI 검토 시 사용자에게 공유
         readonly List<(MonsterCondition state, System.Action<bool> show)> groggy = new();
         internal System.Action<System.Action> QueueItemContact { get; set; }
@@ -54,7 +61,15 @@ namespace OZGL4.Monsters
         // 12/18 전찬우 수정 · 적 모션이 끝난 뒤 내 턴 안내
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         internal bool PlayingEntrances => entrances.Count > 0;
-        internal bool PlayingActions => playback != null;
+        Knights.KnightPlayback knights;
+        internal bool PlayingActions => playback != null || knights?.Playing == true;
+
+        internal void StartKnightStrike(MonsterUnit unit)
+        {
+            blocked = false;
+            activeHit = new PlayerHit(vitals, 0, unit, false);
+            StrikeStarting?.Invoke();
+        }
         BattleDemo demo;
         DragonFormation formation;
         BattleController current;
@@ -78,6 +93,14 @@ namespace OZGL4.Monsters
 
         void Unbind()
         {
+            knights?.Dispose();
+            if (current?.Knights != null) current.Knights.Playback = null;
+            knights = null;
+            if (vitals) vitals.Damaged -= RecordBlock;
+            if (fishPlan != null) fishPlan.CounterStoneStarting -= ReserveStone;
+            fishPlan = null;
+            beforeStone = null;
+            blocked = false;
             if (formation) formation.Clear();
             EndEntrances();
             // 12/20 전찬우 · 이전 전투의 모션 구독 해제 · AI 검토 시 사용자에게 공유
@@ -103,6 +126,9 @@ namespace OZGL4.Monsters
             foreach (var phase in phases) phase.Dispose();
             phases.Clear();
             ReleaseFeet();
+            foreach (var fish in school)
+                if (fish) fish.Clear();
+            school.Clear();
             models.Clear();
             // 12/18 전찬우 수정 · 전투 해제 시 진행 중인 적중 알림 취소
             activeHit = null;
@@ -120,6 +146,14 @@ namespace OZGL4.Monsters
         void Bind(BattleController battle)
         {
             Unbind();
+            if (battle.Knights != null)
+            {
+                current = battle;
+                knights = battle.Knights.Playback = new Knights.KnightPlayback(this,demo,battle.Knights);
+                if (vitals) vitals.Damaged += RecordBlock;
+                battle.EnemyActed += ShowAttack;
+                return;
+            }
             if (!ground) return;
             current = battle;
             foreach (var enemy in battle.Enemies)
@@ -136,6 +170,12 @@ namespace OZGL4.Monsters
                 unit.PresentationRequested += QueueAction;
                 BindGroggy(battle, enemy.Slot, unit, view);
                 if (player) view.Face(player.position);
+                if (unit.FormationSlot != null && unit.TryGetComponent<FishmanMotion>(out var fish))
+                {
+                    fishPlan ??= demo.EncounterPreview?.ItemTarget?.Fish;
+                    fish.Bind(this, fishPlan, enemy.Slot);
+                    school.Add(fish);
+                }
                 models[unit] = (hands, role, MonsterFooting.ActionIK.Bind(view.Model));
                 var art = view.TryGetComponent<MonsterSpeedProfile>(out var layout) ? layout.dragonVfx : null;
                 if (layout && layout.phaseAsset)
@@ -148,6 +188,8 @@ namespace OZGL4.Monsters
                 var entry = MonsterEntrancePlayer.Begin(view, height, enemy.Slot);
                 if (entry != null) entrances.Add(entry);
             }
+            if (vitals && school.Count > 0) vitals.Damaged += RecordBlock;
+            if (fishPlan != null) fishPlan.CounterStoneStarting += ReserveStone;
             battle.EnemyActed += ShowAttack;
             battle.EnemyDied += ShowDefeat;
         }
@@ -190,12 +232,26 @@ namespace OZGL4.Monsters
         // 코어가 피해 계산을 끝낸 뒤 발생하는 이벤트다. 연출에서 피해를 호출하지 않는다.
         void ShowAttack(EnemyTurnStep step)
         {
+            if (knights != null)
+            {
+                if (activeHit is { } hit)
+                {
+                    activeHit = null;
+                    HitPresented?.Invoke(new PlayerHit(vitals,step.PlayerDamage,hit.attacker,blocked));
+                }
+                return;
+            }
             var unit = demo.Stage.GetUnit(step.Slot);
             if (!unit || unit.IsDead) return;
             if (step.PlayerDamage <= 0)
             {
                 if (unit.ResolvedActionBlocked) return;
                 var key = unit.ResolvedAction;
+                if (unit.FormationSlot != null && key is MonsterActionKey.Taunt or MonsterActionKey.ManaBurn)
+                {
+                    Enqueue(unit, key, null, 0);
+                    return;
+                }
                 // Attack and Heal already arrive through the hit or presentation path.
                 if (unit.TryGetComponent<MonsterSpeedProfile>(out var dragonProfile) &&
                     dragonProfile.CastFor(key) is { Reactive: true })
@@ -215,20 +271,53 @@ namespace OZGL4.Monsters
             Enqueue(unit, MonsterActionKey.Attack, null, step.PlayerDamage);
         }
 
+        void ReserveStone(int damage)
+        {
+            // 패배로 즉시 종료되는 공격에는 후속 투척이 없다.
+            if (QueueItemContact == null || !Tracks(current) || current.Phase != BattlePhase.PlayerTurn ||
+                damage <= 0 || damage >= vitals.CurrentHp + vitals.CurrentBlock) return;
+            beforeStone = vitals.CurrentHp;
+            pendingHits++;
+        }
+
         void QueueAction(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient)
-            => Enqueue(unit, action, recipient, 0);
+        {
+            // 전투 수치는 가방이 한 번 확정한다. 검이 닿으면 돌을 던지고, 돌이 닿으면 그 결과를 표시한다.
+            if (action == MonsterActionKey.Attack && unit.FormationSlot != null && current?.Phase == BattlePhase.PlayerTurn)
+            {
+                var owner = current;
+                PlayerHit? result = beforeStone is int hp ? new PlayerHit(vitals, hp - vitals.CurrentHp, unit, blocked) : null;
+                beforeStone = null;
+                blocked = false;
+                void Throw()
+                {
+                    if (owner != current) return;
+                    if (unit && !unit.IsDead) QueueMotion(unit, action, recipient, result);
+                    else if (result is PlayerHit hit) Present(hit);
+                }
+                if (QueueItemContact != null) QueueItemContact(Throw);
+                else Throw();
+                return;
+            }
+            Enqueue(unit, action, recipient, 0);
+        }
 
         // 12/18 전찬우 수정 · 전부 막은 공격도 같은 모션 경로 사용
         void Enqueue(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, int damage)
         {
-            // attacks.Enqueue((unit, action, recipient));
-            EndEntrances();
             PlayerHit? hit = null;
             if (action == MonsterActionKey.Attack && Tracks(current))
             {
-                hit = new PlayerHit(vitals, damage, unit);
+                hit = new PlayerHit(vitals, damage, unit, blocked);
+                blocked = false;
                 pendingHits++;
             }
+            QueueMotion(unit, action, recipient, hit);
+        }
+
+        void QueueMotion(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, PlayerHit? hit)
+        {
+            EndEntrances();
             if (action == MonsterActionKey.Attack && unit.ResolvedAction == MonsterActionKey.HeavyAttack &&
                 unit.TryGetComponent<MonsterSpeedProfile>(out var profile) &&
                 (profile.CastFor(MonsterActionKey.HeavyAttack) != null ||
@@ -242,6 +331,11 @@ namespace OZGL4.Monsters
         {
             if (activeHit is not PlayerHit hit) return;
             activeHit = null;
+            Present(hit);
+        }
+
+        void Present(PlayerHit hit)
+        {
             pendingHits--;
             HitPresented?.Invoke(hit);
         }
@@ -254,6 +348,7 @@ namespace OZGL4.Monsters
         // 대기 모션이 평가된 뒤에만 시전 자세를 얹는다.
         void LateUpdate()
         {
+            if (knights != null) { knights.Tick(); return; }
             for (int i = entrances.Count - 1; i >= 0; i--)
             {
                 if (entrances[i].Tick()) continue;
@@ -302,6 +397,20 @@ namespace OZGL4.Monsters
             return null;
         }
 
+        bool PairedStrike(MonsterUnit unit)
+        {
+            foreach (var next in attacks)
+                if (next.unit == unit) return next.action == MonsterActionKey.Attack;
+            return false;
+        }
+
+        bool FinishingFish()
+        {
+            foreach (var fish in school)
+                if (fish && fish.Playing) return true;
+            return false;
+        }
+
         IEnumerator PlayAttacks()
         {
             yield return null;
@@ -310,6 +419,11 @@ namespace OZGL4.Monsters
                 // 이전 턴에 예약된 공격과 적중 처리를 끝낸 뒤 전환한다.
                 if (attacks.Count == 0)
                 {
+                    if (FinishingFish())
+                    {
+                        yield return null;
+                        continue;
+                    }
                     var next = PendingPhase();
                     if (next == null) break;
                     next.Begin();
@@ -338,6 +452,15 @@ namespace OZGL4.Monsters
                     feet?.Reset();
                     view.ActionFeet = feet;
                     if (activeHit.HasValue) StrikeStarting?.Invoke(); // 12/22 신영준 추가 막기 타이밍 
+                    if (unit.FormationSlot != null && unit.TryGetComponent<FishmanMotion>(out var fish))
+                    {
+                        // 같은 동작의 후속타만 이어 쓴다. 다른 멀록의 준비와 직전 동작의 회수는 겹칠 수 있다.
+                        while (fish && fish.Playing && !fish.PairPending) yield return null;
+                        if (!fish || !fish.isActiveAndEnabled || unit.IsDead) continue;
+                        fish.Begin(action, recipient, fish.CanPair && PairedStrike(unit), hit?.guarded == true, Contact);
+                        while (fish && fish.Waiting) yield return null;
+                        continue;
+                    }
                     view.TryGetComponent<MonsterSpeedProfile>(out var profile);
                     if (action == MonsterActionKey.Defend && profile && profile.leafGuard)
                     {

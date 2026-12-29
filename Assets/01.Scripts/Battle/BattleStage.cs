@@ -99,7 +99,7 @@ public sealed class BattleStage
     }
 
     // 생성된 몬스터를 slot 순서대로 EnemySpec 으로 바꾼다. HP·공격력은 스포너가 데이터로 초기화한 값.
-    private List<EnemySpec> CollectSpecs()
+    internal List<EnemySpec> CollectSpecs()
     {
         unitsBySlot.Clear();
         var specs = new List<EnemySpec>();
