@@ -17,7 +17,7 @@ public sealed partial class BattleHudBridge
     // 12/26 전찬우 · 연쇄 공격 중 그로기 진입 연출 중복 방지. AI 검토 시 사용자에게 공유.
     // 한 번의 사용에 연쇄 타격이 여럿 있어도 그로기를 일으킨 단계만 표시한다.
     readonly HashSet<int> exposedSlots = new();
-    int aim, echo, lastMp, refillTurn;
+    int aim, echo, lastMp, refillTurn, shieldBefore;
     readonly Dictionary<BagItem,int> charges = new();
     bool detonated;
     bool Recording => recording && bound?.Phase == BattlePhase.PlayerTurn;
@@ -35,6 +35,7 @@ public sealed partial class BattleHudBridge
 
         cue.FinishSequence();
         aim = slot;
+        shieldBefore = match.Encounter?.Boss?.Shield ?? 0;
         // 12/19 전찬우 · 처치 전 흡수 연출 시작점 보관 · AI 확인 시 사용자에게 변경 안내
         cue.BeforeStrike(itemLibrary,slot>=0 ? hud.ContactPoint(IndexOf(slot)) : null);
         echo = match.Pack.Echo;
@@ -107,6 +108,11 @@ public sealed partial class BattleHudBridge
             if (Recording) cue.OnImpact(ShowBoost);
             else ShowBoost();
         }
+        // A fully absorbed hit consumes shield without sending EnemyDamaged.
+        // Sample every link, including utility steps, before queuing the visual contact.
+        var boss = bound?.Encounter?.Boss;
+        bool absorbed = Recording && boss != null && boss.Shield < shieldBefore && !struckSlots.Contains(0);
+        shieldBefore = boss?.Shield ?? 0;
         if (!Recording && recording) recording.FlushUnclaimed();
         if (!Recording || key is EffectKey.PulseCore or EffectKey.BladeWheel)
         {
@@ -116,6 +122,7 @@ public sealed partial class BattleHudBridge
             return;
         }
         // 사망한 적도 마지막 접촉은 표시한다. 조준만 했거나 상태만 바꾼 적은 제외한다.
+        if (absorbed) struckSlots.Add(0);
         if (struckSlots.Count > 0)
         {
             var targets = new BattleImpact.Target[struckSlots.Count];
@@ -129,7 +136,7 @@ public sealed partial class BattleHudBridge
                 bool killed = bound.GetEnemy(slot).IsDead;
                 bool stagger = !killed && bound.Pack.Condition(slot).Exposed && exposedSlots.Add(slot);
                 targets[i] = new BattleImpact.Target(unit, slot == aim, killed, stagger,
-                    slot == aim && slot == bound.Pack.GuardedStrikeSlot);
+                    slot == aim && slot == bound.Pack.GuardedStrikeSlot, absorbed && slot == 0);
             }
             struckSlots.Clear();
             cue.OnImpact(() => {

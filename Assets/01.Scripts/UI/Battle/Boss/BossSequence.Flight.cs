@@ -207,7 +207,7 @@ namespace GameLab.UI
         void Arrival(float t)
         {
             // 지도 원이 열리는 동안에도 먼 하늘에서 날아온다. 지도 전환이 없으면 바로 본 궤도에서 시작한다.
-            if (!started) gateTime += Min(.07f, Time.unscaledDeltaTime);
+            if (!started) gateTime += Min(.07f, BattleOrnament.FrameStep);
             float preRoll = gateTime > 0 ? 1.18f*Exp(-1.72f*gateTime)*(1-Ease(-.08f,.91f,t)) : 0;
             TouchDown(t-preRoll);
             const float ignite=4.73f;

@@ -209,6 +209,14 @@ namespace GameLab.UI
         }
 
         // 기본 재질은 기존 패키지만 설치된 환경과 함께 쓴다.
+        // Keep the blade contact distinct on repeated blocks without playing a pain voice.
+        internal void ShieldHit(UiRoot ui, AudioClip ring, bool magic, bool rapid)
+        {
+            float level = (magic ? .76f : 1f) * (rapid ? .57f : 1f);
+            if (mail.Ready) mail.Play(ui, (ring ? 1.22f : 1.47f) * level);
+            if (ring) ui.PlayAccent(ring, (mail.Ready ? .49f : .87f) * level);
+        }
+
         internal Set For(MonsterUnit unit, string surface)
         {
             if (!unit) return null;

@@ -96,7 +96,7 @@ namespace GameLab.UI
 
         void SlamArc()
         {
-            if (actors.PlayingMove != BossMove.Slam || actors.PlayingKey != MonsterActionKey.HeavyAttack)
+            if (actors.PlayingKey != MonsterActionKey.HeavyAttack)
             {
                 hitFloor = false;
                 return;
@@ -109,22 +109,27 @@ namespace GameLab.UI
             float u = f / meet;
             float a = contactTime;
             if (f < meet)
+            {
                 a = -1;
+                hitFloor = false;
+            }
+            bool slam = actors.PlayingMove == BossMove.Slam;
+            if (!hitFloor && actors.TreantReturn(out var foot, out _))
+            {
+                hitFloor = true;
+                rootShift = dirtLift = false;
+                var at = Footprint(footL, footR, foot);
+                Shake(at, slam ? 1.156f : .93f, slam ? 1.091f : 1.18f, true, true);
+                LoosenEarth(at, slam ? 1.28f : 1.04f);
+                Sound(Cue(Accent.Splinter), slam ? .33f : .25f);
+            }
+            if (!slam) return;
             float w = Ease(.06f, .703f, u) * (1 - Ease(.81f, 1.23f, u));
             float brace = Ease(.669f, .942f, u) * (1 - Ease(1.08f, 1.56f, u));
             float shake = a >= 0 ? .27f * Exp(-a * 13.69f) * Sin(a * 54.27f) : 0;
             Reframe(.879f * w - .183f * shake, .93f * w - .882f * brace + .24f * shake, -.34f * brace);
             if (a < 0 || a > 1.24f)
                 return;
-            if (!hitFloor)
-            {
-                hitFloor = true;
-                rootShift = dirtLift = false;
-                Shake(heroAnchor, 1.156f, 1.091f, true, true);
-                LoosenEarth(heroAnchor, 1.28f);
-                Sound(Cue(Accent.Splinter), .33f);
-            }
-
             ImpactPlume(heroAnchor, a - .009f, 1.141f, false, 1.225f);
             Burrow();
         }

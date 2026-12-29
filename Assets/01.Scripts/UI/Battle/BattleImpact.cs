@@ -176,14 +176,15 @@ namespace GameLab.UI
         internal readonly struct Target
         {
             internal readonly MonsterUnit unit;
-            internal readonly bool direct, killed, stagger, resisted;
-            internal Target(MonsterUnit unit, bool direct, bool killed, bool stagger, bool resisted = false)
+            internal readonly bool direct, killed, stagger, resisted, absorbed;
+            internal Target(MonsterUnit unit, bool direct, bool killed, bool stagger, bool resisted = false, bool absorbed = false)
             {
                 this.unit = unit;
                 this.direct = direct;
                 this.killed = killed;
                 this.stagger = stagger;
-                this.resisted = resisted;
+                this.resisted = resisted || absorbed;
+                this.absorbed = absorbed;
             }
         }
 
@@ -228,12 +229,28 @@ namespace GameLab.UI
                     focus = hit;
 
             string material = null;
+            bool materialOnly = false;
             foreach (var hit in targets)
             {
                 if (!hit.unit) continue;
                 var unit = hit.unit;
-                string surface = Surface(unit);
-                if (unit == focus.unit) material = surface;
+                var role = unit.TryGetComponent<BossCompanion>(out var companion) ? companion.Role : BossAlly.None;
+                // A shield or a prop has a contact sound, but no creature pain voice.
+                bool prop = role is BossAlly.Flower or BossAlly.Spines or BossAlly.Flame or BossAlly.Scale
+                    or BossAlly.FireEgg or BossAlly.AshEgg or BossAlly.Fireball;
+                string surface = hit.absorbed ? "Metal" : role switch
+                {
+                    BossAlly.Flower or BossAlly.Spines or BossAlly.Thorn or BossAlly.Shell or BossAlly.Bud => "Bark",
+                    BossAlly.Flame or BossAlly.Scale => "Metal",
+                    BossAlly.FireEgg or BossAlly.AshEgg or BossAlly.Ember or BossAlly.Ash => "Scales",
+                    BossAlly.Fireball => null,
+                    _ => Surface(unit)
+                };
+                if (unit == focus.unit)
+                {
+                    material = surface;
+                    materialOnly = hit.absorbed || prop;
+                }
                 bool boss = unit.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
                 var result = hit.killed ? boss ? ImpactResult.BossKill : ImpactResult.Kill :
                     hit.stagger && !unit.IsDead ? ImpactResult.Stagger : ImpactResult.Normal;
@@ -303,7 +320,7 @@ namespace GameLab.UI
                 var feel = result != ImpactResult.Normal || !hit.direct ? ImpactContact.Default :
                     hit.resisted ? ImpactContact.Resist : heavy ? ImpactContact.Heavy : ImpactContact.Hit;
                 Burst(point, direction, from.y, tint, strength, actor ? actor.Adventurer : 0, path, authored, result, feel);
-                if (!ui.reduceMotion)
+                if (!ui.reduceMotion && !hit.absorbed && role != BossAlly.Fireball)
                     debris?.Emit(unit, surface, point, unit == focus.unit, heavy || dive, result,
                         actor ? actor.Adventurer : 0, tint);
             }
@@ -315,6 +332,8 @@ namespace GameLab.UI
             // 한 단계에서 여러 적을 맞혀도 본체와 잔향은 한 번씩만 낸다.
             var steel = Steel;
             bool berserker = steel?.Ready == true && id != Gauntlet.Id;
+            if (focus.absorbed)
+                monsterSounds.ShieldHit(ui, Sound("Metal"), magic, id == Gauntlet.Id);
             if (!HasWeaponAudio && !Clockwork && !berserker && !AssassinSound) return;
             string key = arrow && !Greatsword ? (shot++ % 2 == 0 ? "Bow1" : "Bow2") :
                 magic ? id == 11003 ? "Shadow" : id == 11005 ? "Arcane" : "Frost" :
@@ -331,7 +350,7 @@ namespace GameLab.UI
                 accentHit = null;
             }
             // 무기 본체에 캐릭터별 잔향을 얹되, 다중 타격에도 한 번만 재생한다.
-            var set = monsterSounds.For(focus.unit, material);
+            var set = materialOnly ? null : monsterSounds.For(focus.unit, material);
             bool scales = material == "Scales";
             if (actor && id != Gauntlet.Id && (actor.Spellblade || actor.Lucia))
             {
@@ -386,7 +405,7 @@ namespace GameLab.UI
                     if (stagger && heavy) accentHit = Sound("Stagger");
                 }
             }
-            bool mailBreak = stagger && focus.stagger && material == "Metal" && Sound("KnightStagger");
+            bool mailBreak = !materialOnly && stagger && focus.stagger && material == "Metal" && Sound("KnightStagger");
             if (mailBreak)
             {
                 if (accentHit) accentHit = Sound("KnightStagger");
@@ -395,7 +414,7 @@ namespace GameLab.UI
             ui.PlayAccent(impact, gain * body * WeaponAudio.ImpactBlend(id));
             if (set != null)
                 monsterSounds.Play(ui, set, focus, magic, arrow, heavy || dive, id == Gauntlet.Id);
-            else if (material != null)
+            else if (!focus.absorbed && material != null)
             {
                 // 비늘이 잘게 갈라지는 뒷소리가 주문의 낮은 울림에 묻히지 않게 한다.
                 float surfaceGain = scales ? magic ? .67f : .91f : magic ? .31f : .76f;

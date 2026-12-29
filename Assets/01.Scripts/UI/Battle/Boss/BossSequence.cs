@@ -274,7 +274,8 @@ namespace GameLab.UI
                     if (voice.clip) voice.Play();
                     started = true;
                 }
-                else if (!shift) clock += Time.unscaledDeltaTime;
+                // In fixed-frame recordings the sound advances with the capture clock.
+                else if (!shift) clock += BattleOrnament.FrameStep;
             }
             if (clock >= duration) return false;
             float enter = Ease(0,ending?.32f:.56f,clock);

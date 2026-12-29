@@ -199,21 +199,32 @@ namespace GameLab.UI
             }
             if (matter != null && !still && !closing && !specialContact && contactTime < .84f && !root.HasModal)
                 matter.Spall(impactAt, contactTime, dragon, dragon ? .79f : 1.09f);
-            if (matter!=null && second && !still && !closing && shift<0 && !root.HasModal)
+            // Follow the whole flight in either phase, including the first breath.
+            bool active = !still && !closing && shift < 0 && !root.HasModal;
+            var step = actors.PatternBeat;
+            if (active && dragon && step == null) Fly(actors.Airborne);
+            if (matter != null && second && active)
             {
                 ScorePerformance();
-                var step = actors.PatternBeat;
                 if (dragon)
                 {
-                    if (step == null) Fly(actors.Airborne);
-                    else Plunge();
+                    if (step != null) Plunge();
                     DrawMirror(encounter.Boss, step);
                 }
                 else SlamArc();
                 if (dragon) BlastChain();
                 Landmarks(step);
-                DrawShockwave();
+            }
+            if (active)
+            {
+                if (dragon) FlightLanding(actors.Airborne);
+                DrawShockwave(dt);
                 FlushStreaks();
+            }
+            else
+            {
+                shockTime = 10;
+                landingStage = 0;
             }
             matter?.Draw();
             particles.Draw(t);
@@ -264,7 +275,7 @@ namespace GameLab.UI
         {
             if (!art) art = OZGL4.Monsters.BossMoveArt.Load();
             if (!art) return;
-            at.y = floor.transform.position.y + floor.SampleHeight(at) + .066f;
+            at.y = actors.GroundAt(at) + .066f;
             var tint = dragon ? new Color(.87f,.59f,.45f,.51f) : new Color(.67f,.68f,.5f,.44f);
             Puff(art.grit, at, Vector3.up, strength, tint, 11);
             Puff(art.pebbles, at, Vector3.up, strength * .89f, new Color(.77f,.71f,.64f,.87f), 9);

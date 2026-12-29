@@ -23,6 +23,7 @@ namespace GameLab.UI
         readonly Camera lens;
         readonly Terrain floor;
         readonly Transform boss, head, jaw, heart, leftHand, rightHand;
+        readonly Transform footL, footR, palmL, palmR;
         readonly BattleCompass compass;
         readonly UiWidget row;
         readonly TMP_Text counter;
@@ -73,6 +74,10 @@ namespace GameLab.UI
             heart=Joint(fire?"YoungDragonSpine2":"TreantSpine2");
             leftHand=fire?null:Joint("TreantLPalm");
             rightHand=fire?null:Joint("TreantRPalm");
+            footL=Joint(fire?"LLegPoint":"TreantLFoot");
+            footR=Joint(fire?"RLegPoint":"TreantRFoot");
+            palmL=fire?Joint("YoungDragonLArmPalm"):null;
+            palmR=fire?Joint("YoungDragonRArmPalm"):null;
             origin=boss.position;
             heroAnchor=view.player.position;
             var aim=Vector3.ProjectOnPlane(view.player.position-origin,Vector3.up);

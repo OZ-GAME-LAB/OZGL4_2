@@ -89,12 +89,53 @@ namespace GameLab.UI
             shockCount++;
         }
 
-        void DrawShockwave()
+        // Sample the pose once on contact. The wave stays on that patch of floor
+        // while the actor recovers, turns back or moves to a different target.
+        Vector3 Footprint(Transform left, Transform right, Vector3 fallback)
+        {
+            var at = left && right ? (left.position + right.position) * .5f : fallback;
+            at.y = actors.GroundAt(at);
+            return at;
+        }
+
+        int landingStage;
+        void FlightLanding(DragonPlayback flight)
+        {
+            if (actors.PatternBeat != null || flight == null || !flight.LongFlight ||
+                actors.PlayingKey is not (MonsterActionKey.Attack or MonsterActionKey.HeavyAttack) ||
+                flight.Frame < flight.Touchdown)
+            {
+                landingStage = 0;
+                return;
+            }
+
+            // The hind feet already have HeavyLand. On a skipped frame, give
+            // priority to the stronger forefoot plant rather than stacking kicks.
+            bool heavy = actors.PlayingKey == MonsterActionKey.HeavyAttack;
+            float elapsed = flight.Frame - flight.Touchdown;
+            if (landingStage < 2 && elapsed >= (heavy ? 6 : 7))
+            {
+                landingStage = 2;
+                var at = Footprint(palmL, palmR, origin);
+                Shake(at, heavy ? 1.04f : .91f, 1.08f, true, true);
+                LoosenEarth(at, heavy ? 1.16f : 1.04f);
+                Sound(Cue(Accent.Thud), heavy ? .57f : .48f);
+            }
+            else if (landingStage == 0)
+            {
+                landingStage = 1;
+                var at = Footprint(footL, footR, origin);
+                Shake(at, heavy ? .61f : .52f, 1.32f, false, false);
+                LoosenEarth(at, .83f);
+            }
+        }
+
+        void DrawShockwave(float dt)
         {
             if (shockTime > .791f || !lens || shockPower <= .001f)
                 return;
             float t = shockTime;
-            shockTime += frameDelta;
+            shockTime += dt;
             float z = t * shockSpeed;
             float amp = shockPower;
             float h = Exp(-z * (deepImpact ? 6.75f : 9.76f));
@@ -170,7 +211,7 @@ namespace GameLab.UI
                     float scale = (.04f + .069f * x2) * Min(1, amp + .08f) * Min(1, rise * 2.38f);
                     var center = shockCenter + dir * (distance + .39f * k * x1) + up * (.073f + rise * (.15f + .652f * x2 * x2) * amp);
                     var edge = scale * (side * Cos(13 * k + seed) + up * Sin(13 * k + seed));
-                    matter.Carve(center - edge, center + dir * (.65f * scale), center + edge, dir, scale * .79f, scale * .472f, stone, seed, Color.Lerp(soil, mineral, x1), 4);
+                    matter?.Carve(center - edge, center + dir * (.65f * scale), center + edge, dir, scale * .79f, scale * .472f, stone, seed, Color.Lerp(soil, mineral, x1), 4);
                 }
             }
         }
@@ -213,10 +254,23 @@ namespace GameLab.UI
                     Shake(heroAnchor, blocked ? .217f : .373f, 1.64f, false, false);
             }
 
-            if (step.Move == BossMove.Wing && step.Phase > .903f && !plantedFeet)
+            if (plantedFeet) return;
+            if (step.Move == BossMove.Wing && step.Phase >= (step.Soft ? .78f : .80f))
             {
                 plantedFeet = true;
-                Shake(new Vector3(origin.x, heroAnchor.y, origin.z), step.Soft ? .249f : .454f, 1.62f, true, false);
+                var at = Footprint(palmL, palmR, origin);
+                Shake(at, step.Soft ? .42f : .62f, 1.39f, true, false);
+                LoosenEarth(at, step.Soft ? .61f : .79f);
+                Sound(Cue(Accent.Thud), step.Soft ? .28f : .38f);
+            }
+            // Only the last part of a dive vaults back to the dragon's starting point.
+            if (step.Move == BossMove.Dive && (step.Part == 1 || !step.Linked) && step.Phase >= .99f)
+            {
+                plantedFeet = true;
+                var at = Footprint(footL, footR, origin);
+                Shake(at, .73f, 1.21f, true, true);
+                LoosenEarth(at, .94f);
+                Sound(Cue(Accent.Thud), .49f);
             }
         }
     }
