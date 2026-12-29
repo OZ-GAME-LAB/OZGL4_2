@@ -16,6 +16,8 @@ namespace GameLab.UI
         public RectTransform screens, popupLayer, tooltipLayer, dragLayer, transitions;
         public CanvasGroup transition;
         public Image inputBlocker;
+        [SerializeField] UiPanel loading;
+        UiPanel loadingView;
         public AudioSource voice;
         [SerializeField] AudioSource buttonVoice;
         // 전체 동작을 멈추는 검수 도구용 플래그. 사용자 설정은 해당 전환에서만 적용한다.
@@ -213,6 +215,58 @@ namespace GameLab.UI
             if(targetingCancel!=null){var reset=targetingCancel;targetingCancel=null;reset();return true;}
             return false;
         }
+        // 다음 화면의 프리팹을 읽는 동안 달샘을 띄운다. 전환 생략은 즉시 출발한다.
+        internal void PrepareAdventure(bool story, Action enter)
+        {
+            if (IsBlocked) return;
+            if (!loading || !transition || !inputBlocker || !isActiveAndEnabled || SkipTransition)
+            {
+                enter();
+                return;
+            }
+            fade = StartCoroutine(Passage(story, enter));
+        }
+
+        IEnumerator Passage(bool story, Action enter)
+        {
+            var next = Resources.LoadAsync<GameObject>(story ? "GameLab/Story/StoryStage" : "GameLab/JourneyHud");
+            var panel = loadingView = Instantiate(loading, transitions, false);
+            var page = (RectTransform)panel.transform;
+            page.anchorMin = page.anchorMax = page.pivot = Vector2.one * .5f;
+            page.anchoredPosition = Vector2.zero;
+            foreach (var widget in panel.widgets)
+                widget.anchor.gameObject.SetActive(widget.key is "room_journey_0" or "panel_j-loading_0");
+
+            // 관리 씬 예시의 고정 진행률과 나침반이 한 장에 들어 있다. 위쪽 나침반만 사용한다.
+            var caption = panel.Find("panel_j-loading_0");
+            caption.graphic.type = Image.Type.Filled;
+            caption.graphic.fillMethod = Image.FillMethod.Vertical;
+            caption.graphic.fillOrigin = (int)Image.OriginVertical.Top;
+            caption.graphic.fillAmount = .4f;
+            for (int i = 2; i < caption.texts.Length; i++) caption.texts[i].gameObject.SetActive(false);
+
+            inputBlocker.gameObject.SetActive(true);
+            for (float t = 0; t < 1.1f || !next.isDone; t += Mathf.Min(.08f, Time.unscaledDeltaTime) * TransitionRate)
+            {
+                transition.alpha = Mathf.SmoothStep(0, 1, t / .2f);
+                yield return null;
+            }
+
+            // 캐릭터 확정과 첫 대화는 입력 잠금이 풀려야 열린다. 화면 교체 중에는 삽화를 유지한다.
+            loadingView = null;
+            Release();
+            try { enter(); }
+            finally
+            {
+                if (isActiveAndEnabled && !IsBlocked)
+                {
+                    loadingView = panel;
+                    ShowTransition(true);
+                }
+                else if (panel) Destroy(panel.gameObject);
+            }
+        }
+
         public void ShowTransition() => ShowTransition(false);
         internal void ShowTransition(bool timed)
         {
@@ -224,13 +278,20 @@ namespace GameLab.UI
         IEnumerator Fade(float rate){
             inputBlocker.gameObject.SetActive(true);
             var duration=Mathf.Max(.01f,style.motion.enter / rate);
-            for(float t=0;t<duration;t+=Time.unscaledDeltaTime){
+            // 지도를 처음 그리는 데 걸린 시간이 로딩 화면의 페이드를 건너뛰지 않게 한다.
+            float stepLimit = loadingView ? .04f : duration;
+            for(float t=0;t<duration;t+=Mathf.Min(stepLimit,Time.unscaledDeltaTime)){
                 transition.alpha=1-style.motion.ease.Evaluate(t/duration);
                 yield return null;
             }
             Release();
         }
         void Release(){
+            if(loadingView){
+                loadingView.gameObject.SetActive(false);
+                Destroy(loadingView.gameObject);
+                loadingView = null;
+            }
             if(transition)transition.alpha=0;
             if(inputBlocker)inputBlocker.gameObject.SetActive(false);
             fade=null;

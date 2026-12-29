@@ -313,6 +313,7 @@ MonoBehaviour:
   transitions: {fileID: 5247104411450466779}
   transition: {fileID: 3665848349328708587}
   inputBlocker: {fileID: 9047761724169149336}
+  loading: {fileID: 1070623711255476420, guid: 0204446505515c34e8963935f016ff6a, type: 3}
   voice: {fileID: 2505556987186451851}
   buttonVoice: {fileID: 2236658884223756365}
   reduceMotion: 0

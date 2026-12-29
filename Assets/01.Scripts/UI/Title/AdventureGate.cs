@@ -391,11 +391,17 @@ namespace GameLab.UI
         void StartRun(bool infinite)
         {
             if(!Ready || choosing!=infinite || (infinite && (Unavailable || !CanDepart || !depart.IsInteractable())))return;
+            moving=true;
+            Root.PlayButton(leave);
+            if (ui.Run) Root.PrepareAdventure(!infinite, () => EnterRun(infinite));
+            else EnterRun(infinite);
+        }
+
+        void EnterRun(bool infinite)
+        {
             var run=ui.Run;
             var start=beginStory;
             var extras=infinite && run ? run.ReadPreparation?.Invoke() ?? default : default;
-            moving=true;
-            Root.PlayButton(leave);
             // 모달 입력 차단을 먼저 해제. BeginEndless의 타이틀·중복 검사 유지
             Root.CloseModal();
             if(!infinite){

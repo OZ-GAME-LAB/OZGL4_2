@@ -107,7 +107,10 @@ namespace GameLab.UI
             if (SavingBags && !PracticeRun) return;
             int number = JourneyHero;
             AfterBagAwards(() => {
-                if (!retry || !BeginAdventure(Endless, Progress.Preparation, number)) ToTitle();
+                if (!retry) { ToTitle(); return; }
+                Root.PrepareAdventure(!Endless, () => {
+                    if (!BeginAdventure(Endless, Progress.Preparation, number)) ToTitle();
+                });
             });
         }
 

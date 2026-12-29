@@ -102,7 +102,7 @@ namespace OZGL4.Save
             {
                 atTitle = true;
                 offered = file.Read(data => !data.practice && session.CanRestore(data), session.ClosedBagRun);
-                ContinueSavedRun();
+                if (offered != null) ui.root.PrepareAdventure(false, ContinueSavedRun);
             }
         }
 
