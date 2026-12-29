@@ -12,7 +12,7 @@ public static partial class ItemLinks
     // public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe;
     // 전류와 홍옥 효과를 이어 주는 관인지 확인한다.
     public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe or
-        EffectKey.ChargePipe or EffectKey.ValvePipe or EffectKey.CopyPipe;
+        EffectKey.ChargePipe or EffectKey.ValvePipe or EffectKey.CopyPipe or EffectKey.ResetPipe;
     // 들어온 길을 직각으로 꺾어 내보내는 관인지 확인한다. 밸브관은 어느 갈래를 열어도 몸통과 직각이다.
     internal static bool Bends(BagItem pipe) => pipe.Record.Effect is EffectKey.ElbowPipe or EffectKey.ValvePipe;
     public static bool CanEnhance(ItemRecord data) => data.category == ItemCategory.Weapon ||
@@ -86,6 +86,8 @@ public static partial class ItemLinks
             EffectKey.ChargePipe => side == 1 || side == 3,
             // 복제관도 직선관과 같은 양쪽 두 방향을 잇는다.
             EffectKey.CopyPipe => side == 1 || side == 3,
+            // 초기화관도 직선관과 같은 양쪽 두 방향을 잇는다.
+            EffectKey.ResetPipe => side == 1 || side == 3,
             // 밸브관은 T자의 몸통과 열린 갈래 하나만 잇는다. 닫힌 갈래는 막혀 있다.
             EffectKey.ValvePipe => side == 3 || side == ValveOutlet(pipe),
             EffectKey.ElbowPipe => side == 0 || side == 3,
@@ -102,8 +104,11 @@ public static partial class ItemLinks
     {
         public readonly BagItem from, to;
         public readonly Vector2Int exit, entry;
-        internal CurrentLeg(BagItem from, BagItem to, Vector2Int exit, Vector2Int entry)
+        // 바로 앞 구간의 순번. 코어에서 나온 첫 구간이면 -1
+        public readonly int previous;
+        internal CurrentLeg(BagItem from, BagItem to, Vector2Int exit, Vector2Int entry, int previous)
         {
+            this.previous=previous;
             this.from=from;
             this.to=to;
             this.exit=exit;
@@ -116,12 +121,36 @@ public static partial class ItemLinks
     {
         public readonly BagItem from;
         public readonly Vector2Int last, end, step;
-        internal CurrentEnd(BagItem from, Vector2Int last, Vector2Int end, Vector2Int step)
+        // 벽에 닿기 직전 구간의 순번. 지난 구간이 없으면 -1
+        public readonly int leg;
+        internal CurrentEnd(BagItem from, Vector2Int last, Vector2Int end, Vector2Int step, int leg)
         {
+            this.leg=leg;
             this.from=from;
             this.last=last;
             this.end=end;
             this.step=step;
+        }
+    }
+
+    // 전류의 양이 바뀐 자리와 바뀐 뒤의 양
+    public readonly struct CurrentLevel
+    {
+        // 바뀐 자리로 들어온 구간의 순번. 코어에서 나온 처음 양이면 -1
+        public readonly int leg;
+        public readonly int power;
+        public readonly Vector2Int cell;
+        // 갈림관에서 나뉜 전류가 나가는 방향. 갈림관이 아니면 0
+        public readonly Vector2Int toward;
+        // 장비가 마나를 써서 줄어든 값인지
+        public readonly bool gear;
+        internal CurrentLevel(int leg, int power, Vector2Int cell, Vector2Int toward = default, bool gear = false)
+        {
+            this.leg=leg;
+            this.power=power;
+            this.cell=cell;
+            this.toward=toward;
+            this.gear=gear;
         }
     }
 
@@ -131,23 +160,44 @@ public static partial class ItemLinks
     //   음수이거나 남은 전류보다 크면 발동도 소모도 없이 지나간다.
     // - 갈림관은 들어온 전류를 두 갈래로 반씩 나눈다. 홀수면 남는 1은 사라지고, 1이 들어오면 시계 방향 첫 갈래로만 간다.
     //   갈래마다 전류가 따로 흐르며, 한 갈래에서 남은 전류는 다른 갈래로 넘어가지 않는다.
-    // - 증폭관을 지나면 전류가 그 관의 수치만큼 늘어난다. 한 번 쏜 전류에는 처음 지난 증폭관 하나만 적용된다.
+    // - 증폭관을 지나면 전류가 그 관의 수치만큼 늘어난다. 한 바퀴에는 처음 지난 증폭관 하나만 적용된다.
     // - 복제관을 지나면 그 전류가 다음에 발동하는 장비를 copy(장비, 복제관)로 알려 준다. 추가 발동은 전류를 쓰지 않는다.
     //   장비 없이 복제관을 연달아 지나면 마지막 하나만 적용되고, 갈림관 뒤에서는 두 갈래를 통틀어 먼저 발동한 장비 하나에만 적용된다.
+    //   복제관 하나는 한 번 쏠 때 한 번만 적용된다.
+    // - 같은 관과 장비는 한 번 쏠 때 한 번만 지나간다. 이미 지난 관을 다시 만나면 그 앞에서 멈춘다.
+    // - 초기화관을 지나면 그 뒤로 흐르는 전류가 관의 수치로 바뀌고 새 바퀴가 시작된다.
+    //   새 바퀴에서는 이미 지난 관을 다시 지나고, 이미 발동한 무기도 전류를 내고 다시 발동하며, 증폭관도 다시 적용된다.
+    //   방어구와 룰렛은 다시 발동하지 않는다. 초기화관은 하나당 한 번만 작동하므로 바퀴 수는 놓인 초기화관 수를 넘지 않는다.
+    // - boost 는 전류를 실제로 늘리거나 초기화한 관을 지난 순서대로 알려 준다.
+    // - probe 가 true 이면 전류의 양은 그대로 두고 닿을 수 있는 곳만 찾는다.
+    // - leg 는 지나간 순서대로 부르며, 부른 순서가 구간의 순번이다. route 에는 지난 관을 겹치지 않게 담는다.
+    // - level 은 코어에서 나온 처음 양과, 관이나 장비를 지나며 전류의 양이 실제로 바뀐 자리를 알려 준다.
     public static int Flow(BagInventory bag, BagItem core, int power, Func<BagItem,int,int> spend,
         List<BagItem> route = null, Action<CurrentLeg> leg = null, Action<CurrentEnd> wall = null,
-        Action<BagItem,int,int> split = null, Action<BagItem,BagItem> copy = null)
+        Action<BagItem,int,int> split = null, Action<BagItem,BagItem> copy = null, Action<BagItem> boost = null, bool probe = false,
+        Action<CurrentLevel> level = null)
     {
-        var passed = new HashSet<BagItem> { core };
-        // 이번 전류가 이미 늘어났는지
-        bool charged = false;
+        // var passed = new HashSet<BagItem> { core };
+        // 초기화관을 지나지 않은 전류의 바퀴. 뒤 바퀴에서 지난 관과 장비도 함께 담는다.
+        var whole = new Lap();
+        // 이미 작동한 초기화관
+        var restarted = new HashSet<BagItem>();
+        // 지금까지 지나간 구간의 수
+        int legs = 0;
         // 이미 장비를 추가로 발동시킨 복제관
         var copied = new HashSet<BagItem>();
         // 모든 갈래에서 쓰지 못하고 남은 전류의 합
         long left = 0;
-        // power 는 이 갈래에 흐르는 전류, copier 는 다음 장비를 기다리는 복제관
-        void Walk(BagItem from, Vector2Int last, int dir, int power, BagItem copier)
+        // power 는 이 갈래에 흐르는 전류, copier 는 다음 장비를 기다리는 복제관, previous 는 이 갈래가 마지막으로 지난 구간의 순번, lap 은 이 갈래가 속한 바퀴
+        void Walk(BagItem from, Vector2Int last, int dir, int power, BagItem copier, int previous, Lap lap)
         {
+            void Advance(BagItem to, Vector2Int entry)
+            {
+                lap.passed.Add(to);
+                whole.passed.Add(to);
+                leg?.Invoke(new CurrentLeg(from,to,last,entry,previous));
+                previous = legs++;
+            }
             var cell = last + Step[dir];
             for (; power > 0 && bag.IsOpen(cell); cell += Step[dir])
             {
@@ -158,68 +208,92 @@ public static partial class ItemLinks
                 if (IsPipe(next.Record.Effect))
                 {
                     int back = (dir + 2) % 4;
-                    if (!Port(next,back) || !passed.Add(next))
+                    // if (!Port(next,back) || !passed.Add(next))
+                    if (!Port(next,back) || lap.passed.Contains(next))
                     {
                         // 막힌 관 앞에서 멈춘 전류도 남은 전류로 센다.
                         left += power;
                         return;
                     }
-                    route?.Add(next);
-                    leg?.Invoke(new CurrentLeg(from,next,last,cell));
-                    if (!charged && next.Record.Effect == EffectKey.ChargePipe)
+                    if (route != null && !route.Contains(next)) route.Add(next);
+                    Advance(next,cell);
+                    int before = power;
+                    if (next.Record.Effect == EffectKey.ResetPipe && restarted.Add(next))
                     {
-                        charged = true;
+                        lap = new Lap();
+                        lap.passed.Add(next);
+                        if (!probe) power = Math.Max(1,next.Record.value);
+                        boost?.Invoke(next);
+                    }
+                    if (!lap.charged && next.Record.Effect == EffectKey.ChargePipe)
+                    {
+                        lap.charged = whole.charged = true;
                         // 경로만 찾을 때는 전류가 int 최대치로 들어오므로 넘치지 않게 막는다.
                         power = (int)Math.Min(int.MaxValue,(long)power+next.Record.value);
+                        boost?.Invoke(next);
                     }
-                    if (next.Record.Effect == EffectKey.CopyPipe) copier = next;
+                    if (power != before) level?.Invoke(new CurrentLevel(previous,power,cell));
+                    if (next.Record.Effect == EffectKey.CopyPipe && !copied.Contains(next)) copier = next;
                     // 갈림관의 첫 갈래와 둘째 갈래로 갈 전류. 다른 관은 출구가 하나라 그대로 내보낸다.
                     int share = power, second = 0;
                     if (next.Record.Effect == EffectKey.ForkPipe)
                     {
-                        second = power / 2;
+                        second = probe ? power : power / 2;
                         share = Math.Max(1,second);
                         split?.Invoke(next,share,second);
                     }
                     for (int side=0; side<4; side++)
                     {
                         if (side == back || !Port(next,side)) continue;
-                        if (share > 0) Walk(next,cell,side,share,copier);
+                        if (share > 0 && share != power) level?.Invoke(new CurrentLevel(previous,share,cell,Step[side]));
+                        if (share > 0) Walk(next,cell,side,share,copier,previous,lap);
                         share = second;
                     }
                     return;
                 }
-                if (!Equipment(next) && next.Record.Effect != EffectKey.BladeWheel || passed.Contains(next)) continue;
+                // if (!Equipment(next) && next.Record.Effect != EffectKey.BladeWheel || passed.Contains(next)) continue;
+                if (!Equipment(next) && next.Record.Effect != EffectKey.BladeWheel || lap.passed.Contains(next)) continue;
+                // 새 바퀴에서 다시 발동하는 것은 무기뿐이다.
+                if (whole.passed.Contains(next) && next.Record.category != ItemCategory.Weapon) continue;
                 int cost = spend(next,power);
                 // 지나치기만 한 장비는 전류가 더 많은 다른 갈래에서 발동할 수 있다.
                 if (cost < 0 || cost > power) continue;
-                passed.Add(next);
                 power -= cost;
+                Advance(next,cell);
+                if (cost > 0) level?.Invoke(new CurrentLevel(previous,power,cell,gear:true));
                 if (copier != null)
                 {
                     if (copied.Add(copier)) copy?.Invoke(next,copier);
                     copier = null;
                 }
-                leg?.Invoke(new CurrentLeg(from,next,last,cell));
                 from = next;
                 last = cell;
             }
             if (power <= 0) return;
             left += power;
-            wall?.Invoke(new CurrentEnd(from,last,cell-Step[dir],Step[dir]));
+            wall?.Invoke(new CurrentEnd(from,last,cell-Step[dir],Step[dir],previous));
         }
-        Walk(core,core.Position,(1+core.QuarterTurns)%4,power,null);
+        level?.Invoke(new CurrentLevel(-1,power,core.Position));
+        Walk(core,core.Position,(1+core.QuarterTurns)%4,power,null,-1,whole);
         return (int)Math.Min(int.MaxValue,left);
     }
 
+    // 전류가 흐르는 한 바퀴. 이 바퀴에서 지난 관과 장비, 증폭관이 이미 적용됐는지를 담는다.
+    sealed class Lap
+    {
+        internal readonly HashSet<BagItem> passed = new();
+        internal bool charged;
+    }
     public static List<BagItem> Trace(BagInventory bag, BagItem start, List<BagItem> route = null, Action<BagItem,BagItem> edge = null)
     {
         var result = new List<BagItem>();
         // 코어는 마나 제한 없이 전류가 닿을 수 있는 모든 장비를 찾는다.
         if (start.Record.Effect == EffectKey.PulseCore)
         {
-            Flow(bag,start,int.MaxValue,(item,_) => { result.Add(item); return 0; },route,
-                link => edge?.Invoke(link.from,link.to));
+            // Flow(bag,start,int.MaxValue,(item,_) => { result.Add(item); return 0; },route,
+            //     link => edge?.Invoke(link.from,link.to));
+            Flow(bag,start,int.MaxValue,(item,_) => { if (!result.Contains(item)) result.Add(item); return 0; },route,
+                link => edge?.Invoke(link.from,link.to),probe:true);
             return result;
         }
         var visited = new HashSet<BagItem> { start };

@@ -40,12 +40,19 @@ namespace OZGL4.BattleCore
             internal readonly List<int> currents=new();
             // 복제관이 추가한 발동이면 그 복제관, 원래 발동이면 null. 코어를 쓸 때만 채우며 steps 와 순서가 같다.
             internal readonly List<BagItem> copiers=new();
+            // 이번 전류를 늘리거나 초기화한 관. 지난 순서대로 담고, 다시 늘리면 또 담는다.
+            internal readonly List<BagItem> boosts=new();
             // 이번 전류를 늘려 준 증폭관. 지나지 않으면 null
-            public BagItem Charger => pipes.FirstOrDefault(p=>p.Record.Effect==EffectKey.ChargePipe);
+            // public BagItem Charger => pipes.FirstOrDefault(p=>p.Record.Effect==EffectKey.ChargePipe);
+            public BagItem Charger => boosts.FirstOrDefault(p=>p.Record.Effect==EffectKey.ChargePipe);
             // 코어 전류가 지나간 구간과, 남은 전류가 벽에 닿은 자리
             internal readonly List<ItemLinks.CurrentLeg> legs=new();
             internal readonly List<ItemLinks.CurrentEnd> ends=new();
-            // 갈림관마다 첫 갈래와 둘째 갈래로 나뉜 전류
+            // 전류의 양이 바뀐 자리와 값. 가방 연출의 숫자에 쓴다.
+            internal readonly List<ItemLinks.CurrentLevel> levels=new();
+            // 각 단계의 장비로 들어온 구간의 순번(legs 기준). 코어를 쓸 때만 채우며 steps 와 순서가 같다.
+            internal readonly List<int> arrivals=new();
+            // 갈림관마다 처음 지날 때 첫 갈래와 둘째 갈래로 나뉜 전류
             internal readonly Dictionary<BagItem,(int first,int second)> splits=new();
             // 장비를 모두 지나고 남은 전류. 갈래가 여럿이면 갈래마다 남은 양을 더한다.
             public int Leftover { get; internal set; }
@@ -112,7 +119,13 @@ namespace OZGL4.BattleCore
                     plan.copiers.Add(null);
                 }
                 return cost;
-            },plan.pipes,plan.legs.Add,plan.ends.Add,(fork,first,second)=>plan.splits[fork]=(first,second),
+            },plan.pipes,
+            leg =>
+            {
+                plan.legs.Add(leg);
+                if(!ItemLinks.IsPipe(leg.to.Record.Effect))plan.arrivals.Add(plan.legs.Count-1);
+            },plan.ends.Add,
+            (fork,first,second) => plan.splits.TryAdd(fork,(first,second)),
             (gear,copier) =>
             {
                 // 방금 발동한 장비를 전류 소모 없이 바로 뒤에 한 번 더 넣는다.
@@ -120,7 +133,8 @@ namespace OZGL4.BattleCore
                 plan.prices.Add(0);
                 plan.currents.Add(plan.currents[^1]-plan.prices[^2]);
                 plan.copiers.Add(copier);
-            });
+                plan.arrivals.Add(plan.arrivals[^1]);
+            },plan.boosts.Add,level:plan.levels.Add);
         }
 
         // 밸브관의 열린 갈래를 반대쪽으로 바꾼다. 내 턴에만 바꿀 수 있고 마나와 횟수 제한은 없다.
@@ -295,6 +309,12 @@ namespace OZGL4.BattleCore
         internal int StrikeMana {get;private set;}
         // 마지막 코어 전류가 벽에 닿은 자리. 가방 연출에 쓴다.
         internal IReadOnlyList<ItemLinks.CurrentEnd> CurrentEnds {get;private set;}
+        // 마지막 코어 전류가 지나간 구간. 가방 연출에 쓴다.
+        internal IReadOnlyList<ItemLinks.CurrentLeg> CurrentLegs {get;private set;}
+        // 마지막 코어 전류의 양이 바뀐 자리와 값. 가방 연출에 쓴다.
+        internal IReadOnlyList<ItemLinks.CurrentLevel> CurrentLevels {get;private set;}
+        // 지금 발동 중인 장비로 전류가 들어온 구간의 순번. 코어로 발동하지 않았으면 -1
+        internal int StrikeLeg {get;private set;} = -1;
         internal int GuardedStrikeSlot {get;private set;} = -1;
         // 지금 발동 중인 장비가 노리는 적의 slot
         internal int StrikeSlot {get;private set;} = -1;
@@ -335,6 +355,8 @@ namespace OZGL4.BattleCore
                 // 가진 마나를 한꺼번에 내보낸다. 쓰지 못한 전류도 마나로 돌아오지 않는다.
                 surge=plan.Leftover;
                 CurrentEnds=plan.ends;
+                CurrentLegs=plan.legs;
+                CurrentLevels=plan.levels;
                 if(projection==null)actor.UseMp(current);
                 else projection.Mp=0;
             }
@@ -358,7 +380,11 @@ namespace OZGL4.BattleCore
                 var copier=at<plan.copiers.Count ? plan.copiers[at] : null;
                 copyPower=copier?.Record.value ?? 100;
                 // 화면 연출이 이번 장비의 실제 대상을 따라가도록 알린다.
-                if (projection==null) StrikeSlot=slot;
+                if (projection==null)
+                {
+                    StrikeSlot=slot;
+                    StrikeLeg=core ? plan.arrivals[at] : -1;
+                }
                 var step=node;
                 if(roll)
                 {

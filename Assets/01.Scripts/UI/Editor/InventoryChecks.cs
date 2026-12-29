@@ -715,8 +715,13 @@ namespace GameLab.UI
                             valve.model==models.Single(a=>a.item.Data.id==15004).model && copier.model==straight.model && valve.item.Icon==valve.sprite &&
                             copier.item.Icon==copier.sprite && d.library.valveDown.item==valve.item &&
                             d.library.valveDown.sprite && d.library.valveDown.sprite!=valve.sprite,"valve and copy pipe art");
+                        // 초기화관도 직선관 모형에 색이 다른 재질을 쓴다.
+                        var reset=models.Single(a=>a.item.Data.id==15104);
+                        Check(reset.item.Data.Effect==EffectKey.ResetPipe && reset.model==straight.model && reset.item.Icon==reset.sprite &&
+                            reset.modelMaterial!=copier.modelMaterial && reset.sprite!=copier.sprite,"reset pipe art");
                         // var original=models.Where(a=>a!=charge && !a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
-                        var original=models.Where(a=>a!=charge && a!=valve && a!=copier && !a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
+                        // var original=models.Where(a=>a!=charge && a!=valve && a!=copier && !a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
+                        var original=models.Where(a=>a!=charge && a!=valve && a!=copier && a!=reset && !a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
                         var tiers=models.Where(a=>a.item.Data.IsTierWeapon).ToArray();
                         Check(original.Length==55 && original.Select(a=>a.model).Distinct().Count()==55 &&
                             original.All(a=>a.model && a.model.triangles.Length is >=8700 and <=9000),"original item models");

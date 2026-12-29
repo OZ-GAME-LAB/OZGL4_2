@@ -9,8 +9,8 @@ namespace GameLab.UI
     public sealed partial class BattleItemCue
     {
         // readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,BeatData beat)> chain=new();
-        // 차례를 기다리는 장비 연출. point 는 그 장비가 노리는 적의 화면 위치다.
-        readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,BeatData beat,Vector3? point)> chain=new();
+        // 차례를 기다리는 장비 연출. point 는 그 장비가 노리는 적의 화면 위치, leg 는 전류가 그 장비로 들어온 구간의 순번, slot 은 노리는 적의 번호다.
+        readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,BeatData beat,Vector3? point,int leg,int slot)> chain=new();
         readonly List<(Vector2 from,Vector2 to)> route=new();
         int chainFrame=-1;
         BagItem chainHead;
@@ -44,13 +44,19 @@ namespace GameLab.UI
 
         // 코어에서 첫 무기로 전력이 흐르는 동안 전투 모션을 함께 진행한다.
         int pulseContactFrame = -1;
-        internal void BeginPulse(BagItem core, IReadOnlyList<BagItem> pipes, BagItem first, PlayerBattlePresenter actor)
+        // internal void BeginPulse(BagItem core, IReadOnlyList<BagItem> pipes, BagItem first, PlayerBattlePresenter actor)
+        internal void BeginPulse(BagItem core, OZGL4.BattleCore.BattlePack.Plan plan, PlayerBattlePresenter actor)
         {
             if (!isActiveAndEnabled || !bag || bag.Folded) return;
             FinishSequence();
-            StartCue(core, pipes, default, null, 0, 0, false, 0);
+            ClearLevels();
+            // StartCue(core, pipes, default, null, 0, 0, false, 0);
+            StartCue(core, plan.pipes, default, null, 0, 0, false, 0);
             if (!accepted || !bound) return;
-            BuildPath(first);
+            // BuildPath(first);
+            currentLegs = plan.legs;
+            currentLevels = plan.levels;
+            BuildPath(plan.arrivals[0]);
             ScoreBranch();
             swinging = actor;
         }
@@ -58,7 +64,7 @@ namespace GameLab.UI
         // 마지막 장비가 발동한 뒤 남은 전류를 벽까지 흘려보내는 연출
         OZGL4.BattleCore.BattlePack drainPack;
         bool draining;
-        internal void DrainAfter(OZGL4.BattleCore.BattlePack pack) => drainPack = pack;
+        internal void DrainAfter(OZGL4.BattleCore.BattlePack pack) => currentPack = drainPack = pack;
 
         // 남은 전류가 지나갈 구간을 만들고 시작했으면 true
         bool BeginDrain()
@@ -70,11 +76,11 @@ namespace GameLab.UI
             drainPack = null;
             if (ends == null || ends.Count == 0) return false;
             var offset = entry.position - entry.source.Position;
-            Vector2 Cell(Vector2Int at) => rectTransform.InverseTransformPoint(bag.grid.CellCenter(at + offset));
+            Vector2 Cell(Vector2Int at) => CellPoint(at, offset);
             var path = new List<(Vector2 from, Vector2 to)>();
             foreach (var tail in ends)
             {
-                BuildPath(tail.from);
+                BuildPath(tail.leg, path.Count);
                 path.AddRange(route);
                 // 벽은 마지막 칸의 가운데에서 반 칸 더 나아간 자리다.
                 var edge = Cell(tail.end);
@@ -145,7 +151,7 @@ namespace GameLab.UI
                 {
                     chainHead = item;
                     pulseContactFrame = chainFrame = Time.frameCount;
-                    ItemLinks.Trace(PlayerBag.Instance.Inventory, item, edge:(from,to)=>predecessors[to]=from);
+                    // ItemLinks.Trace(PlayerBag.Instance.Inventory, item, edge:(from,to)=>predecessors[to]=from);
                 }
                 consumedEcho=echo;
                 spentRage=rage;
@@ -161,6 +167,7 @@ namespace GameLab.UI
             {
                 // 첫 무기만 검격에 맞춰 즉시 표시하고 다음 장비부터 원래 연계 순서를 따른다.
                 pulseContactFrame = -1;
+                nextLeg = arrival;
                 StartCue(item, links, path, hit, echo, rage, fire, mana, beat);
                 if (bound && accepted)
                 {
@@ -174,19 +181,20 @@ namespace GameLab.UI
             if (key==EffectKey.BladeWheel && chainHead?.Record.Effect==EffectKey.PulseCore && chainFrame==Time.frameCount)
             {
                 // chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat));
-                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat,targetPoint));
+                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat,targetPoint,arrival,strikeSlot));
                 return;
             }
             if (key is EffectKey.PulseCore or EffectKey.BladeWheel)
             {
                 FinishSequence();
+                if (key==EffectKey.PulseCore) ClearLevels();
                 chainFrame=Time.frameCount;
                 chainHead=item;
             }
             else if (chainFrame==Time.frameCount && chainHead!=null)
             {
                 // chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat));
-                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat,targetPoint));
+                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat,targetPoint,arrival,strikeSlot));
                 return;
             }
             else FinishSequence();
@@ -195,9 +203,12 @@ namespace GameLab.UI
 
         void StartCue(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,BeatData beat=default,PlayerBattlePresenter actor=null)
         {
+            int leg=nextLeg;
+            nextLeg=-1;
             Prepare(item);
             if (!bound){hit?.Invoke();return;}
             active=hit;
+            cueLeg=leg;
             signature=beat;
             if(Id==11019 && signature.cut!=null)RememberCut();
             if(Id is 11018 or 11034)source.Parts.Pose(signature,0,1);
@@ -209,12 +220,14 @@ namespace GameLab.UI
             }
             var key=item.Record.Effect;
             route.Clear();
-            if(key==EffectKey.PulseCore)
-            {
-                predecessors.Clear();
-                ItemLinks.Trace(PlayerBag.Instance.Inventory,item,edge:(from,to)=>predecessors[to]=from);
-            }
-            else foreach (var link in links)
+            // if(key==EffectKey.PulseCore)
+            // {
+            //     predecessors.Clear();
+            //     ItemLinks.Trace(PlayerBag.Instance.Inventory,item,edge:(from,to)=>predecessors[to]=from);
+            // }
+            // else foreach (var link in links)
+            // 코어가 지나갈 길은 전투 판정이 넘겨준 구간으로 그린다.
+            if(key!=EffectKey.PulseCore)foreach (var link in links)
             {
                 foreach(var view in bag.grid.Items)
                 {
@@ -233,11 +246,16 @@ namespace GameLab.UI
                 if(!actor && Id==11034 && targetPoint.HasValue)
                     AimDice(growthArt,targetPoint.Value,null);
                 consumedEcho=echo;
-                Indicators?.Spend(item,echo,ContactAt);
+                // Indicators?.Spend(item,echo,ContactAt);
+                // 캐릭터가 공격하는 장비의 잔향 소모와 점화는 실제로 닿을 때 보여 준다.
+                if(!actor)Indicators?.Spend(item,echo,ContactAt);
                 spentRage=rage;
-                if(fire)Ignite();
+                // if(fire)Ignite();
+                if(fire && !actor)Ignite();
             }
-            if(reduced || !accepted)Land();
+            // if(reduced || !accepted)Land();
+            // 캐릭터가 공격하는 장비는 동작 줄이기에서도 실제로 닿을 때 피해를 보여 준다.
+            if(reduced && !actor || !accepted)Land();
         }
 
         Vector2 PointOf(BagItem item)
@@ -250,15 +268,38 @@ namespace GameLab.UI
 
         bool ContinueChain()
         {
-            if(chain.Count==0 || chainHead==null) return false;
-            if(!routed){BuildPath(chain.Peek().item);ScoreBranch();}
-            float delay=BranchStart+route.Count*Leg+.046f;
+            // if(chain.Count==0 || chainHead==null) return false;
+            // 지금 공격이 적에게 닿기 전에는 다음 장비로 넘어가지 않는다.
+            if(chain.Count==0 || chainHead==null || swinging) return false;
+            // if(!routed){BuildPath(chain.Peek().item);ScoreBranch();}
+            // if(!routed){BuildPath(chain.Peek().leg);ScoreBranch();}
+            // float delay=BranchStart+route.Count*Leg+.046f;
+            var peek=chain.Peek();
+            bool motion=NeedsMotion(peek.item,peek.slot);
+            if(!routed)BuildPath(peek.leg);
+            float flow=route.Count*Leg+.046f;
+            if(motion && HoldFlow(flow))return false;
+            if(!flowing){flowing=true;ScoreBranch();}
+            float delay=BranchStart+flow;
             if(elapsed<(reduced?.14f:delay))return false;
+            // 앞선 공격에서 완전히 돌아온 뒤에 다음 공격을 시작한다.
+            if(motion && striker.IsPlayingAction)return false;
             var next=chain.Dequeue();
-            routed=false;
+            routed=flowing=false;
             // 이 장비가 실제로 맞힌 적을 향해 재생한다.
             targetPoint=next.point;
-            StartCue(next.item,next.links,next.path,next.hit,next.echo,next.rage,next.fire,next.mana,next.beat);
+            nextLeg=next.leg;
+            // StartCue(next.item,next.links,next.path,next.hit,next.echo,next.rage,next.fire,next.mana,next.beat);
+            // 캐릭터가 움직일 수 없으면 가방 연출만으로 피해를 보여 준다.
+            strikeFire=next.fire;
+            var actor=motion && startStrike(next.item,next.slot,()=>LandStrike(next.item)) ? striker : null;
+            StartCue(next.item,next.links,next.path,next.hit,next.echo,next.rage,next.fire,next.mana,next.beat,actor);
+            if(actor && accepted && bound)
+            {
+                swinging=actor;
+                chainSwing=true;
+                if(Id==11034 && targetPoint.HasValue)AimDice(growthArt,targetPoint.Value,null);
+            }
             if(entry==null)FinishSequence();
             return true;
         }

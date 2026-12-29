@@ -82,7 +82,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
     private bool CanAct() =>
         isActiveAndEnabled && bound != null && bound.Phase == BattlePhase.PlayerTurn &&
-        !IsPlayerActing && pendingImpacts.Count == 0 && (!hud || !hud.turnBanner || !hud.turnBanner.ShowingEnemy) &&
+        // !IsPlayerActing && pendingImpacts.Count == 0 && (!hud || !hud.turnBanner || !hud.turnBanner.ShowingEnemy) &&
+        // 연쇄 공격 사이에 캐릭터가 잠시 서 있는 동안에도 입력을 막는다.
+        !IsPlayerActing && !StrikesPending() && pendingImpacts.Count == 0 && (!hud || !hud.turnBanner || !hud.turnBanner.ShowingEnemy) &&
         (!uiRoot || (!uiRoot.HasModal && !uiRoot.IsBlocked));
 
     private TalkingBag bag;              // HUD 안의 가방 화면
@@ -291,6 +293,13 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                 impacts = new BattleImpact(transform, worldCamera ? worldCamera : Camera.main, uiRoot,
                     playerPresenter, presentation);
                 hud.itemCue.Impacts = impacts;
+                hud.itemCue.BindStrikes(playerPresenter, StartStrike);
+                playerPresenter.StrikesPending = StrikesPending;
+                if (presentation)
+                {
+                    presentation.HoldActions = StrikesPending;
+                    presentation.HoldLastFall = StrikeWaits;
+                }
                 playerPresenter.Struck += ShowBlockedStrike;
             }
             hud.Attach(worldCamera != null ? worldCamera : Camera.main, anchors, presentation);
@@ -335,7 +344,11 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         {
             hud.itemCue.Impacts = null;
             hud.itemCue.FinishSequence();
+            hud.itemCue.BindStrikes(null, null);
         }
+        if (playerPresenter) playerPresenter.StrikesPending = null;
+        if (battleDemo && battleDemo.TryGetComponent<OZGL4.Monsters.ChaTierView>(out var actors))
+            actors.HoldActions = actors.HoldLastFall = null;
         if (playerPresenter) playerPresenter.Struck -= ShowBlockedStrike;
         impacts?.Dispose();
         impacts = null;
@@ -1115,7 +1128,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                     {
                         committed = match.GetEnemy(slot);
                         impacts?.PrepareAttack(first);
-                        if (cue) cue.BeginPulse(item, core.pipes, first, playerPresenter);
+                        // if (cue) cue.BeginPulse(item, core.pipes, first, playerPresenter);
+                        if (cue) cue.BeginPulse(item, core, playerPresenter);
                         return;
                     }
                 }

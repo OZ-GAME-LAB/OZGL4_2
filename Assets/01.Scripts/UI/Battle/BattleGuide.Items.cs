@@ -97,11 +97,12 @@ namespace GameLab.UI
                     // 복제관으로 두 번 발동하는 장비도 한 줄로 보여 준다.
                     var linked=plan.steps.Distinct().ToList();
                     int count=linked.Count;
-                    const int visible=5;
+                    // const int visible=5;
+                    const int visible=RelayRows;
                     // foreach(var step in plan.steps.Take(visible))
                     foreach(var step in linked.Take(visible))
                         forecast.Row(step.Record.displayName,"연결됨",Badge(step),true);
-                    if(count>visible)forecast.Row($"외 {count-visible}개");
+                    // if(count>visible)forecast.Row($"외 {count-visible}개");
                     // 발동할 수 있는 장비가 없으면 모자란 마나를 알려 준다.
                     if(count==0){forecast.End(plan.error,"",true,true);return;}
                     forecast.FinishBody();

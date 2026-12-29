@@ -273,8 +273,15 @@ namespace OZGL4.Monsters
             if (current.Setup.Grade is not (MonsterGrade.MidBoss or MonsterGrade.FinalBoss)) return true;
             foreach (var enemy in current.Enemies)
                 if (enemy.Slot != slot && !enemy.IsDead) return true;
-            return false;
+            // return false;
+            // 연쇄의 뒤쪽 공격이 보스를 쓰러뜨리면 그 공격이 닿을 때까지 세워 둔다.
+            return HoldLastFall?.Invoke() == true;
         }
+
+        // 지금 판정하는 공격이 연쇄 차례를 기다리는지 알려 준다.
+        internal System.Func<bool> HoldLastFall { get; set; }
+        // 플레이어의 연쇄 공격이 끝나지 않아 적의 행동과 보스 변신을 미뤄야 하는지 알려 준다.
+        internal System.Func<bool> HoldActions { get; set; }
 
         // 코어가 피해 계산을 끝낸 뒤 발생하는 이벤트다. 연출에서 피해를 호출하지 않는다.
         void ShowAttack(EnemyTurnStep step)
@@ -543,6 +550,8 @@ namespace OZGL4.Monsters
             yield return null;
             while (true)
             {
+                // 플레이어의 연쇄 공격이 모두 끝난 뒤에 움직인다.
+                while (HoldActions?.Invoke() == true) yield return null;
                 // 이전 턴에 예약된 공격과 적중 처리를 끝낸 뒤 전환한다.
                 if (attacks.Count == 0)
                 {

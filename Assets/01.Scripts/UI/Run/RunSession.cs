@@ -280,9 +280,20 @@ namespace GameLab.UI
             // if(battlePanel.battle.turnBanner)battlePanel.battle.turnBanner.Unbind();
             // 마지막 피격 연출 대기
             StopSequence();
-            if(victory && (!arena || !arena.Running)){AwardFloor(battle.Setup);BeginSequence(BossShot.Fall);}
+            // if(victory && (!arena || !arena.Running)){AwardFloor(battle.Setup);BeginSequence(BossShot.Fall);}
+            // 연쇄 공격이 남아 보스가 아직 서 있으면 처치 연출은 마지막 공격이 닿은 뒤에 시작한다.
+            fallPending=false;
+            if(victory && (!arena || !arena.Running))
+            {
+                AwardFloor(battle.Setup);
+                fallPending=combat && combat.TryGetComponent<OZGL4.Monsters.ChaTierView>(out var actors) && actors.WaitingForFall;
+                if(!fallPending)BeginSequence(BossShot.Fall);
+            }
             StartCoroutine(Settle(victory,battle));
         }
+
+        // 보스 처치 연출이 마지막 공격을 기다리는 중인지
+        bool fallPending;
 
         System.Collections.IEnumerator Settle(bool victory,BattleController owner)
         {
@@ -293,6 +304,11 @@ namespace GameLab.UI
                    combat && combat.TryGetComponent<OZGL4.Monsters.ChaTierView>(out var stage) && stage.WaitingForFall)
                 yield return null;
             if (owner != battle || !isActiveAndEnabled) yield break;
+            if (fallPending)
+            {
+                fallPending = false;
+                BeginSequence(BossShot.Fall);
+            }
             if (!victory && !Root.reduceMotion && !IsBossBattle && player &&
                 player.TryGetComponent<PlayerAnimation>(out var hero))
             {

@@ -100,7 +100,9 @@ namespace GameLab.UI
             Quad(Part.Pipe,(a+b)*.5f,new Vector2((b-a).magnitude,.48f*pitch),delay,0,0,direction);
         }
 
-        internal void Mark(BagItem item,int ordinal,string caption,float delay,TMP_Text model,bool shared)
+        // internal void Mark(BagItem item,int ordinal,string caption,float delay,TMP_Text model,bool shared)
+        // framed 가 false 이면 이미 테두리가 있는 아이템에 배지만 더한다.
+        internal void Mark(BagItem item,int ordinal,string caption,float delay,TMP_Text model,bool shared,bool framed=true)
         {
             bool chance=ordinal==0;
             int count=0;
@@ -112,7 +114,8 @@ namespace GameLab.UI
                 if(count==0 || c.y<top.y || c.y==top.y && c.x>top.x)top=c;
                 count++;
             }
-            if(count==item.Size.x*item.Size.y && !(shared && chance))
+            // if(count==item.Size.x*item.Size.y && !(shared && chance))
+            if(framed && count==item.Size.x*item.Size.y && !(shared && chance))
             {
                 var end=item.Position+item.Size-Vector2Int.one;
                 var bounds=Vector2.Scale(item.Size,cell)+Vector2.one*3;

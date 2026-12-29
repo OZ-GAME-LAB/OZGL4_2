@@ -70,6 +70,7 @@ namespace GameLab.UI
             if(bag)bag.grid.Inspected-=Inspect;
             FinishSequence();chainHead=null;
             Clear();
+            ClearLevels();
             infinity?.Dispose();
             infinity=null;
             growth?.Dispose();
@@ -108,6 +109,7 @@ namespace GameLab.UI
             if(remnant)remnant.enabled=false;
             source=null;entry=null;hover=null;
             originalOrder=-1;
+            flowAt=0;
             elapsed=lift=0;gesture=Gesture.None;
             SetVerticesDirty();
         }
@@ -282,15 +284,22 @@ namespace GameLab.UI
         {
             if(!Application.isPlaying || !root)return;
             growth?.Tick(root.HasModal || root.IsBlocked || bag.Folded || reduced);
-            if(entry==null)return;
+            // if(entry==null)return;
+            // 재생할 아이콘이 사라졌으면 기다리던 피해를 모두 보여 주어 전투 입력이 막히지 않게 한다.
+            if(entry==null){if(chain.Count>0)FinishSequence();return;}
             if(root.HasModal || root.IsBlocked || bag.Folded || (gesture!=Gesture.Drink && !bound)){
                 FinishSequence();chainHead=null;
+                ClearLevels();
                 Clear();return;
             }
 
+            // 연쇄 공격 동작이 닿기 전에 끊기면 그 피해를 바로 보여 주고 남은 연쇄를 이어 간다.
+            if(swinging && chainHead!=null && !swinging.IsPlayingAction)LandStrike(entry.source);
             if(swinging)
             {
-                if(!swinging.IsPlayingAction){Clear();return;}
+                // if(!swinging.IsPlayingAction){Clear();return;}
+                // 타격 전에 동작이 끊기면 전류를 내보내지 않았으므로 숫자도 지운다.
+                if(!swinging.IsPlayingAction){ClearLevels();Clear();return;}
                 float progress=swinging.SwingProgress;
                 // 모험가 검격의 후반 감속을 보정한다. 피해 이벤트는 원본 클립에 그대로 둔다.
                 if(Id==11034 && gesture==Gesture.Blade && Impacts?.Adventurer==true)
@@ -344,10 +353,12 @@ namespace GameLab.UI
                 return;
             }
             PlayDue(elapsed);
+            RevealLevels();
             if(ContinueChain())return;
             // if(!swinging && elapsed>=duration && chain.Count==0){
             // 남은 전류가 벽에 닿을 때까지 마지막 장비의 연출을 유지한다.
             if(!swinging && !Draining && elapsed>=duration && chain.Count==0){
+                RevealTail();
                 if(draining){routed=draining=false;route.Clear();}
                 var next=hover;
                 bool stay=next && next==source && bound && !reduced;
