@@ -12,6 +12,7 @@ namespace OZGL4.Monsters
         readonly ChaTierView stage;
         readonly MonsterSpeedProfile profile;
         readonly BossPhaseAsset art;
+        readonly BlackDragonForm.Instance dragonForm;
         readonly MonsterAppearance view;
         readonly MonsterUnit unit;
         readonly int slot;
@@ -49,6 +50,11 @@ namespace OZGL4.Monsters
             this.view = view;
             this.profile = profile;
             art = profile.phaseAsset;
+            if (art.Flying)
+            {
+                rig = DragonPlayback.ResolveRig(view.Facing, art.joints);
+                dragonForm = BlackDragonForm.Instance.Bind(profile, view, rig);
+            }
         }
 
         internal bool Pending(MonsterEncounter encounter) =>
@@ -58,7 +64,7 @@ namespace OZGL4.Monsters
         internal void Begin()
         {
             camera = Camera.main;
-            rig = DragonPlayback.ResolveRig(view.Facing, art.joints);
+            rig ??= DragonPlayback.ResolveRig(view.Facing, art.joints);
             if (!camera || rig == null || !profile.phaseShader || !BindSkins())
             {
                 Debug.LogError($"Invalid boss phase rig or skin: {art.name}", unit);
@@ -125,7 +131,7 @@ namespace OZGL4.Monsters
                 original[i] = r.sharedMesh;
                 previous[i] = r.sharedMaterials;
                 bounds[i] = r.localBounds;
-                r.sharedMesh = art.skins[i].mesh;
+                if (dragonForm?.Owns(r) != true) r.sharedMesh = art.skins[i].mesh;
                 r.localBounds = new Bounds(bounds[i].center, bounds[i].size * 1.7f);
                 var lit = new Material[previous[i].Length];
                 for (int s = 0; s < lit.Length; s++)
@@ -210,6 +216,7 @@ namespace OZGL4.Monsters
         internal void BeforeAnimation()
         {
             RestoreWings();
+            dragonForm?.Restore();
             if (Active && !art.Flying && rig[art.scaleRoot])
                 rig[art.scaleRoot].localScale = baseScale;
         }
@@ -217,7 +224,11 @@ namespace OZGL4.Monsters
         // 기존 연출의 LateUpdate 뒤에 실행해 쿼터뷰 자세를 유지한다.
         internal void Tick(float dragonFrame, float treantFrame, bool fan = false)
         {
-            if (!Active) return;
+            if (!Active)
+            {
+                dragonForm?.Animate(stage, unit, view, dragonFrame);
+                return;
+            }
             if (!unit || !view || unit.IsDead || !view.isActiveAndEnabled)
             {
                 if (torch) torch.enabled = false;
@@ -283,6 +294,7 @@ namespace OZGL4.Monsters
                     stage.Cue(MonsterCue.RiseWing, f, art.peak + 65, 3);
                 }
 
+                dragonForm?.TransformPhase(clock);
                 if (row == art.Last) Finish();
                 clock += Time.deltaTime * art.rate;
             }
@@ -296,6 +308,7 @@ namespace OZGL4.Monsters
                     var pivot = view.Facing.position;
                     root.position = pivot + (root.position - pivot) * size;
                 }
+                dragonForm?.Animate(stage, unit, view, dragonFrame);
                 if (art.Flying) SpreadWings(fan);
                 root.localScale = baseScale * size;
                 if (Striking)
@@ -354,7 +367,11 @@ namespace OZGL4.Monsters
         public void Dispose()
         {
             Finish();
-            if (!Active) return;
+            if (!Active)
+            {
+                dragonForm?.Release();
+                return;
+            }
             if (cast != null)
             {
                 cast.motion = breath;
@@ -377,6 +394,7 @@ namespace OZGL4.Monsters
                 skins[i].localBounds = bounds[i];
                 skins[i].sharedMaterials = previous[i];
             }
+            dragonForm?.Release();
             foreach (var t in horns) if (t) Object.Destroy(t.gameObject);
             foreach (var mat in materials) Object.Destroy(mat);
             if (hornMaterial) Object.Destroy(hornMaterial);
