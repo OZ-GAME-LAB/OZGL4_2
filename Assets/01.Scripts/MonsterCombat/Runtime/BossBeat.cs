@@ -42,6 +42,7 @@ namespace OZGL4.Monsters
         readonly MonsterAppearance body;
         readonly Transform player;
         readonly AnimationClip clip;
+        internal bool HasWingStrike { get; }
         readonly BossMoveArt art;
         readonly float duration, start, finish;
         readonly bool reduced;
@@ -144,7 +145,16 @@ namespace OZGL4.Monsters
                 if (move == Wing) clip = art.shield;
             }
             if (!body || !body.Facing) return;
-            body.AddPresentationClip(clip);
+            if (move == Wing && !reduced && Actor.Grade == MonsterGrade.FinalBoss)
+            {
+                var strike = Resources.Load<AnimationClip>("GameLab/BlackDragonWingStrike");
+                if (strike && body.AddPresentationClip(strike))
+                {
+                    clip = strike;
+                    HasWingStrike = true;
+                }
+            }
+            if (!HasWingStrike) body.AddPresentationClip(clip);
             bool flying = !reduced && move is (Dive or Wing);
             if (flying && move == Dive)
             {
@@ -201,7 +211,7 @@ namespace OZGL4.Monsters
                     tail = Find("YoungDragonTail5");
                     tailBase = Find("YoungDragonTail1");
                 }
-                if (!flying) return;
+                if (!flying || HasWingStrike) return;
                 flightRoot = pelvis;
                 if (flightRoot)
                 {
@@ -288,7 +298,7 @@ namespace OZGL4.Monsters
             else if (BossHpChange != 0 && Ally == BossAlly.None && !Settled && Landed)
                 t = Min(t, Lerp(ContactAt, 1, ReturnAt));
             Phase = t;
-            if (body && clip && !body.IsGroggy && !body.Reacting) Pose(t);
+            if (body && clip && !HasWingStrike && !body.IsGroggy && !body.Reacting) Pose(t);
             if (!Landed && t >= ContactAt)
             {
                 Landed = true;
@@ -887,6 +897,14 @@ namespace OZGL4.Monsters
         internal void FinishPose()
         {
             if (Dissipates || !body || !Actor || !player || body.Reacting || body.IsGroggy) return;
+            // The grounded strike owns both the wing joints and the membrane.
+            // Sample it after the phase's idle fan, before the wind reads the palms.
+            if (HasWingStrike)
+            {
+                float weight = Soft ? 1 - .26f * Ease(.05f, .31f, Phase) * (1 - Ease(.72f, .94f, Phase)) : 1;
+                body.SamplePresentation(null, 0, 0, clip, Phase * clip.length, weight, default);
+                return;
+            }
             if (flightRoot)
             {
                 var approach = Vector3.ProjectOnPlane(player.position - Actor.transform.position, Vector3.up).normalized;

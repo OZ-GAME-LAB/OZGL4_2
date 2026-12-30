@@ -100,8 +100,8 @@ namespace GameLab.UI
             var now = beat.Elapsed;
             if (!mistMaterial)
                 InitWind();
-            // Tension before the clap. Let the shoulders lead and the tips sweep through.
-            for (int sign = -1; sign <= 1; sign += 2)
+            // Only the fallback flight clip needs an extra shoulder and wrist turn.
+            for (int sign = -1; !beat.HasWingStrike && sign <= 1; sign += 2)
             {
                 var knuckle = beat.WingPalm(sign > 0);
                 if (knuckle && knuckle.parent && knuckle.parent.parent)
