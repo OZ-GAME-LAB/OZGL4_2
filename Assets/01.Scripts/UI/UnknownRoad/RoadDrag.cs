@@ -3,16 +3,27 @@ using UnityEngine.EventSystems;
 
 namespace GameLab.UI
 {
-    public sealed class RoadDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    public sealed class RoadDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler
     {
         internal RoadView view;
         Vector2 start, origin;
         bool dragging;
         RectTransform Rect => (RectTransform)transform;
 
+        public void OnPointerEnter(PointerEventData data)
+        {
+            if (view && this == view.morsel && !dragging) view.InspectMeal(true);
+        }
+
+        public void OnPointerExit(PointerEventData data)
+        {
+            if (view && this == view.morsel) view.InspectMeal(false);
+        }
+
         public void OnBeginDrag(PointerEventData data)
         {
             if (!view.CanPull) return;
+            if (this == view.morsel) view.InspectMeal(false);
             dragging = true;
             origin = Rect.anchoredPosition;
             start = Local(data.pressPosition, data);

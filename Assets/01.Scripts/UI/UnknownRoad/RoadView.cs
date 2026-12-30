@@ -277,6 +277,7 @@ namespace GameLab.UI
                 if (!second) { PreviewSeal(-1); return; }
                 second = preview == 1;
             }
+            if (e.kind == Meal) InspectMeal(false);
             busy = true;
             StartCoroutine(PlayChoice(second));
         }
@@ -349,7 +350,7 @@ namespace GameLab.UI
             manaDrop.gameObject.SetActive(e.fed);
             if (e.done) Result();
             foreach (var pick in e.kind == Well ? lamps : gems) pick.art.raycastTarget = !e.done;
-            food.raycastTarget = !e.done && run.player.CanIncreaseMaxMp;
+            food.raycastTarget = !e.done && e.kind == Meal;
             spool.raycastTarget = !e.done;
             lightShow.Present(e.kind, Focus(), e.done, Root.reduceMotion);
         }
@@ -445,10 +446,22 @@ namespace GameLab.UI
             rightLabel.text = "두 개 다시 뽑기";
         }
 
+        internal void InspectMeal(bool show)
+        {
+            if (!run || e?.kind != Meal) return;
+            if (!show || e.done || busy || Root.HasModal)
+            {
+                run.ui.tooltip.Hide();
+                return;
+            }
+            var item = new BagItem(0, e.Item(e.meal), Vector2Int.zero);
+            run.ui.tooltip.InspectItem(Root, Art.Present(item, Root.reduceMotion), "주운 장비", food.rectTransform, beside: true);
+        }
+
         void Eat()
         {
             var data = e.Item(e.meal).Data;
-            story.text = e.fed ? "가방이 마지막 한 조각까지 꿀꺽 삼켰습니다." : "모닥불 옆에서 장비를 주웠습니다. 가방이 지퍼를 쩍 벌립니다.";
+            story.text = e.fed ? "가방이 마지막 한 조각까지 꿀꺽 삼켰습니다." : "모닥불 옆에서 장비를 주웠습니다. 장비에 마우스를 올려 효과를 확인하세요.";
             food.sprite = Icon(e.meal);
             food.enabled = !e.fed;
             foodName.text = e.fed ? "한 입에 꿀꺽!" : data.displayName;

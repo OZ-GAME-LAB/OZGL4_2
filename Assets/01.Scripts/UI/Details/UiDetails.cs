@@ -79,6 +79,7 @@ namespace GameLab.UI.Details
             OpenClasp(Run.battlePanel.bag);
             SetExample(showcase.inventory);
             TrayHint(showcase.inventory);
+            WindBowPath(showcase.inventory);
             WhenCreated(() => Run.CurrentStoryPage, page =>
             {
                 Signature(page);

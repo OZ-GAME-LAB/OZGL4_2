@@ -114,6 +114,7 @@ namespace GameLab.UI
             ResetFeedback();
             Grid.CancelDrag();
             links.Display(Grid,null,true);
+            ShowBow(null);
             links.rectTransform.SetParent(transform,false);
             SetGridInput(false);
             Model.Changed-=Refresh;
@@ -365,6 +366,7 @@ namespace GameLab.UI
             }
             if(newLink)ActivateLinks(item);
             else PutSound(item);
+            if(item.Record.Effect==EffectKey.WindBow)ShowBow(item,true);
         }
         static bool Linked(BagItem a,BagItem b)=>InventoryActions.Affects(a,b) || InventoryActions.Affects(b,a) ||
             ItemLinks.Contact(a,b) || ItemLinks.Contact(b,a);
@@ -399,21 +401,48 @@ namespace GameLab.UI
             Show.Bag.face.Look(new Vector2(Mathf.Clamp(point.x*1.75f/viewport.rect.width,-.8f,.8f),
                 .74f-.38f*point.y/viewport.rect.height),duration);
         }
+        internal Action<ItemLinks.ProjectilePath,BagItem,BagItem,bool> BowGuide;
+        internal bool HoldingBow => (hoveredBag??Selected)?.Record.Effect==EffectKey.WindBow;
+        void ShowBow(BagItem item,bool placed=false)
+        {
+            if (placed) previewPose = null;
+            if(item?.Record.Effect==EffectKey.WindBow && !Expanding)
+                BowGuide?.Invoke(ItemLinks.Shot(Model,item),null,null,placed);
+            else BowGuide?.Invoke(default,null,null,false);
+        }
         void UpdateLinks(float dt)
         {
-            var pose=Grid.PreviewValid?Grid.Preview:InFlight && linkOnArrival?initial.item:null;
+            // 손을 뗀 뒤 활이 슬롯에 안착할 때까지 실제 배치 경로를 이어서 보여 준다.
+            bool previewLanding = InFlight && (linkOnArrival || initial.item?.Record.Effect == EffectKey.WindBow);
+            var pose = Grid.PreviewValid ? Grid.Preview : previewLanding ? initial.item : null;
             if(pose!=null){
                 if(previewPose==pose && previewTurn==pose.QuarterTurns && previewCell==pose.Position)return;
                 previewPose=pose;
                 previewTurn=pose.QuarterTurns;
                 previewCell=pose.Position;
+                var original=Model.Find(pose.Uid);
+                var partner=Model.SwapTarget(original,pose.Position,pose.Record);
+                bool bow=pose.Record.Effect==EffectKey.WindBow;
+                var path=bow?ItemLinks.PreviewShot(Model,pose,original,partner):default;
+                BowGuide?.Invoke(path,original,partner,false);
+                if(Grid.IsDragging && original!=null){
+                    if(bow){
+                        int power=InventoryActions.BaseAmount(original);
+                        int current=ItemLinks.Shot(Model,original).open;
+                        int next=path.open;
+                        Note($"{(partner==null?"이동":"교환")} 시 피해   {power+current} → {power+next}     ·     빈칸 {next}개  (+{next})");
+                    }
+                    else if(partner!=null)Note($"자리 교환    {original.Record.displayName} ↔ {partner.Record.displayName}");
+                    else Note("놓으면 이 자리로 옮깁니다.");
+                }
                 foreach(var view in Grid.Items){
                     if(!view.gameObject.activeSelf)continue;
                     var other=view.entry.source;
-                    bool linked=other.Uid!=pose.Uid && Linked(pose,other);
+                    bool linked=other==partner || other.Uid!=pose.Uid && Linked(pose,other);
                     view.Select(linked,linked);
                 }
             }else if(previewPose!=null){
+                if(Grid.IsDragging)Note(Grid.OverGrid?"여기에는 놓을 수 없습니다.":"가방 안에 놓아 주세요.");
                 previewPose=null;
                 HighlightLinks(null);
             }else if(linkHold>0){
@@ -434,6 +463,7 @@ namespace GameLab.UI
                 view.Select(current || linked,linked && !current,current && hovering && focus!=Selected);
             }
             links.Display(Grid,focus,Show.root.reduceMotion || steady,activated);
+            ShowBow(focus);
         }
         public void Preview(Button button)
         {
@@ -450,10 +480,13 @@ namespace GameLab.UI
             var item=view ? Get(view.entry.id) : null;
             Inspected?.Invoke(item);
             hoveredBag=item;
-            if(linkHold<=0 && !Show.root.Dragging && !InFlight)HighlightLinks(Expanding?null:item??Selected,item!=null);
+            if(!Show.root.Dragging && !InFlight && (linkHold<=0 || HoldingBow))
+                HighlightLinks(Expanding?null:item??Selected,item!=null);
             if(item==null || Expanding || InFlight || Show.root.Dragging || Show.root.HasModal){Show.tooltip.Hide();return;}
             string context=Reward && IndexOf(arrangement.Offers,item)>=0?"전리품":"내 물건";
-            Show.tooltip.InspectItem(Show.root,view.entry,context,(RectTransform)view.transform);
+            bool bow = item.Record.Effect == EffectKey.WindBow;
+            Show.tooltip.InspectItem(Show.root,view.entry,context,(RectTransform)view.transform,
+                bowCells:bow ? ItemLinks.Shot(Model,item).open : -1, bowGrid:bow ? Grid.content : null);
         }
 
         void Begin(BagItemView view)
@@ -481,7 +514,8 @@ namespace GameLab.UI
 
         bool CanDrop(BagItem item,Vector2Int pos,ItemRecord record)
         {
-            return !Expanding && (Model.CanPlace(record,pos,item) || (!Sorting && Model.CanFill(item,Model.ItemAt(pos))));
+            return !Expanding && (Model.CanPlace(record,pos,item) || (!Sorting && Model.CanFill(item,Model.ItemAt(pos))) ||
+                Model.SwapTarget(item,pos,record)!=null);
         }
         void Drop(BagItem item,BagItem pose)
         {
@@ -495,12 +529,22 @@ namespace GameLab.UI
                 return;
             }
             if(item.Position==pose.Position && item.QuarterTurns==pose.QuarterTurns){
+                if(item.Record.Effect==EffectKey.WindBow){
+                    previewPose=null;
+                    ShowBow(item,true);
+                }
                 Note("원래 자리에 두었습니다.");
                 return;
             }
             bool newLink=CreatesLink(pose,item);
             var before=item.PreviewCopy();
-            if(!Expanding && Model.TryMoveAs(item,pose)){
+            var partner=Model.SwapTarget(item,pose.Position,pose.Record);
+            if(partner!=null && Model.TrySwap(item,pose,partner)){
+                SetDownInBag(item,false);
+                RememberMove(item,before,"두 아이템의 자리를 바꿨습니다.");
+                swappedItem=partner;
+            }
+            else if(!Expanding && Model.TryMoveAs(item,pose)){
                 SetDownInBag(item,newLink);
                 RememberMove(item,before,"배치를 바꿨습니다.");
             }
@@ -516,6 +560,7 @@ namespace GameLab.UI
                 if(CreatesLink(item,before))ActivateLinks(item);
                 else TurnSound(item);
                 RememberMove(item,before,"90도 회전했습니다.");
+                if(item.Record.Effect==EffectKey.WindBow)ShowBow(item,true);
             }
             else {RejectPlacement(.79f);Note("돌릴 자리가 부족합니다.");}
         }
@@ -744,7 +789,9 @@ namespace GameLab.UI
             int bonus=OpeningBonus(item);
             description.text=item.Record.Effect==EffectKey.RemedyPouch
                 ? $"작은 회복약   {item.Bottles} / {d.value}병"
-                : ItemText.Summary(item);
+                : d.Effect==EffectKey.WindBow
+                    ? ItemText.Summary(d,InventoryActions.BaseAmount(item)+ItemLinks.Shot(Model,item).open)
+                    : ItemText.Summary(item);
             status.text=$"점유 {Count(item)}칸     마나 {(item.Awakened?"전부":d.id==11034?"1~3":d.manaCost.ToString())}"+(ItemLinks.Direct(item) || d.Effect==EffectKey.Block ? "     보석 +"+bonus : "");
             if(d.category==ItemCategory.Gem){
                 int total=0;

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using static GameLab.UI.Details.Inlay;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -281,9 +282,11 @@ namespace GameLab.UI
             SetVerticesDirty();
         }
 
+        internal System.Action<VertexHelper> DrawPath;
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
+            if (DrawPath != null) { DrawPath(mesh); return; }
             void Quad(Vector2 a, Vector2 b, Vector2 sideA, Vector2 sideB, float u, float v, float kind,float time=-1)
             {
                 if(time<0)time=progress;
@@ -337,6 +340,137 @@ namespace GameLab.UI
                 var side = Vector2.Perpendicular(reach);
                 Quad(m.center-reach, m.center+reach, side, side, -1, 1, m.spent ? 8 : m.distant ? 1 : 0);
             }
+        }
+    }
+}
+
+namespace GameLab.UI.Details
+{
+    public sealed partial class UiDetails
+    {
+        // 연결 효과와 같은 가방 좌표와 머티리얼을 사용한다. 판정은 ItemLinks의 실제 경로만 읽는다.
+        void WindBowPath(InventoryDesk desk)
+        {
+            InventoryLinks line = null;
+            var labels = new List<TMPro.TMP_Text>();
+            var points = new List<Vector2>();
+            var steps = new List<int>();
+            float pitch = 0, elapsed = 0, span = 0, opacity = 1;
+            int count = 0;
+            bool landing = false;
+
+            void Draw(VertexHelper mesh)
+            {
+                // 셰이더가 사용하는 한 칸은 68단위다. 실제 피치가 달라져도 숫자와 금속 테를 함께 맞춘다.
+                float lead = span > 0 && elapsed < span
+                    ? Mathf.Lerp(-.22f, points.Count + .25f, elapsed / span) : points.Count + 4;
+                Color32 ink = Fade(Color.white, opacity);
+                void Stamp(Vector2 center, Vector2 x, Vector2 y, float index, float kind)
+                {
+                    int v = mesh.currentVertCount;
+                    float phase = lead - index;
+                    mesh.AddVert(center-x-y, ink, new Vector4(-34, -34, phase, kind));
+                    mesh.AddVert(center-x+y, ink, new Vector4(-34,  34, phase, kind));
+                    mesh.AddVert(center+x+y, ink, new Vector4( 34,  34, phase, kind));
+                    mesh.AddVert(center+x-y, ink, new Vector4( 34, -34, phase, kind));
+                    mesh.AddTriangle(v,v+1,v+2);
+                    mesh.AddTriangle(v,v+2,v+3);
+                }
+                Vector2 right = Vector2.right * (.5f * pitch), up = Vector2.up * (.5f * pitch);
+                if (count == 0)
+                {
+                    Stamp(points[0], right, up, 0, 6);
+                    return;
+                }
+                // 바탕, 진행 방향, 숫자판 순으로 쌓아 화살이 숫자를 가로지르지 않는다.
+                for (int i = 1; i < points.Count; i++)
+                    if (steps[i] > 0) Stamp(points[i], right, up, i, steps[i] == count ? 1 : 0);
+                for (int i = 1; i < points.Count; i++)
+                {
+                    var a = points[i-1];
+                    var b = points[i];
+                    if (i == 1) a = Vector2.Lerp(a, b, .26f);
+                    var x = (b - a) * .5f;
+                    bool through = steps[i] == 0 || i > 1 && steps[i-1] == 0;
+                    Stamp((a+b)*.5f, x, Vector2.Perpendicular(x), i-.5f, through ? 3 : 2);
+                }
+                for (int i = 1; i < points.Count; i++)
+                    if (steps[i] > 0) Stamp(points[i], right, up, i, steps[i] == count ? 5 : 4);
+            }
+
+            void Hide()
+            {
+                if (line) line.gameObject.SetActive(false);
+                landing = false;
+            }
+
+            desk.BowGuide = (path, original, partner, placed) =>
+            {
+                if (path.step == Vector2Int.zero) { Hide(); return; }
+                var grid = desk.Show.Bag.grid;
+                if (!line)
+                {
+                    var alloy = new Material(desk.links.material);
+                    materials.Add(alloy);
+                    alloy.EnableKeyword("BAG_WIND");
+                    alloy.SetFloat("_BowTint", 1.00f);
+                    line = InventoryLinks.Attach(grid, alloy);
+                    line.name = "Wind bow path";
+                    line.rectTransform.SetParent(desk.links.transform, false);
+                    line.DrawPath = Draw;
+                    line.enabled = true;
+                }
+                var box = line.rectTransform;
+                var area = grid.content.rect.size;
+                Center(box, 0, 0, area.x, area.y);
+                desk.links.transform.SetAsLastSibling();
+                line.gameObject.SetActive(true);
+                pitch = grid.Pitch;
+                points.Clear();
+                steps.Clear();
+                count = 0;
+                for (int i = 0; i <= path.length; i++)
+                {
+                    var cell = path.CellAt(i);
+                    Vector2 at = box.InverseTransformPoint(grid.CellCenter(cell));
+                    points.Add(at);
+                    bool free = i > 0 && ItemLinks.ShotOccupant(desk.Model, cell, original, partner) == null;
+                    steps.Add(free ? ++count : 0);
+                    if (!free && (i != 0 || path.open != 0)) continue;
+                    int slot = Mathf.Max(0, count - 1);
+                    if (slot == labels.Count) labels.Add(Text(box, "Bow distance", desk.feedback, 48, 34, 18, Pearl));
+                    var label = labels[slot];
+                    Set(label, true);
+                    bool end = count == path.open;
+                    Center(label, at.x, at.y, pitch * (end ? .56f : .357f), pitch * .42f);
+                    Fit(label, Mathf.Min(20, pitch * (end ? .248f : .257f)), Mathf.Min(12, pitch * .19f));
+                    label.alignment = TMPro.TextAlignmentOptions.Midline;
+                    label.color = count == 0 ? new Color32(246, 194, 149, 255) :
+                        end ? new Color32(255, 224, 162, 255) : new Color32(213, 249, 229, 255);
+                    label.text = end ? $"{count}칸" : count.ToString();
+                }
+                for (int i = Mathf.Max(1,count); i < labels.Count; i++) Set(labels[i], false);
+                landing = placed;
+                elapsed = 0;
+                opacity = 1;
+                span = Calm || original != null ? 0 : placed ? .63f : .43f;
+                line.SetVerticesDirty();
+            };
+            Listen(desk, opened =>
+            {
+                if (!line || !line.gameObject.activeSelf) return;
+                bool animating = elapsed < span;
+                elapsed += Time.unscaledDeltaTime;
+                if (Calm) span = 0;
+                if (animating) line.SetVerticesDirty();
+                // 활에 마우스를 올리면 한 번만 빛이 흐르고, 포인터가 머무는 동안 경로와 칸 수는 계속 보인다.
+                if (!landing || elapsed < 1.29f) return;
+                if (desk.HoldingBow) { landing = false; return; }
+                if (Calm || elapsed >= 1.65f) { Hide(); return; }
+                opacity = 1 - Ease(Part(elapsed, 1.29f, 1.65f));
+                foreach (var label in labels) label.alpha = opacity;
+                line.SetVerticesDirty();
+            }, Hide);
         }
     }
 }

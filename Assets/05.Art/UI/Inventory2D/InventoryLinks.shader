@@ -6,6 +6,7 @@ Shader "GameLab/UI/InventoryLinks"
         [HideInInspector] _Flight("Flight",Vector)=(0,0,0,0)
         [HideInInspector] _GateSpec("Gate",Vector)=(0,0,0,0)
         [HideInInspector] _PulseSpec("Pulse",Vector)=(0,0,0,0)
+        [HideInInspector] _BowTint("Bow tile light",Float)=0.80
         _StencilComp("Stencil Comparison",Float)=8
         _Stencil("Stencil ID",Float)=0
         _StencilOp("Stencil Operation",Float)=0
@@ -25,7 +26,7 @@ Shader "GameLab/UI/InventoryLinks"
         {
             CGPROGRAM
             #pragma editor_sync_compilation
-            #pragma multi_compile_local _ BAG_FLIGHT BAG_RELAY
+            #pragma multi_compile_local _ BAG_FLIGHT BAG_RELAY BAG_WIND
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_local _ UNITY_UI_CLIP_RECT
@@ -59,6 +60,115 @@ Shader "GameLab/UI/InventoryLinks"
             #include "BattleShot.hlsl"
             #elif defined(BAG_RELAY)
             #include "BattleRelay.hlsl"
+            #elif defined(BAG_WIND)
+            // 활의 칸, 깃, 번호판은 같은 피치로 그린다. 광원은 가방의 보석 연결과 같은 청옥과 황동이다.
+            float _BowTint;
+            float bowEdge(float r,float aa) { return 1-smoothstep(-aa,aa,r); }
+            float bowCut(float2 q,float edge,float bevel)
+            {
+                return max(max(q.x,q.y)-edge,(q.x+q.y-2*edge+bevel)*.707107);
+            }
+            half4 frag(F i):SV_Target
+            {
+                float2 p=i.uv.xy;
+                float2 q=abs(p);
+                float phase=i.uv.z;
+                float kind=i.uv.w;
+                float aa=clamp(fwidth(p.x)*.58,.5,1.25);
+                float sweep=exp2(-phase*phase*4.8);
+                float3 mint=shade(float3(.30,.86,.76));
+                float3 ice=shade(float3(.81,1,.925));
+                float3 gold=shade(float3(1,.78,.42));
+                float3 amber=shade(float3(.60,.34,.145));
+                float3 ivory=shade(float3(1,.948,.78));
+                float3 leather=shade(float3(.104,.062,.052));
+                float3 color=0;
+                float alpha=0;
+                if(kind<1.5)
+                {
+                    // 빈칸 안쪽 가죽이 비치는 색유리. 모서리는 기존 장비 슬롯과 같이 짧게 끊는다.
+                    float d=bowCut(q,29.6,6.2);
+                    float inside=bowEdge(d,aa);
+                    float rim=bowEdge(abs(d+.38)-.55,aa);
+                    float corner=smoothstep(32,49,q.x+q.y);
+                    float glint=exp2(-.049*(p.x+p.y*.68-38*phase)*(p.x+p.y*.68-38*phase))*sweep;
+                    float plane=exp2(-.0023*dot(p,p));
+                    float under=inside*(.037+.138*plane+.046*sweep)+.022*exp2(-.092*d*d);
+                    float lip=bowEdge(abs(d+3.4)-.48,aa)*smoothstep(41,46,q.x+q.y);
+                    float3 trim=lerp(mint,ice,.38+.3*corner);
+                    color=mint*under*_BowTint+trim*rim*(.115+.28*corner+.095*sweep)+ice*glint*(.043+.27*rim);
+                    color+=lerp(mint,gold,kind)*lip*.43;
+                    alpha=inside*.09+rim*.18;
+                }
+                else if(kind<3.5)
+                {
+                    // 각 칸 경계의 화살깃. 칸 중앙의 숫자판 아래로 들어가고, 통과하는 장치는 가리지 않는다.
+                    float t=phase-p.x/68;
+                    float sparkle=exp2(-t*t*24);
+                    float core=bowEdge(q.y-.78,aa);
+                    float shadow=bowEdge(abs(p.y+1)-1.65,aa);
+                    float mist=exp2(-.053*p.y*p.y);
+                    float x=p.x-1.35;
+                    float tip=max((x+1.27*q.y-5.75)*.62,(-x-.53*q.y-1.13)*.88);
+                    float edge=bowEdge(tip-1,aa);
+                    float body=bowEdge(tip,aa);
+                    float light=smoothstep(-.72,.72,p.y);
+                    float3 metal=lerp(amber,ivory,.18+.66*light);
+                    float3 thread=lerp(mint,ivory,.48+.39*sparkle);
+                    color=mint*(.108+.22*sparkle)*mist+thread*core*(.77+.2*sparkle);
+                    alpha=max(shadow*.62,core*.81);
+                    color=lerp(color,leather,edge*.94);
+                    color=lerp(color,metal,body)+gold*body*sparkle*.31;
+                    alpha=max(alpha,edge);
+                    color+=ivory*sparkle*.49*exp2(-.28*p.y*p.y);
+                    if(kind>2.5){color*=.66;alpha*=.65;}
+                }
+                else if(kind<5.5)
+                {
+                    // 번호판의 얇은 테와 중앙 음영을 분리해 가는 글자 뒤로 빛이 지나가지 않게 한다.
+                    float last=kind-4;
+                    float r=length(p);
+                    float radius=lerp(13.75,21.1,last);
+                    float dist=r-radius;
+                    float shell=bowEdge(dist-1.05,aa);
+                    float band=bowEdge(abs(dist+.38)-.84,aa);
+                    float face=bowEdge(dist+1.48,aa);
+                    float inner=bowEdge(abs(dist+2.83)-.38,aa);
+                    float slope=(p.y-.54*p.x)/radius;
+                    float glint=exp2(-.118*(p.x+.56*p.y-34*phase)*(p.x+.56*p.y-34*phase))*sweep;
+                    float3 rim=lerp(mint,gold,last);
+                    float3 pale=lerp(ice,ivory,last);
+                    float3 bezel=lerp(rim*.46,pale,.12+.78*saturate(.5+.49*slope));
+                    float3 bed=lerp(shade(float3(.035,.139,.151)),shade(float3(.075,.29,.27)),saturate(.44+.56*slope));
+                    bed*=1-last*.17;
+                    color=lerp(leather*shell,bed,face);
+                    color=lerp(color,bezel,band)+rim*(.14+.13*sweep)*inner;
+                    color+=pale*band*(glint*.69+sweep*.13);
+                    color+=rim*(.108+.141*sweep)*exp2(-.045*dist*dist)*(1-face);
+                    alpha=shell*.985;
+                    if(last>.5)
+                    {
+                        float pin=abs(q.y-radius)+q.x*.86;
+                        color=lerp(color,leather,bowEdge(pin-4.35,aa));
+                        color=lerp(color,lerp(amber,ivory,saturate(.74-.15*p.x)),bowEdge(pin-3.18,aa));
+                        alpha=max(alpha,bowEdge(pin-4.35,aa));
+                    }
+                }
+                else
+                {
+                    float d=bowCut(float2(q.x,q.y+10),22,4.5);
+                    alpha=.95*bowEdge(d-.88,aa);
+                    color=leather*alpha+lerp(amber,gold,.29)*bowEdge(abs(d+.55)-.62,aa);
+                }
+                half4 result=half4(color,alpha)*i.color.a;
+                #ifdef UNITY_UI_CLIP_RECT
+                result*=UnityGet2DClipping(i.local,_ClipRect);
+                #endif
+                #ifdef UNITY_UI_ALPHACLIP
+                clip(result.a-.001);
+                #endif
+                return result;
+            }
             #else
             half4 contact(float2 p, float t, float distant)
             {

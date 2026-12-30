@@ -14,32 +14,35 @@ namespace GameLab.UI
         public TMP_Text body => card.Rule;
         public Image icon => card.Icon;
 
-        RectTransform follow;
+        RectTransform follow, bowArea;
+        bool besideItem;
         UiRoot owner;
         Canvas surface;
 
         public void Hide()
         {
-            follow = null;
+            follow = bowArea = null;
             owner = null;
             panel.gameObject.SetActive(false);
         }
 
         internal void InspectItem(UiRoot root, BagEntry entry, string context, RectTransform anchor,
-            int price = -1, bool warning = false)
+            int price = -1, bool warning = false, bool beside = false, int bowCells = -1, RectTransform bowGrid = null)
         {
             var item = BattleItemTip.Resolve(entry);
             if (item == null || !anchor) { Hide(); return; }
             owner = root;
             follow = anchor;
+            bowArea = bowGrid;
+            besideItem = beside;
             panel.gameObject.SetActive(true);
             panel.SetAsLastSibling();
-            Populate(entry,item,context,price,warning);
+            Populate(entry,item,context,price,warning,bowCells);
             if (!surface) surface = root.tooltipLayer.GetComponentInParent<Canvas>();
-            BattleItemTip.PlaceByPointer(panel, surface, follow);
+            PositionCard();
         }
 
-        void Populate(BagEntry entry,BagItem item,string context,int price,bool warning)
+        void Populate(BagEntry entry,BagItem item,string context,int price,bool warning,int bowCells = -1)
         {
             var data = item.Record;
             int mana = ItemLinks.CanUse(data) && !item.Awakened &&
@@ -53,6 +56,8 @@ namespace GameLab.UI
             else if (data.Effect == EffectKey.Gate) card.PassageRules();
             else if (ItemText.HasRoll(data.id))
                 card.Row(data.id==11034?"피해 범위":"첫 타 피해",ItemText.DamageRange(data,item.Enhancement));
+            else if (bowCells >= 0 && data.Effect == EffectKey.WindBow)
+                card.Row($"빈칸 {bowCells}개 반영", $"피해 {InventoryActions.BaseAmount(item) + bowCells}  (+{bowCells})");
             else if (ItemLinks.Direct(item))
                 card.Row(data.Effect == EffectKey.Pierce ? "방어 무시 피해" : "기본 피해", InventoryActions.BaseAmount(item).ToString());
             else if (data.Effect is EffectKey.Block or EffectKey.Crescent)
@@ -79,6 +84,34 @@ namespace GameLab.UI
         }
 #endif
 
+        void PositionCard()
+        {
+            if (bowArea)
+            {
+                // 활의 방향과 마우스 위치에 관계없이 가방 칸과 숫자를 가리지 않는다.
+                var canvasRect = (RectTransform)panel.parent;
+                var edge = canvasRect.InverseTransformPoint(bowArea.TransformPoint(bowArea.rect.max));
+                var center = canvasRect.InverseTransformPoint(follow.TransformPoint(follow.rect.center));
+                var radius = panel.rect.size * .5f;
+                var limits = canvasRect.rect;
+                panel.localPosition = new Vector2(
+                    Mathf.Min(edge.x + 36 + radius.x, limits.xMax - radius.x - 12),
+                    Mathf.Clamp(center.y, limits.yMin + radius.y + 12, limits.yMax - radius.y - 12));
+                return;
+            }
+            if (!besideItem)
+            {
+                BattleItemTip.PlaceByPointer(panel, surface, follow);
+                return;
+            }
+            // 한 입만!에서는 장비 오른쪽 빈 공간을 써서 위의 안내와 아래의 보상을 비워 둔다.
+            var area = (RectTransform)panel.parent;
+            var middle = area.InverseTransformPoint(follow.TransformPoint(follow.rect.center));
+            var half = panel.rect.size * .5f;
+            panel.localPosition = new Vector2(area.rect.xMax - 72 - half.x,
+                Mathf.Clamp(middle.y, area.rect.yMin + 486 + half.y, area.rect.yMax - 220 - half.y));
+        }
+
         void LateUpdate()
         {
 #if UNITY_EDITOR
@@ -89,7 +122,7 @@ namespace GameLab.UI
                 Hide();
                 return;
             }
-            BattleItemTip.PlaceByPointer(panel, surface, follow);
+            PositionCard();
         }
     }
 }

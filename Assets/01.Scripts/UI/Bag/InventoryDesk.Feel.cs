@@ -9,7 +9,7 @@ namespace GameLab.UI
     {
         // Model.Changed synchronously refreshes the desk. Only a successful manual move
         // installs a new undo pose after that refresh, including in a temporary arrangement.
-        BagItem movedItem,previousPose;
+        BagItem movedItem,previousPose,swappedItem;
         void RememberMove(BagItem item,BagItem before,string message)
         {
             movedItem=item;
@@ -27,7 +27,8 @@ namespace GameLab.UI
             if(!bound || movedItem==null || Expanding || committing || choosingDiscard ||
                 Show.root.CapturesGameInput || (Show.currentPanel.search && Show.currentPanel.search.isFocused))return false;
             var item=movedItem;
-            if(Model.Find(item.Uid)!=item || !Model.TryMoveAs(item,previousPose))return false;
+            if(Model.Find(item.Uid)!=item)return false;
+            if(swappedItem!=null ? !Model.TrySwap(item,previousPose,swappedItem) : !Model.TryMoveAs(item,previousPose))return false;
             PlaceSound(item,false);
             Note("이전 자리와 방향으로 되돌렸습니다.");
             return true;
@@ -51,7 +52,7 @@ namespace GameLab.UI
         const float Beat=.094f;
         void ResetFeedback()
         {
-            movedItem=previousPose=null;
+            movedItem=previousPose=swappedItem=null;
             EndAccents();
         }
         void EndAccents()

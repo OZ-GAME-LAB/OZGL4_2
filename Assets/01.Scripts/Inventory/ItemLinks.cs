@@ -366,7 +366,22 @@ public static partial class ItemLinks
         }
     }
 
-    public static ProjectilePath Shot(BagInventory bag, BagItem item)
+    public static ProjectilePath Shot(BagInventory bag, BagItem item, BagItem blocked = null)
+        => TraceShot(bag, item, blocked, null, null);
+
+    // 드래그 중에는 원래 자리를 비우고 교환 상대만 그 자리에서 계산한다.
+    internal static ProjectilePath PreviewShot(BagInventory bag, BagItem pose, BagItem original, BagItem partner)
+        => TraceShot(bag, pose, null, original, partner);
+
+    // 드래그한 물건의 원래 자리와 교환 상대를 실제 경로와 안내선에 똑같이 반영한다.
+    internal static BagItem ShotOccupant(BagInventory bag, Vector2Int cell, BagItem original, BagItem partner)
+    {
+        var other = bag.ItemAt(cell);
+        if (original == null) return other;
+        return other == original ? partner : other == partner ? null : other;
+    }
+
+    static ProjectilePath TraceShot(BagInventory bag, BagItem item, BagItem blocked, BagItem original, BagItem partner)
     {
         if (item==null || item.Record.Effect is not (EffectKey.WindBow or EffectKey.SteelCrossbow)) return default;
         bool bow = item.Record.Effect == EffectKey.WindBow;
@@ -378,8 +393,10 @@ public static partial class ItemLinks
         BagItem gate = null, prism = null, crystal = null;
         for (var cell = origin + step; bag.IsOpen(cell); cell += exit)
         {
-            var other = bag.ItemAt(cell);
+            if (original != null && item.OccupiesLocal(cell - item.Position)) break;
+            var other = ShotOccupant(bag, cell, original, partner);
             if (other == null) open++;
+            else if (other == blocked) break;
             else if (other.Record.Effect == EffectKey.Gate)
             {
                 if (gate == null) { gate = other; distance = length + 1; }
