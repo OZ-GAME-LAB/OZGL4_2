@@ -17,6 +17,7 @@ namespace GameLab.UI
             public CanvasGroup light;
             public TMP_Text label;
             public string description;
+            public bool comingSoon;
             public CanvasGroup visibility;
             public TitleRelief seal;
             [NonSerialized] internal TitleRelief starlight;
@@ -46,7 +47,8 @@ namespace GameLab.UI
         float readyAt;
         ThreadWallet selectedWallet;
         ThreadWallet Wallet => ui.Run ? ui.Run.Threads : ui.rehearsal ? ui.rehearsal.Wallet : null;
-        bool Owned(int index) => index == 0 || selectedWallet?.OwnsAdventurer(index + 1) == true;
+        bool Preview => travellers[picked].comingSoon;
+        bool Owned(int index) => !travellers[index].comingSoon && (index == 0 || selectedWallet?.OwnsAdventurer(index + 1) == true);
         bool CanPay => selectedWallet != null && selectedWallet.Available &&
             selectedWallet.Balance >= ThreadWallet.AdventurerPrice;
         [SerializeField] AudioClip turn, choose, leave;
@@ -67,7 +69,7 @@ namespace GameLab.UI
         int picked;
         float offset, pointerOrigin, nextWheel, center, spacing;
         int? dragging;
-        bool CanDepart => equipped && !asking && !dragging.HasValue && offset==0 && elapsed>=.38f &&
+        bool CanDepart => !Preview && equipped && !asking && !dragging.HasValue && offset==0 && elapsed>=.38f &&
             Time.unscaledTime >= readyAt && (Owned(picked) || CanPay);
         bool choosing, moving;
         float elapsed, focusTime, opened, lift;
@@ -100,10 +102,17 @@ namespace GameLab.UI
             browseLeft.onClick.AddListener(()=>Browse(-1));
             browseRight.onClick.AddListener(()=>Browse(1));
             for(int i=0;i<travellers.Length;i++) {
-                travellers[i].starlight=PortraitLight.Bind(travellers[i]);
-                travellers[i].live=AdventurerPortrait.Bind(travellers[i],lockedPortrait);
+                var card=travellers[i];
+                card.button.interactable=!card.comingSoon;
+                if(card.comingSoon)
+                {
+                    card.label.text+=" (준비 중)";
+                    continue;
+                }
+                card.starlight=PortraitLight.Bind(card);
+                card.live=AdventurerPortrait.Bind(card,lockedPortrait);
                 int slot = i;
-                travellers[i].button.onClick.AddListener(() => {
+                card.button.onClick.AddListener(() => {
                     int step = slot - picked;
                     if (step == 0) return;
                     int count = travellers.Length;
@@ -208,13 +217,21 @@ namespace GameLab.UI
 
         void Select(int index)
         {
+            if(travellers[index].comingSoon)return;
             picked=index;
             focusTime=0;
             var actor=travellers[picked];
             hero.text=actor.label.text;
-            note.text=MasteryText.Summaries[picked];
             selectedWallet=Wallet;
             revision=selectedWallet?.Revision ?? -1;
+            for(int i=0;i<travellers.Length;i++)
+            {
+                var card=travellers[i];
+                bool sealedCard=!Owned(i);
+                card.seal.gameObject.SetActive(sealedCard && !card.comingSoon);
+                card.art.material=sealedCard?lockedPortrait:null;
+            }
+            note.text=MasteryText.Summaries[picked];
             int number=index+1;
             var mastery=selectedWallet?.Mastery(number) ?? default;
             var kit=AdventurerKit.At(number, mastery.Level);
@@ -234,25 +251,22 @@ namespace GameLab.UI
             equipped=Gear(kit.First,firstIcon,firstName,axis-115) && Gear(kit.Second,secondIcon,secondName,axis+115) &&
                 (!run || run.CanEquip(number,extras));
             bool owns=Owned(index);
-            for(int i=0;i<travellers.Length;i++)
-            {
-                var card=travellers[i];
-                bool sealedCard=!Owned(i);
-                card.button.interactable=true;
-                card.seal.gameObject.SetActive(sealedCard);
-                card.art.material=sealedCard?lockedPortrait:null;
-            }
             const int cost=ThreadWallet.AdventurerPrice;
             caption.text=!equipped?"장비 준비 중":owns?"모험 시작":
                 selectedWallet?.Available==true?$"{cost}개로 해금":"재봉실 확인 불가";
             spool.gameObject.SetActive(!owns && equipped && selectedWallet?.Available==true);
-            float buttonCenter=((RectTransform)depart.transform).rect.width*.5f;
-            if(spool.gameObject.activeSelf) AlignPair(spool.rectTransform,caption,buttonCenter,11);
-            else caption.rectTransform.anchoredPosition=new Vector2(buttonCenter,caption.rectTransform.anchoredPosition.y);
+            CenterCaption();
             balance.text = !owns && selectedWallet?.Available == true && CanPay ?
                 $"보유 {selectedWallet.Balance:N0}개     →     <color=#FFDA89>{selectedWallet.Balance-cost:N0}개 남음</color>" : "";
             heldThreads.text = selectedWallet?.Available == true ? $"{selectedWallet.Balance:N0}개" : "확인 불가";
             Confirming(false);
+        }
+
+        void CenterCaption()
+        {
+            float buttonCenter=((RectTransform)depart.transform).rect.width*.5f;
+            if(spool.gameObject.activeSelf) AlignPair(spool.rectTransform,caption,buttonCenter,11);
+            else caption.rectTransform.anchoredPosition=new Vector2(buttonCenter,caption.rectTransform.anchoredPosition.y);
         }
 
         // 숫자 자릿수나 장비 너비가 달라져도 아이콘과 글자를 한 묶음으로 가운데 맞춘다.
@@ -295,9 +309,9 @@ namespace GameLab.UI
             portraits.interactable=!value;
             loadout.SetActive(!value && equipped);
             bool owned = Owned(picked);
-            bool blocked = !owned && !CanPay;
+            bool blocked = !Preview && !owned && !CanPay;
             shortage.SetActive(!value && blocked);
-            balance.gameObject.SetActive(!value && !owned && !blocked);
+            balance.gameObject.SetActive(!value && !Preview && !owned && !blocked);
             depart.gameObject.SetActive(!value && !blocked);
             growth.gameObject.SetActive(!value && owned);
             growth.interactable = false;
@@ -335,7 +349,7 @@ namespace GameLab.UI
 
         void Buy()
         {
-            if(!Ready || !choosing || !asking || Unavailable || !confirm.IsInteractable())return;
+            if(!Ready || !choosing || !asking || Preview || Unavailable || !confirm.IsInteractable())return;
             confirm.interactable=false;
             bool ok=selectedWallet==Wallet && selectedWallet.TryUnlockAdventurer(picked+1,revision);
             Select(picked);
@@ -347,9 +361,18 @@ namespace GameLab.UI
         void Browse(int step)
         {
             if(!Ready || !choosing || asking || dragging.HasValue || Unavailable)return;
+            // 준비 중인 초상화도 옆 칸에 남기고, 선택은 다음 캐릭터로 넘긴다.
+            int count=travellers.Length;
+            int next=(picked+step+count)%count;
+            while(next!=picked && travellers[next].comingSoon)
+            {
+                step+=Math.Sign(step);
+                next=(picked+step+count)%count;
+            }
+            if(next==picked)return;
             offset+=step;
-            if(Root.reduceMotion || Mathf.Abs(offset)>1.4f)offset=0;
-            Select((picked+step+travellers.Length)%travellers.Length);
+            if(Root.reduceMotion || Mathf.Abs(offset)>Mathf.Abs(step)+.4f)offset=0;
+            Select(next);
             Root.PlayButton(choose);
         }
 
@@ -482,7 +505,7 @@ namespace GameLab.UI
             if(!dragging.HasValue)
                 offset=skip?0:Mathf.MoveTowards(offset,0,dt*(2.2f+Mathf.Abs(offset)*6));
             depart.interactable=choosing && CanDepart;
-            growth.interactable=choosing && !asking && !dragging.HasValue && offset==0 && elapsed>=.38f &&
+            growth.interactable=choosing && !Preview && !asking && !dragging.HasValue && offset==0 && elapsed>=.38f &&
                 Time.unscaledTime>=readyAt && selectedWallet?.CanTrain(picked+1)==true;
             confirm.interactable=asking && Time.unscaledTime>=readyAt && CanPay;
             for(int i=0;i<travellers.Length;i++){
@@ -499,9 +522,11 @@ namespace GameLab.UI
                 p.live?.Draw(dt,skip);
                 if(f>0 && p.starlight)p.starlight.Tick(skip?0:Mathf.Floor(opened*30)/30);
                 float v=Mathf.SmoothStep(0,1,f);
-                var tint=Owned(i)?Color.white:new Color(.75f,.74f,.74f);
-                p.art.color=Color.Lerp(Owned(i)?new Color(.78f,.76f,.73f):new Color(.47f,.46f,.49f),tint,v);
-                p.label.color=Color.Lerp(new Color(.8f,.75f,.69f),new Color(1,.84f,.54f),v);
+                bool available=Owned(i);
+                var tint=available?Color.white:new Color(.75f,.74f,.74f);
+                p.art.color=Color.Lerp(available?new Color(.78f,.76f,.73f):new Color(.47f,.46f,.49f),tint,v);
+                p.label.color=p.comingSoon?new Color(.72f,.72f,.72f):
+                    Color.Lerp(new Color(.8f,.75f,.69f),new Color(1,.84f,.54f),v);
                 p.art.rectTransform.localScale=Vector3.one*Mathf.Lerp(.816f,1,v);
                 p.button.transform.localScale=Vector3.one*(.96f+.04f*Ease((t-.08f*i)/.49f));
             }

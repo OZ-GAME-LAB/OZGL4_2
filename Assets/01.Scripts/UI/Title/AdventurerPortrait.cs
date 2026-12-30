@@ -31,8 +31,10 @@ namespace GameLab.UI
                 "Lucia04" => "Lucia",
                 "Berserker05" => "Berserker",
                 "Kunoichi06" => "Kunoichi",
+                "Whip07" => "Whip",
                 _ => null
             };
+            if (sceneId == "Whip" && !Resources.Load<Material>(Folder + sceneId)) return null;
             var fallback = image;
             // 뒤돌아본 자세는 선택창에서만 쓴다.
             if (sceneId == "Kunoichi" && owner.starlight && SystemInfo.graphicsShaderLevel >= 40 &&
