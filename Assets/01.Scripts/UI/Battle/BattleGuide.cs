@@ -126,6 +126,12 @@ namespace GameLab.UI
             if(wasPresenting && !presenting) Refresh();
             wasPresenting=presenting;
             PositionGuide(presenting);
+            if(!presenting && PlayerReady && grid)
+            {
+                var mana=status.panel.bag.mana;
+                if(!mana || (!player || mana.Value==player.CurrentMp))
+                    status.bagStatus.ReadMana(selected);
+            }
             status.bagStatus.Tick(grid && grid.isActiveAndEnabled && !status.panel.bag.Folded,
                 presenting,relayView && relayView.isActiveAndEnabled);
             status.bagStatus.UpdateFury(PlayerReady);
@@ -171,6 +177,7 @@ namespace GameLab.UI
 
         public void Refresh()
         {
+            status.bagStatus.ManaChanged();
             // 기존 단일 대상 초기화 대신 이번 검사 결과만 보관
             // for(int i=0;i<plates.Length;i++)plates[i].Predict(0);
             Aim = null;

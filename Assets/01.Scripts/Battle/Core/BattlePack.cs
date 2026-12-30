@@ -36,6 +36,7 @@ namespace OZGL4.BattleCore
         readonly HashSet<BagItem> pickLinks;
         bool coreUsed, wheelUsed, guarded, solar, silver, stopped, revealing;
         bool swordBonus, twinBonus, flailBonus, piercing;
+        int woodUses;
         int blocked, lastBlocked, lastHit, lastShield, previousSlot=-1;
         int echo, storedEcho, echoUntil, mark=-1, boost, boostUntil;
         bool markPlus, echoPlus, boosted;
@@ -146,6 +147,7 @@ namespace OZGL4.BattleCore
             coreWeapon=spellSpent=drained=false;
             refundSpent=refundDue=chainSpent=false;
             lastDirectPower=0;
+            woodUses=0;
             coreUsed=wheelUsed=guarded=solar=silver=false;
             surge=0;
             swordBonus=twinBonus=flailBonus=piercing=boosted=false;

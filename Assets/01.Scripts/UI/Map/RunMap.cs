@@ -73,6 +73,10 @@ namespace GameLab.UI
             float half = (max - min) * .5f;
             // 3열이면 예전과 같은 322, 7열이면 화면 폭에 맞게 좁힌다
             laneGap = half > 0 ? Mathf.Min(Lane, mapHalfWidth / half) : Lane;
+            // 양 끝 열이 바깥으로 흔들려도 명패와 선택 장식이 지도 마스크 안에 남도록 한다.
+            float inner = rectTransform.rect.width * .5f - 80f;
+            if (half > 0 && inner > 0)
+                laneGap = Mathf.Min(laneGap, inner / (half + 35f / Lane));
             // 칸 사이가 좁아지면 아이콘·이름표도 같이 줄여 겹치지 않게 한다 (3열은 1 그대로)
             pinScale = Mathf.Clamp(laneGap / 260f, .7f, 1f);
         }
@@ -215,6 +219,7 @@ namespace GameLab.UI
                 if (Application.isPlaying) gate.PrepareAudio();
             }
             map = source;
+            LayoutLanes();
             choose = pick;
             reduce = reduceMotion;
             pending = null;

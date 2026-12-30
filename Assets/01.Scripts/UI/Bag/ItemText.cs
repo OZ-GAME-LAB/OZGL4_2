@@ -104,6 +104,7 @@ namespace GameLab.UI
             return d.Effect switch
             {
                 EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus or EffectKey.RowBlockBonus => GemRule(d.Effect,amount),
+                EffectKey.Block when d.id==12001=>$"처음에는 방어도를 {amount} 얻습니다.\n같은 턴에 나무 방패를 쓸 때마다\n1씩 줄어듭니다. (최소 1)",
                 EffectKey.Block when d.id==12003=>"주문 피해를 전부 막으면\n최대 4까지 되돌려 줍니다.",
                 EffectKey.Block when d.id==12005=>"남은 방어도 중 최대 5를\n다음 턴으로 넘깁니다.",
                 EffectKey.Block=>$"이번 턴에 방어도를 {amount} 얻습니다.",

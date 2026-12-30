@@ -50,11 +50,12 @@ Shader "GameLab/UI/InventoryPocket"
             half4 frag(F i):SV_Target {
                 half4 c=tex2D(_MainTex,i.uv.xy);
                 // The gradient follows the occupied bounds, even across several cells.
-                float category=floor(i.uv.w+.1);
+                float packed=abs(i.uv.w);
+                float category=floor(packed+.1);
                 half3 dye=category<.5 ? _Lining.rgb : category<1.5 ? _Weapon.rgb : category<2.5 ? _Armor.rgb :
                     category<3.5 ? _Gem.rgb : category<4.5 ? _Potion.rgb : category<5.5 ? _Support.rgb : _Event.rgb;
                 float cell=floor(i.uv.z*.5+.01);
-                float2 center=float2((i.uv.w-category)*2,i.uv.z-2*cell)*2-1;
+                float2 center=float2((packed-category)*2,i.uv.z-2*cell)*2-1;
                 half radius=length(center);
                 if(cell>0){
                     // Continue along connected arms. The light stops at an empty cell.
@@ -74,6 +75,10 @@ Shader "GameLab/UI/InventoryPocket"
                 half3 grain=lerp(half3(.012,.0074,.0065),dye,depth)+1.35*(c.rgb-half3(.007,.004,.0032));
                 #endif
                 c.rgb=lerp(max(grain,.001),c.rgb*half3(.84,.77,.67),relief)*i.color.rgb;
+                if(i.uv.w<0){
+                    half gray=dot(c.rgb,half3(.24,.65,.11));
+                    c.rgb=gray.xxx;
+                }
                 c.a*=i.color.a;
                 #ifdef UNITY_UI_CLIP_RECT
                 c.a*=UnityGet2DClipping(i.local,_ClipRect);

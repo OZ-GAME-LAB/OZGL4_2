@@ -85,6 +85,28 @@ namespace GameLab.UI.Details
                 Place(t, u, y, width, height);
             }
 
+            // 수치가 들어갈 자리에서, 장비를 고르기 전까지만 부여 순서를 보여 준다.
+            var steps = new[] { "장비 선택", "효과 비교", "마력 부여" };
+            var guide = Accent(ledger, "Enchanting steps", 718, 64, (g, _) =>
+            {
+                for (float x = -120f; x <= 120f; x += 240f)
+                {
+                    var left = new Vector2(x - 39, 0);
+                    var end = new Vector2(x + 35, 0);
+                    g.Line(left, end, 1.45f, Fade(Bronze, .25f), Fade(Honey, .79f));
+                    for (int side = -1; side <= 1; side += 2)
+                        g.Line(end + new Vector2(-8, side * 6), end, 1.8f, Fade(Amber, .4f), Fade(Honey, .95f));
+                }
+                g.Rule(-240, -23, 132, Amber, .93f, 1.65f);
+            });
+            Place(guide, 540, 462, 718, 64);
+            for (int i = 0; i < steps.Length; ++i)
+            {
+                var step = Text(guide.transform, "Step " + (i + 1), card.current, 156, 46, 25,
+                    i == 0 ? Honey : Quiet, (i - 1) * 240, 0);
+                step.alignment = TextAlignmentOptions.Midline;
+                step.text = steps[i];
+            }
             attribute = Text(ledger, "Attribute", card.current, 244, 43, 23, Quiet);
             result = Text(ledger, "Delta", card.next, 244, 43, 23, Quiet);
             term = Text(ledger, "Property", card.before, 247, 56, 30, Linen);
@@ -174,6 +196,8 @@ namespace GameLab.UI.Details
                     next = card.next.text;
                     hint = card.note.text;
                     live = item != null;
+                    bool waiting = !live && !card.portrait.enabled;
+                    Set(guide, waiting);
                     completed = live && !busy && left == 0;
                     bool numeric = MeasureChange(rawBefore, rawAfter, out var metric, out var first, out var second, out var delta);
                     bool split = live && numeric;

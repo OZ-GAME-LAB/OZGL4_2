@@ -237,7 +237,10 @@ namespace OZGL4.BattleCore
         public int Guard(BagItem item,List<BagItem> links=null)
         {
             if (item.Record.id==12010) return InventoryActions.BaseAmount(item) + 3*Heat;
-            int amount=InventoryActions.BaseAmount(item) + ShieldBonus(item, false);
+            int amount=InventoryActions.BaseAmount(item);
+            // 여러 나무 방패를 번갈아 써도 한 턴의 사용 횟수를 공유한다. 보석과 직업 보너스는 별도로 더한다.
+            if (item.Record.id==12001) amount=Math.Max(1,amount-woodUses);
+            amount+=ShieldBonus(item, false);
             if (item.Record.Effect==EffectKey.Crescent)
                 return amount+(guarded?item.Record.value:0);
             if (Dungeon.RunMode.Endless && adventurer == 1 && guarded && talent.swapped && item.Record.Effect == EffectKey.Block)
@@ -505,6 +508,7 @@ namespace OZGL4.BattleCore
                 case EffectKey.Crescent:
                     // int block = Guard(item,links);
                     int block = Share(Guard(item,links));
+                    if (d.id==12001) woodUses++;
                     if (d.id==12010) forge.heat=0;
                     else ShieldBonus(item, true);
                     if (projection == null) battle.ItemBlock(block);

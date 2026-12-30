@@ -7,6 +7,14 @@ namespace GameLab.UI
     public sealed class InventoryLining : BaseMeshEffect
     {
         int category;
+        bool unavailable;
+
+        internal void SetUnavailable(bool value)
+        {
+            if (unavailable == value) return;
+            unavailable = value;
+            graphic.SetVerticesDirty();
+        }
 
         public static void Bind(Image frame, Sprite trim, ItemRecord item)
         {
@@ -33,7 +41,9 @@ namespace GameLab.UI
                     vertex.uv0.w = Mathf.InverseLerp(rect.xMin, rect.xMax, vertex.position.x);
                 }
                 // Keep the sprite UVs and share a material. The first half of each category stores X.
-                vertex.uv0.w = category + .5f * vertex.uv0.w;
+                // The sign marks insufficient mana without changing the item's footprint or material.
+                float packed = category + .5f * vertex.uv0.w;
+                vertex.uv0.w = unavailable ? -packed : packed;
                 mesh.SetUIVertex(vertex, i);
             }
         }

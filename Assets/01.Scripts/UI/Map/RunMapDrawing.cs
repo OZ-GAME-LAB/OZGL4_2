@@ -7,6 +7,7 @@ namespace GameLab.UI
     public sealed partial class RunMap
     {
         static readonly Color32 Ink = new(71, 38, 21, 239);
+        static readonly Color32 RouteInk = new(51, 27, 16, 255);
         static readonly Color32 Gold = new(255, 209, 100, 255);
         static readonly Color32 Rim = new(255, 231, 158, 255);
         static readonly Color32 Jade = new(53, 117, 107, 255);
@@ -105,11 +106,11 @@ namespace GameLab.UI
                 if (opacity <= 0) continue;
                 if (chosen)
                 {
-                    RunMapInk.Line(mesh, p, end, 9, Fade(Ink, opacity));
-                    if (t < reach) RunMapInk.Line(mesh, p, end, 4, Fade(Gold, opacity));
+                    RunMapInk.Line(mesh, p, end, 11, Fade(RouteInk, opacity));
+                    if (t < reach) RunMapInk.Line(mesh, p, end, 5.5f, Fade(Gold, opacity));
                 }
-                else if (seen) RunMapInk.Line(mesh, p, end, 5, Fade(Ink, opacity));
-                else RunMapInk.Line(mesh, p, end, next ? 5 : 3.5f, Fade(Ink, opacity * (next ? .94f : .5f)));
+                else if (seen) RunMapInk.Line(mesh, p, end, 6.5f, Fade(Ink, opacity));
+                else RunMapInk.Line(mesh, p, end, next ? 7 : 5, Fade(RouteInk, opacity * (next ? 1f : .72f)));
             }
             if (chosen && reach < 1 && reach > 0)
             {

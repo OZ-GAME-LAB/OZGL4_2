@@ -210,6 +210,7 @@ namespace OZGL4.BattleCore
             rolls = live.rolls;
             pickLinks = live.pickLinks;
             guarded = live.guarded;
+            woodUses = live.woodUses;
             swordBonus = live.swordBonus;
             twinBonus = live.twinBonus;
             flailBonus = live.flailBonus;

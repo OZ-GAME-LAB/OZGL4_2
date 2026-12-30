@@ -67,6 +67,7 @@ namespace GameLab.UI
         static readonly int Params=Shader.PropertyToID("_Flight"),
             Shape=Shader.PropertyToID("_GateSpec"), Accent=Shader.PropertyToID("_PulseSpec");
 
+        static readonly Color SpentTone = new(.54f,.53f,.53f,1);
         sealed class Stamp
         {
             readonly RawImage image;
@@ -155,7 +156,7 @@ namespace GameLab.UI
                 }
                 float age=reduced?2:Time.unscaledTime-changed;
                 if(kind==Mark.Spent)
-                    view.icon.color=Color.Lerp(original,new Color(.54f,.53f,.53f,1),Mathf.SmoothStep(0,1,age/.21f));
+                    view.icon.color=Color.Lerp(original,SpentTone,Mathf.SmoothStep(0,1,age/.21f));
                 var area=((RectTransform)view.transform).rect.size;
                 if (kind == Mark.Vine)
                 {
@@ -212,12 +213,47 @@ namespace GameLab.UI
         readonly Dictionary<BagItemView,Stamp> stars=new();
         readonly Dictionary<BagItemView,ManaCostBadge> prices=new();
         ManaCostBadge badgeTemplate;
+        readonly Dictionary<BagItem,int> shortOfMana=new();
+        Material unavailable;
+        bool checkMana;
 
-        void Price(BagItemView view,bool show,bool above)
+        // 비용 숫자를 꺼도 마나 부족은 구분한다. 턴 전환이나 연출 중에는 마지막으로 보인 마나를 따른다.
+        internal void ManaChanged() => checkMana=true;
+
+        internal void ReadMana(int slot)
+        {
+            if(!checkMana || pack==null)return;
+            checkMana=false;
+            shortOfMana.Clear();
+            foreach(var item in pack.Inventory.Items){
+                if(!ItemLinks.CanUse(item.Record) || pack.CoreOnly(item) || pack.IsBound(item))continue;
+                // 룰렛과 코어의 최저 비용, 각성, 보석 할인까지 실제 사용 판정과 맞춘다.
+                if(item.Record.category is ItemCategory.Consumable or ItemCategory.Gem)continue;
+                var plan=pack.Preview(item,slot);
+                if(plan.MissingMana>0)shortOfMana[item]=plan.cost;
+            }
+        }
+
+        // 사용 완료와 같은 밝기를 쓰되 완료 표식은 붙이지 않는다. 마나가 부족한 장비의 원화와 점유 칸만 무채색으로 보인다.
+        void Shade(BagItemView view,bool dim)
+        {
+            if(view.frame && view.frame.TryGetComponent<InventoryLining>(out var lining))
+                lining.SetUnavailable(dim);
+            if(dim){
+                if(!unavailable){
+                    unavailable=Ink();
+                    unavailable.SetVector(Params,new Vector4(-1,SpentTone.r,SpentTone.g,SpentTone.b));
+                }
+                if(view.icon.material!=unavailable)view.icon.material=unavailable;
+            }
+            else if(unavailable && view.icon.material==unavailable)view.icon.material=view.entry?.effect;
+        }
+
+        void Price(BagItemView view,bool show,bool above,int required=-1)
         {
             if(!show && prices.Count==0)return;
             prices.TryGetValue(view,out var price);
-            if(!show || view.entry.cost<0){
+            if(!show || (required<0 && view.entry.cost<0)){
                 if(price && price.gameObject.activeSelf)price.gameObject.SetActive(false);
                 return;
             }
@@ -241,7 +277,7 @@ namespace GameLab.UI
             int cost=view.entry.cost;
             if(view.entry.source is {} gear && !gear.Awakened && ItemLinks.Direct(gear))
                 cost=pack.ManaCost(gear);
-            price.Show(cost,at,scale,above);
+            price.Show(required>=0?required:cost,at,scale,above,required>=0);
         }
         Material echoInk,flightInk;
         BagItem traveller;
@@ -322,6 +358,7 @@ namespace GameLab.UI
             if(model==null || !view || !shader || !markTemplate || !flight || !echoBar)return;
             if(model!=pack)rollHeard=-1;
             pack=model;
+            checkMana=true;
             grid=view;
             root=owner;
             echoBar.material=echoInk=Ink();
@@ -385,8 +422,12 @@ namespace GameLab.UI
                 slots.TryGetValue(view,out var stamp);
                 stars.TryGetValue(view,out var star);
                 bool ready=visible && view.isActiveAndEnabled && item!=null;
-                bool priced=ready && root && root.ShowManaCosts && !showingRelay;
+                int required=-1;
+                bool dim=ready && !showingRelay && item!=PendingVine && shortOfMana.TryGetValue(item,out required) &&
+                    (!current.items.TryGetValue(item,out var mark) || mark.kind is not (Mark.Spent or Mark.Vine or Mark.Locked));
+                bool priced=ready && !showingRelay && (dim || root && root.ShowManaCosts);
                 bool occupied=priced && (current.items.ContainsKey(item) || current.lucky.ContainsKey(item));
+                Shade(view,dim);
                 if(!ready){
                     Price(view,false,false);
                     stamp?.Hide();
@@ -401,7 +442,7 @@ namespace GameLab.UI
                 if(id is 11018 or 11034 or 11030 or 11031 or 12010 or 13015 or 13016 or 13019 or 13020 or 13024)
                     view.Parts.Observe(view.entry,pack,casting,Reduced);
                 if(id==11034 && (view.Parts.Rolling || rollHeard!=pack.WagerRoll))priced=false;
-                Price(view,priced,occupied);
+                Price(view,priced,occupied,dim?required:-1);
                 if(!showingRelay && current.lucky.TryGetValue(item,out int count)){
                     if(star==null)stars.Add(view,star=new Stamp(markTemplate,Ink()));
                     star.Draw(view,new State(Mark.Lucky,count),current.items.ContainsKey(item),Reduced);
@@ -477,6 +518,10 @@ namespace GameLab.UI
             if(pack==null)return;
             PreviewChain(false);
             chainHints.Clear();
+            shortOfMana.Clear();
+            if(grid)foreach(var view in grid.Items)if(view)Shade(view,false);
+            if(unavailable)Object.Destroy(unavailable);
+            unavailable=null;
             if (rageBar) Object.Destroy(rageBar.gameObject);
             if (rageInk) Object.Destroy(rageInk);
             rageBar=null;

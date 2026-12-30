@@ -68,7 +68,9 @@ namespace GameLab.UI
             bag.grid.Chosen+=Choose;
             bag.grid.Inspected+=Inspect;
             Selected=preferred!=null && Model.Find(preferred.Uid)==preferred && (Spent || Eligible(preferred))?preferred:null;
-            if(Selected==null && !Spent && (!show.Run || preferred==null))foreach(var item in Model.Items)if(Eligible(item)){Selected=item;break;}
+            // 결과 미리보기에만 예시 장비를 채운다. 가방에서 직접 고른 대상은 유지한다.
+            if(owner.Current=="forge/done" && Selected==null && !Spent)
+                foreach(var item in Model.Items)if(Eligible(item)){Selected=item;break;}
             resultSample=owner.Current=="forge/done" && Selected!=null;
             if(resultSample){Complete(gold);return;}
             RefreshGrid();
@@ -151,7 +153,9 @@ namespace GameLab.UI
                 if(ItemLinks.CanEnhance(entry.Record) && entry.Enhancement>=Limit)capped=true;
             }
             card.caption.text="";
-            description.text=has?ItemText.Rule(item):"";
+            bool waiting=canChoose && !Spent && !has;
+            portrait.enabled=!waiting;
+            description.text=has?ItemText.Rule(item):waiting?"왼쪽 가방에서 장비나 보석을\n하나 골라 주세요.":"";
             int rank=DisplayRank;
             card.Progress(rank,has?Limit:0,show.root.reduceMotion || remaining<=0);
             bool max=has && rank>=Limit;
@@ -189,20 +193,24 @@ namespace GameLab.UI
                 card.title.text=canChoose?"장비 선택":capped?"모든 장비가 최대 단계예요":"강화할 장비가 없어요";
             }
             bool poor=compare && balance<Price;
-            card.note.text=!has?(canChoose?"마력을 부여할 장비를 골라 주세요.":capped?"새 장비나 보석을 골라 주세요.":Model.Items.Count>0?"마력을 부여할 수 있는 장비가 없어요.":"가방에 장비나 보석을 넣어 주세요."):poor?$"골드가 {Price-balance} G 부족해요.":
+            card.note.text=!has?(canChoose?"장비를 고르면 마력 부여 전후의 효과를 비교할 수 있어요.":capped?"새 장비나 보석을 골라 주세요.":Model.Items.Count>0?"마력을 부여할 수 있는 장비가 없어요.":"가방에 장비나 보석을 넣어 주세요."):poor?$"골드가 {Price-balance} G 부족해요.":
                 resultSample?"부여 완료   ·   미리보기":busy?$"부여 성공    ·    잔액  {balance} G":max?"다른 장비를 골라 보세요.":
                 $"부여 후 잔액   <color=#FFDD98>{balance-Price} G</color>";
-            submit.texts[0].text=!has?"부여 불가":max?"최대 단계":busy?"부여 완료":$"{Price} G　마력 부여";
+            submit.texts[0].text=!has?(canChoose?"마력 부여":"부여 불가"):max?"최대 단계":busy?"부여 완료":$"{Price} G　마력 부여";
             submit.control.button.interactable=compare && !poor;
             if(UsesAttempts){
                 int left=Attempts;
                 string kind=has ? card.category.text+"   <color=#987952>·</color>   " : "";
                 card.category.text=$"{kind}<link=enchant>마력 부여 {left}회</link>";
                 submit.control.button.interactable=compare && left>0;
-                submit.texts[0].text=busy?"부여 완료":left==0?"횟수 소진":max?"최대 단계":has?"마력 부여":"부여 불가";
+                submit.texts[0].text=busy?"부여 완료":left==0?"횟수 소진":max?"최대 단계":has || canChoose?"마력 부여":"부여 불가";
                 if(left==0 && !has){card.title.text="마력 부여를 마쳤어요.";card.note.text="지도로 돌아가세요.";}
                 if(has)card.note.text=busy?"장비에 마력을 부여했어요.":left==0?"이곳에서 마력 부여를 마쳤어요.":
                     max?"다른 장비를 골라 보세요.":"마력을 부여하면 이곳에서 휴식할 수 없어요.";
+            }
+            if(waiting && show.Run){
+                card.caption.text="";
+                card.note.text="마력을 부여하면 이곳에서 휴식할 수 없어요.";
             }
             submit.control.Refresh();
             if(!Busy && (Spent || resultSample))

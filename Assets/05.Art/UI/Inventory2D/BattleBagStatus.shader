@@ -66,6 +66,7 @@ Shader "GameLab/UI/BattleBagStatus"
              float2 d=abs(p)-float2(w,h)+r;
              return length(max(d,0))+min(max(d.x,d.y),0)-r;
             }
+            sampler2D _MainTex;
             half4 frag(F f):SV_Target{
              float2 wh=_GateSpec.xy;
              float2 p=(f.uv.xy-.5)*wh;
@@ -74,7 +75,12 @@ Shader "GameLab/UI/BattleBagStatus"
              float3 inkDark=float3(.085,.046,.036),gold=float3(1,.835,.53),whiteHot=float3(1,.954,.82);
              float a=saturate(age*5);
              float beat=4*a*(1-a);
-             if(m>8.5){
+             // The mana shortfall material uses the original icon UVs and the spent-item tint.
+             if(m<-.5){
+                half4 art=tex2D(_MainTex,f.uv.xy);
+                half gray=dot(art.rgb,half3(.24,.65,.11));
+                o=half4(gray*_Flight.yzw*f.color.rgb*art.a,art.a);
+             }else if(m>8.5){
                 float d=length(p);
                 cover(o,inkDark,ink(d-10));
                 cover(o,brass((p.y-p.x)*.09),ink(d-9));
