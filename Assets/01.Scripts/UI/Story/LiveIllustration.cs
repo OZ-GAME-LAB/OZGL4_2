@@ -194,6 +194,48 @@ namespace GameLab.Illustrations
                     return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 864, 480, 60, true, true)
                                    : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1080, 600, 60, true, true);
                 }
+                case "Adventurer":
+                {
+                    CheckTexture(template, "_Joints");
+                    int[] patches = { 1, 55, 55, 2, 31, 67, 3, 19, 32, 4, 36, 37, 5, 49, 41, 6, 43, 38, 7, 16, 24, 8, 3, 7, 9, 28, 31, 10, 31, 28, 11, 34, 34, 12, 23, 34, 13, 23, 14, 14, 3, 4, 30, 1, 1, 31, 1, 1, 32, 1, 1, 33, 1, 1, 60, 1, 1, 61, 1, 1, 62, 1, 1, 63, 1, 1, 64, 1, 1, 65, 1, 1, 66, 1, 1, 67, 1, 1, 68, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 819, 1229, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1024, 1536, 60, true, true);
+                }
+                case "Clockwork":
+                {
+                    CheckTexture(template, "_Joints");
+                    int[] patches = { 1, 57, 72, 2, 42, 46, 3, 20, 34, 4, 38, 40, 5, 24, 21, 6, 20, 19, 7, 9, 16, 8, 7, 12, 9, 23, 19, 10, 12, 12, 11, 14, 29, 12, 43, 34, 13, 8, 11, 14, 32, 29, 15, 39, 35, 16, 17, 21, 17, 10, 18, 30, 1, 1, 31, 1, 1, 32, 1, 1, 33, 1, 1, 60, 1, 1, 61, 1, 1, 62, 1, 1, 63, 1, 1, 64, 1, 1, 65, 1, 1, 66, 1, 1, 67, 1, 1, 68, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 819, 1229, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1024, 1536, 60, true, true);
+                }
+                case "Spellblade":
+                {
+                    CheckTexture(template, "_Joints");
+                    int[] patches = { 1, 1, 1, 2, 19, 26, 3, 60, 88, 4, 32, 52, 5, 46, 53, 6, 20, 30, 7, 1, 1, 8, 46, 55, 9, 54, 43, 10, 65, 59, 11, 36, 40, 12, 23, 20, 13, 38, 42, 14, 10, 12, 16, 8, 18, 17, 8, 17, 15, 41, 62, 20, 1, 1, 21, 5, 64, 22, 5, 64, 23, 5, 64, 24, 5, 64, 25, 5, 64, 26, 1, 1, 27, 96, 3, 28, 96, 3, 29, 96, 3, 30, 1, 1, 40, 1, 1, 41, 1, 1, 42, 1, 1, 43, 1, 1, 44, 1, 1, 45, 1, 1, 46, 1, 1, 47, 1, 1, 48, 1, 1, 49, 1, 1, 50, 1, 1, 51, 1, 1, 52, 1, 1, 53, 1, 1, 54, 1, 1, 55, 1, 1, 56, 1, 1, 57, 1, 1, 58, 1, 1, 59, 1, 1, 60, 1, 1, 61, 1, 1, 62, 1, 1, 63, 1, 1, 64, 1, 1, 65, 1, 1, 66, 1, 1, 67, 1, 1, 68, 1, 1, 69, 1, 1, 70, 1, 1, 71, 1, 1, 72, 1, 1, 73, 1, 1, 80, 1, 1, 81, 1, 1, 82, 1, 1, 83, 1, 1, 84, 1, 1, 85, 1, 1, 86, 1, 1, 87, 1, 1, 88, 1, 1, 89, 1, 1, 90, 1, 1, 91, 1, 1, 92, 1, 1, 93, 1, 1, 94, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 819, 1229, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1024, 1536, 60, true, true);
+                }
+                case "Lucia":
+                {
+                    CheckTexture(template, "_Joints");
+                    int[] patches = { 1, 35, 54, 2, 59, 60, 3, 48, 55, 4, 33, 64, 5, 34, 43, 6, 37, 48, 7, 22, 30, 8, 7, 37, 9, 14, 22, 10, 38, 52, 11, 26, 44, 12, 36, 26, 13, 42, 35, 14, 36, 23, 15, 30, 38, 16, 45, 42, 17, 24, 27, 18, 19, 25, 19, 21, 29, 20, 7, 26, 21, 36, 40, 30, 1, 1, 31, 1, 1, 32, 1, 1, 33, 1, 1, 34, 1, 1, 35, 1, 1, 36, 1, 1, 37, 1, 1, 38, 1, 1, 39, 1, 1, 40, 1, 1, 41, 1, 1, 42, 1, 1, 43, 1, 1, 44, 1, 1, 45, 1, 1, 46, 1, 1, 47, 1, 1, 60, 1, 1, 61, 1, 1, 62, 1, 1, 63, 1, 1, 64, 1, 1, 65, 1, 1, 66, 1, 1, 67, 1, 1, 68, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 819, 1229, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1024, 1536, 60, true, true);
+                }
+                case "Berserker":
+                {
+                    CheckTexture(template, "_Joints");
+                    int[] patches = { 1, 35, 51, 2, 52, 43, 3, 39, 57, 4, 39, 61, 5, 22, 38, 6, 24, 43, 7, 14, 21, 8, 3, 3, 9, 4, 6, 10, 35, 37, 11, 21, 22, 12, 50, 29, 13, 15, 22, 14, 10, 11, 15, 22, 14, 16, 23, 14, 17, 12, 16, 18, 27, 23, 19, 37, 25, 30, 1, 1, 31, 1, 1, 32, 1, 1, 33, 1, 1, 60, 1, 1, 61, 1, 1, 62, 1, 1, 63, 1, 1, 64, 1, 1, 65, 1, 1, 66, 1, 1, 67, 1, 1, 68, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 819, 1229, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1024, 1536, 60, true, true);
+                }
+                case "Kunoichi":
+                {
+                    CheckTexture(template, "_Joints");
+                    int[] patches = { 1, 63, 70, 2, 49, 24, 3, 61, 32, 4, 33, 55, 5, 28, 31, 6, 34, 36, 7, 39, 54, 8, 30, 36, 9, 28, 14, 10, 17, 32, 11, 4, 6, 12, 16, 19, 13, 24, 42, 14, 4, 6, 15, 30, 14, 16, 16, 18, 17, 33, 26, 18, 33, 31, 19, 35, 34, 30, 1, 1, 31, 1, 1, 32, 1, 1, 60, 1, 1, 61, 1, 1, 62, 1, 1, 63, 1, 1, 64, 1, 1, 65, 1, 1, 66, 1, 1, 67, 1, 1, 68, 1, 1, 69, 1, 1, 70, 1, 1, 71, 1, 1 };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 819, 1229, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1024, 1536, 60, true, true);
+                }
                 default: throw new ArgumentOutOfRangeException(nameof(id));
             }
         }
