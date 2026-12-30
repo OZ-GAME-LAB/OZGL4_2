@@ -19,25 +19,30 @@ namespace GameLab.UI
         Color normal;
         public void Denied(){if(shortage<=0)normal=count.color;shortage=.48f;}
         void OnDisable(){if(shortage>0)count.color=normal;shortage=0;}
+        // 전투 계산은 적 모션보다 먼저 끝난다. 내 턴 배너에서 실제 남은 마나를 다시 받는다.
+        internal bool PendingTurn {get;set;}
         public void Display(int value,int limit,int reserve=0){
+            if(PendingTurn)return;
             pulse=Value==value&&Reserved==reserve?0:1;
             Limit=Mathf.Max(1,limit);Value=Mathf.Clamp(value,0,Limit);Reserved=Mathf.Clamp(reserve,0,Value);
             count.text=(Reserved>0?Value+" → "+(Value-Reserved):Value.ToString())+" / "+Limit;
-            count.rectTransform.sizeDelta=new Vector2(108f,22.8f);
+            count.rectTransform.sizeDelta=new Vector2(108f,27f);
             count.rectTransform.anchoredPosition=new Vector2(262.8f,-11.4f);
-            count.fontSize=Reserved>0?15.6f:18f;
+            count.fontSize=Reserved>0?17f:21f;
             bool bar=Limit>pips.Length;
             large.SetActive(bar);
             gauge.rectTransform.sizeDelta=new Vector2(141.6f*(Value-Reserved)/Limit,8.4f);
             heldGauge.rectTransform.sizeDelta=new Vector2(141.6f*Value/Limit,8.4f);
-            float gap=Mathf.Min(22.8f,177.6f/Limit);
+            float gap=Mathf.Min(26.5f,177.6f/Limit);
+            float scale=Mathf.Clamp(gap/22.8f,1,1.16f);
             for(int i=0;i<pips.Length;i++){
                 var pip=pips[i];bool active=!bar&&i<Limit;
                 pip.gameObject.SetActive(active);if(!active)continue;
                 pip.rectTransform.anchoredPosition=new Vector2((i-(Limit-1)*.5f)*gap-(Reserved>0?20.4f:0),0);
-                pip.rectTransform.sizeDelta=i>=Value-Reserved?new Vector2(21.6f,20.4f):new Vector2(36f,34.8f);
+                pip.rectTransform.sizeDelta=scale*(i>=Value-Reserved?new Vector2(21.6f,20.4f):new Vector2(36f,34.8f));
                 pip.sprite=i>=Value?empty:i>=Value-Reserved?held:full;
                 halos[i].enabled=i<Value;
+                if(i>=Value)pip.rectTransform.localScale=Vector3.one;
             }
         }
         public void Tick(float time,float dt,bool reduce){
@@ -48,13 +53,14 @@ namespace GameLab.UI
             pulse=Mathf.Max(0,pulse-dt/style.feedback.glintDuration);
             if(large.activeSelf)return;
             for(int i=0;i<Value;i++){
-                float wave=.5f+.5f*Mathf.Sin(time*6.283f/style.feedback.manaBreath-i*.88f);
                 bool preview=i>=Value-Reserved;
-                float a=reduce?.12f:.08f+.12f*wave+.18f*pulse;
-                Color color=preview?style.theme.brass:style.theme.mana;color.a=a;
-                halos[i].color=color;
-                float scale=reduce?1:1+.065f*pulse+(preview?.05f*wave:0);
-                pips[i].rectTransform.localScale=Vector3.one*scale;
+                // 보석의 윤곽은 고정한다. 예약된 칸은 기존 황동색을 유지한다.
+                Color color=preview?style.theme.brass:style.theme.mana;
+                color.a=preview?.16f:.045f+(reduce?0:.055f*pulse);
+                var halo=halos[i];
+                halo.color=color;
+                halo.rectTransform.localScale=Vector3.one*(preview?1f:.81f);
+                pips[i].rectTransform.localScale=Vector3.one;
             }
         }
     }

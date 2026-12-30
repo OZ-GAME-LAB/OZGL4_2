@@ -129,7 +129,7 @@ namespace GameLab.UI
             if(!presenting && PlayerReady && grid)
             {
                 var mana=status.panel.bag.mana;
-                if(!mana || (!player || mana.Value==player.CurrentMp))
+                if(!mana || !mana.PendingTurn && (!player || mana.Value==player.CurrentMp))
                     status.bagStatus.ReadMana(selected);
             }
             status.bagStatus.Tick(grid && grid.isActiveAndEnabled && !status.panel.bag.Folded,

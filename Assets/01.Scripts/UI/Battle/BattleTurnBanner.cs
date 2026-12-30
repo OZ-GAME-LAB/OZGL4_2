@@ -26,6 +26,7 @@ namespace GameLab.UI
         BattleController battle;
         BattleHud hud;
         UiControl endTurn;
+        ManaStrip mana;
         int damage;
         int enemyTurn;
         internal bool ShowingEnemy => enemyTurn > 0;
@@ -49,6 +50,7 @@ namespace GameLab.UI
             root=owner;
             hud=panel.battle;
             endTurn=panel.bag.action;
+            mana=panel.bag.mana;
             stamp=panel.Find("hud_turn-stamp_0").texts;
             if(!foil){
                 foil=new Material(shader){name="Turn illumination"};
@@ -70,6 +72,8 @@ namespace GameLab.UI
             opening = false;
             if (compass) compass.Hide();
             if(opacity)opacity.alpha=0;
+            if(mana)mana.PendingTurn=false;
+            mana=null;
             if(ShowingEnemy)ResetActions();
             enemyTurn=0;
             reveal=announced=false;
@@ -86,6 +90,7 @@ namespace GameLab.UI
             if(!actors || !actors.Tracks(battle))damage+=step.PlayerDamage;
             if(enemyTurn==battle.Turn)return;
             enemyTurn=battle.Turn;
+            if(mana)mana.PendingTurn=true;
             hud.Guide?.EnemyResult(true,0);
             endTurn.button.interactable=false;
             endTurn.gameObject.SetActive(false);
@@ -138,8 +143,9 @@ namespace GameLab.UI
                !battle.Finished && elapsed>=Life && (!actors || !actors.PlayingActions && !WaitingForImpact)){
                 enemyTurn=0;
                 ResetActions();
-                PlayerReady?.Invoke();
                 Show(false);
+                if(mana)mana.PendingTurn=false;
+                PlayerReady?.Invoke();
             }
             if(!announced){
                 stamp[0].text=$"TURN {(enemyTurn>0?enemyTurn:battle.Turn):00}";

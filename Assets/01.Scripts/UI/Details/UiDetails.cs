@@ -77,6 +77,7 @@ namespace GameLab.UI.Details
             hud.PlateFinish = sheen;
             WhenCreated(() => hud.Readout, body => GuardTransition(hud, body));
             OpenClasp(Run.battlePanel.bag);
+            ManaLight(Run.battlePanel.bag.mana);
             SetExample(showcase.inventory);
             TrayHint(showcase.inventory);
             WindBowPath(showcase.inventory);
@@ -174,6 +175,88 @@ namespace GameLab.UI.Details
             temporaryArt.Clear();
             materials.Clear();
             attached.Clear();
+        }
+
+        // 보석의 면을 따라 짧은 반사광만 이동한다. 한 번에 한 알만, 잔여 마나 안에서 고른다.
+        void ManaLight(ManaStrip strip)
+        {
+            var shine = Accent(strip.transform, "Mana facets", 320, 58, (m, t) =>
+            {
+                int filled = strip.Value - strip.Reserved;
+                if (strip.large.activeSelf || filled <= 0) return;
+                float span = filled == 1 ? 2.68f : 1.34f;
+                int beat = Mathf.FloorToInt(Time.unscaledTime / span);
+                int active = (beat + (filled > 2 ? beat / filled : 0)) % filled;
+                // 반사 위치와 빛이 머무는 시간을 조금씩 바꾼다. 여러 알이 한꺼번에 밝아지지 않는다.
+                float seed = Mathf.Repeat(beat * .618034f, 1);
+                float age = Time.unscaledTime - beat * span - .39f * seed;
+                float u = Mathf.Clamp01(age / (.54f + .31f * seed));
+                for (int i = 0; i < filled; i++)
+                {
+                    var stone = strip.pips[i].rectTransform;
+                    var at = m.rectTransform.InverseTransformPoint(stone.TransformPoint(stone.rect.center));
+                    float r = stone.rect.width * .231f;
+                    GemFacet(m, at, r, !Calm && i == active ? u : 1, seed);
+                }
+            });
+            int current = -1, held = -1, max = -1;
+            bool still = false;
+            Listen(strip, opened =>
+            {
+                if (!opened && Calm && still && current == strip.Value && held == strip.Reserved && max == strip.Limit) return;
+                current = strip.Value;
+                held = strip.Reserved;
+                max = strip.Limit;
+                still = Calm;
+                bool active = !strip.large.activeSelf && current > held;
+                shine.Show(active);
+                if (active) shine.SetVerticesDirty();
+            });
+        }
+
+        static void GemFacet(Inlay m, Vector2 c, float r, float phase, float seed)
+        {
+            var deep = new Color32(16, 73, 97, 249);
+            var sea = new Color32(23, 136, 161, 248);
+            var tide = new Color32(45, 190, 206, 246);
+            var mist = new Color32(152, 234, 232, 249);
+            var ice = new Color32(228, 255, 251, 255);
+            var top = c + At(0, r);
+            var bottom = c - At(0, r);
+            var left = c - At(r, 0);
+            var right = c + At(r, 0);
+            var a = c + At(-.09f, .53f) * r;
+            var b = c + At(.50f, .06f) * r;
+            var f = c + At(-.54f, .04f) * r;
+            var g = c + At(.02f, -.48f) * r;
+            m.Quad(left, top, a, f, tide, ice, mist, ice);
+            m.Quad(top, right, b, a, mist, deep, sea, tide);
+            m.Quad(right, bottom, g, b, sea, mist, tide, deep);
+            m.Quad(bottom, left, f, g, mist, deep, sea, deep);
+            m.Quad(f, a, b, g, sea, tide, tide, mist);
+            m.Line(left, top, .92f, mist, ice);
+            m.Line(top, right, .8f, ice, sea);
+            m.Line(bottom, right, .85f, mist, tide);
+            if (phase <= 0 || phase >= 1) return;
+            float flash = Rise(phase);
+            float light = flash * flash * (.78f + .22f * seed);
+            m.Quad(f, a, b, g, Fade(ice, .06f * light), Fade(ice, .49f * light), Fade(ice, .23f * light), Fade(ice, 0));
+            var p = seed < .68f
+                ? Vector2.Lerp(left, top, .24f + .55f * Ease(phase))
+                : Vector2.Lerp(right, top, .36f + .46f * Ease(phase));
+            float focus = light * light;
+            m.Glow(p.x, p.y, r * .88f, r * .83f, ice, .55f * light);
+            float ray = r * (.38f + .65f * light);
+            var hot = Fade(Color.white, focus);
+            var end = Fade(ice, 0);
+            for (int i = -1; i <= 1; i += 2)
+            {
+                var h = At(ray * i, (.22f - .38f * seed) * ray * i);
+                var v = Vector2.Perpendicular(h) * .79f;
+                m.Quad(p - v * .127f, p + h, p + v * .127f, p, hot, end, hot, hot);
+                m.Quad(p - h * .12f, p + v, p + h * .12f, p, hot, end, hot, hot);
+            }
+            m.Glow(p.x, p.y, 2.3f, 2.3f, Color.white, light);
         }
 
         T Screen<T>()
