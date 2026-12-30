@@ -60,7 +60,7 @@ namespace GameLab.UI
             {
                 var pick = picks[i];
                 float lift = Mathf.Sin(clock * 2 + i * 1.7f);
-                bool alive = pick.button.interactable;
+                bool alive = pick.button.interactable || e.kind == Well && pick.light.enabled;
                 float target = pick.light.enabled ? 1.085f : 1;
                 Scale(pick.art, Mathf.Lerp(pick.art.transform.localScale.x, target, Time.unscaledDeltaTime * 12));
                 pick.art.rectTransform.anchoredPosition = new Vector2(0, alive ? lift * 5 + (pick.light.enabled ? 10 : 0) : -12);
@@ -135,6 +135,11 @@ namespace GameLab.UI
             var start = Focus();
             // 한 번 뽑은 결과를 연출에서 공개한다. 재생 중에는 추가로 추첨하지 않는다.
             e.Resolve(second, Bag, run.player, run.combat.Gold);
+            if (LeavingWell)
+            {
+                yield return Depart();
+                yield break;
+            }
             if (forge && second)
             {
                 var id = e.chosen;
@@ -211,7 +216,11 @@ namespace GameLab.UI
                 }
             });
             chewing = false;
-            if (toss) coin.gameObject.SetActive(false);
+            if (toss)
+            {
+                coin.gameObject.SetActive(false);
+                Tilt(lamps[held].art, 0);
+            }
             if ((toss || forge) && backdrop.TryGetComponent<LivingBackdrop>(out var painting))
                 painting.Respond(start.x, 1);
             if (eat)
@@ -238,7 +247,7 @@ namespace GameLab.UI
                 Thread when e.lost => "…내 실밥은 멀쩡하지?",
                 Thread when !e.done => "더 당겨 볼 거야?",
                 Well when e.lost => "저기 하나만 남았네…",
-                Well when !e.done => "방금 저쪽에서 소리 났어!",
+                Well when !e.done => e.CanThrow(run.combat.Gold) ? "저건 가짜였네." : "금화가 모자라네.",
                 Enchant => "이제 좀 든든한데?",
                 _ => e.jackpot ? "우와! 이거 진짜 우리 거야?" : "여기 잘 넣어 둘게."
             });

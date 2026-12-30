@@ -31,15 +31,27 @@ namespace GameLab.UI.Details
             });
             Place(ledgerShade, 1245, 805, 1030, 99);
             ledgerShade.transform.SetSiblingIndex(road.terms.transform.GetSiblingIndex());
+            var price = Accent(road.terms.transform.parent, "Wishing gold", 336, 111, (m, t) =>
+            {
+                m.Glow(0, 0, 154, 55, new Color32(12, 18, 34, 243));
+                m.Glow(-91, 0, 51, 51, Amber, .36f);
+                m.Ring(-91, 0, 36, 36, 1.2f, Honey, .76f);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    m.Rule(44 + 71 * s, -20, 36, Amber, .8f);
+                    m.Bead(44 + 50 * s, -20, 2.65f, Honey);
+                }
+            });
+            Place(price, 1050, 690, 336, 111);
+            price.transform.SetAsFirstSibling();
             float span = 0;
-            var payout = Accent(page, "Returned coins", 752, 144, (m, t) =>
+            var payout = Accent(page, "Well result", 752, 144, (m, t) =>
             {
                 m.Glow(0, 0, 376, 72, new Color32(5, 15, 38, 255));
                 m.Glow(0, 0, 257, 52, new Color32(6, 16, 39, 255), .87f);
                 GiltEnds(m, 0, span + 72, 126, new Color32(238, 204, 139, 202));
             });
-            Place(payout, 1245, 571, 752, 144);
-            var coin = Badge(page, "Remaining gold", road.purse.texture, 49, 49);
+            Place(payout, 1245, 601, 752, 144);
             var tokens = road.kept;
             var prizes = road.possible;
             var fields = new[]
@@ -124,7 +136,7 @@ namespace GameLab.UI.Details
 
                     m.Ring(0, y - 4, focus ? 87 : 66, 6, 1.22f, Moon, .75f * reflection, .52f, .46f);
                     m.Ring(-3, y - 4, focus ? 82 : 59, 4, .91f, Cool, .58f * reflection, .07f, .29f);
-                    if (!focus)
+                    if (!focus && !warm[n])
                         return;
                     m.Ring(0, y - 4, 59 + 47 * Ease(f), 5 + 6 * Ease(f), 1.43f, Moon, .91f * Rise(f), .38f, .61f);
                     m.Ring(0, y - 3, 38 + 47 * Ease(f), 4 + 5 * Ease(f), 1.14f, Cool, .88f * Rise(f), .08f, .48f);
@@ -189,15 +201,15 @@ namespace GameLab.UI.Details
                 }
 
                 road.terms.color = new Color32(255, 232, 177, 255);
-                Place(road.terms, 1245, 805, 1006, 45);
+                Place(road.terms, 1245, 590, 1006, 45);
                 Fit(road.terms, 23, 19);
                 // The current game's coin flight starts at this point.
                 Place(road.purse, 959, 690, 77, 77);
-                float keep = 1073;
+                float keep = 1094;
                 Place(tokens.caption, keep, 664, 205, 40);
                 Place(tokens.name, keep, 710, 215, 46);
                 Fit(tokens.caption, 22, 18);
-                Fit(tokens.name, 30, 23);
+                Fit(tokens.name, 36, 27);
                 Place(prizes.first, 1288, 688, 76, 103);
                 Place(prizes.second, 1351, 688, 57, 85);
                 float reward = 1559;
@@ -222,7 +234,7 @@ namespace GameLab.UI.Details
                 int alive = 0, choice = -1;
                 if (!Calm && cord.isActiveAndEnabled)
                     cord.SetVerticesDirty();
-                bool done = road.collect.gameObject.activeSelf;
+                bool done = road.summary.gameObject.activeSelf;
                 for (int i = 0; i < 4; i++)
                 {
                     if (lamps[i].button.interactable)
@@ -234,33 +246,22 @@ namespace GameLab.UI.Details
                 if (open || choice != selected || alive != previousMask || wasDone != done)
                 {
                     start = Time.unscaledTime;
-                    int vanished = open || done ? 0 : previousMask & ~alive;
+                    int vanished = open || done ? 0 : previousMask & ~alive & (1 << road.ActiveEvent.chosen);
                     selected = choice;
                     previousMask = alive;
                     wasDone = done;
                     if (open || arranged == done)
                         Arrange(!done);
-                    bool cash = done && !road.ActiveEvent.jackpot;
+                    bool missed = done && road.ActiveEvent.lost;
                     road.note.color = new Color32(255, 231, 196, 255);
-                    road.summary.color = cash ? new Color32(255, 226, 166, 255) : resultColor;
+                    road.summary.color = missed ? new Color32(255, 226, 166, 255) : resultColor;
                     ledgerShade.Show(arranged);
-                    payout.Show(cash);
-                    Set(coin, cash);
-                    if (cash)
+                    price.Show(arranged);
+                    payout.Show(missed);
+                    if (missed)
                     {
                         span = road.summary.GetPreferredValues(road.summary.text).x * .5f;
                         payout.SetVerticesDirty();
-                        coin.texture = road.purse.texture;
-                        coin.uvRect = road.purse.uvRect;
-                        Place(coin, 1245 + 32 - span - 46, 571, 49, 49);
-                    }
-                    if (arranged)
-                    {
-                        var source = road.ActiveEvent;
-                        int next = Mathf.Max(0, source.Purse - source.NextCost);
-                        prizes.caption.text = "불이 붙으면";
-                        if (next > 0)
-                            prizes.name.text += $"   +   <color=#FFD587><size=126%>{next} G</size></color>";
                     }
 
                     for (int i = 0; i < 4; i++)
@@ -302,12 +303,15 @@ namespace GameLab.UI.Details
                     if (warm[j] != hot)
                     {
                         warm[j] = hot;
+                        if (arranged && pick.button.interactable)
+                            pick.label.text = hot ? $"{road.ActiveEvent.NextCost} G" : "";
                         water[j].SetVerticesDirty();
                     }
                 }
             }, () =>
             {
                 ledgerShade.Show(false);
+                price.Show(false);
                 road.note.color = hintColor;
                 road.summary.color = resultColor;
             });

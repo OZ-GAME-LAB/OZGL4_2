@@ -193,17 +193,10 @@ namespace GameLab.UI
                 }
                 Star(vh, last, 16 + 7 * Mathf.Sin(5 * t), Color.white);
             }
-            if (!result && kind == RoadKind.Well)
-            {
-                var p = new Vector2(at.x, 566);
-                Line(vh, p - Vector2.right * 109, p, 2, Fade(Gold, 0), Gold);
-                Line(vh, p + Vector2.right * 109, p, 2, Fade(Gold, 0), Gold);
-                Star(vh, p, 11, Color.white);
-            }
             if (kind == RoadKind.Sign) SealLight(vh);
-            else if (!result)
+            else if (!result && kind != RoadKind.Well)
             {
-                var p = at + Polar(t * .86f) * (kind == RoadKind.Well ? 64 : 83);
+                var p = at + Polar(t * .86f) * 83;
                 Star(vh, p, 10 + 9 * Mathf.Sin(t * 3), Fade(Color.white, .86f));
             }
             float age = elapsed / .94f;
