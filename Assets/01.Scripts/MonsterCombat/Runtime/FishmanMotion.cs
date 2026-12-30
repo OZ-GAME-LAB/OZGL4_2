@@ -12,6 +12,8 @@ namespace OZGL4.Monsters
     public sealed class FishmanMotion : MonoBehaviour
     {
         [SerializeField] FishmanArt art;
+        [SerializeField] FishmanPosture customPose;
+        FishmanPosture activePose;
         [SerializeField] Material mendCurrent;
         [SerializeField] Material marshDust;
         [SerializeField] FishmanTide tide;
@@ -41,6 +43,7 @@ namespace OZGL4.Monsters
         [SerializeField, Range(0, 1)] float slingDrive;
         [Tooltip("투척 직전 앞발의 딛기와 투척 후 뒷발 발끝 밀기입니다.")]
         [SerializeField, Range(0, 1)] float lanceStride;
+        [SerializeField, Min(.01f)] float castRangeScale = 1f;
         [SerializeField, Range(0,2)] int releaseStyle;
         [Tooltip("가시복 몸통박치기와 가시 방어의 디딤과 관성입니다.")]
         [SerializeField,Range(0,1)] float rushWeight;
@@ -281,6 +284,8 @@ namespace OZGL4.Monsters
             else if (Javelin) stance.Stride = .026f;
             else if (Inflating) stance.Stride = .041f;
             hands = FishmanHands.Bind(view.Model, groundGear: true);
+            activePose = customPose != null && customPose.Bind(view.Model.transform, view.Facing, style, scale)
+                ? customPose : null;
             breathStart = Time.time - index * .43f;
             // 물방울은 손 장비와 달리 모델 아래에서 독립적으로 날아가는 시전 소품이다.
             if (projectile && art.prepareFrame > 0)
@@ -316,6 +321,7 @@ namespace OZGL4.Monsters
             stance?.ResetDisplay();
             stance = null;
             hands = null;
+            activePose = null;
             held = releaseHold = letGo = watch = 0;
             projectileReleased = false;
             if (droplet) droplet.enabled = true;
@@ -350,6 +356,9 @@ namespace OZGL4.Monsters
             recipient = ally ? ally.transform : null;
             Vector3 delta = Local(recipient ? recipient.position : stage.player.position);
             float distance = new Vector2(delta.x, delta.z).magnitude;
+            // 체형 축소로 같은 편성에서 투창의 근거리/원거리 클립이 뒤바뀌지 않게 한다.
+            // Local의 실제 이동량은 원래 단위로 유지한다.
+            if (Javelin) distance *= castRangeScale;
             take = art.attack;
             if (action == Key.Heal && recipient)
                 take = delta.x < 0 ? art.reverse : art.special;
@@ -366,6 +375,7 @@ namespace OZGL4.Monsters
                 contact = null;
                 return;
             }
+            activePose?.Begin(view, take);
             ReadReturn();
             paired = twice;
             first = linked = false;
@@ -493,6 +503,7 @@ namespace OZGL4.Monsters
             }
             if (interrupted)
             {
+                activePose?.Reset();
                 // 소품은 바로 감추고, 피격 클립으로 넘어가는 동안 팔의 보정만 풀어 준다.
                 if (ready > 0) letGo = HoldWeight;
                 if (letGo > 0 && !view.IsGroggy && !view.Dying)
@@ -530,6 +541,15 @@ namespace OZGL4.Monsters
             }
             if (!(Playing && Inflating && take.contact>=0 && last>take.contact-44 && last<take.contact))
                 hands?.KeepAbove(stage.GroundAt(view.Facing.position), Playing && projectileReleased);
+            if (activePose != null && !view.Dying)
+            {
+                activePose.Apply(Time.deltaTime, art, take, last, tip, hands);
+                if ((style == Move.Hit || style == Move.Double) && Playing && marshDust)
+                {
+                    if (!tideCamera || !tideCamera.isActiveAndEnabled) tideCamera = Camera.main;
+                    activePose.Silt(last, effects, marshDust, tideCamera, stage);
+                }
+            }
             if (inhale > 0)
             {
                 // 치유 대상은 시전자 쪽으로 돌지 않고 가슴만 살짝 들어 올린다.
@@ -594,6 +614,12 @@ namespace OZGL4.Monsters
                 : hands.Cup(view.Facing, projectile, Breath, weight * poseWeight, cupWidth);
             if (visible && (!Casting || frame < 0 || frame <= take.release))
             {
+                if (Casting && activePose != null)
+                {
+                    float hold = frame < 0 ? 1 : 1 - Mathf.SmoothStep(0, 1,
+                        Mathf.InverseLerp(art.prepareFrame, take.release - 2, frame));
+                    shift += activePose.Cradle(projectile.position + shift, hold * weight);
+                }
                 projectile.position += shift;
                 float flow = Breath * 1.8f;
                 float pulse = (Casting ? .074f : .12f) * Mathf.Sin(flow - .6f) * weight;
@@ -1024,11 +1050,14 @@ namespace OZGL4.Monsters
                 poseFrame += .52f*Beat(stoneAge,-28,-21,-13) + .94f*Beat(stoneAge,-14,-8,0)
                             - 1.2f*Beat(stoneAge,0,7,16);
             }
+            float fromGuard = at < blendIn ? GuardWeight(guardedStart) : 0;
+            var travelClip = fromGuard > 0 ? art.special.clip : null;
+            float travelTime = art.guardFrame / FishmanArt.FramesPerSecond;
+            activePose?.Travel(take, at, travel, ref path, ref travelClip, ref travelTime, ref fromGuard, ref weight);
             var offset = facing * (path * scale);
             offset.y = stage.GroundAt(source + offset) - source.y;
-            float fromGuard = at < blendIn ? GuardWeight(guardedStart) : 0;
-            view.SamplePresentation(fromGuard > 0 ? art.special.clip : null, art.guardFrame / FishmanArt.FramesPerSecond,
-                fromGuard, take.clip, poseFrame / FishmanArt.FramesPerSecond, weight, offset);
+            view.SamplePresentation(travelClip, travelTime, fromGuard, take.clip,
+                poseFrame / FishmanArt.FramesPerSecond, weight, offset);
             if (recipient)
             {
                 float gaze = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(18, 70, at))

@@ -246,7 +246,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -3724744884954139177, guid: 30d78c92f1b30c34f8199da42b8056db, type: 2}
+  - {fileID: 2100000, guid: d2079a1cf24664d22b400a748eeabf11, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -281,7 +281,7 @@ SkinnedMeshRenderer:
   - 0
   - 0
   - 0
-  - 100
+  - 92
   - 0
   - 0
   - 0
@@ -614,7 +614,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 5646570069639127533, guid: 30d78c92f1b30c34f8199da42b8056db, type: 2}
+  - {fileID: 2100000, guid: 98a23648c5de67444a398eed0ffce1b8, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -732,30 +732,30 @@ SkinnedMeshRenderer:
   - {fileID: 2939574834475655546}
   - {fileID: 5556987312543389932}
   m_BlendShapeWeights:
+  - 65
+  - 22
+  - 68
+  - 0
+  - 64
+  - 0
+  - 45
+  - 95
+  - 96
+  - 76
+  - 0
+  - 7
+  - 0
+  - 58
+  - 30
+  - 0
+  - 16
+  - 0
   - 23
-  - 31
-  - 42
-  - 0
-  - 51
-  - 49
-  - 0
-  - 94
-  - 89
-  - 93
-  - 0
-  - 0
-  - 17
-  - 0
-  - 51
-  - 0
-  - 28
-  - 0
-  - 0
-  - -0
   - 0
   - 0
   - 0
-  - 100
+  - 0
+  - 92
   - 0
   - 0
   - 0
@@ -1653,7 +1653,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 5646570069639127533, guid: 30d78c92f1b30c34f8199da42b8056db, type: 2}
+  - {fileID: 2100000, guid: 973b1e5c38a671b4a92889dd46b1f823, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1687,8 +1687,8 @@ SkinnedMeshRenderer:
   - {fileID: 2510375300355813453}
   - {fileID: 3823377159102283185}
   m_BlendShapeWeights:
-  - 94
-  - 89
+  - 95
+  - 96
   m_RootBone: {fileID: 8812226627859739201}
   m_AABB:
     m_Center: {x: -0.21190527, y: 0.56091803, z: 0.01919303}
@@ -1847,7 +1847,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 5646570069639127533, guid: 30d78c92f1b30c34f8199da42b8056db, type: 2}
+  - {fileID: 2100000, guid: f0ea90d74d7316849ad7b984b1f5b351, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1906,26 +1906,26 @@ SkinnedMeshRenderer:
   - {fileID: 4492006597310188573}
   m_BlendShapeWeights:
   - 0
-  - 51
-  - 94
-  - 93
+  - 64
+  - 95
+  - 76
+  - 0
+  - 23
   - 0
   - 0
-  - -0
+  - 9
   - 0
-  - -0
-  - 6
+  - 74
   - 0
-  - 10
+  - 78
   - 0
-  - 31
+  - 23
   - 0
-  - 24
-  - 0
+  - 44
   - 0
   - 0
   - 0
-  - 100
+  - 92
   - 0
   - 0
   - 0
@@ -2055,7 +2055,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 5646570069639127533, guid: 30d78c92f1b30c34f8199da42b8056db, type: 2}
+  - {fileID: 2100000, guid: c913b56aa5ee0744ba04a7d4e8997f69, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2095,7 +2095,7 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights:
   - 0
   - 0
-  - 100
+  - 92
   - 0
   - 0
   - 0
@@ -2988,7 +2988,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 5646570069639127533, guid: 30d78c92f1b30c34f8199da42b8056db, type: 2}
+  - {fileID: 2100000, guid: 521dd0ac0ba29f24eb2b52d116f1699a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3044,12 +3044,12 @@ SkinnedMeshRenderer:
   - {fileID: 8661536909449644082}
   - {fileID: 1387137533741183343}
   m_BlendShapeWeights:
-  - 51
+  - 30
   - 0
   - 0
   - 0
   - 0
-  - 100
+  - 92
   - 0
   - 0
   - 0
@@ -3808,7 +3808,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 521dd0ac0ba29f24eb2b52d116f1699a, type: 2}
+  - {fileID: 2100000, guid: b82220dd00b275542aa6c2ca6db75824, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -4654,7 +4654,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 5646570069639127533, guid: 30d78c92f1b30c34f8199da42b8056db, type: 2}
+  - {fileID: 2100000, guid: 521dd0ac0ba29f24eb2b52d116f1699a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -4687,13 +4687,13 @@ SkinnedMeshRenderer:
   - {fileID: 7030435651783294829}
   - {fileID: 5358359566671941635}
   m_BlendShapeWeights:
+  - 15
   - 0
-  - -0
-  - 42
+  - 68
   - 0
   - 0
   - 0
-  - 100
+  - 92
   - 0
   - 0
   - 0
@@ -4859,7 +4859,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.8, y: 0.8, z: 0.8}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 12027673228526672}
@@ -4979,6 +4979,10 @@ MonoBehaviour:
   approach: 0.135
   gearExposure: 1.46
   breathRate: 0.8
+  customPose:
+    weight: 1
+    lift: []
+    windup: []
   poseWeight: 1
   stanceDepth: 0.91
   gripHeight: -0.032
@@ -5733,7 +5737,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 5646570069639127533, guid: 30d78c92f1b30c34f8199da42b8056db, type: 2}
+  - {fileID: 2100000, guid: 521dd0ac0ba29f24eb2b52d116f1699a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
