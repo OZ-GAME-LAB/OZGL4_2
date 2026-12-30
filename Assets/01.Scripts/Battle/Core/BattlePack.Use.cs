@@ -92,6 +92,7 @@ namespace OZGL4.BattleCore
             int Price(BagItem gear,int power) => gear.Awakened ? power : ManaCost(gear,true);
             plan.Leftover=ItemLinks.Flow(bag,core,mana,(node,power) =>
             {
+                // 덩굴에 묶인 장비는 발동하지 않고 전류도 쓰지 않은 채 지나간다.
                 if (IsBound(node)) return -1;
                 int cost;
                 if(node.Record.Effect==EffectKey.BladeWheel)
