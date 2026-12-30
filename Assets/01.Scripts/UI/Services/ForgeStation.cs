@@ -140,7 +140,8 @@ namespace GameLab.UI
             var item=entry.source;
             string reason=Eligible(item)?"마력 부여 가능":
                 !ItemLinks.CanEnhance(item.Record)?"마력 부여 불가":"최대 단계";
-            show.tooltip.InspectItem(show.root,entry,reason,(RectTransform)view.transform,warning:!Eligible(item));
+            show.tooltip.InspectItem(show.root,entry,reason,(RectTransform)view.transform,warning:!Eligible(item),
+                bag:Model,library:Library);
         }
 
         void Detail()

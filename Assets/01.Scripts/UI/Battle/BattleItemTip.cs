@@ -2,70 +2,44 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OZGL4.BattleCore;
 
 namespace GameLab.UI
 {
-    // 원형 장식과 네 귀퉁이 고정. 연계 수에 따라 본문만 확장.
-    public sealed class BattleItemTip : MaskableGraphic
+    public sealed partial class BattleItemTip : UnityEngine.UI.MaskableGraphic
     {
-        const float BodyTop=158f;
-        [SerializeField] Texture2D leather;
         [SerializeField] BattleItemMarks marks;
-        [SerializeField] Image itemIcon, crystal;
+        [SerializeField] UnityEngine.UI.Image itemIcon, crystal;
+        [SerializeField] UnityEngine.UI.RawImage rolled;
+        [SerializeField] Sprite coin;
+        [SerializeField] TMP_FontAsset bookFace;
         [SerializeField] TMP_Text title, rule, cost, caption;
         [SerializeField] RectTransform divider;
         [SerializeField] TMP_Text[] firstPair;
-        public override Texture mainTexture => leather ? leather : Texture2D.whiteTexture;
 
-        static readonly Color32 Cream=new(255,239,211,255), Gold=new(238,195,122,255),
-            Mint=new(134,218,209,255), Quiet=new(215,201,183,255), Loss=new(255,169,134,255);
+        static readonly Color32 Cream=new(252,236,210,255), Mint=new(129,214,197,255),
+            Quiet=new(219,194,164,255), Loss=new(255,169,134,255);
         readonly List<TMP_Text> labels=new();
-        readonly List<Image> badges=new();
-        readonly List<float> highlights=new();
-        int used, icons;
+        readonly List<UnityEngine.UI.Image> badges=new();
+        readonly List<UnityEngine.UI.RawImage> faces=new();
+        int used,icons,tiles;
         float y;
-
+        const float Left=28;
+        float Right=>rectTransform.rect.width-Left;
+        float Width=>Right-Left;
+        float Pitch=>lines.Count>20?25:lines.Count>12?27:30;
         internal TMP_Text Caption=>caption;
-        internal TMP_Text Title => title;
-        internal TMP_Text Rule => rule;
-        internal Image Icon => itemIcon;
+        internal TMP_Text Title=>title;
+        internal TMP_Text Rule=>rule;
+        internal UnityEngine.UI.Image Icon=>itemIcon;
 
-        RawImage rolled;
-        // 가방에서 그린 두 눈을 그대로 쓴다. 회전한 배치도 설명창에서는 빨강을 왼쪽에 둔다.
+        // 원본 주사위의 현재 두 눈을 표시한다. 가방이 회전해도 빨간 눈은 왼쪽이다.
         internal void ShowDice(Texture pair)
         {
-            if(!pair){
-                if(rolled){
-                    rolled.enabled=false;
-                    rolled.texture=null;
-                    itemIcon.enabled=true;
-                }
-                return;
-            }
-            if(!rolled){
-                var obj=new GameObject("주사위 눈",typeof(RectTransform),typeof(CanvasRenderer),typeof(RawImage));
-                rolled=obj.GetComponent<RawImage>();
-                rolled.raycastTarget=false;
-                var tr=rolled.rectTransform;
-                var src=itemIcon.rectTransform;
-                tr.SetParent(src.parent,false);
-                tr.SetSiblingIndex(src.GetSiblingIndex()+1);
-                tr.anchorMin=tr.anchorMax=src.anchorMin;
-                tr.pivot=Vector2.one*.5f;
-                float w=Mathf.Min(src.rect.width,2*src.rect.height);
-                tr.sizeDelta=new Vector2(w,w*.5f);
-                tr.position=src.TransformPoint(src.rect.center);
-            }
-            itemIcon.enabled=false;
-            rolled.texture=pair;
-            rolled.enabled=true;
-        }
-
-        internal void PassageRules(string[] weapons = null)
-        {
-            Distance("1칸 앞","2턴 동안 화상 피해 2씩",weapons?[0]);
-            Distance("2칸 앞","그로기 +2",weapons?[1]);
-            Distance("3칸 이상 앞","1턴 동안 적 공격력 -3",weapons?[2]);
+            if(!rolled)return;
+            if(rolled.texture!=pair)rolled.texture=pair;
+            rolled.enabled=pair;
+            itemIcon.enabled=!pair;
         }
 
         // 포인터가 없는 키보드 탐색은 선택 항목 중심에서 시작.
@@ -78,7 +52,7 @@ namespace GameLab.UI
             if (pointer == null || !RectTransformUtility.RectangleContainsScreenPoint(anchor,screen,camera) ||
                 !RectTransformUtility.ScreenPointToLocalPointInRectangle(area,screen,camera,out var point))
                 point = area.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
-            var half=panel.rect.size*.5f;
+            var half=Vector2.Scale(panel.rect.size,panel.localScale)*.5f;
             panel.localPosition=CursorPosition(area.rect,point,half);
         }
 
@@ -86,6 +60,7 @@ namespace GameLab.UI
         internal void PlaceBesideBag(RectTransform grid, RectTransform speech, RectTransform reward = null,
             RectTransform mana = null)
         {
+            RefreshDetails();
             const float inset=12, rim=40, offset=72;
             var panel=rectTransform;
             var area=(RectTransform)panel.parent;
@@ -160,32 +135,320 @@ namespace GameLab.UI
         }
 
 
-        internal void Begin(BagEntry item,BagItem instance,int mana=-1,bool limit=false,bool beforeBattle=false)
+        enum Group { Damage, Stagger, Total, Cost, Spent, Other, Note, Warning }
+        struct Line
         {
-            if (labels.Count==0 && firstPair!=null) labels.AddRange(firstPair);
-            used=icons=0;
-            highlights.Clear();
-            y=BodyTop;
-            var data=instance.Record;
-            marks.Show(data);
-            if(rolled && (beforeBattle || data.id!=11034))ShowDice(null);
+            public string label,value;
+            public Group group;
+            public Sprite icon;
+            public bool highlight,nested;
+        }
+
+        readonly List<Line> lines=new();
+        BagEntry entry;
+        BagItem subject;
+        int mana,baseCost,price,red,ivory,face,energy;
+        bool before,required,expanded,hasTable,locked;
+        string statLabel,statValue,baseName,startValue,bonusName,bonusValue,balance;
+        bool selling;
+        bool Detail => Application.isPlaying && UnityEngine.InputSystem.Keyboard.current?.shiftKey.isPressed==true;
+
+        internal void Begin(BagEntry item,BagItem instance,int mana=-1,bool limit=false,bool beforeBattle=false,
+            ItemTipStyle choice=ItemTipStyle.C)
+        {
+            if(labels.Count==0 && firstPair!=null)labels.AddRange(firstPair);
+            if(style!=choice){style=choice;SetMaterialDirty();}
+            entry=item;
+            subject=instance;
+            this.mana=mana;
+            baseCost=mana;
+            required=limit;
+            before=beforeBattle;
+            price=red=ivory=face=energy=-1;
+            forge=false;
+            meal=-1;
+            tableBonus=explained=0;
+            opal=false;
+            stoneValues=stoneStagger=null;
+            flipped=false;
+            locked=selling=false;
+            balance=null;
+            statLabel=statValue=baseName=startValue=bonusName=bonusValue=null;
+            lines.Clear();
+            if(beforeBattle || instance.Record.id!=11034)ShowDice(null);
             itemIcon.sprite=item.icon;
             itemIcon.preserveAspect=true;
             itemIcon.material=item.effect;
-            title.text=data.displayName+(instance.Enhancement>0?$"  +{instance.Enhancement}":"");
-            float titleWidth=data.category==ItemCategory.Gem?141:mana<0?272:184;
-            UiWidget.Place(title.rectTransform,new Rect(145,20,titleWidth,36));
-            rule.text=ItemText.Rule(instance);
-            cost.gameObject.SetActive(mana>=0);
-            crystal.gameObject.SetActive(mana>0);
-            cost.text=beforeBattle && data.id==11034 ? "마나 1~3" : limit?$"필요 {mana}":mana>0?$"마나 {mana}":"무료";
-            cost.color=Mint;
+            var data=instance.Record;
+            // 방향이 효과에 영향을 주는 물건은 가방에 놓인 방향을 따른다. 두 주사위는 항상 빨간 눈부터 읽는다.
+            bool rotate=ItemLinks.IsPipe(data.Effect) || data.Effect is EffectKey.PulseCore or EffectKey.WindBow or EffectKey.SteelCrossbow ||
+                data.id is ItemLinks.PrismId or 11019 or 11027 || data.FamilyId==11009;
+            itemIcon.rectTransform.localRotation=rotate?Quaternion.Euler(0,0,-90*instance.QuarterTurns):Quaternion.identity;
+            title.text=data.displayName+(instance.Enhancement>0?$" +{instance.Enhancement}":"");
+            rule.text=ItemText.Describe(instance,true);
+            if(data.Effect==EffectKey.ValvePipe)
+            {
+                int direction=(instance.QuarterTurns+(instance.ValveTurn==0?0:2))%4;
+                Row("열린 갈래",direction switch {0=>"위쪽",1=>"오른쪽",2=>"아래쪽",_=>"왼쪽"});
+            }
+            if(data.id==13017)Note("잔열을 모으는 장비","화덕 갈퀴 · 대장장이 앞치마");
+            hasTable=data.id is 11018 or 11024 or 11025 or 11034 || instance.Awakened;
         }
 
-        void Text(string value,float x,float width,float top,float height,Color color,float size,bool bold,bool right)
+        internal void Row(string name,string value="",Sprite badge=null,bool linked=false,bool nested=false) =>
+            Add(Group.Other,name,value,badge,linked,nested);
+        internal void Warning(string text) => Add(Group.Warning,text,"");
+        internal void Note(string label,string value="")=>Add(Group.Note,label,value);
+        void Add(Group group,string label,string value,Sprite icon=null,bool highlighted=false,bool nested=false)
         {
-            if (string.IsNullOrEmpty(value)) return;
-            if (used==labels.Count)
+            if(string.IsNullOrEmpty(label) && string.IsNullOrEmpty(value))return;
+            lines.Add(new Line{group=group,label=label,value=value,icon=icon,highlight=highlighted,nested=nested});
+        }
+
+        internal void Metric(string label,string value)
+        {
+            statLabel=label;
+            statValue=value;
+        }
+
+        internal void Sum(string label,int value,int total,string origin="기본")
+        {
+            if(total==value){Metric(origin=="기본"?"기본 "+label:origin+" · "+label,total.ToString());return;}
+            Metric(label=="피해"?"총 피해":label,total.ToString());
+            baseName=origin;
+            startValue=value.ToString();
+            bonusName=total<value?"감소량":"추가 피해";
+            bonusValue=Delta(total-value);
+        }
+
+        internal void Recovery(string label,int current,int next,int amount)
+        {
+            if(current<next)
+            {
+                Metric(label,next.ToString());
+                baseName="현재";
+                startValue=current.ToString();
+                bonusName="회복량";
+                bonusValue=Delta(next-current);
+                if(next-current<amount)Warning($"초과 회복 {amount-(next-current)} 소멸");
+            }
+            FinishBody();
+        }
+
+        void RollRange(int bonus)
+        {
+            var d=subject.Record;
+            int rank=subject.Enhancement;
+            bool first=d.id is 11018 or 11024;
+            Metric(first?"첫 타 피해":"총 피해",ItemText.DamageRange(d,rank+bonus));
+            baseName=first?"첫 타 기본":"기본";
+            startValue=ItemText.DamageRange(d,rank);
+            bonusName="추가 피해";
+            bonusValue=Delta(bonus);
+        }
+
+        static string Delta(int delta)=>delta<0?"−"+(-delta):"+"+delta;
+        internal void PassageRules(string[] weapons=null)
+        {
+            void Passage(int index,string value)
+            {
+                string weapon=weapons?[index];
+                string dest=index==2?"3칸 이상":(index+1)+"칸 앞";
+                Row(weapon==null?dest:dest+" · "+weapon,value,null,weapon!=null);
+            }
+            Passage(0,"화상 2 × 2턴");
+            Passage(1,"그로기 +2");
+            Passage(2,"적 공격력 −3 · 1턴");
+        }
+
+        internal void End(string label,string value="",bool warning=false,bool note=false)
+        {
+            if(warning)Add(Group.Warning,label,value);
+            else if(note)Note(label,value);
+            else Row(label,value);
+            FinishBody();
+        }
+
+        internal void FinishBody()
+        {
+            expanded=Detail;
+            Draw();
+        }
+
+        void LateUpdate()=>RefreshDetails();
+
+        // 전투는 위치를 잡기 직전, 일반 카드는 ItemTooltip의 LateUpdate 전에 같은 프레임에서 크기를 맞춘다.
+        void RefreshDetails()
+        {
+            if(subject==null || !Application.isPlaying)return;
+            bool next=Detail;
+            if(next==expanded)return;
+            expanded=next;
+            Draw();
+        }
+
+        void Draw()
+        {
+            used=icons=tiles=0;
+            Header();
+            bodyStart=y;
+            if(statLabel!=null)Readout();
+            bool haveIcon=lines.Exists(line=>line.group<=Group.Spent && line.icon);
+            for(Group g=Group.Damage;g<=Group.Spent;g++)
+                foreach(var line in lines)if(line.group==g)WriteRow(line,haveIcon);
+            if(hasTable && !locked)Special();
+            foreach(var line in lines)if(line.group>=Group.Other)WriteRow(line,false);
+            if(expanded && !locked)Extra();
+            Footer();
+            for(int i=used;i<labels.Count;i++)labels[i].enabled=false;
+            for(int i=icons;i<badges.Count;i++)badges[i].enabled=false;
+            for(int i=tiles;i<faces.Count;i++)faces[i].enabled=false;
+            float h=Mathf.Ceil(y);
+            marks.Fit(rectTransform.rect.width,h);
+            rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,h);
+            SetVerticesDirty();
+        }
+
+        static void Face(TMP_Text t,Color32 color,float size,TextAlignmentOptions alignment,bool bold=false)
+        {
+            t.enabled=true;
+            t.raycastTarget=false;
+            t.enableAutoSizing=false;
+            t.fontStyle=bold?FontStyles.Bold:FontStyles.Normal;
+            t.fontSize=size;
+            t.color=color;
+            t.alignment=alignment;
+            t.margin=Vector4.zero;
+            t.characterSpacing=0;
+            t.lineSpacing=0;
+            t.textWrappingMode=TextWrappingModes.NoWrap;
+            t.overflowMode=TextOverflowModes.Overflow;
+        }
+
+        string lastCopy,wrapped;
+        float lastWidth;
+
+        // 한글 기본 줄바꿈은 음절 중간도 자른다. 이 카드에서만 어절을 지키고 같은 줄 수 안에서 길이를 맞춘다.
+        string WrapDescription(string copy,float width)
+        {
+            if(string.IsNullOrEmpty(copy))return string.Empty;
+            if(lastWidth==width && (copy==lastCopy || copy==wrapped))return wrapped;
+            lastWidth=width;
+            lastCopy=copy.Replace('\n',' ');
+            wrapped=lastCopy;
+            if(rule.GetPreferredValues(lastCopy).x<=width-2)return wrapped;
+            var words=lastCopy.Split(' ',System.StringSplitOptions.RemoveEmptyEntries);
+            int n=words.Length;
+            var lengths=new float[n];
+            for(int i=0;i<n;i++)lengths[i]=rule.GetPreferredValues(words[i]).x;
+            var score=new float[n+1];
+            var next=new int[n];
+            float space=rule.GetPreferredValues("가 가").x-rule.GetPreferredValues("가가").x;
+            for(int i=n-1;i>=0;i--)
+            {
+                score[i]=float.MaxValue;
+                next[i]=i+1;
+                float length=0;
+                for(int j=i;j<n;j++)
+                {
+                    length+=lengths[j]+(j>i?space:0);
+                    float slack=width-3-length;
+                    if(slack<0 && j>i)break;
+                    float cost=5*width*width+slack*slack+score[j+1];
+                    if(j+1<n)
+                    {
+                        string end=words[j];
+                        if(end.EndsWith("."))cost-=7000;
+                        else if(end.EndsWith("면") || end.EndsWith(","))cost-=2400;
+                        else if(end is "첫" or "두" or "한" or "최대" or "최소" or "매" or "같은" or "다음" ||
+                            char.IsDigit(end[^1]) || words[j+1] is "더" or "때" or "때마다" or "수")cost+=9200;
+                    }
+                    if(cost>=score[i])continue;
+                    score[i]=cost;
+                    next[i]=j+1;
+                }
+            }
+            var lines=new List<string>();
+            for(int i=0;i<n;i=next[i])lines.Add(string.Join(" ",words,i,next[i]-i));
+            return wrapped=string.Join("\n",lines);
+        }
+
+        void Header()
+        {
+            var d=subject.Record;
+            float w=rectTransform.rect.width;
+            bool medal=style==ItemTipStyle.B,book=style==ItemTipStyle.D;
+            float header=medal?57:book?33:style==ItemTipStyle.A?28:24;
+            float x=medal?Left:book?124:style==ItemTipStyle.A?112:104;
+            var center=Sockets[(int)style];center.x*=w/432;
+            float size=book?50:medal?56:54;
+            UiWidget.Place(itemIcon.rectTransform,new Rect(center.x-size/2,center.y-size/2,size,size));
+            if(rolled)UiWidget.Place(rolled.rectTransform,new Rect(center.x-size/2,center.y-size/4,size,size/2));
+            bool reach=d.category==ItemCategory.Gem && d.id is not (Gauntlet.FadedShard or 13021);
+            float costWidth=Cost(medal?57:header+16)+(reach?46:0);
+            title.font=(medal||book) && bookFace?bookFace:caption.font;
+            Face(title,Cream,medal?27:25,medal?TextAlignmentOptions.Midline:TextAlignmentOptions.MidlineLeft,!medal&&!book);
+            float titleWidth=medal?Width:Right-x-costWidth;
+            FitOne(title,titleWidth);
+            // 한글과 숫자가 서로 다른 글꼴을 쓸 때도 기준선은 유지하고 위아래 글꼴 영역은 확보한다.
+            float titleHeight=Mathf.Max(42,Mathf.Ceil(title.GetPreferredValues(title.text).y)+4);
+            float middle=(medal?80:header)+16.5f;
+            UiWidget.Place(title.rectTransform,new Rect(x,middle-titleHeight*.5f,titleWidth,titleHeight));
+            marks.Begin(subject,medal?Left:x,medal?46:header+34,medal?w*.5f-72:Right-x);
+            if(reach)marks.Reach(d,Right-18,medal?61:header+26);
+            float left=book?x:Left;
+            float max=Right-left;
+            Face(rule,new Color32(239,220,194,255),18,medal?TextAlignmentOptions.Midline:TextAlignmentOptions.MidlineLeft);
+            rule.text=WrapDescription(rule.text,max);
+            rule.textWrappingMode=TextWrappingModes.Normal;
+            rule.lineSpacing=4;
+            float height=Mathf.Ceil(rule.GetPreferredValues(rule.text,max,Mathf.Infinity).y)+3;
+            y=medal?119:header+66;
+            UiWidget.Place(rule.rectTransform,new Rect(left,y,max,height));
+            y+=height+13;
+            if(book)y=Mathf.Max(y,134);
+            divider.gameObject.SetActive(false);
+        }
+
+        float Cost(float center)
+        {
+            bool shown=mana>=0;
+            bool range=before && subject.Record.id==11034;
+            bool all=before && (subject.Awakened || subject.Record.Effect==EffectKey.PulseCore);
+            bool gem=shown && (mana>0||range||all);
+            cost.gameObject.SetActive(shown);
+            crystal.gameObject.SetActive(gem);
+            if(!shown)return 0;
+            bool reduced=baseCost>mana;
+            Face(cost,reduced?Mint:Cream,21,TextAlignmentOptions.MidlineRight,true);
+            cost.text=range?"1~3":all?"전부":reduced?$"<size=82%><color=#DDC5A6>{baseCost} → </color></size>{mana}":mana==0?"무료":mana.ToString();
+            float length=Mathf.Ceil(cost.GetPreferredValues(cost.text).x)+4;
+            UiWidget.Place(cost.rectTransform,new Rect(Right-length,center-16,length,32));
+            UiWidget.Place(crystal.rectTransform,new Rect(Right-length-21,center-10,18,20));
+            crystal.preserveAspect=true;
+            // 주사위 눈과 마나 비용 사이에 마나 아이콘을 둬 두 수치가 붙어 보이지 않게 한다.
+            float width=length+(gem?28:10);
+            if(ivory>0 || required)
+            {
+                string prefix=ivory>0?$"상아 눈 {ivory}":"필요";
+                float textWidth=Measure(prefix,16)+3;
+                Text(prefix,Right-width-textWidth,center-15,textWidth,30,Quiet,16,TextAlignmentOptions.MidlineRight);
+                width+=textWidth+12;
+            }
+            return width+4;
+        }
+
+        static void FitOne(TMP_Text t,float w)
+        {
+            float desired=t.GetPreferredValues(t.text).x;
+            if(desired>w)t.fontSize=Mathf.Max(14,t.fontSize*(w-.5f)/desired);
+        }
+
+        void Text(string value,float x,float top,float width,float height,Color32 color,float size,
+            TextAlignmentOptions align=TextAlignmentOptions.MidlineLeft,bool bold=false,bool wrap=false)
+        {
+            if(string.IsNullOrEmpty(value))return;
+            if(used==labels.Count)
             {
                 var copy=Instantiate(caption,rectTransform,false);
                 copy.name="Value "+used;
@@ -193,126 +456,171 @@ namespace GameLab.UI
                 labels.Add(copy);
             }
             var t=labels[used++];
-            t.enabled=true;
             t.text=value;
-            t.fontStyle=bold?FontStyles.Bold:FontStyles.Normal;
-            t.alignment=right?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
-            t.fontSizeMax=t.fontSize=size;
-            t.color=color;
+            Face(t,color,size,align,bold);
+            if(wrap)t.textWrappingMode=TextWrappingModes.Normal;else FitOne(t,width);
             UiWidget.Place(t.rectTransform,new Rect(x,top,width,height));
         }
 
-        internal void Row(string name,string value="",Sprite badge=null,bool linked=false)
+        void Badge(Sprite source,float x,float center,float size,bool dim=false)
         {
-            float left=32;
-            if(badge)
+            if(icons==badges.Count)
             {
-                if(icons==badges.Count)
+                var copy=Instantiate(itemIcon,rectTransform,false);
+                copy.name="Link "+icons;
+                copy.raycastTarget=false;
+                copy.material=null;
+                copy.rectTransform.localRotation=Quaternion.identity;
+                badges.Add(copy);
+            }
+            var badge=badges[icons++];
+            badge.enabled=true;
+            badge.sprite=source;
+            badge.preserveAspect=true;
+            badge.color=dim?new Color(1,1,1,.55f):Color.white;
+            UiWidget.Place(badge.rectTransform,new Rect(x,center-size*.5f,size,size));
+        }
+
+        void Readout()
+        {
+            bool sum=bonusValue!=null;
+            float h=sum?64:45;
+            if(style==ItemTipStyle.C && sum)
+            {
+                marks.Fill(Left-4,y+1,Width+8,h-2,new Color32(22,11,8,168));
+                marks.Fill(Right-Width/3,y+1,Width/3+4,h-2,new Color32(137,97,51,46));
+                marks.Border(Left-5,y,Width+10,h);
+            }
+            else
+            {
+                marks.Line(Left,y,Width);
+                marks.Line(Left,y+h,Width);
+            }
+            if(sum)
+            {
+                float third=Width/3;
+                void Column(int column,string label,string value,Color32 tone)
                 {
-                    var image=Instantiate(itemIcon,rectTransform,false);
-                    image.name="Link "+icons;
-                    badges.Add(image);
+                    float x=Left+column*third;
+                    if(column>0)marks.Bar(x,y+8,h-16);
+                    Text(label,x+2,y+5,third-4,22,Quiet,15,TextAlignmentOptions.Midline);
+                    Text(value,x+2,y+26,third-4,33,tone,26,TextAlignmentOptions.Midline,true);
                 }
-                var mark=badges[icons++];
-                mark.enabled=true;
-                mark.material=null;
-                mark.sprite=badge;
-                UiWidget.Place(mark.rectTransform,new Rect(30,y+3,27,27));
-                left=65;
+                Column(0,baseName,startValue,Cream);
+                Column(1,bonusName,bonusValue,bonusValue.StartsWith("−")?Loss:Cream);
+                Column(2,statLabel,statValue,bonusValue.StartsWith("−")?Loss:Mint);
             }
-            Text(name,left,(string.IsNullOrEmpty(value)?416:230)-left,y,34,badge?Cream:Quiet,18,false,false);
-            Text(value,233,183,y,34,linked?Mint:Quiet,18,false,true);
-            y+=34;
-        }
-
-        internal void Distance(string label,string value,string weapon)
-        {
-            bool active=!string.IsNullOrEmpty(weapon);
-            if(active)highlights.Add(y);
-            Text(label,32,106,y,34,active?Mint:Quiet,18,active,false);
-            Text(weapon,142,104,y,34,Cream,16.5f,false,false);
-            Text(value,active?249:148,active?167:268,y,34,active?Mint:Cream,18,active,true);
-            y+=34;
-        }
-
-        void ClearUnused()
-        {
-            for(int i=used;i<labels.Count;i++)labels[i].enabled=false;
-            for(int i=icons;i<badges.Count;i++)badges[i].enabled=false;
-        }
-
-        internal void FinishBody()
-        {
-            ClearUnused();
-            divider.gameObject.SetActive(false);
-            rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,y+20);
-            SetVerticesDirty();
-        }
-
-        internal void End(string label,string value="",bool warning=false,bool note=false)
-        {
-            ClearUnused();
-            bool rows=y>BodyTop;
-            divider.gameObject.SetActive(rows);
-            if(rows)UiWidget.Place(divider,new Rect(29,y+3,390,1));
-            y+=rows?7:0;
-            Text(label,32,string.IsNullOrEmpty(value)?384:211,y,34,warning?Loss:Gold,note?16.5f:20,!note,false);
-            Text(value,245,171,y,34,warning?Loss:Cream,21,true,true);
-            rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,y+(note?46:53));
-            SetVerticesDirty();
-        }
-
-        protected override void OnPopulateMesh(VertexHelper mesh)
-        {
-            mesh.Clear();
-            if(!leather)return;
-            var r=rectTransform.rect;
-            float w=r.width,h=r.height;
-            float tw=leather.width,th=leather.height;
-            // ChestnutInset 원화의 픽셀 좌표 기준
-            void Slice(float x,float y,float end,float bottom,float u,float v,float u2,float v2,Color32 tint)
+            else
             {
-                int n=mesh.currentVertCount;
-                void Vertex(float a,float b,float s,float t) => mesh.AddVert(
-                    new Vector3(r.xMin+a,r.yMax-b),tint,new Vector2(s/tw,1-t/th));
-                Vertex(x,y,u,v); Vertex(x,bottom,u,v2);
-                Vertex(end,bottom,u2,v2); Vertex(end,y,u2,v);
-                mesh.AddTriangle(n,n+1,n+2); mesh.AddTriangle(n,n+2,n+3);
+                Text(statLabel,Left,y,Width*.55f,h,Cream,18,TextAlignmentOptions.MidlineLeft,true);
+                Text(statValue,Left+Width*.55f,y,Width*.45f,h,Cream,24,TextAlignmentOptions.MidlineRight,true);
             }
-            for(int i=9;i>=0;i--)
-                Slice(3-i,6-i,w-3+i,h+i,310,76,312,78,new Color32(0,0,0,(byte)((11-i)*4)));
-            Slice(8,8,w-8,h-8,304,55,306,57,new Color32(46,36,41,255));
-            void Patch(float x,float top,float end,float bottom,float u,float v,float u2,float v2) =>
-                Slice(x,top,end,bottom,u,v,u2,v2,Color.white);
-            void Strip(float top,float bottom,float v,float v2)
+            y+=h+5;
+            bodyStart=y;
+        }
+
+        float Measure(string value,float size,float width=Mathf.Infinity)
+        {
+            caption.enableAutoSizing=false;
+            caption.fontSize=size;
+            caption.margin=Vector4.zero;
+            caption.textWrappingMode=TextWrappingModes.Normal;
+            var actual=caption.GetPreferredValues(value,width,Mathf.Infinity);
+            return Mathf.Ceil(float.IsInfinity(width)?actual.x:actual.y);
+        }
+
+        void WriteRow(Line line,bool indent)
+        {
+            bool spent=line.group==Group.Spent,alert=line.group==Group.Warning;
+            bool solo=string.IsNullOrEmpty(line.value);
+            bool note=line.group==Group.Note || line.nested;
+            float size=note?15.5f:16.5f;
+            float edge=Left+(line.nested?26:0);
+            float icon=line.nested?18:20;
+            float x=edge+(line.icon || indent?icon+6:0);
+            float available=Right-x;
+            float rightWidth=solo?0:Mathf.Min(available*.67f,Measure(line.value,size+1)+6);
+            float labelWidth=available-(solo?0:rightWidth+12);
+            float h=Pitch;
+            bool multiline=Measure(line.label,size)>labelWidth+1;
+            bool wrapValue=!solo && Measure(line.value,size+1)>rightWidth+1;
+            bool split=multiline && wrapValue;
+            float firstHeight=0;
+            if(split)
             {
-                Patch(0,top,28,bottom,0,v,132,v2);
-                Patch(28,top,w-28,bottom,132,v,1404,v2);
-                Patch(w-28,top,w,bottom,1404,v,1536,v2);
+                labelWidth=rightWidth=available;
+                firstHeight=Measure(line.label,size,available)+4;
+                h=firstHeight+Measure(line.value,size+1,available)+4;
             }
+            else
+            {
+                if(multiline)h=Mathf.Max(h,Measure(line.label,size,labelWidth)+5);
+                if(wrapValue)h=Mathf.Max(h,Measure(line.value,size+1,rightWidth)+5);
+            }
+            if(line.icon)Badge(line.icon,edge,y+h*.5f,icon,spent);
+            if(y>bodyStart+6)marks.Line(edge,y,Right-edge,line.group!=Group.Note && !alert);
+            var labelColor=alert?Loss:spent||note||line.group==Group.Total?Quiet:Cream;
+            Text(line.label,x,y,labelWidth,split?firstHeight:h,labelColor,size,wrap:multiline);
+            bool amount=false;
+            if(!solo && !wrapValue && line.group is Group.Damage or Group.Stagger or Group.Cost)
+            {
+                // 단위와 수치의 높이는 같게 두고, 부호와 숫자에만 굵기를 준다.
+                int gap=line.value.LastIndexOf(' ');
+                if(gap>0 && gap+1<line.value.Length && line.value[gap+1] is '+' or '−')
+                {
+                    line.value=$"<color=#DBC2A4><size=92%>{line.value[..gap]}</size></color>  <b>{line.value[(gap+1)..]}</b>";
+                    amount=true;
+                }
+            }
+            if(!solo)Text(line.value,Right-rightWidth,y+firstHeight,rightWidth,h-firstHeight,
+                alert?Loss:line.highlight?Mint:spent?Quiet:Cream,size+1,TextAlignmentOptions.MidlineRight,!note&&!spent&&!amount,wrapValue);
+            y+=h;
+        }
 
-            // 왼쪽 원형 틀과 명찰은 각각 고정 폭
-            Patch(0,0,24,100,0,0,128,440);
-            Patch(24,0,31,100,128,0,248,440);
-            Patch(31,0,129,100,248,0,664,440);
-            Patch(129,0,w-28,100,664,0,1404,440);
-            Patch(w-28,0,w,100,1404,0,1536,440);
-            Patch(0,100,24,139,0,440,128,531);
-            Patch(24,100,29,139,128,440,270,531);
-            Patch(29,100,131,139,270,440,642,531);
-            Patch(131,100,w-28,139,642,440,1404,531);
-            Patch(w-28,100,w,139,1404,440,1536,531);
+        float bodyStart;
+        void Footer()
+        {
+            bool sale=subject.Record.category!=ItemCategory.Event && (subject.CanRemove || subject.Bottles>0);
+            int amount=price>=0?price:Mathf.Max(1,ItemSupplyTable.DefaultPrice(subject.Data)/2);
+            string value=sale?amount+" G":"판매 불가";
+            if(y==bodyStart && statLabel!=null)y-=5;
+            else {y+=3;marks.Line(Left,y,Width);}
+            y+=4;
+            Text("판매가",Left,y,88,31,Quiet,16);
+            Text(value,Left+90,y,Width-90,31,sale?Cream:Quiet,sale?18:16,TextAlignmentOptions.MidlineRight,sale);
+            if(sale)
+            {
+                float x=Right-Measure(value,18)-24;
+                if(coin)Badge(coin,x,y+15.5f,17);
+                if(subject.Bottles>0)Text("회복약을 비운 뒤",Left+90,y,x-Left-98,31,Quiet,15.5f,TextAlignmentOptions.MidlineRight);
+            }
+            y+=31+(style==ItemTipStyle.D?18:15);
+        }
 
-            // 구분선과 아래 모서리 사이만 연계 수에 맞춰 확장
-            Patch(0,139,28,154,0,531,132,591);
-            Patch(28,139,w/2-11,154,132,531,724,591);
-            Patch(w/2-11,139,w/2+11,154,724,531,812,591);
-            Patch(w/2+11,139,w-28,154,812,531,1404,591);
-            Patch(w-28,139,w,154,1404,531,1536,591);
-            Strip(154,h-33,591,870);
-            Strip(h-33,h,870,1024);
-            foreach(float top in highlights)
-                Slice(28,top,w-28,top+34,767,560,768,561,new Color32(31,128,138,38));
+        void Extra()
+        {
+            var d=subject.Record;
+            if(before && ItemLinks.CanEnhance(d) && subject.Enhancement<InventoryActions.MaxEnhancement && !forge && !selling)
+            {
+                var next=ItemText.Forge(subject,subject.Enhancement,0);
+                string label=$"+{subject.Enhancement+1} 강화";
+                if(d.Effect==EffectKey.WindBow && subject.Enhancement==0)label+=" · 빈칸 2개 이상";
+                WriteRow(new Line {group=Group.Note,label=label,value=next.after},false);
+            }
+            if(d.Effect==EffectKey.WindBow)
+                WriteRow(new Line {group=Group.Note,label="빈칸에서 제외",value="변환문 · 굴절 프리즘"},false);
+            if(d.Effect==EffectKey.BladeWheel)
+            {
+                WriteRow(new Line {group=Group.Note,label="필요 마나",value="후보 중 가장 높은 비용"},false);
+                WriteRow(new Line {group=Group.Note,label="실제 소모",value="뽑힌 무기의 마나만 사용"},false);
+            }
+            if(d.Effect==EffectKey.PulseCore)
+                WriteRow(new Line {group=Group.Note,label="장비별 전류 소모",value="해당 장비의 마나 비용"},false);
+            if(d.id==13015)WriteRow(new Line {group=Group.Note,label="할인 제외",value="코어 발동 · 각성 장갑"},false);
+            if(d.id==11016)WriteRow(new Line {group=Group.Note,label="힘 증가에서 제외",value="빛바랜 조각"},false);
+            if(d.id==11017 && !subject.Awakened && subject.Kills<Gauntlet.MaxKills)
+                WriteRow(new Line {group=Group.Note,label="직접 처치로 진화",value="2회 철제 권갑 · 6회 기사의 맹세"},false);
+            if(!string.IsNullOrEmpty(balance))WriteRow(new Line {group=Group.Note,label="거래 후 잔액",value=balance},false);
         }
     }
 }

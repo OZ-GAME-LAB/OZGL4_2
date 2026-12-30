@@ -486,7 +486,8 @@ namespace GameLab.UI
             string context=Reward && IndexOf(arrangement.Offers,item)>=0?"전리품":"내 물건";
             bool bow = item.Record.Effect == EffectKey.WindBow;
             Show.tooltip.InspectItem(Show.root,view.entry,context,(RectTransform)view.transform,
-                bowCells:bow ? ItemLinks.Shot(Model,item).open : -1, bowGrid:bow ? Grid.content : null);
+                bowCells:bow ? ItemLinks.Shot(Model,item).open : -1, bowGrid:bow ? Grid.content : null,
+                bag:Model,library:library);
         }
 
         void Begin(BagItemView view)
