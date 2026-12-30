@@ -43,9 +43,11 @@ namespace OZGL4.BattleCore
                 node == null || player.IsDead) return;
             if (node.Type != Dungeon.NodeType.MidBoss && !(endless && node.Type == Dungeon.NodeType.FinalBoss)) return;
 
-            int hp = player.CurrentHp, max = player.MaxHp;
-            Recovery = (hp, Mathf.Min(max - hp, Mathf.RoundToInt(max * .3f)), max);
+            Recovery = RecoveryFor(player.CurrentHp, player.MaxHp);
         }
+
+        internal static (int Before, int Gain, int Maximum) RecoveryFor(int hp, int max) =>
+            (hp, Mathf.Min(max - hp, Mathf.RoundToInt(max * .3f)), max);
 
         internal BattleRewards(BattleController owner, RunGold wallet, float multiplier)
         {

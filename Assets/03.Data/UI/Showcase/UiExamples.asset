@@ -23807,6 +23807,35 @@ MonoBehaviour:
     folded: 0
     layout: []
   - screen: reward
+    route: reward/boss
+    mode: boss
+    title: "\uC804\uD22C \uBCF4\uC0C1"
+    caption: "\uC911\uAC04 \uBCF4\uC2A4 \uACA9\uD30C \xB7 \uCCB4\uB825 \uD68C\uBCF5"
+    line: 
+    hint: 
+    mana: 5
+    limit: 5
+    slots: 12
+    action: 
+    bubble:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 0
+      height: 0
+    cells: []
+    choices: []
+    items: []
+    drops:
+    - {fileID: -6737508463795787153, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    - {fileID: -5411884563507746940, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    - {fileID: -6073755774214153661, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    - {fileID: 5170078354862429772, guid: 9c4d4dcea2a54dc0a89ab05740418abc, type: 2}
+    gold: +36 G
+    experience: "\uACBD\uD5D8\uCE58 +15"
+    folded: 0
+    layout: []
+  - screen: reward
     route: reward/level
     mode: level
     title: "\uC804\uD22C \uBCF4\uC0C1"

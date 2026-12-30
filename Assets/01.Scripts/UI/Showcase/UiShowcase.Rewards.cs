@@ -16,7 +16,7 @@ namespace GameLab.UI
             wins++;
             if(Current=="enemy/final"){Show("result");return;}
             rewardExit=Current switch {"enemy"=>"enemy/final","enemy/elite"=>"map/boss",_=>"map/camp"};
-            Show(Current=="enemy/elite"?"reward/elite":"reward",true);
+            Show(Current switch {"enemy"=>"reward/boss","enemy/elite"=>"reward/elite",_=>"reward"},true);
         }
 
         void BeginVictory()
@@ -29,7 +29,14 @@ namespace GameLab.UI
             else{
                 var counts=Vector3Int.zero;
                 counts[UiRehearsal.ChestGrade(active)-1]=1;
-                victory.Bind(active.mode=="elite"?"엘리트 전투 승리":"전투 승리",counts,active.experience);
+                if(active.mode=="boss"){
+                    // 직접 고른 예시는 매번 같은 체력에서 시작하고, 전투에서 넘어오면 현재 체력을 잇는다.
+                    const int maxHp=48;
+                    int before=PreviousScreen=="enemy"?previewHP:maxHp/4;
+                    var health=OZGL4.BattleCore.BattleRewards.RecoveryFor(before,maxHp);
+                    victory.Bind("중간 보스 격파",counts,active.experience,root,0,false,health);
+                    previewHP=health.Before+health.Gain;
+                }else victory.Bind(active.mode=="elite"?"엘리트 전투 승리":"전투 승리",counts,active.experience);
             }
             victory.gameObject.SetActive(true);
             victory.transform.SetAsLastSibling();
