@@ -21,7 +21,9 @@ namespace OZGL4.Monsters
 
         // 12/18 전찬우 수정 · 개별 타격 직후 체력·방어도 보관
         // readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient)> attacks = new();
-        readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, PlayerHit? hit)> attacks = new();
+        readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, PlayerHit? hit, bool mark)> attacks = new();
+        readonly AttackMarker marker = new();
+        FishmanMotion markedFish;
         internal readonly struct PlayerHit
         {
             internal readonly int hp, block, damage, fury;
@@ -122,6 +124,8 @@ namespace OZGL4.Monsters
 
         void Unbind()
         {
+            marker.Restore();
+            markedFish = null;
             knights?.Dispose();
             if (current?.Knights != null) current.Knights.Playback = null;
             knights = null;
@@ -395,7 +399,9 @@ namespace OZGL4.Monsters
                 (profile.CastFor(MonsterActionKey.HeavyAttack) != null ||
                  profile.Performance(MonsterActionKey.HeavyAttack) || profile.Select(MonsterActionKey.HeavyAttack, 0) != null))
                 action = MonsterActionKey.HeavyAttack;
-            attacks.Enqueue((unit, action, recipient, hit));
+            // 일반 전투는 표시가 시작되기 전에 턴이 바뀔 수 있다. 내 턴에 돌아오는 돌팔매는 제외한다.
+            bool mark = hit.HasValue && current?.Phase == BattlePhase.EnemyTurn;
+            attacks.Enqueue((unit, action, recipient, hit, mark));
             playback ??= StartCoroutine(PlayAttacks());
         }
 
@@ -529,6 +535,13 @@ namespace OZGL4.Monsters
         void LateUpdate()
         {
             if (knights != null) { knights.Tick(); return; }
+            if (markedFish && markedFish.Playing && markedFish.isActiveAndEnabled)
+                marker.Follow(markedFish.Slot);
+            else
+            {
+                marker.Restore();
+                markedFish = null;
+            }
             for (int i = entrances.Count - 1; i >= 0; i--)
             {
                 if (entrances[i].Tick()) continue;
@@ -647,7 +660,7 @@ namespace OZGL4.Monsters
                 }
                 // 12/18 전찬우 수정 · 모션 취소 시에도 미표시 결과만 반영
                 // var (unit, action, recipient) = attacks.Dequeue();
-                var (unit, action, recipient, hit) = attacks.Dequeue();
+                var (unit, action, recipient, hit, mark) = attacks.Dequeue();
                 activeHit = hit;
                 try
                 {
@@ -671,8 +684,13 @@ namespace OZGL4.Monsters
                     if (unit.FormationSlot != null && unit.TryGetComponent<FishmanMotion>(out var fish))
                     {
                         // 같은 동작의 후속타만 이어 쓴다. 다른 멀록의 준비와 직전 동작의 회수는 겹칠 수 있다.
+                        // 새 투석이 이전 투석의 복귀를 기다리는 동안 이전 공격자의 원이 남지 않게 한다.
+                        if (mark && markedFish != fish) markedFish = null;
                         while (fish && fish.Playing && !fish.PairPending) yield return null;
                         if (!fish || !fish.isActiveAndEnabled || unit.IsDead) continue;
+                        // 마나번·도발 준비가 먼저 시작돼도 직전 공격자가 복귀하는 동안은 원을 유지한다.
+                        if (mark) markedFish = fish;
+                        else if (markedFish == fish) markedFish = null;
                         fish.Begin(action, recipient, fish.CanPair && PairedStrike(unit), hit?.guarded == true, Contact);
                         while (fish && fish.Waiting) yield return null;
                         continue;

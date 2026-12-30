@@ -1902,7 +1902,7 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights:
   - 0
   - 35
-  - 0
+  - 29
   - 0
   - 0
   - 0
@@ -2587,22 +2587,22 @@ SkinnedMeshRenderer:
   - {fileID: 6440243142806807236}
   m_BlendShapeWeights:
   - 0
-  - 77
-  - 16
+  - 57
+  - 39
   - 0
-  - 54
+  - 15
   - 0
-  - 29
+  - 10
   - 0
   - -0
+  - 5
   - 0
-  - 95
+  - 9
   - 0
-  - 92
+  - 18
   - 0
-  - 88
+  - 28
   - 0
-  - 72
   - 0
   - 0
   - 0
@@ -3053,13 +3053,18 @@ MonoBehaviour:
   chest: {fileID: 300002849416758982}
   tip: {fileID: 0}
   approach: 0
-  gearExposure: 1.09
-  breathRate: 1.11
+  gearExposure: 1.26
+  breathRate: 1.02
   poseWeight: 1
-  stanceDepth: 0.93
-  gripHeight: 0
+  stanceDepth: 0.87
+  gripHeight: -0.061
   cupWidth: 1
+  marshDust: {fileID: 2100000, guid: 279c6ec618d040f2b054d582329b6fda, type: 2}
   impactWeight: 1.09
+  slingDrive: 1
+  stoneTempo: 0.94
+  rockGrip: {x: -0.102, y: -0.074, z: -0.0212}
+  rockSize: 1.019
 --- !u!1 &4909390434207970282
 GameObject:
   m_ObjectHideFlags: 0
@@ -3270,7 +3275,7 @@ SkinnedMeshRenderer:
   - {fileID: 8240450176999482240}
   - {fileID: 5438667308876091001}
   m_BlendShapeWeights: []
-  m_RootBone: {fileID: 7026758054719161954}
+  m_RootBone: {fileID: 5411624198228620030}
   m_AABB:
     m_Center: {x: 0.5299312, y: -0.07894465, z: -0.5020534}
     m_Extent: {x: 0.5550498, y: 0.53709376, z: 0.717016}
@@ -4036,7 +4041,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0.158454, y: -0.08383516, z: 0.0383188}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.18, y: 1.18, z: 1.18}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7021853298758432845}
@@ -4425,7 +4430,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.855, y: 0.855, z: 0.855}
+  m_LocalScale: {x: 0.754, y: 0.754, z: 0.754}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8982667951493316494}
@@ -4898,7 +4903,7 @@ SkinnedMeshRenderer:
   - 0
   - 0
   - 0
-  m_RootBone: {fileID: 4441725403640140960}
+  m_RootBone: {fileID: 5411624198228620030}
   m_AABB:
     m_Center: {x: -0.07983842, y: -0.0029616095, z: -0.06639299}
     m_Extent: {x: 0.13923004, y: 0.059142828, z: 0.12177217}
@@ -5334,7 +5339,7 @@ SkinnedMeshRenderer:
   - {fileID: 7021853298758432845}
   m_BlendShapeWeights:
   - 0
-  - 53
+  - 34
   - 0
   - 0
   - 0
@@ -5566,26 +5571,26 @@ SkinnedMeshRenderer:
   - {fileID: 148513138794999205}
   - {fileID: 6828511437645874945}
   m_BlendShapeWeights:
-  - 0
-  - 9
-  - 0
-  - 0
-  - 77
-  - 48
-  - 0
+  - 19
   - 16
-  - 68
+  - 29
   - 0
-  - 54
-  - 0
+  - 57
+  - 29
   - 0
   - 39
+  - 58
   - 0
-  - 53
+  - 15
+  - 14
   - 0
-  - 31
+  - 18
   - 0
-  - 29
+  - 34
+  - 0
+  - 19
+  - 0
+  - 10
   - 0
   - 0
   - 0
@@ -5690,11 +5695,11 @@ SkinnedMeshRenderer:
   - {fileID: 5374719545771116663}
   - {fileID: 6388933964781173584}
   m_BlendShapeWeights:
-  - 16
-  - 68
+  - 39
+  - 58
   - 0
   - 100
-  m_RootBone: {fileID: 1459625032620003415}
+  m_RootBone: {fileID: 5411624198228620030}
   m_AABB:
     m_Center: {x: 0.14305699, y: 0.55441713, z: -0.19649105}
     m_Extent: {x: 0.56203383, y: 0.54497814, z: 0.34310186}

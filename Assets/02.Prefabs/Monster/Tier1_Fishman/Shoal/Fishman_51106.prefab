@@ -1170,7 +1170,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &2166830802347810845
 Transform:
   m_ObjectHideFlags: 0
@@ -2351,6 +2351,8 @@ MonoBehaviour:
   gripHeight: 0.016
   cupWidth: 1
   impactWeight: 1.04
+  lanceStride: 1
+  releaseStyle: 1
 --- !u!1 &2925998796372032331
 GameObject:
   m_ObjectHideFlags: 0
@@ -2791,7 +2793,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &2591511690688705515
 Transform:
   m_ObjectHideFlags: 0
@@ -2991,7 +2993,7 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights:
   - 67
   - 68
-  m_RootBone: {fileID: 2759185561775586826}
+  m_RootBone: {fileID: 3870671356698020442}
   m_AABB:
     m_Center: {x: -0.21190527, y: 0.56091803, z: 0.01919303}
     m_Extent: {x: 0.43674406, y: 0.55147904, z: 0.09928847}
@@ -4575,7 +4577,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &6131822397924423186
 Transform:
   m_ObjectHideFlags: 0
@@ -4760,7 +4762,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1660330769259440589
 Transform:
   m_ObjectHideFlags: 0
@@ -5688,7 +5690,7 @@ SkinnedMeshRenderer:
   - {fileID: 7111185541518534261}
   - {fileID: 5313183400820918359}
   m_BlendShapeWeights: []
-  m_RootBone: {fileID: 8421212958196721090}
+  m_RootBone: {fileID: 3870671356698020442}
   m_AABB:
     m_Center: {x: 0.5299312, y: -0.07894465, z: -0.5020534}
     m_Extent: {x: 0.5550498, y: 0.53709376, z: 0.717016}
@@ -5974,7 +5976,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &3495912449399010763
 Transform:
   m_ObjectHideFlags: 0
@@ -6716,7 +6718,7 @@ SkinnedMeshRenderer:
   - 0
   - 0
   - 100
-  m_RootBone: {fileID: 4946883588943780686}
+  m_RootBone: {fileID: 3870671356698020442}
   m_AABB:
     m_Center: {x: -0.079840064, y: -0.0030624066, z: -0.06683696}
     m_Extent: {x: 0.13923168, y: 0.059854217, z: 0.12221616}

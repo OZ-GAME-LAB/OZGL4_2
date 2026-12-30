@@ -1056,7 +1056,7 @@ SkinnedMeshRenderer:
   - 0
   - 0
   - 0
-  m_RootBone: {fileID: 3611030515447517086}
+  m_RootBone: {fileID: 4323655886170194966}
   m_AABB:
     m_Center: {x: -0.07994066, y: -0.0029980615, z: -0.06683603}
     m_Extent: {x: 0.14208911, y: 0.05917917, z: 0.12473267}
@@ -1106,6 +1106,7 @@ GameObject:
   - component: {fileID: 3941081651351798758}
   - component: {fileID: 7667276504446106891}
   - component: {fileID: 2339928061359018678}
+  - component: {fileID: 5955096102016346182}
   m_Layer: 0
   m_Name: Fishman_51003
   m_TagString: Untagged
@@ -1237,17 +1238,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.FishmanMotion
   art: {fileID: 11400000, guid: cfb32121ab0f25747acd527770d673fd, type: 2}
+  tide: {fileID: 5955096102016346182}
+  mendCurrent: {fileID: 2100000, guid: 6233454d78fb6a34ea609857215b1a35, type: 2}
   projectile: {fileID: 4447108154661776745}
   chest: {fileID: 105105614601680239}
   tip: {fileID: 0}
-  approach: 0.06
-  gearExposure: 1.22
+  approach: 0.057
+  gearExposure: 1.27
   breathRate: 0.84
   poseWeight: 1
-  stanceDepth: 0.83
+  stanceDepth: 0.92
   gripHeight: 0
   cupWidth: 1
   impactWeight: 0.95
+  boardBeat: 1
 --- !u!1 &1889367384721654505
 GameObject:
   m_ObjectHideFlags: 0
@@ -1790,9 +1794,9 @@ SkinnedMeshRenderer:
   - {fileID: 7113561262517579471}
   m_BlendShapeWeights:
   - 0
-  - 87
-  - 46
-  - 32
+  - 72
+  - 48
+  - 23
   - 0
   - 0
   - 13
@@ -3352,7 +3356,7 @@ SkinnedMeshRenderer:
   - {fileID: 6161445089530737818}
   - {fileID: 8898653860749080263}
   m_BlendShapeWeights:
-  - 57
+  - 48
   - 0
   - 0
   - 0
@@ -5466,20 +5470,20 @@ SkinnedMeshRenderer:
   - {fileID: 3956781410559021938}
   m_BlendShapeWeights:
   - 43
-  - 31
+  - 24
   - 0
   - 0
-  - 87
-  - 43
+  - 72
+  - 34
   - 0
-  - 46
-  - 22
-  - 32
+  - 48
+  - 30
+  - 23
   - 0
   - 49
-  - 40
+  - 51
   - 0
-  - 57
+  - 48
   - 0
   - 40
   - 0
@@ -6069,9 +6073,9 @@ SkinnedMeshRenderer:
   - {fileID: 7596455815604291186}
   - {fileID: 6164690524617392323}
   m_BlendShapeWeights:
-  - 46
-  - 22
-  m_RootBone: {fileID: 4702314241107721358}
+  - 48
+  - 30
+  m_RootBone: {fileID: 4323655886170194966}
   m_AABB:
     m_Center: {x: -0.21190527, y: 0.56091803, z: 0.01919303}
     m_Extent: {x: 0.43674406, y: 0.55147904, z: 0.09928847}
@@ -6390,7 +6394,7 @@ SkinnedMeshRenderer:
   - {fileID: 2555468102141796388}
   - {fileID: 5895439305884867807}
   m_BlendShapeWeights: []
-  m_RootBone: {fileID: 7677072510891034636}
+  m_RootBone: {fileID: 4323655886170194966}
   m_AABB:
     m_Center: {x: 0.5299312, y: -0.07894465, z: -0.5020534}
     m_Extent: {x: 0.5550498, y: 0.53709376, z: 0.717016}
@@ -6522,3 +6526,15 @@ Transform:
   - {fileID: 4702314241107721358}
   m_Father: {fileID: 8296966412572467744}
   m_LocalEulerAnglesHint: {x: 16.372799, y: 169.21451, z: -173.7855}
+--- !u!114 &5955096102016346182
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1791271394990825220}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 076448b15da4f6147b6f561948b78ef7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.FishmanTide

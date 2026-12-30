@@ -220,10 +220,10 @@ SkinnedMeshRenderer:
   - {fileID: 3359590038351365289}
   m_BlendShapeWeights:
   - 0
-  - 13
+  - 8
   - 100
   - 0
-  m_RootBone: {fileID: 4759569033724089100}
+  m_RootBone: {fileID: 2887579718090583409}
   m_AABB:
     m_Center: {x: 0.14516962, y: 0.5480984, z: -0.19858381}
     m_Extent: {x: 0.5599212, y: 0.551297, z: 0.3410091}
@@ -472,11 +472,12 @@ MonoBehaviour:
   tip: {fileID: 0}
   approach: 0
   gearExposure: 0
-  breathRate: 0.88
+  breathRate: 0.94
   poseWeight: 1
   stanceDepth: 0.91
   gripHeight: 0
-  cupWidth: 0.98
+  cupWidth: 0.94
+  tideCast: 1
   impactWeight: 0.93
 --- !u!1 &396501229179665652
 GameObject:
@@ -1329,7 +1330,7 @@ SkinnedMeshRenderer:
   - {fileID: 4293433064313818750}
   - {fileID: 3192878147056669248}
   m_BlendShapeWeights: []
-  m_RootBone: {fileID: 3460769862044308512}
+  m_RootBone: {fileID: 2887579718090583409}
   m_AABB:
     m_Center: {x: 0.5299312, y: -0.07894465, z: -0.5020534}
     m_Extent: {x: 0.5550498, y: 0.53709376, z: 0.717016}
@@ -3028,7 +3029,7 @@ SkinnedMeshRenderer:
   - {fileID: 7412621508302475443}
   m_BlendShapeWeights:
   - 0
-  - 28
+  - 33
   - 0
   - 100
   - 0
@@ -3443,12 +3444,12 @@ SkinnedMeshRenderer:
   - {fileID: 1258201566876260370}
   - {fileID: 7885490042960222621}
   m_BlendShapeWeights:
-  - 59
+  - 72
   - 0
   - 0
   - 0
-  - 43
-  - 21
+  - 57
+  - 26
   - 0
   - 0
   - -0
@@ -3459,7 +3460,7 @@ SkinnedMeshRenderer:
   - 0
   - 100
   - 0
-  - 74
+  - 98
   - 0
   - 100
   - 0
@@ -3976,7 +3977,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0.0128374025, y: -0.05660255, z: 0.00030695187, w: 0.9983142}
   m_LocalPosition: {x: 0.000000021086091, y: 0.02278832, z: 0.10634878}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.925, y: 0.925, z: 0.925}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3841595381921950528}
@@ -4248,7 +4249,7 @@ SkinnedMeshRenderer:
   - 0
   - 0
   - 0
-  m_RootBone: {fileID: 3545804118839033575}
+  m_RootBone: {fileID: 2887579718090583409}
   m_AABB:
     m_Center: {x: -0.07983841, y: -0.0008917898, z: -0.06621756}
     m_Extent: {x: 0.13923003, y: 0.061194807, z: 0.12159675}
@@ -4429,24 +4430,24 @@ SkinnedMeshRenderer:
   - {fileID: 1053418650186534743}
   m_BlendShapeWeights:
   - 0
-  - 69
+  - 89
   - 0
-  - 59
-  - 0
-  - 0
-  - 55
-  - 0
-  - 13
-  - 0
-  - 43
-  - 0
-  - 31
+  - 72
   - 0
   - 0
-  - 28
+  - 76
   - 0
-  - 32
-  - 21
+  - 8
+  - 0
+  - 57
+  - 9
+  - 49
+  - 0
+  - 0
+  - 33
+  - 0
+  - 46
+  - 26
   - 0
   - 0
   - 100
