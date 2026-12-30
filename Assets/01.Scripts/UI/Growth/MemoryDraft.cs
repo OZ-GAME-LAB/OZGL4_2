@@ -6,7 +6,7 @@ namespace GameLab.UI
     // 통합 씬 UI 확인용. 플레이 종료 시 초기화
     internal sealed class MemoryDraft : IMemoryGrowth
     {
-        internal static readonly int[][] Costs={null,null,null,new[]{8,14,22},new[]{6,12,18},new[]{30},new[]{24},new[]{6,10,14},new[]{4,8,16},new[]{16}};
+        internal static readonly int[][] Costs={null,null,null,new[]{8,14,22},new[]{6,12,18,24,30,36},new[]{30},new[]{24},new[]{6,10,14},new[]{4,8,16},new[]{16}};
         internal static int Price(int i,int n)=>i<3?(i==0?4:i==1?8:6)+(i==1?3:2)*n*(n-1):n>Costs[i].Length?0:Costs[i][n-1];
         static long Value(int i,int n)=> i switch{
             0=>n*4,1=>n*5,2=>n*10,4=>12+n,5=>3+n,7=>n*10,9=>n+1,_=>n

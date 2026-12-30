@@ -22,7 +22,7 @@ namespace GameLab.UI
             before.text=model.OpenCount+"칸";
             after.text=(model.OpenCount+total)+"칸";
             hint.text=count==0?$"가방 가장자리의 + 표시를 눌러 {total}칸을 고르세요.":
-                remaining>0?remaining+"칸 더 고르면 가방을 넓힐 수 있어요.":$"선택한 자리에 수납칸 {total}개가 생겨요.";
+                remaining>0?"같은 쪽으로 더 넓히려면 끝줄을 채우세요.":$"선택한 자리에 수납칸 {total}개가 생겨요.";
             var rt=thread.rectTransform;
             if(rt.parent!=grid.content){
                 rt.SetParent(grid.content,false);

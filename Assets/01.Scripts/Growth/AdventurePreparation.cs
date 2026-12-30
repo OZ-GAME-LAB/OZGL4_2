@@ -50,11 +50,12 @@ namespace OZGL4.Growth
     // 무한 모드의 출발 시점에 확정된 단계만 사용
     public readonly struct AdventurePreparation
     {
+        internal const int MaxExtraCells = 6;
         public readonly int ExtraCells, FreeRefreshes, Health, Mana;
         public readonly bool Enchant;
         public AdventurePreparation(int extraCells, int freeRefreshes, bool enchant, int health = 0, int mana = 0)
         {
-            ExtraCells = Mathf.Clamp(extraCells, 0, 3);
+            ExtraCells = Mathf.Clamp(extraCells, 0, MaxExtraCells);
             FreeRefreshes = Mathf.Clamp(freeRefreshes, 0, 3);
             Enchant = enchant;
             Health = health;
@@ -64,14 +65,12 @@ namespace OZGL4.Growth
         internal IEnumerable<Vector2Int> StartCells(Vector2Int[] cells, int maxWidth, int maxHeight)
         {
             if (ExtraCells == 0 || cells.Length == 0) return cells;
-            int right = cells.Max(c => c.x) + 1;
-            int top = cells.Min(c => c.y);
-            int rows = cells.Max(c => c.y) - top + 1;
-            if ((maxWidth > 0 && right - cells.Min(c => c.x) >= maxWidth) ||
-                (maxHeight > 0 && rows > maxHeight)) return cells;
-            int extra = ExtraCells;
-            return cells.Concat(Enumerable.Range(top, rows).Where(y => cells.Contains(new Vector2Int(right-1,y)))
-                .Take(extra).Select(y => new Vector2Int(right,y)));
+            BagInventory.GetBounds(cells, out var lo, out var hi);
+            int width = hi.x - lo.x + 1, rows = hi.y - lo.y + 1;
+            if ((maxHeight > 0 && rows > maxHeight) || cells.Count(c => c.x == hi.x) != rows) return cells;
+            int count = maxWidth > 0 ? Mathf.Min(ExtraCells, Mathf.Max(0, maxWidth - width) * rows) : ExtraCells;
+            return cells.Concat(Enumerable.Range(0, count)
+                .Select(i => new Vector2Int(hi.x + 1 + i / rows, lo.y + i % rows)));
         }
     }
 }

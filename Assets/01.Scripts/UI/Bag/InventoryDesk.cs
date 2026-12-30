@@ -582,21 +582,13 @@ namespace GameLab.UI
             level.AddExp(level.ExpToNext-level.Exp);
             Note("+ 표시에서 세 칸을 고르세요. 고른 칸을 다시 누르면 선택이 풀립니다.");
         }
-        // Opposite-edge candidates can each fit alone but form a seven-cell-wide preview together.
-        // This frame limits candidates only. BagGrid measures what is actually drawn.
         void CollectChoices()
         {
             choices.Clear();
             if(!Expanding)return;
             choices.AddRange(Model.ExpansionSelection);
-            if(Model.CanConfirmExpansion)return;
-            BagInventory.GetBounds(Model.OpenCells,out var lo,out var hi);
-            foreach(var c in choices){lo=Vector2Int.Min(lo,c);hi=Vector2Int.Max(hi,c);}
-            int x=Mathf.Clamp(-1,hi.x-MaxColumns+1,lo.x);
-            int y=Mathf.Clamp(-1,hi.y-MaxRows+1,lo.y);
-            var frame=new RectInt(x,y,MaxColumns,MaxRows);
-            foreach(var c in Model.ExpansionCandidates())
-                if(frame.Contains(c))choices.Add(c);
+            // 마지막 한 줄의 양쪽 후보를 모두 보여 주고 선택 직후 다시 계산한다.
+            if(!Model.CanConfirmExpansion)choices.AddRange(Model.ExpansionCandidates());
         }
 
         internal Vector2Int? NextExpansion()

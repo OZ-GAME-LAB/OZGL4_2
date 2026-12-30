@@ -54,7 +54,7 @@ MonoBehaviour:
     baseValue: 12
     valuePerRank: 1
     steps: []
-    costs: 060000000c00000012000000
+    costs: 060000000c00000012000000180000001e00000024000000
     firstCost: 0
     costGrowth: 0
   - type: 5
