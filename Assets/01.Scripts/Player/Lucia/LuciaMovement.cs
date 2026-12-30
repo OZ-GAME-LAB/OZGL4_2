@@ -54,7 +54,7 @@ public sealed class LuciaMovement : MonoBehaviour
             arm=distal || id is HumanBodyBones.LeftShoulder or HumanBodyBones.RightShoulder
                 or HumanBodyBones.LeftUpperArm or HumanBodyBones.RightUpperArm;
         }
-        public void Sample(bool begin,float previous,float time,float length,float carry)
+        public void Sample(bool begin,float previous,float time,float length,float carry,bool drawBow)
         {
             if(!bone)return;
             var raw=bone.localRotation;
@@ -70,7 +70,9 @@ public sealed class LuciaMovement : MonoBehaviour
             {
                 float u=time/length;
                 var source=start*Quaternion.SlerpUnclamped(Quaternion.identity,lead,1-Mathf.Exp(-u*3.7f));
-                raw=Quaternion.Slerp(source,raw,Mathf.SmoothStep(0,1,u));
+                // 활은 원본 클립의 초반 가속이 커서 처음부터 회전량을 나눠 받는다.
+                float follow=drawBow?u*(2-u):Mathf.SmoothStep(0,1,u);
+                raw=Quaternion.Slerp(source,raw,follow);
             }
             // 휴머노이드가 계산한 다리와 루트는 건드리지 않고 팔의 회전만 잠시 늦춘다.
             if(carry>0)raw=Quaternion.Slerp(raw,current,carry);
@@ -106,16 +108,48 @@ public sealed class LuciaMovement : MonoBehaviour
         };
     }
 
+    float settleAfterHit;
+
+    float Recovery(int kind,float dt)
+    {
+        if(kind!=-1 || !body || !Application.isPlaying)return settleAfterHit=0;
+        var pose=body.GetCurrentAnimatorStateInfo(0);
+        if(pose.IsName("Base Layer.Hit") || pose.IsName("Base Layer.GuardHit"))
+        {
+            // 반격을 받는 박자는 유지하고 몸을 일으킬 때 목과 어깨가 한꺼번에 펴지지 않게 한다.
+            settleAfterHit=.105f*Smooth(.62f,.85f,pose.normalizedTime);
+        }
+        else if(pose.IsName("Base Layer.Idle"))settleAfterHit=Mathf.Max(0,settleAfterHit-dt);
+        else settleAfterHit=0;
+        return Smooth(0,.10f,settleAfterHit);
+    }
+
     void Follow(int k,float t,float dt)
     {
         bool change=lastKind!=-2 && k!=lastKind;
-        if(change){blendLength=k<0?.108f:k==0 || k==3?.064f:.081f;blendTime=0;}
+        if(change)
+        {
+            blendLength=k<0?.108f:k==0 || k==3?.064f:.081f;
+            // 활을 들어 올릴 때 상체의 회전과 팔이 펴지는 순간을 나눈다.
+            if(k==1)blendLength=.174f;
+            blendTime=0;
+        }
         else blendTime+=dt;
         float Carry(bool wrist) => Application.isPlaying && dt>0
             ? Mathf.Pow(ArmCarry(k,t,wrist),dt*60) : 0;
         float arm=Carry(false),tip=Carry(true);
+        float spineCarry=0,settling=Recovery(k,dt);
+        if(settling>0)
+        {
+            spineCarry=Mathf.Pow(.65f,dt*60)*settling;
+            arm=Mathf.Pow(.56f,dt*60)*settling;
+            tip=Mathf.Pow(.48f,dt*60)*settling;
+        }
         foreach(var joint in joints)
-            joint.Sample(change,previousStep,blendTime,blendLength,joint.distal?tip:joint.arm?arm:0);
+        {
+            float settle=k==1 && joint.arm?.194f:blendLength;
+            joint.Sample(change,previousStep,blendTime,settle,joint.distal?tip:joint.arm?arm:spineCarry,k==1);
+        }
         previousStep=dt;
         if(k<0 || !spine || !chest)return;
         float pitch=0,yaw=0,roll=0;
@@ -593,7 +627,7 @@ public sealed class LuciaMovement : MonoBehaviour
             float lg=0,rg=0;
             if(measured)Seat(support,out lg,out rg);
             int stance=kind,gesture=-1;
-            float itemFrame=0;
+            float itemFrame=0,guardLanding=0,guardStep=0;
             if(kind==-1 && Application.isPlaying)
             {
                 var info=body.GetCurrentAnimatorStateInfo(0);
@@ -612,12 +646,18 @@ public sealed class LuciaMovement : MonoBehaviour
                 }
                 else if(info.IsName("Base Layer.Idle"))stance=7;
                 playback=info.normalizedTime;
+                if(info.IsName("Base Layer.GuardHit"))
+                {
+                    // 방어 성공 직후에 발이 모인 대기 자세와 벌린 자세 사이를 지난다.
+                    guardStep=1-Smooth(.12f,.26f,playback);
+                    guardLanding=Smooth(.67f,.84f,playback)*(1-Smooth(.87f,.97f,playback));
+                }
             }
             if(measured && hide<.55f && support>.96f && stance>=0 && stance<frameCount.Length)
             {
                 if(playback<0)playback=t;
-                left.Plan(this,stance,playback,scale,lg,hide);
-                right.Plan(this,stance,playback,scale,rg,hide);
+                left.Plan(this,stance,playback,scale,lg,hide,guardLanding,guardStep);
+                right.Plan(this,stance,playback,scale,rg,hide,0,guardStep);
                 bool turning=duration>0 && hips && ((stance==7 && gesture<0) || (aiming && kind>=0 && kind<6));
                 // 발이 들릴 때 골반이 함께 솟지 않도록 디디기 전의 높이를 기준으로 삼는다.
                 float restingDrop=turning ? Mathf.Max(left.RestDrop(scale),right.RestDrop(scale)) : 0;
@@ -780,7 +820,7 @@ public sealed class LuciaMovement : MonoBehaviour
             return shift*weight;
         }
 
-        public void Plan(LuciaMovement stage,int kind,float playback,float size,float clearance,float hide)
+        public void Plan(LuciaMovement stage,int kind,float playback,float size,float clearance,float hide,float landing=0,float guardStep=0)
         {
             Release();
             if(!ankle || !hip || !knee)return;
@@ -790,13 +830,33 @@ public sealed class LuciaMovement : MonoBehaviour
             var anchor=stage.plantOrigin+stage.transform.rotation*new Vector3(goal.x,0,goal.y)*(size/.8674077f);
             var delta=Vector3.ProjectOnPlane(anchor-toe.position,Vector3.up);
             float reach=delta.magnitude;
-            float free=Smooth(.029f,.076f,clearance);
+            // 막은 뒤 왼발이 내려오는 동안 접지를 미리 나눠서 받는다.
+            float free=Smooth(.029f,.076f,clearance)*(1-.78f*landing);
             float lockWeight=(1-free)*(1-Smooth(.06f,.55f,hide));
+            // 반동 중에는 자세가 바뀌기 전의 발자국으로 부츠를 다시 당기지 않는다.
+            lockWeight*=1-.82f*guardStep;
             if(kind==7)lockWeight*=1-Smooth(.048f,.13f,reach);
             // 발이 멀리 떠 있을 때는 원래 발의 각도와 궤적을 보존한다.
-            float drift=kind==7?0:Smooth(.18f,.34f,reach);
+            float drift=kind==7?0:Smooth(.18f,.34f,reach)*(1-.82f*landing);
             step=Mathf.Max(step,drift);
-            target+=Vector3.ClampMagnitude(delta,.225f)*lockWeight*(1-step*.79f);
+            var correction=Vector3.ClampMagnitude(delta,.225f)*lockWeight*(1-step*.79f);
+            if (kind==2)
+            {
+                // 주문을 모으며 두 발이 교차하는 구간에만 기존 발자국의 비중을 높인다.
+                float frame=playback*frameCount[2];
+                float turn=Smooth(18,22.8f,frame)*(1-Smooth(25.5f,28.5f,frame));
+                if(side==1)
+                {
+                    step*=1-.82f*turn;
+                    correction=Vector3.ClampMagnitude(delta,.225f)*lockWeight*(1-step*.79f);
+                }
+                else
+                {
+                    step=Mathf.Max(step,.86f*turn);
+                    correction=Vector3.Lerp(correction,Vector3.ClampMagnitude(delta,.32f)*.68f,turn);
+                }
+            }
+            target+=correction;
             extra=Mathf.Max(clearance*free,step*.064f*size);
             target.y+=Mathf.Clamp(extra-clearance,-.034f,.064f);
         }

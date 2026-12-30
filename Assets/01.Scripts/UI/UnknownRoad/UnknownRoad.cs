@@ -1,3 +1,4 @@
+using OZGL4.Growth;
 using Dungeon;
 using UnityEngine;
 
@@ -74,9 +75,7 @@ namespace GameLab.UI
             Wallet.Deposit(encounter.gold);
             Level.AddExp(6);
             lootAudio.Play(Root, RunLootAudio.Cue.Purse);
-            if (encounter.kind == RoadKind.Thread && CurrentJournal() &&
-                journal.Floor(Floor, () => new ThreadGrant(ThreadSource.Event, 0, encounter.threads)))
-                SaveThreads();
+            if (encounter.kind == RoadKind.Thread && CurrentJournal()) Payments.AwardEvent(Floor, encounter.threads);
 
             if (!Bag.IsExpanding && encounter.drops.Count == 0) { Complete(); return; }
             ui.Show("bag");

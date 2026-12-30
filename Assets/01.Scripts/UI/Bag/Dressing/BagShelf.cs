@@ -59,6 +59,14 @@ namespace GameLab.UI
                 "myth"=>new FitInfo(24,415,624,509,911,60.7f,69.6f,8.5f),
                 "cosmos"=>new FitInfo(25,405,560,507,847,60.7f,70.8f,8.7f),
                 "witch"=>new FitInfo(26,381,667,560,903,61.4f,77.4f,7.8f),
+                "hero"=>new FitInfo(27,379.8925f,529.5848f,461.6207f,801.2207f,61f,76.59747f,9.247f),
+                "clock"=>new FitInfo(28,368.7911f,470.3464f,372.0586f,711.6586f,61f,75.44806f,11.456f),
+                "spell"=>new FitInfo(29,371.84f,475.5901f,388.7682f,728.3682f,61f,75.56704f,10.91048f),
+                "lucia"=>new FitInfo(30,382.2749f,499.1706f,411.1212f,750.7212f,61f,74.16526f,10.36221f),
+                "fury"=>new FitInfo(31,387.3069f,507.8223f,419.1286f,758.7286f,61f,73.3674f,10.20832f),
+                "shade"=>new FitInfo(32,372.7639f,500.1375f,410.6062f,750.2062f,61f,76.19118f,10.3796f),
+                "hour"=>new FitInfo(33,404,562,468,810,61,69.3392f,9.72679f),
+                "theatre"=>new FitInfo(34,433,598,516,856,61,67.77108f,8.32806f),
                 _=>new FitInfo(-1,346,480,353,698,61,78,10)
             };
         }
@@ -293,15 +301,25 @@ namespace GameLab.UI
             // The atlas uses a 48-unit compass. Keep its seam and all pins on one uniform scale.
             if(info.tile>=0){
                 float factor=48/info.badgeSize;
-                var picture=Texture(bust,thumbs,0,-45*factor,122*factor,96*factor);
-                picture.uvRect=new Rect(info.tile%6/6f,1-(info.tile/6+1)/5f,1f/6,1f/5);
+                bool extra=info.tile>=27;
+                int tile=extra?info.tile-27:info.tile;
+                int across=extra?4:6, down=extra?2:5;
+                var atlas=extra?Resources.Load<Texture2D>(BagLook.Path+"portraitsExtra"):thumbs;
+                var picture=Texture(bust,atlas,0,-45*factor,122*factor,96*factor);
+                picture.uvRect=new Rect((tile%across)/(float)across,1-(tile/across+1)/(float)down,1f/across,1f/down);
                 Texture(bust,compass,(info.badgeX-61)*factor,(info.badgeY-93)*factor,48,48);
             }else Engrave(bust,Mark.Pack,0,-165,190);
             row.pendants=new Image[look.pins.Length];
             for(int k=0;k<look.pins.Length;k++){
                 Vector2 home=look.pins[k];
                 if(home.y>585)home.y-=TalkingBag.FoldTravel;
-                var charm=row.pendants[k]=Ink(bust,home.x-238,home.y-290,0,0,"FFFFFF");
+                float dx=0,dy=0;
+                if(info.tile>=27){
+                    float factor=48/info.badgeSize;
+                    dx=(info.badgeX-61)*factor-2;
+                    dy=(info.badgeY-93)*factor-.4f;
+                }
+                var charm=row.pendants[k]=Ink(bust,home.x-238+dx,home.y-290+dy,0,0,"FFFFFF");
                 charm.name="Pendant";charm.enabled=false;
             }
             row.name=Label(p,look.title,half,156,width-17,34,22,"F2E2CA",true);

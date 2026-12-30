@@ -19,6 +19,12 @@ namespace GameLab.UI
             }
             switch(id){
                 // Still leather fallback for devices without a floating-point joint palette.
+                case "hero":Lid(178.40813f,342.12669f,121.47226f,103.33306f,82.48908f,113.04944f,150.4915f,157.94943f,30.53272f,"C2B349","73321A");break;
+                case "clock":Lid(172.94259f,309.89082f,124.236f,113.86943f,113.50564f,121.40259f,146.2515f,148.32362f,25.50071f,"7BBDC8","273047");break;
+                case "spell":Lid(152.03516f,319.26502f,139.66851f,116.75875f,122.22626f,135.3186f,165.84646f,168.03433f,28.51607f,"71B1EE","28304A");break;
+                case "lucia":Lid(175.14712f,310.74859f,121.9858f,106.62671f,94.40652f,115.10747f,150.47735f,152.39118f,24.07417f,"CD5D83","632233");break;
+                case "fury":Lid(191.92215f,318.62732f,147.96943f,114.09773f,117.04626f,143.46213f,178.14265f,175.50017f,29.04704f,"EC8733","5D201B");break;
+                case "shade":Lid(176.49048f,315.91372f,154.17478f,129.75604f,123.68163f,148.22077f,172.89326f,179.09497f,28.28158f,"6CC39E","20403F");break;
                 case "light":Lid(167.95f,310f,126.81f,104.93f,100.83f,122.7f,155.52f,151.41f,24.62f,"FFA938","164247");break;
                 case "dark":Lid(170.57f,312f,124.97f,105.09f,99.95f,119.83f,155.82f,150.68f,25.71f,"CB7CF7","462844");break;
                 case "myth":Lid(151.57f,317.90f,118.27f,118.82f,88.89f,111.62f,145.99f,148.21f,28.50f,"52EECA","752538");break;
@@ -44,6 +50,12 @@ namespace GameLab.UI
             }
             // Each seam is measured in the same local coordinates as its flap. The slider and fangs stay anchored.
             Vector4 seam=id switch {
+                "hero"=>new(255.4445f,169.84175f,8.28704f,0),
+                "clock"=>new(250.11878f,170.84258f,9.24471f,0),
+                "spell"=>new(233.19606f,177.39177f,10.97623f,0),
+                "lucia"=>new(246.03165f,162.66958f,13.21442f,0),
+                "fury"=>new(252.34671f,189.71892f,8.70276f,0),
+                "shade"=>new(244.36677f,192.30204f,11.3786f,0),
                 "light"=>new(239.74f,170.91f,8.4f,0),
                 "dark"=>new(239.49f,174.45f,8.4f,0),
                 "myth"=>new(238.90f,164.95f,8.86f,0),

@@ -6,7 +6,6 @@ namespace GameLab.UI
     public sealed partial class RunSession
     {
         AdventureReport report;
-        AdventureRetire retire;
         bool hasBattleToClose;
 
         void PresentReport()
@@ -19,9 +18,10 @@ namespace GameLab.UI
             foreach (var widget in Page.widgets) widget.anchor.gameObject.SetActive(false);
             if (!report)
                 report = Instantiate(Resources.Load<AdventureReport>("GameLab/AdventureReport"), Page.transform, false);
-            var stats = new AdventureRecord(PracticeRun, abandoned, NewBest, reachedLoop, reachedFloor,
-                previousLoop, previousFloor, won, kills);
-            report.Show(Root, stats, journal, Threads.Balance, retry => Command(retry ? "new" : "go:title"));
+            var stats = new AdventureRecord(PracticeRun, abandoned, Progress.NewBest, Progress.ReachedLoop,
+                Progress.ReachedFloor, Progress.PreviousLoop, Progress.PreviousFloor, Progress.Wins, Progress.Kills);
+            report.Show(Root, stats, journal, Threads, JourneyHero, retry => Command(retry ? "new" : "go:title"),
+                openingThreadRun == journal.RunId ? openingThreadCount : null);
         }
 
         bool HoldReport()
@@ -32,12 +32,11 @@ namespace GameLab.UI
 
         void PresentRetire()
         {
+            var retire = ui.RetirePrompt;
             bool show = Endless && !terminal && !inMenu && !resolving && !fighting && finishRoom == null &&
                 (!arena || !arena.Running);
-            if (!show) { if (retire) retire.gameObject.SetActive(false); return; }
-            if (!retire)
-                retire = Instantiate(Resources.Load<AdventureRetire>("GameLab/AdventureRetire"), Page.transform, false);
-            retire.Show(Root, Retire, PracticeRun);
+            retire.gameObject.SetActive(show);
+            if (show) retire.Show(Root, Retire, PracticeRun);
         }
 
         void Retire()

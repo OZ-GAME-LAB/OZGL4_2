@@ -337,11 +337,7 @@ namespace GameLab.UI
                 float begin = .13f + i * cadence;
                 if (undoTime < begin) break;
                 var (item, packed, at, flight) = returning[i];
-                if (prev < begin)
-                {
-                    flight.gameObject.SetActive(true);
-                    if (!Show.root.reduceMotion && (i < 3 || i % 4 == 0)) LiftSound();
-                }
+                if (prev < begin) flight.gameObject.SetActive(true);
                 if (prev < begin + .054f && undoTime >= begin + .054f)
                 {
                     shownCount--;

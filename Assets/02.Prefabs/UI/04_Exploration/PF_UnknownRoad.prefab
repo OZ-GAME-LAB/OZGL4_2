@@ -11494,6 +11494,7 @@ MonoBehaviour:
   left: {fileID: 819830922515580578}
   right: {fileID: 2597604269609499985}
   collect: {fileID: 8771098880081164538}
+  commandPalette: {fileID: 11400000, guid: 48f8cbc8bd34b4b429595ad53318ca64, type: 2}
   leftLabel: {fileID: 717068974949311250}
   rightLabel: {fileID: 4009585108525202410}
   collectLabel: {fileID: 6856721224245927510}

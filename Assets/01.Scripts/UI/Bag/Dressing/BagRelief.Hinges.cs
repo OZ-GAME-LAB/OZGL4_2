@@ -34,7 +34,25 @@ namespace GameLab.UI
         {
             float x=m.m03,y=-m.m13;
             switch(h.kind){
-            case 18:crystalRise=141-y;break;
+            case 81: hourSize=new Vector2(m.m00,-m.m10).magnitude;hourCenter=new Vector2(x,y);hourRight=new Vector2(m.m00,-m.m10).normalized;break;
+                case 82: oldLamp=new Vector2(x,y);break;
+                case 83: oldBell=new Vector2(x-59*m.m01,y+59*m.m11);break;
+                case 85: castleBirds[h.index]=new Vector3(x,y,m.m23);break;
+                case 86: {
+                    var d=castleWindows[h.index];
+                    actualWindows[h.index]=WindowAt(m,d.x,d.y);
+                    break;
+                }
+                case 87:case 88:{
+                    int k=6+2*h.index+(h.kind-87);
+                    var d=castleWindows[k];actualWindows[k]=WindowAt(m,d.x,d.y);
+                    break;
+                }
+                case 89: townDial=new Vector2(x,y);break;
+                case 91: hangingLamp[h.index]=WindowAt(m,0,18);break;
+                case 92: bargeLamp[h.index]=WindowAt(m,0,9);break;
+                case 84: lampPos[h.index]=new Vector2(x-12*m.m01,y+12*m.m11);break;
+                case 18:crystalRise=141-y;break;
             case 20:altar=y-46;break;
             case 23:water=m.m33<.5f?altar:y;dia=m.GetColumn(0).magnitude;break;
             case 31:case 32:

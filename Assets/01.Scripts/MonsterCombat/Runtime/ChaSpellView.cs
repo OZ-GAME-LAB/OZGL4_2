@@ -13,15 +13,45 @@ namespace OZGL4.Monsters
         const float End = Release + 76;
         readonly IEnumerable<MonsterUnit> party;
         readonly ChaSpellGlow glow;
+        float spearDip;
+
         MonsterUnit caster, recipient;
         MonsterAppearance view;
+        // 현재 일반 어인의 창과 주문에만 적용한다. 정예의 별도 무기 연출은 그대로 둔다.
+        bool NormalFishAttack => action == Key.Attack && caster && caster.Grade == MonsterGrade.Normal
+            && !knight && performance && performance.clip && performance.bakedFootScale > 0
+            && performance.effect is MonsterPerformance.Effect.Arcane or MonsterPerformance.Effect.Contact;
+
         FishmanHands hands;
         ChaRoleMotion role;
+        internal static float LowStance(Collider target, Vector3 side = default)
+        {
+            if (!target) return 0;
+            var player = target.GetComponentInParent<PlayerAnimation>();
+            var rig = player ? player.VisualAnimator : null;
+            if (!rig) return 0;
+            if (!rig.avatar || !rig.avatar.isValid || !rig.isHuman) return player.Assassin ? 1 : 0;
+            var head = rig.GetBoneTransform(HumanBodyBones.Head);
+            if (!head) return 0;
+            float height = head.position.y - player.transform.position.y;
+            // 웅크린 상대에게만 팔을 내린다. 피격 동작을 따라가며 무기를 재조준하지 않는다.
+            if (height <= .5f || height >= 1.22f) return 0;
+            float lowered = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.22f, 1.04f, height));
+            if (side == Vector3.zero) return lowered;
+            // 창이 옆으로 비껴갈 때만 손목을 돌린다. 이미 창끝 쪽으로 기울어 있으면 그대로 찌른다.
+            float lateral = Vector3.Dot(head.position - target.bounds.center, side);
+            return lowered * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, -.045f, lateral));
+        }
+
         Collider player;
         Key action;
         Quaternion home, aimed;
         AllyTurn allyTurn;
+        float strikeLead;
+
         KnightVeil herald;
+        TideBolt tide;
+
         FishmanSpell fishSpell;
         Vector3 start, finish;
         internal float Frame => frame;
@@ -41,6 +71,8 @@ namespace OZGL4.Monsters
         int trailCount;
         float elapsed;
         const float VariantFrames = 156;
+        // 12/26 전찬우 · 한 동작에서 실제로 뒤로 이동하기 시작하는 지점. AI 검토 시 사용자에게 공유.
+        int retreatFrame;
         // 12/18 전찬우 수정 · 마법·브레스·역할별 근접 타격과 HUD 동기화
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         System.Action onImpact;
@@ -66,6 +98,7 @@ namespace OZGL4.Monsters
             variant = selected;
             speed = speedIndex;
             trailCount = 0;
+            retreatFrame = 0;
             elapsed = 0;
             if (profile) profile.Bind(look);
             caster = unit;
@@ -92,6 +125,15 @@ namespace OZGL4.Monsters
             allyTurn = AllyTurn.Prepare(stage ? stage.transform : null, unit, view, ally, key);
             if (performance && unit.TryGetComponent<FishmanRelic>(out var relic) && relic.Matches(performance))
                 fishSpell = new FishmanSpell(relic, stage, unit);
+            strikeLead = 0;
+            // 지원형의 내려찍기는 낮은 머리 높이까지 내리는 데 한 프레임도 채 걸리지 않는다.
+            if (key == Key.HeavyAttack && unit.Type == MonsterType.Support &&
+                unit.TryGetComponent<KnightVeil>(out _)) strikeLead = .7f * LowStance(player);
+            // 뒤로 기울어 창과 가슴이 떨어지는 자세에 한해 맞기 직전 동작을 조금 당긴다.
+            if (NormalFishAttack && performance.effect == MonsterPerformance.Effect.Contact &&
+                stage && stage.DirectHit && player && player.GetComponentInParent<PlayerAnimation>() is { } hero)
+                strikeLead = hero.Berserker ? 1.65f : hero.Lucia ? 1.3f : 0;
+
             if (key == Key.AllyDamageUp && stage) herald = unit.GetComponent<KnightVeil>();
             if (key == Key.Attack && performance && stage && unit.TryGetComponent<KnightVeil>(out var veil) &&
                 veil.Begin(view, player, stage.ground))
@@ -104,6 +146,9 @@ namespace OZGL4.Monsters
                 var delta = Vector3.ProjectOnPlane(ally.transform.position - unit.transform.position, Vector3.up);
                 if (delta.sqrMagnitude > .001f) aimed = Quaternion.LookRotation(delta);
             }
+            spearDip = NormalFishAttack && performance.effect == MonsterPerformance.Effect.Contact
+                ? LowStance(player, view.Facing.right) : 0;
+
             while (view) yield return null;
             Cancel();
         }
@@ -131,6 +176,8 @@ namespace OZGL4.Monsters
             role = null;
             caster = recipient = null;
             player = null;
+            tide?.Clear();
+
             glow.Clear();
         }
 
@@ -177,6 +224,8 @@ namespace OZGL4.Monsters
             fishSpell = null;
             shadow?.Dispose();
             treant?.Release();
+            tide?.Dispose();
+
             glow.Dispose();
         }
 
@@ -269,9 +318,22 @@ namespace OZGL4.Monsters
             // 누적 오차로 접촉이 다음 틱에 두 번 샘플링되는 것을 방지한다.
             float whole = Mathf.Round(next);
             if (Mathf.Abs(next - whole) < .001f) next = whole;
+            // 12/26 전찬우 · 기사의 공격은 이어 가고 귀환 연출만 반격 뒤에 실행한다. AI 검토 시 사용자에게 공유.
+            float active = view.BeforeRetreat(frame, next, motion.contact, motion.returning);
+            elapsed -= (next - active) / SampleRate;
+            next = active;
             frame = frame < motion.contact && next >= motion.contact ? motion.contact : next;
             glow.Begin();
-            knight.Sample(frame, Mathf.SmoothStep(0, 1, time / LeadIn), profile, shadow, glow);
+            float weight = Mathf.SmoothStep(0, 1, time / LeadIn) *
+                Mathf.SmoothStep(0, 1, (motion.Last - frame) / 11f);
+            knight.Sample(frame, weight, profile, shadow, glow);
+            if (stage)
+            {
+                stage.Cue(MonsterCue.Veil, frame, 17, 7);
+                stage.Cue(MonsterCue.Armor, frame, 43, caster.Type == MonsterType.Support ? 6 : 2);
+                stage.Cue(MonsterCue.Cleave, frame, motion.contact - 3, 4);
+            }
+
             if (!released && frame >= motion.contact)
             {
                 released = true;
@@ -301,9 +363,47 @@ namespace OZGL4.Monsters
                 next = p.contact;
                 elapsed = next / rate;
             }
+            // 12/26 전찬우 · 창을 거두는 동안 관절, 발과 무기 효과를 같은 시각으로 평가한다. AI 검토 시 사용자에게 공유.
+            if (view.HoldingRiposte && retreatFrame > p.contact)
+            {
+                next = view.BeforeRetreat(frame, next, p.contact, retreatFrame);
+                elapsed = next / rate;
+            }
             frame = next;
-            elapsed += Time.deltaTime;
             float Ease(float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, frame));
+            // 어인은 몸과 무기, 투사체를 같은 시각으로 평가한다. 발이 땅을 짚는 박자는 유지한다.
+            float pace = 1;
+            if (NormalFishAttack)
+            {
+                if (p.effect == MonsterPerformance.Effect.Arcane && p.IsCast)
+                {
+                    // 양손이 앞으로 모이는 마지막 여섯 프레임은 남기고 이동은 실제 거리에 맞춘다.
+                    // 첫걸음은 천천히 딛고 양발이 닿은 뒤 손을 모으는 정지 구간을 당긴다.
+                    pace += .15f * Ease(4, 14) * Ease(p.release - 5, p.release - 18);
+                    pace += .50f * Ease(p.release - 36, p.release - 24) * Ease(p.release - 7, p.release - 15);
+                    if (released && frame < p.contact)
+                    {
+                        float distance = Vector3.Distance(start, finish);
+                        float flight = Mathf.Clamp(.114f + distance * .027f, .246f, .337f);
+                        float travel = (p.contact - p.release) / (rate * flight);
+                        pace += (Mathf.Clamp(travel, 1, 3) - 1) * Ease(p.release - 2, p.release + 5)
+                            * Ease(p.contact + 2, p.contact - 6);
+                    }
+                    pace += .24f * Ease(p.contact + 9, p.contact + 23) * Ease(p.Last, p.Last - 18);
+                }
+                if (p.effect == MonsterPerformance.Effect.Contact)
+                {
+                    pace += .34f * Ease(p.contact - 33, p.contact - 21) * Ease(p.contact - 2, p.contact - 12);
+                    if (!view.HoldingRiposte)
+                        pace += .21f * Ease(p.contact + 6, p.contact + 15) * Ease(p.returning + 5, p.returning);
+                }
+            }
+            elapsed += Time.deltaTime * pace;
+            if (stage && action is Key.Heal or Key.ChargeHeavyAttack or Key.AllyDamageUp or Key.SelfBuff)
+                stage.Cue(action == Key.Heal ? MonsterCue.Heal :
+                    action == Key.ChargeHeavyAttack ? MonsterCue.Charge : MonsterCue.Rally, frame, p.release,
+                    action == Key.Heal ? 10 : action == Key.ChargeHeavyAttack ? 15 : 2);
+
             bool heal = p.effect == MonsterPerformance.Effect.Heal;
             bool charge = p.effect == MonsterPerformance.Effect.Charge;
             float turn = Ease(0, p.release * .65f) * (1 - Ease(p.contact, p.Last));
@@ -316,7 +416,11 @@ namespace OZGL4.Monsters
                 var contactPoint = player.ClosestPoint(player.bounds.center - delta);
                 radius = Vector3.Dot(player.bounds.center - contactPoint, delta.normalized);
             }
-            var offset = p.Offset(frame, delta, radius, view.Model.transform.lossyScale.y);
+            // 명중 이벤트와 총 길이는 그대로 두고 이동과 관절을 같은 시각으로 읽는다.
+            float poseTime = frame;
+            if (strikeLead > 0)
+                poseTime += strikeLead * Ease(p.contact - 6, p.contact) * Ease(p.contact + 6, p.contact);
+            var offset = p.Offset(poseTime, delta, radius, view.Model.transform.lossyScale.y);
             if (playingTreant)
             {
                 // 지하 구간까지 베이크한 높이를 사용해 일반 지면 보정이 잠행을 취소하지 않게 한다.
@@ -324,22 +428,68 @@ namespace OZGL4.Monsters
                 var position = view.transform.position + offset;
                 position.y = stage.GroundAt(view.transform.position) + offset.y;
                 view.Facing.position = position;
+                if (stage && action is Key.Attack or Key.HeavyAttack)
+                {
+                    if (action == Key.Attack)
+                    {
+                        stage.Cue(MonsterCue.Branch, frame, p.release - 13, 2);
+                        stage.Cue(MonsterCue.Roots, frame, p.release, 2);
+                    }
+                    else
+                    {
+                        stage.Cue(MonsterCue.Branch, frame, 19, 2);
+                        stage.Cue(MonsterCue.Roots, frame, p.contact - 41, 2);
+                        stage.Cue(MonsterCue.Swing, frame, p.contact - 4, 5);
+                    }
+                }
+
                 treant.Sample(frame);
             }
             else
             {
-                float weight = p.HasBakedFootwork ? 1 : Ease(0, 6) * (1 - Ease(p.Last - 7, p.Last));
-                view.SamplePresentation(null, 0, 0, p.clip, frame / rate, weight, offset,
+                // 발걸음이 들어 있는 클립은 출발 전과 원위치에 선 뒤에만 대기 자세를 섞는다.
+                float weight = !p.HasBakedFootwork ? Ease(0, 6) * (1 - Ease(p.Last - 7, p.Last)) :
+                    NormalFishAttack
+                    ? Ease(0, p.IsCast ? 4 : 2.5f) * Ease(p.Last, p.Last - (p.IsCast ? 12 : 10))
+                    : 1;
+                view.SamplePresentation(null, 0, 0, p.clip, poseTime / rate, weight, offset,
                     airborne: p.Flying && offset.y > .001f);
             }
             allyTurn?.Pose();
             fishSpell?.Pose(frame);
             if (action == Key.Attack)
+            {
                 profile.LeanIntoStrike(delta, Ease(p.contact - 17, p.contact) * (1 - Ease(p.contact + 2, p.contact + 18)));
+                if (spearDip > 0)
+                    profile.DipSpear(view.Facing, spearDip * Ease(p.contact - 15, p.contact - 1) *
+                        Ease(p.contact + 16, p.contact + 2));
+            }
+            if (stage && action == Key.HeavyAttack && !playingTreant && p.clip)
+            {
+                stage.Cue(MonsterCue.Armor, frame, p.departure + 5, 2);
+                stage.Cue(MonsterCue.Stride, frame, p.contact - 26, 12);
+                stage.Cue(MonsterCue.Cleave, frame, p.contact - 4, 5);
+            }
+
             int i = (int)frame;
             float intensity = Mathf.Lerp(p.light[i], p.light[Mathf.Min(i + 1, p.Last)], frame - i);
             float wave = frame < p.departure + 5 ? Ease(1, p.departure + 5) : Ease(p.release - 13, p.contact + 2);
             profile.SetBlade(intensity, Mathf.Lerp(.07f, 1.65f, wave));
+            if (stage && NormalFishAttack)
+            {
+                if (p.effect == MonsterPerformance.Effect.Arcane)
+                {
+                    // 물살이 모이는 소리의 정점과 손에서 놓는 짧은 바람을 맞춘다.
+                    stage.Cue(MonsterCue.Tide, frame, p.release, 23);
+                    bool spray = !released && Time.timeScale > 0f && Time.timeScale <= 1.75f &&
+                        frame < p.release - 2f * Mathf.Max(.5f, Time.timeScale);
+                    stage.Cue(MonsterCue.Spray, frame, p.release, 8, audible: spray);
+                    stage.Cue(MonsterCue.Ripple, frame, p.release, 2);
+                }
+                else if (p.effect == MonsterPerformance.Effect.Contact)
+                    stage.Cue(MonsterCue.Thrust, frame, p.contact - 3, 5);
+            }
+
             if (!released && frame >= p.release)
             {
                 released = true;
@@ -351,6 +501,13 @@ namespace OZGL4.Monsters
                 var notify = onImpact;
                 onImpact = null;
                 notify();
+                // returning은 준비 동작이 시작되는 시점이다. 이동 곡선이 실제로 줄기 직전까지 흘려보낸다.
+                if (view.HoldingRiposte && !p.IsCast && p.returning > p.contact && p.returning < p.Last)
+                {
+                    retreatFrame = p.returning;
+                    while (retreatFrame < p.Last && p.progress[retreatFrame + 1] >= p.progress[p.contact])
+                        retreatFrame++;
+                }
             }
             if (playingTreant)
             {
@@ -402,6 +559,19 @@ namespace OZGL4.Monsters
         {
             bool attack = p.effect == MonsterPerformance.Effect.Arcane;
             bool heal = p.effect == MonsterPerformance.Effect.Heal;
+            if (attack && NormalFishAttack && stage)
+            {
+                if (stage.HideSignals?.Invoke() == true) tide?.Clear();
+                else
+                {
+                    tide ??= new TideBolt(stage.transform);
+                    var cast = released ? start : view.Facing.TransformPoint(
+                        Vector3.Lerp(p.castOrigin[index], p.castOrigin[Mathf.Min(index + 1, p.Last)], frame - index));
+                    if (tide.Draw(glow, hands, cast, finish, view.Facing.forward, frame, p.release, p.contact, strength))
+                        return;
+                }
+            }
+
             var color = attack ? new Color(.66f, .32f, 1) : heal ? new Color(.18f, 1, .7f) : new Color(1, .69f, .16f);
             var forward = view.Facing.forward;
             if (!released)
@@ -481,9 +651,20 @@ namespace OZGL4.Monsters
                 float windup = variant.breath && action == Key.HeavyAttack ? (speed == 2 ? .14f : .225f)
                     : speed == 0 ? .23f : speed == 1 ? .17f : .105f;
                 release = VariantFrames * (variant.impact - (variant.shot ? windup : 0));
-                float durationScale = profile.FindPattern(action) is { } pattern ? (float)VariantFrames / pattern.frames : 1f;
+                // 12/26 전찬우 · 배속과 복귀가 같은 공격 패턴을 사용한다. AI 검토 시 사용자에게 공유.
+                // float durationScale = profile.FindPattern(action) is { } pattern ? (float)VariantFrames / pattern.frames : 1f;
+                var pattern = profile.FindPattern(action);
+                float durationScale = pattern != null ? (float)VariantFrames / pattern.frames : 1f;
                 float next = MonsterSpeedProfile.Phase(elapsed * durationScale, variant.impact, speed) * VariantFrames;
                 float contact = variant.impact * VariantFrames;
+                // 12/26 전찬우 · 이동형 변형 공격도 복귀 시점만 늦춘다. AI 검토 시 사용자에게 공유.
+                if (melee && view.HoldingRiposte && next > frame)
+                {
+                    float back = MonsterSpeedProfile.RetreatPhase(variant, speed, pattern != null) * VariantFrames;
+                    float active = view.BeforeRetreat(frame, next, contact, back);
+                    elapsed -= Time.deltaTime * ((next - active) / (next - frame));
+                    next = active;
+                }
                 frame = frame < contact && next >= contact ? contact : next;
                 elapsed += Time.deltaTime;
             }
@@ -491,6 +672,19 @@ namespace OZGL4.Monsters
             float turn = role == null ? Ease(0,30)*(1-Ease(Release+40,End)) : Ease(2,41)-Ease(191,239);
             if (variant != null) turn = Ease(0,30) * (1-Ease(124,VariantFrames));
             float impactFrame = variant != null ? variant.impact * VariantFrames : release + 26;
+            if (stage && support)
+            {
+                var cue = action switch
+                {
+                    Key.Heal => MonsterCue.Heal,
+                    Key.Defend => MonsterCue.Ward,
+                    Key.ChargeHeavyAttack => MonsterCue.Charge,
+                    Key.SelfBuff or Key.AllyDamageUp => MonsterCue.Rally,
+                    _ => MonsterCue.Weaken
+                };
+                stage.Cue(cue, frame, release, healing ? 10 : cue == MonsterCue.Charge ? 15 : 2);
+            }
+
             float endFrame = variant != null ? VariantFrames : role != null ? 240 : End;
             view.Facing.rotation = allyTurn?.Aim(frame, release, impactFrame, endFrame, home)
                 ?? Quaternion.Slerp(home, aimed, turn);
@@ -603,7 +797,13 @@ namespace OZGL4.Monsters
                     }
             }
             glow.EndFrame();
-            if (variant == null) frame += Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
+            // 12/26 전찬우 · 기본 역할 모션도 공격 자세가 아닌 복귀 구간에서 기다린다. AI 검토 시 사용자에게 공유.
+            // if (variant == null) frame += Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
+            if (variant == null)
+            {
+                float next = frame + Time.deltaTime * SampleRate * (role?.Rate(action, destination, frame) ?? 1f);
+                frame = melee ? view.BeforeRetreat(frame, next, release, role.RetreatFrame) : next;
+            }
         }
     }
 }

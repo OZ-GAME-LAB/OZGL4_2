@@ -37,7 +37,7 @@ namespace GameLab.UI
         }
 
         internal void Strike(Vector3 point, Vector3 direction, float ground, Color tint, float scale,
-            Camera view, int adventurer, ImpactPath path, bool authored, int sequence, ImpactResult result)
+            Camera view, int adventurer, ImpactPath path, bool authored, int sequence, ImpactResult result, ImpactContact contact)
         {
             // 같은 공격이 이어져도 불티의 부채꼴이 조금씩 돌아가게 한다.
             float spin = Mathf.Repeat(Time.frameCount * 137.508f, 66) - 33;
@@ -71,7 +71,7 @@ namespace GameLab.UI
             try
             {
                 Random.InitState(unchecked(Time.frameCount * 137 + point.GetHashCode()));
-                glints?.Show(view, direction, ground, spread, adventurer, tint, path, result);
+                glints?.Show(view, direction, ground, spread, adventurer, tint, path, result, contact);
                 if (onStrike.GetPersistentEventCount() > 0) onStrike.Invoke();
                 else foreach (var system in layers) system.Play(false);
             }

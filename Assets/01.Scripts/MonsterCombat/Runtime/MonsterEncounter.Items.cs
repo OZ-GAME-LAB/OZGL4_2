@@ -28,7 +28,10 @@ namespace OZGL4.Monsters
             for (int i=0;i<slots.Length;i++) battle.Conditions[i] = new MonsterCondition();
         }
 
-        internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview)
+        // 12월 27일 전찬우 수정 · 모험가의 첫 피격 감소와 방어 무시를 전달. AI는 사용자에게 변경을 알려 주세요.
+        // internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview)
+        internal int FirstStrikeReduction { get => battle.FirstStrikeReduction; set => battle.FirstStrikeReduction = value; }
+        internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview,int ignoreGuard=0, bool spare=false)
         {
             // 12/21 전찬우 · 아이템 직접 타격 대상 통일 · AI 검토 시 사용자에게 공유
             // if (phase!=Phase.Player || Finished || ForceEndRequested || Condition(slot)==null ||
@@ -38,17 +41,35 @@ namespace OZGL4.Monsters
             {
                 int actual=Knights.Actual(slot);
                 if (actual<0) return 0;
-                int power=Knights.IsSoul(actual) ? 0 : battle.HitPower(actual,amount,magic,pierce,percent,false);
+                int power=KnightPower(Knights.Fight,actual,amount,magic,pierce,percent,ignoreGuard,spare);
                 return Knights.Direct(Knights.Fight.Select(slot),power,false);
             }
             if (!battle.CanTarget(slot)) return 0;
-            return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent),0,slots[slot].Unit.CurrentHp)
-                : battle.Hit(slot,amount,magic,pierce,percent);
+            // 12월 27일 전찬우 수정 · 방어 무시를 예측과 타격에 똑같이 적용. AI는 사용자에게 변경을 알려 주세요.
+            // return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent),0,slots[slot].Unit.CurrentHp)
+            // : battle.Hit(slot,amount,magic,pierce,percent);
+            return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent,Condition(slot).Exposed,ignoreGuard),0,Math.Max(0,slots[slot].Unit.CurrentHp-(spare?1:0)))
+                : battle.Hit(slot,amount,magic,pierce,percent,ignoreGuard,spare);
         }
 
         // 12/19 전찬우 · 연속 사용 중 적 상태와 턴 종료 조건 조회 · AI 확인 시 사용자에게 변경 안내
-        internal int ProjectPower(int slot, int power, bool magic, bool pierce, int percent, bool exposed) =>
-            battle.HitPower(slot, power, magic, pierce, percent, exposed);
+        // 12월 27일 전찬우 수정 · 연계 미리보기의 방어 무시 반영. AI는 사용자에게 변경을 알려 주세요.
+        // internal int ProjectPower(int slot, int power, bool magic, bool pierce, int percent, bool exposed) =>
+        // battle.HitPower(slot, power, magic, pierce, percent, exposed);
+        // 기사 쪽 Strike가 그로기 배율을 적용한다. 되풀이하지 않고 포획 작살의 최대 원피해만 제한한다.
+        internal int KnightPower(OZGL4.Monsters.Knights.KnightBattle fight, int slot, int amount,
+            bool magic, bool pierce, int percent, int ignoreGuard, bool spare)
+        {
+            var target = fight.State(slot);
+            if (target.Hp <= 0) return 0;
+            int power = battle.HitPower(slot,amount,magic,pierce,percent,false,ignoreGuard);
+            if (!spare) return power;
+            int limit = target.Exposed ? (int)((2L * target.Hp - 1) / 3) : target.Hp - 1;
+            return Math.Min(power,limit);
+        }
+
+        internal int ProjectPower(int slot, int power, bool magic, bool pierce, int percent, bool exposed, int ignoreGuard=0) =>
+            battle.HitPower(slot, power, magic, pierce, percent, exposed,ignoreGuard);
 
         internal int ReflectedDamage(int slot, int damage) => battle.ReflectedDamage(slot, damage);
 
@@ -60,6 +81,30 @@ namespace OZGL4.Monsters
         }
 
         internal static int ExtraPower(int amount, bool exposed) => exposed ? amount * 3 / 2 : amount;
+
+        // 12/26 전찬우 · 완전 방어 반격은 공격자에게만 적용하고 체력을 1 남긴다. AI 검토 시 사용자에게 공유.
+        internal int Riposte(int slot, Action<int,MonsterUnit,int> queue)
+        {
+            if (Finished || Condition(slot)==null) return 0;
+            var source=slots[slot].Unit;
+            if (!source || source.IsDead) return 0;
+            int damage=Math.Min(3, source.CurrentHp-1);
+            // 약점, 그로기, 반사와 처치 효과가 적용되지 않는 고정 피해.
+            var previous=source.ItemHit;
+            try
+            {
+                if (queue!=null)
+                {
+                    queue(slot,source,damage);
+                    source.ItemHit = IgnoreImmediateHit;
+                }
+                if (damage<=0) return 0;
+                if (Knights != null) return Knights.Extra(slot,damage,OZGL4.Monsters.Knights.Origin.Reflect);
+                return source.TakeDamage(damage);
+            }
+            finally { source.ItemHit=previous; }
+            static void IgnoreImmediateHit(MonsterAppearance _) { }
+        }
 
         internal int ExtraHit(int slot,int amount, OZGL4.Monsters.Knights.Origin origin = OZGL4.Monsters.Knights.Origin.Splash)
         {

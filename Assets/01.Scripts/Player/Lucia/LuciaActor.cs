@@ -124,9 +124,22 @@ public sealed class LuciaActor : MonoBehaviour
     // 키는 클립 진행률과 그 구간의 속도다. 활시위를 놓거나 구슬이 날아가는 순간은 보존한다.
     static readonly int BowState = Animator.StringToHash("Base Layer.AttackRanged");
     static readonly int SpellState = Animator.StringToHash("Base Layer.AttackMagic");
-    static readonly AnimationCurve drawPace = new(
-        new(0, 1), new(.092f, 1.07f), new(.216f, .85f), new(.341f, 1),
-        new(.47f, 1.09f), new(.603f, 1), new(.722f, .89f), new(.868f, 1.08f), new(.95f, 1));
+    // 왼발에 무게를 옮기는 구간을 넓히고 활을 들어 올릴 때 속도를 회복한다.
+    // 찌르기처럼 누적 시간 차로 계산해 낮은 프레임에서도 무릎을 굽히는 순간과
+    // 시위가 풀리는 순서를 유지한다. 명중 이후에는 원래 호흡을 따른다.
+    static readonly AnimationCurve drawOffset = new(
+        new Keyframe(0, 0, -.55f, -.55f),
+        new Keyframe(.113f, -.0606f, -.51f, -.51f),
+        new Keyframe(.168f, -.0869f, -.352f, -.352f),
+        new Keyframe(.19f, -.0923f, .028f, .028f),
+        new Keyframe(.271f, -.059f, .58f, .58f),
+        new Keyframe(.329f, -.026f, .48f, .48f),
+        new Keyframe(.409f, -.0155f, .019f, .019f),
+        new Keyframe(.504f, -.0092f, .093f, .093f),
+        new Keyframe(.59f, -.0045f),
+        new Keyframe(.727f, -.0104f, -.111f, -.111f),
+        new Keyframe(.826f, -.0167f, .026f, .026f),
+        new Keyframe(.957f, -.0092f));
     static readonly AnimationCurve spellPace = new(
         new(0, 1), new(.22f, .937f), new(.389f, 1.068f), new(.552f, 1),
         new(.716f, .86f), new(.854f, 1.065f), new(.935f, 1));
@@ -149,13 +162,20 @@ public sealed class LuciaActor : MonoBehaviour
 
     void Update()
     {
-        if (!actor || !actor.isActiveAndEnabled || actor.IsInTransition(0))
+        if (!actor || !actor.isActiveAndEnabled)
         {
             ResetTempo();
             return;
         }
-
-        var state = actor.GetCurrentAnimatorStateInfo(0);
+        // 회전 클립과 대기 자세를 오래 섞으면 골반이 반대 방향으로 꺾인다.
+        // 전환은 짧게 유지하고 첫 프레임부터 다음 클립의 속도 곡선을 따른다.
+        bool entering = actor.IsInTransition(0);
+        var state = entering ? actor.GetNextAnimatorStateInfo(0) : actor.GetCurrentAnimatorStateInfo(0);
+        if (entering && state.fullPathHash != BowState)
+        {
+            ResetTempo();
+            return;
+        }
         var curve = TempoFor(state);
         if (tempo != curve) ResetTempo();
         if (curve == null) return;
@@ -168,7 +188,7 @@ public sealed class LuciaActor : MonoBehaviour
             // 이후 state.length에는 매 프레임 바꾼 배속이 반영되므로 처음 길이만 쓴다.
             duration = state.length;
         }
-        if (curve != thrustOffset && curve != diveOffset)
+        if (curve != thrustOffset && curve != diveOffset && curve != drawOffset)
         {
             actor.speed = baseSpeed * curve.Evaluate(state.normalizedTime);
             return;
@@ -186,7 +206,7 @@ public sealed class LuciaActor : MonoBehaviour
         int path = state.fullPathHash;
         if (path == ThrustState) return thrustOffset;
         if (path == DiveState) return diveOffset;
-        if (path == BowState) return drawPace;
+        if (path == BowState) return drawOffset;
         if (path == SpellState) return spellPace;
 
         int action = state.shortNameHash;

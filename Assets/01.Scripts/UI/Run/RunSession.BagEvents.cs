@@ -51,34 +51,29 @@ namespace GameLab.UI
 
         void ExpandedForAward(IReadOnlyList<Vector2Int> cells)
         {
-            if (!CountsForBags || cells.Count == 0 || departure.expansionCount >= 3) return;
-            departure.expansionCount++;
-            collection.Progress(departure);
+            if (!CountsForBags || cells.Count == 0) return;
+            collection.Expand();
+            CheckBagAwards();
+        }
+
+        void ClassBagForFloor(MapNode node)
+        {
+            if (node == null || node != map.Current || node.Floor != BagRules.ClassBagFloor ||
+                !CountsForBags || !player || player.IsDead) return;
+            collection.CompleteFloor(departure.runId, node.Floor, JourneyHero);
             CheckBagAwards();
         }
 
         void RoadCompleted(MapNode node)
         {
+            if (node.Type is NodeType.Rest or NodeType.Shop or NodeType.Random) ClassBagForFloor(node);
             if (node.Type == NodeType.Random) RoomForBags(node, false);
         }
 
         void RoomForBags(MapNode node, bool rest)
         {
             if (!CountsForBags || node != map.Current || player.IsDead) return;
-            string key = loop + "/" + node.Floor + "/" + node.Lane;
-            if (rest)
-            {
-                if (departure.lastRest == key || departure.restCount >= 3) return;
-                departure.lastRest = key;
-                departure.restCount++;
-            }
-            else
-            {
-                if (departure.lastRoad == key || departure.roadCount >= 3) return;
-                departure.lastRoad = key;
-                departure.roadCount++;
-            }
-            collection.Progress(departure);
+            collection.Visit(loop, node.Floor, node.Lane, rest);
             CheckBagAwards();
         }
 
@@ -152,6 +147,8 @@ namespace GameLab.UI
 
         void RecordBagVictory(bool victory)
         {
+            // 전투는 승리 시점에 저장한다. 획득 연출은 전리품 정리가 끝나면 이어진다.
+            if (victory && battle.Phase == BattlePhase.Won) ClassBagForFloor(map.Current);
             if (watched == null) return;
             var report = watched.BossRecord.Finish(player.CurrentHp, watched.Turn);
             bool same = watched == battle;

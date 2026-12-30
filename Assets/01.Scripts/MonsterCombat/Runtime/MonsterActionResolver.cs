@@ -198,7 +198,9 @@ namespace OZGL4.Monsters
             HitPower(index, amount, magic, pierce, percent, Conditions[index].Exposed);
 
         // 12/19 전찬우 · 연쇄 중 그로기 배율과 반사량 공유 · AI 확인 시 사용자에게 변경 안내
-        internal int HitPower(int index, int amount, bool magic, bool pierce, int percent, bool exposed)
+        // 12월 27일 전찬우 수정 · 공방일체 방어 무시 전달. AI는 사용자에게 변경을 알려 주세요.
+        // internal int HitPower(int index, int amount, bool magic, bool pierce, int percent, bool exposed)
+        internal int HitPower(int index, int amount, bool magic, bool pierce, int percent, bool exposed, int ignoreGuard=0)
         {
             var s = slots[index];
             var r = s.Source.Record;
@@ -206,7 +208,9 @@ namespace OZGL4.Monsters
             // int ratio = magic ? r.magicTaken : r.physicalTaken;
             // return (int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m);
             int ratio = pierce ? r.chaosTaken : magic ? r.magicTaken : r.physicalTaken;
-            int guard = pierce ? 0 : s.Guard;
+            // 12월 27일 전찬우 수정 · 물리·마법 저항은 보존하고 방어 비율만 조정. AI는 사용자에게 변경을 알려 주세요.
+            // int guard = pierce ? 0 : s.Guard;
+            decimal guard = pierce ? 0 : s.Guard * (100 - ignoreGuard) / 100m;
             // return (int)(amount * (decimal)ratio * (100-guard) * percent * (Conditions[index].Exposed ? 1.5m : 1m) / 1000000m);
             return (int)(amount * (decimal)ratio * (100-guard) * percent * (exposed ? 1.5m : 1m) / 1000000m);
         }
@@ -217,7 +221,11 @@ namespace OZGL4.Monsters
 
         // 12/18 전찬우 수정 · 직격 속성 전달 · AI 확인 시 사용자에게 변경 안내
         // public int Hit(int index, int amount, bool magic)
-        public int Hit(int index, int amount, bool magic, bool pierce=false, int percent=100)
+        // 12월 27일 전찬우 수정 · 기존 호출은 보존하고 특성 타격만 방어 무시. AI는 사용자에게 변경을 알려 주세요.
+        // public int Hit(int index, int amount, bool magic, bool pierce=false, int percent=100)
+        public int Hit(int index, int amount, bool magic, bool pierce=false, int percent=100) =>
+            Hit(index, amount, magic, pierce, percent, 0);
+        internal int Hit(int index, int amount, bool magic, bool pierce, int percent, int ignoreGuard, bool spare=false)
         {
             // 12/21 전찬우 · 도발자 중 지정한 적에게만 직접 타격 · AI 검토 시 사용자에게 공유
             // if (executing || ForceEndRequested || amount <= 0 || (Taunt >= 0 && Taunt != index)) return 0;
@@ -229,7 +237,11 @@ namespace OZGL4.Monsters
             // int damage = s.Unit.TakeDamage((int)(amount * (decimal)ratio * (100 - s.Guard) / 10000m));
             // 12/18 전찬우 수정 · 피해 보정 반영 · AI 확인 시 사용자에게 변경 안내
             // int damage = s.Unit.TakeDamage(HitPower(index, amount, magic));
-            int damage = s.Unit.TakeDamage(HitPower(index, amount, magic, pierce, percent));
+            // 12월 27일 전찬우 수정 · 방어 자세의 남은 비율을 실피해에 반영. AI는 사용자에게 변경을 알려 주세요.
+            // int damage = s.Unit.TakeDamage(HitPower(index, amount, magic, pierce, percent));
+            int damage = HitPower(index, amount, magic, pierce, percent, Conditions[index].Exposed, ignoreGuard);
+            if (spare) damage = Math.Min(damage, Math.Max(0, s.Unit.CurrentHp - 1));
+            damage = s.Unit.TakeDamage(damage);
             Fish?.DirectDamage(index, damage);
             if (!s.Unit.IsDead && s.Reflect > 0)
             {
@@ -267,14 +279,29 @@ namespace OZGL4.Monsters
         public Step Preview(int index) => Knights != null ? Knights.Describe(Knights.Fight.Intent(index)) : slots[index].HideIn == 0 ? null : Resolve(slots[index]);
 
         // 가중치를 다시 뽑지 않고 현재 순서대로 남은 공격을 합산한다. 방어도는 수신자가 처리한다.
+        // 12월 27일 전찬우 수정 · 모험가의 첫 직격 감소를 예상 피해에도 적용. AI는 사용자에게 변경을 알려 주세요.
+        // public int Incoming() => Forecast(-1);
+        internal int FirstStrikeReduction;
+        internal static int AfterCover(int amount, int rate) => amount - (int)((long)amount * rate / 100);
         public int Incoming() => Forecast(-1);
         public int AttackPreview(int index) => Forecast(index);
 
         int Forecast(int requested)
         {
             if (IntentHidden) return 0;
+            // 12월 27일 전찬우 수정 · 미리보기에서 첫 피격 보너스 소모 방지. AI는 사용자에게 변경을 알려 주세요.
+            // var projected = effects;
+            int cover = FirstStrikeReduction;
             if (Fish != null)
-                return Fish.Forecast(requested, (i, step) => StrikePower(i, step, effects, Conditions[i].SuppressPower));
+            {
+                // 먼저 행동한 멀록이 첫 타 감소를 사용한다. 슬롯 한 곳을 조회해도 같은 순서로 계산한다.
+                return Fish.Forecast(-1, (i, step) =>
+                {
+                    int damage = AfterCover(StrikePower(i,step,effects,Conditions[i].SuppressPower),cover);
+                    cover = 0;
+                    return requested < 0 || requested == i ? damage : 0;
+                });
+            }
             var projected = effects;
             // 12/18 전찬우 · 피해 예고가 실제 봉인 상태를 바꾸지 않도록 복사 · AI 검토 시 사용자에게 공유
             var suppressed = Conditions.Select(c=>c.SuppressPower).ToArray();
@@ -287,7 +314,10 @@ namespace OZGL4.Monsters
                 {
                     // 12/18 전찬우 수정 · 약화·봉인 반영 예고 · AI 확인 시 사용자에게 변경 안내
                     // int damage = projected.Damage(step.Actor.Unit.AttackDamage, step.Action.value, step.Actor.SelfPower);
-                    int damage = StrikePower(i,step,projected,suppressed[i]);
+                    // 12월 27일 전찬우 수정 · 행동 순서상 첫 직격에만 감소. AI는 사용자에게 변경을 알려 주세요.
+                    // int damage = StrikePower(i,step,projected,suppressed[i]);
+                    int damage = AfterCover(StrikePower(i,step,projected,suppressed[i]), cover);
+                    cover = 0;
                     if (requested == i) return damage;
                     sum += damage;
                 }
@@ -360,7 +390,11 @@ namespace OZGL4.Monsters
             {
                 // 12/18 전찬우 수정 · 예측 피해와 타격 일치 · AI 확인 시 사용자에게 변경 안내
                 // int amount = player.TakeHit(effects.Damage(s.Unit.AttackDamage, a.value, s.SelfPower));
-                int amount = player.TakeHit(StrikePower(slot,step,effects,condition.SuppressPower));
+                // 12월 27일 전찬우 수정 · 첫 피격과 서큐버스 약화는 실제 공격 시 한 번만 소모. AI는 사용자에게 변경을 알려 주세요.
+                // int amount = player.TakeHit(StrikePower(cursor-1,step,effects,Conditions[cursor-1].SuppressPower));
+                int strike = AfterCover(StrikePower(slot,step,effects,condition.SuppressPower), FirstStrikeReduction);
+                FirstStrikeReduction = condition.DrainReduction = 0;
+                int amount = player.TakeHit(strike);
                 // EnemyActed supplies positive HP damage only. Preserve fully absorbed strikes.
                 if (amount == 0)
                     s.Unit.NotifyPresentation(Key.Attack, null);

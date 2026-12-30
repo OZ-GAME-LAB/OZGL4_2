@@ -68,9 +68,10 @@ namespace GameLab.UI
         {
             if(start==null || !root || !root.HasModal || root.IsBlocked || opened==Time.frameCount)return;
             var run=start;
+            if(!begin){root.DismissModal();return;}
             root.PlayButton();
             root.CloseModal();
-            if(begin)run();
+            run();
         }
 
         void OnDisable()

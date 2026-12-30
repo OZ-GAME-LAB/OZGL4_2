@@ -44,8 +44,8 @@ namespace OZGL4.MonsterTest
                     0 => "행동 예고 숨김",
                     1 => "다음 턴 예고 숨김",
                     > 1 => $"{s.HideIn}턴 후 예고 숨김",
-                    _ => $"사용 {s.ItemUses}/{row.specialValue}" +
-                         (s.ItemUses == row.specialValue - 1 ? "  다음 사용 시 턴 종료" : "")
+                    _ => $"행동 {s.ItemUses}/{row.specialValue}" +
+                         (s.ItemUses == row.specialValue - 1 ? "  다음 행동 후 턴 종료" : "")
                 };
                 if (s.SelfPower > 0) warning += $"   강화 +{s.SelfPower}% ({s.PowerTurns}턴)";
                 if (s.Reflect > 0) warning += $"   반사 {s.Reflect}% ({s.ReflectTurns}턴)";

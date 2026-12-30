@@ -23,6 +23,7 @@ namespace GameLab.UI
 
         internal static string Format(int i, long value) => (MemoryUpgrade)i switch
         {
+            MemoryUpgrade.Health => "+" + value,
             MemoryUpgrade.DirectDamage or MemoryUpgrade.Stagger => "+" + value + "%",
             MemoryUpgrade.ShopRefresh or MemoryUpgrade.Enchant => value + "회",
             MemoryUpgrade.BagCells => value + "칸",

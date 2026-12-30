@@ -75,12 +75,133 @@ namespace GameLab.UI
             }
         }
 
+        readonly AudioClip step, snap, thud, wood, earth, drawBreath, throat;
+        readonly Variation obsidianRise, azureWing, drakeLand, obsidianWind, obsidianFlare;
+        readonly AudioClip shortWind, longWind, scabbard;
+        readonly Variation mail, crush, branches;
+
+        internal void Accent(UiRoot ui, MonsterCue cue, MonsterUnit attacker)
+        {
+            if (!ui.style || !ui.style.sounds || ui.style.sounds.items is not { } kit) return;
+            float scale = Time.timeScale > 1.75f ? .79f : 1;
+            // 같은 동작의 끝과 다음 묶음의 시작이 겹치지 않게 기존 순환 방식을 쓴다.
+            (Variation bank, float level) = cue switch
+            {
+                MonsterCue.Branch => (branches, 1.03f),
+                MonsterCue.Ascend => (obsidianRise, .69f),
+                MonsterCue.RiseWing => (azureWing, .53f),
+                MonsterCue.Wing => (azureWing, .53f),
+                MonsterCue.Land => (drakeLand, .47f),
+                MonsterCue.Roar => (obsidianWind, .58f),
+                MonsterCue.Ember => (obsidianFlare, .69f),
+                MonsterCue.HeavyLand => (drakeLand, .67f),
+                _ => (null, 0f)
+            };
+            if (bank is { Ready: true })
+            {
+                bank.Play(ui, level * scale);
+                return;
+            }
+            (AudioClip clip, float gain) = cue switch
+            {
+                MonsterCue.Swing or MonsterCue.Thrust => (kit.axe, .54f),
+                MonsterCue.Tide => (kit.wave, Time.timeScale > 1.75f ? .33f : .55f),
+                MonsterCue.Spray => (kit.liquid, .21f),
+                MonsterCue.Ripple => (kit.gust, .61f),
+                // 내려찍기와 정예 지원형의 찌르기는 검을 세우는 순간부터 각기 다르게 들린다.
+                MonsterCue.Veil when attacker && attacker.Type == OZGL4.Monsters.MonsterType.Physical => (kit.air, .38f),
+                MonsterCue.Armor when attacker && attacker.Type == OZGL4.Monsters.MonsterType.Magic => (kit.brass, .19f),
+                MonsterCue.Armor when attacker && attacker.Type == OZGL4.Monsters.MonsterType.Support && scabbard =>
+                    (scabbard, .70f),
+                MonsterCue.Cleave when attacker && longWind && (attacker.Type == OZGL4.Monsters.MonsterType.Physical ||
+                    attacker.ResolvedAction == MonsterActionKey.HeavyAttack) => (longWind, .37f),
+                MonsterCue.Cleave when attacker && shortWind && attacker.Type == OZGL4.Monsters.MonsterType.Support =>
+                    (shortWind, .54f),
+                MonsterCue.Armor => (kit.chain, .46f),
+                MonsterCue.Veil => (kit.shroud, .41f),
+                MonsterCue.Cleave => (kit.sweep, .55f),
+                MonsterCue.Stride => (step, .64f),
+                MonsterCue.Branch => (snap, .68f),
+                MonsterCue.Roots => (thud, .67f),
+                MonsterCue.Wing or MonsterCue.RiseWing => (kit.gust, .60f),
+                MonsterCue.Gale => (kit.air, .63f),
+                MonsterCue.Frost => (kit.shroud, .60f),
+                MonsterCue.Bolt => (kit.arc, .47f),
+                MonsterCue.Thunder => (kit.air, .50f),
+                MonsterCue.Roar => (kit.shadow, .63f),
+                MonsterCue.Ember => (kit.fire, .75f),
+                MonsterCue.Land or MonsterCue.HeavyLand => (kit.gust, .42f),
+                MonsterCue.Heal => (kit.prayer, .33f),
+                MonsterCue.Charge => (kit.shadow, .46f),
+                MonsterCue.Ward => (kit.lockBolt, .27f),
+                MonsterCue.Weaken => (kit.shroud, .38f),
+                MonsterCue.Rally => (kit.chain, .48f),
+                MonsterCue.Pilfer => (kit.charm, .26f),
+                MonsterCue.Growth => (wood, .72f),
+                MonsterCue.Fault => (earth, .72f),
+                MonsterCue.Inhale => (drawBreath, .61f),
+                MonsterCue.Ascend => (throat, .76f),
+                _ => (null, 0f)
+            };
+            if (clip) ui.PlayAccent(clip, gain * scale);
+        }
+
         readonly Set fish, knight, dragon, treant, blackDragon;
         float nextVoice;
 
+        readonly AudioClip groundHit, splash, scale;
+        float lastFall = -10;
+
+        internal bool Land(UiRoot ui, string surface)
+        {
+            // 광역 공격에서는 가장 먼저 떨어진 몸을 기준으로 소리를 한 번만 낸다.
+            if (Time.unscaledTime - lastFall < .29f) return false;
+            lastFall = Time.unscaledTime;
+            float gain = Time.timeScale > 1.75f ? .73f : 1;
+            if (groundHit) ui.PlayAccent(groundHit, (surface == "Metal" ? .58f : .43f) * gain);
+            AudioClip contact = surface switch
+            {
+                "Metal" => ui.style && ui.style.sounds ? ui.style.sounds.items?.chain : null,
+                "Scales" => scale,
+                _ => splash
+            };
+            bool armor = surface == "Metal";
+            bool played = contact && ui.PlayAccent(contact, (armor ? .40f : .34f) * gain);
+            return armor && played && Time.timeScale < 1.75f;
+        }
+
+        internal void SettleShield(UiRoot ui)
+        {
+            if (Time.unscaledTime - lastFall < .14f) return;
+            if (ui.style && ui.style.sounds && ui.style.sounds.items is { } metal && metal.brass)
+                ui.PlayAccent(metal.brass, .16f);
+        }
+
         internal MonsterSounds(BattleImpact owner)
         {
+            mail = new Variation(owner, "KnightMail", 3);
+            crush = new Variation(owner, "DragonCrush", 3);
+            branches = new Variation(owner, "TreantBranch", 3);
+            obsidianRise = new Variation(owner, "ObsidianRise", 2);
+            azureWing = new Variation(owner, "AzureWing", 3);
+            drakeLand = new Variation(owner, "DrakeLand", 2);
+            obsidianWind = new Variation(owner, "ObsidianWind", 2);
+            obsidianFlare = new Variation(owner, "ObsidianFlare", 2);
+            shortWind = owner.Sound("PlainSwing");
+            longWind = owner.Sound("PlainSwingHeavy");
+            scabbard = owner.Sound("PlainDraw");
+            step = owner.Sound("PlainStep");
+            wood = owner.Sound("RindPain4");
+            earth = owner.Sound("Quake");
+            drawBreath = owner.Sound("ObsidianPain3");
+            throat = owner.Sound("ObsidianPain2");
+            snap = Resources.Load<AudioClip>("GameLab/Story/HushSplit");
+            thud = Resources.Load<AudioClip>("GameLab/Story/HushPith");
             fish = new Set(owner, "Fin");
+            groundHit = Resources.Load<AudioClip>("GameLab/Story/HushRest");
+            splash = Resources.Load<AudioClip>("GameLab/Story/HushCut");
+            scale = Resources.Load<AudioClip>("GameLab/Story/HushHollow");
+
             knight = new Set(owner, "Plate");
             dragon = new Set(owner, "Azure");
             treant = new Set(owner, "Rind");
@@ -106,7 +227,14 @@ namespace GameLab.UI
             float now = Time.unscaledTime;
             float gain = magic ? .47f : arrow ? .55f : .63f;
             if (strong || hit.stagger) gain *= 1.1f;
-            set.Contact(ui, rapid ? gain * .48f : gain);
+            // 강타와 그로기에는 갑옷 잔향을 더하지 않는다.
+            if (set == knight && mail.Ready)
+            {
+                if (!hit.stagger && !strong) mail.Play(ui, gain * (rapid ? .71f : 1.56f));
+            }
+            else if (set == blackDragon && strong && !rapid && crush.Ready)
+                crush.Play(ui, gain * 2.12f);
+            else set.Contact(ui, rapid ? gain * .48f : gain);
 
             // 피격음 앞에 짧은 여백을 두어 타격음과 분리했다. 별도 지연 호출은 쓰지 않는다.
             if (hit.killed || now < nextVoice) return;

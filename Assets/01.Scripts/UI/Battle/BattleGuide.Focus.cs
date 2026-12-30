@@ -13,7 +13,6 @@ namespace GameLab.UI
         readonly Vector3 slotScale;
         readonly BattleItemTip forecast;
         readonly Quaternion homeRotation;
-        readonly Canvas canvas;
         float focus,velocity,quietUntil;
         bool engaging;
         bool PlayerReady => battle.Phase==OZGL4.BattleCore.BattlePhase.PlayerTurn && !battle.Finished &&
@@ -64,6 +63,8 @@ namespace GameLab.UI
             bool inspecting=show && !presenting && Time.unscaledTime>=quietUntil && inspected?.definition &&
                 (!root || (!root.HasModal && !root.IsBlocked));
             PreviewHealth(inspecting,presenting);
+            // 무기 교대 표시는 실제 보석 연계와 호버 표시가 우선이다.
+            status.bagStatus.PreviewChain(show && !presenting && !inspecting);
             PreviewLinks(inspecting);
             if(!tip)return;
             bool active=inspecting && status.ItemTips;
@@ -73,13 +74,16 @@ namespace GameLab.UI
                 if(active)tip.SetAsLastSibling();
             }
             if (!active)return;
-            RectTransform anchor=slot;
-            foreach(var view in grid.Items)
-                if(view.isActiveAndEnabled && view.entry.source==inspected.source){
-                    anchor=(RectTransform)view.transform;
-                    break;
-                }
-            BattleItemTip.PlaceByPointer(tip,canvas,anchor,status.panel.bag.speechAnchor);
+            Texture pair=null;
+            if(inspected.source?.Record.id==11034){
+                foreach(var view in grid.Items)
+                    if(view.isActiveAndEnabled && view.entry?.source==inspected.source && view.parts){
+                        pair=view.parts.DiceImage;
+                        break;
+                    }
+            }
+            forecast.ShowDice(pair);
+            forecast.PlaceBesideBag((RectTransform)grid.transform,status.panel.bag.speechAnchor);
         }
 
         void RestoreGuide()

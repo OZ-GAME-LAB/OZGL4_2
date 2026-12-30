@@ -11,7 +11,7 @@ namespace GameLab.UI
         [System.Serializable]
         public struct Feedback
         {
-            public AudioClip button, choose, blink;
+            public AudioClip button, choose, blink, sale, rare;
             public AudioClip steel, brace, magic, rift, arcane, elixir, hex, relay;
         }
 
@@ -29,7 +29,7 @@ namespace GameLab.UI
             };
         }
 
-        public AudioClip select, confirm, discard, link;
+        public AudioClip select, confirm, discard, link, fill;
         public AudioClip[] lift, enhance;
         public Surface bag, turn;
         public AudioClip[] floorWeapons, floorArmor, floorGems, floorConsumables;

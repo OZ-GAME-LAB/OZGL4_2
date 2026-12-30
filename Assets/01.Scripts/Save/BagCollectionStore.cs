@@ -31,22 +31,7 @@ namespace OZGL4.Save
                 var data = JsonUtility.FromJson<BagProfile>(text);
                 if (data != null && data.schema > 2) throw new IOException("새 버전의 가방 수집 기록입니다.");
                 // JsonUtility가 누락 필드를 빈 값으로 채운 경우도 정상 저장으로 인정하지 않는다.
-                if (data == null) return null;
-                if (data.schema == 1)
-                {
-                    data.treants = new();
-                    data.seenEndings = new();
-                    data.bestLoop = data.bestFloor = 0;
-                }
-                if (!data.Valid()) return null;
-                string canonical = JsonUtility.ToJson(data);
-                if (data.schema == 1)
-                {
-                    int suffix = canonical.LastIndexOf(",\"treants\":", StringComparison.Ordinal);
-                    if (suffix < 0) return null;
-                    canonical = canonical.Substring(0, suffix) + "}";
-                }
-                if (canonical == text) return data;
+                if (data != null && data.Valid() && JsonUtility.ToJson(data) == text) return data;
             }
             catch (ArgumentException) { }
             return null;
@@ -67,15 +52,15 @@ namespace OZGL4.Save
             return useLeft ? left : right;
         }
 
-        internal BagCollection Open(Func<BagProfile> migrate)
+        internal BagCollection Open()
         {
             try
             {
                 Directory.CreateDirectory(directory);
                 var profile = Latest(out _);
-                if (profile == null || profile.schema == 1)
+                if (profile == null)
                 {
-                    profile = profile == null ? migrate() : BagRules.Upgrade(profile, migrate());
+                    profile = BagRules.NewProfile();
                     if (!Write(profile)) return null;
                 }
                 if (!File.Exists(marker)) File.WriteAllText(marker, "1");

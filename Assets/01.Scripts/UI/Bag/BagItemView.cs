@@ -21,9 +21,14 @@ namespace GameLab.UI
         public TMP_Text label,cost;
         public Button button;
         public BagEntry entry{get;private set;}
+        internal ItemMechanism parts;
+        internal ItemMechanism Parts => parts ? parts : parts=ItemMechanism.For(icon);
         public BagGrid owner{get;private set;}
         public void Bind(BagGrid grid,BagEntry data,float pitch){
-            if(entry?.source!=data.source)turnOffset=turnSpeed=0;
+            if(entry?.source!=data.source){
+                turnOffset=turnSpeed=0;
+                if(parts)parts.Restore();
+            }
             entry=data;owner=grid;
             frame.SetVerticesDirty();
             var iconBox=icon.rectTransform;

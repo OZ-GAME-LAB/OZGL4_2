@@ -59,11 +59,15 @@ namespace GameLab.UI
         }
         internal void EndReveal(InventoryPickButton[] picks)
         {
+            CancelReveal();
+            Project(picks);
+        }
+        internal void CancelReveal()
+        {
             reveal=null;
             origins=null;
             departures=null;
             RevealTime=-1;
-            Project(picks);
         }
         public bool Falling {get;private set;}
         public int Contacts {get;private set;}
@@ -147,10 +151,7 @@ namespace GameLab.UI
         {
             resting.Clear();
             Loot=null;
-            RevealTime=-1;
-            reveal=null;
-            origins=null;
-            departures=null;
+            CancelReveal();
             System.Array.Clear(shown,0,shown.Length);
             Falling=false;
             count=0;

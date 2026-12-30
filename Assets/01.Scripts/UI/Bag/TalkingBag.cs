@@ -203,8 +203,19 @@ namespace GameLab.UI
         }
         public void SetFolded(bool state,bool animate)=>SetFolded(state,animate,true);
         internal void SetFolded(bool state,bool animate,bool sound){
-            if(animate && sound && Folded!=state && runGear && runGear.look!=null)
-                sound=!runGear.Sound(state?BagAcoustics.Cue.Close:BagAcoustics.Cue.Open);
+            sound &= animate && Folded!=state;
+            if(sound && runGear && runGear.look!=null && runGear.Sound(state?BagAcoustics.Cue.Close:BagAcoustics.Cue.Open)){
+                if(root)root.SuppressClick();
+                sound=false;
+            }
+            if(sound && root && root.Sounds){
+                // 가방 전용음이 없을 때만 기본 걸쇠와 기존 열기음을 같은 크기로 맞춘다.
+                var clip=state ? root.Sounds.bagClasp : root.reduceMotion ? null : root.Sounds.jingle;
+                if(clip){
+                    root.PlayContact(clip,state?1.28f:.60f,.075f);
+                    sound=false;
+                }
+            }
             Folded=state;
             ShowMana(usesMana);
             bool reduce=root&&root.reduceMotion;
@@ -236,7 +247,9 @@ namespace GameLab.UI
             strength=kind switch {BagReaction.Close=>-.82f,BagReaction.Open=>.98f,BagReaction.Attack=>m.lunge/6,
                 BagReaction.Guard=>-m.guard/6,BagReaction.Death=>-1.5f,_=>-m.hurt/6};
             if(kind==BagReaction.Hurt||kind==BagReaction.Death)face.Hit();
-            if(sound && root)root.Play(kind==BagReaction.Hurt?style.sounds.hit:style.sounds.jingle);
+            if (!sound || !root) return;
+            if (kind == BagReaction.Hurt) root.PlayBagHit(style.sounds.hit);
+            else root.Play(style.sounds.jingle);
         }
         public void Animate(float dt,bool reduce){
             if(Arriving)AdvanceArrival(dt,reduce);

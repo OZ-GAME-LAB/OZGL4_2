@@ -67,22 +67,35 @@ namespace GameLab.UI
             finish=Mathf.Max(finish,delay+.145f);
         }
 
-        internal void Connect(BagItem from,Vector2Int port,BagItem to,float delay,BagItem previous)
+        // internal void Connect(BagItem from,Vector2Int port,BagItem to,float delay,BagItem previous)
+        // 앞 아이템의 exit 칸에서 다음 아이템의 port 칸까지 잇는다. incoming 은 앞 아이템으로 들어온 구간이다.
+        internal void Connect(BagItem from,Vector2Int exit,Vector2Int port,BagItem to,float delay,(Vector2Int from,Vector2Int to)? previous)
         {
-            var a=At(from.Position);
+            // var a=At(from.Position);
+            var a=At(exit);
             var b=At(port);
             var direction=(b-a).normalized;
             bool roll=from.Record.Effect==EffectKey.BladeWheel;
             bool bend=from.Record.Effect==EffectKey.ElbowPipe;
             if(bend && previous!=null)
             {
-                var incoming=(a-At(previous.Position)).normalized;
+                // var incoming=(a-At(previous.Position)).normalized;
+                var incoming=(At(previous.Value.to)-At(previous.Value.from)).normalized;
                 float side=Vector2.Dot(Vector2.Perpendicular(incoming),direction);
                 Quad(Part.Bend,a,Vector2.one*(.57f*pitch),delay-.043f,side,0,incoming);
             }
             float end=ItemLinks.IsPipe(to.Record.Effect)?(to.Record.Effect==EffectKey.ElbowPipe?-1:0):1;
             var extent=new Vector2((b-a).magnitude+.24f*pitch,.48f*pitch);
             Quad(roll?Part.Option:Part.Pipe,(a+b)*.5f,extent,delay,end,bend?.19f:previous==null||roll?.29f:0,direction);
+        }
+
+        // 남은 전류가 마지막 아이템에서 가방 벽까지 이어지는 선
+        internal void Drain(ItemLinks.CurrentEnd path,float delay)
+        {
+            var a=At(path.last);
+            var direction=new Vector2(path.step.x,-path.step.y);
+            var b=At(path.end)+Vector2.Scale(direction,cell)*.5f;
+            Quad(Part.Pipe,(a+b)*.5f,new Vector2((b-a).magnitude,.48f*pitch),delay,0,0,direction);
         }
 
         internal void Mark(BagItem item,int ordinal,string caption,float delay,TMP_Text model,bool shared)

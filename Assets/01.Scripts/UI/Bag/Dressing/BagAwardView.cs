@@ -29,13 +29,16 @@ namespace GameLab.UI
         BagLook skin;
         TMP_Text line;
         int phrase;
-        float zoom, hem, gain;
-        bool landed, replied;
+        float zoom, hem, dialogueMix;
+        float SoundLevel => root.muted ? 0 : Mathf.Clamp01(root.volume) *
+            (root.style && root.style.sounds ? root.style.sounds.volume : 1);
+        bool landed, replied, effectsStarted;
         const float ReplyAt = .94f;
         Sprite[] charms;
         Sprite ring;
         Texture2D still;
         float wait, reveal, lastTime, stepTime, fallbackTime;
+        long requestedFrame;
         bool fallback;
         int opened, pressed;
         bool finished, closing, ended;
@@ -54,13 +57,20 @@ namespace GameLab.UI
             opened = pressed = Time.frameCount;
             Confirmed = finished = ended = closing = false;
             wait = lastTime = stepTime = fallbackTime = 0;
+            requestedFrame = 0;
             fallback = false;
             reveal = look.Grade switch { 0 => .28f, 1 => .68f, _ => 2.2f };
             var key = Folder + look.id;
             still = Resources.Load<Texture2D>(key + "_still");
+            // Stepping a paused video advances the image but never plays its audio.
+            // Use the original effects on this source, or the embedded track for older clips.
+            effectsStarted = false;
+            sound.clip = root.reduceMotion ? null : Resources.Load<AudioClip>(key + "_sfx");
+            player.audioOutputMode = sound.clip ? VideoAudioOutputMode.None : VideoAudioOutputMode.AudioSource;
             player.clip = root.reduceMotion ? null : Resources.Load<VideoClip>(key);
             sound.outputAudioMixerGroup = root.voice ? root.voice.outputAudioMixerGroup : null;
-            sound.volume = gain = root.muted ? 0 : Mathf.Clamp01(root.volume) * (root.style && root.style.sounds ? root.style.sounds.volume : 1);
+            dialogueMix = 1;
+            sound.volume = SoundLevel;
             picture.texture = null;
             picture.color = Color.black;
             heading.gameObject.SetActive(fresh.Length > 0);
@@ -78,9 +88,17 @@ namespace GameLab.UI
             root.OpenModal(gameObject, advance.gameObject, Advance);
             Fit();
             Dress(look);
-            if (root.reduceMotion) Reveal();
+            if (root.reduceMotion)
+            {
+                Reveal();
+                root.PlayContact(root.Sounds?.awardClasp,.86f);
+            }
             else if (!player.clip) Fallback();
-            else { player.SetTargetAudioSource(0,sound); player.Play(); }
+            else
+            {
+                if (!sound.clip) player.SetTargetAudioSource(0, sound);
+                player.Play();
+            }
         }
 
         void Fit()
@@ -137,6 +155,11 @@ namespace GameLab.UI
             else closing = true;
         }
 
+        void LateUpdate()
+        {
+            if (root && sound) sound.volume = SoundLevel * dialogueMix;
+        }
+
         void Update()
         {
             if (!root || root.IsBlocked || root.NavigationScope && root.NavigationScope != transform) return;
@@ -175,19 +198,44 @@ namespace GameLab.UI
             }
             if (!player.texture || player.frame < 0) return;
 
-            // Some decoders deliver the first frame but leave Play paused. Only
-            // in that case advance the existing decoder at its own frame rate.
+            if (sound.clip && !effectsStarted)
+            {
+                effectsStarted = true;
+                if (elapsed < sound.clip.length)
+                {
+                    sound.time = elapsed;
+                    sound.Play();
+                }
+            }
+
+            // Keep the original frame cadence between audio blocks. At low render rates
+            // more than one video frame can be due in a single update.
             if (player.isPaused && player.canStep && player.frameRate > 0)
             {
                 float period = 1f / player.frameRate;
-                stepTime = Mathf.Min(stepTime + dt, 2 * period);
-                if (stepTime >= period)
+                long shown = player.frame;
+                if (requestedFrame < shown) requestedFrame = shown;
+                stepTime += dt;
+                if (sound.clip && sound.isPlaying && !sound.isVirtual)
+                {
+                    // StepForward queues work. Count requests still being decoded only once.
+                    float pending = (requestedFrame - shown) * period;
+                    float gap = sound.time - elapsed - pending;
+                    if (Mathf.Abs(gap - stepTime) > .06f) stepTime = Mathf.Max(0, gap);
+                }
+                stepTime = Mathf.Min(stepTime, 5 * period);
+                while (stepTime >= period)
                 {
                     player.StepForward();
+                    requestedFrame++;
                     stepTime -= period;
                 }
             }
-            else stepTime = 0;
+            else
+            {
+                stepTime = 0;
+                requestedFrame = 0;
+            }
             Present(player.texture,elapsed);
         }
 
@@ -256,7 +304,7 @@ namespace GameLab.UI
             float speaking=Mathf.Clamp01((t-ReplyAt+.03f)/.88f);
             line.maxVisibleCharacters=Mathf.CeilToInt(line.text.Length*speaking);
             float duck=Mathf.SmoothStep(0,1,(t-ReplyAt+.2f)/.2f)*Mathf.SmoothStep(1,0,(t-ReplyAt-1.12f)/.38f);
-            sound.volume=gain*(1-.58f*duck);
+            dialogueMix=1-.58f*duck;
             PlaceBag(t);
         }
 
@@ -299,6 +347,7 @@ namespace GameLab.UI
             picture.texture = null;
             still = null;
             sound.Stop();
+            sound.clip = null;
         }
 
         void OnDestroy()

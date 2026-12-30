@@ -167,7 +167,13 @@ namespace GameLab.UI
         {
             if (!arriving) return;
             age += dt;
-            if (age >= Duration || root.reduceMotion || !Bag.isActiveAndEnabled) { Finish(); return; }
+            if (age >= Duration || root.reduceMotion || !Bag.isActiveAndEnabled)
+            {
+                // 화면이 닫히는 중에는 형제 순서를 바꿀 수 없다. 입장이 끝난 경우에만 궤적을 맨 앞으로 보낸다.
+                if (orbit.gameObject.activeInHierarchy) orbit.transform.SetAsLastSibling();
+                RestoreArrival();
+                return;
+            }
             if (camp)
             {
                 camp.alpha = 1 - Ease(.012f, .18f, age);
@@ -213,7 +219,7 @@ namespace GameLab.UI
             camp = null;
         }
 
-        void Finish()
+        void RestoreArrival()
         {
             if (!arriving) return;
             arriving = false;
@@ -233,7 +239,6 @@ namespace GameLab.UI
             details.alpha = cancel.alpha = submit.alpha = 1;
             Bag.DrivenByTransition = false;
             Bag.FinishArrival();
-            if(orbit.gameObject.activeInHierarchy)orbit.transform.SetAsLastSibling();
             orbit.Rest(root.reduceMotion);
             root.inputBlocker.gameObject.SetActive(false);
             enabled = false;
@@ -303,7 +308,7 @@ namespace GameLab.UI
             orbit.Rest(root.reduceMotion);
         }
 
-        protected override void OnDisable() { Finish(); base.OnDisable(); }
+        protected override void OnDisable() { RestoreArrival(); base.OnDisable(); }
         protected override void OnDestroy()
         {
             foreach (var m in new[] { plate, etching, basePanel, accent, lit }) if (m) Destroy(m);

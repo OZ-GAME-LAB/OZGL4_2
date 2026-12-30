@@ -38,16 +38,17 @@ namespace GameLab.UI
             source=preview;
             player=actor;
             plates=new BattlePlate[hud.VisibleCount];
-            for(int i=0;i<plates.Length;i++)plates[i]=new BattlePlate(labels,hud.symbols,i);
+            for(int i=0;i<plates.Length;i++)plates[i]=new BattlePlate(labels,hud.symbols,i,hud.PlateFinish);
             root=hud.GetComponentInParent<UiRoot>();
             slot=hud.panel.bagSlot;
             homeRotation=slot?slot.localRotation:Quaternion.identity;
-            canvas=hud.GetComponentInParent<Canvas>();
             slotHome=slot?slot.anchoredPosition:Vector2.zero;
             slotScale=slot?slot.localScale:Vector3.one;
             grid=hud.panel.bag?hud.panel.bag.grid:null;
             if(hud.itemCue){
                 hud.bagStatus.Bind(current.Pack,grid,root);
+                if (current.Pack?.IsBerserker==true)
+                    hud.bagStatus.BindFury(hud.panel.Find("hud_traveller_0").anchor);
                 hud.itemCue.Indicators=hud.bagStatus;
             }
             forecast=hud.itemTip;
@@ -100,6 +101,8 @@ namespace GameLab.UI
             PositionGuide(presenting);
             status.bagStatus.Tick(grid && grid.isActiveAndEnabled && !status.panel.bag.Folded,
                 presenting,relayView && relayView.isActiveAndEnabled);
+            status.bagStatus.UpdateFury(PlayerReady);
+            if(status.PlateFinish) for(int i=0;i<plates.Length;i++)plates[i].DrawChanges(root && root.reduceMotion);
         }
 
         void PreviewHealth(bool inspecting,bool presenting)

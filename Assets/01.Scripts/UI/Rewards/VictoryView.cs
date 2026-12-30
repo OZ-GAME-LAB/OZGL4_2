@@ -17,6 +17,7 @@ namespace GameLab.UI
         public const float Duration=2.24f;
         float reveal=1, shade=1, curtain, time=-1;
 
+        BattleCompass compass;
         ThreadBadge thread;
         RectTransform banner, awards;
         Vector2 bannerHome, awardsHome;
@@ -69,6 +70,8 @@ namespace GameLab.UI
             line.anchoredPosition=new Vector2(left+line.rect.width*.5f,line.anchoredPosition.y);
             if(delta>0)thread.Position(half-threadWidth*.5f,line.anchoredPosition.y);
             ruleStart=width>0?half*earnings.transform.localScale.x+26:0;
+            if (Application.isPlaying && !compass) compass = BattleCompass.Attach(transform);
+            if (compass) compass.Begin(root ? root : GetComponentInParent<UiRoot>(), true, caption, ruleStart);
             SetVerticesDirty();
         }
 
@@ -88,7 +91,9 @@ namespace GameLab.UI
             shade=Mathf.SmoothStep(0,1,t/.31f);
             reveal=Mathf.SmoothStep(0,1,(t-.06f)/.53f);
             curtain=Mathf.SmoothStep(0,1,(t-1.94f)/.30f);
-            heading.alpha=appear*(1-curtain);
+            // 기존 보상 수량과 레벨업은 유지하고, 제목과 배경은 나침반 한 벌만 그린다.
+            if (compass) compass.Sample(seconds, reduced);
+            heading.alpha=compass ? 0 : appear*(1-curtain);
             earnings.alpha=Mathf.SmoothStep(0,1,(t-.28f)/.33f)*(1-curtain);
             banner.localScale=bannerScale*(.89f+.11f*appear);
             banner.anchoredPosition=bannerHome+Vector2.down*(1-appear)*16.8f;
@@ -98,6 +103,7 @@ namespace GameLab.UI
 
         internal void SampleLevel(float elapsed,UiRoot root)
         {
+            if (compass) compass.Hide();
             heading.alpha=earnings.alpha=0;
             reveal=0;
             shade=1;
@@ -110,6 +116,7 @@ namespace GameLab.UI
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
+            if (compass && (!levelUp || !levelUp.gameObject.activeSelf)) return;
             void Quad(Vector2 a,Vector2 b,Vector2 c,Vector2 d,Color start,Color end)
             {
                 int n=vh.currentVertCount;

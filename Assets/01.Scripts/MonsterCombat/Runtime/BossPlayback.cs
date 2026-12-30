@@ -113,6 +113,9 @@ namespace OZGL4.Monsters
                 Clear();
                 return;
             }
+            // 양팔이 모여 나무껍질이 겹치는 순간이다.
+            stage.Cue(MonsterCue.Branch, frame, 36, 3);
+
             guard.Apply(frame);
             var camera = Camera.main;
             if (camera)

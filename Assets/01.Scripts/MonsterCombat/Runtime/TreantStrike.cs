@@ -3,6 +3,74 @@ using static UnityEngine.Mathf;
 
 namespace OZGL4.Monsters
 {
+    // 트렌트의 피격 클립에는 크게 뒷걸음치는 동작이 들어 있다. 몸통은 그대로 두고
+    // 다리의 회전만 피격 직전 자세와 섞는다. 발 위치를 고정하거나 무릎을 다시 풀지 않는다.
+    internal sealed class TreantStance
+    {
+        readonly Transform basis;
+        readonly Transform[] joints;
+        readonly Vector3[] hips = new Vector3[2];
+        readonly float[] height = new float[2];
+        readonly Quaternion[] rest = new Quaternion[6], sample = new Quaternion[6];
+
+        public TreantStance(Transform model, Transform facing)
+        {
+            basis = facing;
+            var rig = model.GetComponentsInChildren<Transform>(true);
+            var left = System.Array.Find(rig, t => t.name == "TreantLFoot");
+            var right = System.Array.Find(rig, t => t.name == "TreantRFoot");
+            if (!left || !right || !left.parent || !right.parent || !left.parent.parent || !right.parent.parent) return;
+            joints = new[] { left.parent.parent, left.parent, left, right.parent.parent, right.parent, right };
+        }
+
+        bool held;
+
+        public void Begin()
+        {
+            if (held || joints == null) return;
+            held = true;
+            var local = Quaternion.Inverse(basis.rotation);
+            for (int i = 0; i < joints.Length; i++) rest[i] = local * joints[i].rotation;
+            for (int side = 0; side < 2; side++)
+            {
+                int k = 3 * side;
+                var hip = joints[k].position;
+                hips[side] = local * (hip - basis.position);
+                height[side] = Mathf.Max(.1f, hip.y - joints[k + 2].position.y);
+            }
+        }
+
+        public void Apply(float influence)
+        {
+            if (!held) return;
+            if (influence < .0001f)
+            {
+                held = false;
+                return;
+            }
+            float brace = SmoothStep(0, 1, influence / .18f);
+            var space = basis.rotation;
+            // 부모 관절을 움직이기 전에 이번 프레임의 표본을 먼저 읽는다.
+            for (int i = 0; i < joints.Length; i++) sample[i] = joints[i].rotation;
+            for (int side = 0; side < 2; side++)
+            {
+                int k = side * 3;
+                // 골반이 옆으로 밀리면 다리가 살짝 기울어 무게를 받는다. 발끝은 원본의 기울기를 조금 남긴다.
+                var sway = joints[k].position - basis.position - space * hips[side];
+                sway.y = 0;
+                float angle = Mathf.Min(6, Mathf.Atan2(sway.magnitude, height[side]) * Mathf.Rad2Deg * .8f);
+                var lean = angle > .001f
+                    ? Quaternion.AngleAxis(angle * brace, Vector3.Cross(Vector3.up, sway))
+                    : Quaternion.identity;
+                for (int i = k; i <= k + 2; i++)
+                {
+                    var pose = Quaternion.Slerp(sample[i], space * rest[i], .934f * brace);
+                    joints[i].rotation = i == k + 2 ? pose : lean * pose;
+                }
+            }
+        }
+    }
+
     // 그림자, 먼지, 타격 섬광 모두 기존 전투 카메라를 사용한다.
     internal sealed class TreantStrike : DragonCanvas
     {
@@ -13,6 +81,12 @@ namespace OZGL4.Monsters
         Vector3 forward, sideways, bias;
         float floor;
         Vector3 home, end, claw;
+        Transform leftPalm, rightPalm;
+        readonly Vector3[] barkOrigin = new Vector3[12], barkFlight = new Vector3[12];
+        Vector3 lastPalmL, lastPalmR;
+        float lastSample;
+        int shed;
+
         Transform palm;
         Transform[] joints;
         TreantVfx.Track track;
@@ -25,6 +99,8 @@ namespace OZGL4.Monsters
             var root = view.Model.transform;
             if (joints != null && joints[0] && joints[0].IsChildOf(root)) return true;
             joints = new Transform[art.paths.Length];
+            leftPalm = rightPalm = null;
+
             palm = null;
             for (int i = 0; i < joints.Length; i++)
             {
@@ -35,6 +111,9 @@ namespace OZGL4.Monsters
                     joints = null;
                     return false;
                 }
+                if (joints[i].name == "TreantLPalm") leftPalm = joints[i];
+                if (joints[i].name == "TreantRPalm") rightPalm = joints[i];
+
                 if (joints[i].name == art.strikingPalm) palm = joints[i];
             }
             return true;
@@ -46,12 +125,29 @@ namespace OZGL4.Monsters
             int first = row * joints.Length;
             int next = Min(row + 1, track.motion.Last) * joints.Length;
             float blend = frame - row;
+            // 잠행과 타격 프레임은 보존한다. 양발이 제자리에 있는 두 구간에만 대기 호흡을 섞는다.
+            float weight = SmoothStep(0, 1, Min(frame / 7f, (track.motion.Last - frame) / 11f));
             for (int i = 0; i < joints.Length; i++)
             {
                 var a = track.poses[first + i];
                 var b = track.poses[next + i];
-                joints[i].SetLocalPositionAndRotation(Vector3.LerpUnclamped(a.position, b.position, blend),
-                    Quaternion.SlerpUnclamped(a.rotation, b.rotation, blend));
+                var joint = joints[i];
+                var position = Vector3.LerpUnclamped(a.position, b.position, blend);
+                var rotation = Quaternion.SlerpUnclamped(a.rotation, b.rotation, blend);
+                if (weight < 1 && frame < 7 && track.motion.action == MonsterActionKey.HeavyAttack)
+                {
+                    // 힘을 모으는 손은 처음부터 움직인다. 시작 자세의 차이만 서서히 걷어 낸다.
+                    var firstPose = track.poses[i];
+                    position += (joint.localPosition - firstPose.position) * (1 - weight);
+                    var delta = joint.localRotation * Quaternion.Inverse(firstPose.rotation);
+                    rotation = Quaternion.SlerpUnclamped(delta, Quaternion.identity, weight) * rotation;
+                }
+                else if (weight < 1)
+                {
+                    position = Vector3.LerpUnclamped(joint.localPosition, position, weight);
+                    rotation = Quaternion.SlerpUnclamped(joint.localRotation, rotation, weight);
+                }
+                joint.SetLocalPositionAndRotation(position, rotation);
             }
         }
 
@@ -65,6 +161,9 @@ namespace OZGL4.Monsters
         internal bool Matches(TreantVfx assets) => art == assets;
         internal void Prepare(MonsterPerformance motion, MonsterAppearance view, Vector3 delta, float radius, float scale)
         {
+            shed = 0;
+            lastSample = -10;
+
             home = view.transform.position;
             floor = stage.GroundAt(home);
             home.y = floor;
@@ -102,6 +201,55 @@ namespace OZGL4.Monsters
             lamp.intensity = strength;
             lamp.range = radius;
             lamp.enabled = true;
+        }
+
+        // 양손을 치켜들 때 떨어진 껍질은 손을 도로 따라가지 않는다.
+        // 접촉 직전에는 손보다 늦게 내려와 지면에서 튀는 파편과 시간차가 난다.
+        void ShedBark(float seconds)
+        {
+            if (!leftPalm || !rightPalm || seconds < -.5f || seconds > .4f) return;
+            float dt = seconds - lastSample;
+            var left = leftPalm.position;
+            var right = rightPalm.position;
+            var impulseL = Carry(left - lastPalmL);
+            var impulseR = Carry(right - lastPalmR);
+            lastPalmL = left;
+            lastPalmR = right;
+            lastSample = seconds;
+            // 손바닥의 궤적에서 분리되는 순간의 속도만 조금 남긴다.
+            Vector3 Carry(Vector3 shift) => dt > .0001f && dt < .115f
+                ? Vector3.ClampMagnitude(shift * (.088f / dt), 3.3f) : Vector3.zero;
+            for (int i = 0; i < barkOrigin.Length; i++)
+            {
+                int key = 12571 + i * 891;
+                float age = seconds + .344f - i * .023f;
+                if (age < 0 || age >= .46f) continue;
+                float side = (i & 1) == 0 ? 1 : -1;
+                int bit = 1 << i;
+                if ((shed & bit) == 0)
+                {
+                    shed |= bit;
+                    if (age > .11f) { barkOrigin[i] = up * (floor - 2); continue; }
+                    barkFlight[i] = side > 0 ? impulseR : impulseL;
+                    barkOrigin[i] = (side > 0 ? right : left) + bias * .49f
+                        + sideways * (side * (.13f + .19f * R(key + 5))) + up * (.2f * R(key + 3));
+                }
+                Vector3 drift = sideways * (side * (.55f + R(key + 1) * 1.65f))
+                    + forward * (.24f + 1.3f * R(key + 2));
+                Vector3 p = barkOrigin[i] + barkFlight[i] * (age / (1 + 2.8f * age))
+                    + age * (drift + up * (.84f * R(key) - 7.6f * age));
+                if (p.y < floor) continue;
+                float turn = age * (9 + 7 * R(key + 9)) + R(key + 4) * 6.283f;
+                float alpha = S(0, .023f, age) * S(.46f, .19f, age);
+                float size = .055f + .056f * R(key + 7);
+                var axis = sideways * Cos(turn) + up * Sin(turn) + forward * .48f;
+                float facet = S(.35f, .97f, Sin(turn * 1.41f));
+                var wood = Color.Lerp(new Color(.18f, .087f, .029f), Honey, .17f + .30f * R(key + 6) + .36f * facet);
+                Sprite(p, axis, size, size * .41f, wood, .99f * alpha, 5, R(key));
+                float glint = alpha * (facet * .88f + .24f * S(.16f, .02f, age));
+                if (i % 3 != 0)
+                    Sprite(p + bias * .012f + up * (.083f * size), axis, size * .77f, size * .17f, Pale, glint, 4, R(key + 5));
+            }
         }
 
         void ScatterSoil(Vector3 p, float tick, float size, int seed, bool big)
@@ -206,6 +354,8 @@ namespace OZGL4.Monsters
             }
             else
             {
+                ShedBark(t / art.frameRate);
+
                 var p = FloorAt(point) - forward * .23f;
                 ScatterSoil(p + .32f * sideways, t, 1.36f, 3085, true);
                 ScatterSoil(p - .44f * sideways, t - 1, 1.30f, 1567, true);

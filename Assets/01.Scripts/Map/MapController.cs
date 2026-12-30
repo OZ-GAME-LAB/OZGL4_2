@@ -12,6 +12,7 @@ namespace Dungeon
     public class MapController : MonoBehaviour
     {
         [SerializeField] private MapRules rules = new MapRules();
+        internal MapRules Rules => rules;
 
         [Tooltip("0이면 실행할 때마다 랜덤 시드")]
         [SerializeField] private int seed = 0;
@@ -66,7 +67,11 @@ namespace Dungeon
         internal void Generate(int newSeed, bool storyStart)
         {
             int useSeed = newSeed != 0 ? newSeed : Environment.TickCount;
+            var previous = Data;
+            bool nextLoop = RunMode.Endless && RunMode.Loop > 1 && IsOnFinalBoss && previous != null;
             Data = MapGenerator.Generate(useSeed, rules, ResolveMidBossFloor(), storyStart);
+            Data.BackdropSeed = nextLoop ? previous.BackdropSeed : Data.Seed;
+            Data.BackdropCount = nextLoop ? previous.BackdropCount : 0;
             Current = null;
 
             Data.FishmanVersion = OZGL4.Monsters.FishmanRoutes.Version;

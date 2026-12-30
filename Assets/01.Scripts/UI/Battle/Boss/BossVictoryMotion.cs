@@ -8,5 +8,8 @@ namespace GameLab.UI
         public AnimationClip treant;
         public AnimationClip dragon;
         public AnimationClip takeoff;
+        public AnimationClip glide;
+        public AnimationClip flight;
+        public AnimationClip landing;
     }
 }

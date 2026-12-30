@@ -66,7 +66,15 @@ namespace OZGL4.Monsters
             return damage;
         }
 
-        public int Attack(int damage) => Math.Max(0,damage-Weakness);
+        // 12월 27일 전찬우 수정 · 서큐버스가 표시한 적의 다음 직격만 감소. AI는 사용자에게 변경을 알려 주세요.
+        // public int Attack(int damage) => Math.Max(0,damage-Weakness);
+        internal int DrainReduction;
+        public int Attack(int damage)
+        {
+            int normal = Math.Max(0, damage - Weakness);
+            return DrainReduction > 0 && normal > 0 ?
+                normal - Math.Max(1, (int)((long)normal * DrainReduction / 100)) : normal;
+        }
 
         public void NextRound()
         {

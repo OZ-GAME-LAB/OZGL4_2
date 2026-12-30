@@ -50,6 +50,7 @@ namespace GameLab.UI
         BagAcoustics sound;
         BagRelief relief;
         BagFiligree inlay;
+        BagWardrobeParts detail;
         internal bool Sound(BagAcoustics.Cue cue,bool browsing=false)
         {
             float start=0;
@@ -66,6 +67,7 @@ namespace GameLab.UI
                     if(!root.reduceMotion)bag.FittingPose.Sway?.Strike(cue);
                 }
                 if(inlay)inlay.Touch(cue,browsing);
+                if(detail)detail.StartMove(cue,browsing);
             }
             return accepted;
         }
@@ -82,13 +84,21 @@ namespace GameLab.UI
             internal int id=-1;
         }
         static readonly int[] Tone={1,1,0,2,2,4,4,4,3,1,3,3,3,1,3,2,3,1,0,2,0,1,3,5,
-            1,0,3,2,3,5,2,2,1,0};
+            1,0,3,2,3,5,2,2,1,0,
+            3,0,1,3,3,2,1,2,2,1,4,3,5,3,2,3
+        };
         const int FirstRelic=24;
         static readonly int Enamel=Shader.PropertyToID("_Enamel");
         Shader cut;
-        static readonly int[] Height={94,92,94,95,92,95,91,97,93,94};
-        static readonly float[] Weight={.67f,1.26f,1.05f,1.24f,1.38f,.82f,1.08f,.75f,1.24f,.84f};
-        static readonly int[] Bail={199,200,548,541,887,886,1230,1229,1576,1571};
+        static readonly int[] Height={94,92,94,95,92,95,91,97,93,94,
+            95,99,96,89,96,91,89,96,92,96,94,95,96,94,106,107
+        };
+        static readonly float[] Weight={.67f,1.26f,1.05f,1.24f,1.38f,.82f,1.08f,.75f,1.24f,.84f,
+            1.16f,.86f,.79f,1.31f,1.21f,0.97f,1.18f,0.88f,1.26f,0.74f,0.86f,1.38f,0.96f,1.23f,1.16f,1.29f
+        };
+        static readonly int[] Bail={199,200,548,541,887,886,1230,1229,1576,1571,
+            176,176,528,528,880,880,1232,1232,176,176,528,528,880,880,1232,1232
+        };
         readonly AudioClip[] tones=new AudioClip[Height.Length];
         static readonly string[] Voices={"Bell","Silk","Crystal","Clasp","Wood","Pearl"};
         float gesture;
@@ -121,7 +131,8 @@ namespace GameLab.UI
             // The centre of the bail is the pivot, not the bounding-box centre of the pendant.
             var atlas=Resources.Load<Texture2D>(BagRelief.Folder+"talismans");
             for(int i=0;i<Bail.Length;i++){
-                var cut=new Rect(Bail[i]-164,atlas.height-(i%2==0?2:445)-440,328,440);
+                if(i==10)atlas=Resources.Load<Texture2D>(BagRelief.Folder+"talismansExtra");
+                var cut=new Rect(Bail[i]-164,atlas.height-(i%2==0?2:445)-440-(i>=18?887:0),328,440);
                 var charm=Sprite.Create(atlas,cut,new Vector2(.5f,.918f),100,0,SpriteMeshType.FullRect);
                 charm.name=BagLook.Trinkets[FirstRelic+i];
                 sprites[FirstRelic+i]=charm;
@@ -237,9 +248,17 @@ namespace GameLab.UI
         internal void FitRun(string id)
         {
             (int width,int top,int bottom) bounds=id switch {
+                "hero" => (530,-82,720),
+                "clock" => (471,-4,709),
+                "spell" => (476,-17,712),
+                "lucia" => (500,-29,722),
+                "fury" => (508,-32,727),
+                "shade" => (501,-38,713),
                 "loom"    => (486,   6,730),
                 "bell"    => (480, -24,694),
                 "eclipse" => (493, -30,690),
+                "hour"    => (562,-62,748),
+                "theatre" => (706,-155,775),
                 "light"   => (661,-134,721),
                 "dark"    => (605,-124,723),
                 "myth"    => (685,-146,760),
@@ -282,6 +301,7 @@ namespace GameLab.UI
             if(look==null)return;
             ReleaseLook();
             if(inlay)inlay.enabled=false;
+            if(detail)detail.enabled=false;
             foreach(var h in hinges)if(h!=null)h.mount.gameObject.SetActive(false);
             var pose=bag.FittingPose;
             pose.Sway=null;
@@ -317,6 +337,12 @@ namespace GameLab.UI
                 gesture=0;
                 ringUntil=0;
                 look=design;
+                if(detail)detail.enabled=false;
+                if(BagWardrobeParts.Built(look.id)){
+                    if(!detail)detail=BagWardrobeParts.Make(bag);
+                    detail.Fit(look.id);
+                    if(inlay)detail.transform.SetSiblingIndex(inlay.transform.GetSiblingIndex());
+                }
                 if(look.Articulated){
                     var panel=Resources.Load<Texture2D>(look.Art);
                     relief=BagRelief.Create(bag,look,panel);
@@ -334,7 +360,8 @@ namespace GameLab.UI
                         float cap=look.id=="eclipse" ? y-42/d : y;
                         // Leave the lower wing tips on the flap. The material reveals
                         // the rounded hem as the pocket slides underneath.
-                        Part(tex,"flap",cap,look.id switch { "survivor"=>247.6f, "eclipse"=>327f, _=>282f },cap,d);
+                        var covered=BagWardrobeParts.Built(look.id)?Resources.Load<Texture2D>(BagLook.Path+"Wardrobe/shell_"+look.id):tex;
+                        Part(covered,"flap",cap,look.id switch { "survivor"=>247.6f, "eclipse"=>327f, _=>282f },cap,d);
                         Part(tex,"wall",246,585.6f,y,d);
                         Part(tex,"foot",584f,y+tex.height/d,y,d);
                         if(look.id!="survivor"){
@@ -357,8 +384,8 @@ namespace GameLab.UI
                 // Keep the hinge covered even when the pocket below it is narrower.
                 bag.FittingPose.ShoulderSpan=look.id switch {
                     "survivor" or "void" or "eclipse"=>240,
-                    "loom" or "sun" or "dragon" or "left"=>229,
-                    "scale" or "wood" or "stars" or "letter"=>220,
+                    "loom" or "sun" or "dragon" or "left" or "hero" or "fury"=>229,
+                    "scale" or "wood" or "stars" or "letter" or "spell"=>220,
                     _=>224
                 };
                 bag.FittingPose.SplitFittings=look.id is "bread" or "release" or "hunger";
@@ -394,6 +421,7 @@ namespace GameLab.UI
             }
             Refresh(dt);
             if(inlay&&inlay.enabled)inlay.Tick(dt,root.reduceMotion,vowel);
+            if(detail)detail.Step(dt,root.reduceMotion);
             relief?.Tick(elapsed,root.reduceMotion,bag.face.Pose,vowel);
         }
         void Refresh(float dt)
@@ -483,7 +511,8 @@ namespace GameLab.UI
                 if(source>=FirstRelic){
                     int index=source-FirstRelic;
                     if(!tones[index])tones[index]=Resources.Load<AudioClip>(BagRelief.Folder+"charm"+source);
-                    root.PlayAccent(tones[index],Mathf.Lerp(.082f,.144f,Mathf.InverseLerp(24,160,strongest)));
+                    float measured=Mathf.Lerp(.082f,.144f,Mathf.InverseLerp(24,160,strongest));
+                    root.PlayAccent(tones[index],measured);
                 }else{
                     float loud=tone is 0 or 2?.14f:.21f;
                     if(!look.Articulated)loud*=Mathf.Lerp(.43f,1.07f,Mathf.InverseLerp(24,155,strongest));
@@ -504,6 +533,7 @@ namespace GameLab.UI
                 if(hoop)Destroy(hoop);
             }
             if(inlay)Destroy(inlay.gameObject);
+            if(detail)Destroy(detail.gameObject);
             relief?.Dispose();relief=null;
             foreach(var h in hinges)if(h!=null && h.surface)Destroy(h.surface);
             costume?.Dispose();if(gaze)Destroy(gaze);
@@ -558,7 +588,8 @@ namespace GameLab.UI
             .204f,.267f,.254f,.284f, .265f,.253f,.236f,.267f,
             .225f,.264f,.271f,.342f, .236f,.223f,.243f,.264f,
             .31f,.321f,.281f,.273f, .304f,.308f,.303f,.270f,
-            .245f,.254f,.259f,.244f,.267f,.237f,.285f,.25f,.256f,.29f
+            .245f,.254f,.259f,.244f,.267f,.237f,.285f,.25f,.256f,.29f,
+            363f/1024,354f/1024,0.22474f,0.22384f,0.22653f,0.22653f,0.23013f,0.23102f,0.22294f,0.22294f,0.22115f,0.22115f,0.21576f,0.21576f,0.26405f,0.27539f
         };
         public override void ModifyMesh(VertexHelper m)
         {

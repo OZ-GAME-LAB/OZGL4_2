@@ -45,6 +45,7 @@ namespace GameLab.UI
         float duration=>reduced?.19f:gesture switch{
             Gesture.Shot=>Max(Launch+flightTime+.22f,passageTime+.4f),
             Gesture.Blade when InfiniteStrike=>ContactAt+.8f,
+            Gesture.Blade when Id==11034=>ContactAt+(signature.dice.Grade==3?.65f:.48f),
             Gesture.Blade=>ContactAt+.45f,
             Gesture.Denied=>.3f,Gesture.Drink=>.79f,Gesture.Cast=>.75f,_=>.67f
         };
@@ -60,6 +61,7 @@ namespace GameLab.UI
             if(!Application.isPlaying || !bag)return;
             maskable=false;
             root=GetComponentInParent<UiRoot>();
+            WeaponAudio.Load();
             bag.grid.Inspected+=Inspect;
         }
 
@@ -79,6 +81,7 @@ namespace GameLab.UI
         bool exchangeShot => spellbladeSwing && gesture==Gesture.Shot;
         void Clear()
         {
+            EndSignature();
             swinging=null;
             worldContact=false;
             spellbladeSwing=false;
@@ -167,6 +170,8 @@ namespace GameLab.UI
         internal void Deny(BagItem item,bool manaShort=false)
         {
             Prepare(item);
+            if (manaShort && root && bag && !bag.face.Speaking)
+                root.PlayContact(root.Sounds?.manaDenied, .79f, .35f);
             Resolve(false,manaShort);
         }
 
@@ -241,6 +246,7 @@ namespace GameLab.UI
                 Family.Mana=>new Color32(107,220,255,255),
                 _=>new Color32(173,156,255,255)
             };
+            if(used)tint=Accent(Id,tint);
             if(gesture==Gesture.Shot)Aim(actual ? path : ItemLinks.Shot(PlayerBag.Instance.Inventory,entry.source));
             if(gesture==Gesture.Blade && bound)FitSwing();
             if(Id==11007 || Id==11014)tint=new Color32(255,143,61,255);
@@ -260,7 +266,7 @@ namespace GameLab.UI
             if(!actual)foreach(var other in bag.grid.Items){
                 if(!other.isActiveAndEnabled || !InventoryActions.Affects(other.entry.source,entry.source))continue;
                 var origin=(Vector2)rectTransform.InverseTransformPoint(other.icon.transform.position);
-                gems.Add((origin,GemColor(other.entry.source.Record.Effect)));
+                gems.Add((origin,LinkInk(other.entry.source)));
             }
             var clip=UseSound(root.Feedback);
             bag.React(gesture==Gesture.Guard?BagReaction.Guard:BagReaction.Attack,!clip && clips==null);
@@ -286,6 +292,9 @@ namespace GameLab.UI
             {
                 if(!swinging.IsPlayingAction){Clear();return;}
                 float progress=swinging.SwingProgress;
+                // 모험가 검격의 후반 감속을 보정한다. 피해 이벤트는 원본 클립에 그대로 둔다.
+                if(Id==11034 && gesture==Gesture.Blade && Impacts?.Adventurer==true)
+                    progress*=.56f+.44f*Pow(progress,4);
                 if (gesture == Gesture.Pulse)
                     elapsed += Time.deltaTime;
                 else if((Impacts?.Adventurer==true || Impacts?.Clockwork==true) && !InfiniteStrike && gesture==Gesture.Shot)
@@ -336,7 +345,10 @@ namespace GameLab.UI
             }
             PlayDue(elapsed);
             if(ContinueChain())return;
-            if(!swinging && elapsed>=duration && chain.Count==0){
+            // if(!swinging && elapsed>=duration && chain.Count==0){
+            // 남은 전류가 벽에 닿을 때까지 마지막 장비의 연출을 유지한다.
+            if(!swinging && !Draining && elapsed>=duration && chain.Count==0){
+                if(draining){routed=draining=false;route.Clear();}
                 var next=hover;
                 bool stay=next && next==source && bound && !reduced;
                 Clear();
@@ -470,6 +482,7 @@ namespace GameLab.UI
                     offset.x=Sin(19*t/duration)*5*(1-t/duration);
                     break;
             }
+            if(accepted)MoveSignature(t,ref turn,ref offset,ref scale);
             PoseIcon(turn,offset,scale);
         }
 

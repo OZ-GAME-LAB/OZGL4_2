@@ -21,21 +21,28 @@ namespace GameLab.UI
         {
             public AudioClip clip;
             public float time,gain;
+            public bool followBow;
         }
         readonly Note[] notes=new Note[28];
         int notesLeft;
         void PlayDue(float now)
         {
+            SoundAtContact(now);
             for(int i=0;i<notesLeft;){
                 var note=notes[i];
-                if(note.time>now){i++;continue;}
+                // 루시아는 가방 아이콘이 먼저 튀어도 실제 화살이 떠나는 순간에 시위 소리를 낸다.
+                bool waiting = note.followBow && swinging
+                    ? swinging.SwingProgress < LuciaMagic.BowReleaseProgress
+                    : note.time > now;
+                if(waiting){i++;continue;}
                 root.PlayAccent(note.clip,note.gain);
                 notes[i]=notes[--notesLeft];
             }
         }
-        void At(float t,AudioClip clip,float gain)
+        void At(float t,AudioClip clip,float gain, bool followBow = false)
         {
-            if(clip && notesLeft<notes.Length)notes[notesLeft++]=new Note{time=reduced?Min(t,.145f):t,clip=clip,gain=gain};
+            if(clip && notesLeft<notes.Length)
+                notes[notesLeft++]=new Note{time=reduced?Min(t,.145f):t,clip=clip,gain=gain,followBow=followBow};
         }
         // 준비와 발사만 가방의 동작에 맞춘다. 명중은 BattleImpact에서 실제 피해 발생 시점에 한 번 낸다.
         bool ScoreAdventurer(ItemSounds s, float hit)
@@ -46,7 +53,7 @@ namespace GameLab.UI
                 case Gesture.Blade:
                     At(hit * .09f, Impacts.Plain("PlainStep", null), .34f);
                     At(hit * (Heavy ? .766f : .80f),
-                        Impacts.Plain(Heavy ? "PlainSwingHeavy" : "PlainSwing", Heavy ? s.maul : s.blade), Heavy ? .44f : .52f);
+                        Impacts.Plain(Heavy ? "PlainSwingHeavy" : "PlainSwing", Heavy ? s.maul : s.blade), Id==11034?.136f : Id==11019?.22f : Heavy ? .44f : WeaponAudio.HasStrike(Id)?.34f:.52f);
                     if (!Impacts.HasWeaponAudio) At(hit, Heavy ? s.heavyHit : s.slice, .79f);
                     return true;
                 case Gesture.Shot:
@@ -70,6 +77,8 @@ namespace GameLab.UI
         void Score(AudioClip fallback)
         {
             notesLeft=0;
+            strikeQueued=accepted;
+            if(clips!=null && !reduced && accepted)SignatureSound(clips,ContactAt);
             if (Impacts?.AssassinSound == true && !InfiniteStrike &&
                 (gesture is Gesture.Blade or Gesture.Shot || gesture == Gesture.Cast && AttackCast ||
                  entry.source.Record.Effect is EffectKey.Block or EffectKey.Crescent or EffectKey.Boost)) return;
@@ -86,7 +95,7 @@ namespace GameLab.UI
                 PlayDue(0);
                 return;
             }
-            if(gems.Count>0)At(.052f,diceLink?s.die:s.bell,diceLink?.39f:.26f);
+            if(gems.Count>0 && linkAccent==0)At(.052f,diceLink?s.die:s.bell,diceLink?.39f:.26f);
             bool sword = Impacts != null && Impacts.Greatsword;
             bool rose = Impacts?.Succubus == true;
             bool authored = sword && Impacts.Steel?.Ready == true;
@@ -131,7 +140,8 @@ namespace GameLab.UI
                     if (!sword)
                     {
                         At(exchangeShot?Launch*.21f:0,bow?s.draw:s.lockBolt,bow?.34f:.53f);
-                        At(Launch-(exchangeShot?.003f:.03f),bow?s.bow:s.crossbow,.94f);
+                        At(Launch-(exchangeShot?.003f:.03f),bow?s.bow:s.crossbow,.94f,
+                            followBow: rose && !InfiniteStrike && !reduced);
                     }
                     else if (!authored) At(Launch*.81f,s.sweep,.73f);
                     if(passageTime>0)

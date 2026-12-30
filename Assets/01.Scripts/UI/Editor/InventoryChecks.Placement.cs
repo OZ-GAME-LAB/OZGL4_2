@@ -218,9 +218,9 @@ namespace GameLab.UI
                 d.picks[0].onClick.Invoke();
                 d.AdvancePresentation(.2f);
                 Check(grid.Items[0].Linked && grid.Items[1].Linked && !d.links.Sweeping &&
-                    d.BagSoundCount==initialCues+(sound?1:0),"both partners preview silently until contact");
+                    d.BagSoundCount==initialCues,"both partners preview silently until contact");
                 d.AdvancePresentation(.3f);
-                Check(d.links.RisingCount==2 && d.links.MarkerCount==2 && d.BagSoundCount==initialCues+(sound?3:0),
+                Check(d.links.RisingCount==2 && d.links.MarkerCount==2 && d.BagSoundCount==initialCues+(sound?1:0),
                     "two affected swords, one sound on arrival");
                 d.links.Advance(.24f);
                 d.AdvancePresentation(.24f);
@@ -245,11 +245,11 @@ namespace GameLab.UI
                     int before=d.BagSoundCount;
                     d.picks[0].onClick.Invoke();
                     Check(d.Model.Items.Count==3 && d.Model.Items.Take(2).All(i=>d.Actions.Bonus(i)>0) &&
-                        d.BagSoundCount==before+3*cue,"two links share one cue with reduced motion, muted="+silence);
+                        d.BagSoundCount==before+cue,"two links share one cue with reduced motion, muted="+silence);
                     Check(d.links.MarkerCount==2 && !d.links.Sweeping && d.links.RisingCount==0,
                         "reduced motion shows both contacts without moving arrows");
                     d.confirm.onClick.Invoke();
-                    Check(!d.Sorting && d.BagSoundCount==before+4*cue,"confirm never repeats the link cue");
+                    Check(!d.Sorting && d.BagSoundCount==before+2*cue,"confirm never repeats the link cue");
                     Check(!d.tray.activeSelf && d.links.PulseCount==0,"reduced motion skips reward fade and glints");
                 }
             }finally{

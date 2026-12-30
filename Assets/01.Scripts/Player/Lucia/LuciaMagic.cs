@@ -74,6 +74,7 @@ public sealed class LuciaMagic : MonoBehaviour
     };
     static readonly float[] Hit={.39f,.69f,.7f,.57f,.76f,.58f};
     static readonly float[] Release={0,.535f,.525f,0,.55f,.34f};
+    internal static float BowReleaseProgress => Release[1] / Hit[1];
     static readonly float[] Duration={1.524f,2.019f,2.5f,1.929f,1.948f,1.425f};
     Animator actor;
     LuciaMovement movement;

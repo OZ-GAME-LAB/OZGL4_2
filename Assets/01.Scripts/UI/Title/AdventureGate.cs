@@ -1,3 +1,4 @@
+using OZGL4.Growth;
 using System;
 using TMPro;
 using UnityEngine;
@@ -21,6 +22,9 @@ namespace GameLab.UI
             [NonSerialized] internal TitleRelief starlight;
         }
         [SerializeField] Button story, endless, home, previous, depart;
+        [SerializeField] Button growth;
+        [SerializeField] TMP_Text growthLevel, unspent, heldThreads;
+        [SerializeField] GameObject shortage;
         [SerializeField] CanvasGroup modal, routes, party, routeButtons, portraits, profile;
         [SerializeField] RectTransform page, landscape, vista;
         [SerializeField] Portrait[] travellers;
@@ -107,6 +111,12 @@ namespace GameLab.UI
                 });
             }
             depart.onClick.AddListener(Depart);
+            growth.onClick.AddListener(() =>
+            {
+                if (!Ready || !choosing || asking || !Owned(picked) || !growth.IsInteractable()) return;
+                trait?.Hide();
+                AdventurerSheet.Show(Root, selectedWallet, picked + 1, false, travellers[picked].art);
+            });
         }
 
         void LayoutPortraits()
@@ -189,10 +199,9 @@ namespace GameLab.UI
         void Back()
         {
             if(!Ready)return;
-            Root.PlayButton();
             if(asking) Cancel();
-            else if(choosing)Page(false);
-            else Root.CloseModal();
+            else if(choosing){Root.PlayButton();Page(false);}
+            else Root.DismissModal();
         }
 
         void Select(int index)
@@ -201,23 +210,26 @@ namespace GameLab.UI
             focusTime=0;
             var actor=travellers[picked];
             hero.text=actor.label.text;
-            note.text=actor.description;
+            note.text=MasteryText.Summaries[picked];
             selectedWallet=Wallet;
             revision=selectedWallet?.Revision ?? -1;
             int number=index+1;
-            var kit=AdventurerKit.For(number);
+            var mastery=selectedWallet?.Mastery(number) ?? default;
+            var kit=AdventurerKit.At(number, mastery.Level);
+            growthLevel.text="Lv."+mastery.Level;
+            unspent.text=mastery.Remaining+"P";
             var run=ui.Run;
             var extras=run?run.ReadPreparation?.Invoke() ?? default:default;
-            equipment.gameObject.SetActive(number==1 || number==5 || number==6 || !trait);
-            if(trait)trait.Bind(number,kit.Trait);
+            equipment.gameObject.SetActive(!trait);
+            if(trait)trait.Bind(number,kit.Trait,mastery.ranks);
             hp.text=((run?run.StartingHealth:100)+extras.Health+kit.Health).ToString();
             mana.text=Mathf.Min(run?run.player.MaxMpLimit:10,(run?run.StartingMana:3)+extras.Mana+kit.Mana).ToString();
             cells.text=((run?run.StartingSpace:12)+extras.ExtraCells)+"칸";
             float axis=hero.rectTransform.anchoredPosition.x;
-            AlignPair(healthMark,hp,axis-142,8);
+            AlignPair(healthMark,hp,axis-149,8);
             AlignPair(manaMark,mana,axis,8);
-            AlignPair(spaceMark,cells,axis+142,8);
-            equipped=Gear(kit.First,firstIcon,firstName,axis-110) && Gear(kit.Second,secondIcon,secondName,axis+110) &&
+            AlignPair(spaceMark,cells,axis+149,8);
+            equipped=Gear(kit.First,firstIcon,firstName,axis-115) && Gear(kit.Second,secondIcon,secondName,axis+115) &&
                 (!run || run.CanEquip(number,extras));
             bool owns=Owned(index);
             for(int i=0;i<travellers.Length;i++)
@@ -235,7 +247,9 @@ namespace GameLab.UI
             float buttonCenter=((RectTransform)depart.transform).rect.width*.5f;
             if(spool.gameObject.activeSelf) AlignPair(spool.rectTransform,caption,buttonCenter,11);
             else caption.rectTransform.anchoredPosition=new Vector2(buttonCenter,caption.rectTransform.anchoredPosition.y);
-            balance.text=!owns && selectedWallet?.Available==true?$"보유   {selectedWallet.Balance}개":"";
+            balance.text = !owns && selectedWallet?.Available == true && CanPay ?
+                $"보유 {selectedWallet.Balance:N0}개     →     <color=#FFDA89>{selectedWallet.Balance-cost:N0}개 남음</color>" : "";
+            heldThreads.text = selectedWallet?.Available == true ? $"{selectedWallet.Balance:N0}개" : "확인 불가";
             Confirming(false);
         }
 
@@ -249,19 +263,27 @@ namespace GameLab.UI
 
         bool Gear(int id, Image icon, TMP_Text label, float middle)
         {
-            foreach(var entry in ui.inventory.library.entries)
+            ItemData item = null;
+            Sprite image = null;
+            foreach (var entry in ui.inventory.library.entries)
             {
-                if(entry?.item==null || entry.item.Data.id!=id) continue;
-                icon.sprite=entry.sprite?entry.sprite:entry.item.Icon;
-                if(!icon.sprite) return false;
-                label.text=entry.item.Data.displayName;
-                var size=icon.sprite.rect.size;
-                size*=Mathf.Min(78/size.x,94/size.y);
-                icon.rectTransform.sizeDelta=size;
-                AlignPair(icon.rectTransform,label,middle,14);
-                return true;
+                if (entry?.item == null || entry.item.Data.id != id) continue;
+                item = entry.item;
+                image = entry.sprite;
+                break;
             }
-            return false;
+            // 승급 무기는 상점 목록에 없어도 해당 등급의 실물 데이터를 쓴다.
+            if (!item && DataManager.Instance) DataManager.Instance.TryGetItem(id, out item);
+            if (!image && item) image = item.Icon;
+            if (!item || !image) return false;
+            icon.sprite = image;
+            label.text = item.Data.displayName;
+            var size = image.rect.size;
+            icon.rectTransform.sizeDelta = size * Mathf.Min(89 / size.x, 94 / size.y);
+            icon.rectTransform.anchoredPosition = new Vector2(middle, -593);
+            icon.rectTransform.localEulerAngles = Vector3.forward * (size.x < size.y * .57f ? -15.47f : 0);
+            label.rectTransform.anchoredPosition = new Vector2(middle, -657);
+            return true;
         }
 
         void Confirming(bool value)
@@ -270,8 +292,13 @@ namespace GameLab.UI
             if(value && trait)trait.Hide();
             portraits.interactable=!value;
             loadout.SetActive(!value && equipped);
-            balance.gameObject.SetActive(!value);
-            depart.gameObject.SetActive(!value);
+            bool owned = Owned(picked);
+            bool blocked = !owned && !CanPay;
+            shortage.SetActive(!value && blocked);
+            balance.gameObject.SetActive(!value && !owned && !blocked);
+            depart.gameObject.SetActive(!value && !blocked);
+            growth.gameObject.SetActive(!value && owned);
+            growth.interactable = false;
             question.gameObject.SetActive(value);
             payment.gameObject.SetActive(value);
             confirm.gameObject.SetActive(value);
@@ -285,8 +312,8 @@ namespace GameLab.UI
             if(!Ready || !choosing || Unavailable || !CanDepart || !depart.IsInteractable()) return;
             if(Owned(picked)){StartRun(true);return;}
             if(selectedWallet!=Wallet || selectedWallet.Revision!=revision){Select(picked);return;}
-            question.text=hero.text+"를 해금할까요?";
-            payment.text=$"재봉실   {selectedWallet.Balance}개   →   {selectedWallet.Balance-ThreadWallet.AdventurerPrice}개";
+            question.text=hero.text+" 해금";
+            payment.text=$"재봉실   {selectedWallet.Balance:N0}개   →   <color=#FFD384>{selectedWallet.Balance-ThreadWallet.AdventurerPrice:N0}개 남음</color>";
             Confirming(true);
             if(EventSystem.current) EventSystem.current.SetSelectedGameObject(cancel.gameObject);
         }
@@ -296,6 +323,7 @@ namespace GameLab.UI
             if(!asking)return;
             Select(picked);
             FocusPortrait();
+            Root.DismissSound();
         }
 
         void FocusPortrait()
@@ -374,7 +402,10 @@ namespace GameLab.UI
                 start?.Invoke();
                 return;
             }
-            if(!run){if(ui.rehearsal)ui.rehearsal.PreviewChallenge(ui,"endless");else ui.Show("village");return;}
+            if(!run){
+                if(!ui.TryPreviewChallenge("endless"))ui.Show("village");
+                return;
+            }
             if (!run.BeginEndless(extras, picked + 1) && ui.Current=="title") Show(ui,start);
         }
 
@@ -384,7 +415,7 @@ namespace GameLab.UI
             if(!ui)return;
             if(choosing && (selectedWallet!=Wallet || revision!=(selectedWallet?.Revision ?? -1))) Select(picked);
             if(locked!=Unavailable)SetLock(Unavailable,locked);
-            float delta=Mathf.Min(Time.unscaledDeltaTime,.08f);
+            float delta=Mathf.Min(MasteryArt.MotionDelta,.08f);
             elapsed+=delta;
             focusTime+=delta;
             opened+=delta;
@@ -433,6 +464,8 @@ namespace GameLab.UI
             if(!dragging.HasValue)
                 offset=skip?0:Mathf.MoveTowards(offset,0,dt*(2.2f+Mathf.Abs(offset)*6));
             depart.interactable=choosing && CanDepart;
+            growth.interactable=choosing && !asking && !dragging.HasValue && offset==0 && elapsed>=.38f &&
+                Time.unscaledTime>=readyAt && selectedWallet?.CanTrain(picked+1)==true;
             confirm.interactable=asking && Time.unscaledTime>=readyAt && CanPay;
             for(int i=0;i<travellers.Length;i++){
                 var p=travellers[i];

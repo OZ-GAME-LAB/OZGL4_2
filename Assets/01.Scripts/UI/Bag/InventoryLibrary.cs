@@ -28,6 +28,8 @@ namespace GameLab.UI
     public sealed class InventoryLibrary : ScriptableObject
     {
         public ItemAppearance[] entries;
+        public Sprite daggerFaces, diceFaces;
+        public Mesh rubyDie, ivoryDie;
         [UnityEngine.Serialization.FormerlySerializedAs("bud")] public ItemAppearance iron;
         [UnityEngine.Serialization.FormerlySerializedAs("bloom")] public ItemAppearance oath;
         public ItemAppearance infinity;
@@ -63,6 +65,8 @@ namespace GameLab.UI
             var cells = new System.Collections.Generic.List<Vector2Int>();
             foreach (var p in item.OccupiedCells()) cells.Add(p-item.Position);
             return new BagEntry {
+                diceLibrary = d.id == 11034 ? this : null,
+                faces = d.id == 11018 ? daggerFaces : d.id == 11034 ? diceFaces : null,
                 source = item, id = item.Uid.ToString(), title = d.displayName, cost = -1, position = item.Position,
                 size = item.Size, cells = cells.Count == d.width*d.height ? null : cells.ToArray(),
                 trim = neutral, icon = a?.sprite ? a.sprite : item.Data.Icon, appearance = a,

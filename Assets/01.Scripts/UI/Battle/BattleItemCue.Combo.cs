@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BeatData = OZGL4.BattleCore.BattlePack.ItemBeat;
 using UnityEngine;
 using UnityEngine.UI;
 using static UnityEngine.Mathf;
@@ -7,11 +8,15 @@ namespace GameLab.UI
 {
     public sealed partial class BattleItemCue
     {
-        readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana)> chain=new();
+        readonly Queue<(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,BeatData beat)> chain=new();
         readonly List<(Vector2 from,Vector2 to)> route=new();
         int chainFrame=-1;
         BagItem chainHead;
-        Vector2 shotAxis, muzzle, gateCenter;
+        Vector2 shotAxis, muzzle, gateCenter, outgoing;
+        float corner;
+        Vector2 ShotPoint(float d) => corner>0 && d>corner
+            ? muzzle+shotAxis*corner+outgoing*(d-corner) : muzzle+shotAxis*d;
+        Vector2 ShotDirection(float d)=>corner>0 && d>=corner ? outgoing : shotAxis;
         float travel, flightTime, passageTime;
         ItemLinks.Passage passage;
         bool bow=>entry.source.Record.Effect==EffectKey.WindBow;
@@ -31,7 +36,7 @@ namespace GameLab.UI
         {
             if (!isActiveAndEnabled || !bag || bag.Folded) return;
             FinishSequence();
-            StartCue(item,preview.links,preview.path,null,0,0,false,mana,actor);
+            StartCue(item,preview.links,preview.path,null,0,0,false,mana,preview.beat,actor);
             if (accepted && bound) swinging=actor;
         }
 
@@ -48,6 +53,41 @@ namespace GameLab.UI
             swinging = actor;
         }
 
+        // 마지막 장비가 발동한 뒤 남은 전류를 벽까지 흘려보내는 연출
+        OZGL4.BattleCore.BattlePack drainPack;
+        bool draining;
+        internal void DrainAfter(OZGL4.BattleCore.BattlePack pack) => drainPack = pack;
+
+        // 남은 전류가 지나갈 구간을 만들고 시작했으면 true
+        bool BeginDrain()
+        {
+            if (draining || drainPack == null || chainHead == null || chain.Count > 0 || swinging || reduced || !accepted) return false;
+            // 마지막 장비의 타격이 끝나기 전에는 기다린다.
+            if (elapsed < BranchStart) return false;
+            var ends = drainPack.CurrentEnds;
+            drainPack = null;
+            if (ends == null || ends.Count == 0) return false;
+            var offset = entry.position - entry.source.Position;
+            Vector2 Cell(Vector2Int at) => rectTransform.InverseTransformPoint(bag.grid.CellCenter(at + offset));
+            var path = new List<(Vector2 from, Vector2 to)>();
+            foreach (var tail in ends)
+            {
+                BuildPath(tail.from);
+                path.AddRange(route);
+                // 벽은 마지막 칸의 가운데에서 반 칸 더 나아간 자리다.
+                var edge = Cell(tail.end);
+                path.Add((Cell(tail.last), edge + (Cell(tail.end + tail.step) - edge) * .5f));
+            }
+            route.Clear();
+            route.AddRange(path);
+            routed = draining = true;
+            ScoreBranch();
+            return true;
+        }
+
+        // 벽까지 흐르는 연출이 아직 남아 있는지 확인한다.
+        bool Draining => BeginDrain() || draining && elapsed < BranchStart + (route.Count + 1.5f) * Leg;
+
         internal void BeforeStrike(InventoryLibrary library, Vector3? target)
         {
             growthArt=library;
@@ -55,7 +95,7 @@ namespace GameLab.UI
         }
 
         internal void PlayItem(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,
-            int echo=0,int rage=0,bool fire=false,int mana=0)
+            int echo=0,int rage=0,bool fire=false,int mana=0,BeatData beat=default)
         {
             var hit=waiting;
             waiting=null;
@@ -74,9 +114,28 @@ namespace GameLab.UI
                 }
                 else if(clips!=null)hit+=()=>root.PlayAccent(clips.gleam,.46f);
             }
+            // 잘린 물약을 빼면서 격자를 다시 그려도 이미 닫힌 날을 처음부터 재생하지 않는다.
+            if (swinging && accepted && !bound && beat.cut != null && entry?.source == item)
+            {
+                foreach (var view in bag.grid.Items)
+                {
+                    if (!view.isActiveAndEnabled || view.entry?.source != item) continue;
+                    bool follow = hover == source;
+                    Take(view);
+                    if (follow) hover = view;
+                    originalOrder = view.transform.GetSiblingIndex();
+                    view.transform.SetAsLastSibling();
+                    view.Select(true);
+                    break;
+                }
+            }
             if (swinging && accepted && bound && entry.source==item)
             {
                 swinging=null;
+                signature=beat;
+                if(Id==11019)CutAtImpact();
+                RefreshLinks(links);
+                tint=Accent(Id,tint);
                 if (gesture == Gesture.Pulse)
                 {
                     chainHead = item;
@@ -97,7 +156,7 @@ namespace GameLab.UI
             {
                 // 첫 무기만 검격에 맞춰 즉시 표시하고 다음 장비부터 원래 연계 순서를 따른다.
                 pulseContactFrame = -1;
-                StartCue(item, links, path, hit, echo, rage, fire, mana);
+                StartCue(item, links, path, hit, echo, rage, fire, mana, beat);
                 if (bound && accepted)
                 {
                     elapsed = ContactAt;
@@ -109,7 +168,7 @@ namespace GameLab.UI
             // 코어 안의 추첨도 발동 순서에 맞춰 재생
             if (key==EffectKey.BladeWheel && chainHead?.Record.Effect==EffectKey.PulseCore && chainFrame==Time.frameCount)
             {
-                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana));
+                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat));
                 return;
             }
             if (key is EffectKey.PulseCore or EffectKey.BladeWheel)
@@ -120,18 +179,21 @@ namespace GameLab.UI
             }
             else if (chainFrame==Time.frameCount && chainHead!=null)
             {
-                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana));
+                chain.Enqueue((item,links,path,hit,echo,rage,fire,mana,beat));
                 return;
             }
             else FinishSequence();
-            StartCue(item,links,path,hit,echo,rage,fire,mana);
+            StartCue(item,links,path,hit,echo,rage,fire,mana,beat);
         }
 
-        void StartCue(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,PlayerBattlePresenter actor=null)
+        void StartCue(BagItem item,IReadOnlyList<BagItem> links,ItemLinks.ProjectilePath path,System.Action hit,int echo,int rage,bool fire,int mana,BeatData beat=default,PlayerBattlePresenter actor=null)
         {
             Prepare(item);
             if (!bound){hit?.Invoke();return;}
             active=hit;
+            signature=beat;
+            if(Id==11019 && signature.cut!=null)RememberCut();
+            if(Id is 11018 or 11034)source.Parts.Pose(signature,0,1);
             strikeMana=mana;
             if(strikeMana>0 && !reduced)
             {
@@ -151,15 +213,18 @@ namespace GameLab.UI
                 {
                     if(!view.isActiveAndEnabled || view.entry.source!=link)continue;
                     if(link.Record.Effect==EffectKey.GamblerDie)diceLink=true;
+                    HearLink(link);
                     var pos=(Vector2)rectTransform.InverseTransformPoint(view.icon.transform.position);
                     if (key==EffectKey.BladeWheel) route.Add((center,pos));
-                    else gems.Add((pos,GemColor(link.Record.Effect)));
+                    else gems.Add((pos,LinkInk(link)));
                     break;
                 }
             }
             spellbladeSwing = actor && actor.TryGetComponent<PlayerAnimation>(out var anim) && anim.Spellblade;
             Resolve(true,false,true,path);
             if(accepted){
+                if(!actor && Id==11034 && targetPoint.HasValue)
+                    AimDice(growthArt,targetPoint.Value,null);
                 consumedEcho=echo;
                 Indicators?.Spend(item,echo,ContactAt);
                 spentRage=rage;
@@ -184,7 +249,7 @@ namespace GameLab.UI
             if(elapsed<(reduced?.14f:delay))return false;
             var next=chain.Dequeue();
             routed=false;
-            StartCue(next.item,next.links,next.path,next.hit,next.echo,next.rage,next.fire,next.mana);
+            StartCue(next.item,next.links,next.path,next.hit,next.echo,next.rage,next.fire,next.mana,next.beat);
             if(entry==null)FinishSequence();
             return true;
         }
@@ -195,15 +260,17 @@ namespace GameLab.UI
             muzzle=rectTransform.InverseTransformPoint(bag.grid.CellCenter(cell));
             Vector2 step=(Vector2)rectTransform.InverseTransformPoint(bag.grid.CellCenter(cell+path.step))-muzzle;
             shotAxis=step.normalized;
-            travel=step.magnitude*(path.length+.42f);
+            outgoing=new Vector2(path.exit.x,-path.exit.y).normalized;
+            corner=step.magnitude*path.bend;
+            travel=step.magnitude*(path.length+(path.crystal!=null?.93f:.42f));
             stride=step.magnitude;
             openMask=0;
             for(int i=1;i<=path.length;i++)
-                if(PlayerBag.Instance.Inventory.ItemAt(path.origin+path.step*i)==null)openMask|=1<<i;
+                if(PlayerBag.Instance.Inventory.ItemAt(path.CellAt(i))==null)openMask|=1<<i;
             flightTime=(bow?.12f:.108f)+(bow?.071f:.059f)*path.length;
             passage=path.Effect;
-            gateCenter=muzzle+step*path.distance;
-            passageTime=passage==ItemLinks.Passage.None ? 0 : Launch+flightTime*path.distance/(path.length+.42f);
+            gateCenter=ShotPoint(stride*path.distance);
+            passageTime=passage==ItemLinks.Passage.None ? 0 : Launch+flightTime*stride*path.distance/travel;
         }
 
         Color GateTint => passage switch {
@@ -232,13 +299,32 @@ namespace GameLab.UI
             float age=t-passageTime;
             bool crossed=passage!=ItemLinks.Passage.None && age>=0;
             var ink=crossed?GateTint:bow?tint:new Color32(148,222,255,255);
+            if(corner>0){
+                float bendTime=t-Launch-flightTime*corner/travel;
+                float turn=Peak(-.057f,.027f,.262f,bendTime);
+                var knee=ShotPoint(corner);
+                Star(vh,knee,pitch*.31f,azure,turn,41);
+                for(int j=-1;j<=1;j++){
+                    var p=knee+Vector2.Perpendicular(outgoing)*j*.064f*pitch;
+                    Ray(vh,p+outgoing*.56f*pitch,p,pitch*.039f,j<0?garnet:j==0?jade:moon,turn);
+                }
+            }
             if(pulse>.01f)
             {
-                var head=muzzle+shotAxis*(travel*u);
-                var tail=muzzle+shotAxis*(travel*Clamp01((t-Launch-.095f)/flightTime));
+                float end=travel*u, start=travel*Clamp01((t-Launch-.095f)/flightTime);
+                var head=ShotPoint(end);
+                var tail=ShotPoint(start);
+                var direction=ShotDirection(end);
+                normal=Vector2.Perpendicular(direction);
+                if(start<corner && end>corner){
+                    var knee=ShotPoint(corner);
+                    Ray(vh,knee,tail,pitch*.098f,ink,pulse);
+                    Ray(vh,knee,tail,pitch*.031f,pearl,pulse);
+                    tail=knee;
+                }
                 Ray(vh,head,tail,pitch*.13f,ink,pulse);
                 Ray(vh,head,tail,pitch*.04f,pearl,pulse);
-                var back=head-shotAxis*(pitch*.21f);
+                var back=head-direction*(pitch*.21f);
                 Ray(vh,head,back+normal*(pitch*.095f),pitch*.04f,ink,pulse);
                 Ray(vh,head,back-normal*(pitch*.095f),pitch*.04f,ink,pulse);
                 Star(vh,head,.205f*pitch,ink,pulse,18);

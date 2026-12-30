@@ -163,11 +163,43 @@ namespace GameLab.UI
                 }
             }
         }
+        void JoinRings(float x,float y,int index){
+            var pin=BagLook.ById(id).pins[index];
+            Vector2 from=At(x,y),to=At(pin.x,pin.y);
+            if((to-from).sqrMagnitude<48)return;
+            var d=(to-from).normalized;
+            var left=new Vector2(-d.y,d.x);
+            var mid=(from+to)*.5f;
+            float half=Vector2.Distance(from,to)*.5f+4.1f;
+            var shade=new Color32(46,21,8,255);
+            var brass=new Color32(214,136,56,255);
+            var glint=new Color32(255,231,153,255);
+            for(int i=0;i<22;i++){
+                float a=Tau*i/22f,b=Tau*(i+1)/22f;
+                Vector2 p=mid+d*(half*Cos(a))+left*(4.8f*Sin(a));
+                Vector2 q=mid+d*(half*Cos(b))+left*(4.8f*Sin(b));
+                Thread(p,q,3.8f,shade,1,1);
+                Thread(p,q,2.2f,brass,.98f,.98f);
+                if(Sin(a)>.12f||Cos(b)<-.71f)Thread(p+Vector2.up*.76f,q+Vector2.up*.76f,.87f,glint,.97f,.82f);
+            }
+        }
+        void FitRings(){
+            switch(id){
+                case "hero":JoinRings(38.91f,159.90f,0);JoinRings(436.88f,160.95f,1);break;
+                case "clock":JoinRings(40.72f,169.10f,0);JoinRings(438.34f,169.10f,1);break;
+                case "spell":JoinRings(33.14f,186.55f,0);JoinRings(446.86f,186.55f,1);break;
+                case "lucia":JoinRings(51.83f,199.61f,0);JoinRings(428.17f,199.61f,1);break;
+                case "fury":JoinRings(48.69f,159.49f,0);JoinRings(443.83f,159.49f,1);break;
+                case "shade":JoinRings(47.98f,180.97f,0);JoinRings(430.53f,180.97f,1);break;
+            }
+        }
         protected override void OnPopulateMesh(VertexHelper buffer)
         {
             buffer.Clear();
-            if(!bag||paused||bag.FittingPose==null)return;
+            if(!bag||bag.FittingPose==null)return;
             pen=buffer;
+            FitRings();
+            if(paused){pen=null;return;}
             float t=Clamp01(age/.86f);
             float push=power*Pulse(t);
             float f=dir<0?1-S(t):S(t);
@@ -176,6 +208,76 @@ namespace GameLab.UI
             float flash=push+.29f*breath;
             float gleam=Max(push,.62f*Pulse(Loop((u+1.1f)/5.27f)*4.5f));
             switch(id){
+                case "hero":{
+                    var c=At(252,5);
+                    float a=.68f*Sin(7*t)*push+.17f*Sin(u*1.9f);
+                    Vector2 dirn=new Vector2(Sin(a),Cos(a));
+                    Thread(c+dirn*9,c+dirn*58,1.9f,Honey,.18f*calm+.72f*gleam,0);
+                    Flare(c,Ice,.17f*calm+.8f*flash,17);
+                    for(int r=-1;r<=1;r+=2){
+                        var p=At(240+r*205,644);
+                        Edge(p,Honey,.57f*gleam,16,PI/2+r*.33f);
+                    }
+                    break;
+                }
+                case "clock":{
+                    var c=At(240,43);
+                    for(int j=0;j<4;j++){
+                        float a=PI*.5f*(j+f)+.052f*Sin(u*2.74f);
+                        Vector2 d=new Vector2(Cos(a),Sin(a));
+                        Thread(c+d*4,c+d*22,1.51f,Straw,.65f*flash+.17f*calm,.04f);
+                    }
+                    for(int j=0;j<3;j++)for(int r=-1;r<=1;r+=2){
+                        float phase=Clamp01((age-j*.069f)*2.3f);
+                        var p=At(240+r*(156+18*j),37+29*j);
+                        Edge(p,Ice,power*Pulse(phase)*.58f,16,-r*.47f);
+                    }
+                    Flare(At(408,65),Ice,.22f*calm+.48f*gleam,10);break;
+                }
+                case "spell":{
+                    for(int j=0;j<6;j++){
+                        float k=Loop(u*.53f+j*.193f);float q=.19f+.61f*flash;
+                        var p=At(63,76)+new Vector2(12*Sin(j*3.2f+k*4)+35*k,61*k+2*j);
+                        Thread(p,p+new Vector2(2*Sin(k*7),7),1.94f,Ice,q*Pulse(k),0);
+                        Pool(p,Ice,.7f*q*Pulse(k),3.75f,4.5f);
+                    }
+                    Edge(At(346+93*f,61-58*f),Ice,.93f*push,25,.67f);
+                    Flare(At(451,9),Ice,.2f*calm+.66f*gleam,13);break;
+                }
+                case "lucia":{
+                    Color petal=new Color32(245,56,104,255);
+                    Flare(At(240,26),petal,.08f+.39f*calm+.33f*flash,15);
+                    for(int r=-1;r<=1;r+=2)for(int j=0;j<3;j++){
+                       float k=Loop(u*.163f+.37f*j+.08f*r);
+                       if(push>0 && j==0)k=t;
+                       var p=At(240+216*r,135)+new Vector2(r*(42*k+19*Sin(5*k+j)),29*Sin(k*6)-112*k);
+                       float a=Pulse(k)*(.43f+.45f*push);
+                       Thread(p,p+new Vector2(r*Sin(14*k)*6,6),3.55f,petal,a,.12f);
+                       Pool(p,petal,a,3,3);
+                    }
+                    break;
+                }
+                case "fury":{
+                    var tip=At(464,0);var hilt=At(308,36);
+                    float z=Clamp01(.8f*t+f*.2f);
+                    var q=Vector2.Lerp(hilt,tip,z);
+                    Edge(q,Copper,.42f*calm+.54f*push,27,.238f);
+                    Thread(hilt,tip,1.85f,Copper,.052f,.28f*calm+.37f*flash);
+                    Cinders(tip,.48f,.24f+.34f*calm+push,6,Honey);
+                    for(int r=-1;r<=1;r+=2)Edge(At(240+192*r,646),Honey,.41f*gleam,15,-r*1.07f);
+                    break;
+                }
+                case "shade":{
+                    for(int r=-1;r<=1;r+=2){
+                        float v=Pulse(Loop((u+r*.27f)/5.57f)*4);
+                        Edge(At(240+r*(213+f*4),193+32*f),Mint,.36f*v+.74f*push,19,r*.48f);
+                    }
+                    float drop=Loop(u/5.31f);
+                    if(power>.8f&&age<.83f)drop=age/.83f;
+                    var p=At(16,211)-Vector2.up*(74*drop*drop);
+                    Pool(p,Mint,.81f*Pulse(drop),2.5f,3.92f);
+                    Thread(p,p+Vector2.up*9,1.91f,Mint,.65f*Pulse(drop),0);break;
+                }
                 case "base":
                     // The leather is burnished only on the raised sections of the handle.
                     for(int i=-1;i<=1;i+=2){

@@ -30,6 +30,7 @@ namespace GameLab.UI
             if (BagCatalog.Ending(id))
                 return !OptionalHint(id) ? "스토리에서 첫 결말을 만나 보세요." :
                     reveal ? EndingHint(id) : "힌트 보기  ›";
+            if (id is "hour" or "theatre") return "획득 조건 미공개";
             if (BagCatalog.Grade(id) == 2 && collection.BestLoop < 3)
             {
                 if (collection.BestLoop < 2) return "무한 모드 2회차에 단서가 열려요.";
@@ -44,6 +45,12 @@ namespace GameLab.UI
             }
             return id switch
             {
+                "hero" => "모험가로 무한 모드 5층을 클리어하세요.",
+                "clock" => "기계기사로 무한 모드 5층을 클리어하세요.",
+                "spell" => "마검사로 무한 모드 5층을 클리어하세요.",
+                "lucia" => "서큐버스로 무한 모드 5층을 클리어하세요.",
+                "fury" => "광전사로 무한 모드 5층을 클리어하세요.",
+                "shade" => "암살자로 무한 모드 5층을 클리어하세요.",
                 "moon" => "첫 회차 15층까지 올라가세요.",
                 "stars" => "두 번째 회차 15층까지 올라가세요.",
                 "scale" => "흑룡을 쓰러뜨리세요.",
@@ -63,7 +70,7 @@ namespace GameLab.UI
                 "void" => "건틀렛을 각성시키세요.",
                 "light" => "3회차부터 체력 손실 없이 흑룡의 공격을 막고 다음 턴에 처치하세요.",
                 "dark" => "2회차부터 보스전 4연속으로 마지막 일격에 남은 마나를 다 쓰세요.",
-                "myth" => "3회차부터 흑룡전 체력 25% 이하에서 50% 이상 회복 후 90% 이상으로 승리",
+                "myth" => "3회차부터 흑룡전 중 체력이 25% 이하로 떨어진 뒤 50% 이상 회복하고 90% 이상으로 승리",
                 "cosmos" => "5회차 15층에서 흑룡을 쓰러뜨리세요.",
                 "witch" => "3회차부터 한 턴에 마나 회복과 아이템 4종 사용 후 마법 무기로 흑룡 처치",
                 _ => "가방 기록을 확인해 주세요."

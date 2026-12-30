@@ -1,4 +1,5 @@
-﻿using UnityEditor;
+﻿#if UNITY_EDITOR
+using UnityEditor;
 using UnityEngine;
 
 public static class PlayerHeightTool
@@ -84,3 +85,4 @@ public static class PlayerHeightTool
         return true;
     }
 }
+#endif

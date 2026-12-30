@@ -23,6 +23,18 @@ namespace GameLab.UI
         bool finalApproach,fromMarketRoad;
         static readonly string[] Visits={"battle","event","shop","rest","enemy/elite","enemy","enemy/final"};
 
+        internal bool TryPreviewChallenge(string mode)
+        {
+#if UNITY_EDITOR
+            if (rehearsal)
+            {
+                rehearsal.PreviewChallenge(this, mode);
+                return true;
+            }
+#endif
+            return false;
+        }
+
         // 공용 화면 이동으로 이어지는 명령은 false를 반환한다.
         bool HandlePreviewCommand(string command)
         {
@@ -39,14 +51,17 @@ namespace GameLab.UI
                 case "start" when active.screen == "title":
                     if (currentPanel.TryGetComponent<TitleMenu>(out var menu))
                     {
-                        menu.Choose(() => { ResetPreview(); if(rehearsal)rehearsal.PreviewChallenge(this,"story"); else Show("dialogue"); });
+                        menu.Choose(() => {
+                            ResetPreview();
+                            if (!TryPreviewChallenge("story")) Show("dialogue");
+                        });
                         return true;
                     }
                     ResetPreview();
                     break;
                 case "new" when active.screen == "result":
                     ResetPreview();
-                    if(rehearsal){rehearsal.PreviewChallenge(this,"story");return true;}
+                    if (TryPreviewChallenge("story")) return true;
                     break;
                 case "restart" when Current == "battle/menu":
                     RestartPreview();
@@ -103,6 +118,7 @@ namespace GameLab.UI
 
         bool settingsPending,openingOptions;
         GameOptions options;
+        internal AdventureRetire RetirePrompt => options ? options.retirement : null;
         static string Aspect()
         {
             int x=Screen.width,y=Screen.height;
@@ -219,7 +235,7 @@ namespace GameLab.UI
                 var labels=currentPanel.Find("panel_vellum_0").texts;
                 labels[0].text="다음 구간　 /　 최종 보스";
                 labels[1].text="황혼의 군주";
-                labels[2].text="아이템을 10회 사용하면 턴이 끝납니다.";
+                labels[2].text=RunMap.FinalBossHint();
             }
             if(!inventory || !testBag || !testLevel)return;
             if(inventory.Target==null && active.screen is ("shop" or "forge" or "village"))

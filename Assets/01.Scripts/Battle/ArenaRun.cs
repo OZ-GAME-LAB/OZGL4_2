@@ -3,6 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using OZGL4.BattleCore;
 using UnityEngine;
+#if UNITY_EDITOR
+using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
+#endif
 using UnityEngine.Events;
 
 /// <summary>
@@ -761,7 +764,9 @@ public sealed class ArenaRun : MonoBehaviour
             ? i.Data.category == ItemCategory.Weapon
             : i.Data.category != ItemCategory.Consumable && i.Data.category != ItemCategory.Event));
         // 해금하지 않은 아이템은 후보에서 제외
-        pool.RemoveAll(i => !OZGL4.Growth.RunGrowth.CanAppear(i.Data.id));
+        pool.RemoveAll(i => !WeaponTiers.InSupply(i.Data) || !OZGL4.Growth.RunGrowth.CanAppear(i.Data.id));
+        // 이미 가진 맥동 코어는 후보에서 제외
+        pool.RemoveAll(i => ItemSupplyTable.CoreOwned(i.Data, bag.Inventory));
         if (pool.Count == 0)
         {
             Debug.LogWarning($"[ArenaRun] {tier} 등급에 줄 수 있는 {(weaponOnly ? "무기" : "아이템")}가 없습니다.", this);

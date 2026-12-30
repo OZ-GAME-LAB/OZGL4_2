@@ -210,7 +210,7 @@ namespace OZGL4.MonsterTest
         {
             if (!Done && Battle.ItemUsed())
             {
-                Record("아이템 사용 한도 도달 / 턴 종료");
+                Record("행동 한도 도달 / 턴 종료");
                 EndTurn();
             }
         }

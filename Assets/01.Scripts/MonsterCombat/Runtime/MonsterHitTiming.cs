@@ -30,8 +30,11 @@ namespace OZGL4.Monsters
 
         // 나무 보스의 짧은 첫 움찔과 머리가 꺾이는 두 번째 반동을 구분한다.
         static readonly AnimationCurve Treant = new(
-            Key(0, 0, 1.4f), Key(.05f, .067f, 1.25f), Key(.135f, .20f, 1.23f),
-            Key(.29f, .37f, .92f), Key(.53f, .56f, .83f), Key(.86f, .90f, 1.02f),
+            Key(0, 0, 1.4f), Key(.05f, .067f, 1.25f),
+            // 정지 직후 목이 꺾이는 원본 .10~.14초를 나눠 읽고 가지가 펼쳐질 때 속도를 되찾는다.
+            Key(.077f, .097f, .86f), Key(.118f, .13f, .81f), Key(.15f, .164f, 1.28f),
+            Key(.215f, .264f, 1.50f), Key(.31f, .371f, .94f),
+            Key(.53f, .56f, .83f), Key(.86f, .90f, 1.02f),
             Key(40f / 30, 40f / 30, 1));
 
         internal static AnimationCurve For(MonsterAppearance view, KnightVeil knight, AnimationClip hit)

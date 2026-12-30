@@ -22,6 +22,9 @@ namespace GameLab.UI
         Matrix4x4 local;
         float start, pixel;
         Color ink, edge;
+        Transform sword;
+        MeshRenderer blade;
+        Vector3 tip;
 
         internal void Bind(PlayerEffectType type, Transform player)
         {
@@ -51,6 +54,15 @@ namespace GameLab.UI
             start = Time.time;
             view = Camera.main;
             surface.enabled = false;
+            blade = null;
+            sword = null;
+            if (kind != PlayerEffectType.BuffApplied || !owner ||
+                !owner.TryGetComponent(out PlayerAnimation actor) || actor.Adventurer != 1 ||
+                !owner.TryGetComponent(out PlayerWeaponVisual gear) || !gear.HasLoadout) return;
+            blade = gear.EquippedBlade;
+            if (!blade) return;
+            sword = gear.Sword;
+            tip = gear.BladeTip(blade);
         }
 
         void OnDestroy() => Destroy(mesh);
@@ -98,7 +110,9 @@ namespace GameLab.UI
             if (t >= 1) return;
             bool mana = kind == PlayerEffectType.ManaRestored;
             bool boost = kind == PlayerEffectType.BuffApplied;
-            int count = boost ? 5 : mana ? 3 : 2;
+            bool honing = boost && sword && blade && blade.enabled && blade.gameObject.activeInHierarchy;
+            if (honing) Sharpen(t);
+            int count = honing ? 3 : boost ? 5 : mana ? 3 : 2;
             for (int i = 0; i < count; i++)
             {
                 float h = (t - i * (boost ? .036f : .07f)) * (boost ? 1.66f : mana ? 1.39f : 1.24f);
@@ -134,7 +148,8 @@ namespace GameLab.UI
                 Pearl(prev, 3.3f, tint, power, .86f);
             }
 
-            for (int i = 0; i < 48; i++)
+            int grains = honing ? 31 : 48;
+            for (int i = 0; i < grains; i++)
             {
                 float f = (t - .38f * Noise(i, 1)) / (.34f + .28f * Noise(i, 2));
                 if (f <= 0 || f >= 1) continue;
@@ -165,6 +180,27 @@ namespace GameLab.UI
                 if (boost && i % 3 == 0)
                     Thread(p - Vector3.up * (.21f * f), p, 1, 1, 1.28f, tint, power * .82f);
             }
+        }
+
+        // 강화의 금빛이 손잡이에서 날끝으로 한 번 흐른다. 날 전체의 재질은 그대로 둔다.
+        void Sharpen(float t)
+        {
+            float f = InverseLerp(.08f, .617f, t);
+            if (f <= 0 || f >= 1) return;
+            var dir = sword.TransformPoint(tip) - sword.position;
+            if (dir.sqrMagnitude < .03f) return;
+            float travel = SmoothStep(.16f, .997f, InverseLerp(0, .83f, f));
+            float light = SmoothStep(0, 1, f / .23f) * SmoothStep(0, 1, (1 - f) / .29f);
+            float peak = Pow(Max(0, 1 - Abs(f - .782f) * 4.4f), 2f);
+            var glint = sword.position + dir * travel + eye * (pixel * 5);
+            var gold = new Color(1, .556f, .124f);
+            var fire = new Color(1, .91f, .657f);
+            Thread(glint - dir * .178f, glint + dir * .08f, 1, 1, 2.21f, gold, light * .86f);
+            Pearl(glint, 11f + peak * 4.5f, gold, light * .28f, .44f);
+            Pearl(glint, 3.2f + peak * 1.4f, fire, light, 1);
+            var cross = Vector3.Cross(dir, eye).normalized * pixel;
+            float reach = 4.7f + peak * 8.4f;
+            Thread(glint - cross * reach, glint + cross * reach, 1, 1, 1.1f, fire, light * .9f);
         }
 
         Vector3 Orbit(float a, float r, float h) => owner.position + Vector3.up * h +

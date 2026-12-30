@@ -58,6 +58,24 @@ namespace OZGL4.Monsters
         public bool IntentHidden => !Finished && battle.IntentHidden;
         public bool ForceEndRequested => !Finished && battle.ForceEndRequested;
         public int ItemUses => slots.Max(s => s.ItemUses);
+
+        // 실제 전투와 예측이 참조하는 보스의 누적 횟수에서 바로 읽는다.
+        internal int? ActionsLeft
+        {
+            get
+            {
+                if (Finished) return null;
+                int? left = null;
+                foreach (var slot in slots)
+                {
+                    var row = slot.Source.Record;
+                    if (slot.Unit.IsDead || row.specialKey != MonsterSpecialKey.ForceEndTurn) continue;
+                    int remaining = row.specialValue - slot.ItemUses;
+                    left = Math.Min(left ?? remaining, remaining);
+                }
+                return ForceEndRequested ? 0 : left;
+            }
+        }
         // 모든 효과 처리 후 한 번만 호출. true이면 호출자가 평소의 적 턴을 시작한다.
         public bool NotifyItemUsed()
         {

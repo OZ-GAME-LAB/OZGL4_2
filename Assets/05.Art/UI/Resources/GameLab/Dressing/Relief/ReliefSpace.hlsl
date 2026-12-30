@@ -2,6 +2,7 @@
 // leather silhouette deforms with the inventory. Positions are authored in art pixels.
 Texture2D<float4> _Joints;
 sampler2D _RelicArt;
+sampler2D _TheatreParts;
 float4 readPlate(float2 uv) {
     float4 t=tex2D(_RelicArt,uv);
 #ifndef UNITY_COLORSPACE_GAMMA
@@ -10,6 +11,7 @@ float4 readPlate(float2 uv) {
     return t;
 }
 float4 _Window; // left, top, 1 / width, 1 / height
+float4 _HourCloth;
 struct Piece {
     float3 local : POSITION;
     float4 normal : NORMAL;
@@ -49,7 +51,10 @@ Polished castRelief(Piece v) {
 
 float depthRelief(Polished h) : SV_Target {
     float k=h.pigment.z;
-    if(k<.5 || (k>11.5&&k<12.5)){
+    if(k>799.5&&k<801.5){
+        if(h.pos.z<29. && (h.pos.x<275. || h.pos.x>749. || h.pos.y<111. || h.pos.y>278.))discard;
+        clip(tex2D(_TheatreParts,h.pigment.xy).a-.16);
+    }else if(k<.5 || (k>11.5&&k<12.5)){
         if(any(h.pigment.xy<0.)||any(h.pigment.xy>1.))discard;
         clip(tex2D(_RelicArt,h.pigment.xy).a-.16);
     }

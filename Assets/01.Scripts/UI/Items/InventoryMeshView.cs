@@ -17,6 +17,7 @@ namespace GameLab.UI
         bool highlighted;
         public int Draws { get; private set; }
         [SerializeField,Range(256,1024)] int resolution=512;
+        internal void UseSmallTarget() { if(!texture)resolution=192; }
         public bool Visible => image && image.enabled && texture;
 
         public void SetEffect(Material material)

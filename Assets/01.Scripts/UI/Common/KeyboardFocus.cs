@@ -16,6 +16,7 @@ namespace GameLab.UI
         readonly Vector3[] corners = new Vector3[4];
         UiRoot root;
         bool keyboard;
+        GameObject previousSelection;
         Component pointed, inspected;
         object inspectionData;
 
@@ -95,6 +96,12 @@ namespace GameLab.UI
                 keyboard = false;
 
             var scope = root.NavigationScope;
+            var pad = Gamepad.current;
+            bool padMove = pad != null && (pad.dpad.ReadValue().sqrMagnitude > .25f ||
+                pad.leftStick.ReadValue().sqrMagnitude > .36f);
+            var prior = previousSelection;
+            previousSelection = es ? es.currentSelectedGameObject : null;
+            if (padMove && Pointer.current?.press.wasPressedThisFrame != true) keyboard = true;
             if (!keyboard || !scope || !es)
             {
                 if(pointed && !pointed.gameObject.activeInHierarchy)pointed=null;
@@ -105,6 +112,13 @@ namespace GameLab.UI
             var selected = es.currentSelectedGameObject;
             var current = selected ? selected.GetComponent<Selectable>() : null;
             if (arrow && current is TMP_InputField input && input.isFocused) arrow = false;
+            // 패드가 메뉴 밖의 버튼을 가리키면 마지막 선택을 유지해 복귀음이 겹치지 않게 한다.
+            if (padMove && !tab && !arrow && current && !current.transform.IsChildOf(scope) &&
+                prior && prior.TryGetComponent<Selectable>(out var last) && Eligible(last, scope))
+            {
+                es.SetSelectedGameObject(prior);
+                current = last;
+            }
             if (tab || arrow && !Eligible(current, scope))
             {
                 scope.GetComponentsInChildren(false, choices);
@@ -124,7 +138,9 @@ namespace GameLab.UI
                 }
                 choices.Clear();
             }
+            previousSelection = es.currentSelectedGameObject;
             if (!Eligible(current, scope)) { Present(null); Hide(); return; }
+            if ((tab || arrow || padMove) && prior != previousSelection) root.FocusSound();
             Present(current is InventoryPickButton ? current : current.GetComponent<BagItemView>());
             var target = (RectTransform)current.transform;
             if (current.TryGetComponent<UiControl>(out var control) && control.visual &&

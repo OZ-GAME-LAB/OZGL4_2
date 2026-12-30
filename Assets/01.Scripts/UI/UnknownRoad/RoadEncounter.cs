@@ -50,7 +50,8 @@ namespace GameLab.UI
             this.map = map;
             node = current;
             item = lookup;
-            roll = new Random(unchecked(map.Seed * 397 ^ current.Floor * 1789 ^ current.Lane * 97));
+            int seed = unchecked(map.Seed * 397 ^ current.Floor * 1789 ^ current.Lane * 97);
+            roll = new Random(seed);
             target = RoadMap.StampTarget(map, current);
             newBranch = target != null && !node.Next.Contains(target);
             equipment = bag.Items.Where(i => ItemLinks.Equipment(i) && ItemLinks.CanEnhance(i.Record) && i.Enhancement < Limit).ToList();
@@ -67,9 +68,13 @@ namespace GameLab.UI
             if (equipment.Count >= 2) pool.Add(RoadKind.Enchant);
             if (canEarnThread) pool.Add(RoadKind.Thread);
             if (Gems.Cast<int>().All(id => item(id))) pool.Add(RoadKind.Gems);
-            if (menu.Count > 0) pool.Add(RoadKind.Meal);
+            int mealIndex = pool.Count;
             if (!bag.Items.Any(i => i.Record.id == 15007) && item(15007) && item(13001)) pool.Add(RoadKind.Well);
             if (target != null) pool.Add(RoadKind.Sign);
+            // 후보 선별만 독립적으로 뽑아 같은 경로의 보상과 재입장 결과를 보존한다.
+            if (menu.Count > 0 && (!Dungeon.RunMode.Endless || practice != default || pool.Count == 0 ||
+                new Random(seed ^ 0x46a0c1).Next(100) < 39))
+                pool.Insert(mealIndex, RoadKind.Meal);
             if (pool.Count == 0) return;
 
             var seen = map.Floors.SelectMany(row => row).Where(n => n.Visited && n != node && n.RoadEvent != 0)

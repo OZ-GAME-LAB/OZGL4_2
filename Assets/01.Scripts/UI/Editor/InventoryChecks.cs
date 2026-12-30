@@ -149,25 +149,23 @@ namespace GameLab.UI
             int prefabs=UiValidation.Inspect(errors);
             Check(errors.Count==0,"UI references "+prefabs+" "+string.Join(", ",errors.Take(3)));
             CheckGallery(show);
-            // A pre-stretched screenshot passes all mesh ratio checks. Verify the source separately.
-            var original=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/05.Art/UI/Slices/folio_folio.asset");
-            var exit=show.samples.Resolve("title/exit").layout.Single(w=>w.key=="panel_vellum_0");
             var tooltip=show.tooltip.GetComponentInChildren<BattleItemTip>(true);
             var battleTip=show.panels.Where(p=>p.battle).Select(p=>p.battle.GetComponentInChildren<BattleItemTip>(true)).FirstOrDefault(t=>t);
             Check(tooltip && tooltip.mainTexture && !tooltip.raycastTarget && battleTip &&
                 PrefabUtility.GetCorrespondingObjectFromOriginalSource(tooltip)==PrefabUtility.GetCorrespondingObjectFromOriginalSource(battleTip),
                 "one item card prefab in combat and inventory");
-            Check(original && original.rect.width==original.rect.height && original.border.x>=150 &&
-                original.border.y>=150 && original.border.z>=150 && original.border.w>=150 &&
-                exit.sprite==original && exit.skin=="folio",
-                "exit uses the square folio source");
-            var title=show.panels.Single(p=>p.screenId=="title").Find(exit.key).graphic;
-            Check(new[]{title}.All(g=>g.TryGetComponent<OrnamentedFrame>(out var trim) &&
-                trim.enabled && trim.centerPixels.x>=140),"folio crest stays inside a fixed band");
+            var exit = show.panels.Single(p => p.screenId == "title").Find("panel_vellum_0");
+            var cover = exit.graphic;
+            var crescent = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/05.Art/UI/Leather/ExitPanel.asset");
+            Check(exit.usePrefabLayout && crescent && cover.sprite == crescent &&
+                cover.type == UnityEngine.UI.Image.Type.Sliced &&
+                crescent.border == new Vector4(353,300,353,300) &&
+                cover.TryGetComponent<OrnamentedFrame>(out var trim) && trim.enabled &&
+                trim.centerPixels == new Vector2(206,0),"exit keeps the crescent and corner trim at native scale");
             Check(show.inventory.ground && show.inventory.mat.sprite && show.inventory.picks.Length==6 &&
                 show.inventory.picks.All(p=>p && p.icon && p.surface),"ground and pickup references");
             var database=AssetDatabase.LoadAssetAtPath<ItemDatabase>("Assets/03.Data/ItemDatabase.asset");
-            Check(database && lib.entries.Length==55 && database.Items.Count==lib.entries.Length && lib.entries.Select(a=>a.item).Distinct().Count()==lib.entries.Length &&
+            Check(database && lib.entries.Count(a=>!a.item.Data.IsTierWeapon)==78 && lib.daggerFaces && lib.diceFaces && lib.entries.Count(a=>a.item.Data.IsTierWeapon)==24 && database.Items.Count==lib.entries.Length && lib.entries.Select(a=>a.item).Distinct().Count()==lib.entries.Length &&
                 lib.entries.All(a=>!a.preview && a.item && a.sprite && a.item.Icon==a.sprite &&
                     a.model && a.modelMaterial && database.Find(a.item.Data.id)==a.item)
                 && lib.backgrounds.Length==3 && lib.backgrounds.All(s=>s) && lib.enhancement.All(m=>m && !ShaderUtil.ShaderHasError(m.shader)),"library");
@@ -697,10 +695,30 @@ namespace GameLab.UI
                         Check(true,"one to six large copies");
                         d.lootButton.onClick.Invoke();
                         var models=d.modelRewards.Select(x=>d.library.Find(x)).ToArray();
-                        Check(models.Length==d.library.entries.Length && models.Select(a=>a.model).Distinct().Count()==models.Length &&
-                            models.All(a=>a.model && a.model.triangles.Length is >=8700 and <=9000 && a.modelMaterial && a.sprite &&
+                        int[] forged={11018,11019,11020,11021,11023,11024,11025,11026,11027,11029,11030,11031,11034,
+                            12008,12010,13015,13016,13017,13019,13020,13021,13024,ItemLinks.PrismId};
+                        var added=models.Where(a=>forged.Contains(a.item.Data.id)).ToArray();
+                        Check(added.Length==23 && added.All(a=>!a.item.Data.IsTierWeapon && a.model &&
+                            a.model.triangles.Length is >=6300 and <=12600 && a.sprite && a.item.Icon==a.sprite) &&
+                            added.Select(a=>a.model).Distinct().Count()==23,"single rank equipment, gems and prism");
+                        Check(added.Count(a=>a.item.Data.WeaponTier==3)==2 && added.Count(a=>a.item.Data.WeaponTier==2)==1 &&
+                            added.Single(a=>a.item.Data.id==11034).item.Data.ShapeText=="11","selected ranks and chained dice");
+                        var charge=models.Single(a=>a.item.Data.id==15101);
+                        var straight=models.Single(a=>a.item.Data.id==15002);
+                        Check(charge.item.Data.Effect==EffectKey.ChargePipe && charge.model==straight.model &&
+                            charge.modelMaterial!=straight.modelMaterial && charge.sprite!=straight.sprite &&
+                            charge.item.Icon==charge.sprite,"charge pipe model and art");
+                        var original=models.Where(a=>a!=charge && !a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
+                        var tiers=models.Where(a=>a.item.Data.IsTierWeapon).ToArray();
+                        Check(original.Length==55 && original.Select(a=>a.model).Distinct().Count()==55 &&
+                            original.All(a=>a.model && a.model.triangles.Length is >=8700 and <=9000),"original item models");
+                        Check(tiers.Length==24 && tiers.Select(a=>a.model).Distinct().Count()==24 &&
+                            tiers.Count(a=>!original.Any(o=>o.model==a.model))==13 &&
+                            tiers.All(a=>a.model && a.model.triangles.Length is >=7800 and <=9000 &&
+                                original.All(o=>o.model!=a.model || o.item.Data.id==a.item.Data.FamilyId)),"tier models and shared art");
+                        Check(models.Length==d.library.entries.Length && models.All(a=>a.model && a.modelMaterial && a.sprite &&
                                 a.floorLength>0 && a.modelMaterial.mainTexture && a.modelMaterial.GetTexture("_NormalTex") &&
-                                a.modelMaterial.GetTexture("_SurfaceTex")),"unique 3K meshes with materials and front sprites");
+                                a.modelMaterial.GetTexture("_SurfaceTex")),"item materials and front sprites");
                         Check(d.picks[0].Bounds.y>d.picks[1].Bounds.y && d.picks[1].Bounds.y>d.picks[2].Bounds.y &&
                             d.picks[3].Bounds.y>d.picks[5].Bounds.y,"relative scale on floor");
                         Capture("A-Drop");

@@ -18,29 +18,28 @@ namespace GameLab.UI
         bool previousFromTitle;
         bool TitleBook => show.active.screen=="codex" && show.currentPanel.TryGetComponent<CodexUnlocks>(out var unlocks) && unlocks.account.activeSelf;
         static bool Development(UiExample row) =>
-            row.screen is "village" or "dialogue" or "opening" or "loading" or "explore" or "expand" or "enemy" ||
-            row.route is "title/en" or "title/again" || row.screen=="bag" && row.route!="bag";
+            row.screen is "village" or "dialogue" or "loading" or "explore" or "expand" or "enemy" or "event" or "result" ||
+            row.route is "title/en" or "title/again" or "opening/only" || row.screen=="bag" && row.route!="bag";
         bool ShowingDevelopment => section==sections.Length-1;
         void ShowExample(UiExample row,bool development=false,bool fromTitle=false)
         {
             if(row==null)return;
             if(row.route=="bag" && !development){
                 show.StopTour();
-                show.Show("village");
+                show.Show("map");
                 show.root.ResetView();
                 show.Handle("organize");
             }else if(row.screen=="codex" && !show.Run){
                 if(show.active.screen!="codex" || TitleBook!=fromTitle || !show.CanReturn)
-                    show.Show(fromTitle?"title":"village");
+                    show.Show(fromTitle?"title":"map");
                 show.Show(row.route,true);
             }else show.Show(row.route);
         }
-        readonly string[] sections={"기본 화면","01 디자인 기준","02 공용 부품","03 가방 정리","04 전투 HUD","05 탐험과 지도","06 보상과 성장","07 상점과 마력 부여","08 설정과 팝업","09 타이틀","10 효과 갤러리","11 모험 결과","참고 · 이전 화면과 개발용 예시"};
+        readonly string[] sections={"프리팹 예시","01 디자인 기준","02 공용 부품","03 가방 정리","04 전투 HUD","05 탐험과 지도","06 보상과 성장","07 상점과 마력 부여","08 설정과 팝업","09 타이틀","10 효과 갤러리","이전 화면과 테스트 자료"};
         static bool Matches(int n,string screen)=>n switch{
             1 or 2 or 10=>false,3=>screen=="bag"||screen=="dialogue",
             4=>screen=="battle"||screen=="enemy",5=>screen=="map"||screen=="explore"||screen=="event"||screen=="rest",
             6=>screen=="reward"||screen=="expand",7=>screen=="village"||screen=="shop"||screen=="forge"||screen=="codex",
-            11=>screen=="result",
             8=>screen=="settings"||screen=="battle",9=>screen=="title"||screen=="opening"||screen=="loading",
             _=>true
         };
@@ -87,8 +86,9 @@ namespace GameLab.UI
         void OnGUI()
         {
             if(!show)show=FindFirstObjectByType<UiShowcase>();
+            if (IsLive && EditorApplication.isPlaying) { LiveControls(); return; }
             if(!show || !show.display){
-                EditorGUILayout.HelpBox("UI 관리 씬을 열면 기본 화면과 개발용 예시를 확인할 수 있습니다.",MessageType.Info);
+                EditorGUILayout.HelpBox("UI 관리 씬에서 본편을 재생하거나 프리팹을 개별 검사할 수 있습니다.",MessageType.Info);
                 using(new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode)){
                     if(GUILayout.Button("DEV_UIManagement 열기")&&EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                         EditorSceneManager.OpenScene(UiValidation.Path);
@@ -99,7 +99,15 @@ namespace GameLab.UI
             if(!sample||sample.entries==null){EditorGUILayout.HelpBox("화면 예시를 연결해 주세요.",MessageType.Warning);return;}
             bool playing=Application.isPlaying&&show.active!=null;
             using(new EditorGUILayout.HorizontalScope()){
-                if(GUILayout.Button(playing?"재생 종료":"재생"))EditorApplication.isPlaying=!playing;
+                if (EditorApplication.isPlaying)
+                {
+                    if (GUILayout.Button("예시 재생 종료")) EditorApplication.ExitPlaymode();
+                }
+                else using (new EditorGUI.DisabledScope(!InGallery || Reserved || EditorApplication.isPlayingOrWillChangePlaymode))
+                {
+                    if (GUILayout.Button("본편 UI 재생")) PlayManagement(false);
+                    if (GUILayout.Button("개발용 예시 재생")) PlayManagement(true);
+                }
                 if(GUILayout.Button("전시 전체")&&SceneView.lastActiveSceneView){
                     var canvas=(RectTransform)show.display.transform;
                     var size=Vector2.Scale(canvas.rect.size,canvas.lossyScale);
@@ -107,6 +115,7 @@ namespace GameLab.UI
                 }
                 if(GUILayout.Button("참조 검사"))UiValidation.Run();
             }
+            EditorGUILayout.HelpBox(playing ? "개발용 예시입니다. 본편의 저장 정보와 세부 연출은 포함하지 않습니다." : "본편 UI 재생은 빌드 씬을 별도 저장 경로로 엽니다. 아래 목록은 배치와 입력을 확인하는 프리팹 예시입니다.", MessageType.Info);
             if(playing){
                 EditorGUILayout.LabelField(show.active.title+"  /  "+Caption(show.active),EditorStyles.boldLabel);
                 using(new EditorGUILayout.HorizontalScope()){
@@ -156,7 +165,7 @@ namespace GameLab.UI
                     if(index<0){
                         if(GUILayout.Button("크기 확인"))Capture(false);
                         using(new EditorGUI.DisabledScope(ShowingDevelopment || show.root.CapturesGameInput)){
-                            if(GUILayout.Button("기본 화면 캡처")){
+                            if(GUILayout.Button("개발 예시 캡처")){
                                 var rows=new System.Collections.Generic.List<UiExample>(sample.entries);
                                 rows.RemoveAll(Development);
                                 titleBookIndex=rows.FindIndex(r=>r.route=="codex");
@@ -176,7 +185,7 @@ namespace GameLab.UI
             EditorGUILayout.Space(5);
             using(new EditorGUILayout.HorizontalScope()){
                 section=EditorGUILayout.Popup(section,sections);
-                if(GUILayout.Button("기본 목록",GUILayout.Width(76))){section=0;query="";scroll=Vector2.zero;}
+                if(GUILayout.Button("예시 목록",GUILayout.Width(76))){section=0;query="";scroll=Vector2.zero;}
             }
             query=EditorGUILayout.TextField(query,EditorStyles.toolbarSearchField);
             scroll=EditorGUILayout.BeginScrollView(scroll);SpecialSection();
@@ -231,7 +240,7 @@ namespace GameLab.UI
         }
         void Capture(bool batch){
             var route=(batch?batchRows[index].route:show.Current).Replace('/','-');
-            var file=Path.Combine(batch?folder:Folder(),(TitleBook?"title-":"")+route+".png");
+            var file=Path.Combine(batch?folder:Folder(),"sample-"+(TitleBook?"title-":"")+route+".png");
             UiCapture.Capture(show.root,widths[resolution],heights[resolution],file);
             if(batch)return;
             if(!preview)preview=new Texture2D(2,2){hideFlags=HideFlags.HideAndDontSave};
@@ -248,6 +257,7 @@ namespace GameLab.UI
         }
         double nextRefresh;
         void Update(){
+            if (IsLive && Application.isPlaying) { if(EditorApplication.timeSinceStartup>=nextRefresh){Repaint();nextRefresh=EditorApplication.timeSinceStartup+.2;} return; }
             if(!show||!show.display||!Application.isPlaying){Finish();return;}
             if(index>=0&&EditorApplication.timeSinceStartup>ready&&!show.root.IsBlocked){
                 Capture(true);

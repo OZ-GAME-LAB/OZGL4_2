@@ -67,9 +67,9 @@ namespace GameLab.UI
             }
             var from = data.Floors[candidate.Floor - 2].First(n => n.Visited);
             // 이어하기와 같이 이미 배치한 정예와 경로를 유지한다.
-            Endless = false;
+            Progress.Active = false;
             try { map.RestoreRun(data, from); }
-            finally { Endless = true; }
+            finally { Progress.Active = true; }
             road.practiceChoice = choice;
             try { map.Select(candidate); }
             finally { road.practiceChoice = default; }

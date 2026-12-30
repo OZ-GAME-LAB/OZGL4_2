@@ -6,12 +6,9 @@ namespace GameLab.UI
 {
     public sealed partial class RunSession
     {
-        [Header("휴식처 강화")]
-        [Min(1)] public int upgradesPerRest=1;
-        int restEnchants;
         float nextEnchant;
-        internal int ExtraEnchants { get; private set; }
-        public int Attempts => restEnchants + ExtraEnchants;
+        internal int ExtraEnchants => Progress.ExtraEnchants;
+        public int Attempts => Progress.Attempts;
         TMPro.TMP_Text restCount, enchantHeading, enchantBreakdown;
         RectTransform enchantTip;
         BagItem lastForged;
@@ -22,14 +19,15 @@ namespace GameLab.UI
         {
             market=Array.Find(ui.panels,p=>p.screenId=="shop").GetComponent<MerchantCounter>();
             forge=Array.Find(ui.panels,p=>p.screenId=="forge").GetComponent<ForgeStation>();
+            rooms.Market.Reset();
             market.ResetStock();
-            restEnchants=0;
+            Progress.EndRest();
             lastForged=null;
         }
 
         void BeginRest()
         {
-            restEnchants = Mathf.Max(1, upgradesPerRest);
+            Progress.BeginRest(rooms.upgradesPerRest);
             nextEnchant = 0;
             lastForged = null;
         }
@@ -54,7 +52,7 @@ namespace GameLab.UI
             if (!enchantTip.gameObject.activeSelf)
             {
                 enchantHeading.text = $"마력 부여     {Attempts}회";
-                enchantBreakdown.text = $"휴식처 기본   {restEnchants}회\n영구 강화   +{ExtraEnchants}회";
+                enchantBreakdown.text = $"휴식처 기본   {Progress.RestEnchants}회\n영구 강화   +{ExtraEnchants}회";
                 enchantTip.gameObject.SetActive(true);
                 enchantTip.SetAsLastSibling();
             }
@@ -64,6 +62,7 @@ namespace GameLab.UI
         void EnterShop(MapNode node,Action leave)
         {
             finishRoom=leave;
+            rooms.Market.Reset();
             market.ResetStock();
             ui.Show("shop");
         }
@@ -108,13 +107,11 @@ namespace GameLab.UI
                     if(key!="forge")break;
                     if(finishRoom==null || Attempts<=0 || Time.unscaledTime < nextEnchant || !forge.CanSubmit(Wallet.Gold))return true;
                     var chosen=forge.Selected;
-                    if(!Bag.TryEnhance(chosen,InventoryActions.MaxEnhancement)){forge.Reject();return true;}
+                    if(!Progress.Enhance(chosen)){forge.Reject();return true;}
                     // 연출을 건너뛸 때도 한 번의 더블 클릭으로 두 횟수를 쓰지 않는다.
                     nextEnchant = Time.unscaledTime + .3f;
                     bool first = !forged;
                     lastForged=chosen;
-                    if (restEnchants > 0) restEnchants--;
-                    else ExtraEnchants--;
                     Button(2,UiShowcase.MapReturnCaption,"forge-back");
                     forge.Complete(Wallet.Gold);
                     if(first)AfterForge();
@@ -141,13 +138,11 @@ namespace GameLab.UI
                 }
                 else
                 {
-                    if (!order.Commit(Wallet.Gold, out var received))
+                    if (!order.Commit(Wallet, out var received))
                     {
                         market.FinishTrade(Wallet.Gold, null);
                         return;
                     }
-                    if (change < 0) Wallet.WithdrawUpTo(-change);
-                    else Wallet.Deposit(change);
                     if (CountsForBags && !order.Selling)
                     {
                         if (order.BuyingNew && kind == ItemCategory.Consumable) received.DeliveryLoop = loop;
@@ -158,7 +153,10 @@ namespace GameLab.UI
                 AtMarket(change,kind);
                 Status();
                 if(journey)journey.TradeChange(change);
-                Root.Play(Root.style.sounds.select);
+                var clip = order.WeaponExchange ? Root.Sounds.exchange :
+                    order.Selling ? Root.Feedback.sale : Root.Sounds.purchase;
+                if (clip) Root.PlayContact(clip, order.WeaponExchange ? .96f : .94f);
+                else Root.Play(Root.Sounds.select);
             }
             finally{trading=false;}
         }

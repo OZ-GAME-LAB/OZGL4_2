@@ -69,11 +69,13 @@ namespace GameLab.UI
                 float age=t-Launch-flightTime*(i*stride/travel);
                 float pop=Peak(-.025f,.026f,.273f,age);
                 if(pop<=0)continue;
-                var c=muzzle+i*stride*shotAxis;
+                var c=ShotPoint(i*stride);
+                var direction=ShotDirection(i*stride);
+                normal=Vector2.Perpendicular(direction);
                 Color light=passageTime>0 && t-age>passageTime?GateTint:bow?gold:new Color32(134,211,255,255);
                 for(int sign=-1;sign<=1;sign+=2){
                     var start=c+normal*(sign*pitch*(.072f+.182f*Step(0,.22f,age)));
-                    Ray(vh,start,start-shotAxis*pitch*.28f,pitch*.041f,light,pop);
+                    Ray(vh,start,start-direction*pitch*.28f,pitch*.041f,light,pop);
                 }
                 Star(vh,c,pitch*.15f,light,pop,18);
             }

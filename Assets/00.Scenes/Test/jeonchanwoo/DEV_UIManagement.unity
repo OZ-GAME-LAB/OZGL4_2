@@ -2370,7 +2370,7 @@ GameObject:
   m_Component:
   - component: {fileID: 55241834}
   m_Layer: 5
-  m_Name: "03 \uD0C0\uC774\uD2C0 \xB7 \uB85C\uBE44"
+  m_Name: "03 \uD0C0\uC774\uD2C0"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3576,8 +3576,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "14B   \uC804\uB9AC\uD488 \uC815\uB9AC    /    \uC804\uD22C \uC2B9\uB9AC
-    \uD6C4"
+  m_text: "\uC804\uB9AC\uD488 \uC815\uB9AC    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -3667,7 +3666,7 @@ GameObject:
   m_Component:
   - component: {fileID: 126779167}
   m_Layer: 5
-  m_Name: "19 \uD68C\uCC28 \uACB0\uACFC"
+  m_Name: "19 \uC2A4\uD1A0\uB9AC \uACB0\uACFC \uC608\uC2DC"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3687,11 +3686,11 @@ RectTransform:
   m_Children:
   - {fileID: 145997015}
   - {fileID: 537234486}
-  m_Father: {fileID: 1218471921}
+  m_Father: {fileID: 2027218471}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 3120, y: -8304}
+  m_AnchoredPosition: {x: 1020, y: -5760}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &128436832
@@ -3976,7 +3975,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "19   \uD68C\uCC28 \uACB0\uACFC    /    \uD074\uB9AC\uC5B4    \xB7    2"
+  m_text: "\uC2A4\uD1A0\uB9AC \uACB0\uACFC \uC608\uC2DC    /    \uAC1C\uBC1C\uC6A9
+    \uC608\uC2DC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -4697,7 +4697,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "04   \uACF5\uC6A9 \uC124\uC815    /    \uC18C\uB9AC    \xB7    3"
+  m_text: "\uC124\uC815 \uAE30\uBCF8 \uD2C0    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -7277,7 +7277,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "16   \uC774\uBCA4\uD2B8    /    \uC120\uD0DD \uC804    \xB7    2"
+  m_text: "\uC774\uC804 \uC774\uBCA4\uD2B8 \uC120\uD0DD    /    \uAC1C\uBC1C\uC6A9
+    \uC608\uC2DC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -7794,8 +7795,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "13   \uC801 \xB7 \uBCF4\uC2A4 HUD    /    \uC911\uAC04 \uBCF4\uC2A4   
-    \xB7    7"
+  m_text: "\uC801 \xB7 \uBCF4\uC2A4 HUD    /    \uAC1C\uBC1C\uC6A9 \uC608\uC2DC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -7911,7 +7911,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 3120, y: -5760}
+  m_AnchoredPosition: {x: 1020, y: -3216}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &287731060
@@ -9061,8 +9061,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "01   \uC624\uD504\uB2DD    /    \uD0C0\uC774\uD2C0\uB85C \uC5F0\uACB0   
-    \xB7    2"
+  m_text: "\uC624\uD504\uB2DD \uBCF4\uAE30    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -9846,7 +9845,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "09   \uC544\uC774\uD15C \uB3C4\uAC10    /    \uC804\uCCB4    \xB7    5"
+  m_text: "\uC544\uC774\uD15C \uB3C4\uAC10    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -10174,8 +10173,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "15   \uC0C1\uC810    /    \uAC00\uBC29\uACFC \uC9C4\uC5F4\uB300    \xB7   
-    3"
+  m_text: "\uC0C1\uC810    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -13272,7 +13270,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 3120, y: -4488}
+  m_AnchoredPosition: {x: 3120, y: -5760}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &495428829
@@ -14407,8 +14405,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "08   \uB808\uBCA8\uC5C5 \xB7 \uAC00\uBC29 \uD655\uC7A5    /    \uC218\uB0A9\uCE78   
-    \xB7    3"
+  m_text: "\uC218\uB0A9\uCE78 \uD655\uC7A5 \uC5F0\uC2B5    /    \uAC1C\uBC1C\uC6A9
+    \uC608\uC2DC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -14857,7 +14855,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1020, y: -9576}
+  m_AnchoredPosition: {x: 1020, y: -8304}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &557492809
@@ -18903,7 +18901,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1020, y: -5760}
+  m_AnchoredPosition: {x: 1020, y: -7032}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &688914821
@@ -20388,7 +20386,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 3120, y: -7032}
+  m_AnchoredPosition: {x: 3120, y: -3216}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &731186617
@@ -23366,7 +23364,7 @@ GameObject:
   m_Component:
   - component: {fileID: 867069939}
   m_Layer: 5
-  m_Name: "10 \uD0D0\uD5D8 HUD  [\uAC1C\uBC1C\uC6A9]"
+  m_Name: "10 \uD0D0\uD5D8 HUD"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -23386,11 +23384,11 @@ RectTransform:
   m_Children:
   - {fileID: 1163592755}
   - {fileID: 1966208959}
-  m_Father: {fileID: 1218471921}
+  m_Father: {fileID: 2027218471}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1020, y: -13392}
+  m_AnchoredPosition: {x: 3120, y: -3216}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &872546588
@@ -24202,7 +24200,7 @@ GameObject:
   m_Component:
   - component: {fileID: 910402798}
   m_Layer: 5
-  m_Name: "11 \uBD84\uAE30 \uC9C0\uB3C4"
+  m_Name: "11 \uD0D0\uD5D8 \uC9C0\uB3C4"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -24226,7 +24224,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 3120, y: -3216}
+  m_AnchoredPosition: {x: 3120, y: -1944}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &911881052
@@ -24341,7 +24339,7 @@ GameObject:
   m_Component:
   - component: {fileID: 914482451}
   m_Layer: 5
-  m_Name: "07 \uAC00\uBC29 \uBC30\uCE58  [\uAC1C\uBC1C\uC6A9]"
+  m_Name: "07 \uAC00\uBC29 \uBC30\uCE58"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -24362,11 +24360,11 @@ RectTransform:
   - {fileID: 1150286300}
   - {fileID: 559482718}
   - {fileID: 1185880365}
-  m_Father: {fileID: 1218471921}
+  m_Father: {fileID: 2027218471}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1020, y: -12120}
+  m_AnchoredPosition: {x: 3120, y: -1944}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &919067587
@@ -25832,7 +25830,7 @@ GameObject:
   m_Component:
   - component: {fileID: 967237833}
   m_Layer: 5
-  m_Name: "13 \uC801 \xB7 \uBCF4\uC2A4 HUD  [\uAC1C\uBC1C\uC6A9]"
+  m_Name: "13 \uC801 \xB7 \uBCF4\uC2A4 HUD"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -25854,11 +25852,11 @@ RectTransform:
   - {fileID: 1481584153}
   - {fileID: 1525281688}
   - {fileID: 1731522210}
-  m_Father: {fileID: 1218471921}
+  m_Father: {fileID: 2027218471}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 3120, y: -13392}
+  m_AnchoredPosition: {x: 1020, y: -4488}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &973257309
@@ -26931,7 +26929,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1019370707}
   m_Layer: 5
-  m_Name: "04 \uACF5\uC6A9 \uC124\uC815"
+  m_Name: "04 \uC124\uC815 \uAE30\uBCF8 \uD2C0"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -27261,7 +27259,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1027209377}
   m_Layer: 5
-  m_Name: "09 \uB3C4\uAC10 \xB7 \uD0C0\uC774\uD2C0\uACFC \uBAA8\uD5D8"
+  m_Name: "09 \uC544\uC774\uD15C \uB3C4\uAC10"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -27285,7 +27283,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1020, y: -3216}
+  m_AnchoredPosition: {x: 1020, y: -1944}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1031904823
@@ -27792,7 +27790,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 3120, y: -1944}
+  m_AnchoredPosition: {x: 3120, y: -4488}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1051050717
@@ -29121,7 +29119,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1081159720}
   m_Layer: 5
-  m_Name: "01 \uC624\uD504\uB2DD  [\uAC1C\uBC1C\uC6A9]"
+  m_Name: "01 \uC624\uD504\uB2DD \uBCF4\uAE30"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -29145,7 +29143,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 3120, y: -9576}
+  m_AnchoredPosition: {x: 3120, y: -7032}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1090112815
@@ -30507,8 +30505,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "05   \uAC00\uBC29 \uB300\uD654 \xB7 \uD29C\uD1A0\uB9AC\uC5BC    /    \uCCAB
-    \uB9CC\uB0A8    \xB7    3"
+  m_text: "\uB300\uD654 \uC785\uB825 \uC5F0\uC2B5    /    \uAC1C\uBC1C\uC6A9 \uC608\uC2DC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -30645,8 +30642,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "07   \uAC00\uBC29 \uBC30\uCE58    /    \uAE30\uBCF8 \uBC30\uCE58    \xB7   
-    3"
+  m_text: "\uAC00\uBC29 \uBC30\uCE58    /    \uAC1C\uBC1C\uC6A9 \uC608\uC2DC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -30783,7 +30779,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "10   \uD0D0\uD5D8 HUD    /    \uD0D0\uD5D8 \uC911    \xB7    2"
+  m_text: "\uD0D0\uD5D8 HUD    /    \uAC1C\uBC1C\uC6A9 \uC608\uC2DC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -32550,8 +32546,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "11   \uBD84\uAE30 \uC9C0\uB3C4    /    \uCCAB \uAC08\uB9BC\uAE38    \xB7   
-    3"
+  m_text: "\uD0D0\uD5D8 \uC9C0\uB3C4    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -32943,32 +32938,24 @@ RectTransform:
   m_Children:
   - {fileID: 55241834}
   - {fileID: 1019370707}
-  - {fileID: 2139694095}
-  - {fileID: 1048882939}
   - {fileID: 1027209377}
   - {fileID: 910402798}
+  - {fileID: 284202206}
+  - {fileID: 729047673}
+  - {fileID: 1245106316}
+  - {fileID: 1048882939}
   - {fileID: 1799596060}
   - {fileID: 493642626}
   - {fileID: 674138301}
-  - {fileID: 284202206}
-  - {fileID: 1937936988}
-  - {fileID: 729047673}
-  - {fileID: 1245106316}
-  - {fileID: 126779167}
-  - {fileID: 554081627}
   - {fileID: 1081159720}
-  - {fileID: 1249672044}
-  - {fileID: 2112065517}
-  - {fileID: 914482451}
-  - {fileID: 1624193960}
-  - {fileID: 867069939}
-  - {fileID: 967237833}
+  - {fileID: 554081627}
+  - {fileID: 2027218471}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 0, y: -50.5}
-  m_SizeDelta: {x: 4176, y: 14064}
+  m_SizeDelta: {x: 4176, y: 8976}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!223 &1218471922
 Canvas:
@@ -33653,7 +33640,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1020, y: -8304}
+  m_AnchoredPosition: {x: 1020, y: -4488}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1245106317
@@ -33866,7 +33853,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1249672044}
   m_Layer: 5
-  m_Name: "02 \uB85C\uB529 \xB7 \uC804\uD658  [\uAC1C\uBC1C\uC6A9]"
+  m_Name: "02 \uB85C\uB529 \xB7 \uC804\uD658"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -33886,11 +33873,11 @@ RectTransform:
   m_Children:
   - {fileID: 1685491708}
   - {fileID: 1164005875}
-  m_Father: {fileID: 1218471921}
+  m_Father: {fileID: 2027218471}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1020, y: -10848}
+  m_AnchoredPosition: {x: 1020, y: -672}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &1251654387
@@ -42754,7 +42741,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "18   \uB9C8\uB825 \uBD80\uC5EC    /    \uC7A5\uBE44 \uAC15\uD654"
+  m_text: "\uB9C8\uB825 \uBD80\uC5EC    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -43404,7 +43391,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "17   \uD734\uC2DD\uCC98    /    \uD734\uC2DD \uC804    \xB7    2"
+  m_text: "\uD734\uC2DD\uCC98    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -43973,7 +43960,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1624193960}
   m_Layer: 5
-  m_Name: "08 \uB808\uBCA8\uC5C5 \xB7 \uAC00\uBC29 \uD655\uC7A5  [\uAC1C\uBC1C\uC6A9]"
+  m_Name: "08 \uC218\uB0A9\uCE78 \uD655\uC7A5 \uC5F0\uC2B5"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -43994,11 +43981,11 @@ RectTransform:
   - {fileID: 543035810}
   - {fileID: 468345094}
   - {fileID: 510189405}
-  m_Father: {fileID: 1218471921}
+  m_Father: {fileID: 2027218471}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 3120, y: -12120}
+  m_AnchoredPosition: {x: 1020, y: -3216}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &1633019502
@@ -45528,8 +45515,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "03   \uD0C0\uC774\uD2C0 \xB7 \uB85C\uBE44    /    \uCCAB \uC2DC\uC791   
-    \xB7    4"
+  m_text: "\uD0C0\uC774\uD2C0    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -46044,8 +46030,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "02   \uB85C\uB529 \xB7 \uC804\uD658    /    \uBD88\uB7EC\uC624\uB294 \uC911   
-    \xB7    2"
+  m_text: "\uB85C\uB529 \xB7 \uC804\uD658    /    \uAC1C\uBC1C\uC6A9 \uC608\uC2DC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -47560,8 +47545,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "06   \uB9C8\uC744 \uC815\uBE44    /    \uCD9C\uBC1C \uC900\uBE44    \xB7   
-    1"
+  m_text: "\uB9C8\uC744 \uC815\uBE44    /    \uAC1C\uBC1C\uC6A9 \uC608\uC2DC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -52352,7 +52336,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1020, y: -4488}
+  m_AnchoredPosition: {x: 1020, y: -5760}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &1801732711
@@ -55275,7 +55259,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1937936988}
   m_Layer: 5
-  m_Name: "16 \uC774\uBCA4\uD2B8"
+  m_Name: "16 \uC774\uC804 \uC774\uBCA4\uD2B8 \uC120\uD0DD"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -55295,11 +55279,11 @@ RectTransform:
   m_Children:
   - {fileID: 265075106}
   - {fileID: 1700913506}
-  m_Father: {fileID: 1218471921}
+  m_Father: {fileID: 2027218471}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1020, y: -7032}
+  m_AnchoredPosition: {x: 3120, y: -4488}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1947465982
@@ -57060,6 +57044,51 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 2826678160799717909, guid: bc17a447ce1ad7b43ae817bd720ca977, type: 3}
   m_PrefabInstance: {fileID: 2021137406}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2027218470
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2027218471}
+  m_Layer: 0
+  m_Name: "\uAC1C\uBC1C \uC804\uC6A9 \xB7 \uC774\uC804 \uD654\uBA74\uACFC \uC785\uB825
+    \uD14C\uC2A4\uD2B8"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!224 &2027218471
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2027218470}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1249672044}
+  - {fileID: 2112065517}
+  - {fileID: 2139694095}
+  - {fileID: 914482451}
+  - {fileID: 1624193960}
+  - {fileID: 867069939}
+  - {fileID: 967237833}
+  - {fileID: 1937936988}
+  - {fileID: 126779167}
+  m_Father: {fileID: 1218471921}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 0, y: -8904}
+  m_SizeDelta: {x: 4176, y: 6360}
+  m_Pivot: {x: 0, y: 1}
 --- !u!1001 &2027374284
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -57357,8 +57386,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "14   \uC804\uD22C \uBCF4\uC0C1    /    \uC77C\uBC18 \uC804\uD22C    \xB7   
-    4"
+  m_text: "\uC804\uD22C \uBCF4\uC0C1    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -58655,7 +58683,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2112065517}
   m_Layer: 5
-  m_Name: "05 \uAC00\uBC29 \uB300\uD654 \xB7 \uD29C\uD1A0\uB9AC\uC5BC  [\uAC1C\uBC1C\uC6A9]"
+  m_Name: "05 \uB300\uD654 \uC785\uB825 \uC5F0\uC2B5"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -58675,11 +58703,11 @@ RectTransform:
   m_Children:
   - {fileID: 1148410630}
   - {fileID: 1125083748}
-  m_Father: {fileID: 1218471921}
+  m_Father: {fileID: 2027218471}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 3120, y: -10848}
+  m_AnchoredPosition: {x: 3120, y: -672}
   m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &2117265033
@@ -59516,7 +59544,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "12   \uC804\uD22C HUD    /    \uB0B4 \uD134    \xB7    9"
+  m_text: "\uC804\uD22C HUD    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
@@ -59808,7 +59836,7 @@ RectTransform:
   m_Children:
   - {fileID: 1719806331}
   - {fileID: 1538230480}
-  m_Father: {fileID: 1218471921}
+  m_Father: {fileID: 2027218471}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
@@ -59872,8 +59900,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "07B   \uAC00\uBC29 \uC815\uB9AC    /    \uC784\uC2DC \uBCF4\uAD00\uACFC
-    \uBC84\uB9AC\uAE30"
+  m_text: "\uAC00\uBC29 \uC815\uB9AC    /    \uBC30\uCE58 \uCC38\uACE0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}
   m_sharedMaterial: {fileID: -2745864525700945483, guid: d1fb69fe940b577438af21df414d8f8d, type: 2}

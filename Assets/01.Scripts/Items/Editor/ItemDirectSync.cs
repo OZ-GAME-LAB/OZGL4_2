@@ -28,10 +28,15 @@ internal static class ItemDirectSync
             if (local.Csv() != ItemAssets.Read().Csv())
                 throw new InvalidOperationException("연결 중 Unity 데이터가 바뀌었습니다. 다시 눌러 주세요.");
 
+            if (!remote.HasAttackStyle && !(upload && remote.LastRow == 0))
+                throw new InvalidDataException("Item 탭의 M~O열에 weaponType, weaponFamilyId, attackStyle이 필요합니다. 열 이름과 순서를 확인하세요.");
+            if (!upload && local.Items.Values.Any(r => r.IsTierWeapon &&
+                (!remote.Items.TryGetValue(r.id, out var row) || row.FamilyId != r.FamilyId)))
+                throw new InvalidDataException("시트에 무기 티어가 빠졌습니다. weaponType과 weaponFamilyId, 티어별 행을 확인하세요.");
+
             var source = upload ? local : remote;
             var destination = upload ? remote : local;
-            var changes = source.Items.Values.Where(item =>
-                !destination.Items.TryGetValue(item.id, out var old) || !old.Equals(item)).ToList();
+            var changes = source.Items.Values.Where(item => !source.Matches(destination, item.id)).ToList();
             // 시트 → Unity 일 때만: 시트가 주 데이터이므로 시트에 없는 ID 는 Unity 에서 지운다.
             var removed = upload ? new int[0] : local.Items.Keys.Except(remote.Items.Keys).ToArray();
             if (!upload && remote.Items.Count == 0 && removed.Length > 0)
@@ -43,12 +48,12 @@ internal static class ItemDirectSync
             string path = Path.Combine(BackupFolder, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{side}.csv");
             File.WriteAllText(path, destination.Csv(), new UTF8Encoding(true));
 
-            if (upload) await web.Write(remote, changes);
+            if (upload) await web.Write(source, changes);
             else
             {
                 // 삭제 먼저, 그다음 추가·수정
                 ItemAssets.RemoveMissing(new HashSet<int>(remote.Items.Keys));
-                if (changes.Count > 0) ItemAssets.Apply(changes);
+                if (changes.Count > 0) ItemAssets.Apply(changes, source);
             }
 
             int added = changes.Count(item => !destination.Items.ContainsKey(item.id));

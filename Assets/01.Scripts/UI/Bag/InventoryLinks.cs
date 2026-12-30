@@ -12,6 +12,7 @@ namespace GameLab.UI
         const float EndInset=5.7f;
         readonly List<(Vector2 center, Vector2 dir, bool distant, bool spent)> marks = new();
         readonly List<(Vector2 from,Vector2 to)> threads=new();
+        readonly List<(Vector2 center,Vector2 size)> rangeCells=new();
         readonly List<(Vector2 center, Vector2 side, float distance)> ribbon = new();
         readonly List<(Vector2 from, Vector2 to, Vector2 sideA, Vector2 sideB, float start, float end, bool linked)> edges = new();
         readonly Dictionary<Vector2Int, Vector2Int> boundary = new();
@@ -51,6 +52,7 @@ namespace GameLab.UI
         {
             var previous = marks.Count;
             threads.Clear();
+            rangeCells.Clear();
             var oldCenter = previous > 0 ? marks[0].center : Vector2.zero;
             marks.Clear();
             edges.Clear();
@@ -64,6 +66,13 @@ namespace GameLab.UI
                     if (v.gameObject.activeSelf && v.entry.source == focus) { current = v; break; }
                 if (current)
                 {
+                    // 도달할 수 있는 칸과 이번에 실제로 연계되는 장비를 구분한다.
+                    if(focus.Record.category==ItemCategory.Gem && focus.Record.id>=13015)
+                        for(int i=0;i<grid.Count;i++){
+                            var cell=grid.OpenCell(i);
+                            if(ItemLinks.GemRange(focus.Record.id,cell-current.entry.position))
+                                rangeCells.Add((rectTransform.InverseTransformPoint(grid.CellCenter(cell)),pitch));
+                        }
                     foreach (var v in grid.Items)
                     {
                         if (!v.gameObject.activeSelf || v==current) continue;
@@ -86,11 +95,11 @@ namespace GameLab.UI
                     }
                 }
             }
-            enabled = marks.Count > 0 || pulses.Count > 0;
-            if (marks.Count==0) { if(enabled)SetVerticesDirty(); return; }
+            enabled = marks.Count > 0 || pulses.Count > 0 || rangeCells.Count>0;
+            if (marks.Count==0 && rangeCells.Count==0) { if(enabled)SetVerticesDirty(); return; }
             rectTransform.SetAsLastSibling();
             // Hover, click and refresh may all report the same connection.
-            if (activated || previous != marks.Count || oldCenter != marks[0].center) progress = 0;
+            if (activated || previous != marks.Count || marks.Count>0 && oldCenter != marks[0].center) progress = 0;
             if (reduceMotion || edges.Count==0) progress = 1;
             SetVerticesDirty();
         }
@@ -104,7 +113,10 @@ namespace GameLab.UI
             foreach (var cell in target.OccupiedCells())
             {
                 var delta = cell - source.Position;
-                if (delta.x != 0 && delta.y != 0) continue;
+                if(source.Record.id==13015){
+                    if(Mathf.Abs(delta.x)!=1 || Mathf.Abs(delta.y)!=1)continue;
+                }else if (delta.x != 0 && delta.y != 0) continue;
+                if (source.Record.id is 13016 or 13019 && !ItemLinks.GemRange(source.Record.id,delta))continue;
                 if (source.Record.effectKey == "RowBlockBonus" && delta.y != 0 ||
                     source.Record.effectKey == "ColumnAttackBonus" && delta.x != 0) continue;
                 // A gem in the crook of an L still gives just one bonus.
@@ -127,7 +139,7 @@ namespace GameLab.UI
             AddMark(start,dir,far,used,contactRange);
             if (far) AddMark(end,-dir,true,used,contactRange);
             if (used) return;
-            if(preview && far && source.Record.Effect is EffectKey.RowBlockBonus or EffectKey.ColumnAttackBonus)
+            if(preview && far && (source.Record.id is 13015 or 13016 or 13019 || source.Record.Effect is EffectKey.RowBlockBonus or EffectKey.ColumnAttackBonus))
             {
                 float padding=(offset.x==0?pitch.y:pitch.x)*.5f-4;
                 threads.Add((center+dir*padding,center+deltaUI*pitch-dir*padding));
@@ -253,7 +265,7 @@ namespace GameLab.UI
             if(pulses.Count==0)return;
             pulses.Clear();
             pulseTime=0;
-            enabled=marks.Count>0;
+            enabled=marks.Count>0 || rangeCells.Count>0;
             if(enabled)SetVerticesDirty();
         }
         void Update() => Advance(Time.unscaledDeltaTime);
@@ -282,6 +294,19 @@ namespace GameLab.UI
                 mesh.AddVert(b-sideB, color, new Vector4(v,-1,time,kind));
                 mesh.AddTriangle(i,i+1,i+2);
                 mesh.AddTriangle(i,i+2,i+3);
+            }
+            foreach(var cell in rangeCells){
+                Vector2 extent=cell.size*.5f-Vector2.one*5f;
+                float leg=Mathf.Min(extent.x,extent.y)*.56f;
+                for(int i=0;i<4;i++){
+                    var along=i==0?Vector2.up:i==1?Vector2.right:i==2?Vector2.down:Vector2.left;
+                    var left=Vector2.Perpendicular(along);
+                    Vector2 corner=cell.center+Vector2.Scale(extent,along+left);
+                    var across=left*8.6f;
+                    Quad(corner,corner-along*leg,across,across,0,1,7,1);
+                    across=along*8.6f;
+                    Quad(corner,corner-left*leg,across,across,0,1,7,1);
+                }
             }
             foreach(var p in pulses){
                 float t=(pulseTime-p.delay)/PulseDuration;

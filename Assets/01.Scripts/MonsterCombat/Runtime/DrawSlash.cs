@@ -38,15 +38,21 @@ namespace OZGL4.Monsters
 
         public void Dispose()
         {
-            U.Destroy(mr.gameObject);
-            U.Destroy(mesh);
+            // 12/26 전찬우 · 씬 전환 때 검기가 기사보다 먼저 해제돼도 남은 메시는 정리한다. AI 검토 시 사용자에게 공유.
+            // U.Destroy(mr.gameObject);
+            // U.Destroy(mesh);
+            if (mr) U.Destroy(mr.gameObject);
+            if (mesh) U.Destroy(mesh);
         }
 
         public void Hide()
         {
-            mr.enabled = false;
+            // 12/26 전찬우 · 씬 종료 순서에 따라 검기나 기사가 먼저 없어질 수 있다. AI 검토 시 사용자에게 공유.
+            // mr.enabled = false;
+            if (mr) mr.enabled = false;
             previous = -1;
-            knight.SetBlade(0);
+            // knight.SetBlade(0);
+            if (knight) knight.SetBlade(0);
         }
 
         void V(Vector3 pos, Vector3 tangent, float x, float y, float half, float style, float amount, float clock)

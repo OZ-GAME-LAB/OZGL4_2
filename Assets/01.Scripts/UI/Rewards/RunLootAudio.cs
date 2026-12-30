@@ -9,7 +9,7 @@ namespace GameLab.UI
         public enum Cue { Land,Lock,Open,Spill,Lift,Purse }
         public AudioClip[] clips;
         AudioClip[] palette;
-        readonly float[] gains={.90f,.65f,.88f,.76f,.49f,.76f};
+        readonly float[] gains={.90f,.65f,.88f,.65f,.49f,.76f};
         readonly float[] next=new float[6];
 
         internal void Prepare()
@@ -29,7 +29,7 @@ namespace GameLab.UI
             int k=(int)cue;
             if(!palette[k] || Time.unscaledTime<next[k])return;
             next[k]=Time.unscaledTime+.064f;
-            root.voice.PlayOneShot(palette[k],root.style.sounds.volume*Mathf.Clamp01(root.volume)*gain*gains[k]);
+            root.PlayAccent(palette[k],gain*gains[k]);
         }
     }
 }

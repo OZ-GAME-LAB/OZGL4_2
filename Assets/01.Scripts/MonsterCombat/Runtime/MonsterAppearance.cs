@@ -25,7 +25,7 @@ namespace OZGL4.Monsters
         float groggyFrame, releaseFrom;
         // 12/26 전찬우 · 그로기 진입과 피격 반동을 명중 시점에 맞춤. AI 검토 시 사용자에게 공유.
         // bool releasing;
-        bool releasing, treant;
+        bool releasing, stagedBoss;
         float entryFrames, defeatHold;
 
         // 공격이 닿은 프레임에만 호출한다. 보스 컷신은 별도의 DefeatTime을 그대로 쓴다.
@@ -116,12 +116,15 @@ namespace OZGL4.Monsters
         SkinnedMeshRenderer[] skins;
         SkinnedMeshRenderer lightMesh;
         MaterialPropertyBlock lightColor;
+        TreantStance treeStance;
+
         MonsterFooting footing;
         SkinnedMeshRenderer[] contactSkins;
         Mesh sampleMesh;
         // 12/18 전찬우 수정 · 전투 맵별 모델 배율에 맞춘 접지
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         internal bool MeasureSoles { get; set; }
+        internal bool EnteringField { get; set; }
         System.Collections.Generic.List<Vector3> soleVertices;
         float floorOffset;
         Vector3 originalPosition;
@@ -137,11 +140,15 @@ namespace OZGL4.Monsters
         AnimationMixerPlayable mixer;
         PlayableGraph graph;
         float elapsed;
+        internal float IdlePhase { get; set; }
         bool hideAfterDeath, temporaryVisual;
 
         // 보스가 쓰러질 때는 이미 분리된 외형의 시간만 제어한다.
         internal MonsterAppearance DefeatVisual { get; private set; }
         internal float? DefeatTime { get; set; }
+        // 마지막 일격의 정지 구간을 포함해 이번에 화면에 내보낸 자세의 시각을 읽는다.
+        internal float FallTime => Dying ? (float)tracks[(int)Pose.Death].GetTime() : 0;
+
         internal float DeathLength => death.length;
         internal void EndDefeat()
         {
@@ -177,8 +184,6 @@ namespace OZGL4.Monsters
             floorOffset = height - facing.position.y;
             ResetPose();
         }
-
-
 
         // 보스가 이긴 경우에만 전용 동작을 기존 그래프에 추가한다.
         internal bool AddPresentationClip(AnimationClip clip)
@@ -305,7 +310,10 @@ namespace OZGL4.Monsters
                 }
             if (directModel && TryGetComponent<MonsterSpeedProfile>(out var speedProfile))
             {
-                treant = speedProfile.treantVfx;
+                stagedBoss = speedProfile.treantVfx || speedProfile.phaseAsset;
+                if (speedProfile.treantVfx && treeStance == null)
+                    treeStance = new TreantStance(animator.transform, facing);
+
                 var all = new System.Collections.Generic.List<AnimationClip>(clips);
                 foreach (var clip in speedProfile.Clips())
                     if (clip && !all.Contains(clip)) all.Add(clip);
@@ -350,6 +358,8 @@ namespace OZGL4.Monsters
         void OnDisable()
         {
             IsGroggy = false;
+            treeStance?.Apply(0);
+
             if (graph.IsValid()) graph.Destroy();
             if (skins != null && facing) facing.localPosition = originalPosition;
             SetCharging(false);
@@ -413,6 +423,8 @@ namespace OZGL4.Monsters
             if (!dead)
             {
                 bool repeating = pose == Pose.Hit;
+                if (hitTiming != null) treeStance?.Begin();
+
                 if (knight) knight.CaptureStance(repeating);
                 hitBlend = blendSeconds;
                 if (hitTiming != null)
@@ -493,6 +505,14 @@ namespace OZGL4.Monsters
             tracks[target].SetTime(time);
             facing.localPosition = originalPosition;
             graph.Evaluate(0);
+            if (treeStance != null && hitTiming != null)
+            {
+                float recoil = mixer.GetInputWeight((int)Pose.Hit) +
+                    mixer.GetInputWeight(hitReserve) + mixer.GetInputWeight(hitReserve + 1);
+                if (IsGroggy || pose == Pose.Death) treeStance.Apply(0);
+                else if (pose != Pose.Hit || recoil > 0) treeStance.Apply(recoil);
+            }
+
             if (IsGroggy) ApplyGroggy();
             // 전용 멀록 동작은 같은 프레임의 SamplePresentation에서 최종 자세에 한 번만 접지한다.
             if (pose == Pose.Idle && !IsGroggy && fishMotion && fishMotion.SamplesPose) return;
@@ -526,8 +546,8 @@ namespace OZGL4.Monsters
                 if (IsGroggy || MeasureSoles || useContactSkins)
                 {
                     // skin.BakeMesh(sampleMesh, useScale: !IsGroggy && !useContactSkins);
-                    // 트렌트는 그로기 진입과 회복 때에도 대기 자세와 같은 접지 기준을 사용한다.
-                    bool scaled = !IsGroggy || fishMotion || (treant && MeasureSoles);
+                    // 그로기 중에도 전투 화면의 발밑 높이는 대기 때와 같은 배율로 잰다.
+                    bool scaled = !IsGroggy || fishMotion || (MeasureSoles && (stagedBoss || knight));
                     skin.BakeMesh(sampleMesh, useScale: scaled && !useContactSkins);
                     soleVertices ??= new System.Collections.Generic.List<Vector3>(sampleMesh.vertexCount);
                     sampleMesh.GetVertices(soleVertices);
@@ -616,6 +636,121 @@ namespace OZGL4.Monsters
             if (graph.IsValid() && (pose == Pose.Move || pose == Pose.Attack)) Set(Pose.Idle);
         }
 
+        // 12/26 전찬우 · 반격 중에도 공격 동작은 계속 재생한다. 복귀 이동만 기다린다. AI 검토 시 사용자에게 공유.
+        internal bool HoldingRiposte { get; private set; }
+        // float[] strikeWeights;
+        // Vector3 contactPosition;
+        // Quaternion contactRotation;
+
+        // 12/26 전찬우 · 돌진 자세와 마법 시전 자세 모두 몸통을 한 번만 찾아 반격 위치로 쓴다. AI 검토 시 사용자에게 공유.
+        internal Vector3 RipostePoint { get; private set; }
+        Transform strikeChest;
+        // bool chestChecked, worldStrike;
+        // float recoilWeight;
+        bool chestChecked;
+
+        // internal void HoldStrike()
+        internal void HoldStrike(Vector3? worldPoint)
+        {
+            RipostePoint = worldPoint ?? (facing ? facing.position : transform.position) + Vector3.up;
+            if (!graph.IsValid() || !facing || Dying) return;
+            HoldingRiposte = true;
+            TrackRiposte(worldPoint);
+        }
+
+        // 12/26 전찬우 · 거두는 무기와 움직이는 몸통을 따라 반격 지점을 갱신한다. AI 검토 시 사용자에게 공유.
+        internal void TrackRiposte(Vector3? worldPoint)
+        {
+            if (!HoldingRiposte || !facing) return;
+            if (worldPoint.HasValue)
+            {
+                RipostePoint = worldPoint.Value;
+                return;
+            }
+            // contactPosition=facing.position;
+            // contactRotation=facing.rotation;
+            // worldStrike = worldPoint.HasValue;
+            // recoilWeight = 0;
+            // if (worldStrike) return;
+            // if (worldPoint.HasValue) return;
+            var contactPosition = facing.position;
+            if (!chestChecked)
+            {
+                chestChecked = true;
+                if (animator.isHuman) strikeChest = animator.GetBoneTransform(HumanBodyBones.Chest);
+                if (!strikeChest)
+                    foreach (var joint in animator.GetComponentsInChildren<Transform>(true))
+                        if (joint.name is "Spine1" or "spine1" or "Chest" or "spine_02" or "Bip01 Spine2")
+                        {
+                            strikeChest = joint;
+                            break;
+                        }
+            }
+            if (strikeChest)
+                RipostePoint = Vector3.Lerp(strikeChest.position, contactPosition, .21f);
+            else if (TryGetComponent(out MonsterUnit unit))
+            {
+                var height = unit.HitPoint(transform.position + Vector3.up).y - transform.position.y;
+                RipostePoint = contactPosition + Vector3.up * Mathf.Clamp(height, .72f, 1.6f) + facing.forward * .32f;
+            }
+            // if (strikeWeights==null || strikeWeights.Length!=tracks.Length) strikeWeights=new float[tracks.Length];
+            // for (int i=0;i<tracks.Length;i++) strikeWeights[i]=mixer.GetInputWeight(i);
+        }
+
+        /* 12/26 전찬우 · 공격 도중 피격 동작과 뒤로 미는 반동이 겹쳐 몸이 꺾이므로 반격에서 제외. AI 검토 시 사용자에게 공유.
+        internal void SampleRiposte(float seconds)
+        {
+            if (!HoldingRiposte || !graph.IsValid() || !facing || Dying) return;
+            // 12/26 전찬우 · 접촉 때 잠깐 멈춘 뒤 몸을 틀어 받고 0.2초 안에 복귀 자세를 잇는다. AI 검토 시 사용자에게 공유.
+            // float rise=Mathf.SmoothStep(0,1,seconds/.055f);
+            // float weight=rise*(1-Mathf.SmoothStep(0,1,(seconds-.078f)/.122f));
+            float rise = Mathf.SmoothStep(0, 1, (seconds - .022f) / .04f);
+            float weight = rise * (1 - Mathf.SmoothStep(0, 1, (seconds - .09f) / .11f));
+            // 12/26 전찬우 · 비행 트랙 위에 지상 피격 클립을 덮으면 용이 사라진다.
+            // 선택 원이 매 프레임 옮기는 루트에 반동의 변화량만 더한다. AI 검토 시 사용자에게 공유.
+            if (worldStrike)
+            {
+                var retreat = Vector3.ProjectOnPlane(contactRotation * Vector3.back, Vector3.up);
+                facing.position += retreat * (.16f * (weight - recoilWeight));
+                recoilWeight = weight;
+                return;
+            }
+            int index=(int)Pose.Hit;
+            for (int i=0;i<tracks.Length;i++)
+                mixer.SetInputWeight(i,Mathf.Lerp(strikeWeights[i],i==index?1f:0f,weight*.82f));
+            tracks[index].SetTime(Mathf.Min(seconds*1.3f,hit.length));
+            graph.Evaluate(0);
+            var back=Vector3.ProjectOnPlane(contactRotation*Vector3.back,Vector3.up);
+            // facing.SetPositionAndRotation(contactPosition + back*(.105f*weight),contactRotation);
+            var twist = Quaternion.AngleAxis(6f * weight, Vector3.up);
+            facing.SetPositionAndRotation(contactPosition + back * (.13f * weight), twist * contactRotation);
+        }
+        */
+
+        internal void ReleaseStrike()
+        {
+            // if (!HoldingRiposte) return;
+            // SampleRiposte(.21f);
+            HoldingRiposte = false;
+        }
+
+        // 12/26 전찬우 · 공격 후반에 발이 떠나기 직전만 부드럽게 늦춘다. AI 검토 시 사용자에게 공유.
+        // 몸과 발은 같은 클립 시각으로 평가해야 미끄러지지 않는다.
+        internal float BeforeRetreat(float current, float next, float contactFrame, float retreatFrame)
+        {
+            if (!HoldingRiposte || Dying || retreatFrame <= contactFrame || next <= current) return next;
+            float tail = (retreatFrame - contactFrame) / 3f;
+            float start = retreatFrame - tail;
+            if (next <= start) return next;
+            float from = Mathf.Max(current, start);
+            return retreatFrame - (retreatFrame - from) * Mathf.Exp((from - next) / tail);
+        }
+
+        // 12/26 전찬우 · 반격을 기다리는 동안에도 공격 후속 동작과 대기 자세를 갱신한다. AI 검토 시 사용자에게 공유.
+        // void LateUpdate()
+        // {
+        //     if (!HoldingRiposte || Dying) AdvancePose(Time.deltaTime);
+        // }
         void LateUpdate() => AdvancePose(Time.deltaTime);
 
         void AdvancePose(float delta)
@@ -652,7 +787,8 @@ namespace OZGL4.Monsters
                 Pose.Death => Mathf.Min(elapsed, length - .0001f),
                 Pose.Charge => .08f + Mathf.SmoothStep(0, 1, chargingTime / ChargePoseTime)
                               * (1.18f + .12f * Mathf.Sin(chargingTime * 4)),
-                _ => elapsed % length
+                // 같은 무리의 호흡이 한 박자에 겹치지 않게 대기 클립만 조금씩 앞서 읽는다.
+                _ => (elapsed + IdlePhase * length) % length
             };
             Sample(time);
             if (knight) knight.Recoil(pose == Pose.Hit ? time / length : -1, mixer.GetInputWeight(hitTrack));

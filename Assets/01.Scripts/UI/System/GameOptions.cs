@@ -5,17 +5,22 @@ using UnityEngine.UI;
 namespace GameLab.UI
 {
     // 탭을 이동해도 편집 값은 유지하고, 적용할 때만 표시 설정을 저장한다.
-    public sealed class GameOptions : MonoBehaviour
+    public sealed partial class GameOptions : MonoBehaviour
     {
         public UiControl[] tabs, switches;
         public GameObject[] pages;
         public UiControl cancel, apply;
+        public AdventureRetire retirement;
         public Slider volume;
         public TMP_Text volumeText, ratio;
-        public Sprite tabOn, tabOff, enabledSprite, disabledSprite;
+        // The brass switch still uses the original neutral button surface.
+        public Sprite tabOff, enabledSprite, disabledSprite;
         UiShowcase ui;
         bool costs, tips, reduce;
         int active;
+        internal bool ReduceOnPage => reduce;
+        readonly System.Collections.Generic.HashSet<UiControl> toggled = new();
+        internal bool SwitchedOn(UiControl control) => toggled.Contains(control);
         internal bool Changed => costs!=ui.root.ShowManaCosts || tips!=ui.root.BattleItemTips || reduce!=ui.root.reduceMotion;
 
         void Awake()
@@ -68,6 +73,8 @@ namespace GameLab.UI
 
         void Paint(UiControl option, bool enabledNow)
         {
+            if (enabledNow) toggled.Add(option);
+            else toggled.Remove(option);
             option.label.text=enabledNow?"켜짐":"꺼짐";
             option.frame.sprite=enabledNow?enabledSprite:disabledSprite;
             option.Refresh();
@@ -80,7 +87,6 @@ namespace GameLab.UI
             {
                 bool selected=i==active;
                 pages[i].SetActive(selected);
-                tabs[i].frame.sprite=selected?tabOn:tabOff;
                 tabs[i].selected=selected;
                 tabs[i].Refresh();
             }

@@ -34,11 +34,20 @@ namespace OZGL4.Monsters
 
         public void Dispose()
         {
-            U.Destroy(mr.gameObject);
-            U.Destroy(mesh);
+            // 12/26 전찬우 · 씬 전환 때 검기가 기사보다 먼저 해제돼도 남은 메시는 정리한다. AI 검토 시 사용자에게 공유.
+            // U.Destroy(mr.gameObject);
+            // U.Destroy(mesh);
+            if (mr) U.Destroy(mr.gameObject);
+            if (mesh) U.Destroy(mesh);
         }
 
-        public virtual void Hide() => mr.enabled = false;
+        // 12/26 전찬우 · 기사 비활성화 시 이미 사라진 검기를 다시 끄지 않는다. AI 검토 시 사용자에게 공유.
+        // public virtual void Hide() => mr.enabled = false;
+        public virtual void Hide()
+        {
+            if (mr) mr.enabled = false;
+        }
+
         protected void Clear()
         {
             pos.Clear();

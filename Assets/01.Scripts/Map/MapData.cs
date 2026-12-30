@@ -44,6 +44,21 @@ namespace Dungeon
         internal int KnightVersion;
         internal int FishmanVersion;
         public int Seed;
+
+        // 회차가 바뀌어도 일반 전투 배경 순서는 한 판 동안 이어진다.
+        internal int BackdropSeed;
+        internal int BackdropCount;
+        MapNode lastBackdropNode;
+
+        internal int BackdropFor(MapNode node)
+        {
+            if (node != lastBackdropNode)
+            {
+                lastBackdropNode = node;
+                BackdropCount++;
+            }
+            return BackdropCount - 1;
+        }
         public readonly List<List<MapNode>> Floors = new List<List<MapNode>>();
 
         public int FloorCount => Floors.Count;

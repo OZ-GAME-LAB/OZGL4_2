@@ -15,11 +15,15 @@ namespace OZGL4.BattleCore
         public sealed class Strike
         {
             public int power,damage,stagger;
+            internal ItemBeat beat;
+            internal bool core;
             public ItemLinks.ProjectilePath path;
             public int TotalStagger => stagger + path.ExtraStagger;
             public bool pierce,magic,bowBonus;
             internal bool twin;
-            internal bool amber, spellBonus;
+            internal bool amber, spellBonus, swap, resonance, early, chain;
+            internal int ignoreGuard, traitArmor;
+            internal int unmodifiedPower, furyUsed, traitDamage, traitStagger;
             public bool resonates;
             public int strength;
             public bool combo;
@@ -27,15 +31,18 @@ namespace OZGL4.BattleCore
         }
 
         bool Twin(BagItem gem,BagItem item) => !twinBonus && previous!=null &&
-            previous.Record.id!=item.Record.id && ItemLinks.Touches(gem,item) && ItemLinks.Touches(gem,previous);
+            previous.Record.FamilyId!=item.Record.FamilyId && ItemLinks.Touches(gem,item) && ItemLinks.Touches(gem,previous);
 
         // 12/19 전찬우 · 각성 타격별 실제 소모량 반영 · AI 확인 시 사용자에게 변경 안내
         // public Strike Predict(BagItem item,int slot,int percent=100)
-        public Strike Predict(BagItem item,int slot,int percent=100,int mana=-1)
+        public Strike Predict(BagItem item,int slot,int percent=100,int mana=-1) =>
+            Predict(item,slot,percent,mana,true,false,0,false);
+
+        Strike Predict(BagItem item,int slot,int percent,int mana,bool manual,bool core,int stone,bool paid)
         {
             var d=item.Record;
             // var hit=new Strike { power=d.value+Math.Max(0,item.Enhancement-1),
-            if (KnightState != null) slot = KnightState.Redirect(slot);
+            if (!paid && KnightState != null) slot = KnightState.Redirect(slot);
             int power=InventoryActions.AttackPower(item,mana<0?actor.CurrentMp:mana);
             var hit=new Strike { power=power,
                 pierce=piercing || d.Effect==EffectKey.Pierce,
@@ -43,19 +50,24 @@ namespace OZGL4.BattleCore
             if (!Alive(slot)) return hit;
             bool plus=item.Enhancement>0;
             bool fresh=!first.Contains(item);
-            hit.stagger=d.id switch {
+            hit.stagger=d.FamilyId switch {
                 11004=>4,11006 or 11007=>2,11009=>3,
                 11015=>2,11017=>0,
                 11010=>plus && fresh ? 7:6,11012=>plus && fresh ? 4:3,
                 11013=>2,11014 or 14005=>0,_=>1
             };
+            int used = mana >= 0 ? mana : item.Awakened ? actor.CurrentMp : ManaCost(item,core);
+            hit.core = core;
+            PredictForge(item,slot,hit,manual,stone,used,paid);
+            power = hit.power;
             PredictGrowth(item,slot,hit);
-            if (d.id==11001 && previous==item && slot==previousSlot && !swordBonus)
+            if (d.FamilyId==11001 && previous==item && slot==previousSlot && !swordBonus)
             {
                 hit.power+=plus?4:2;
                 hit.combo=true;
             }
-            if (d.id==11007) hit.power+=2*Rage(item);
+            // if (d.id==11007) hit.power+=2*Rage(item);
+            if (!IsBerserker && d.FamilyId==11007) hit.power+=2*Rage(item);
             if (d.Effect==EffectKey.Flail && !flailBonus) hit.power+=Math.Min(lastBlocked,plus?6:4);
             if (d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow)
             {
@@ -67,7 +79,7 @@ namespace OZGL4.BattleCore
                     hit.power+=shot.open+(hit.bowBonus?2:0);
                 }
             }
-            if (plus && d.id==11003 && fresh && enemies.Guarded(slot)) hit.stagger+=2;
+            if (plus && d.FamilyId==11003 && fresh && enemies.Guarded(slot)) hit.stagger+=2;
             if (!ItemLinks.LeavesEcho(item))
             {
                 if (adventurer == 3 && !spellSpent && echo > 0 && d.category == ItemCategory.Weapon &&
@@ -76,7 +88,7 @@ namespace OZGL4.BattleCore
                     hit.stagger += 2;
                     hit.spellBonus = true;
                 }
-                hit.power+=3*echo;
+                hit.power+=EchoDamage;
                 if (echoPlus) hit.stagger+=2;
             }
             if (!boosted) hit.power+=boost;
@@ -98,11 +110,17 @@ namespace OZGL4.BattleCore
                     hit.links.Add(gem);
                 }
             }
+            // 12/26 전찬우 · 장비와 연계 계산 후, 영구 강화와 적 보정 전 한 번만 적용. AI 검토 시 사용자에게 공유.
+            ApplyGems(item,slot,hit,used);
+            hit.unmodifiedPower=hit.power;
+            PreviewTalent(item, slot, power, used, hit);
+            hit.power+=hit.traitDamage;
+            hit.stagger+=hit.traitStagger;
             hit.power=battle.Statuses.ModifyPlayerDamage(hit.power);
             hit.damage = projection == null
-                ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true)
+                ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true,hit.ignoreGuard,spare:d.id==11020)
                 : Math.Clamp(enemies.ProjectPower(slot,hit.power,hit.magic,hit.pierce,percent,
-                    Condition(slot).Exposed), 0, projection.Targets[slot].Hp);
+                    Condition(slot).Exposed,hit.ignoreGuard), 0, Math.Max(0,projection.Targets[slot].Hp - (d.id==11020?1:0)));
             return hit;
         }
 
@@ -133,22 +151,33 @@ namespace OZGL4.BattleCore
         }
 
         // ItemLinks.ProjectilePath Attack(BagItem item,int slot,int percent,List<BagItem> links)
-        ItemLinks.ProjectilePath Attack(BagItem item,int slot,int percent,List<BagItem> links,int cost)
+        ItemLinks.ProjectilePath Attack(BagItem item,int slot,int percent,List<BagItem> links,int cost,bool manual,bool core)
         {
             var d=item.Record;
             bool plus=item.Enhancement>0;
             // var hit=Predict(item,slot,percent);
-            var hit=Predict(item,slot,percent,cost);
             var fight = KnightState;
             if (fight != null)
             {
                 slot = fight.ResolveTarget(knightTarget,followUp);
                 if (slot < 0) throw new InvalidOperationException("기사 타격 대상 만료");
-                int power = enemies.ProjectPower(slot,hit.power,hit.magic,hit.pierce,percent,false);
+            }
+            int stone = 0;
+            if (d.id==11024 && !forge.stones)
+            {
+                stone = projection?.StoneRoll ?? random.Next(1,4);
+                if (projection != null) projection.StoneUsed = true;
+            }
+            var hit=Predict(item,slot,percent,cost,manual,core,stone,true);
+            int consumedRage = IsBerserker ? hit.furyUsed : Rage(item);
+            int knightPower = 0;
+            if (fight != null)
+            {
+                knightPower = enemies.KnightPower(fight,slot,hit.power,hit.magic,hit.pierce,percent,hit.ignoreGuard,d.id==11020);
                 if (projection != null)
                 {
                     int hp = fight.State(slot).Hp;
-                    if (!fight.Strike(knightTarget,fight.NextInput,power,followUp:followUp))
+                    if (!fight.Strike(knightTarget,fight.NextInput,knightPower,followUp:followUp))
                         throw new InvalidOperationException("기사 예측 대상 만료");
                     hit.damage = hp - fight.State(slot).Hp;
                     if (hp == 0) return hit.path;
@@ -166,14 +195,18 @@ namespace OZGL4.BattleCore
             bool guard=enemies.Guarded(slot);
             bool maker=ItemLinks.LeavesEcho(item);
             // 화살이 닿기 전의 체력을 쓴다. 화상, 연쇄, 반사 피해는 이 경로에 포함되지 않는다.
-            bool thirst = adventurer == 4 && !drained && recovered < 6 &&
-                d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow &&
-                battle.GetEnemy(slot) is EnemyState victim && (projection?.Targets[slot].Hp ?? victim.Hp) < victim.MaxHp;
+            bool wounded = adventurer == 4 && battle.GetEnemy(slot) is EnemyState victim &&
+                (projection?.Targets[slot].Hp ?? victim.Hp) < victim.MaxHp;
             if (projection != null) ProjectHit(slot, hit.damage);
             else
             {
-                int applied=fight == null ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false)
-                    : enemies.Knights.Direct(knightTarget,enemies.ProjectPower(slot,hit.power,hit.magic,hit.pierce,percent,false),followUp);
+                // 같은 공격의 미리보기에서 방어만 제외한다. 관통이나 반올림으로 피해가 같다면 일반 타격이다.
+                if (guard && !hit.pierce && hit.ignoreGuard < 100 && hit.damage > 0 &&
+                    hit.damage < enemies.DirectHit(slot, hit.power, hit.magic, false, percent, true, 100))
+                    GuardedStrikeSlot = slot;
+                int applied = fight == null
+                    ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false,hit.ignoreGuard,spare:d.id==11020)
+                    : enemies.Knights.Direct(knightTarget,knightPower,followUp);
                 // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
                 hit.damage=applied;
                 battle.ItemDamage(slot,applied);
@@ -181,19 +214,7 @@ namespace OZGL4.BattleCore
                     battle.BossRecord.DirectKill(killed.MonsterId, hit.magic && d.category == ItemCategory.Weapon &&
                         item.Data.AttackStyle == AttackStyle.Magic);
             }
-            spellSpent |= hit.spellBonus;
-            if (thirst && hit.damage > 0)
-            {
-                int hp = projection?.Hp ?? actor.CurrentHp;
-                int heal = Math.Min(Math.Min(2, 6 - recovered), Math.Min(hit.damage, actor.MaxHp - hp));
-                if (hp > 0 && heal > 0)
-                {
-                    drained = true;
-                    if (projection == null) battle.ItemHeal(heal);
-                    else projection.Hp += heal;
-                    recovered += (projection?.Hp ?? actor.CurrentHp) - hp;
-                }
-            }
+            Drain(slot, hit.damage, wounded, d.id==11020 || d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow, cost);
             links.AddRange(hit.links);
             // 곡괭이는 홍옥·녹옥의 다른 무기 몫을 남김
             foreach(var link in hit.links)
@@ -201,25 +222,43 @@ namespace OZGL4.BattleCore
                 if(Repeats(item,link) || !spent.Add(link) || projection!=null)continue;
                 if(link.Record.Effect is not (EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus))continue;
                 foreach(var target in bag.Items)
-                    if(target.Record.id==11016 && Boosts(link,target)){pickLinks.Add(link);break;}
+                    if(target.Record.FamilyId==11016 && Boosts(link,target)){pickLinks.Add(link);break;}
             }
             if (hit.twin) twinBonus=true;
             if (hit.combo) swordBonus=true;
             if (d.Effect==EffectKey.Flail) flailBonus=true;
-            if (d.id==11007) anger[item]=plus && Rage(item)==3?1:0;
+            // if (d.id==11007) anger[item]=plus && Rage(item)==3?1:0;
+            StrikeFury=hit.early ? 3 : hit.furyUsed;
+            if (IsBerserker)
+            {
+                if (hit.furyUsed>0)
+                {
+                    if (hit.furyUsed==3 && !refundSpent) refundDue=true;
+                    fury = hit.early || plus && d.FamilyId==11007 && hit.furyUsed==3 ? 1 : 0;
+                }
+            }
+            else if (d.FamilyId==11007) anger[item]=plus && Rage(item)==3?1:0;
+            CommitTalent(item, slot, hit);
+            if (projection!=null)
+            {
+                projection.TraitDamage+=hit.traitDamage;
+                projection.TraitStagger+=hit.traitStagger;
+            }
             previous=item;
             previousSlot=slot;
-            if (Alive(slot) && Condition(slot).AddStagger(hit.stagger) && d.id==11004)
+            bool broke = Alive(slot) && Condition(slot).AddStagger(hit.stagger);
+            if (broke && d.FamilyId==11004)
                 Neighbors(slot,n=>Condition(n).AddStagger(plus?3:2));
             // ResolveGrowth(item,slot,hit,canMine);
             ResolveGrowth(item,slot,hit,canMine,exposed);
+            CommitForge(item,slot,hit,links,consumedRage,broke);
             bool keepEcho=echoPlus;
             echoPlus=false;
             int savedEcho=echo, savedCarry=storedEcho;
             SpendDirect(slot);
             if (maker)
             {
-                int layers=d.id==11008?2:1;
+                int layers=d.FamilyId==11008?2:1;
                 var pearl=bag.Items.FirstOrDefault(i=>i.Record.Effect==EffectKey.EchoPearl && ItemLinks.Touches(i,item));
                 if (pearl!=null) links.Add(pearl);
                 echo=pearl!=null ? Math.Min(3,savedEcho+layers) : Math.Max(savedEcho,layers);
@@ -231,9 +270,9 @@ namespace OZGL4.BattleCore
                 }
                 echoPlus=keepEcho || (plus && layers==2);
             }
-            if (d.id==11006 && Alive(slot)) {mark=slot;markPlus=plus;}
-            if (d.id==11003 && guard) piercing=true;
-            if (d.id==11009)
+            if (d.FamilyId==11006 && Alive(slot)) {mark=slot;markPlus=plus;}
+            if (d.FamilyId==11003 && guard) piercing=true;
+            if (d.FamilyId==11009)
             {
                 var local=Vector2Int.one;
                 var size=new Vector2Int(2,3);
@@ -249,7 +288,7 @@ namespace OZGL4.BattleCore
             if (hit.path.gate!=null && Alive(slot)) ApplyPassage(slot,hit.path);
             if (d.Effect==EffectKey.Censer && Alive(slot) && Condition(slot).Burn>0)
             {
-                Extra(slot,Condition(slot).TakeBurn()+(plus && !first.Contains(item)?2:0));
+                BurnTick(slot,Condition(slot).TakeBurn()+(plus && !first.Contains(item)?2:0),item,links);
                 first.Add(item);
             }
             if(d.Effect!=EffectKey.Censer)first.Add(item);

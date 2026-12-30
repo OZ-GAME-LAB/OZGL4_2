@@ -154,11 +154,11 @@ namespace GameLab.UI
                 tagButtons[i].onClick.AddListener(()=>SelectPin(k));
             }
         }
-        void Dismiss(){root.PlayButton();root.CloseModal();}
+        void Dismiss()=>root.DismissModal();
         void Leave()
         {
             if(ghost.gameObject.activeSelf){CancelDrag();return;}
-            if(!changed){root.CloseModal();return;}
+            if(!changed){root.DismissModal();return;}
             root.OpenModal(closeLeave.gameObject,stay.gameObject);
         }
         void Cancel()
@@ -202,13 +202,17 @@ namespace GameLab.UI
         }
         TMP_Text Label(Transform p,string s,float x,float y,float w,float h,float size,string color="F4DEBB",bool heading=false,TextAlignmentOptions align=TextAlignmentOptions.Center)
         {
-            var r=Area(p,"Text",x,y,w,h);
-            var text=r.gameObject.AddComponent<TextMeshProUGUI>();
             var fonts=root?root.style.typography:null;
 #if UNITY_EDITOR
             if(!fonts)fonts=UnityEditor.AssetDatabase.LoadAssetAtPath<UITypography>("Assets/03.Data/UI/UITypography.asset");
 #endif
-            text.font=heading?fonts.title:fonts.body;
+            return Caption(Area(p,"Text",x,y,w,h),s,heading?fonts.title:fonts.body,size,color,align);
+        }
+
+        static TMP_Text Caption(RectTransform r,string s,TMP_FontAsset font,float size,string color,TextAlignmentOptions align)
+        {
+            var text=r.gameObject.AddComponent<TextMeshProUGUI>();
+            text.font=font;
             text.fontSize=size;text.color=C(color);text.text=s;text.alignment=align;
             text.raycastTarget=false;text.textWrappingMode=TextWrappingModes.NoWrap;
             text.enableAutoSizing=false;text.fontSizeMin=size*.8f;text.fontSizeMax=size;
@@ -382,16 +386,19 @@ namespace GameLab.UI
             rig.Sound(inBattle?BagAcoustics.Cue.Enter:BagAcoustics.Cue.Leave);
             rig.Tug(inBattle?1.20f:-.78f);
             if(Current.id!="survivor"){
-                Vector2 guard=Current.id switch {
-                    "left" or "wood" or "hunger"=>new Vector2(-.84f,-.13f),
-                    "dragon" or "scale" or "void"=>new Vector2(.34f,.64f),
-                    "stars" or "moon" or "bell"=>new Vector2(.52f,-.64f),
-                    _=>new Vector2(.77f,-.12f)
-                };
+                Vector2 guard=GuardPoint(Current.id);
                 bag.face.Look(inBattle?guard:Vector2.zero,.69f);
             }
             SelectionInfo();
         }
+        internal static Vector2 GuardPoint(string id)=>id switch {
+                    "theatre"=>new Vector2(-.56f,-.51f),
+                    "hour"=>new Vector2(.53f,-.61f),
+                    "left" or "hero" or "wood" or "hunger"=>new Vector2(-.84f,-.13f),
+                    "dragon" or "fury" or "scale" or "void"=>new Vector2(.34f,.64f),
+                    "stars" or "spell" or "moon" or "lucia" or "bell" or "shade"=>new Vector2(.52f,-.64f),
+                    _=>new Vector2(.77f,-.12f)
+                };
         void FoldCaption()
         {
             bool closed=bag.Folded;
@@ -456,16 +463,18 @@ namespace GameLab.UI
             model.Tug(look.id=="survivor"?.32f:.88f);
             if(look.id=="survivor")return true;
             (float x,float y,float hold)=look.id switch {
+                "theatre"=>(.64f,-.51f,.73f),
+                "hour"=>(-.22f,-.55f,.71f),
                 "base"=>(-.81f,.44f,.53f), "bread"=>(-.58f,.71f,.6f),
                 "release"=>(.8f,.16f,.83f), "hunger"=>(-.67f,-.12f,.72f),
                 "void"=>(.66f,-.57f,.61f), "bin"=>(-.48f,-.82f,.41f),
-                "dragon"=>(-.46f,.52f,.66f), "wood"=>(.59f,-.83f,.78f),
-                "stars"=>(.82f,-.59f,.72f), "shroom"=>(-.87f,.18f,.5f),
+                "fury" or "dragon"=>(-.46f,.52f,.66f), "wood"=>(.59f,-.83f,.78f),
+                "spell" or "stars"=>(.82f,-.59f,.72f), "shroom"=>(-.87f,.18f,.5f),
                 "oven"=>(-.63f,-.72f,.48f), "loom"=>(-.82f,.60f,.46f),
-                "bell"=>(.07f,-.89f,.77f), "left"=>(-.94f,-.01f,.66f),
-                "oak"=>(-.56f,-.68f,.64f), "moon"=>(-.78f,-.45f,.77f),
+                "shade" or "bell"=>(.07f,-.89f,.77f), "hero" or "left"=>(-.94f,-.01f,.66f),
+                "oak"=>(-.56f,-.68f,.64f), "lucia" or "moon"=>(-.78f,-.45f,.77f),
                 "scale"=>(.68f,.48f,.56f), "sun"=>(.79f,.33f,.47f),
-                "letter"=>(-.79f,-.28f,.57f), "watch"=>(.19f,-.86f,.58f),
+                "letter"=>(-.79f,-.28f,.57f), "clock" or "watch"=>(.19f,-.86f,.58f),
                 "eclipse"=>(-.31f,-.83f,.72f), _=>(.35f,.7f,.46f)
             };
             if(next==2&&!look.Articulated){x*=-.62f;y*=-.71f;}
@@ -527,7 +536,9 @@ namespace GameLab.UI
             }
             draft.selected=look.id;
             quip=pin=0;inBattle=jewelry=false;
-            root.PlayButton();Draw();Reveal(i);rig.Sound(bag.Folded?BagAcoustics.Cue.Close:BagAcoustics.Cue.Open,true);
+            Draw();Reveal(i);
+            if(!rig.Sound(bag.Folded?BagAcoustics.Cue.Close:BagAcoustics.Cue.Open,true))
+                root.PlayButton();
         }
 
         void UpdatePins()
@@ -634,6 +645,15 @@ namespace GameLab.UI
             }
             category.raycastTarget=!jewelry && replay;
             category.GetComponent<Button>().interactable=category.raycastTarget;
+            if(category.raycastTarget){
+                // 제목 폭은 유지하고 연출 안내와 양쪽 여백만 클릭할 수 있게 한다.
+                var rect=category.rectTransform;
+                var exit=(RectTransform)back.transform;
+                float limit=exit.anchoredPosition.x+exit.rect.xMin-rect.anchoredPosition.x-12;
+                float half=Mathf.Min(limit,category.GetPreferredValues(category.text).x*.5f+12);
+                float inset=Mathf.Max(0,rect.rect.width*.5f-half);
+                category.raycastPadding=new Vector4(inset,0,inset,0);
+            }
             bool closed=bag.Folded,source=closed&&category.text.Length>0;
             category.gameObject.SetActive(source);
             float cy=closed?(source?126:95):65;

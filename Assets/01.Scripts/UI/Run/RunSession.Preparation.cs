@@ -1,71 +1,15 @@
-using System.Collections.Generic;
-using System.Linq;
+using OZGL4.Growth;
 using UnityEngine;
 
 namespace GameLab.UI
 {
-    // 아이템 도감의 해금 상태와 별개로 이 두 개만 지급한다.
-    internal readonly struct AdventurerKit
-    {
-        public readonly int First, Second, Health, Mana;
-        public readonly Vector2Int FirstCell, SecondCell;
-        public readonly string Trait;
-
-        AdventurerKit(int first, int x1, int second, int x2, int health, int mana, string trait)
-        {
-            First = first;
-            Second = second;
-            FirstCell = new Vector2Int(x1, 0);
-            SecondCell = new Vector2Int(x2, 0);
-            Health = health;
-            Mana = mana;
-            Trait = trait;
-        }
-
-        public static AdventurerKit For(int number) => number switch
-        {
-            2 => new AdventurerKit(15001, 0, 11013, 1, 12, 0, "자동 방어"),
-            3 => new AdventurerKit(11004, 0, 11002, 1, -8, 1, "마력 공명"),
-            4 => new AdventurerKit(11011, 3, 11003, 0, -16, 0, "갈증"),
-            _ => new AdventurerKit(11001, 0, 12001, 1, 0, 0, "시작 장비")
-        };
-    }
-
-    // 무한 모드의 출발 시점에 확정된 단계만 사용
-    public readonly struct AdventurePreparation
-    {
-        public readonly int ExtraCells, FreeRefreshes, Health, Mana;
-        public readonly bool Enchant;
-        public AdventurePreparation(int extraCells, int freeRefreshes, bool enchant, int health = 0, int mana = 0)
-        {
-            ExtraCells = Mathf.Clamp(extraCells, 0, 3);
-            FreeRefreshes = Mathf.Clamp(freeRefreshes, 0, 3);
-            Enchant = enchant;
-            Health = health;
-            Mana = mana;
-        }
-
-        internal IEnumerable<Vector2Int> StartCells(Vector2Int[] cells, int maxWidth, int maxHeight)
-        {
-            if (ExtraCells == 0 || cells.Length == 0) return cells;
-            int right = cells.Max(c => c.x) + 1;
-            int top = cells.Min(c => c.y);
-            int rows = cells.Max(c => c.y) - top + 1;
-            if ((maxWidth > 0 && right - cells.Min(c => c.x) >= maxWidth) ||
-                (maxHeight > 0 && rows > maxHeight)) return cells;
-            int extra = ExtraCells;
-            return cells.Concat(Enumerable.Range(top, rows).Where(y => cells.Contains(new Vector2Int(right-1,y)))
-                .Take(extra).Select(y => new Vector2Int(right,y)));
-        }
-    }
-
     public sealed partial class RunSession
     {
-        AdventurePreparation preparation;
-        public bool Endless { get; private set; }
-        public int RefreshesLeft { get; private set; }
-
-        int firstFightNumber;
+        AdventurerMastery Profile(int number) => Threads?.Mastery(number) ?? default;
+        internal AdventurerMastery JourneyMastery => Profile(JourneyHero);
+        internal int JourneyHero => Progress.Hero;
+        public bool Endless => rooms && Progress.Endless;
+        public int RefreshesLeft => Progress.RefreshesLeft;
 
         public bool BeginEndless(AdventurePreparation saved) => BeginEndless(saved, 1);
 
@@ -75,7 +19,7 @@ namespace GameLab.UI
             bool permitted = EndlessUnlocked;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // F1 연습 지갑으로만 잠금 예외
-            permitted |= practiceThreads != null && Threads == practiceThreads;
+            permitted |= PracticeRun;
 #endif
             return permitted && BeginAdventure(true, saved, adventurer);
         }
@@ -85,19 +29,19 @@ namespace GameLab.UI
             if (number is < 1 or > 6 || initialCells == null || !PlayerAnimation.Available(number)) return false;
             var trial = TrialBag();
             trial.ResetGrid(saved.StartCells(initialCells, Bag.MaxWidth, Bag.MaxHeight));
-            return EquipStarter(trial, number);
+            return EquipStarter(trial, number, Profile(number).Level);
         }
 
-        bool EquipStarter(BagInventory target, int number)
+        bool EquipStarter(BagInventory target, int number, int level)
         {
-            if (number == 1)
+            if (number == 1 && level < 4)
             {
                 if (initialItems.Length == 0) return false;
                 foreach (var item in initialItems)
                     if (!item.data || !target.TryAddAt(item.data, item.cell, out _)) return false;
                 return true;
             }
-            var kit = AdventurerKit.For(number);
+            var kit = AdventurerKit.At(number, level);
             var first = FindGear(kit.First);
             var second = FindGear(kit.Second);
             return first && second && target.TryAddAt(first, kit.FirstCell, out _) &&
@@ -106,13 +50,5 @@ namespace GameLab.UI
 
         void NewGame() => BeginAdventure(false, default);
 
-        void PrepareBag(bool endless, AdventurePreparation saved)
-        {
-            Endless = endless;
-            preparation = endless ? saved : default;
-            RefreshesLeft = preparation.FreeRefreshes;
-            ExtraEnchants = preparation.Enchant ? 1 : 0;
-            Bag.ResetGrid(preparation.StartCells(initialCells, Bag.MaxWidth, Bag.MaxHeight));
-        }
     }
 }

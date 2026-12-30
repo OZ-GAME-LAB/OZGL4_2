@@ -13,14 +13,12 @@ namespace GameLab.UI
         internal bool RefreshMarket()
         {
             if (Route != "shop" || trading || RefreshesLeft <= 0 || Root.CapturesGameInput ||
-                !market.TryGetRefreshStock(out var current)) return false;
+                !market.CanRefresh()) return false;
 
-            var next = OpenStock(current);
-            if (!market.ReplaceGoods(next)) return false;
-
-            RefreshesLeft--;
+            if (!market.ReplaceGoods(OpenStock(refresh: true))) return false;
+            Progress.SpendRefresh();
             market.PresentRefresh(RefreshesLeft);
-            Root.PlayButton();
+            if (!Root.PlayContact(Root.Sounds?.restock, 1.08f)) Root.PlayButton();
             return true;
         }
     }
@@ -31,7 +29,8 @@ namespace GameLab.UI
         TMP_Text refreshLabel;
         internal void PresentRefresh(int remaining)
         {
-            if (!refresh && remaining > 0)
+            // A resumed run can enter its first shop with all exchanges spent.
+            if (!refresh)
             {
                 var template = Resources.Load<Button>("GameLab/ShopRefresh");
                 if (!template) return;
@@ -44,18 +43,16 @@ namespace GameLab.UI
             refreshLabel.text = $"무료 교체   {remaining}회";
         }
 
-        internal bool TryGetRefreshStock(out MerchantStock current)
+        internal bool CanRefresh()
         {
-            current = shelf;
             return isActiveAndEnabled && interactive && show && counter.gameObject.activeInHierarchy &&
-                   current != null && !player.IsExpanding && !receipt.Pending;
+                   shelf != null && !player.IsExpanding && !receipt.Pending;
         }
 
         internal bool ReplaceGoods(MerchantStock next)
         {
             if (next == null) { Idle("새로 진열할 상품이 없어요."); return false; }
             Clear();
-            shelf = next;
             Draw();
             Idle("상품을 새로 채웠어요.");
             return true;

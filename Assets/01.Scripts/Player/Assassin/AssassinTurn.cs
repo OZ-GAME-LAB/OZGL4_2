@@ -33,10 +33,16 @@ internal sealed partial class AssassinActor
             lift = Mathf.Lerp(oldLift * (1 - u), height, 4 * u * (1 - u));
         }
 
-        internal float Prepare(Transform root, Vector3 shift)
+        internal void Launch(float angle, float body, float step)
+        {
+            yaw = (oldYaw - angle * body) * (1 - step);
+            lift = oldLift * (1 - step);
+        }
+
+        internal float Prepare(Transform root, Vector3 shift, float clearance = 0)
         {
             var twist = Quaternion.AngleAxis(yaw, Vector3.up);
-            var arc = root.right * (side * .52f * lift) + Vector3.up * lift;
+            var arc = root.right * (side * .52f * lift) + Vector3.up * (lift + clearance);
             target = root.position + twist * (ankle.position - root.position) + arc;
             rotation = twist * ankle.rotation;
             var leg = knee.position - thigh.position;
@@ -116,9 +122,42 @@ internal sealed partial class AssassinActor
         rightStep.Pose();
     }
 
+    float CastTurn
+    {
+        get
+        {
+            float u = Mathf.Clamp01(age / 11);
+            return Ramp(u, 0, 1) + castLead * u * (1 - u) * (1 - u);
+        }
+    }
+
     void ReleaseTurn(float dt)
     {
         if (turnDuration <= 0) return;
+        if (action is Move.Throw or Move.Fire)
+        {
+            // 투척 직전 반대쪽을 고르면 몸을 돌리는 11프레임 안에 두 번째 발도 딛는다.
+            float t = age / 11;
+            if (t >= 1) { ClearTurn(); return; }
+            float body = CastTurn;
+            float first = t / .5f, second = (t - .32f) / .68f;
+            leftStep.Step(turnAngle, body, turnAngle > 0 ? second : first);
+            rightStep.Step(turnAngle, body, turnAngle > 0 ? first : second);
+            PoseTurn();
+            return;
+        }
+        if (action == Move.Cut)
+        {
+            // 도약을 시작한 네 프레임 동안 돌던 발의 각도를 나눠서 푼다.
+            // 가속과 검이 닿는 시점은 원래 클립에 맡긴다.
+            if (age >= 5) { ClearTurn(); return; }
+            float body = Ramp(age, 0, 7);
+            float step = Ramp(age, .55f, 5f);
+            leftStep.Launch(turnAngle, body, step);
+            rightStep.Launch(turnAngle, body, step);
+            PoseTurn();
+            return;
+        }
         float release = dt / .074f;
         SettleFoot(leftStep);
         SettleFoot(rightStep);

@@ -19,8 +19,18 @@ namespace OZGL4.Growth
 
             [Tooltip("0단계일 때 화면에 보이는 수치")]
             public int baseValue;
-            [Tooltip("한 단계마다 늘어나는 수치 (백분율 5% 는 5)")]
+            [Tooltip("처음 한 단계마다 늘어나는 수치 (백분율 5% 는 5)")]
             public int valuePerRank = 1;
+
+            [Serializable]
+            public struct Step
+            {
+                [Min(2)] public int firstRank;
+                [Min(0)] public int increment;
+            }
+
+            [Tooltip("증가량이 달라지는 단계부터 오름차순으로 입력")]
+            public Step[] steps = Array.Empty<Step>();
 
             [Tooltip("단계별 비용. 적은 개수가 최대 단계가 된다. 비워 두면 단계 제한 없음")]
             public int[] costs = Array.Empty<int>();
@@ -33,7 +43,20 @@ namespace OZGL4.Growth
             public int Limit => costs.Length;
 
             /// <summary>해당 단계의 효과 수치</summary>
-            public long Value(int rank) => baseValue + (long)valuePerRank * rank;
+            public long Value(int rank)
+            {
+                long total = baseValue;
+                int paid = 0, increment = valuePerRank;
+                foreach (var step in steps)
+                {
+                    if (step.firstRank > rank) break;
+                    int end = step.firstRank - 1;
+                    total += (long)(end - paid) * increment;
+                    paid = end;
+                    increment = step.increment;
+                }
+                return total + (long)(rank - paid) * increment;
+            }
 
             /// <summary>해당 단계로 올리는 비용. 최대 단계를 넘으면 0</summary>
             public long Cost(int rank)

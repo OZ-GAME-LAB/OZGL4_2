@@ -59,7 +59,7 @@ namespace GameLab.UI
             }
         }
         float Level=>root&&!root.muted&&root.style&&root.style.sounds&&root.voice?
-            Mathf.Clamp01(root.volume)*Mathf.Clamp01(root.style.sounds.volume)*root.voice.volume:0;
+            Mathf.Clamp01(root.volume)*Mathf.Clamp01(root.style.sounds.volume)*root.VoiceLevel:0;
         int ReplyStart=>articulated?OpenSamples+CloseSamples+2*Short:4*Short;
         internal bool Play(Cue kind,float offsetSeconds=0,bool browsing=false){
             if(!bank||!isActiveAndEnabled)return false;

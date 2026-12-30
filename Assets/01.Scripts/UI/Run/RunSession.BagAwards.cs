@@ -105,9 +105,9 @@ namespace GameLab.UI
         void ExitReport(bool retry)
         {
             if (SavingBags && !PracticeRun) return;
-            int number = Endless && player.TryGetComponent(out PlayerAnimation visual) ? visual.Adventurer : 1;
+            int number = JourneyHero;
             AfterBagAwards(() => {
-                if (!retry || !BeginAdventure(Endless, preparation, number)) ToTitle();
+                if (!retry || !BeginAdventure(Endless, Progress.Preparation, number)) ToTitle();
             });
         }
 

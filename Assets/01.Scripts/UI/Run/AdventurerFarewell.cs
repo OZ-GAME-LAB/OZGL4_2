@@ -1,371 +1,279 @@
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
-using static UnityEngine.Mathf;
+using UnityEngine.Serialization;
 
 namespace GameLab.UI
 {
-    // 모험가가 쓰러지고 난 뒤 가방이 마지막으로 눈을 감는 장면.
-    // 전투의 대기 시간, 카메라와 입력은 RunSession.FallShot에서 관리한다.
-    public sealed class AdventurerFarewell : MonoBehaviour
+    // 착지 후 두 검이 갈라진다. 사망 카메라와 입력 차단은 RunSession.FallShot에서 제어한다.
+    public sealed class AdventurerFarewell : BattleOrnament
     {
-        [SerializeField] RectTransform plate;
-        [SerializeField] CanvasGroup visibility;
-        [SerializeField] CanvasRenderer backdrop, pupil, lids, dust;
-        [SerializeField] Texture2D iris;
-        [SerializeField] TextMeshProUGUI title, quote;
-        [SerializeField] AudioClip leather, depth, clasp, chime;
-
-        readonly List<Vector3> points = new(4096);
-        readonly List<Vector2> uv = new(4096);
-        readonly List<Color32> colors = new(4096);
-        readonly List<int> triangles = new(12288);
-        readonly Mesh[] layers = new Mesh[4];
+        [SerializeField]
+        RectTransform plate;
+        [SerializeField]
+        CanvasGroup visibility;
+        [SerializeField]
+        CanvasRenderer backdrop, dust;
+        [FormerlySerializedAs("pupil"), SerializeField]
+        CanvasRenderer embroidery;
+        [FormerlySerializedAs("lids"), SerializeField]
+        CanvasRenderer blades;
+        [SerializeField]
+        TextMeshProUGUI title, quote;
+        [SerializeField]
+        AudioClip leather, depth, clasp, chime;
         TMP_MeshInfo[] heading, line;
-        Vector2 extent;
+        float halfScreen, screenHeight;
         int cue;
-
         void Awake()
         {
-            visibility.alpha = 0f;
-            for (int i = 0; i < layers.Length; i++)
-            {
-                layers[i] = new Mesh { name = "Farewell" };
-                layers[i].MarkDynamic();
-            }
-            foreach (var clip in new[] { leather, depth, clasp, chime })
-                if (clip && clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
+            visibility.alpha = 0;
+            Prepare(4096, backdrop, embroidery, blades, dust);
+            LoadCue(leather);
+            LoadCue(depth);
+            LoadCue(clasp);
+            LoadCue(chime);
         }
 
-        void OnDestroy()
-        {
-            foreach (var mesh in layers) if (mesh) Destroy(mesh);
-        }
-
-        static TMP_MeshInfo[] Center(TextMeshProUGUI label, float y)
-        {
-            label.ForceMeshUpdate();
-            var center = label.textBounds.center;
-            label.rectTransform.anchoredPosition = new Vector2(-center.x, 540f - y - center.y);
-            return label.textInfo.CopyMeshInfoVertexData();
-        }
-
-        // UI 효과음의 음소거와 볼륨을 따른다. 프레임이 건너뛰어도 각 소리는 한 번만 난다.
         void Cues(UiRoot ui, float time)
         {
-            if (cue == 0 && time >= .043f) { ui.PlayAccent(leather, .13f); cue++; }
-            if (cue == 1 && time >= .173f) { ui.PlayAccent(depth, .35f); cue++; }
-            if (cue == 2 && time >= .80f) { ui.PlayAccent(clasp, .121f); cue++; }
-            if (cue == 3 && time >= 1.11f) { ui.PlayAccent(chime, .045f); cue++; }
+            if (cue == 0 && time >= .043f)
+            {
+                ui.PlayAccent(leather, .13f);
+                cue++;
+            }
+
+            if (cue == 1 && time >= .173f)
+            {
+                ui.PlayAccent(depth, .35f);
+                cue++;
+            }
+
+            if (cue == 2 && time >= .80f)
+            {
+                ui.PlayAccent(clasp, .121f);
+                cue++;
+            }
+
+            if (cue == 3 && time >= 1.11f)
+            {
+                ui.PlayAccent(chime, .045f);
+                cue++;
+            }
         }
 
         internal float Draw(UiRoot ui, float time)
         {
             var size = ((RectTransform)transform).rect.size;
-            if (extent != size)
+            float scale = Mathf.Min(size.x / 1920, size.y / 1080);
+            if (scale > 0)
             {
-                extent = size;
-                plate.localScale = Vector3.one * Min(size.x / 1920f, size.y / 1080f);
+                halfScreen = size.x * .5f / scale;
+                screenHeight = size.y / scale;
+                plate.localScale = Vector3.one * scale;
             }
+
             if (heading == null)
             {
                 heading = Center(title, 296f);
                 line = Center(quote, 405f);
-                visibility.alpha = 1f;
+                visibility.alpha = 1;
             }
+
             Cues(ui, time);
-            const float hold = 1.96f;
-            float close = Clamp01((time - hold) / .323f);
-            float alpha = 1f - Smooth(hold + .04f, hold + .31f, time);
-            float reveal = alpha * Smooth(0, .21f, time);
-            Veil(time, alpha);
-            Eye(time, reveal);
-            Dust(time, reveal);
-            Letters(title, heading, false, time, alpha);
-            Letters(quote, line, true, time, alpha);
-            return close;
+            float alpha = 1 - Smooth(1.945f, 2.248f, time);
+            DrawFarewell(time, alpha);
+            Letters(title, heading, time, alpha, false, true);
+            Letters(quote, line, time, alpha, false, true, true);
+            return Mathf.Clamp01((time - 1.96f) / .323f);
         }
 
-        static void Letters(TextMeshProUGUI label, TMP_MeshInfo[] rest, bool small, float time, float alpha)
+        void DrawFarewell(float t, float a)
         {
-            var info = label.textInfo;
-            float word = small ? time - .316f : time;
-            Color top = Ink(small ? 0xffebc8 : 0xfff4d4);
-            Color mid = Ink(small ? 0xfae5c7 : 0xffedc6);
-            Color low = Ink(small ? 0xe6c7a7 : 0xd39c69);
-            float lens = 1f + (1f - Ease(.065f, .52f, word)) * (small ? .015f : .074f)
-                            + .007f * Smooth(.62f, 1.72f, word);
-            for (int j = 0; j < info.characterCount; j++)
+            const int tint = 0xc38177;
+            const int floor = 0x190707;
+            float into = Smooth(0, .295f, t), slow = Smooth(.566f, 1.28f, t);
+            float end = Smooth(1.961f, 2.277f, t);
+            float y = 162;
+            float v = a * Smooth(.012f, .272f, t);
+            int head = vertices.Count;
+            for (int j = 0; j <= 23; j++)
             {
-                var ch = info.characterInfo[j];
-                if (!ch.isVisible) continue;
-                int m = ch.materialReferenceIndex;
-                float part = j / (float)Max(1, info.characterCount - 1);
-                float delay = (small ? .20f : .063f) * part;
-                float a = Smooth(.074f + delay, .333f + delay, word) * alpha;
-                float light = 1f - Smooth(.01f, .23f, Abs(part - (word - .13f) * 1.37f));
-                float shift = (small ? 6f : 10f) * (1f - Ease(delay, .44f + delay, word));
-                for (int k = 0; k < 4; k++)
-                {
-                    int index = ch.vertexIndex + k;
-                    var v = rest[m].vertices[index];
-                    v.x *= lens;
-                    v.y = v.y * lens - shift;
-                    info.meshInfo[m].vertices[index] = v;
-                    var color = k == 1 || k == 2 ? Color.Lerp(top, mid, .08f) : low;
-                    color = Color.Lerp(color, Ink(0xfff1c1), light * (small ? .09f : .28f));
-                    color.a = a;
-                    info.meshInfo[m].colors32[index] = color;
-                }
-            }
-            label.UpdateVertexData(TMP_VertexDataUpdateFlags.Vertices | TMP_VertexDataUpdateFlags.Colors32);
-        }
-
-        void Veil(float time, float alpha)
-        {
-            float open = Ease(0, .38f, time) * alpha;
-            const int cols = 46, rows = 36;
-            // 넓은 화면에서는 양옆으로, 좁은 화면에서는 위아래로 암부를 연장한다.
-            var scale = Max(plate.localScale.x, .001f);
-            var cover = extent / scale;
-            for (int y = 0; y <= rows; y++)
-            {
-                float py = 540f + cover.y * (y / (float)rows - .5f);
-                for (int x = 0; x <= cols; x++)
-                {
-                    float px = cover.x * (x / (float)cols - .5f);
-                    float dx = px / 612f, dy = (py - 320f) / 212f;
-                    float shade = Exp(-dx * dx - dy * dy);
-                    float fade = (1f - Smooth(390, 574, py)) * (1f - Smooth(620, 1051, Abs(px)));
-                    int k = Vertex(new Vector2(px, py), Ink(0x080909, (.63f * shade + .31f * fade + .086f) * open));
-                    if (y == 0 || x == 0) continue;
-                    Triangle(k - cols - 2, k - cols - 1, k);
-                    Triangle(k - cols - 2, k, k - 1);
-                }
-            }
-            Bloom(0, 338, 632, 145, Ink(0x805734, .12f * open), 44);
-            Bloom(0, 332, 505, 82, Ink(0x080305, .66f * open), 40);
-        }
-
-        void Dust(float t, float amount)
-        {
-            for (int n = 0; n < 87; n++)
-            {
-                int side = (n & 1) == 0 ? 1 : -1;
-                float life = .618f + Seed(n * 15 + 38) * 1.24f;
-                float age = (t - .079f - .67f * Seed(29 + n * 31)) / life;
-                if (age <= 0 || age >= 1) continue;
-                float grain = Seed(n + 8);
-                float drift = 1 - (1 - age) * (1 - age);
-                float x = side * (32 + Seed(n * 7 + 1) * 405 + (63 + Seed(n + 20) * 181) * drift) * .79f;
-                float y = 355 + (-40 + Seed(n * 19 + 2) * 112 - (62 + 137 * Seed(n * 11 + 9)) * age) * .64f;
-                float w = .42f + .77f * grain;
-                float a = amount * (.32f + .68f * grain) * Smooth(0, .072f, age) * (1 - Smooth(.27f, .99f, age)) * .58f;
-                if (Abs(x) < 217 && y > 266 && y < 410) a *= .3f;
-                if (a < .006f) continue;
-                Bloom(x, y, 6 * w, 5 * w, Ink(0xffc97c, a * .38f), 8);
-                Gem(x, y, w, w * (1.28f + grain), Ink(0xffdfad, a), Ink(0xffc97c, a));
-                if (n % 19 == 2) Glint(x, y, .41f * grain, a, 0xffc97c);
-            }
-            Paint(3, dust);
-        }
-
-        static float Curve(float z) => Pow(Max(0f, 1f - z * z), 1.38f);
-        static float Lid(float z) => 188f - 2.48f * z + z * Curve(z) * 2.4f;
-
-        void Eye(float time, float alpha)
-        {
-            const float y = 188f, width = 45.6f, radius = 18f;
-            float open = 1 - Smooth(.73f, 1.1f, time);
-            float height = 17.84f * open;
-            float ey = y + (2.9f + 3.6f * Smooth(.18f, .73f, time)) * .8f;
-            float ex = -4.8f * (1 - Smooth(.21f, .86f, time));
-            Bloom(0, y, 92, 52, Ink(0x9d3914, alpha * (.11f + open * .27f)));
-            Stitch(-1, y, time, alpha * .96f);
-            Stitch(1, y, time, alpha * .96f);
-            int start = points.Count;
-            for (int j = 0; j <= 52; j++)
-            {
-                float z = j / 26f - 1, x = width * z, h = height * Curve(z);
-                Vertex(new Vector2(x, Lid(z) - h), Ink(0x190e09, alpha));
-                Vertex(new Vector2(x, Lid(z) + h * .9f), Ink(0x6f3920, alpha));
-                if (j > 0) Quad(start + j * 2 - 2);
-            }
-            Paint(0, backdrop);
-            // 눈꺼풀이 닫힐 때 홍채의 위아래만 잘라낸다. 동공의 크기는 바뀌지 않는다.
-            if (open > 0f)
-            {
-                for (int j = 0; j <= 48; j++)
-                {
-                    float u = j / 48f, x = ex + radius * (u * 2f - 1f), z = x / width;
-                    float h = height * Curve(z);
-                    float y0 = Max(ey - radius, Lid(z) - h);
-                    float y1 = Max(y0, Min(ey + radius, Lid(z) + h * .9f));
-                    Vertex(new Vector2(x, y0), Ink(0xffecd2, alpha), u, .5f - (y0 - ey) / (2 * radius));
-                    Vertex(new Vector2(x, y1), Ink(0xffd7aa, alpha), u, .5f - (y1 - ey) / (2 * radius));
-                    if (j > 0) Quad(j * 2 - 2);
-                }
-            }
-            Paint(1, pupil, iris);
-            for (int sign = -1; sign <= 1; sign += 2)
-            {
-                Vector2 p = new(-width, Lid(-1));
-                for (int j = 1; j <= 48; j++)
-                {
-                    float z = j / 24f - 1, amount = Max(.01f, 1f - z * z);
-                    var q = new Vector2(width * z, Lid(z) + (sign < 0 ? -1 : .9f) * height * Curve(z));
-                    var color = Color.Lerp(Ink(0x8f4525, alpha), Ink(sign < 0 ? 0xffdd98 : 0xd6924c, alpha), .27f + amount * .64f);
-                    Stroke(p, q, 1.68f, color, color);
-                    var offset = new Vector2(0, sign * (2.9f + amount * 2.6f) * .8f);
-                    var edge = Fade(color, .58f * amount);
-                    Stroke(p + offset, q + offset, .872f, edge, edge);
-                    p = q;
-                }
-                Gem(sign * width, Lid(sign), 5.6f, 1.68f, Ink(0xf3bc79, alpha), Ink(0xa35222, alpha));
-                Gem(0, y + sign * (height + 9.6f), 1.84f, 3.28f, Ink(0xffdb8b, alpha), Ink(0x9c4d25, alpha));
-            }
-            Glint(ex + 5.6f, ey - 6.4f, .464f, alpha * open * (1 - Smooth(.34f, .7f, time)), 0xff942b);
-            Paint(2, lids);
-        }
-
-        void Stitch(float sign, float y, float time, float alpha)
-        {
-            const float seam = 64f;
-            const int gold = 0xd39857;
-            float end = seam + 202f * Ease(.015f, .42f, time);
-            float tip = Lerp(seam, end, Ease(.044f, .55f, time));
-            Vector2 first = new(sign * seam, y), last = new(sign * end, y);
-            Stroke(first, last, 1.3f, Ink(gold, alpha * .95f), Ink(gold, 0));
-            Stroke(first + new Vector2(sign * 12, 3.8f), last + new Vector2(0, 3.8f), .87f, Ink(gold, alpha * .42f), Ink(gold, 0));
-            for (float x = seam + 23; x < end - 7; x += 12.55f)
-            {
-                var c = Ink(gold, alpha * .41f * (1 - Smooth(seam + 10, end, x)));
-                Stroke(new Vector2(sign * x, y + 7.8f), new Vector2(sign * (x + 5.3f), y + 7.8f), 1.01f, c, c);
-            }
-            Gem(first.x, y, 4.3f, 2.8f, Ink(0xffebb9, alpha), Ink(0x995124, alpha));
-            Gem(sign * (seam + 11), y, 2.5f, 1.86f, Ink(0xf6d78f, alpha), Ink(0xa76435, alpha));
-            Glint(sign * tip, y, .65f, alpha * (1 - Smooth(.19f, .55f, time)), gold);
-        }
-
-        static float Smooth(float a, float b, float v) => SmoothStep(0, 1, InverseLerp(a, b, v));
-        static float Ease(float a, float b, float v)
-        {
-            float x = 1 - InverseLerp(a, b, v);
-            return 1 - x * x * x;
-        }
-
-        static float Seed(int n) => Repeat(Sin(n * 13.787f + 15.8f) * 1735.37f, 1);
-        static Color Ink(int h, float opacity = 1) =>
-            new(((h >> 16) & 255) / 255f, ((h >> 8) & 255) / 255f, (h & 255) / 255f, Clamp01(opacity));
-
-        static Color Fade(Color c, float v)
-        {
-            c.a *= Clamp01(v);
-            return c;
-        }
-
-        int Vertex(Vector2 p, Color c, float u = .5f, float v = .5f)
-        {
-            int i = points.Count;
-            points.Add(new Vector3(p.x, 540f - p.y, 0));
-            colors.Add(c);
-            uv.Add(new Vector2(u, v));
-            return i;
-        }
-
-        void Triangle(int i, int j, int k)
-        {
-            triangles.Add(i);
-            triangles.Add(j);
-            triangles.Add(k);
-        }
-
-        void Quad(int i)
-        {
-            Triangle(i, i + 1, i + 2);
-            Triangle(i + 1, i + 3, i + 2);
-        }
-
-        void Paint(int index, CanvasRenderer renderer, Texture texture = null)
-        {
-            var mesh = layers[index];
-            mesh.Clear();
-            if (points.Count == 0)
-            {
-                renderer.Clear();
-                return;
-            }
-            mesh.SetVertices(points);
-            mesh.SetUVs(0, uv);
-            mesh.SetColors(colors);
-            mesh.SetTriangles(triangles, 0);
-            renderer.materialCount = 1;
-            renderer.SetMaterial(Graphic.defaultGraphicMaterial, 0);
-            renderer.SetTexture(texture ? texture : Texture2D.whiteTexture);
-            renderer.SetMesh(mesh);
-            points.Clear();
-            uv.Clear();
-            colors.Clear();
-            triangles.Clear();
-        }
-
-        void Stroke(Vector2 a, Vector2 b, float width, Color c, Color d)
-        {
-            if (width <= 0 || c.a + d.a < .002f) return;
-            Vector2 dir = (b - a).normalized, across = new(dir.y, -dir.x);
-            float half = Max(.28f, width * .5f - .47f), rim = half + .91f;
-            float alpha = Clamp01(width / 1.47f);
-            int i = points.Count;
-            Vertex(a - across * rim, Fade(c, 0));
-            Vertex(b - across * rim, Fade(d, 0));
-            Vertex(a - across * half, Fade(c, alpha));
-            Vertex(b - across * half, Fade(d, alpha));
-            Quad(i);
-            Vertex(a + across * half, Fade(c, alpha));
-            Vertex(b + across * half, Fade(d, alpha));
-            Quad(i + 2);
-            Vertex(a + across * rim, Fade(c, 0));
-            Vertex(b + across * rim, Fade(d, 0));
-            Quad(i + 4);
-        }
-
-        void Bloom(float x, float y, float rx, float ry, Color c, int segments = 20)
-        {
-            if (c.a < .001f) return;
-            Vector2 center = new(x, y);
-            int i = Vertex(center, c);
-            for (int j = 0; j <= segments; j++)
-            {
-                float f = j * 2 * PI / segments;
-                Vector2 d = new(Cos(f) * rx, Sin(f) * ry);
-                int k = Vertex(center + d * .39f, Fade(c, .42f));
-                Vertex(center + d, Fade(c, 0));
+                float z = j / 23f;
+                float dark = 1 - Smooth(.32f, .52f, z);
+                float bottom = Smooth(.58f, .96f, z);
+                var navy = Ink(floor, (.178f + .62f * dark + .37f * bottom) * into);
+                var c = Color.Lerp(navy, Ink(0x040305), end);
+                Vertex(new Vector2(-(halfScreen + 1), 540 + (z - .5f) * (screenHeight + 20)), c);
+                Vertex(new Vector2((halfScreen + 1), 540 + (z - .5f) * (screenHeight + 20)), c);
                 if (j > 0)
+                    Quad(head + j * 2 - 2);
+            }
+
+            Bloom(0, 266, 671, 248, Ink(0x030407, v * .75f), 51);
+            Bloom(0, 228, 491, 184, Ink(tint, v * (.162f - .071f * slow)), 40);
+            Ribbon(299, 610, 104, Ink(floor, .84f * v), Ink(0x080607, 0));
+            Bloom(0, 402, 483, 50, Ink(0x060407, v * .764f), 39);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float k = Ease(.055f, .658f, t), fade = (1 - .89f * Smooth(1.318f, 1.986f, t));
+                float xt = s * (258 + 181 * k), yf = 296;
+                Stroke(new Vector2(257 * s, yf), new Vector2(xt, yf + 4 * slow), 1.57f, Ink(tint, .77f * v * fade), Ink(tint, 0));
+                Gem(247 * s, yf, 6.6f, 3.04f, Ink(0xffe2ab, v * fade), Ink(tint, v * fade));
+                for (int i = 0; i < 21; i++)
                 {
-                    Triangle(i, k - 2, k);
-                    Quad(k - 2);
+                    float u = RandomUnit(i + 36 + 5 * s), l = (t - RandomUnit(i + 139) * .5f) / 1.53f;
+                    if (l <= 0 || l > 1)
+                        continue;
+                    float p = v * (.3f + .53f * Mathf.Sin(u * 24.1f + 3 * t)) * Mathf.Sin(l * 3.14159f);
+                    float x = s * (241 + 184 * u + 26 * l);
+                    float py = 244 + 89 * RandomUnit(i + 79) + 76 * l * l;
+                    float size = .82f + RandomUnit(i + 51) * .873f;
+                    Gem(x, py, size, size * 1.24f, Ink(0xffe1a6, p), Ink(tint, p * .58f));
+                    Bloom(x, py, 6.03f * size, 5.7f * size, Ink(tint, p * .24f), 11);
                 }
             }
+
+            Submit(0);
+            float loose = Ease(.485f, 1.538f, t);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float j = Ease(0, .514f, t);
+                for (int thread = 0; thread < 3; thread++)
+                {
+                    int c = thread == 1 ? 0xffce81 : 0xbc5950;
+                    float drop = (15 + 28 * thread) * loose;
+                    Cord(new Vector2(s * (59 + 21 * loose), y + drop), new Vector2(s * 165, y - 33 + 4 * thread), new Vector2(s * 223, y + 58 - 13 * thread), new Vector2(s * (377 + 27 * thread), y - 10), thread == 1 ? 1.49f : 1.03f, Ink(c, v * .861f), j, thread == 2, 78);
+                }
+
+                Arc(0, y, 55, -1.57f + s * (.026f + loose * .44f), s * (2.97f - 1.06f * loose), 1.57f, Ink(0xe6965c, v), 52);
+                Arc(0, y, 60, -1.57f + s * .16f, s * (2.64f - 1.04f * loose), 1.09f, Ink(0xffb28b, v * .67f), 63);
+            }
+
+            Bloom(0, y, 119, 99, Ink(0xb52b25, v * (.54f - .31f * loose)), 24);
+            Submit(1);
+            Sword(-15 * loose, y + 6 * loose, .76f - .183f * loose, 1.39f, v, 0x783e37);
+            Sword(15 * loose, y + 10 * loose, -.76f + .22f * loose, 1.39f, v, 0x783e37, true, loose);
+            Submit(2);
+            Glint(0, y, .964f, v * (1 - slow), 0xffae65);
+            Embers(new Vector2(0, y + 14), t - .652f, v, 129, 0xfc9067, 61, 19);
+            Submit(3);
         }
 
-        void Gem(float x, float y, float w, float h, Color a, Color b)
+        Color Tint(int c, int d, float s, float a = 1) => Color.Lerp(Ink(c, a), Ink(d, a), Mathf.Clamp01(s));
+        void Band(Vector2 p, Vector2 q, Vector2 r, Vector2 s, Color a, Color b, Color c, Color d)
         {
-            int k = Vertex(new Vector2(x - w, y), a);
-            Vertex(new Vector2(x, y - h), a);
-            Vertex(new Vector2(x, y + h), b);
-            Vertex(new Vector2(x + w, y), b);
+            var k = Vertex(p, a);
+            Vertex(q, b);
+            Vertex(r, c);
+            Vertex(s, d);
             Quad(k);
         }
 
-        void Glint(float x, float y, float f, float a, int h)
+        void Cord(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float w, Color col, float advance = 1, bool dashed = false, int n = 40)
         {
-            if (a < .008f || f < .02f) return;
-            Bloom(x, y, 34 * f, 29 * f, Ink(h, a * .42f));
-            Bloom(x, y, 70 * f, 3.4f * f, Ink(h, a * .31f));
-            Bloom(x, y, 7 * f, 8 * f, Ink(0xffe6b2, a * .89f));
-            Gem(x, y, 1.27f * f, 14 * f, Ink(0xffdb9e, a * .91f), Ink(0xfff8e9, a * .96f));
-            Gem(x, y, 10 * f, 1.33f * f, Ink(0xffe2a5, a), Ink(0xffffff, a));
+            if (col.a < .008f || advance < .001f)
+                return;
+            var prev = a;
+            for (int i = 1; i <= n; i++)
+            {
+                float u = i * advance / n, v = 1 - u;
+                var next = v * v * v * a + 3 * u * v * v * b + 3 * u * u * v * c + u * u * u * d;
+                var op = Fade(col, (1 - Smooth(.67f, 1, u)) * .86f + .14f);
+                if (!dashed || i % 2 == 1)
+                    Stroke(prev, next, w, op, op);
+                prev = next;
+            }
+        }
+
+        void Leaf(Vector2 start, Vector2 tip, float room, int tint, float a, float bend = 0)
+        {
+            Vector2 along = (tip - start).normalized;
+            if (a < .003f || along.sqrMagnitude < .2f)
+                return;
+            Vector2 p = new Vector2(-along.y, along.x);
+            var center = start;
+            for (int i = 1; i <= 9; i++)
+            {
+                float h = i / 9f, val = Mathf.Sin(h * 3.14159f);
+                Vector2 next = Vector2.Lerp(start, tip, h) + p * val * bend;
+                float wid = val * room, prior = Mathf.Sin((i - 1) * 3.14159f / 9f) * room;
+                var c = Tint(0xffdd98, 0xfff6c8, .4f + h * .6f, a);
+                var dark = Tint(0x602916, tint, h * .66f, a);
+                var light = Tint(tint, 0xffeba9, h * .73f, a);
+                Band(center - p * prior, center, next - p * wid, next, dark, c, dark, c);
+                Band(center, center + p * prior, next, next + p * wid, dark, light, dark, light);
+                center = next;
+            }
+        }
+
+        void Embers(Vector2 center, float t, float a, float radius, int tint, int salt, int n)
+        {
+            if (a < .005f)
+                return;
+            for (int i = 0; i < n; i++)
+            {
+                int u = i * 41 + salt;
+                float q = (t - RandomUnit(u) * .35f) / (.63f + RandomUnit(u + 2) * .78f);
+                if (q <= 0 || q >= 1)
+                    continue;
+                float power = a * Smooth(0, .26f, q) * (1 - Smooth(.48f, 1, q));
+                float angle = (RandomUnit(u + 7) - .5f) * 2.54f;
+                float speed = radius * (.50f + .77f * RandomUnit(u + 9)), p = 1 - (1 - q) * (1 - q);
+                float x = center.x + Mathf.Sin(angle) * p * speed + Mathf.Sin(q * 9 + u) * 2f;
+                float y = center.y + (speed * Mathf.Cos(angle) * .47f * (q * q) + 24 * q);
+                float m = .46f + RandomUnit(u + 1) * 1.035f;
+                Bloom(x, y, m * 6.71f, m * 5.78f, Ink(tint, .48f * power), 10);
+                Gem(x, y, m * .85f, m * 1.27f, Tint(tint, 0xffffff, .78f, power), Ink(tint, power));
+                if (i % 10 == 9)
+                    Glint(x, y, m * .39f, power, tint);
+            }
+        }
+
+        void Sword(float x, float y, float angle, float scale, float a, int tint, bool cracked = false, float snap = 0)
+        {
+            if (a <= .002f)
+                return;
+            float c = Mathf.Cos(angle), s = Mathf.Sin(angle);
+            Vector2 P(float u, float v) => new Vector2(x + (c * u - s * v) * scale, y + (s * u + c * v) * scale);
+            void Strip(float b, float e, float r, float top, int l, int mid, int right)
+            {
+                Band(P(-r, b), P(0, b), P(-top, e), P(0, e), Ink(l, a), Ink(mid, a), Ink(l, a), Ink(mid, a));
+                Band(P(0, b), P(r, b), P(0, e), P(top, e), Ink(right, a), Ink(0xffecb4, a), Ink(right, a), Ink(0xffecb4, a));
+            }
+
+            var border = Ink(0x522913, a);
+            var gold = Ink(0xffcd72, a);
+            Stroke(P(0, 23), P(0, cracked ? -11 : -21), 9.12f * scale, border, border);
+            Strip(11, -11, 4.37f, 3.65f, 0xc9a066, 0xfff8d1, tint);
+            if (!cracked)
+            {
+                Strip(-11, -21, 3.65f, 3.19f, 0xc9a066, 0xfff8d1, tint);
+                Strip(-21, -30, 3.19f, .01f, 0xc9a066, 0xfff8d1, tint);
+            }
+            else
+            {
+                var drift = new Vector2(snap * 7, snap * 16);
+                int idx = Vertex(P(-3.65f, -13) + drift, Ink(0xecceaa, a * (1 - snap)));
+                Vertex(P(3.6f, -15) + drift, Ink(tint, a * (1 - snap)));
+                Vertex(P(0, -30) + drift, Ink(0xffdfc0, a * (1 - snap)));
+                Triangle(idx, idx + 1, idx + 2);
+            }
+
+            Strip(23, 11, 2.4f, 2.9f, 0x955224, 0xe3a260, 0x652b17);
+            for (int j = 0; j < 3; j++)
+                Stroke(P(-2.69f, 14 + j * 3), P(2.73f, 13 + j * 3), scale * 1.08f, gold, border);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Leaf(P(0, 10), P(12 * side, 6), scale * 2.28f, 0xffb741, a, side * 1.51f * scale);
+                var b = P(11 * side, 6);
+                Gem(b.x, b.y, 2.26f * scale, 2.66f * scale, Ink(0xffecad, a), Ink(0xb25816, a));
+            }
+
+            var gem = P(0, 10);
+            Gem(gem.x, gem.y, 5 * scale, 4.6f * scale, gold, border);
+            Gem(gem.x, gem.y, 2.4f * scale, 2.7f * scale, Ink(0xffffff, a), Ink(tint, a));
+            var orb = P(0, 25);
+            Gem(orb.x, orb.y, 3.7f * scale, 4.2f * scale, gold, border);
         }
     }
 }

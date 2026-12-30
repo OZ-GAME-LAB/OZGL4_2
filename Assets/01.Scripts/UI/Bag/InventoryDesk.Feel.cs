@@ -42,7 +42,7 @@ namespace GameLab.UI
             if(lastMaterial==category && now-lastTurn<.055f)return;
             lastTurn=now;
             lastMaterial=category;
-            PlayBag(sounds?sounds.turn.For(category):null,Show.root.style.sounds.select);
+            PlayBag(sounds?sounds.turn.For(category):null,Show.root.style.sounds.select,category==ItemCategory.Consumable?1.17f:1f);
         }
 
         // Scale artwork only. Hit boxes, drag offsets and the shape used by the grid stay fixed.

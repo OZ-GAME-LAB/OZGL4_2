@@ -30,6 +30,9 @@ public sealed class SpellbladeActor : MonoBehaviour
     static readonly int Idle = Animator.StringToHash("Idle");
     Animator actor;
     Transform hips, forearm, drawWrist, shoulder, bowShoulder, bowElbow, bowWrist;
+    Transform head;
+    Quaternion gaze;
+    bool hasGaze;
     static readonly int Fall = Animator.StringToHash("Die");
     static readonly int Slash = Animator.StringToHash("Attack");
     static readonly int Magic = Animator.StringToHash("AttackMagic");
@@ -47,8 +50,18 @@ public sealed class SpellbladeActor : MonoBehaviour
     Transform selected;
     Quaternion neutral, turnFrom, turnTo;
     float turnTime, turnLength;
+    float aimLead;
     bool focused;
     float toeAngleL, toeAngleR, stepL, stepR, weightShift;
+    Vector2 plantedTurn, priorLift;
+    float priorShift;
+
+    void RememberFeet()
+    {
+        plantedTurn = new Vector2(toeAngleL, toeAngleR);
+        priorLift = new Vector2(stepL, stepR);
+        priorShift = weightShift;
+    }
 
     internal bool HasFocus => focused && selected;
 
@@ -61,7 +74,7 @@ public sealed class SpellbladeActor : MonoBehaviour
             if (focused && !mover) host.transform.rotation = neutral;
             focused = false;
             turnLength = 0;
-            toeAngleL = toeAngleR = stepL = stepR = 0f;
+            toeAngleL = toeAngleR = stepL = stepR = weightShift = 0f;
             return;
         }
         if (!focused) neutral = host.transform.rotation;
@@ -76,11 +89,13 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (!selected || !host) return;
         var aim = Vector3.ProjectOnPlane(selected.position - host.transform.position,Vector3.up);
         if (aim.sqrMagnitude < .01f) return;
+        RememberFeet();
         turnFrom = host.transform.rotation;
         turnTo = Quaternion.LookRotation(aim);
         turnTime = 0;
         float delta = Quaternion.Angle(turnFrom,turnTo);
-        turnLength = delta < .1f ? 0f : Mathf.Clamp(.137f + delta*.0047f, .18f, .46f);
+        turnLength = delta < .1f ? (plantedTurn.sqrMagnitude > .04f ? .124f : 0f)
+            : Mathf.Clamp(.137f + delta*.0047f, .18f, .46f);
     }
 
     // 축발을 먼저 고정하고, 반대 발이 체중을 받은 다음에 따라 돌린다.
@@ -90,23 +105,51 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (!host || turnLength <= 0) return;
         turnTime += Time.deltaTime;
         float t = Mathf.Clamp01(turnTime/turnLength);
+        if (mover)
+        {
+            // 공격을 시작해도 들었던 발이 한 프레임에 떨어지지 않도록 한다.
+            float hold = 1 - Ramp(0, 1, t);
+            stepL = priorLift.x * hold;
+            stepR = priorLift.y * hold;
+            weightShift = priorShift * hold;
+            toeAngleL = plantedTurn.x * hold;
+            toeAngleR = plantedTurn.y * hold;
+            if (t >= 1) turnLength = 0;
+            return;
+        }
         var angle = Mathf.DeltaAngle(turnFrom.eulerAngles.y,turnTo.eulerAngles.y);
         float body = Ramp(.025f,.975f,t);
         host.transform.rotation = Quaternion.Slerp(turnFrom,turnTo,body);
         float lead = Ramp(0,.57f,t), trail = Ramp(.43f,1f,t);
         float lift = Mathf.Min(.034f,.00126f*Mathf.Abs(angle));
-        weightShift = .69f * lift * Mathf.Sin(Mathf.PI*t);
+        // 반대쪽 적을 눌렀을 때 각 발이 원래 딛고 있던 방향에서 차례로 회전한다.
+        float remain = 1 - Ramp(0, .108f, turnTime);
+        weightShift = Mathf.Max(priorShift * remain, .69f * lift * Mathf.Sin(Mathf.PI*t));
         float l = angle>0 ? trail : lead, r = angle>0 ? lead : trail;
-        stepL = lift*Mathf.Pow(4*l*(1-l), 1.55f);
-        stepR = lift*Mathf.Pow(4*r*(1-r), 1.55f);
-        toeAngleL = angle*(l-body);
-        toeAngleR = angle*(r-body);
+        float liftL = Mathf.Min(.034f, .00126f * Mathf.Abs(angle - plantedTurn.x));
+        float liftR = Mathf.Min(.034f, .00126f * Mathf.Abs(angle - plantedTurn.y));
+        stepL = Mathf.Max(priorLift.x * remain, liftL * Mathf.Pow(4*l*(1-l), 1.55f));
+        stepR = Mathf.Max(priorLift.y * remain, liftR * Mathf.Pow(4*r*(1-r), 1.55f));
+        toeAngleL = angle*(l-body) + plantedTurn.x * (1-l);
+        toeAngleR = angle*(r-body) + plantedTurn.y * (1-r);
         if (t>=1) turnLength=0;
     }
 
     internal void StartStep(Transform root, Vector3 destination, Quaternion direction)
     {
-        turnLength = 0;
+        aimLead = 0;
+        if (turnLength > 0)
+        {
+            // 다음 적을 보던 도중 활이나 주문으로 바뀌면 돌던 방향만 이어받는다.
+            float remaining = Mathf.DeltaAngle(root.eulerAngles.y, direction.eulerAngles.y);
+            float angle = Mathf.DeltaAngle(turnFrom.eulerAngles.y, turnTo.eulerAngles.y);
+            float u = Mathf.InverseLerp(.025f, .975f, turnTime / turnLength);
+            if (Mathf.Abs(remaining) > 1 && angle * remaining > 0)
+                aimLead = Mathf.Min(14, 6 * u * (1 - u) * angle / (.95f * turnLength * remaining));
+            RememberFeet();
+            turnTime = 0;
+            turnLength = .106f;
+        }
         mover = root;
         origin = root.position;
         contact = destination;
@@ -173,6 +216,16 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (!mover) return;
         float stride = FacingStep(state,t);
         float orient = state == Ranged ? Ramp(.021f,.30f,t) : Ramp(.012f,.288f,t);
+        if (aimLead > 0 && orient < 1)
+        {
+            float lead = .36f * (1 - Mathf.Exp(-aimLead * turnTime / .36f));
+            float early = lead * (1 - orient) * (1 - orient);
+            // 상체가 먼저 돌아가는 동안 양발은 원래 발자국에서 출발한다.
+            float pivot = early * (1 - stride) * Mathf.DeltaAngle(facing.eulerAngles.y, aimRotation.eulerAngles.y);
+            toeAngleL -= pivot;
+            toeAngleR -= pivot;
+            orient += early;
+        }
         var turn = Quaternion.Slerp(facing, aimRotation, orient);
         var offset = new Vector3(RearToe.x, 0, RearToe.y) * transform.lossyScale.y;
         var anchor = origin + facing * offset;
@@ -186,7 +239,11 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (pacing && actor) actor.speed = baseSpeed;
         pacing = false;
     }
-    void OnDisable() => StopTempo();
+    void OnDisable()
+    {
+        hasGaze = false;
+        StopTempo();
+    }
 
     internal bool ReturningToIdle
     {
@@ -267,6 +324,7 @@ public sealed class SpellbladeActor : MonoBehaviour
         rightFoot = new Foot(actor,false);
         effects = GetComponent<SpellbladeEffects>();
         hips = actor.GetBoneTransform(HumanBodyBones.Hips);
+        head = actor.GetBoneTransform(HumanBodyBones.Head);
         forearm = actor.GetBoneTransform(HumanBodyBones.RightLowerArm);
         shoulder = actor.GetBoneTransform(HumanBodyBones.RightUpperArm);
         bowShoulder = actor.GetBoneTransform(HumanBodyBones.LeftUpperArm);
@@ -454,6 +512,8 @@ public sealed class SpellbladeActor : MonoBehaviour
         var right = RearToe;
         float pin = key == Idle || key == Opening || key == Victory || key == ShieldUse || key == Buff || key == Magic ||
             key == GuardReady || key == GuardHit || key == GuardBreak || key == Hit ? 1 : 0;
+        // 첫발이 바닥을 떠날 때까지 회전 중 디뎠던 발자국을 천천히 놓는다.
+        if (melee && turnLength > 0) pin = 1 - Ramp(.008f, .068f, t);
         float liftL = 0;
         if (key == Ranged)
         {
@@ -624,6 +684,17 @@ public sealed class SpellbladeActor : MonoBehaviour
         if (key == Idle && from.shortNameHash == Slash)
             recoil = 1 - Ramp(.10f, .79f, actor.GetAnimatorTransitionInfo(0).normalizedTime);
         Pose(key, state.normalizedTime, style, recoil);
+        if (head && chest)
+        {
+            // 몸통은 맞는 즉시 움직이고 고개가 꺾이는 첫 박만 나누어 받는다.
+            if (hasGaze && key == Hit && state.normalizedTime < .33f && Time.deltaTime > 0)
+            {
+                var carry = Mathf.Pow(.57f, 60 * Time.deltaTime) * (1 - Ramp(.1f, .33f, state.normalizedTime));
+                head.rotation = Quaternion.Slerp(head.rotation, chest.rotation * gaze, carry);
+            }
+            gaze = Quaternion.Inverse(chest.rotation) * head.rotation;
+            hasGaze = true;
+        }
         if (!effects) return;
         effects.Reaction(key);
         effects.UpdateBarrier(key == ShieldUse, state.normalizedTime);

@@ -57,7 +57,7 @@ namespace GameLab.UI
             bool projectile=d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow;
             var hit=(drawTip || projectile) && enemy!=null && !enemy.IsDead && (ItemLinks.Direct(item)||d.Effect==EffectKey.Pierce)
                 ?pack.Predict(item,slot):null;
-            if(projectile || d.Effect==EffectKey.Gate)PrepareShots(item,pack,slot,hit);
+            if(projectile || d.Effect==EffectKey.Gate || d.id is 13021 or ItemLinks.PrismId)PrepareShots(item,pack,slot,hit);
             PrepareRelay(item,pack,slot,prediction);
             if(!drawTip)return;
             if(relay!=null){RelayTip(entry);return;}
@@ -66,10 +66,27 @@ namespace GameLab.UI
                 (plan.steps.Count==0 && plan.cost==0) ? -1 : plan.cost;
             forecast.Begin(entry,item,mana);
             ReactionRows(projected);
+            // 직접 누를 수 없는 장비의 발동 방법 안내
+            if (pack.CoreOnly(item)) forecast.Row("맥동 코어로만 발동");
+            if (pack.IsBerserker && d.FamilyId==11007)
+                forecast.Rule.text=item.Enhancement>0
+                    ? "쌓은 분노를 모두 씁니다.\n한 칸당 피해 +10% (최소 2).\n3칸을 쓰면 1칸이 남습니다."
+                    : "쌓은 분노를 모두 씁니다.\n한 칸당 피해 +10% (최소 2).\n3칸을 쓰면 마나 1을 돌려받습니다.";
 
             if(plan==null)
             {
                 Passive(item,pack,slot);
+                return;
+            }
+            if(hit!=null && d.id==11024 && pack.StonesReady){
+                for(int i=1;i<=3;i++){
+                    var pair=BattlePack.Stone(i);
+                    var result=prediction.Outcomes.FirstOrDefault(o=>o.StoneRoll==i && o.StoneUsed);
+                    var name=i==1?"파랑":i==2?"금빛":"빨강";
+                    string number=result!=null?$"피해 {result.Targets[slot].Damage}":$"기본 {pair.power+item.Enhancement}";
+                    forecast.Row($"{name}  1/3",$"{number} · 그로기 {pair.stagger}");
+                }
+                forecast.FinishBody();
                 return;
             }
             if(hit!=null && d.category==ItemCategory.Weapon)Weapon(item,pack,hit,slot);
@@ -94,6 +111,8 @@ namespace GameLab.UI
                     foreach(var step in plan.steps.Take(visible))
                         forecast.Row(step.Record.displayName,"연결됨",Badge(step),true);
                     if(count>visible)forecast.Row($"외 {count-visible}개");
+                    // 발동할 수 있는 장비가 없으면 모자란 마나를 알려 준다.
+                    if(count==0){forecast.End(plan.error,"",true,true);return;}
                     forecast.FinishBody();
                 }
                 return;
@@ -145,12 +164,49 @@ namespace GameLab.UI
             string stat=d.Effect switch {
                 EffectKey.WindBow=>$"빈칸 {hit.path.open}개  <color=#FFDB98>+{hit.path.open}</color>",
                 EffectKey.Censer=>pack.Condition(slot).Burn>0?"화상 추가 발동":"화상 없음",
-                _ when d.id==11007=>$"분노 {pack.Rage(item)} / 3",
+                _ when d.FamilyId==11007=>$"분노 {pack.Rage(item)} / 3",
                 _ when hit.stagger>0=>$"그로기 +{hit.stagger}",
                 _=>""
             };
+            var beat=hit.beat;
+            switch(d.id){
+                case 11018: power=beat.face+item.Enhancement;
+                    if(pack.CanFlip)forecast.Row("다른 무기로 먼저 맞히면",$"피해 {10-beat.face+item.Enhancement}");
+                    break;
+                case 11019:forecast.Row(beat.cut==null?"날 사이가 비어 있음":beat.cut.Record.displayName,beat.cut==null?"절단 없음":"절단 시 피해 +8");break;
+                case 11020:if(beat.bonus>0)forecast.Row("이번 턴 첫 타","피해 +4");break;
+                case 11023:if(beat.burn>0)forecast.Row("약화에 불붙이기",$"화상 {beat.burn} · 2턴");break;
+                case 11025:
+                    if(beat.firstMeal)forecast.Row("마지막 먹이",beat.meal switch {
+                        ItemCategory.Weapon=>"무기 · 피해 +3",ItemCategory.Armor=>"방어구 · 방어도 +3",
+                        ItemCategory.Gem=>"보석 · 그로기 +2",null=>"없음 · 피해 +1",_=>"약화 2 · 1턴"
+                    });
+                    break;
+                case 11026:if(beat.block>0)forecast.Row("마지막 마나","방어도 +4");break;
+                case 11027:forecast.Row($"벽에 닿은 칸 {beat.layers}개",$"피해 +{beat.layers}");break;
+                case 11029:if(beat.splinter>0)forecast.Row("양옆 적",$"각각 피해 {beat.splinter}");break;
+                case 11030:forecast.Row($"잔열 {beat.layers}겹",$"피해 +{beat.layers*2}");break;
+                case 11031:forecast.Row($"반격 {beat.layers}겹",$"피해 +{beat.layers*2}");break;
+                case 11034:
+                    var dice=beat.dice;
+                    power=dice.Power+item.Enhancement;
+                    forecast.Row($"빨강 {dice.red} · 상아 {dice.ivory}",$"{dice.Name}  {dice.Power} ÷ {dice.Mana} = {dice.Power/(float)dice.Mana:0.##}");
+                    break;
+            }
             forecast.Row($"기본 피해 {power}",stat);
             bool lethal=hit.damage>=battle.Enemies[slot].Hp;
+            if (hit.traitDamage>0)
+                forecast.Row(hit.furyUsed>0?$"끓는 피  {hit.furyUsed}칸":pack.TraitName,$"피해 +{hit.traitDamage}");
+            if (hit.traitStagger>0) forecast.Row(pack.TraitName,$"그로기 +{hit.traitStagger} 포함");
+            if (hit.ignoreGuard>0 && !hit.pierce) forecast.Row("틈새 베기",$"방어 {hit.ignoreGuard}% 무시");
+            if (hit.traitArmor>0) forecast.Row("연속 교대",$"방어도 +{hit.traitArmor}");
+            if (projected!=null && pack.IsSuccubus && projected.Block>player.CurrentBlock)
+                forecast.Row("핏빛 장막",$"방어도 +{projected.Block-player.CurrentBlock}");
+            if (hit.spellBonus) forecast.Row("마력 공명","그로기 +2 포함");
+            if (projected!=null && projected.Hp>player.CurrentHp)
+                forecast.Row("피의 갈증",$"체력 +{projected.Hp-player.CurrentHp}");
+            if (projected!=null && !item.Awakened && (hit.traitDamage>0 || hit.traitStagger>0))
+                forecast.Row(hit.furyUsed==3?"마나 1 회복 후":"남은 마나",$"{player.CurrentMp} → {projected.Mp}");
             if(hit.resonates)forecast.Row("울림 발동","그로기 +2 포함");
             if(d.id==11016)
             {
@@ -175,7 +231,7 @@ namespace GameLab.UI
             if(item.Awakened)
             {
                 int mp=player.CurrentMp;
-                if(mp>0)forecast.Row(mp>=Gauntlet.SnapMana?"강화 공격":"일반 공격",$"마나 {mp} → 0");
+                if(mp>0)forecast.Row(mp>=Gauntlet.SnapMana?"강화 공격":"일반 공격",$"마나 {mp} → {projected?.Mp??0}");
             }
             else if(d.id==Gauntlet.Id)
             {
@@ -188,7 +244,7 @@ namespace GameLab.UI
             }
             if(hit.bowBonus)forecast.Row("첫 사격 강화","피해 +2");
             if(hit.combo)forecast.Row("연속 베기",item.Enhancement>0?"피해 +4":"피해 +2");
-            if(pack.Echo>0 && !ItemLinks.LeavesEcho(item))forecast.Row($"여운 {pack.Echo}겹",$"피해 +{pack.Echo*3}");
+            if(pack.Echo>0 && !ItemLinks.LeavesEcho(item))forecast.Row($"여운 {pack.Echo}겹",$"피해 +{pack.EchoDamage}");
             Links(hit.links);
             Links(spentLinks,true);
             if(ItemLinks.LeavesEcho(item))
@@ -197,8 +253,8 @@ namespace GameLab.UI
                 if(pearl!=null)forecast.Row("메아리 진주 연계",$"여운 {pack.Echo} / 3",Badge(pearl),true);
             }
             var condition=pack.Condition(slot);
-            if(condition.Exposed)forecast.Row("그로기 상태","피해 ×1.5");
-            else if(!lethal && condition.Stagger+hit.TotalStagger>=10)forecast.Row("그로기 발동","다음 행동 차단");
+            if(condition.Exposed)forecast.Row("기절 상태","피해 ×1.5");
+            else if(!lethal && condition.Stagger+hit.TotalStagger>=10)forecast.Row("기절","다음 행동 차단");
             int reflect=source.ActiveEffects(slot).reflect*hit.damage/100;
             if(reflect>0 && hit.damage<battle.Enemies[selected].Hp)
                 forecast.Row("반사 피해",$"<color=#FFAC8D>{Mathf.Max(0,reflect-player.CurrentBlock)}</color>");
@@ -223,6 +279,12 @@ namespace GameLab.UI
                     forecast.Row(label,"이번 턴 사용함",Badge(first));
                     continue;
                 }
+                string linked=first.Record.id switch {
+                    11021=>"여진 피해 +4",13015=>"마나 −1",13016 or 13021=>"그로기 +2 포함",
+                    13017=>"잔열 +1",13019=>"다음 턴 여운 +1",13020=>"피해 +4",13024=>"피해 +3",
+                    ItemLinks.PrismId=>"직각 굴절",_=>null
+                };
+                if(linked!=null){forecast.Row(label,linked,Badge(first),true);continue;}
                 int bonus=group.Sum(i=>InventoryActions.BaseAmount(i));
                 if(first.Record.Effect==EffectKey.WedgeAmber)
                 {
@@ -262,6 +324,11 @@ namespace GameLab.UI
                 case EffectKey.Moonwell:forecast.End("턴당 마나 회복",$"+{pack.ManaRefill}");return;
                 case EffectKey.Feather:forecast.End("첫 피격",ItemLinks.HasSpace(bag,item)?$"방어도 +{d.value}":"인접 빈칸 필요");return;
             }
+            if(d.id==ItemLinks.PrismId || d.id==13021){
+                if(shots.Count>0)forecast.Row(shots[0].weapon.Record.displayName,d.id==13021?"그로기 +2":"경로 전환");
+                forecast.End(d.id==ItemLinks.PrismId?"굴절 경로":"변환된 화살",pack.UsedLink(d.id)?"이번 턴 사용함":shots.Count==0?"연결 안 됨":$"{shots.Count}개 연결");
+                return;
+            }
             if(d.id==Gauntlet.FadedShard){forecast.End("보석 조각","효과 없음");return;}
             if(d.category==ItemCategory.Gem)
             {
@@ -269,6 +336,14 @@ namespace GameLab.UI
                 if(links.Count>0)forecast.Row(string.Join("  ·  ",links.Take(3).Select(i=>i.Record.displayName))+
                     (links.Count>3?$" 외 {links.Count-3}개":""));
                 if(d.Effect==EffectKey.TwinRuby){TwinStatus(item,pack);return;}
+                if(d.id is 13015 or 13016 or 13017 or 13019 or 13020 or 13024){
+                    string bonus=d.id switch{
+                        13015=>"마나 −1",13016=>"그로기 +2",13017=>"잔열 +1",13019=>"여운 +1",13020=>"피해 +4",_=>"피해 +3"
+                    };
+                    string state=pack.Charged(item)?"충전됨":pack.UsedLink(d.id)?"이번 턴 사용함":links.Count==0?"연결 안 됨":"조건 대기";
+                    forecast.End(state,bonus);
+                    return;
+                }
                 int picks=links.Count(i=>BattlePack.Repeats(i,item));
                 if(picks>0)
                 {

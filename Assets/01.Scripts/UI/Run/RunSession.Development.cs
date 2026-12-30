@@ -1,4 +1,5 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+using OZGL4.Growth;
 using System;
 using Dungeon;
 using OZGL4.BattleCore;
@@ -18,7 +19,6 @@ namespace GameLab.UI
         GameObject tools;
         int toolPage;
         float? normalSpeed;
-        ThreadWallet practiceThreads;
         BagStory mutedStory;
         bool silentStart;
         string notice;
@@ -56,12 +56,44 @@ namespace GameLab.UI
             normalSpeed = null;
         }
 
-        void Practice()
+        void Practice() => Payments.Practice();
+
+#if UNITY_EDITOR
+        public enum UiTest { Threads, Map, Road, Shop, Rest, Journal }
+        public static string RoadLabel(int index) => RoadView.TitleOf((RoadKind)index);
+
+        // 본편 UI 관리 재생에서만 기존 연습 기능과 방문 절차를 사용한다.
+        public void PreviewUi(UiTest test, int index = 0)
         {
-            if (practiceThreads == null)
-                practiceThreads = new ThreadWallet("", _ => { });
-            Threads = practiceThreads;
+            if (!OZGL4.Save.RunSaveFile.Isolated ||
+                UnityEditor.SessionState.GetString("GameLab.UI.Management.Live", "") != OZGL4.Save.RunSaveFile.SaveDirectory ||
+                !CanTest()) return;
+            if (Route == "title")
+            {
+                if (test == UiTest.Road && index >= 1 && index <= 6 && TryGetComponent<UnknownRoad>(out var road))
+                    TestRoad(road, (RoadKind)index);
+                else if (test == UiTest.Threads)
+                {
+                    Practice();
+                    Threads.Reward(Guid.NewGuid().ToString("N"), 1, false, 100);
+                }
+                else if (test == UiTest.Map)
+                {
+                    Practice();
+                    if (BeginEndless(default))
+                    {
+                        Wallet.Deposit(650);
+                        Status();
+                    }
+                }
+                return;
+            }
+            if (Route != "map" || !Endless || finishRoom != null) return;
+            if (test == UiTest.Journal) OpenJournal();
+            else if (test == UiTest.Shop) EnterShop(null, () => { });
+            else if (test == UiTest.Rest) EnterRest(null, 25, () => player.Heal(restAmount), () => { });
         }
+#endif
 
         void SetSpeed(int speed)
         {
@@ -102,6 +134,14 @@ namespace GameLab.UI
         {
             for (int i = 0; i < 32 && fighting && battle.Phase == BattlePhase.PlayerTurn; i++)
                 if (!battle.UseItem(new BattleItemEffect(0, 100000), battle.DefaultTargetSlot, out _)) break;
+        }
+
+        // 현재 마나를 amount 만큼 늘린다. 최대 마나가 모자라면 모자란 만큼만 최대 마나도 늘린다
+        void AddMana(int amount)
+        {
+            player.IncreaseMaxMp(player.CurrentMp + amount - player.MaxMp);
+            player.RestoreMp(amount);
+            notice = "마나   "+player.CurrentMp+" / "+player.MaxMp;
         }
 
         // 개발용 오버레이. 게임과 같은 모달 스택으로 하단 입력 차단.
@@ -180,11 +220,14 @@ namespace GameLab.UI
                 notice = "연습용 재봉실   "+Threads.Balance+"개";
             },true,true);
             Key(8,"닫기",()=>{},true,false,false);
-#if UNITY_EDITOR
-            if (atTitle && Root.popupLayer.GetComponentInChildren<MemoryLoom>(true) is MemoryLoom loom && loom.IsExample)
-                Key(9,"해금 목록 예시",()=>loom.PreviewUnlocks());
-#endif
             if (atTitle) Key(10,"무한 모드 준비 테스트",()=>BeginEndless(new AdventurePreparation(3,3,true)));
+            // 전투 중 마나 늘리기. 가득 차 있으면 최대 마나도 한계(MaxMpLimit)까지 함께 늘린다
+            if (fighting)
+            {
+                bool canAddMana = player.CurrentMp < player.MaxMpLimit;
+                Key(9,"마나 +1",()=>AddMana(1),canAddMana,true);
+                Key(10,"마나 "+player.MaxMpLimit+"까지 채우기",()=>AddMana(player.MaxMpLimit-player.CurrentMp),canAddMana,true);
+            }
             if (onMap)
             {
                 var entries = ui.inventory.library.entries;

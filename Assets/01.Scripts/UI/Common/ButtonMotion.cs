@@ -20,7 +20,7 @@ namespace GameLab.UI
         bool hot, down, decorated, primary, danger, reduced;
         float fromHot, fromDown, hover, press, changed, entered, hit;
         float fired = float.NegativeInfinity;
-        float offset;
+        float restY;
         float lastY;
         public Vector2 Scale { get; private set; } = Vector2.one;
         public float Lift { get; private set; }
@@ -139,15 +139,18 @@ namespace GameLab.UI
         void Move(Vector2 scale,float lift)
         {
             if(Scale==scale && Lift==lift)return;
+            bool wasLifted=Lift!=0;
             Scale=scale;Lift=lift;
             if(surface && face)face.SetVerticesDirty();
             if(!moving)return;
             moving.localScale=new Vector3(scale.x,scale.y,1);
-            // Layout may have re-centred the plate since the previous frame.
+            // Keep the layout's resting position. A stretched RectTransform can round a write,
+            // so compare against the value Unity actually kept before accepting a new layout.
             var p=moving.anchoredPosition;
-            if(Mathf.Approximately(p.y,lastY))p.y-=offset;
-            offset=lift;p.y+=offset;lastY=p.y;
+            if(!wasLifted || !Mathf.Approximately(p.y,lastY))restY=p.y;
+            p.y=restY+lift;
             moving.anchoredPosition=p;
+            lastY=moving.anchoredPosition.y;
         }
     }
 }

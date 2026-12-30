@@ -54,10 +54,25 @@ namespace GameLab.UI
         void DrawRelay(VertexHelper vh,float t)
         {
             var icon=source.icon.rectTransform;
-            bool blade=gesture==Gesture.Blade;
+            bool blade=gesture==Gesture.Blade && Id is not (11019 or 11034);
             var path=blade ? new WeaponPath(rectTransform,icon,localGrip,localEdge,entry.cells!=null) : default;
             var at=blade ? path.Point(Contact) : (Vector2)rectTransform.InverseTransformPoint(icon.position);
             float strength=1/Sqrt(1+.32f*(gems.Count-1));
+            if(Id==11034){
+                // 보석과 사슬만 잇는다. 원형 점멸이 주사위와 위아래 칸을 덮지 않게 한다.
+                foreach(var gem in gems){
+                    var a=signature.discount?gem.origin:at;
+                    var b=signature.discount?at:gem.origin;
+                    var ink=Color.Lerp(gem.color,ivoryLight,.4f);
+                    float head=Step(.024f,.21f,t),tail=Step(.133f,.36f,t);
+                    float lit=Peak(.008f,.156f,.388f,t)*strength;
+                    var bow=Vector2.up*(pitch*.09f);
+                    if(head>tail+.01f)Thread(vh,a,b,bow,tail,head,t,ink,lit*.83f,true);
+                    Star(vh,Bend(a,b,bow,head),pitch*.118f,pearl,lit,29);
+                    Halo(vh,gem.origin,pitch*.33f,ink,lit*.52f);
+                }
+                return;
+            }
             for(int i=0;i<gems.Count;i++){
                 var gem=gems[i];
                 DrawBond(vh,gem.origin,at,t-.012f*Min(2,i),gem.color,strength);

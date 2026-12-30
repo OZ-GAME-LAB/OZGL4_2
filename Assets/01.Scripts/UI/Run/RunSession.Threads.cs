@@ -1,4 +1,4 @@
-using System;
+using OZGL4.Growth;
 using System.Collections.Generic;
 using Dungeon;
 using OZGL4.BattleCore;
@@ -8,21 +8,12 @@ namespace GameLab.UI
 {
     public sealed partial class RunSession
     {
-        [Header("무한 모드 재봉실 · 층 완료 1개 외 추가 지급")]
-        [SerializeField] Vector2Int eventExtra = new(0, 1), eliteExtra = new(2, 4),
-            midBossExtra = new(3, 4), finalBossExtra = new(6, 7);
-        [SerializeField] Vector2Int firstWin = new(1, 2), secondWin = new(2, 3), thirdWin = new(3, 4);
-        readonly System.Random threadRoll = new();
-        ThreadJournal journal;
-        int awardedLoop;
+        internal RunThreads Payments => rooms.Payments;
+        public ThreadWallet Threads => Payments.Wallet;
+        ThreadJournal journal => Payments.Journal;
         bool redrawEventMap;
-        MapNode arenaNode;
-        float nextSave, nextDeferred;
-        ThreadWallet pendingWallet;
-        readonly Queue<(ThreadJournal record, ThreadWallet wallet)> deferred = new();
         long shownThreads;
         ThreadBadge roundNotice;
-        int arenaVictories;
         int showLoop;
 
         long UnshownThreads()
@@ -54,14 +45,11 @@ namespace GameLab.UI
                 arrival.Play(Root,showLoop,RunMode.EnemyScale);
             showLoop = 0;
         }
-        public ThreadWallet Threads { get; private set; }
-
         void BindThreads()
         {
-            Threads ??= ThreadWallet.Shared;
             map.AvailableChanged += EventCompleted;
             if (!arena) arena = combat.GetComponent<ArenaRun>();
-            if (arena) { arena.CanRecordWins = () => !PracticeRun; arena.FightWon += ArenaWon; arena.Ended += ArenaFinished; }
+            if (arena) { arena.CanRecordWins = CanCountArenaWin; arena.FightWon += ArenaWon; arena.Ended += ArenaFinished; }
         }
 
         void UnbindThreads()
@@ -70,32 +58,32 @@ namespace GameLab.UI
             if (arena) { arena.CanRecordWins = null; arena.FightWon -= ArenaWon; arena.Ended -= ArenaFinished; }
         }
 
-        void NewJournal()
-        {
-            DeferThreads();
-            journal = Endless ? new ThreadJournal() : null;
-            awardedLoop = 0;
-            redrawEventMap = false;
-            arenaNode = null;
-            shownThreads = 0;
-            arenaVictories = 0;
-            showLoop = 0;
-            nextSave = 0;
-        }
+        string openingThreadRun;
+        long? openingThreadCount;
 
-        bool CurrentJournal()
+        void NewJournal(OZGL4.Save.RunSaveData data = null)
         {
-            if (!Endless || journal == null || map.Current == null || map.Data == null || terminal) return false;
-            if (awardedLoop != loop)
+            Payments.Begin(data?.endless ?? Endless, data);
+            // A continued journey may predate this session. Do not infer a starting
+            // balance from earnings when the player may have unlocked an item.
+            if (data == null && journal != null && !PracticeRun && Threads.Available)
             {
-                awardedLoop = loop;
-                arenaNode = null;
-                journal.NextMap();
+                openingThreadRun = journal.RunId;
+                openingThreadCount = Threads.Balance;
             }
-            return true;
+            else if (journal != null && journal.RunId != openingThreadRun)
+            {
+                openingThreadRun = null;
+                openingThreadCount = null;
+            }
+            redrawEventMap = false;
+            shownThreads = journal?.Earned ?? 0;
+            showLoop = 0;
         }
 
-        // 선택지 표시와 전투 시작은 제외. 다음 경로가 열리는 시점만 사용
+        bool CurrentJournal() => Endless && map.Current != null && map.Data != null &&
+            !terminal && Payments.AtLoop(loop);
+
         void EventCompleted(IReadOnlyList<MapNode> paths)
         {
             if (!Endless || !rooms.isActiveAndEnabled || paths.Count == 0 || map.Current?.Type != NodeType.Random ||
@@ -104,106 +92,39 @@ namespace GameLab.UI
             redrawEventMap = ui.Current == "map";
         }
 
-        void SaveThreads()
-        {
-            pendingWallet ??= Threads;
-            journal.Flush(pendingWallet);
-            if (!journal.Pending) pendingWallet = null;
-            if (terminal && report && report.isActiveAndEnabled) report.RefreshTotal(Threads.Balance);
-            nextSave = Time.unscaledTime + 2;
-        }
-
-        // 미지급분은 원래 지갑에만 재시도. 다음 판의 획득량과 분리
-        void DeferThreads()
-        {
-            if (journal?.Pending != true || pendingWallet == null) return;
-            deferred.Enqueue((journal, pendingWallet));
-            pendingWallet = null;
-            journal = null;
-        }
-
         void RetryThreads()
         {
-            if (deferred.Count > 0 && Time.unscaledTime >= nextDeferred)
-            {
-                nextDeferred = Time.unscaledTime + 2;
-                var item = deferred.Dequeue();
-                item.record.Flush(item.wallet);
-                if (item.record.Pending) deferred.Enqueue(item);
-                if (item.wallet == Threads && Endless && journal != null)
-                {
-                    if (terminal && report && report.isActiveAndEnabled) report.RefreshTotal(Threads.Balance);
-                    else if (ui.Current == "map" && Page && !fighting)
-                        PresentBalance(Widget("panel_j-hud_0"), false);
-                }
-            }
+            bool changed = Payments.Retry(Endless);
             if (!Endless || journal == null) return;
             if (redrawEventMap)
             {
                 redrawEventMap = false;
                 if (ui.Current == "map" && !terminal && !Root.HasModal) ui.Show("map");
             }
-            if (!journal.Pending || Time.unscaledTime < nextSave) return;
-            SaveThreads();
-            if (journal.Earned > shownThreads && ui.Current == "map" && Page && !fighting && !terminal)
+            if (!changed) return;
+            if (terminal && report && report.isActiveAndEnabled) report.RefreshTotal(Threads.Balance);
+            else if (ui.Current == "map" && Page && !fighting && !terminal)
                 PresentBalance(Widget("panel_j-hud_0"), false);
         }
-
-        int Roll(Vector2Int range)
-        {
-            int min = Mathf.Clamp(range.x, 0, 1000000);
-            return threadRoll.Next(min, Mathf.Clamp(range.y, min, 1000000) + 1);
-        }
-
-        int ArenaRoll(int wins) => Roll(wins == 1 ? firstWin : wins == 2 ? secondWin : thirdWin);
 
         void ArenaFinished(bool wonArena, int wins)
         {
             bool banked = arena.State == ArenaRun.ArenaState.Retreated && wins > 0 && map.Current?.Type == NodeType.Arena;
-            if ((wonArena || banked) && arenaNode != null && arenaNode == map.Current) AwardFloor();
+            if ((wonArena || banked) && Payments.IsArenaNode(map.Current)) AwardFloor();
         }
+
+        // 누적 승수도 입장 전 지도를 다시 열었을 때 같은 판·회차·경기를 두 번 세지 않는다.
+        bool CanCountArenaWin() => !PracticeRun &&
+            (!Endless || CurrentJournal() && journal.CanCountWin(Floor, arena.Wins));
 
         void ArenaWon(int wins)
         {
-            if (!CurrentJournal() || wins <= 0 || wins > 3) return;
-            arenaNode = map.Current;
-            if (journal.Arena(Floor, wins, () => ArenaRoll(wins)))
-            {
-                arenaVictories++;
-                SaveThreads();
-            }
+            if (CurrentJournal()) Payments.WinArena(map.Current, wins);
         }
 
         void AwardFloor(BattleSetup setup = null)
         {
-            if (!CurrentJournal() || (arena && arena.Running)) return;
-            if (journal.Floor(Floor, () => DrawFloor(setup))) SaveThreads();
-        }
-
-        ThreadGrant DrawFloor(BattleSetup setup)
-        {
-            const int amount = 1;
-            if (map.Current == arenaNode) return new ThreadGrant(ThreadSource.Floor, amount, 0);
-            if (map.Current.Type == NodeType.FinalBoss || setup?.Grade == MonsterGrade.FinalBoss)
-                return new ThreadGrant(ThreadSource.Boss, amount, Roll(finalBossExtra));
-            if (map.Current.Type == NodeType.MidBoss || setup?.Grade == MonsterGrade.MidBoss)
-                return new ThreadGrant(ThreadSource.Boss, amount, Roll(midBossExtra));
-            if (HasElite(setup)) return new ThreadGrant(ThreadSource.Elite, amount, Roll(eliteExtra));
-            if (map.Current.Type == NodeType.Random)
-                return new ThreadGrant(ThreadSource.Event, amount, Roll(eventExtra));
-            return new ThreadGrant(ThreadSource.Floor, amount, 0);
-        }
-
-
-        static bool HasElite(BattleSetup setup)
-        {
-            if (setup?.Grade == MonsterGrade.Elite) return true;
-            var db = DataManager.Instance;
-            if (!db || setup?.Enemies == null) return false;
-            foreach (var enemy in setup.Enemies)
-                if (db.TryGetMonsterRecord(enemy.MonsterId, out var row) && row.grade == MonsterGrade.Elite)
-                    return true;
-            return false;
+            if (CurrentJournal() && (!arena || !arena.Running)) Payments.AwardFloor(map.Current, setup);
         }
     }
 }

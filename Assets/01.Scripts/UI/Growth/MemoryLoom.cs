@@ -1,3 +1,4 @@
+using OZGL4.Growth;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,6 +22,7 @@ namespace GameLab.UI
         {
             public RectTransform root;
             public TMP_Text label,amount;
+            public RawImage icon;
         }
         [Serializable] sealed class Tab
         {
@@ -33,17 +35,20 @@ namespace GameLab.UI
         [SerializeField] CanvasGroup room,confirm,detail;
         [SerializeField] TalkingBag bag;
         [SerializeField] GameObject[] sections=new GameObject[2];
-        [SerializeField] Tab[] tabs=new Tab[3];
+        [SerializeField] Tab[] tabs=new Tab[2];
         [SerializeField] Button back,apply,undo,yes,no,inc,dec;
         [SerializeField] Row[] rows=new Row[8];
-        [SerializeField] TMP_Text wallet,pending,notice,title,question,accept,keep,caption,applyText;
+        [SerializeField] TMP_Text wallet,pending,title,question,accept,keep,caption,applyText;
         [SerializeField] TMP_Text level,namePlate,description,before,after,price,fee;
         [SerializeField] TMP_Text current;
-        [SerializeField] GameObject step,line,cost,homeToast,trial;
+        [SerializeField] GameObject line,cost,homeToast,trial;
         [SerializeField] RawImage patch;
         [SerializeField] TitleRelief weave,twinkle,motes;
         [SerializeField] AudioClip stitch,turn;
         [SerializeField] RectTransform reviewFrame,reviewTop,reviewBottom,reviewCenter;
+        [SerializeField] RawImage needle;
+        [SerializeField] BagTrim reviewGlow;
+        [SerializeField] RoadShade[] needleRays;
         [SerializeField] ReviewEntry[] entries=new ReviewEntry[8];
         [SerializeField] InventoryLibrary library;
         IMemoryGrowth growth;
@@ -53,10 +58,26 @@ namespace GameLab.UI
         [SerializeField] TMP_Text totalPrice;
         float returnedAt = -1;
 
+#if UNITY_EDITOR
+        internal bool IsExample => growth is MemoryDraft;
+#endif
+
+        static readonly Vector2[] iconCenters={
+            new(204,197),new(553,197),new(901,185),new(1257,206),
+            new(203,532),new(558,536),new(904,530),new(1252,539),
+            new(195,871),new(550,870),new(901,865),new(1276,874)
+        };
+        internal static Rect ThreadRegion(int i)
+        {
+            Vector2 center=iconCenters[i];
+            int z=i==2?335:i==6||i==9||i==10?324:318;
+            return new Rect((center.x-z/2f)/1448,1-(center.y+z/2f)/1086,z/1448f,z/1086f);
+        }
+
         void BeginDraft()
         {
             plan=growth.BeginEdit();
-            if(plan!=null && plan.Valid(HasCatalogue))
+            if(plan!=null && plan.Valid(true))
                 for(int i=0;i<applied.Length;i++)applied[i]=plan[i];
             returnedAt=-1;
         }
@@ -90,27 +111,25 @@ namespace GameLab.UI
             if(system==null)throw new ArgumentNullException(nameof(system));
             var view=ForTitle(owner,prefab);
             if(view.room.gameObject.activeSelf && (!ReferenceEquals(view.growth,system) ||
-                !ReferenceEquals(view.unlocks,items??system as IItemUnlocks)))
+                !ReferenceEquals(owner.AccountUnlocks,items??system as IItemUnlocks)))
                 throw new InvalidOperationException("영구 강화 창을 닫은 뒤 연결하세요.");
             view.growth=system;
-            view.unlocks=items??system as IItemUnlocks;
             // GrowthBootstrap replaces Run.Unlocks with its run snapshot after binding.
-            owner.AccountUnlocks=view.unlocks;
-            if(owner.Run)owner.Run.Unlocks=view.unlocks;
+            owner.AccountUnlocks=items??system as IItemUnlocks;
+            if(owner.Run)owner.Run.Unlocks=owner.AccountUnlocks;
             return view;
         }
 
         void Init(UiShowcase owner)
         {
             ui=owner;
-            InitCatalogue();
             Listen(back,GoBack);
             Listen(undo,()=>{
                 if(!Change(new MemoryEdit(MemoryAction.Reset)))return;
                 Root.PlayButton();PresentBag();Refresh(false);
             });
             Listen(apply,()=>Ask(false));
-            Listen(no,()=>{Root.PlayButton();Root.CloseModal();});
+            Listen(no,Root.DismissModal);
             Listen(yes,Finish);
             Listen(inc,()=>Step(true));Listen(dec,()=>Step(false));
             for(int k=0;k<tabs.Length;k++){
@@ -121,7 +140,7 @@ namespace GameLab.UI
                 int i=k;
                 rows[k].name.text = MemoryText.Names[i];
                 Listen(rows[k].pick,()=>{
-                    if(i==selected || ShowingItems)return;
+                    if(i==selected)return;
                     Root.PlayButton(turn);
                     lastPick[tab]=i;
                     selected=i;
@@ -134,7 +153,7 @@ namespace GameLab.UI
         {
             if(submitting || Root.NavigationScope!=room.transform)return;
             if(plan!=null && plan.Dirty){Ask(true);return;}
-            CancelEdit();Root.PlayButton();Root.CloseModal();
+            CancelEdit();Root.DismissModal();
         }
 
         void CancelEdit()
@@ -169,15 +188,14 @@ namespace GameLab.UI
                     CancelEdit();Toast("강화 정보를 불러오지 못했습니다.");return;
                 }
             }
-            pageIndex=pendingItem=0;
             homeToast.SetActive(false);
             lastPick[0]=0;lastPick[1]=3;
             trial.SetActive(false);
 #if UNITY_EDITOR
             trial.SetActive(IsExample);
 #endif
-            Root.PlayButton();
-            Root.PlayAccent(turn,.55f);
+            if(turn)Root.PlayContact(turn,.74f);
+            else Root.PlayButton();
             Root.OpenModal(room.gameObject,back.gameObject,GoBack);
             entered=Time.unscaledTime;
             pressed=entered-1;
@@ -231,23 +249,15 @@ namespace GameLab.UI
 
         void Select(int i)
         {
-            if(i==2 && !HasCatalogue)return;
+            if((uint)i >= (uint)sections.Length)return;
             tab=i;
             for(int k=0;k<tabs.Length;k++){
                 var t=tabs[k];
-                t.button.gameObject.SetActive(k!=2 || HasCatalogue);
-                if(k==2 && !HasCatalogue)continue;
-                Vector2 pos=((RectTransform)t.button.transform).anchoredPosition;
-                pos.x=521+(k-(HasCatalogue?1:.5f))*(HasCatalogue?322:492);
-                ((RectTransform)t.button.transform).anchoredPosition=pos;
                 t.highlight.SetActive(k==i);
                 t.text.color=k==i?lit:parchment;
             }
             for(int j=0;j<sections.Length;j++)sections[j].SetActive(j==tab);
-            catalogue.SetActive(ShowingItems);
-            step.SetActive(!ShowingItems);
-            notice.gameObject.SetActive(ShowingItems);
-            if(!ShowingItems)selected=lastPick[i];
+            selected=lastPick[i];
             Refresh(true);
         }
 
@@ -263,7 +273,6 @@ namespace GameLab.UI
             undo.interactable=apply.interactable=dirty;
             applyText.alpha=dirty?1:.5f;
             undo.targetGraphic.color=dirty?parchment:soft;
-            if(ShowingItems){ ListOffers();return; }
 
             if(changed)switched=Time.unscaledTime;
             for(int k=0;k<rows.Length;k++) {
@@ -304,8 +313,8 @@ namespace GameLab.UI
             bool split=count>6;
             int lines=split?(count+1)/2:count;
             float inset=(6-lines)*19f;
-            reviewFrame.sizeDelta=new Vector2(824-inset,720-2*inset);
-            SetY(title.rectTransform,301+inset);
+            reviewFrame.sizeDelta=new Vector2(836-inset,726-2*inset);
+            SetY(title.rectTransform,305+inset);
             SetY(reviewTop,358+inset);
             SetY(reviewBottom,644-inset);
             reviewBottom.sizeDelta=reviewTop.sizeDelta=new Vector2(654-inset,1.5f);
@@ -321,24 +330,42 @@ namespace GameLab.UI
                 float x=split?(i<lines?783:1137):960;
                 float y=501+(i%lines-(lines-1)*.5f)*44;
                 row.anchoredPosition=new Vector2(x,-y);
+                var entry=entries[i];
+                entry.icon.rectTransform.anchoredPosition=new Vector2(split?14:-24,-21);
+                entry.label.rectTransform.anchoredPosition=new Vector2(split?117:82,-22);
+                entry.amount.rectTransform.anchoredPosition=new Vector2(split?233:263,-22);
             }
         }
         void Ask(bool discard){
             if(plan==null || !plan.Dirty || Root.NavigationScope!=room.transform)return;
-            pendingItem=0;
             leaving=discard;Root.PlayButton();
             title.text=discard?"변경을 취소할까요?":"강화를 적용할까요?";
-            int count=0;
-            void Add(string label,string value){
-                ReviewEntry row=entries[count++];
-                row.label.text=label;
-                row.amount.text=value;
+            title.color=discard?Ink("F7D5C2"):Ink("FFEAC6");
+            reviewGlow.color=discard?Ink("B4562E22"):Ink("61419035");
+            needle.color=discard?Ink("F9B7A0"):Ink("FFF4C6");
+            var uv=ThreadRegion(8);
+            needle.uvRect=discard?new Rect(uv.xMax,uv.y,-uv.width,uv.height):uv;
+            foreach(var ray in needleRays){
+                ray.start=discard?Ink("CE836E9B"):Ink("EAB96EA4");
+                ray.end=new Color(ray.start.r,ray.start.g,ray.start.b,0);
+                ray.GetComponentInChildren<Image>(true).color=ray.start;
+                ray.SetVerticesDirty();
             }
-            for(int i=0;i<rows.Length;i++)
-                if(plan[i].Pending)Add(MemoryText.Names[i],MemoryText.Format(i,plan[i].Current));
+            int count=0;
+            for(int i=0;i<rows.Length;i++){
+                if(!plan[i].Pending)continue;
+                var row=entries[count++];
+                row.icon.uvRect=ThreadRegion(i);
+                row.icon.color=discard?Ink("EFC7B1"):Ink("FFF1DB");
+                row.label.text=MemoryText.Names[i];
+                row.amount.text=MemoryText.Format(i,plan[i].Current);
+                row.amount.color=discard?Ink("E6B69B"):Ink("F8CC84");
+            }
             LayoutReview(count);
-            question.richText=false;
-            question.text=discard?"변경을 취소하고 타이틀로 돌아갑니다.":"재봉실   "+plan.Balance+"개   →   "+plan.Remaining+"개";
+            question.richText=!discard;
+            question.color=discard?Ink("F3C5A8"):Ink("FFE1A1");
+            question.text=discard?"변경을 취소하고 타이틀로 돌아갑니다.":
+                $"재봉실   {plan.Balance}개    →    <color=#FFCE76>{plan.Remaining}개</color>";
             accept.text=discard?"변경 취소":"적용하기";keep.text=discard?"계속 편집":"돌아가기";
             Root.OpenModal(confirm.gameObject,no.gameObject);Size();
         }
@@ -346,12 +373,12 @@ namespace GameLab.UI
             if(submitting || plan==null || Root.NavigationScope!=confirm.transform)return;
             submitting=true;
             try{
-                if(pendingItem!=0){Purchase();return;}
                 long left=0;
                 if(leaving){
-                    CancelEdit();Root.PlayButton();
+                    CancelEdit();Root.DismissSound();
                 }else{
                     if(!growth.TryApply(out left,out string reason)){
+                        question.richText=false;
                         question.text=string.IsNullOrWhiteSpace(reason)||reason.Length>22||reason.Contains("\n")||reason.Contains("\r")
                             ?"강화를 적용하지 못했습니다.":reason;
                         return;
@@ -397,7 +424,7 @@ namespace GameLab.UI
             pending.color=Color.Lerp(lit,Color.white,flash);
             totalPrice.color=Color.Lerp(lit,Color.white,flash);
             pending.rectTransform.localScale=wallet.rectTransform.localScale=Vector3.one*(1+.046f*flash);
-            if(ShowingItems)return;
+
             float settle=Mathf.Pow(1-swap,3);
             float kick=Mathf.Sin(pop*Mathf.PI)*(1-pop);
             detail.alpha=1-settle;

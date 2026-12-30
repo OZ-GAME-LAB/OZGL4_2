@@ -96,7 +96,7 @@ GameObject:
   - component: {fileID: 4280714074760233400}
   - component: {fileID: 6962250514852735053}
   m_Layer: 5
-  m_Name: Iris
+  m_Name: Loose thread
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -265,8 +265,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 91
-  m_fontSizeBase: 91
+  m_fontSize: 89
+  m_fontSizeBase: 89
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -275,7 +275,7 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
   m_textAlignment: 65535
-  m_characterSpacing: 9.8
+  m_characterSpacing: 8.7
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
@@ -375,10 +375,9 @@ MonoBehaviour:
   plate: {fileID: 1161158331764185412}
   visibility: {fileID: 8623831538360927006}
   backdrop: {fileID: 719386442099728889}
-  pupil: {fileID: 6962250514852735053}
-  lids: {fileID: 820065188259144220}
   dust: {fileID: 2925556797599684129}
-  iris: {fileID: 2800000, guid: ff049b24d94c96a4ca5c0b6ce3302060, type: 3}
+  embroidery: {fileID: 6962250514852735053}
+  blades: {fileID: 820065188259144220}
   title: {fileID: 2006289207760585906}
   quote: {fileID: 1901198902833642931}
   leather: {fileID: 8300000, guid: 299d9d7b8faf6a24e9a3cf5b777d1f98, type: 3}
@@ -396,7 +395,7 @@ GameObject:
   - component: {fileID: 5997944615466246515}
   - component: {fileID: 820065188259144220}
   m_Layer: 5
-  m_Name: Lids
+  m_Name: Broken swords
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -521,8 +520,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 37.5
-  m_fontSizeBase: 37.5
+  m_fontSize: 37
+  m_fontSizeBase: 37
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -531,7 +530,7 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
   m_textAlignment: 65535
-  m_characterSpacing: 2
+  m_characterSpacing: 1.6
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0

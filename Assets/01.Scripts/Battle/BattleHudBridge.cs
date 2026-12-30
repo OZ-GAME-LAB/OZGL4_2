@@ -285,13 +285,14 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (hud != null)
         {
             BuildAnchors(battle);
+            var presentation = battleDemo.GetComponent<OZGL4.Monsters.ChaTierView>();
             if (playerPresenter && uiRoot && hud.itemCue && bound.Pack != null)
             {
-                impacts = new BattleImpact(transform, worldCamera ? worldCamera : Camera.main, uiRoot, playerPresenter);
+                impacts = new BattleImpact(transform, worldCamera ? worldCamera : Camera.main, uiRoot,
+                    playerPresenter, presentation);
                 hud.itemCue.Impacts = impacts;
                 playerPresenter.Struck += ShowBlockedStrike;
             }
-            var presentation = battleDemo.GetComponent<OZGL4.Monsters.ChaTierView>();
             hud.Attach(worldCamera != null ? worldCamera : Camera.main, anchors, presentation);
             // 12/18 전찬우 수정 · 통합 씬의 명패와 행동 정보 연결
             // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
@@ -302,7 +303,10 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             if (hud.turnBanner && presentation)
             {
                 hitSource = presentation;
+                hitSource.StrikeStarting += FaceAttacker;
                 hitSource.HitPresented += PresentHit;
+                // 12/26 전찬우 · 반격 숫자와 명패는 단검이 닿을 때 함께 표시. AI 검토 시 사용자에게 공유.
+                hitSource.RipostePresented += PresentRiposte;
             }
         }
         if (useBag) ShowBag(screen);
@@ -348,7 +352,12 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         // 12/18 전찬우 수정 · 전투별 명패 해제
         if (hud && hud.turnBanner) hud.turnBanner.PlayerReady -= Refresh;
         // 12/18 전찬우 수정 · 이전 전투 적중 신호 해제
-        if (hitSource) hitSource.HitPresented -= PresentHit;
+        if (hitSource)
+        {
+            hitSource.StrikeStarting -= FaceAttacker;
+            hitSource.HitPresented -= PresentHit;
+            hitSource.RipostePresented -= PresentRiposte;
+        }
         hitSource = null;
         if (hud != null) hud.ReleaseGuide();
         bound = null;
@@ -440,6 +449,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             EnemyState enemy = shownEnemies[i];
             // 12/19 전찬우 · 타격 전에 적 명패 체력이 먼저 줄어드는 현상 방지 · AI 검토 시 사용자에게 공유
             if (!enemy.IsDead && bound.Phase==BattlePhase.PlayerTurn && pendingImpacts.ContainsKey(enemy.Slot)) continue;
+            if (!enemy.IsDead && hitSource && hitSource.WaitingForRiposte(enemy.Slot)) continue;
 
             // 쓰러진 몬스터는 이름표를 숨기고 대상에서 뺀다 (머리 위치가 없으면 HUD 가 이름표를 끈다)
             if (bound.Knights != null)
@@ -486,6 +496,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         SetText(place, 2, bound.Setup.Grade switch
         {
             MonsterGrade.MidBoss => "· 중간 보스",
+            MonsterGrade.FinalBoss when battleDemo.EncounterPreview?.ItemTarget.ActionsLeft is int left =>
+                left == 0 ? "· 턴 종료" : $"· {left}회 후 종료",
             MonsterGrade.FinalBoss => "· 최종 보스",
             _ => "· 일반 전투",
         });
@@ -583,9 +595,23 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         if (hud == null || damage <= 0) return;
         // 12/19 전찬우 · 사망 처리는 지연 없이 유지하고 아이템 피격만 연출에 맞춰 대기 · AI 검토 시 사용자에게 공유
+        if (hitSource && hitSource.WaitingForRiposte(slot)) return;
         if (Recording && impacts != null && !struckSlots.Contains(slot)) struckSlots.Add(slot);
         if (Recording && hp>0) QueueDamage(slot,damage,hp);
         else PresentDamage(slot,damage);
+    }
+
+    private void PresentRiposte(int slot,int damage)
+    {
+        if (bound==null || !hud || !hud.isActiveAndEnabled) return;
+        // 12/26 전찬우 · 다음 행동은 숨긴 채 반격이 닿은 적의 체력만 바꾼다. AI 검토 시 사용자에게 공유.
+        int index=IndexOf(slot);
+        if (index<0 || bound.GetEnemy(slot) is not EnemyState target) return;
+        hud.Guide?.ShowHealth(index,target.Hp);
+        // 12/26 전찬우 · 체력이 이미 1인 적은 실제 피해가 없어 피격 신음을 내지 않는다. AI 검토 시 사용자에게 공유.
+        // if (battleDemo && battleDemo.Stage!=null) impacts?.Riposte(battleDemo.Stage.GetUnit(slot));
+        if (battleDemo && battleDemo.Stage!=null) impacts?.Riposte(battleDemo.Stage.GetUnit(slot), damage);
+        if (damage>0) PresentDamage(slot,damage);
     }
 
     private void PresentDamage(int slot, int damage)
@@ -642,7 +668,20 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (DelayPlayerHit) return;
         ShowBlockedStrike(null, blocked, hpDamage);
         hud.ShowValue(BattleValue.Hurt, hpDamage, PlayerValueOrigin(), Minimal);
-        if (bag != null && hpDamage > 0) bag.React(BagReaction.Hurt);
+        if (!bag || hpDamage <= 0) return;
+        // 반사 피해는 공격이 맞는 프레임에 한 번 들려준다. 두 번째 충격은 클립 안에 있다.
+        if (Recording && impacts != null && impacts.Sound("DragonRebound") is { } rebound &&
+            battleDemo && battleDemo.Stage != null && battleDemo.Stage.GetUnit(0) is { } boss &&
+            boss.Grade == MonsterGrade.FinalBoss)
+        {
+            var cue = recording;
+            recording.OnImpact(() => {
+                if (!bag || !cue || cue.Flushing || !uiRoot) return;
+                bag.React(BagReaction.Hurt, false);
+                uiRoot.PlayContact(rebound, 1.85f, .12f);
+            });
+        }
+        else bag.React(BagReaction.Hurt);
     }
 
     // 12/18 전찬우 수정 · 타격별 숫자·게이지·가방 반응 동기화
@@ -651,6 +690,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (bound == null || !hud || !playerStatus) return;
         hud.ShowStatus(hit.hp, playerStatus.MaxHp, hit.block, lastHp);
         lastHp = hit.hp;
+        // 12/26 전찬우 · 체력과 분노 표시 동기화. AI 검토 시 사용자에게 공유.
+        hud.bagStatus.ShowFury(hit.fury);
         hud.Guide?.EnemyResult(true, hit.damage);
         if (hit.damage <= 0) return;
         hud.ShowValue(BattleValue.Hurt, hit.damage, PlayerValueOrigin(), Minimal);
@@ -809,18 +850,30 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // 클릭, 도발, 사망에 따른 자동 선택을 같은 방향 전환 경로로 보낸다.
     private void FocusPlayer(int slot)
     {
-        if (!playerStatus || !playerStatus.TryGetComponent<PlayerAnimation>(out var pose) ||
-            // 12/26 전찬우 · 추가 모험가의 대상 전환과 기계기사 코어의 첫 타격 연결. AI 검토 시 사용자에게 공유.
-            // (!pose.Spellblade && !pose.Lucia)) return;
-            (!pose.Spellblade && !pose.Lucia && !pose.Berserker && !pose.Clockwork && !pose.Assassin)) return;
-
+        // 12/26 전찬우 · 추가 모험가의 대상 전환과 기계기사 코어의 첫 타격 연결. AI 검토 시 사용자에게 공유.
+        // (!pose.Spellblade && !pose.Lucia)) return;
+        // 피해 계산은 적 동작보다 먼저 끝난다. 나의 턴을 표시할 때 PlayerReady가 선택을 다시 반영한다.
+        if (slot >= 0 && hud && hud.turnBanner && hud.turnBanner.ShowingEnemy) return;
         var enemy = slot >= 0 && battleDemo && battleDemo.Stage != null ? battleDemo.Stage.GetUnit(slot) : null;
-        var target = enemy ? enemy.transform : null;
+        FacePlayerToward(enemy ? enemy.transform : null);
+    }
+
+    private void FaceAttacker()
+    {
+        if (!hitSource || !hitSource.Tracks(bound)) return;
+        var attacker = hitSource.IncomingAttacker;
+        if (attacker) FacePlayerToward(attacker.transform);
+    }
+
+    private void FacePlayerToward(Transform target)
+    {
+        if (!playerStatus || !playerStatus.TryGetComponent<PlayerAnimation>(out var pose)) return;
         if (pose.Spellblade) pose.Spellblade.Focus(target);
         else if (pose.Clockwork) pose.Clockwork.Focus(target, hud ? hud.GroundMarker : null);
         else if (pose.Assassin) pose.Assassin.Focus(target);
         else if (pose.Berserker) pose.Berserker.Focus(target);
-        else pose.Lucia.Focus(target);
+        else if (pose.Lucia) pose.Lucia.Focus(target);
+        else pose.FocusAdventurer(target);
     }
 
     // 대상 선택을 비우고 표시를 끈다 (전투 끝·HUD 내릴 때)
@@ -992,6 +1045,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (!CanAct()) return;
         // 12/19 전찬우 수정 · 턴 전환 전 남은 타격 마감
         if (hud && hud.itemCue) hud.itemCue.FinishSequence();
+        if (uiRoot && uiRoot.Sounds && uiRoot.Sounds.enemyTurn) uiRoot.SuppressClick();
         battleDemo.EndTurn();
     }
 
@@ -1037,6 +1091,12 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             //     playerPresenter.TryPlayItemAttack(match,slot,UseNow))
             // 12/22 전찬우 · 원거리·마법도 타격 전까지 선택 대상 고정 · AI 검토 시 사용자에게 공유
             var committed = data.category == ItemCategory.Weapon ? match.GetEnemy(slot) : null;
+            // 코어 전용 장비는 공격 모션 없이 거절 연출과 안내만 보여 준다.
+            if (match.Pack.CoreOnly(item))
+            {
+                UseNow();
+                return;
+            }
             // 기계기사의 코어는 경로부터 보여 주고 첫 무기가 닿을 때 전체 사용을 한 번 확정한다.
             if (data.Effect == EffectKey.PulseCore && playerPresenter &&
                 playerPresenter.TryGetComponent<PlayerAnimation>(out var pose) && pose.Clockwork)
@@ -1060,7 +1120,22 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             {
                 // impacts?.PrepareAttack(item.Data.AttackStyle);
                 impacts?.PrepareAttack(item);
-                if (cue && ItemLinks.Direct(item)) cue.BeginSwing(item, match.Pack.Predict(item, slot), playerPresenter, item.Awakened ? playerStatus.CurrentMp : 0);
+                if (cue && ItemLinks.Direct(item))
+                {
+                    cue.BeginSwing(item, match.Pack.Predict(item, slot), playerPresenter, item.Awakened ? playerStatus.CurrentMp : 0);
+                    if (data.id == 11034 && hud.ContactPoint(IndexOf(slot)) is Vector3 mark)
+                    {
+                        var field = (RectTransform)hud.transform;
+                        var from = PlayerValueOrigin() - Vector2.up * 24;
+                        var rig = playerPresenter.GetComponentInChildren<Animator>();
+                        if (rig && rig.isHuman && rig.avatar && rig.avatar.isValid &&
+                            rig.GetBoneTransform(HumanBodyBones.RightHand) is Transform hand &&
+                            hud.Project(hand.position, out var palm))
+                            from = palm;
+                        var start = field.TransformPoint(from + new Vector2(field.rect.xMin, field.rect.yMax));
+                        cue.AimDice(itemLibrary, mark, start);
+                    }
+                }
                 return;
             }
             UseNow();
@@ -1265,7 +1340,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         // 12/18 전찬우 수정 · 보조 장비 가변 비용과 주머니 안내 · AI 확인 시 사용자에게 변경 안내
         if (bound?.Pack!=null)
         {
-            if (!ItemLinks.CanUse(data)) entry.cost=-1;
+            entry.cost=ItemLinks.CanUse(data) ? bound.Pack.ManaCost(item) : -1;
             if (data.Effect is EffectKey.BladeWheel or EffectKey.PulseCore)
                 entry.cost=bound.Pack.Preview(item,targetSlot).cost;
             entry.detail=data.description;

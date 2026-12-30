@@ -7,7 +7,6 @@ namespace OZGL4.Monsters
     // 물보라, 기사 등장 입자, 착지 먼지. 한 개체당 면과 빛을 각각 하나의 메시로 모은다.
     internal sealed class MonsterEntranceEffects : System.IDisposable
     {
-        static readonly float[] RippleTimes = { 2, 11, 17, 40, 45, 50 };
         static readonly Vector3 up = Vector3.up;
         readonly GameObject root;
         readonly ChaSpellGlow glow;
@@ -54,7 +53,7 @@ namespace OZGL4.Monsters
             switch (style)
             {
                 case MonsterEntrance.Style.Tide:
-                    Water(frame, power);
+                    Water(frame);
                     break;
                 case MonsterEntrance.Style.Seal:
                     KnightSparks(frame, power);
@@ -91,7 +90,7 @@ namespace OZGL4.Monsters
         static float Ease(float a, float b, float f) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, f));
         static float Pulse(float a, float b, float c, float d, float t) => Ease(a, b, t) * (1 - Ease(c, d, t));
         static Vector3 Radial(float a) => new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-        static readonly Color ice = new Color(.33f, .83f, 1), sea = new Color(.06f, .74f, .74f), foam = new Color(.74f, 1, 1), violet = new Color(.68f, .56f, 1), dust = new Color(.74f, .53f, .32f);
+        static readonly Color ice = new Color(.33f, .83f, 1), foam = new Color(.74f, 1, 1), violet = new Color(.68f, .56f, 1), dust = new Color(.74f, .53f, .32f);
         void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col, float opacity, float fade = 1)
         {
             if (opacity <= .002f)
@@ -128,76 +127,34 @@ namespace OZGL4.Monsters
                 Quad(at + Radial(w) * r, at + Radial(e) * r2, at + Radial(e) * (r2 + width), at + Radial(w) * (r + width), col, alpha, .42f);
             }
         }
-        void Wash(Vector3 center, float age, float size, float phase)
+        static float RandomUnit(int n) => Mathf.Repeat(Mathf.Sin(n * 1.73f + 7.44f) * 8687.61f, 1);
+
+        void Water(float frame)
         {
-            if (age <= 0 || age >= 1)
-                return;
-            float tau = 2 * Mathf.PI, r = (.11f + .56f * age) * size, h = .28f * size * Mathf.Sin(Mathf.PI * age);
-            var color = new Color(.12f, .68f, .73f);
-            for (int j = 0; j < 70; j++)
-            {
-                Vector3 Point(float q, bool crest)
-                {
-                    float a = tau * q / 70;
-                    var radial = Radial(a);
-                    float br = .64f + .15f * Mathf.Sin(a * 5 + phase) + .17f * Mathf.Sin(a * 9.0f + phase) + .10f * Mathf.Sin(a * 17);
-                    return center + radial * (r + (crest ? (.024f + br * .13f * age) * size : 0)) + up * (crest ? h * br : 0);
-                }
-                var top = Point(j, true);
-                var end = Point(j + 1, true);
-                float alpha = .55f * Pulse(0, .19f, .46f, 1, age) * (.82f + .18f * Mathf.Sin(1.875f * j + phase));
-                Quad(top, end, Point(j + 1, false), Point(j, false), color, alpha, .13f);
-                Line(top, end, .008f * size, foam, alpha * 1.15f);
-                if (j % 4 == 0)
-                    Dot(top, .051f * size, foam, alpha * .73f);
+            // Split the spray between the two feet. Uniform angular spacing looks
+            // like a ring of lights at the exact point the second foot lands.
+            for(int i=0;i<90;i++){
+                bool first=i<54;
+                float a=RandomUnit(i),b=RandomUnit(41+i),c=RandomUnit(115+i);
+                bool leading=(i%5)<3;
+                float lateral=leading?1:-1;
+                float progress=(frame-(first?12:40)-(leading?0:2)-5.6f*a)/(12+18*b);
+                if(progress<=0||progress>=1)continue;
+                var offset=fw*((first?-1.14f:0)+(leading?.17f:0)+.11f*(a-.5f))+side*(lateral*(.09f+.12f*c));
+                var drift=side*(lateral*(.18f+.83f*c))+fw*((first?-.32f:.18f)+.76f*(RandomUnit(287+i)-.5f));
+                float height=(first?.89f:.48f)*(.2f+.8f*b*b)*(leading?1:.73f);
+                Vector3 Sample(float t)=>offset+drift*t+Vector3.up*(.025f+4*t*(1-t)*height);
+                float alpha=Mathf.Clamp01(progress*8)*Mathf.Clamp01((1-progress)*3);
+                Color tint=Color.Lerp(new Color(.29f,.72f,.8f),new Color(.88f,1,1),a);
+                var head=Sample(progress);
+                var tail=Sample(Mathf.Max(0,progress-.036f-.054f*a));
+                Line(head,tail,.004f+c*.009f,tint,.84f*alpha);
+                float radius=.025f+a*.046f;
+                Dot(head,radius,tint,.96f*alpha);
+                if(i%3==0)Dot(tail,radius*2.8f,new Color(.3f,.81f,.82f),.23f*alpha);
             }
         }
-        void Water(float f, float power)
-        {
-            Vector3 at = up * .019f;
-            var source = at - fw * (1 - Ease(17, 41, f)) * 1.14f;
-            Wash(at - fw * 1.29f, (f - 12) / 22, 1.04f, 2);
-            Wash(at + side * .13f + fw * .17f, (f - 40) / 14, .64f, 1);
-            Wash(at - side * .14f, (f - 42) / 15, .55f, 3);
-            float ripple = Ease(0, 27, f);
-            float pool = .07f + .84f * ripple + .13f * Ease(41, 49, f);
-            if (power > .001f)
-            {
-                for (int ring = 0; ring < 6; ring++)
-                    Arc(source, ring * .2f + f * .018f, Mathf.PI * 2, .01f, pool * (1 - ring * .13f), new Color(.03f, .34f, .4f), power * .22f, .018f);
-                Dot(source + up * .14f, 1.58f, sea, .48f * power);
-            }
-            foreach (float seed in RippleTimes)
-            {
-                float t = Mathf.InverseLerp(seed, seed + 34, f);
-                if (t <= 0 || t >= 1)
-                    continue;
-                var pos = at - fw * (seed < 20 ? 1.14f : 0);
-                float radius = .17f + 1.13f * (1 - (1 - t) * (1 - t));
-                for (int j = 0; j < 5; j++)
-                    Arc(pos, seed + j * 1.257f + t * .46f, 1.10f, radius, .005f + .015f * (1 - t), j % 2 == 0 ? foam : sea, .77f * Pulse(0, .12f, .33f, 1, t), .02f, 19);
-            }
-            for (int j = 0; j < 92; j++)
-            {
-                bool burst = j < 54;
-                float a = j * 2.4f, h = Scatter(j + 10), s = Scatter(4 * j + 37);
-                float start = (burst ? 13 : 40) + 5 * Scatter(j + 105), age = (f - start) / (15 + 18 * h);
-                if (age <= 0 || age >= 1)
-                    continue;
-                var org = at - (burst ? fw * 1.15f : Vector3.zero);
-                var vec = Radial(a);
-                float top = (burst ? .82f : .33f) * (.28f + h * .77f);
-                Vector3 Path(float u) => org + vec * (.10f + .25f * s + (.33f + .78f * s) * u) + up * (top * 4 * u * (1 - u));
-                var end = Path(age);
-                var from = Path(Mathf.Max(0, age - .066f));
-                float fade = Pulse(0, .09f, .56f, 1, age);
-                Line(end, from, .004f + .008f * s, Color.Lerp(sea, foam, h), .76f * fade);
-                Dot(end, .024f + .059f * s, foam, .85f * fade);
-                if (j % 3 == 0)
-                    Dot(from, .21f, sea, .27f * fade);
-            }
-        }
-        // 흑기사 등장 시 바닥 문양 없이 몸을 따라 오르는 입자와 빛만 남긴다.
+
         void KnightSparks(float f, float power)
         {
             if (power <= .001f) return;

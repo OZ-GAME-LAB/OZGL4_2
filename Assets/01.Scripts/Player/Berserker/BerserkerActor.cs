@@ -125,6 +125,46 @@ public sealed partial class BerserkerActor : MonoBehaviour
         BindLegs();
     }
 
+    Quaternion guardWrist;
+    Vector3 guardArc;
+    float settleGrip;
+
+    void RestAfterGuard(int id)
+    {
+        bool blending = actor.IsInTransition(0);
+        bool fromGuard = id == Ready && blending && actor.GetCurrentAnimatorStateInfo(0).shortNameHash == Parry;
+        if (id != Ready || (blending && !fromGuard) || (!fromGuard && settleGrip <= 0))
+        {
+            settleGrip = 0;
+            return;
+        }
+        // 손목을 직선으로 섞으면 검이 머리를 스친다. 검날에서 머리와 가까운 점을 따라 호를 잇는다.
+        var crown = headBone.position + headBone.up * (.112f * Size);
+        Vector3 Arc()
+        {
+            var start = blade.position - crown;
+            float depth = Mathf.Clamp(Vector3.Dot(start, blade.forward), .07f * Size, 1.166f * Size);
+            return start - blade.forward * depth;
+        }
+        float weight = fromGuard ? Ease(.41f, .72f, actor.GetAnimatorTransitionInfo(0).normalizedTime) :
+            Ease(0, .106f, settleGrip);
+        float ticks = Time.deltaTime * 60;
+        if (settleGrip > 0 && weight > 0 && ticks > 0)
+        {
+            var arc = Arc();
+            var target = Vector3.Slerp(arc, transform.rotation * guardArc, weight * Mathf.Pow(.49f, ticks));
+            var rotation = Quaternion.Slerp(wrist.rotation, transform.rotation * guardWrist,
+                weight * Mathf.Pow(.64f, ticks));
+            var delta = rotation * Quaternion.Inverse(wrist.rotation);
+            var reach = crown + target - delta * (crown + arc - wrist.position);
+            ShiftGrip(shoulder, elbow, wrist, reach - wrist.position);
+            wrist.rotation = rotation;
+        }
+        settleGrip = fromGuard ? .12f : Mathf.Max(0, settleGrip - Time.deltaTime);
+        guardWrist = Quaternion.Inverse(transform.rotation) * wrist.rotation;
+        guardArc = Quaternion.Inverse(transform.rotation) * Arc();
+    }
+
     void CarryBlade()
     {
         var state = actor.IsInTransition(0) ? actor.GetNextAnimatorStateInfo(0) : actor.GetCurrentAnimatorStateInfo(0);
@@ -141,6 +181,7 @@ public sealed partial class BerserkerActor : MonoBehaviour
             if (host)
             {
                 EaseGrip(id, t);
+                RestAfterGuard(id);
                 ClearBlade(id, t);
             }
             return;
@@ -300,7 +341,15 @@ public sealed partial class BerserkerActor : MonoBehaviour
         if (action == HeavyState)
             rate += .26f * Ease(.525f, .67f, t) * (1 - Ease(.785f, .90f, t));
         else if (action == Back)
-            rate += .334f * Ease(.018f, .161f, t) * (1 - Ease(.544f, .706f, t));
+        {
+            // 어깨로 넘어갈 때 먼저 감고, 양발이 머리를 지나는 구간을 넓힌다.
+            // 검을 뽑는 시점과 복귀 이동 시간은 그대로 둔다.
+            float tuck = Ease(.192f, .307f, t) - Ease(.354f, .495f, t);
+            float roll = Ease(.352f, .491f, t) - Ease(.576f, .657f, t);
+            float rise = Ease(.57f, .681f, t) - Ease(.75f, .848f, t);
+            rate += .334f * Ease(.018f, .161f, t) * (1 - Ease(.544f, .706f, t))
+                  + .31f * tuck - .472f * roll + .36f * rise;
+        }
         actor.speed = restSpeed * rate;
     }
 
@@ -312,7 +361,7 @@ public sealed partial class BerserkerActor : MonoBehaviour
 
     void OnDisable() => EndPace();
 
-    internal void BeginMove(bool close)
+    internal void BeginMove(bool close, bool standing)
     {
         EndPace();
         if (actor && actor.speed > 0)
@@ -325,7 +374,14 @@ public sealed partial class BerserkerActor : MonoBehaviour
         left?.Push();
         right?.Push();
         attacking = true;
-        turnTime = 0;
+        if (standing && turnTime > 0)
+        {
+            // 검기와 균열은 제자리에서 쓴다. 진행 중인 두 번째 발도 준비 동작 안에서 딛는다.
+            float scale = Mathf.Min(1f, .165f / turnTime);
+            turnSpan *= scale;
+            turnTime *= scale;
+        }
+        else turnTime = 0;
         if (close) actor.CrossFadeInFixedTime("Advance", .092f, 0, 0f);
     }
 

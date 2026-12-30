@@ -189,6 +189,7 @@ namespace GameLab.UI
             pin.badge.color = pin.available || pin.here ? Color.white :
                 node.Visited ? new Color32(201, 170, 139, 255) : new Color32(165, 145, 119, 255);
             pin.strip.color = pin.here ? new Color32(106, 242, 228, 255) : Color.white;
+            ConfigureCompass(pin);
             pin.label.text = pin.here ? $"{node.Floor}층  현재 위치" : $"{node.Floor}층  {NameOf(node.Type)}";
         }
 
@@ -432,9 +433,11 @@ namespace GameLab.UI
                 pin.label.alpha = caption;
                 // 선택한 이름표는 길과 같은 메시로 그리고 기존 터치 영역은 유지한다.
                 pin.strip.color = new Color(1, 1, 1, focus ? 0 : caption);
+                if(travellerCompass && pin.here)StyleCurrent(pin,p,caption);
                 pin.group.alpha = shown * (pin.here || pin.available ? 1 : pin.node.Visited ? .9f : .8f);
                 pin.group.blocksRaycasts = shown > .5f && pin.available;
             }
+            if(travellerCompass)StyleOrigin();
             origin.rectTransform.anchoredPosition = new Vector2(0, Row(0));
             startGroup.alpha = Edge(Row(0)) * ShowRow(origin.rectTransform.anchoredPosition, 88);
             seal.enabled = selected != null;
@@ -545,6 +548,19 @@ namespace GameLab.UI
             SetLabels("panel_j-header_0", caption, "탐험 지도");
         }
 
+        internal static string FinalBossHint()
+        {
+            var db = DataManager.Instance;
+            if (db)
+                foreach (var boss in db.GetMonstersByGrade(MonsterGrade.FinalBoss))
+                {
+                    var row = boss.Data;
+                    if (row.specialKey == MonsterSpecialKey.ForceEndTurn && row.specialValue > 0)
+                        return $"장비를 {row.specialValue}번 쓸 때마다 턴이 끝납니다.\n연계로 발동한 장비도 하나씩 셉니다.";
+                }
+            return "행동 횟수를 다 쓰면 턴이 끝납니다.\n연계로 발동한 장비도 하나씩 셉니다.";
+        }
+
         void SelectNode(MapNode node)
         {
             if (accent.destination)
@@ -560,14 +576,15 @@ namespace GameLab.UI
             }
             string detail = node.Type switch
             {
-                NodeType.Arena => "경기 사이에 체력은 회복되지 않습니다.\n보상은 도전을 마칠 때 한꺼번에 받습니다.",
-                NodeType.Elite => "엘리트 몬스터가 이끄는 무리입니다.\n승리하면 재봉실을 더 얻습니다.",
-                NodeType.Shop => "상인과 물건을 사고팔고\n가방을 정리할 수 있습니다.",
-                NodeType.Rest => "체력을 회복하거나 장비에\n마력을 부여할 수 있습니다.",
-                NodeType.Random => "길 끝에서 무엇을 만날지는\n들어가 봐야 알 수 있습니다.",
-                NodeType.MidBoss => "위층으로 이어지는 길을\n중간 보스가 지키고 있습니다.",
-                NodeType.FinalBoss => "마지막 전투입니다. 입장하기 전에\n가방과 남은 체력을 확인하세요.",
-                _ => "전투 중에는 가방 속 아이템을\n옮기거나 회전할 수 없습니다."
+                NodeType.Fight => "몬스터를 모두 쓰러뜨리면\n경험치와 보상 상자를 얻습니다.",
+                NodeType.Elite => "엘리트가 이끄는 무리와 싸웁니다.\n이기면 재봉실을 더 얻습니다.",
+                NodeType.Arena => "경기 사이에는 체력이 회복되지 않습니다.\n보상은 도전을 마칠 때 받습니다.",
+                NodeType.Shop => "상인과 물건을 사고팔거나\n가방을 정리할 수 있습니다.",
+                NodeType.Rest => "장비에 마력을 부여하고\n쉬면서 체력을 회복할 수 있습니다.",
+                NodeType.Random => "어떤 일이 벌어질지는\n이 길에 들어서야 알 수 있습니다.",
+                NodeType.MidBoss => "중간 보스를 쓰러뜨리면\n위층으로 가는 길이 열립니다.",
+                NodeType.FinalBoss => FinalBossHint(),
+                _ => string.Empty
             };
             LayoutLanes();   // [한승범 2026-12-18] 추가
             // [한승범 2026-12-18] 변경: 전 "node.Lane == 0 ? 왼쪽 : node.Lane == 1 ? 가운데 : 오른쪽" (3열 고정) → 가운데 열 기준

@@ -45,12 +45,14 @@ namespace GameLab.UI
             int mana = ItemLinks.CanUse(data) && !item.Awakened &&
                 data.Effect is not (EffectKey.PulseCore or EffectKey.BladeWheel or EffectKey.RemedyPouch)
                 ? data.manaCost : -1;
-            card.Begin(entry,item,mana);
+            card.Begin(entry,item,mana,beforeBattle:true);
             if (item.Awakened)
             {
                 card.Row("마나 1 / 2 / 3 사용", $"피해 {InventoryActions.AttackPower(item,1)} / {InventoryActions.AttackPower(item,2)} / {InventoryActions.AttackPower(item,3)}");
             }
             else if (data.Effect == EffectKey.Gate) card.PassageRules();
+            else if (ItemText.HasRoll(data.id))
+                card.Row(data.id==11034?"피해 범위":"첫 타 피해",ItemText.DamageRange(data,item.Enhancement));
             else if (ItemLinks.Direct(item))
                 card.Row(data.Effect == EffectKey.Pierce ? "방어 무시 피해" : "기본 피해", InventoryActions.BaseAmount(item).ToString());
             else if (data.Effect is EffectKey.Block or EffectKey.Crescent)

@@ -24,6 +24,10 @@ namespace GameLab.UI
         [SerializeField] Sprite normal, elite, boss;
         [SerializeField] AudioClip invite, victory;
         [SerializeField] Bout[] bouts;
+        internal TMP_Text Venue => place;
+        internal TMP_Text Earnings => balance;
+        internal float HeaderWidth => seal.rect.width + SealGap + place.GetPreferredValues(place.text).x;
+        const float SealGap = 14;
         UiRoot root;
         Action<bool> choose;
         bool between;
@@ -81,9 +85,8 @@ namespace GameLab.UI
             nextMark=null;
             place.text=pause ? $"투기장    /    {wins}승" : $"제{floor}층    /    연속 전투";
             float span=place.GetPreferredValues(place.text).x;
-            const float gap=18;
-            seal.anchoredPosition=new Vector2(-(span+gap)*.5f,232);
-            place.rectTransform.anchoredPosition=new Vector2((seal.rect.width+gap)*.5f,232);
+            seal.anchoredPosition=new Vector2(-(span+SealGap)*.5f,232);
+            place.rectTransform.anchoredPosition=new Vector2((seal.rect.width+SealGap)*.5f,232);
             title.text=pause ? "계속 도전할까요?" : "투기장";
             health.text=$"현재 체력    {hp} / {maxHp}";
             int gold=0;
@@ -128,7 +131,7 @@ namespace GameLab.UI
             var callback=choose;
             choose=null;
             root.PlayButton();
-            root.CloseModal();
+            root.DismissModal();
             callback(next);
         }
         void Update()

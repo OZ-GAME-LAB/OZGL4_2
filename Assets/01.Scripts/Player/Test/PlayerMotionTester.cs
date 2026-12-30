@@ -8,8 +8,10 @@ public class PlayerMotionTester : MonoBehaviour
     [SerializeField] private PlayerAttackMotion _attackMotion;
     [SerializeField] private PlayerEffects _playerEffects;
     [SerializeField] private Transform _testTarget;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
     [SerializeField] private string _testBuffId = "Strength";
     [SerializeField] private string _testDebuffId = "Vulnerable";
+#endif
 
     private CancellationToken _destroyToken;
 

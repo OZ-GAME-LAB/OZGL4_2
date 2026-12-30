@@ -39,6 +39,9 @@ namespace OZGL4.Monsters
             return Mathf.Lerp(look.RoleTempo, movement, flight);
         }
 
+        // 12/26 전찬우 · 반격 대기도 실제 귀환 비행 또는 뒤돌기와 같은 기준을 쓴다. AI 검토 시 사용자에게 공유.
+        internal float RetreatFrame => Flying ? 131 : 138;
+
         public float ReleaseAt(Key key)
         {
             // 12/18 전찬우 수정 · 비룡의 턱이 닿는 시점에 근접 피격 표시
@@ -64,7 +67,8 @@ namespace OZGL4.Monsters
             if (melee)
             {
                 var delta = Vector3.ProjectOnPlane(destination - view.transform.position, Vector3.up);
-                float approach = Flying ? Ease(21,94) - Ease(131,215) : Ease(6,78) - Ease(161,235);
+                // float approach = Flying ? Ease(21,94) - Ease(131,215) : Ease(6,78) - Ease(161,235);
+                float approach = Flying ? Ease(21,94) - Ease(RetreatFrame,215) : Ease(6,78) - Ease(161,235);
                 offset = delta.normalized * (Mathf.Max(0,delta.magnitude-look.Reach) * approach);
                 phase = Mathf.InverseLerp(62,169,frame);
                 if (Flying)
@@ -82,7 +86,8 @@ namespace OZGL4.Monsters
                     float distance = Mathf.Max(0, delta.magnitude - look.Reach);
                     float travelled = distance * (frame < 120 ? approach : 2 - approach);
                     stride = Mathf.Repeat(travelled / look.StrideLength, 1f) * travel.length;
-                    float turn = Ease(138,174) - Ease(217,239);
+                    // float turn = Ease(138,174) - Ease(217,239);
+                    float turn = Ease(RetreatFrame,174) - Ease(217,239);
                     view.Facing.rotation *= Quaternion.Euler(0, 180 * turn, 0);
                     weight = Ease(55,77) - Ease(149,177);
                 }

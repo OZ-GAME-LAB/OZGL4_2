@@ -10,18 +10,20 @@ namespace GameLab.UI
     {
         readonly List<(BagItem weapon,ItemLinks.ProjectilePath path)> shots=new();
         readonly List<RawImage> rays=new();
+        readonly List<(int index,int start,int length,Vector2Int direction)> segments=new();
+        bool SharedGate=>shots.Count>1 && inspected.source.Record.Effect==EffectKey.Gate;
         TMP_Text passageLabel;
         bool shotsVisible, showPassage, settled;
         float shotStart;
 
         void PrepareShots(BagItem item,BattlePack pack,int slot,BattlePack.Strike hit)
         {
-            if(item.Record.Effect==EffectKey.Gate)
+            if(item.Record.Effect==EffectKey.Gate || item.Record.id is 13021 or ItemLinks.PrismId)
             {
                 foreach(var gear in pack.Inventory.Items)
                 {
                     var shot=ItemLinks.Shot(pack.Inventory,gear);
-                    if(shot.gate==item)shots.Add((gear,shot));
+                    if(shot.gate==item || shot.prism==item || shot.crystal==item)shots.Add((gear,shot));
                 }
                 return;
             }
@@ -73,7 +75,16 @@ namespace GameLab.UI
         {
             if(!shotsVisible)
             {
-                for(int i=0;i<shots.Count;i++)
+                segments.Clear();
+                for(int j=0;j<shots.Count;j++)
+                {
+                    var path=shots[j].path;
+                    int length=SharedGate?path.distance:path.length;
+                    bool turn=path.bend>0 && path.bend<=length;
+                    segments.Add((j,0,turn?path.bend:length,path.step));
+                    if(turn)segments.Add((j,path.bend,length-path.bend,path.exit));
+                }
+                for(int i=0;i<segments.Count;i++)
                 {
                     if(i==rays.Count)
                     {
@@ -84,7 +95,8 @@ namespace GameLab.UI
                         ray.material.EnableKeyword("BAG_FLIGHT");
                         rays.Add(ray);
                     }
-                    PlaceShot(rays[i],shots[i].weapon,shots[i].path);
+                    var seg=segments[i];
+                    PlaceShot(rays[i],shots[seg.index].weapon,shots[seg.index].path,seg.start,seg.length,seg.direction);
                 }
                 shotStart=Time.unscaledTime;
                 shotsVisible=true;
@@ -93,15 +105,17 @@ namespace GameLab.UI
             if(settled)return;
             settled=true;
             float age=Time.unscaledTime-shotStart;
-            for(int i=0;i<shots.Count;i++)
+            for(int i=0;i<segments.Count;i++)
             {
                 if(!rays[i].enabled)continue;
-                var path=shots[i].path;
-                float duration=.235f+.068f*(shots.Count>1?path.distance:path.length);
+                var seg=segments[i];
+                var path=shots[seg.index].path;
+                float duration=.235f+.068f*(SharedGate?path.distance:path.length);
                 float t=reduced?1:Mathf.Clamp01(age/duration);
                 if(t<1)settled=false;
                 float progress=t*(1.15f-.15f*t);
-                rays[i].material.SetVector("_PulseSpec",new Vector4(progress,reduced?1:age,path.step.x,-path.step.y));
+                float along=path.bend>0?Mathf.Clamp01((progress*((SharedGate?path.distance:path.length)+1.06f)-seg.start)/(seg.length+1.06f)):progress;
+                rays[i].material.SetVector("_PulseSpec",new Vector4(along,reduced?1:age,seg.direction.x,-seg.direction.y));
                 if(showPassage && passageLabel)
                 {
                     float crossing=(path.distance+.19f)/(path.length+1.06f);
@@ -110,25 +124,25 @@ namespace GameLab.UI
             }
         }
 
-        void PlaceShot(RawImage ray,BagItem weapon,ItemLinks.ProjectilePath path)
+        void PlaceShot(RawImage ray,BagItem weapon,ItemLinks.ProjectilePath path,int skip,int count,Vector2Int dir)
         {
             ray.enabled=false;
             foreach(var view in grid.Items)
             {
                 if(!view.isActiveAndEnabled || view.entry?.source!=weapon)continue;
-                var start=path.origin+view.entry.position-weapon.Position;
+                var start=path.CellAt(skip)+view.entry.position-weapon.Position;
                 var origin=(Vector2)grid.content.InverseTransformPoint(grid.CellCenter(start));
-                var delta=new Vector2(path.step.x*grid.CellStep.x,-path.step.y*grid.CellStep.y);
+                var delta=new Vector2(dir.x*grid.CellStep.x,-dir.y*grid.CellStep.y);
                 var pitch=delta.magnitude;
                 // 여러 무기를 한 문에서 볼 때는 입구까지만 연결
-                bool shared=shots.Count>1;
-                int count=shared?path.distance:path.length;
+                bool shared=SharedGate;
+                int distance=path.distance>skip && path.distance<=skip+count ? path.distance-skip : 0;
                 var bag=battle.Pack.Inventory;
                 int open=0;
                 for(int i=1;i<=count;i++)
-                    if(bag.ItemAt(path.origin+path.step*i)==null)open|=1<<i;
-                var end=path.origin+path.step*(count+1);
-                bool blocked=!shared && bag.IsOpen(end) && bag.ItemAt(end)!=null;
+                    if(bag.ItemAt(path.CellAt(i+skip))==null)open|=1<<i;
+                var end=path.CellAt(skip+count+1);
+                bool blocked=!shared && (path.bend==0 || skip>0) && bag.IsOpen(end) && bag.ItemAt(end)!=null;
                 bool reverse=inspected.source==path.gate;
                 var rect=ray.rectTransform;
                 rect.SetAsLastSibling();
@@ -136,10 +150,10 @@ namespace GameLab.UI
                 rect.localEulerAngles=new Vector3(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
                 rect.sizeDelta=new Vector2(pitch*(count+1.32f),pitch*1.2f);
                 ray.material.SetVector("_Flight",new Vector4(count,pitch,blocked?1:0,weapon.Record.Effect==EffectKey.SteelCrossbow?1:0));
-                ray.material.SetVector("_GateSpec",new Vector4(showPassage||reverse?path.distance:0,(int)path.Effect,open,shared?2:reverse?1:0));
+                ray.material.SetVector("_GateSpec",new Vector4(showPassage||reverse?distance:0,(int)path.Effect,open,shared?2:reverse?1:0));
                 ray.enabled=true;
-                if(showPassage && forecast)
-                    PlacePassage(origin+delta*path.distance,pitch,path.Effect);
+                if(showPassage && forecast && distance>0)
+                    PlacePassage(origin+delta*distance,pitch,path.Effect);
                 return;
             }
         }

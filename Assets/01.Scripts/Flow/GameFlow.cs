@@ -44,10 +44,12 @@ public sealed class GameFlow : MonoBehaviour
     }
 
     // 지도 칸 정보로 전투 화면을 켠다. 칸의 층·종류에 맞는 몬스터가 나온다.
-    public void ShowBattle(Dungeon.MapNode node)
+    public void ShowBattle(Dungeon.MapNode node) => ShowBattle(node, 1f);
+
+    internal void ShowBattle(Dungeon.MapNode node, float goldMultiplier)
     {
         Show(title: false, map: false, inBattle: true);
-        battle.Begin(node);
+        battle.Begin(node, goldMultiplier);
     }
 
     // 12/22 전찬우 · 첫 무리 생성은 ArenaRun이 담당하므로 여기서는 무대만 전환. AI 검토 시 사용자에게 공유

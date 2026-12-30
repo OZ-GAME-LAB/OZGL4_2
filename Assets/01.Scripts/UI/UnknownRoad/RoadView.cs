@@ -30,6 +30,7 @@ namespace GameLab.UI
         public TMP_Text floor, title, story, note, footer, summary;
         public RectTransform heading;
         public Button left, right, collect;
+        [SerializeField] ButtonPalette commandPalette;
         public TMP_Text leftLabel, rightLabel, collectLabel;
         public Image[] winnings;
         public Image treasure, food;
@@ -75,6 +76,83 @@ namespace GameLab.UI
         Sprite Icon(int id) => Icon(e.Item(id));
         string NameOf(int id) => e.Item(id).Data.displayName;
 
+        readonly struct CommandLabel
+        {
+            readonly TMP_Text label;
+            readonly float size, minimum, maximum;
+            readonly bool fits;
+            readonly TextAlignmentOptions alignment;
+
+            readonly Color ink;
+            readonly ColorBlock colors;
+            readonly Image.Type type;
+            readonly float scale;
+
+            internal CommandLabel(TMP_Text caption, Button button)
+            {
+                ink = caption.color;
+                colors = button.colors;
+                type = button.image.type;
+                scale = button.image.pixelsPerUnitMultiplier;
+                label = caption;
+                size = label.fontSize;
+                minimum = label.fontSizeMin;
+                maximum = label.fontSizeMax;
+                fits = label.enableAutoSizing;
+                alignment = label.alignment;
+            }
+
+            internal void Present(Button button, Sprite outline)
+            {
+                var tint = colors;
+                var frame = button.image;
+                frame.overrideSprite = outline;
+                label.color = outline ? ButtonFinish.WaitingInk : ink;
+                if (outline)
+                {
+                    tint.disabledColor = ButtonFinish.WaitingFrame;
+                    frame.type = outline.border == Vector4.zero ? Image.Type.Simple : Image.Type.Sliced;
+                    ButtonSurface.Fit(frame);
+                }
+                else
+                {
+                    frame.type = type;
+                    frame.pixelsPerUnitMultiplier = scale;
+                }
+                button.colors = tint;
+            }
+
+            internal void SetCompact(bool compact)
+            {
+                label.enableAutoSizing = compact || fits;
+                label.fontSizeMax = compact ? 24 : maximum;
+                label.fontSizeMin = compact ? 21 : minimum;
+                label.fontSize = compact ? 24 : size;
+                label.alignment = compact ? TextAlignmentOptions.Midline : alignment;
+            }
+        }
+        CommandLabel leftCommand, rightCommand;
+        bool signCommands;
+
+        // Open runs before Awake when the room prefab is still inactive.
+        void LayoutCommands(bool sign)
+        {
+            if (sign == signCommands) return;
+            if (sign)
+            {
+                leftCommand = new CommandLabel(leftLabel, left);
+                rightCommand = new CommandLabel(rightLabel, right);
+            }
+            else
+            {
+                leftCommand.Present(left, null);
+                rightCommand.Present(right, null);
+            }
+            leftCommand.SetCompact(sign);
+            rightCommand.SetCompact(sign);
+            signCommands = sign;
+        }
+
         void Awake()
         {
             left.onClick.AddListener(() => Act(false));
@@ -103,6 +181,7 @@ namespace GameLab.UI
             busy = true;
             int k = (int)e.kind - 1;
             bool sign = e.kind == Sign;
+            LayoutCommands(sign);
             bag.Owner = run.ui;
             bag.gameObject.SetActive(!sign);
             for (int i = 0; i < pages.Length; i++) pages[i].SetActive(k == i);
@@ -208,7 +287,7 @@ namespace GameLab.UI
             float gap = sign ? 130 : 180;
             Position(left, center - gap, y);
             Position(right, center + gap, y);
-            var buttonSize = sign ? new Vector2(244, 74) : new Vector2(338, 79);
+            var buttonSize = sign ? new Vector2(236, 76) : new Vector2(338, 79);
             ((RectTransform)left.transform).sizeDelta = ((RectTransform)right.transform).sizeDelta = buttonSize;
             leftLabel.rectTransform.anchoredPosition = rightLabel.rectTransform.anchoredPosition =
                 new Vector2(buttonSize.x, -buttonSize.y) * .5f;
@@ -223,9 +302,16 @@ namespace GameLab.UI
                 Sign => preview >= 0,
                 _ => true
             };
+            if (sign)
+            {
+                var outline = preview < 0 && commandPalette ? commandPalette.Fit(ButtonArt.Secondary, buttonSize) : null;
+                leftCommand.Present(left, outline);
+                rightCommand.Present(right, outline);
+            }
             collect.gameObject.SetActive(e.done);
             Position(collect, center, sign ? 755 : y);
-            Position(summary, center, sign ? 530 : e.kind == Enchant ? 695 : 764);
+            bool cash = e.kind == Well && e.done && !e.jackpot;
+            Position(summary, cash ? center + 32 : center, cash ? 571 : sign ? 530 : e.kind == Enchant ? 695 : 764);
             summary.gameObject.SetActive(e.done);
             Position(footer, center, sign ? (e.done ? 633 : 891) : 966);
             footer.text = e.Paid > 0 ? $"{Gold($"내 골드 −{e.Paid} G")}     ·     경험치 +6" :
@@ -236,7 +322,7 @@ namespace GameLab.UI
             threadLoss.gameObject.SetActive(e.kind==Thread && !e.done);
             note.gameObject.SetActive(!e.done && e.kind is not (Enchant or Gems));
             note.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, sign ? 610 : 1081);
-            Position(note, center, sign ? 682 : e.kind == Thread ? 783 : e.kind == Meal ? 777 : 805);
+            Position(note, center, e.kind == Well ? 583 : sign ? 682 : e.kind == Thread ? 783 : e.kind == Meal ? 777 : 805);
             switch (e.kind)
             {
                 case Enchant: Forge(); break;

@@ -19,6 +19,8 @@ namespace GameLab.UI
         [NonSerialized] public ItemAppearance appearance;
         [NonSerialized] public BagItem source;
         [NonSerialized] public Material effect;
+        [NonSerialized] internal Sprite faces;
+        [NonSerialized] internal InventoryLibrary diceLibrary;
         [NonSerialized] public int rank;
         [NonSerialized] public int magnitude;
     }
@@ -65,6 +67,7 @@ namespace GameLab.UI
         readonly List<TMP_Text> symbols=new();
         readonly List<Image> tiles=new();
         readonly List<Vector2Int> coords=new();
+        internal Vector2Int OpenCell(int index)=>coords[index];
         BagItemView held;
         UiRoot root;
         Image ghost,carried;
@@ -433,6 +436,8 @@ namespace GameLab.UI
                 var pose=Preview;
                 var source=original;
                 bool valid=PreviewValid;
+                // 직접 취소한 드래그와 칸 바깥을 구분한다.
+                if(!valid && OverGrid && root)root.PlayContact(root.Sounds?.invalidPlacement,1f,.14f);
                 FinishDrag(valid);
                 if(valid)Placed?.Invoke(source,pose);
                 PreviewGrid=null;

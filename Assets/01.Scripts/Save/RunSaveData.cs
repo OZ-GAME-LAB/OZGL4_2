@@ -1,3 +1,6 @@
+using Dungeon;
+using System.Collections.Generic;
+using System.Linq;
 using System;
 using UnityEngine;
 
@@ -19,10 +22,12 @@ namespace OZGL4.Save
         // 판 종류. practice 는 F1 개발 도구를 쓴 연습 판
         public bool endless, practice;
         public int adventurer = 1;
+        // 출발 시 확정한 특성이다. 판을 도중에 불러와도 계정에서 다시 읽지 않는다.
+        public OZGL4.Growth.MasteryRanks adventureRanks;
 
         // 회차와 이번 판의 기록
         public int loop = 1, reachedLoop = 1, reachedFloor, previousLoop, previousFloor;
-        public int won, kills, fightNumber, firstFightNumber;
+        public int won, kills, fightNumber;
 
         // 플레이어 상태
         public int hp, maxHp, mp, maxMp, level = 1, exp, gold;
@@ -30,7 +35,6 @@ namespace OZGL4.Save
         // 출발할 때 확정된 준비 강화와 남은 무료 새로고침
         public int extraCells, freeRefreshes, refreshesLeft;
         public bool enchant;
-        // 이전 저장은 이미 출발할 때 기회를 받았으므로 기본값 0을 유지한다.
         public int extraEnchants;
         public bool beforeFirstBattle;
 
@@ -42,6 +46,7 @@ namespace OZGL4.Save
         public GrowthSaveState growth = new GrowthSaveState();
         public BagProgressSave bagProgress;
         public ThreadSave threads = new ThreadSave();
+        public ThreadSave[] deferredThreads = Array.Empty<ThreadSave>();
         public StorySave story = new StorySave();
     }
 
@@ -52,11 +57,108 @@ namespace OZGL4.Save
         public int knightVersion;
         public int fishmanVersion;
         public int seed;
+        public int backdropSeed, backdropCount;
 
         // 마지막으로 끝낸 칸. -1 이면 던전 입구
         public int current = -1;
 
         public NodeSave[] nodes = Array.Empty<NodeSave>();
+
+        // 투기장 길처럼 진행 중에 바뀐 칸도 있으므로 시드가 아니라 칸 전체를 저장한다
+        internal static MapSave Capture(MapData data, MapNode current)
+        {
+            var all = data.Floors.SelectMany(row => row).ToList();
+            var index = new Dictionary<MapNode, int>();
+            for (int i = 0; i < all.Count; i++) index[all[i]] = i;
+            return new MapSave
+            {
+                seed = data.Seed,
+                knightVersion = data.KnightVersion,
+                fishmanVersion = data.FishmanVersion,
+                backdropSeed = data.BackdropSeed,
+                backdropCount = data.BackdropCount,
+                current = current != null ? index[current] : -1,
+                nodes = all.Select(node => new NodeSave
+                {
+                    floor = node.Floor,
+                    knightKey = node.KnightKey,
+                    knightStarted = node.KnightStarted,
+                    fishmanKey = node.FishmanKey,
+                    fishmanStarted = node.FishmanStarted,
+                    lane = node.Lane,
+                    type = (int)node.Type,
+                    visited = node.Visited,
+                    roadEvent = node.RoadEvent,
+                    next = node.Next.Select(n => index[n]).ToArray()
+                }).ToArray()
+            };
+        }
+
+        // 표지판과 투기장으로 달라진 방은 유지하고 좌표와 이동 경로를 검사한다.
+        internal bool TryRestore(MapRules rules, out MapData data, out MapNode position)
+        {
+            data = null;
+            position = null;
+            if (backdropCount < 0 || nodes == null || nodes.Length == 0 || current < -1 || current >= nodes.Length ||
+                rules == null || rules.columns <= 0 || rules.floorCount < 2 ||
+                nodes.Length > (long)rules.columns * rules.floorCount) return false;
+
+            var result = new MapData { Seed = seed, KnightVersion = knightVersion, FishmanVersion = fishmanVersion };
+            var all = new MapNode[nodes.Length];
+            var lanes = new HashSet<int>();
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                var node = nodes[i];
+                if (node == null || node.floor < 1 || node.floor > rules.floorCount) return false;
+                if (node.floor == result.FloorCount + 1)
+                {
+                    result.Floors.Add(new List<MapNode>());
+                    lanes.Clear();
+                }
+                if (node.floor != result.FloorCount || node.lane < 0 || node.lane >= rules.columns ||
+                    !lanes.Add(node.lane) || !Enum.IsDefined(typeof(NodeType), node.type)) return false;
+
+                var type = (NodeType)node.type;
+                if ((type == NodeType.FinalBoss) != (node.floor == rules.floorCount)) return false;
+                all[i] = new MapNode { Floor = node.floor, Lane = node.lane, Type = type,
+                    Visited = node.visited, RoadEvent = node.roadEvent };
+                if (knightVersion == OZGL4.Monsters.Knights.KnightRoutes.Version)
+                {
+                    all[i].KnightKey = node.knightKey;
+                    all[i].KnightStarted = node.knightStarted && node.visited;
+                }
+                if (fishmanVersion == OZGL4.Monsters.FishmanRoutes.Version && all[i].KnightKey == 0)
+                {
+                    all[i].FishmanKey = node.fishmanKey;
+                    all[i].FishmanStarted = node.fishmanStarted && node.visited && node.fishmanKey != 0;
+                }
+                result.Floors[node.floor - 1].Add(all[i]);
+            }
+            if (result.FloorCount != rules.floorCount || result.Floors[result.FloorCount - 1].Count != 1) return false;
+
+            // 저장 순서가 층 순서이므로 현재 칸을 볼 때 전 층의 연결은 모두 확인한 상태다.
+            var reached = new bool[nodes.Length];
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                var node = all[i];
+                if (node.Floor > 1 && !reached[i]) return false;
+                foreach (int next in nodes[i].next ?? Array.Empty<int>())
+                {
+                    if (next < 0 || next >= all.Length || all[next].Floor != node.Floor + 1 ||
+                        node.Next.Contains(all[next])) return false;
+                    node.Next.Add(all[next]);
+                    reached[next] = true;
+                }
+                if (node.Floor < result.FloorCount && node.Next.Count == 0) return false;
+            }
+            if (current >= 0 && all[current].Next.Count == 0) return false;
+
+            result.BackdropSeed = backdropSeed;
+            result.BackdropCount = backdropCount;
+            data = result;
+            position = current >= 0 ? all[current] : null;
+            return true;
+        }
     }
 
     [Serializable]
@@ -81,6 +183,7 @@ namespace OZGL4.Save
         public Vector2Int[] cells = Array.Empty<Vector2Int>();
         public BagItemSave[] items = Array.Empty<BagItemSave>();
         public int pendingCells;
+        public int lastMeal;
     }
 
     // 모험이 시작될 때 확정한다. 현재 꾸미기나 영구 보유 목록을 다시 읽어 소급하지 않는다.
@@ -124,9 +227,19 @@ namespace OZGL4.Save
     public sealed class ThreadSave
     {
         public string run = "";
-        public int loop, lastFloor, arenaFloor, lastWin, completed, awardedLoop;
+        public int loop, lastFloor, arenaFloor, lastWin, completed, awardedLoop, arenaVictories;
         public long earned;
         public long[] amounts = Array.Empty<long>();
+        // 판 번호는 ThreadSave.run을 공유한다.
+        public PendingGrant[] pending = Array.Empty<PendingGrant>();
+    }
+
+    [Serializable]
+    public struct PendingGrant
+    {
+        public int loop, floor, win;
+        public int source, basic, bonus;
+        public int adventurer, xp;
     }
 
     /// <summary>스토리 모드의 대화 진행 상태</summary>

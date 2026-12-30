@@ -35,6 +35,7 @@ namespace OZGL4.Monsters
         bool failed;
         internal bool Active { get; private set; }
         internal bool Changing { get; private set; }
+        internal float Seconds => clock / art.rate;
         internal bool Striking { get; set; }
         internal bool Owns(MonsterAppearance active) => active == view;
         internal bool Matches(MonsterUnit actor) => actor == unit;
@@ -154,6 +155,15 @@ namespace OZGL4.Monsters
         internal float GroundedLift => Active && art.Flying && !Striking
             ? art.groundedLift * view.Facing.lossyScale.y : 0;
 
+        internal void PrepareTreantStrike()
+        {
+            if (!Active || Changing || !Striking || art.Flying || !view || view.Reacting || view.IsGroggy) return;
+            // 강화 후 강공격은 커진 자세로 구워져 있다. 앞뒤에 섞일 대기 자세의 골반만 먼저 맞춘다.
+            var root = rig[art.scaleRoot];
+            var pivot = view.Facing.position;
+            root.position = pivot + (root.position - pivot) * art.scale[art.Last];
+        }
+
         // 트렌트 골반 배율은 추가 연출이다. 다음 프레임의 접지 계산에 두 번 반영하지 않는다.
         internal void BeforeAnimation()
         {
@@ -179,6 +189,19 @@ namespace OZGL4.Monsters
                 float weight = Clamp01(clock - row);
                 int count = rig.Length - art.first;
                 float blend = SmoothStep(0, 1, InverseLerp(0, 10, clock));
+                float remaining = art.Last - clock;
+                float fade = art.Flying ? 26 : 19;
+                if (remaining < fade)
+                {
+                    // 강화가 끝난 뒤 유지할 배율을 대기 자세에도 먼저 적용한다. 커진 발이 마지막 한 프레임에 벌어지지 않는다.
+                    if (!art.Flying)
+                    {
+                        var root = rig[art.scaleRoot];
+                        var pivot = view.Facing.position;
+                        root.position = pivot + (root.position - pivot) * art.scale[art.Last];
+                    }
+                    blend *= SmoothStep(0, 1, remaining / fade);
+                }
                 for (int i = 0; i < count; i++)
                 {
                     var a = art.transition[row * count + i];
@@ -195,12 +218,28 @@ namespace OZGL4.Monsters
                 pos.y = Lerp(pos.y, origin.y + height, blend);
                 facing.position = pos;
                 float f = clock - art.lead;
+                if (!art.Flying)
+                {
+                    stage.Cue(MonsterCue.Branch, f, art.peak - 45, 2);
+                    stage.Cue(MonsterCue.Growth, f, art.peak - 19, 6);
+                    stage.Cue(MonsterCue.Fault, f, art.peak, 6);
+                    stage.Cue(MonsterCue.Roots, f, art.peak + 38, 2);
+                }
+
                 if (camera && f >= 0)
                 {
                     wind?.Present(camera, rig, gust, f, origin.y, 1, 0, art.Last - art.lead - 10);
                     if (earth != null && stage.player)
                         earth.Upheaval(camera, origin, stage.player.position - origin, f - art.peak);
                 }
+                if (art.Flying)
+                {
+                    stage.Cue(MonsterCue.Inhale, f, art.peak - 14, 22);
+                    stage.Cue(MonsterCue.Gale, f, art.peak + 7, 8);
+                    stage.Cue(MonsterCue.Ascend, f, art.peak + 8, 10);
+                    stage.Cue(MonsterCue.RiseWing, f, art.peak + 65, 3);
+                }
+
                 if (row == art.Last) Finish();
                 clock += Time.deltaTime * art.rate;
             }

@@ -15,3 +15,6 @@ MonoBehaviour:
   treant: {fileID: 4872501219330379261, guid: 39e5e2c5294c48949b38f0104a7f363a, type: 3}
   dragon: {fileID: -4897381703304732965, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
   takeoff: {fileID: -8471877565551081354, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+  glide: {fileID: 5490513216458110306, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+  flight: {fileID: -4506558747437489242, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}
+  landing: {fileID: -3668536208748768066, guid: ff14828a25cb141daa0dcd736f1be385, type: 3}

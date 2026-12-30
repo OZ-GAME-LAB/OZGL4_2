@@ -151,6 +151,7 @@ public class PlayerAttackMotion : MonoBehaviour
             ? CalculateAttackPosition(homePosition, targetPoint, adventurer)
             : homePosition;
         // 12/20 전찬우 · 선택한 적을 향해 돌진 후 원래 방향으로 복귀 · AI 검토 시 사용자에게 공유
+        var track = adventurer ? _playerAnimation.ActiveTurn : null;
         Quaternion homeRotation = _moveRoot.rotation;
         var aim = Vector3.ProjectOnPlane(targetPoint - homePosition, Vector3.up);
         Quaternion attackRotation = aim.sqrMagnitude > .0001f ? Quaternion.LookRotation(aim) : homeRotation;
@@ -175,7 +176,7 @@ public class PlayerAttackMotion : MonoBehaviour
                 if (selfDriven) _playerAnimation.PlayAttack(style);
                 else if (adventurer)
                 {
-                    _form.Begin(rig, equipment, style, attackPosition, attackRotation, targetPoint);
+                    _form.Begin(rig, equipment, style, attackPosition, attackRotation, targetPoint, track);
                     _playerAnimation.PlayAttack(style);
                 }
                 else if (step || lucia)
@@ -188,7 +189,8 @@ public class PlayerAttackMotion : MonoBehaviour
                 else
                 {
                     if (heavy) heavy.BeginMove(style == AttackStyle.Melee &&
-                        Vector3.Distance(homePosition, attackPosition) > BerserkerActor.RunThreshold);
+                        Vector3.Distance(homePosition, attackPosition) > BerserkerActor.RunThreshold,
+                        style != AttackStyle.Melee);
                     await DashAsync(homePosition, attackPosition, homeRotation, attackRotation, token);
                 }
                 await WaitImpactAsync(token);
@@ -233,7 +235,7 @@ public class PlayerAttackMotion : MonoBehaviour
                 {
                     // 12/20 전찬우 · 공격 취소 시에도 원래 위치와 방향 복구 · AI 검토 시 사용자에게 공유
                     // _moveRoot.position = homePosition;
-                    var finish = step && step.HasFocus && !token.IsCancellationRequested ? attackRotation : homeRotation;
+                    var finish = (track != null || (step && step.HasFocus)) && !token.IsCancellationRequested ? attackRotation : homeRotation;
                     _moveRoot.SetPositionAndRotation(homePosition, finish);
                 }
                 if (step)
@@ -270,6 +272,15 @@ public class PlayerAttackMotion : MonoBehaviour
         float windup = distance > BerserkerActor.RunThreshold ? BerserkerActor.WindupSeconds : 0f;
         float duration = advance ? windup + BerserkerActor.PlantSeconds : heavy ? .085f : _dashDuration;
         float start = advance ? windup / duration : heavy ? .72f : _attackStartRatio;
+        // 검기와 균열을 준비하는 동안 회전을 마친다. 발동 시간은 바꾸지 않는다.
+        float carry = 0;
+        if (heavy && !advance && _attackStyle != AttackStyle.Melee)
+        {
+            carry = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(6, 28, Quaternion.Angle(fromRotation, toRotation)));
+            float span = Mathf.Lerp(duration, .16f, carry);
+            start *= duration / span;
+            duration = span;
+        }
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
@@ -279,6 +290,7 @@ public class PlayerAttackMotion : MonoBehaviour
             float blend = advance ? BerserkerActor.Approach(elapsed, distance) :
                 heavy ? Mathf.SmoothStep(0f, 1f, progress) : EaseOutCubic(progress);
             float turn = advance ? Mathf.SmoothStep(0f, 1f, elapsed / .155f) : blend;
+            turn += carry * .76f * progress * (1 - progress) * (1 - progress);
             _moveRoot.SetPositionAndRotation(Vector3.LerpUnclamped(fromPosition, toPosition, blend),
                 // Quaternion.SlerpUnclamped(fromRotation, toRotation, blend));
                 Quaternion.SlerpUnclamped(fromRotation, toRotation, turn));

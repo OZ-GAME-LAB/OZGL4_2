@@ -37,13 +37,27 @@ namespace OZGL4.Monsters
         Quaternion turn;
         AllyTurn allyTurn;
         internal float Frame => frame;
+        // 12/26 전찬우 · 비행 중 반격이 명패에 묻히지 않게 시전 중인 용의 목을 겨냥한다. AI 검토 시 사용자에게 공유.
+        internal Vector3? RipostePoint => Playing
+            ? Vector3.Lerp(rig[Chest].position, rig[Head].position, .84f)
+            : (Vector3?)null;
         float frame, clock, travelCorrection;
+        // 12/26 전찬우 · 목과 브레스는 계속 움직이고, 귀환 비행만 반격을 기다린다. AI 검토 시 사용자에게 공유.
+        float liftOff;
+
+        int retreatFrame;
         int stride, last;
         NativeArray<float> data;
         Action onImpact;
         public bool Playing => actor != null && cast != null;
 
-        public DragonPlayback(Transform parent) => this.parent = parent;
+        readonly ChaTierView stage;
+
+        public DragonPlayback(Transform parent)
+        {
+            this.parent = parent;
+            stage = parent.GetComponent<ChaTierView>();
+        }
 
         public bool Begin(MonsterUnit unit, MonsterAppearance model, MonsterUnit recipient, Collider player,
             float ground, DragonVfx library, DragonCast cast, Action contact)
@@ -96,6 +110,9 @@ namespace OZGL4.Monsters
             turn = Quaternion.LookRotation(forward) * Quaternion.Inverse(Quaternion.LookRotation(cast.heading));
             travelCorrection = Mathf.Clamp(path.magnitude / cast.reach - 1, -.62f, .5f);
             frame = clock = 0;
+            liftOff = FirstLift();
+
+            retreatFrame = 0;
             onImpact = cast.Strike ? contact : null;
             if (cast.HasDust && library.breathShader)
             {
@@ -125,12 +142,66 @@ namespace OZGL4.Monsters
             return true;
         }
 
+        // 뒷발이 지면을 떠난 구간에만 왕복 이동을 실어 준다. 실제 클립에서 양발이
+        // 처음 함께 들리는 시각을 찾아 거리와 체형이 달라도 같은 자세에서 출발한다.
+        float FirstLift()
+        {
+            if (!cast.Strike || cast.sampleRate <= 0 || cast.landFrame <= cast.hitFrame)
+                return -1;
+            const int left = 18 * TransformWidth + 1, right = 33 * TransformWidth + 1;
+            for (int i = 1; i < cast.hitFrame; i++)
+                if (data[i * stride + left] - data[left] > .04f &&
+                    data[i * stride + right] - data[right] > .04f)
+                    return i;
+            return -1;
+        }
+
+        Vector3 FlightOffset(Vector3 offset, Quaternion facing)
+        {
+            if (liftOff < 0) return offset;
+            float rise = Mathf.InverseLerp(liftOff + 17, liftOff, frame);
+            float land = Mathf.InverseLerp(cast.landFrame - 28, cast.landFrame + 3, frame);
+            float weight = Mathf.SmoothStep(0, .975f, Mathf.Max(rise, land));
+            if (weight <= 0) return offset;
+            float Ankles(int index)
+            {
+                int left = 18 * TransformWidth + index, right = 33 * TransformWidth + index;
+                float Delta(int k) => Read(data, stride, frame, k) - data[k];
+                return .5f * (Delta(left) + Delta(right));
+            }
+            // 전신과 날개 먼지의 기준점만 평면에서 옮긴다. 발목 회전과 착지 높이는 클립을 따른다.
+            var drift = facing * new Vector3(Ankles(0), 0, Ankles(2));
+            return Vector3.LerpUnclamped(offset, -drift, weight);
+        }
+
         float FloorAt(Vector3 position)
         {
-            var stage = parent.GetComponent<ChaTierView>();
             if (stage && stage.ground && stage.ground.TryGetComponent<Terrain>(out var terrain))
                 return stage.ground.position.y + terrain.SampleHeight(position);
             return origin.y;
+        }
+
+        float MotionRate()
+        {
+            float Ramp(float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, frame));
+            // 비늘을 세우고 푸는 동작만 다듬고 광택이 도는 순간은 남긴다.
+            if (cast.kind is DragonTechnique.Scale or DragonTechnique.Shell or DragonTechnique.Mantle
+                or DragonTechnique.Power or DragonTechnique.Guard or DragonTechnique.Reflect)
+            {
+                float crest = cast.eventFrame;
+                float gather = Ramp(0, 10) * Ramp(crest - 2, crest - 11);
+                float settle = Ramp(crest + 4, crest + 19) * Ramp(last, last - 13);
+                return 1 + .54f * gather + .90f * settle;
+            }
+            if (!cast.Strike || cast.sampleRate <= 0) return 1;
+            if (cast.boss && cast.kind == DragonTechnique.Inferno)
+                return 1 + .24f * Ramp(0, 12) * Ramp(cast.eventFrame - 20, cast.eventFrame - 44);
+            if (cast.landFrame <= cast.hitFrame) return 1;
+            float depart = Ramp(0, 11) * Ramp(cast.eventFrame - 3, cast.eventFrame - 25);
+            float bank = Ramp(cast.hitFrame + 6, cast.hitFrame + 21) * Ramp(cast.landFrame - 1, cast.landFrame - 19);
+            float folded = Ramp(cast.landFrame + 13, cast.landFrame + 35) * Ramp(last, last - 18);
+            if (cast.boss) return 1 + .22f * depart + .17f * bank + .75f * folded;
+            return 1 + .23f * depart + .26f * bank + .92f * folded;
         }
 
         public void Tick(float groundedLift = 0)
@@ -144,16 +215,59 @@ namespace OZGL4.Monsters
                 End();
                 return;
             }
+            if (view.HoldingRiposte && retreatFrame > cast.hitFrame)
+                clock = view.BeforeRetreat(frame, clock, cast.hitFrame, retreatFrame);
+            if (stage && !cast.Strike)
+            {
+                var cue = cast.kind switch
+                {
+                    DragonTechnique.Heal => MonsterCue.Heal,
+                    DragonTechnique.Reflect or DragonTechnique.Guard or DragonTechnique.Scale or
+                    DragonTechnique.Shell or DragonTechnique.Mantle => MonsterCue.Ward,
+                    DragonTechnique.Power or DragonTechnique.Rally => MonsterCue.Rally,
+                    _ => MonsterCue.Weaken
+                };
+                float lead = cue == MonsterCue.Heal ? .17f : cue == MonsterCue.Weaken ? .11f : .03f;
+                stage.Cue(cue, clock, cast.eventFrame, lead * (cast.sampleRate > 0 ? cast.sampleRate : Fps));
+            }
+
             frame = Mathf.Min(last, clock);
-            clock += Time.deltaTime * (cast.sampleRate > 0 ? cast.sampleRate : Fps);
+            clock += Time.deltaTime * (cast.sampleRate > 0 ? cast.sampleRate : Fps) * MotionRate();
+            if (stage && cast.boss && cast.Strike)
+            {
+                if (cast.landFrame > 0) stage.Cue(MonsterCue.Gale, frame, 45, 8);
+                stage.Cue(MonsterCue.Roar, frame, cast.eventFrame - 17, 15);
+                stage.Cue(MonsterCue.Ember, frame, cast.eventFrame, 13);
+                if (cast.kind == DragonTechnique.Inferno)
+                    stage.Cue(MonsterCue.Thunder, frame, cast.hitFrame - 11, 8);
+                if (cast.landFrame > 0) stage.Cue(MonsterCue.HeavyLand, frame, cast.landFrame, 1);
+            }
+
             if (onImpact != null && frame >= cast.hitFrame)
                 frame = cast.hitFrame;
+            if (stage && !cast.boss && cast.Strike)
+            {
+                stage.Cue(MonsterCue.Wing, frame, 16, 2);
+                if (cast.kind == DragonTechnique.ChargedBolt)
+                    stage.Cue(MonsterCue.Thunder, frame, cast.eventFrame - 20, 8);
+                var voice = cast.kind switch
+                {
+                    DragonTechnique.Gale => MonsterCue.Gale,
+                    DragonTechnique.Frost => MonsterCue.Frost,
+                    _ => MonsterCue.Bolt
+                };
+                stage.Cue(voice, frame, cast.eventFrame, voice == MonsterCue.Bolt ? 3 : 7);
+                if (cast.landFrame > 0) stage.Cue(MonsterCue.Land, frame, cast.landFrame, 2);
+            }
+
             if (cast.sampleRate > 0)
             {
                 var offset = forward * (travelCorrection * Read(data, stride, frame, stride - Channels + 1));
                 var castRotation = allyTurn?.Aim(frame, cast.eventFrame, cast.eventFrame + 10, last, turn) ?? turn;
+                offset = FlightOffset(offset, castRotation);
+
                 // 광폭화 이전의 월드 좌표 트랙은 커진 발바닥 높이만큼 기준점을 올린다.
-                PoseAt(rig, data, frame, stride, origin + offset + Vector3.up * groundedLift, castRotation);
+                SampleFlight(origin + offset + Vector3.up * groundedLift, castRotation);
                 if (allyTurn != null && allyTurn.Airborne) allyTurn.Flight();
                 allyTurn?.Pose();
                 PresentDust(Read(data, stride, frame, stride - Channels));
@@ -189,7 +303,7 @@ namespace OZGL4.Monsters
             }
             shift += Vector3.up * groundedLift;
             Vector3 World(int k) => origin + shift + turn * V(k);
-            PoseAt(rig, data, frame, stride, origin + shift, turn);
+            SampleFlight(origin + shift, turn);
             int fx = stride - Channels;
             float Channel(int k) => Value(fx + k);
             Vector3 mouth = World(fx);
@@ -238,6 +352,33 @@ namespace OZGL4.Monsters
             SignalImpact();
         }
 
+        Pose[] idle;
+
+        // 비행 클립은 월드 좌표가 들어 있다. 대기로 돌아갈 때 목과 꼬리의 길이가 바뀌지 않게
+        // 클립의 자세를 전부 적용한 뒤 같은 프레임의 로컬 회전과 위치를 섞는다.
+        void SampleFlight(Vector3 anchor, Quaternion rotation)
+        {
+            float rate = cast.sampleRate > 0 ? cast.sampleRate : Fps;
+            float t = Mathf.Min(frame / (.125f * rate), (last - frame) / ((cast.boss ? .32f : .24f) * rate));
+            if (t >= 1)
+            {
+                PoseAt(rig, data, frame, stride, anchor, rotation);
+                return;
+            }
+            if (idle == null || idle.Length < rig.Length) idle = new Pose[rig.Length];
+            for (int i = 0; i < rig.Length; i++)
+                idle[i] = new Pose(rig[i].localPosition, i == 0 ? rest[i].rotation : rig[i].localRotation);
+            PoseAt(rig, data, frame, stride, anchor, rotation);
+            float weight = Mathf.SmoothStep(0, 1, t);
+            for (int i = 0; i < rig.Length; i++)
+            {
+                var joint = rig[i];
+                joint.SetLocalPositionAndRotation(
+                    Vector3.LerpUnclamped(idle[i].position, joint.localPosition, weight),
+                    Quaternion.SlerpUnclamped(idle[i].rotation, joint.localRotation, weight));
+            }
+        }
+
         void PresentDust(float strength)
         {
             if (!cast.HasDust || wingDust == null) return;
@@ -253,6 +394,15 @@ namespace OZGL4.Monsters
                 var signal = onImpact;
                 onImpact = null;
                 signal();
+                // 12/26 전찬우 · 비행 데이터의 수평 이동이 최대일 때가 귀환의 경계다. AI 검토 시 사용자에게 공유.
+                if (view && view.HoldingRiposte && cast.sampleRate > 0 && cast.landFrame > cast.hitFrame)
+                {
+                    int advance = stride - Channels + 1;
+                    retreatFrame = cast.hitFrame;
+                    for (int i = cast.hitFrame + 1; i <= Mathf.Min(last, cast.landFrame); i++)
+                        if (data[i * stride + advance] > data[retreatFrame * stride + advance])
+                            retreatFrame = i;
+                }
             }
         }
 
@@ -339,7 +489,7 @@ namespace OZGL4.Monsters
         {
             if (cast == null)
                 return;
-            Restore(rig, rest);
+            if (frame < last) Restore(rig, rest);
             breath?.Hide();
             wingDust?.Hide();
             support?.Finish(frame >= last);

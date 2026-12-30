@@ -203,6 +203,7 @@ public sealed partial class BagInventory
     /// <summary>시작 가방: width x height 직사각형을 (0,0)부터 연다.</summary>
     public void ResetGrid(int width, int height)
     {
+        LastMeal = null;
         openCells.Clear();
         openOrder.Clear();
         items.Clear();
@@ -217,6 +218,7 @@ public sealed partial class BagInventory
     /// <summary>임의의 칸 목록으로 가방을 연다 (저장 데이터 복원 등).</summary>
     public void ResetGrid(IEnumerable<Vector2Int> cells)
     {
+        LastMeal = null;
         openCells.Clear();
         openOrder.Clear();
         items.Clear();
@@ -353,10 +355,17 @@ public sealed partial class BagInventory
     }
 
     /// <summary>아이템을 가방에서 뺀다 (판매·버리기·소모품 사용 등).</summary>
-    public bool Remove(BagItem item)
+    internal ItemCategory? LastMeal { get; private set; }
+
+    internal bool Feed(BagItem item) => Remove(item, true);
+    public bool Remove(BagItem item) => Remove(item, false);
+    bool Remove(BagItem item, bool feeding)
     {
         if (item!=null && !item.CanRemove) return false;
         if (item == null || !items.Remove(item)) return false;
+        if (feeding)
+            foreach (var kept in items)
+                if (kept.Record.id == 11025) { LastMeal = item.Record.category; break; }
         ItemRemoved?.Invoke(item);
         NotifyChanged();
         return true;
@@ -367,6 +376,8 @@ public sealed partial class BagInventory
     /// <summary>레벨업 보상으로 확장할 칸 수를 더한다. 실제로 열리는 것은 플레이어가 고르고 확정한 뒤다.</summary>
     public void GrantExpansion(int cells)
     {
+        if (MaxWidth > 0 && MaxHeight > 0)
+            cells = (int)Math.Min(cells, (long)MaxWidth * MaxHeight - OpenCount - PendingCells);
         if (cells <= 0) return;
         PendingCells += cells;
         ExpansionGranted?.Invoke(cells);

@@ -32,22 +32,25 @@ namespace GameLab.UI
         readonly List<BagEntry> entries=new();
         UiShowcase show;
         BagInventory player;
-        MerchantStock shelf;
+        MerchantStock example;
+        MerchantStock shelf => show && show.Run ? show.Run.CurrentStock : example;
         MerchantStock.Offer offer;
         UiWidget submit;
-        int wallet;
+        int exampleGold, quotedBalance;
+        int wallet => show && show.Run ? show.Run.Gold : exampleGold;
         bool interactive;
         static readonly Color Blocked=new Color32(243,165,125,255);
 
-        public void ResetStock(){Clear();shelf=null;}
+        public void ResetStock(){Clear();example=null;}
 
         public void Open(UiShowcase owner,int money,bool saleExample,bool poor)
         {
             show=owner;
-            wallet=money;
+            if (!owner.Run) exampleGold = money;
             interactive=!poor;
-            player=owner.testBag.Inventory;
-            shelf??=owner.Run?owner.Run.OpenStock():new MerchantStock(products,player,ItemSupplyTable.DefaultPrice);
+            player = owner.Run ? owner.Run.Bag : owner.testBag.Inventory;
+            if (owner.Run) owner.Run.OpenStock();
+            else example ??= MerchantStock.Create(products, player, ItemSupplyTable.DefaultPrice);
             var panel=owner.currentPanel;
             var scenery=panel.Find("room_journey_0");
             scenery.graphic.sprite=room;
@@ -145,6 +148,7 @@ namespace GameLab.UI
         {
             offer?.Dispose();
             offer=null;
+            Quotation = QuoteKind.None;
             if(outline)outline.gameObject.SetActive(false);
             if(preview)preview.gameObject.SetActive(false);
         }
@@ -189,11 +193,17 @@ namespace GameLab.UI
             if(!ItemLinks.CanUse(d))return d.Effect switch {
                 EffectKey.None=>"용도 불명",
                 EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe=>"장비 연결",
+                EffectKey.ChargePipe=>$"지나는 전류 +{d.value}",
                 EffectKey.Gate=>"투사체 통과 시 발동",
                 EffectKey.Moonwell=>"중복 적용 불가",
                 _=>"가방 배치 효과"
             };
-            if(d.Effect is EffectKey.PulseCore or EffectKey.BladeWheel)return "발동한 장비의 마나 소모";
+            if(d.Effect is EffectKey.PulseCore or EffectKey.BladeWheel)return d.Effect==EffectKey.PulseCore?"남은 마나 모두 소모":"발동한 장비의 마나 소모";
+            if(ItemText.HasRoll(d.id)){
+                string label=d.id==11034?"피해":"첫 타 피해";
+                string mana=d.id==11034?"1~3":d.manaCost.ToString();
+                return $"{label} {ItemText.DamageRange(d,item.Enhancement)}     <color=#A1E3E0>마나 {mana}</color>";
+            }
             int value=InventoryActions.BaseAmount(item);
             string stat=d.Effect switch {
                 EffectKey.Block or EffectKey.Crescent => $"기본 방어도 {value}",
@@ -277,6 +287,7 @@ namespace GameLab.UI
             if(item==null)return;
             if(pose==null && item==Selected){Idle();return;}
             Clear();
+            quotedBalance = wallet;
             offer=new MerchantStock.Offer(shelf,player,item,sell,pose);
             Detail(item);
             Highlight(null);
@@ -299,6 +310,7 @@ namespace GameLab.UI
             if(fit)Preview(sell?stock:bag.grid,offer.Placement);
             int after=wallet+offer.Delta;
             bool allowed=fit && after>=0 && interactive;
+            if (fit) Quotation = after >= 0 ? QuoteKind.Trade : QuoteKind.Short;
             string mode=sell?"판매":"구매";
             if(!fit || after<0)
                 Quote(mode+"가",offer.Amount+" G",
@@ -336,7 +348,7 @@ namespace GameLab.UI
             if (!ReadyToTrade) return null;
             if (offer.WeaponExchange) return offer;
             Submit("거래 중", false);
-            if (wallet == funds) return offer;
+            if (quotedBalance == funds) return offer;
             FinishTrade(funds, null);
             return null;
         }
@@ -344,6 +356,7 @@ namespace GameLab.UI
         internal void FinishExchange(int count)
         {
             Draw();
+            if (count == 0) show.root.PlayContact(show.root.Sounds?.tradeDenied, .94f, .22f);
             Idle(count == 0 ? "지금은 바꿀 수 있는 무기가 없어요." : $"무기 {count}개를 새로 꺼냈어요.");
         }
 
@@ -352,11 +365,12 @@ namespace GameLab.UI
             if (received == null)
             {
                 Draw();
+                show.root.PlayContact(show.root.Sounds?.tradeDenied, .94f, .22f);
                 Idle("거래가 취소됐어요. 물건을 다시 골라 주세요.");
                 return;
             }
             bool sold = Selling;
-            wallet = balance;
+            if (!show.Run) exampleGold = balance;
             Draw();
             Idle(sold ? "판매했어요." : "가방에 넣었어요.");
             Highlight(null, received);

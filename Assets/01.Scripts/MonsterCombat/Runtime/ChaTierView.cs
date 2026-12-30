@@ -5,6 +5,13 @@ using UnityEngine;
 
 namespace OZGL4.Monsters
 {
+    internal enum MonsterCue
+    {
+        Swing, Ripple, Armor, Veil, Cleave, Stride, Branch, Roots, Wing, Gale, Frost, Bolt, Thunder,
+        Roar, Ember, Land, HeavyLand, Heal, Charge, Ward, Weaken, Rally,
+        Growth, Fault, Inhale, Ascend, Pilfer, Tide, Spray, Thrust, RiseWing
+    }
+
     // 복제 씬에서 외형과 연출만 관리한다. 전투 상태는 변경하지 않는다.
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(BattleDemo))]
@@ -17,13 +24,14 @@ namespace OZGL4.Monsters
         readonly Queue<(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient, PlayerHit? hit)> attacks = new();
         internal readonly struct PlayerHit
         {
-            internal readonly int hp, block, damage;
+            internal readonly int hp, block, damage, fury;
             internal readonly bool guarded;
             internal readonly MonsterUnit attacker;
-            internal PlayerHit(PlayerStatus status, int loss, MonsterUnit attacker, bool guarded)
+            internal PlayerHit(PlayerStatus status, int loss, MonsterUnit attacker, bool guarded, int fury)
             {
                 this.attacker = attacker;
                 this.guarded = guarded;
+                this.fury = fury;
                 hp = status.CurrentHp;
                 block = status.CurrentBlock;
                 damage = loss;
@@ -32,16 +40,34 @@ namespace OZGL4.Monsters
         PlayerStatus vitals;
         bool blocked;
         void RecordBlock(int amount, int _) => blocked = amount > 0;
+        internal bool DirectHit => activeHit.HasValue && activeHit.Value.damage > 0;
+
         PlayerHit? activeHit;
         // 12/26 전찬우 · 방어 연출에 실제 공격자를 전달. AI 검토 시 사용자에게 공유.
         internal MonsterUnit IncomingAttacker => activeHit?.attacker;
         int pendingHits;
+        internal event System.Action<MonsterCue> Cued;
+        uint cues;
+
+        // 클립의 해당 동작을 처음 지날 때만 재생한다. 반격 대기나 배속 전환으로 같은 시각을 다시 지날 수 있다.
+        internal void Cue(MonsterCue cue, float frame, float beat, float lead = 0, bool audible = true)
+        {
+            uint bit = 1u << (int)cue;
+            if ((cues & bit) != 0 || frame < Mathf.Max(1, beat - lead * Mathf.Clamp(Time.timeScale, .5f, 2.5f)))
+                return;
+            // 빠른 재생에서 건너뛴 소리도 시점은 지나갔다. 감속한 뒤에 뒤늦게 울리지 않게 한다.
+            cues |= bit;
+            if (audible) Cued?.Invoke(cue);
+        }
+
         internal event System.Action<PlayerHit> HitPresented;
         internal event System.Action StrikeStarting; // 12/22 신영준 ·막기 타이밍 추가
         internal bool PendingHits => pendingHits > 0;
         internal bool Tracks(BattleController battle) =>
             current != null && current == battle && vitals && target && isActiveAndEnabled && (models.Count > 0 || knights != null);
         readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role, MonsterFooting.ActionIK feet)> models = new();
+        MonsterSignals signals;
+
         readonly List<MonsterEntrancePlayer> entrances = new();
         readonly List<FishmanMotion> school = new();
         FishmanPattern fishPlan;
@@ -67,9 +93,12 @@ namespace OZGL4.Monsters
         internal void StartKnightStrike(MonsterUnit unit)
         {
             blocked = false;
-            activeHit = new PlayerHit(vitals, 0, unit, false);
+            activeHit = new PlayerHit(vitals, 0, unit, false, current?.Pack?.Fury ?? 0);
             StrikeStarting?.Invoke();
         }
+        internal event System.Action BossShiftStarting;
+        internal event System.Action<float> BossShiftPosed;
+        internal float BossShiftTime { get; private set; } = -1;
         BattleDemo demo;
         DragonFormation formation;
         BattleController current;
@@ -101,14 +130,21 @@ namespace OZGL4.Monsters
             fishPlan = null;
             beforeStone = null;
             blocked = false;
+            signals?.Clear();
+
             if (formation) formation.Clear();
             EndEntrances();
             // 12/20 전찬우 · 이전 전투의 모션 구독 해제 · AI 검토 시 사용자에게 공유
             foreach (var (state, show) in groggy) state.GroggyChanged -= show;
+            signalPriority = 0;
+
             groggy.Clear();
+            ReleaseRiposte();
+            counterHits.Clear();
             QueueItemContact = null;
             if (current != null)
             {
+                if (current.Pack!=null) current.Pack.RiposteQueued-=QueueRiposte;
                 current.EnemyActed -= ShowAttack;
                 current.EnemyDied -= ShowDefeat;
             }
@@ -125,6 +161,7 @@ namespace OZGL4.Monsters
             spells?.Cancel();
             foreach (var phase in phases) phase.Dispose();
             phases.Clear();
+            BossShiftTime = -1;
             ReleaseFeet();
             foreach (var fish in school)
                 if (fish) fish.Clear();
@@ -163,6 +200,7 @@ namespace OZGL4.Monsters
                 // view.SetGround(ground.position.y);
                 float height = GroundAt(unit.transform.position);
                 view.SetGround(height);
+                view.IdlePhase = enemy.Slot switch { 1 => .34f, 2 => .69f, _ => 0f };
                 var hands = view.TwoHandCast || (view.TryGetComponent<MonsterSpeedProfile>(out var p) &&
                     (p.Select(MonsterActionKey.Attack, 0)?.hands == true || p.Select(MonsterActionKey.Heal, 0)?.hands == true))
                     ? FishmanHands.Bind(view.Model) : null;
@@ -190,6 +228,7 @@ namespace OZGL4.Monsters
             }
             if (vitals && school.Count > 0) vitals.Damaged += RecordBlock;
             if (fishPlan != null) fishPlan.CounterStoneStarting += ReserveStone;
+            if (battle.Pack!=null) battle.Pack.RiposteQueued+=QueueRiposte;
             battle.EnemyActed += ShowAttack;
             battle.EnemyDied += ShowDefeat;
         }
@@ -219,6 +258,26 @@ namespace OZGL4.Monsters
             if (state.Exposed) Enter();
         }
 
+        // 동시에 뜨는 짧은 신호는 한 소리로 묶고 턴 종료음이 지나간 뒤에 들려준다.
+        int signalPriority;
+        float signalAt;
+        MonsterCue signalCue;
+
+        void SoundSignal(MonsterActionKey key)
+        {
+            var (priority, cue) = key switch
+            {
+                MonsterActionKey.StealGold => (4, MonsterCue.Pilfer),
+                MonsterActionKey.ManaBurn or MonsterActionKey.DamageTakenUp => (3, MonsterCue.Weaken),
+                MonsterActionKey.Taunt => (2, MonsterCue.Rally),
+                _ => (1, MonsterCue.Ward)
+            };
+            if (priority <= signalPriority) return;
+            signalPriority = priority;
+            signalCue = cue;
+            signalAt = Time.time + .135f;
+        }
+
         void ShowDefeat(int slot)
         {
             var unit = demo.Stage.GetUnit(slot);
@@ -237,7 +296,7 @@ namespace OZGL4.Monsters
                 if (activeHit is { } hit)
                 {
                     activeHit = null;
-                    HitPresented?.Invoke(new PlayerHit(vitals,step.PlayerDamage,hit.attacker,blocked));
+                    HitPresented?.Invoke(new PlayerHit(vitals,step.PlayerDamage,hit.attacker,blocked, current?.Pack?.Fury ?? 0));
                 }
                 return;
             }
@@ -263,6 +322,17 @@ namespace OZGL4.Monsters
                     unit.TryGetComponent<MonsterSpeedProfile>(out var profile) &&
                     (profile.Select(key, 0) != null || (key == MonsterActionKey.Defend && profile.leafGuard)))
                     Enqueue(unit, key, null, 0);
+                else if (key is MonsterActionKey.Defend or MonsterActionKey.Taunt or MonsterActionKey.ManaBurn
+                    or MonsterActionKey.DamageTakenUp or MonsterActionKey.StealGold)
+                {
+                    // 전용 동작이 없는 보조 행동이다. 턴 대기열과 피해 판정에는 넣지 않는다.
+                    if (unit.TryGetComponent<MonsterAppearance>(out var body) && body.Facing && !body.IsGroggy)
+                    {
+                        signals ??= new MonsterSignals(transform);
+                        signals.Show(body, key);
+                    }
+                    SoundSignal(key);
+                }
                 return;
             }
             if (!target) return;
@@ -286,7 +356,7 @@ namespace OZGL4.Monsters
             if (action == MonsterActionKey.Attack && unit.FormationSlot != null && current?.Phase == BattlePhase.PlayerTurn)
             {
                 var owner = current;
-                PlayerHit? result = beforeStone is int hp ? new PlayerHit(vitals, hp - vitals.CurrentHp, unit, blocked) : null;
+                PlayerHit? result = beforeStone is int hp ? new PlayerHit(vitals, hp - vitals.CurrentHp, unit, blocked, current?.Pack?.Fury ?? 0) : null;
                 beforeStone = null;
                 blocked = false;
                 void Throw()
@@ -308,7 +378,9 @@ namespace OZGL4.Monsters
             PlayerHit? hit = null;
             if (action == MonsterActionKey.Attack && Tracks(current))
             {
-                hit = new PlayerHit(vitals, damage, unit, blocked);
+                // hit = new PlayerHit(vitals, damage, unit);
+                // 12/26 전찬우 · 적마다 실제 피격 순간의 분노 표시. AI 검토 시 사용자에게 공유.
+                hit = new PlayerHit(vitals, damage, unit, blocked, current?.Pack?.Fury ?? 0);
                 blocked = false;
                 pendingHits++;
             }
@@ -338,6 +410,112 @@ namespace OZGL4.Monsters
         {
             pendingHits--;
             HitPresented?.Invoke(hit);
+            if (!activeView || !hit.attacker || !counterHits.TryGetValue(hit.attacker,out var pending)) return;
+            counterSource=hit.attacker;
+            counterSlot=pending.slot;
+            counterAge=0;
+            // 12/26 전찬우 · 반격 궤적과 접촉 효과가 같은 몸통 위치를 사용한다. AI 검토 시 사용자에게 공유.
+            // activeView.HoldStrike();
+            activeView.HoldStrike(dragon?.RipostePoint);
+            if (vitals && vitals.TryGetComponent(out PlayerAnimation visual)) assassin=visual.Assassin;
+            if (assassin)
+            {
+                // assassin.AimRiposte(activeView.Facing ? activeView.Facing.position : hit.attacker.transform.position);
+                assassin.AimRiposte(activeView.RipostePoint);
+                assassin.RiposteImpact+=CounterContact;
+            }
+        }
+
+        // 12/26 전찬우 · 여러 적의 판정이 먼저 끝나도 각 공격자의 반격만 접촉 시점에 표시. AI 검토 시 사용자에게 공유.
+        readonly Dictionary<MonsterUnit,(int slot,int damage)> counterHits=new();
+        MonsterUnit counterSource;
+        AssassinActor assassin;
+        int counterSlot=-1;
+        float counterAge;
+        bool counterLanded;
+        internal event System.Action<int,int> RipostePresented;
+
+        internal bool WaitingForRiposte(int slot)
+        {
+            foreach (var result in counterHits.Values)
+                if (result.slot==slot) return true;
+            return false;
+        }
+
+        void QueueRiposte(int slot,MonsterUnit unit,int damage)
+        {
+            if (Tracks(current) && models.ContainsKey(unit)) counterHits[unit]=(slot,damage);
+        }
+
+        void CounterContact()
+        {
+            if (counterLanded || counterSlot<0) return;
+            counterLanded=true;
+            counterAge=0;
+            if (counterHits.Remove(counterSource,out var result))
+            {
+                // 12/26 전찬우 · 반격이 닿은 순간에 명패와 타격 효과만 갱신한다. AI 검토 시 사용자에게 공유.
+                // if (activeView) activeView.SampleRiposte(.012f);
+                RipostePresented?.Invoke(result.slot,result.damage);
+            }
+        }
+
+        void ReleaseRiposte()
+        {
+            if (assassin) assassin.RiposteImpact-=CounterContact;
+            if (activeView) activeView.ReleaseStrike();
+            assassin=null;
+            counterSource=null;
+            counterSlot=-1;
+            counterLanded=false;
+        }
+
+        /* 12/26 전찬우 · 기존에는 반격 대기 중 적의 모든 모션을 멈췄다. AI 검토 시 사용자에게 공유.
+        bool HoldForRiposte()
+        {
+            if (counterSlot<0) return false;
+            counterAge+=Time.deltaTime;
+            if (!activeView || activeView.Dying || !counterSource)
+            {
+                CounterContact();
+                ReleaseRiposte();
+                return false;
+            }
+            if (!counterLanded)
+            {
+                // 연출이 중단되더라도 후속 적과 입력이 막히지 않게 한다.
+                if (counterAge < (assassin && assassin.isActiveAndEnabled ? .8f : .385f)) return true;
+                CounterContact();
+            }
+            // 12/26 전찬우 · 몸을 뒤로 밀지 않고 반격이 보인 뒤 원래 공격 동작을 이어 간다. AI 검토 시 사용자에게 공유.
+            // if (counterAge < .20f)
+            // {
+            //     activeView.SampleRiposte(counterAge);
+            //     return true;
+            // }
+            if (counterAge < .20f) return true;
+            ReleaseRiposte();
+            return false;
+        }
+        */
+
+        void TickRiposte()
+        {
+            if (counterSlot < 0) return;
+            counterAge += Time.deltaTime;
+            if (!activeView || activeView.Dying || !counterSource)
+            {
+                CounterContact();
+                ReleaseRiposte();
+                return;
+            }
+            if (!counterLanded)
+            {
+                // 연출이 중단되더라도 후속 적과 입력이 막히지 않게 한다.
+                if (counterAge < (assassin && assassin.isActiveAndEnabled ? .8f : .385f)) return;
+                CounterContact();
+            }
+            if (counterAge >= .20f) ReleaseRiposte();
         }
 
         void Update()
@@ -346,6 +524,8 @@ namespace OZGL4.Monsters
         }
 
         // 대기 모션이 평가된 뒤에만 시전 자세를 얹는다.
+        internal System.Func<bool> HideSignals;
+
         void LateUpdate()
         {
             if (knights != null) { knights.Tick(); return; }
@@ -355,13 +535,28 @@ namespace OZGL4.Monsters
                 entrances[i].Finish();
                 entrances.RemoveAt(i);
             }
+            if (signals != null && signals.Active) signals.Tick(HideSignals?.Invoke() == true);
+
             boss?.Tick();
+            if (signalPriority != 0 && Time.time >= signalAt)
+            {
+                signalPriority = 0;
+                Cued?.Invoke(signalCue);
+            }
+
             float lift = 0;
             if (dragon != null && dragon.Playing)
                 foreach (var phase in phases)
                     if (phase.Owns(activeView))
                         lift = phase.GroundedLift;
+            // 12/26 전찬우 · 반격 대기와 적의 공격 재생을 분리해 무기를 거두고 시전을 마치도록 한다. AI 검토 시 사용자에게 공유.
+            // if (!HoldForRiposte()) { dragon?.Tick(lift); spells?.Tick(); }
+            TickRiposte();
             dragon?.Tick(lift);
+            if (activeView)
+                foreach (var phase in phases)
+                    if (phase.Owns(activeView)) phase.PrepareTreantStrike();
+
             spells?.Tick();
             if (phases.Count > 0)
             {
@@ -369,10 +564,17 @@ namespace OZGL4.Monsters
                     playback = StartCoroutine(PlayAttacks());
                 foreach (var phase in phases)
                     phase.Tick(dragon?.Frame ?? 0, spells?.Frame ?? 0);
+                if (BossShiftTime>=0) BossShiftPosed?.Invoke(BossShiftTime);
             }
             // 12/26 전찬우 · 보스 페이즈 갱신 후 진형과 선택 표시가 동일한 입장 상태를 보도록 통일. AI 검토 시 사용자에게 공유.
             // if (formation) formation.Follow(activeView, entrances.Count > 0);
             if (formation) formation.Follow(activeView, PlayingEntrances);
+            // 자세와 진형이 확정된 뒤 암살자의 LateUpdate보다 먼저 조준하고, 단검이 닿으면 고정한다.
+            if (counterSlot >= 0 && !counterLanded && activeView && assassin)
+            {
+                activeView.TrackRiposte(dragon?.RipostePoint);
+                assassin.AimRiposte(activeView.RipostePoint);
+            }
         }
 
         void EndEntrances()
@@ -386,7 +588,11 @@ namespace OZGL4.Monsters
             if (activeView) activeView.ActionFeet = null;
             activeView = null;
         }
-        void OnDestroy() => spells?.Dispose();
+        void OnDestroy()
+        {
+            signals?.Dispose();
+            spells?.Dispose();
+        }
 
         BossPhasePlayback PendingPhase()
         {
@@ -426,8 +632,17 @@ namespace OZGL4.Monsters
                     }
                     var next = PendingPhase();
                     if (next == null) break;
+                    cues = 0;
+
                     next.Begin();
-                    while (next.Changing) yield return null;
+                    if (next.Changing) BossShiftStarting?.Invoke();
+                    // 변신 자세를 평가할 시각만 공유한다. 컷신을 건너뛰어도 전투의 시간은 그대로 흐른다.
+                    while (next.Changing)
+                    {
+                        BossShiftTime = next.Seconds;
+                        yield return null;
+                    }
+                    BossShiftTime = -1;
                     continue;
                 }
                 // 12/18 전찬우 수정 · 모션 취소 시에도 미표시 결과만 반영
@@ -446,6 +661,7 @@ namespace OZGL4.Monsters
                     if (!models.TryGetValue(unit, out var model)) continue;
                     var (hands, role, feet) = model;
                     activeView = view;
+                    cues = 0;
                     if (action == MonsterActionKey.HeavyAttack)
                         foreach (var phase in phases)
                             if (phase.Matches(unit)) phase.Striking = true;
@@ -477,7 +693,9 @@ namespace OZGL4.Monsters
                         if (dragon.Begin(unit, view, recipient, target, GroundAt(unit.transform.position),
                             profile.dragonVfx, cast, Contact))
                         {
-                            while (dragon != null && dragon.Playing) yield return null;
+                            // 12/26 전찬우 · 짧은 시전이 먼저 끝나도 단검이 닿기 전에는 다음 적으로 넘어가지 않는다. AI 검토 시 사용자에게 공유.
+                            // while (dragon != null && dragon.Playing) yield return null;
+                            while ((dragon != null && dragon.Playing) || counterSlot >= 0) yield return null;
                             continue;
                         }
                     }
@@ -491,12 +709,21 @@ namespace OZGL4.Monsters
                     else
                         // yield return spells.Play(unit, view, hands, action, recipient, target, role);
                         yield return spells.Play(unit, view, hands, action, recipient, target, role, Contact);
+                    // 12/26 전찬우 · 제자리 공격이 끝난 뒤 남은 반격도 완료하고 다음 적을 재생한다. AI 검토 시 사용자에게 공유.
+                    while (counterSlot >= 0) yield return null;
                 }
                 finally
                 {
                     foreach (var phase in phases) phase.Striking = false;
-                    ReleaseFeet();
+                    // 12/26 전찬우 · 중단되거나 화면에 모델이 없는 공격도 표시 대기를 남기지 않는다. AI 검토 시 사용자에게 공유.
+                    // ReleaseFeet();
+                    // Contact();
                     Contact();
+                    CounterContact();
+                    ReleaseRiposte();
+                    if (unit && counterHits.Remove(unit,out var missed))
+                        RipostePresented?.Invoke(missed.slot,missed.damage);
+                    ReleaseFeet();
                 }
             }
             playback = null;

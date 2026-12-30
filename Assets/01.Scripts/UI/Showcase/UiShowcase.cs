@@ -101,7 +101,22 @@ namespace GameLab.UI
             if(loopOnPlay && inventory)StartTour();
             else if(inventory && startInInventory)Show("bag");
         }
-        void LateUpdate()=>headers?.Advance(Time.unscaledDeltaTime);
+        internal RunMapGate interruptedGate;
+
+        void LateUpdate()
+        {
+            if (interruptedGate && root && root.isActiveAndEnabled)
+            {
+                var gate = interruptedGate;
+                interruptedGate = null;
+                if (!gate.Running)
+                {
+                    gate.RestoreLayout();
+                    if (visits && active?.screen == "map") visits.Hide();
+                }
+            }
+            headers?.Advance(Time.unscaledDeltaTime);
+        }
         ResourceRequest pendingVisit;
         internal VisitStage visits;
         void OnDisable(){headers?.Finish();StopTour();if(visits)visits.Hide();}
@@ -344,7 +359,11 @@ namespace GameLab.UI
         {
             if(!Run && forge && forge.Busy)return;
             if (active?.screen == "settings")
+            {
                 (root.muted, root.volume, fullscreen) = settingsSnapshot;
+                root.DismissSound();
+            }
+            else if(Current=="title/exit" || Current=="battle/menu")root.DismissSound();
             if (Run && Run.Back(Current, active?.screen)) return;
             if (active == null) return;
             if(active.screen=="codex" && currentPanel.TryGetComponent<CodexBinding>(out var binding)){

@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using OZGL4.BattleCore;
 using UnityEngine;
+#if UNITY_EDITOR
+using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
+#endif
 
 namespace Dungeon
 {
@@ -19,12 +22,23 @@ namespace Dungeon
     public static class RunMode
     {
         /// <summary>지금 판이 무한 모드인지 (false = 스토리 모드)</summary>
+        const string StoryClearKey = "GameLab.Story.Clear.v1";
+        internal static bool StoryCleared => PlayerPrefs.GetInt(StoryClearKey, 0) == 1;
+
+        internal static bool UnlockEndless()
+        {
+            if (OZGL4.Save.RunSaveFile.Isolated || StoryCleared) return false;
+            PlayerPrefs.SetInt(StoryClearKey, 1);
+            PlayerPrefs.Save();
+            return true;
+        }
+
         public static bool Endless { get; private set; }
 
         /// <summary>무한 모드 회차 (1부터). 스토리 모드는 항상 1</summary>
         public static int Loop { get; private set; } = 1;
 
-        /// <summary>회차가 하나 오를 때마다 적 체력·공격에 더하는 비율 (0.25 = 2회차 1.25배, 3회차 1.5배). RunFlow 인스펙터 값으로 덮어쓴다</summary>
+        /// <summary>회차가 하나 오를 때마다 적 체력과 일반·엘리트 공격에 더하는 비율 (0.25 = 2회차 1.25배, 3회차 1.5배). RunFlow 인스펙터 값으로 덮어쓴다</summary>
         public static float ScalePerLoop = 0.25f;
 
         /// <summary>지금 적 능력치 배율 (스토리 모드·1회차 = 1)</summary>
@@ -52,11 +66,18 @@ namespace Dungeon
 
         public static void BeginEndless() => SetMode(true);
 
-        private static void SetMode(bool endless)
+        internal static void RestoreEndless(int loop)
+        {
+            if (loop < 1) throw new ArgumentOutOfRangeException(nameof(loop));
+            SetMode(true, loop);
+            if (loop > 1) LoopStarted?.Invoke(loop);
+        }
+
+        private static void SetMode(bool endless, int loop = 1)
         {
             bool changed = Endless != endless;
             Endless = endless;
-            Loop = 1;
+            Loop = loop;
             if (changed) ModeChanged?.Invoke();
         }
 
@@ -107,26 +128,32 @@ namespace Dungeon
         // 12/22 전찬우 · 스폰과 전투 검증에 같은 회차 수치 사용 · AI 검토 시 사용자에게 공유
         public static MonsterRecord ForEncounter(MonsterRecord record)
         {
-            float scale = EnemyScale;
-            if (scale <= 1f) return record;
-            record.hp = Mathf.RoundToInt(record.hp * scale);
-            record.attack = Mathf.RoundToInt(record.attack * scale);
+            if (!Endless) return record;
+            record.hp = Mathf.RoundToInt(record.hp * EnemyScale);
+            record.attack = AttackAt(record.grade, record.attack);
             return record;
         }
 
-        /// <summary>
-        /// 적 체력·공격에 회차 배율을 곱한 새 목록. 배율이 1이면 받은 목록을 그대로 돌려준다.
-        /// 전투를 만드는 쪽(BattleDemo)에서 적 목록을 만든 직후 한 번 부르면 된다.
-        /// </summary>
+        // 보스의 기본 공격과 강공은 같은 공격력을 쓴다. 고유 기술은 BossTurn의 수치를 따른다.
+        internal static int AttackAt(MonsterGrade grade, int attack) => grade switch
+        {
+            MonsterGrade.MidBoss => 20 + 3 * (Loop - 1),
+            MonsterGrade.FinalBoss => 22 + 7 * (Loop - 1),
+            _ => Mathf.RoundToInt(attack * EnemyScale)
+        };
+
+        // 몬스터를 직접 생성하지 않는 BattleDemo의 대체 경로.
         public static List<EnemySpec> ScaleEnemies(List<EnemySpec> enemies)
         {
-            float scale = EnemyScale;
-            if (enemies == null || scale <= 1f) return enemies;
-
+            if (enemies == null || !Endless) return enemies;
+            var data = DataManager.Instance;
             var scaled = new List<EnemySpec>(enemies.Count);
             foreach (var e in enemies)
+            {
+                var grade = data && data.TryGetMonsterRecord(e.MonsterId, out var row) ? row.grade : MonsterGrade.Normal;
                 scaled.Add(new EnemySpec(e.Slot, e.MonsterId, e.Name,
-                    Mathf.RoundToInt(e.MaxHp * scale), Mathf.RoundToInt(e.Attack * scale)));
+                    Mathf.RoundToInt(e.MaxHp * EnemyScale), AttackAt(grade, e.Attack)));
+            }
             return scaled;
         }
 

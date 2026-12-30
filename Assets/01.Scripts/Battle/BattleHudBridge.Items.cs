@@ -40,7 +40,7 @@ public sealed partial class BattleHudBridge
         echo = match.Pack.Echo;
         charges.Clear();
         foreach (var entry in match.Pack.Inventory.Items)
-            if (entry.Record.id==11007) charges[entry] = match.Pack.Rage(entry);
+            if (entry.Record.FamilyId==11007) charges[entry] = match.Pack.Rage(entry);
         exposedSlots.Clear();
         foreach (var enemy in match.Enemies)
             if (!enemy.IsDead && match.Pack.Condition(enemy.Slot) is { Exposed: true })
@@ -112,7 +112,9 @@ public sealed partial class BattleHudBridge
         if (!Recording && recording) recording.FlushUnclaimed();
         if (!Recording || key is EffectKey.PulseCore or EffectKey.BladeWheel)
         {
-            cue.PlayItem(item,links,path);
+            cue.PlayItem(item,links,path,beat:bound?.Pack?.StrikeBeat ?? default);
+            // 남은 전류가 벽까지 흐르는 연출은 마지막 장비 뒤에 이어진다.
+            if (key == EffectKey.PulseCore) cue.DrainAfter(bound.Pack);
             return;
         }
         // 사망한 적도 마지막 접촉은 표시한다. 조준만 했거나 상태만 바꾼 적은 제외한다.
@@ -128,7 +130,8 @@ public sealed partial class BattleHudBridge
                 // targets[i] = new BattleImpact.Target(unit, slot == aim, bound.GetEnemy(slot).IsDead, stagger);
                 bool killed = bound.GetEnemy(slot).IsDead;
                 bool stagger = !killed && bound.Pack.Condition(slot).Exposed && exposedSlots.Add(slot);
-                targets[i] = new BattleImpact.Target(unit, slot == aim, killed, stagger);
+                targets[i] = new BattleImpact.Target(unit, slot == aim, killed, stagger,
+                    slot == aim && slot == bound.Pack.GuardedStrikeSlot);
             }
             struckSlots.Clear();
             cue.OnImpact(() => {
@@ -164,9 +167,11 @@ public sealed partial class BattleHudBridge
         int spent = ItemLinks.Direct(item) ? Mathf.Max(0,echo-bound.Pack.Echo) : 0;
         echo = bound.Pack.Echo;
         charges.TryGetValue(item,out int rage);
+        // 12/26 전찬우 · 연계 중 실제 분노를 쓴 무기에서만 효과 표시. AI 검토 시 사용자에게 공유.
+        if (bound.Pack.IsBerserker) rage=bound.Pack.StrikeFury;
         // 12/19 전찬우 · 연쇄 타격별 소모 마나 전달 · AI 확인 시 사용자에게 변경 안내
         // cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated);
-        cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated,bound.Pack.StrikeMana);
+        cue.PlayItem(item,links,path,spent,rage,key==EffectKey.Censer && detonated,bound.Pack.StrikeMana,bound.Pack.StrikeBeat);
         detonated = false;
     }
 

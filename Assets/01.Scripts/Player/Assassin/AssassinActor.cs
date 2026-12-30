@@ -23,9 +23,11 @@ internal sealed partial class AssassinActor : MonoBehaviour
     Quaternion facing, start;
     Vector3 point, offset;
     float age, frames, blend, impact, extra, speed, freeze;
+    float castLead;
     int active = -1, previous = -1;
     bool sent;
     internal float Progress => Attacking ? Mathf.Clamp01(age / impact) : 0;
+    internal float FallProgress => action == Move.Fall && frames > 0 ? Mathf.Clamp01(age / frames) : 0;
     bool Attacking => action is Move.Cut or Move.Throw or Move.Fire;
 
     internal static void Select(PlayerStatus player, AssassinSet data)
@@ -148,8 +150,13 @@ internal sealed partial class AssassinActor : MonoBehaviour
     // 투척·명중과 종료 시간은 그대로 두고, 착지 후 뒷발을 거두는 구간을 더 길게 보여 준다.
     float SampleFrame => action switch
     {
-        Move.Fire => age - 4.5f * Ramp(age, 53, 68) * (1 - Ramp(age, 68, 78)),
+        // 12/26 전찬우 · 막은 뒤 칼을 뒤로 빼는 구간만 압축해 25프레임에 날이 지나간다. AI 검토 시 사용자에게 공유.
+        Move.Parry => age + 9f * Ramp(age, 5, 24) * (1 - Ramp(age, 28, 54)),
+        // 주문을 뻗은 뒤 오른발 착지와 왼발 회수를 나눠서 받는다.
+        Move.Fire => age - 5.1f * Ramp(age, 54.5f, 70.5f) * (1 - Ramp(age, 70.5f, 78)),
         Move.Cut => age + .84f * Ramp(age, 89, 92) * (1 - Ramp(age, 92, 97)),
+        // 피격 첫발과 착지는 원본 키를 쓴다. 오른발이 미끄러지던 중간 키에만 시간을 나눠 준다.
+        Move.Hurt => age + .67f * Ramp(age, 16, 23) - 1.39f * Ramp(age, 23, 31.5f) + .72f * Ramp(age, 31.5f, 39),
         _ => age
     };
 
@@ -162,8 +169,15 @@ internal sealed partial class AssassinActor : MonoBehaviour
             if (t >= 1) previous = -1;
         }
         mixer.SetInputWeight(active, t);
-        slots[active].SetTime(SampleFrame / 60.0);
+        float sample = SampleFrame;
+        slots[active].SetTime(sample / 60.0);
         graph.Evaluate(0);
+        if (action == Move.Hurt && sample > 19 && sample < 37 && turnDuration <= 0)
+        {
+            float clear = .034f * Ramp(sample, 19, 26) * (1 - Ramp(sample, 28, 37));
+            rightStep.Prepare(transform, Vector3.zero, clear * transform.lossyScale.x);
+            rightStep.Pose();
+        }
     }
 
     internal void ResetPose()
@@ -188,12 +202,31 @@ internal sealed partial class AssassinActor : MonoBehaviour
     {
         if (!Attacking && action is not (Move.Focus or Move.Fall or Move.Victory)) Begin(Move.Focus);
     }
+    // 12/26 전찬우 · 단검의 후속음과 같은 프레임에 반격을 표시한다. AI 검토 시 사용자에게 공유.
+    internal const int RiposteFrame = 25;
+    internal event System.Action RiposteImpact;
+    internal void AimRiposte(Vector3 source)
+    {
+        if (action!=Move.Parry) return;
+        var toSource=Vector3.ProjectOnPlane(source-transform.position,Vector3.up);
+        facing=toSource.sqrMagnitude>.0001f ? Quaternion.LookRotation(toSource) : start;
+        // 12/26 전찬우 · 허리 높이를 고정하면 멀리 있는 시전자와 비행하는 용을 빗나간다. AI 검토 시 사용자에게 공유.
+        // point = source + Vector3.up * .94f - facing * Vector3.forward * .38f;
+        point = source;
+    }
+
     internal void Receive(int blocked, int damage)
     {
         if (Attacking || (blocked <= 0 && damage <= 0)) return;
         // 반격과 그 후속음은 완전히 막았을 때만 재생한다.
         bool broken = blocked > 0 && damage > 0;
         Begin(damage > 0 ? Move.Hurt : Move.Parry, broken ? 3 : 4, 1.08f);
+        // if (!broken && action==Move.Parry) facing=start;
+        if (action == Move.Parry)
+        {
+            facing = start;
+            point = default;
+        }
     }
     internal void Finish(bool win) => Begin(win ? Move.Victory : Move.Fall, 7);
     internal void CancelAttack() { if (Attacking && age < frames - 6.1f) ResetPose(); }
@@ -206,11 +239,27 @@ internal sealed partial class AssassinActor : MonoBehaviour
         point = target;
         var aim = Vector3.ProjectOnPlane(point - transform.parent.position, Vector3.up);
         facing = aim.sqrMagnitude > .0001f ? Quaternion.LookRotation(aim) : transform.rotation;
-        extra = Mathf.Max(.24f, aim.magnitude / transform.lossyScale.x - .56f) - 5.83783f;
+        float reach = style == AttackStyle.Melee ? .46f : .56f;
+        extra = Mathf.Max(.24f, aim.magnitude / transform.lossyScale.x - reach) - 5.83783f;
         var mode = style == AttackStyle.Melee ? Move.Cut : style == AttackStyle.Ranged ? Move.Throw : Move.Fire;
         // 투척 프레임(29, 37)에 비행 시간을 더한다. 피해 판정은 명중할 때 한 번만 보낸다.
         impact = mode == Move.Cut ? 43 : mode == Move.Throw ? 43 : 51;
+        // 투척과 화염 준비 첫 프레임에도 방금 돌던 속도를 일부 이어 받는다.
+        castLead = 0;
+        if (turnDuration > 0 && mode != Move.Cut)
+        {
+            float remaining = Vector3.SignedAngle(transform.forward, aim, Vector3.up);
+            float u = Mathf.InverseLerp(.025f, .93f, turnTime / turnDuration);
+            if (Mathf.Abs(remaining) > 1 && turnAngle * remaining > 0)
+                castLead = Mathf.Min(1.5f, 6 * u * (1 - u) * turnAngle * (11f / 60) / (.905f * turnDuration * remaining));
+        }
         Begin(mode, mode == Move.Cut ? 3 : 5);
+        if (turnDuration > 0)
+        {
+            turnAngle = Vector3.SignedAngle(transform.forward, aim, Vector3.up);
+            leftStep.Start();
+            rightStep.Start();
+        }
     }
 
     static float At(float[] track, float f)
@@ -224,13 +273,15 @@ internal sealed partial class AssassinActor : MonoBehaviour
         float z = action switch
         {
             Move.Cut => At(set.travel, SampleFrame) + extra * At(set.fit, SampleFrame),
-            Move.Hurt => At(set.hurt, age),
+            Move.Hurt => At(set.hurt, SampleFrame),
             Move.Fall => At(set.collapse, age),
-            // 양발이 다시 닿을 때 전진분도 모두 회수한다.
-            Move.Fire => At(set.cast, SampleFrame) * .45f * (1 - Ramp(SampleFrame, 54, 66)),
+            // 발이 떠 있는 동안 전진분을 거둔다. 착지 직전 포즈의 감속을 이동에 두 번 적용하지 않는다.
+            Move.Fire => At(set.cast, SampleFrame) * .45f * (1 - Ramp(age, 52, 69.25f)),
             _ => 0
         };
-        if (Attacking) transform.rotation = Quaternion.Slerp(start, facing, Ramp(age, 0, action == Move.Cut ? 7 : 11));
+        // 12/26 전찬우 · 옆에서 들어온 공격도 반격 대상에게 몸을 돌린다. AI 검토 시 사용자에게 공유.
+        if (action==Move.Parry) transform.rotation=Quaternion.Slerp(start,facing,Ramp(age,0,13));
+        if (Attacking) transform.rotation = Quaternion.Slerp(start, facing, action == Move.Cut ? Ramp(age, 0, 7) : CastTurn);
         var aim = Attacking ? facing * Vector3.forward : transform.forward;
         transform.position = transform.parent.position + aim * (z * transform.lossyScale.x)
             + offset * (1 - Ramp(age, 0, Mathf.Max(7, blend)));
@@ -266,8 +317,13 @@ internal sealed partial class AssassinActor : MonoBehaviour
         else age = Mathf.Min(age, frames);
         Pose();
         Position(dt);
-        effects.Draw(action, last, age, point);
+        // 12/26 전찬우 · 반격 전용 궤적도 흔들림 줄이기 설정을 따른다. AI 검토 시 사용자에게 공유.
+        // effects.Draw(action, last, age, point);
+        if (action != Move.Parry || !ui || !ui.reduceMotion)
+            effects.Draw(action, last, age, point);
         SoundFrame(last);
+        if (action == Move.Parry && last < RiposteFrame && age >= RiposteFrame)
+            RiposteImpact?.Invoke();
         if (Attacking && !sent && age >= impact)
         {
             sent = true;

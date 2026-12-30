@@ -17,48 +17,64 @@ MonoBehaviour:
   - type: 0
     baseValue: 100
     valuePerRank: 4
+    steps:
+    - firstRank: 4
+      increment: 3
+    - firstRank: 7
+      increment: 2
     costs: 
     firstCost: 4
     costGrowth: 2
   - type: 1
     baseValue: 0
     valuePerRank: 5
+    steps:
+    - firstRank: 3
+      increment: 4
     costs: 
     firstCost: 8
     costGrowth: 3
   - type: 2
     baseValue: 0
     valuePerRank: 10
+    steps:
+    - firstRank: 7
+      increment: 8
     costs: 
     firstCost: 6
     costGrowth: 2
   - type: 3
     baseValue: 0
     valuePerRank: 1
+    steps: []
     costs: 080000000e00000016000000
     firstCost: 0
     costGrowth: 0
   - type: 4
     baseValue: 12
     valuePerRank: 1
+    steps: []
     costs: 060000000c00000012000000
     firstCost: 0
     costGrowth: 0
   - type: 5
     baseValue: 3
     valuePerRank: 1
+    steps: []
     costs: 1e000000
     firstCost: 0
     costGrowth: 0
   - type: 6
     baseValue: 0
     valuePerRank: 1
+    steps: []
     costs: 18000000
     firstCost: 0
     costGrowth: 0
   - type: 7
     baseValue: 0
     valuePerRank: 10
+    steps: []
     costs: 060000000a0000000e000000
     firstCost: 0
     costGrowth: 0

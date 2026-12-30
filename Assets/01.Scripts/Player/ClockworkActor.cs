@@ -20,6 +20,7 @@ public sealed class ClockworkActor : MonoBehaviour
     ClockworkEffects fx;
     BattleGroundMarker marker;
     Transform focus, hand, palm, chest;
+    Quaternion restForearm, restPalm;
     Vector3 initialPosition, point, advance;
     const float MeleeStartDistance = 2.65f, TimingReferenceDistance = 2.31f;
     float strideDistance;
@@ -40,6 +41,7 @@ public sealed class ClockworkActor : MonoBehaviour
     Move move;
     internal bool Attacking => move is Move.Cut or Move.Volley or Move.Spire;
     internal float Progress { get; private set; }
+    internal float FallProgress => move == Move.Fall && duration > 0 ? Mathf.Clamp01(age / duration) : 0;
     internal bool HasSound => bank.Count > 0;
     internal Vector3 ShieldPoint => palm ? palm.position + transform.forward * .065f : transform.position + Vector3.up;
     internal void BindView(Camera camera, UiRoot root) { ui = root; if (fx != null) fx.View = camera; }
@@ -171,6 +173,27 @@ public sealed class ClockworkActor : MonoBehaviour
         To(clip, seconds, fade);
     }
 
+    void TravelArm(float elapsed, bool back)
+    {
+        // 돌진과 회피 클립의 첫 박에 손바닥이 뒤집힌다. 디디던 발과 검은 그대로 둔다.
+        if (!palm) return;
+        if (elapsed <= 0)
+        {
+            restForearm = palm.parent.localRotation;
+            restPalm = palm.localRotation;
+            return;
+        }
+        float end = back ? .129f : .105f;
+        // 접근 클립의 마지막 자세와 베기 첫 자세는 출발할 때 잡은 팔 각도로 이어진다.
+        float reach = back ? 1 : 1 - Ramp(frame, 17.5f, 30.7f);
+        if (elapsed >= end && reach >= 1) return;
+        var forearm = palm.parent;
+        forearm.localRotation = Quaternion.Slerp(restForearm, forearm.localRotation,
+            reach * Ramp(elapsed, 0, end * .75f));
+        palm.localRotation = Quaternion.Slerp(restPalm, palm.localRotation,
+            reach * Ramp(elapsed, back ? .035f : .018f, end));
+    }
+
     void To(string clip, float seconds, float fade = 0)
     {
         if (outgoing >= 0) mixer.SetInputWeight(outgoing, 0);
@@ -232,6 +255,19 @@ public sealed class ClockworkActor : MonoBehaviour
             Begin(Move.Cut, "SetFeet", .064f, .06f);
         }
         else Begin(style == AttackStyle.Ranged ? Move.Volley : Move.Spire, "SetFeet", .122f, .089f);
+        // 적을 바꾸며 누른 경우에만 남은 보폭을 준비 동작에 포갠다.
+        if (turnDuration > 0 && Quaternion.Angle(turnTo, facing) < 3f)
+        {
+            // 돌아서다 공격을 눌러도 디디던 발부터 내려놓는다.
+            // 남은 회전을 준비 동작에 맞추되 첫 순간에만 속도를 이어간다.
+            stepAtPress = turnTime / turnDuration;
+            float available = style == AttackStyle.Melee ? .139f : .190f;
+            float span = Mathf.Min(turnDuration, available / Mathf.Max(.01f, 1 - stepAtPress));
+            stepEase = .8f * (1 - span / turnDuration);
+            turnDuration = span;
+            turnTime = stepAtPress * span;
+            turnTo = facing;
+        }
         Sound("Set", .65f);
     }
 
@@ -297,7 +333,7 @@ public sealed class ClockworkActor : MonoBehaviour
         }
         Begin(Move.Shield, "SetFeet", source ? .076f : .09f);
         raised = source;
-        Sound("Set", .43f);
+        if (!raised) Sound("Set", .43f);
     }
 
     internal void Receive(int blocked, int damage)
@@ -316,6 +352,7 @@ public sealed class ClockworkActor : MonoBehaviour
             }
             bool ready = move == Move.Shield && phase == 1;
             if (!ready) facing = transform.rotation;
+            palmRaised = ready;
             Begin(Move.Shield, "Guard", .39f, ready ? 0 : .055f);
             phase = 1;
             braceHit = true;
@@ -426,10 +463,11 @@ public sealed class ClockworkActor : MonoBehaviour
     TurnFoot leftStep, rightStep;
     Quaternion turnFrom, turnTo;
     float turnTime, turnDuration, turnAngle;
+    float stepAtPress, stepEase;
 
     void ClearTurn()
     {
-        turnDuration = 0;
+        turnDuration = stepEase = 0;
         leftStep?.Reset();
         rightStep?.Reset();
     }
@@ -447,13 +485,23 @@ public sealed class ClockworkActor : MonoBehaviour
             turnTo = goal;
             turnAngle = Vector3.SignedAngle(transform.forward, aim, Vector3.up);
             if (turnDuration == 0 && Mathf.Abs(turnAngle) < .35f) return;
-            turnTime = 0;
+            turnTime = stepEase = 0;
             turnDuration = Mathf.Clamp(.15f + Mathf.Abs(turnAngle) * .0054f, .18f, .46f);
             leftStep.Start();
             rightStep.Start();
         }
+        ContinueTurn(dt);
+    }
+
+    void ContinueTurn(float dt)
+    {
         turnTime += dt;
         float t = Mathf.Min(1, turnTime / turnDuration);
+        if (stepEase > 0 && Attacking)
+        {
+            float remain = Mathf.InverseLerp(1, stepAtPress, t);
+            t -= (t - stepAtPress) * stepEase * remain * remain * remain;
+        }
         float body = Ramp(t, .025f, .93f);
         transform.rotation = Quaternion.Slerp(turnFrom, turnTo, body);
         if (t >= 1) { ClearTurn(); return; }
@@ -503,9 +551,13 @@ public sealed class ClockworkActor : MonoBehaviour
         }
         else
         {
-            if (move == Move.Shield || Attacking) Face(facing, dt);
+            bool followStep = Attacking && turnDuration > 0 && Quaternion.Angle(turnTo, facing) < .01f;
+            bool braceStep = move == Move.Shield && raised && focus;
+            if (!followStep && !braceStep && (move == Move.Shield || Attacking)) Face(facing, dt);
             Tick(dt);
-            ReleaseTurn(dt);
+            if (braceStep) FaceTarget(dt);
+            else if (followStep && turnDuration > 0) ContinueTurn(dt);
+            else ReleaseTurn(dt);
         }
         fx.Draw(dt, ui && ui.reduceMotion, hand.position, hand.TransformPoint(tipLocal),
             ShieldPoint, chest.position, point, move == Move.Fortify ? salute : frame, EffectMove, shieldOpen);
@@ -540,6 +592,12 @@ public sealed class ClockworkActor : MonoBehaviour
         new Keyframe(.54f, 31.25f, 11, 11), new Keyframe(.8f, 35.4f, 27, 27),
         new Keyframe(1, 45, 45, 0));
 
+    // 3배속에서는 착지에 두 프레임도 남지 않을 때가 있다. 뒷무릎을 펴는 중간 키를 먼저 보여 준다.
+    static readonly AnimationCurve quickLanding = new(
+        new Keyframe(0, 21, 96, 96), new Keyframe(.117f, 29.93f, 12, 12),
+        new Keyframe(.39f, 31.48f, 5, 5), new Keyframe(.75f, 33.25f, 7.2f, 7.2f),
+        new Keyframe(.91f, 36.2f, 34, 34), new Keyframe(1, 45, 55, 0));
+
     float TravelFrame(float time, bool back, out float offset)
     {
         float start = back ? JumpBack : PushOff;
@@ -559,9 +617,23 @@ public sealed class ClockworkActor : MonoBehaviour
         }
         if (time < start + glide) return Mathf.Lerp(lift, plant, t);
         float v = Mathf.Clamp01((time - start - glide) / tail);
-        if (!back) return landing.Evaluate(v);
-        return plant + 24 * v - (24 - speed * tail) * v * (1 - v) * (1 - v);
+        if (!back)
+        {
+            float fast = Ramp(Time.timeScale, 1.5f, 3f);
+            return Mathf.Lerp(landing.Evaluate(v), quickLanding.Evaluate(v), fast);
+        }
+        // 착지 직전의 재생 속도를 그대로 받고, 발이 닿은 뒤에만 속도를 바꾼다.
+        float after = v * tail;
+        return recoil.Evaluate(after) + (speed - 72) * after * (1 - Ramp(after, 0, .043f));
     }
+
+    // 29~35프레임에서 무릎이 펴지며 검끝도 내려온다. 마지막 손목 반동은 발 정리와 겹친다.
+    static readonly AnimationCurve recoil = new(
+        new Keyframe(0, 23, 72, 72), new Keyframe(.027f, 25.74f, 115, 115),
+        new Keyframe(.055f, 28.66f, 85, 85), new Keyframe(.081f, 30.77f, 64, 64),
+        new Keyframe(.115f, 32.65f, 54, 54), new Keyframe(.143f, 34.16f, 44, 44),
+        // 왼손이 반대 방향으로 꺾이기 전 지점에서 대기 동작을 이어 받는다.
+        new Keyframe(.18f, 35.2f, 0, 0));
 
     // 발을 바꿔 디딜 때와 명중 직후는 길게, 검을 당기는 구간은 짧게 쓴다.
     static readonly AnimationCurve sweep = new(
@@ -585,6 +657,8 @@ public sealed class ClockworkActor : MonoBehaviour
         bool complete = t >= 1;
         if (phase == 3)
         {
+            if (move == Move.Cut && outgoing >= 0)
+                clips[outgoing].SetTime(recoil.Evaluate(Settle + age) / 30.0);
             Sample(16 * t, age);
             if (complete)
             {
@@ -602,12 +676,19 @@ public sealed class ClockworkActor : MonoBehaviour
             phase = 1;
             switch (move)
             {
-                case Move.Cut: To("Approach", TravelDuration(false)); break;
+                case Move.Cut:
+                    TravelArm(0, false);
+                    To("Approach", TravelDuration(false));
+                    break;
                 case Move.Volley: To("Trio", .986f); Sound("Wind", .72f); break;
                 case Move.Spire: To("AttackMagic", 1.06f); break;
                 case Move.Charge: To("Buff", .768f); break;
                 case Move.Fortify: To("Trio", .628f); break;
-                case Move.Shield: To("Guard", raised ? 1.24f : .628f); break;
+                case Move.Shield:
+                    if (palm) openPalm = palm.localRotation;
+                    palmRaised = true;
+                    To("Guard", raised ? 1.24f : .628f);
+                    break;
             }
             return;
         }
@@ -617,6 +698,7 @@ public sealed class ClockworkActor : MonoBehaviour
             if (frame < 8 && at >= 8) Sound("Slide", .66f);
             transform.position = transform.parent.TransformPoint(initialPosition) + advance * offset;
             Sample(at, age);
+            TravelArm(age, false);
             if (complete) { phase = 2; To("Heavy", .66f); }
             return;
         }
@@ -626,6 +708,7 @@ public sealed class ClockworkActor : MonoBehaviour
             if (frame < 23 && at >= 23) Sound("Land", .68f);
             transform.position = transform.parent.TransformPoint(initialPosition) + advance * (1 - offset);
             Sample(at, age);
+            TravelArm(age, true);
             if (complete) Recover();
             return;
         }
@@ -657,7 +740,13 @@ public sealed class ClockworkActor : MonoBehaviour
             }
             if (complete)
             {
-                if (slash) { phase = 4; To("Return", TravelDuration(true)); Sound("Recoil", .77f); }
+                if (slash)
+                {
+                    phase = 4;
+                    TravelArm(0, true);
+                    To("Return", TravelDuration(true));
+                    Sound("Recoil", .77f);
+                }
                 else Recover();
             }
             return;
@@ -684,11 +773,27 @@ public sealed class ClockworkActor : MonoBehaviour
         if (complete) Recover();
     }
 
+    Quaternion openPalm, bracedPalm;
+    bool palmRaised;
+
+    void FoldPalm()
+    {
+        if (!palm) return;
+        if (frame <= 40)
+        {
+            bracedPalm = palm.localRotation;
+            return;
+        }
+        if (palmRaised)
+            palm.localRotation = Quaternion.Slerp(bracedPalm, openPalm, Ramp(frame, 40, 58));
+    }
+
     void GuardPose(float time, float normalized, float dt)
     {
         if (braceHit)
         {
             Sample(22 + 37 * normalized, age);
+            FoldPalm();
             shieldOpen = 1 - Ramp(frame, 40, 53);
             return;
         }
@@ -697,14 +802,24 @@ public sealed class ClockworkActor : MonoBehaviour
         float lift = raised ? .16f : .18f;
         float open = lift + .064f;
         float lower = raised ? duration - .26f : .40f;
-        if (time >= open && time - dt < open) Sound("Brace", .85f);
+        // 방어 시전의 긴 종소리는 한 번만 쓴다. 적을 받을 때는 팔을 드는 소리와 짧은 잠금음만 낸다.
+        if (raised && time >= lift - .081f && time - dt < lift - .081f) Sound("Recoil", .48f);
+        if (time >= open && time - dt < open)
+        {
+            if (raised) Sound((guardCount & 1) == 0 ? "Notch2" : "Notch1", .68f);
+            else Sound("Brace", .85f);
+        }
         shieldOpen = Ramp(time, open, open + .117f) * (1 - Ramp(time, lower - .035f, lower + .115f));
         Sample(time < lower ? 16 * Ramp(time, 0, lift) : 38 + 21 * Ramp(time, lower, duration), age);
+        // 손등이 팔 안쪽으로 한 바퀴 도는 중간 키를 건너뛴다. 방패가 켜질 때는 원래 손 모양이다.
+        if (palm && time < lift)
+            palm.localRotation = Quaternion.Slerp(openPalm, palm.localRotation, Ramp(frame, 7.3f, 15.2f));
+        FoldPalm();
     }
 
     void Recover()
     {
         phase = 3;
-        To("EaseFeet", .156f, .078f);
+        To("EaseFeet", .156f, move == Move.Cut ? .15f : .078f);
     }
 }

@@ -35,6 +35,8 @@ namespace GameLab.UI
         const int Limit=InventoryActions.MaxEnhancement;
 
         public int Price => show && show.Run ? 0 : previewFee;
+        internal bool ShowingResult { get; private set; }
+
         internal bool Busy=>remaining>0;
         bool Eligible(BagItem item)=>item!=null && ItemLinks.CanEnhance(item.Record) && item.Enhancement<Limit;
 
@@ -155,6 +157,7 @@ namespace GameLab.UI
             bool max=has && rank>=Limit;
             bool busy=remaining>0 || resultSample;
             bool result=busy || max || Spent;
+            ShowingResult = result;
             bool compare=has && !result;
             card.title.fontSize=has?48f:37.2f;
             card.current.gameObject.SetActive(has);

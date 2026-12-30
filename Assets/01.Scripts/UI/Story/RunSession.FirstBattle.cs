@@ -1,6 +1,9 @@
 using OZGL4.BattleCore;
 using TMPro;
 using UnityEngine;
+#if UNITY_EDITOR
+using PlayerPrefs = OZGL4.Save.EditorGamePrefs;
+#endif
 using UnityEngine.UI;
 
 namespace GameLab.UI
@@ -33,7 +36,7 @@ namespace GameLab.UI
         {
             if (Endless || Floor != 1 || story?.Read(1) != true || !battlePanel.bag) return;
             if (LocalGuide ? practiceGuided : PlayerPrefs.GetInt(GuideKey, 0) == 1 ||
-                PlayerPrefs.GetInt(StoryClearKey, 0) == 1) return;
+                Dungeon.RunMode.StoryCleared) return;
 
             if (!skipGuide)
             {

@@ -140,7 +140,9 @@ namespace GameLab.UI
             f[5]+=impact*(direction>0?.68f:.31f);
             if(idleFrames>0)Settle();
             bag.FittingPose.Sway?.Gate(p,reduce?0:f[4]);
+            if(id=="hour")hourDt=elapsed;
             ApplyPose(a,b,tween);
+            if(id=="hour")DriveHour(elapsed);
             painted=true;
             finish.SetVector(Gate,new Vector4(p,f[9],f[10],f[11]));
             finish.SetVector(Air,new Vector4(f[3],f[4],f[5],f[6]));
@@ -172,6 +174,7 @@ namespace GameLab.UI
                 Vector3 scale=new Vector3(values[offset+7],values[offset+8],values[offset+9]);
                 bool visible=values[offset+10]>.5f;
                 if(id=="light"&&h.kind>0)Feather(h,ref pos,ref rot);
+                if(id=="hour"&&h.kind>=83)TownMovement(h,ref rot);
                 if(Blending){
                     var source=blendSource[i];
                     float z=Smooth(transition,0,blendDuration);
@@ -189,11 +192,15 @@ namespace GameLab.UI
                 // Continuous ephemeris. Taking the shortest path through the centre
                 // to a new pose would let a planet cross the rim or switch places.
                 if(id=="cosmos"&&h.kind>=31)Orbit(h,ref pos,ref rot,ref scale);
+                if(id=="hour"&&h.kind==81)rot=FollowNeck(rot);
                 displayPose[i]=new Pivot{pos=pos,rot=rot,scale=scale,visible=visible};
                 var m=visible?Matrix4x4.TRS(pos,rot,scale):Matrix4x4.zero;
                 if(h.parent>=0)m=world[h.parent]*m;
                 world[i]=m;
-                if(idleFrames>0&&h.kind!=0)TrackMount(h,m);
+                if(idleFrames>0&&h.kind!=0){
+                    if(id=="theatre")TrackTheatre(h,m);
+                    else TrackMount(h,m);
+                }
                 palette[3*i]=m.GetRow(0);
                 palette[3*i+1]=m.GetRow(1);
                 palette[3*i+2]=m.GetRow(2);
@@ -206,7 +213,16 @@ namespace GameLab.UI
         {
             float x=0,y=0,blink=0;
             switch(id){
-            case "light":
+            case "theatre":
+                x=35*f[16]+4.5f*Sin(t*.79f);
+                y=8.5f*f[17]+1.8f*Sin(t*1.13f);
+                blink=f[7];break;
+            case "hour":
+                    x=6.35f*Sin(t*.87f)+11.6f*Sin(f[13]*6.28f)*f[14]-12*Pulse(local,.92f,1.35f,1.67f);
+                    y=-8.45f*f[14]+6.6f*Pulse(local,1.36f,1.76f,2.36f)+1.77f*Sin(t*1.08f);
+                    if(outward)FollowFlock(ref x,ref y);
+                    blink=.58f*Pulse(local,1.249f,1.336f,1.46f);break;
+                case "light":
                 x=7.1f*Sin(t*.94f)+5.8f*Sin(t*.336f);
                 y=-6.96f*Pulse(local,.79f,1.35f,2.37f)-1.2f*Sin(t*1.87f);
                 blink=f[7]*.49f;break;
@@ -231,7 +247,7 @@ namespace GameLab.UI
                 blink=Max(Pulse(Repeat(t+5.1f,6.6f),.227f,.313f,.439f),Pulse(p,.195f,.229f,.301f));break;
             }
             float followPointer=Smooth(pose.gaze.sqrMagnitude,.02f,.82f);
-            float width=id=="witch"?8:27;
+            float width=id=="witch"?8:id=="theatre"?43:27;
             if(id=="witch")followPointer*=.57f;
             x=Clamp(x*(1-.78f*followPointer)+pose.gaze.x*width*(id=="witch"?.57f:1f),-width,width);
             y=Clamp(y*(1-.69f*followPointer)+pose.gaze.y*(id=="witch"?3.7f:8f),-13,10);

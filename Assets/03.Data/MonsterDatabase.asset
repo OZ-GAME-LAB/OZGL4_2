@@ -80,9 +80,9 @@ MonoBehaviour:
       weight: 15
     specialKey: 2
     specialValue: 10
-    description: "\uAC00\uBC29 \uC544\uC774\uD15C 10\uD68C \uC0AC\uC6A9\uB9C8\uB2E4
-      \uD50C\uB808\uC774\uC5B4 \uD134 \uAC15\uC81C \uC885\uB8CC. \uBC18\uC0AC \uBC84\uD504
-      2\uD134. \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
+    description: "\uD589\uB3D9 10\uD68C\uB9C8\uB2E4 \uD50C\uB808\uC774\uC5B4 \uD134
+      \uC885\uB8CC. \uC5F0\uACC4\uB85C \uBC1C\uB3D9\uD55C \uC7A5\uBE44\uB3C4 \uD558\uB098\uC529
+      \uACC4\uC0B0. \uBC18\uC0AC \uBC84\uD504 2\uD134. \uB2A5\uB825\uCE58 \uC784\uC2DC\uAC12"
 --- !u!114 &-8338952327819750936
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -30,6 +30,37 @@ namespace GameLab.UI
         internal TMP_Text Rule => rule;
         internal Image Icon => itemIcon;
 
+        RawImage rolled;
+        // 가방에서 그린 두 눈을 그대로 쓴다. 회전한 배치도 설명창에서는 빨강을 왼쪽에 둔다.
+        internal void ShowDice(Texture pair)
+        {
+            if(!pair){
+                if(rolled){
+                    rolled.enabled=false;
+                    rolled.texture=null;
+                    itemIcon.enabled=true;
+                }
+                return;
+            }
+            if(!rolled){
+                var obj=new GameObject("주사위 눈",typeof(RectTransform),typeof(CanvasRenderer),typeof(RawImage));
+                rolled=obj.GetComponent<RawImage>();
+                rolled.raycastTarget=false;
+                var tr=rolled.rectTransform;
+                var src=itemIcon.rectTransform;
+                tr.SetParent(src.parent,false);
+                tr.SetSiblingIndex(src.GetSiblingIndex()+1);
+                tr.anchorMin=tr.anchorMax=src.anchorMin;
+                tr.pivot=Vector2.one*.5f;
+                float w=Mathf.Min(src.rect.width,2*src.rect.height);
+                tr.sizeDelta=new Vector2(w,w*.5f);
+                tr.position=src.TransformPoint(src.rect.center);
+            }
+            itemIcon.enabled=false;
+            rolled.texture=pair;
+            rolled.enabled=true;
+        }
+
         internal void PassageRules(string[] weapons = null)
         {
             Distance("1칸 앞","2턴 동안 화상 피해 2씩",weapons?[0]);
@@ -38,7 +69,7 @@ namespace GameLab.UI
         }
 
         // 포인터가 없는 키보드 탐색은 선택 항목 중심에서 시작.
-        internal static void PlaceByPointer(RectTransform panel, Canvas surface, RectTransform anchor, RectTransform speech=null)
+        internal static void PlaceByPointer(RectTransform panel, Canvas surface, RectTransform anchor)
         {
             var area = (RectTransform)panel.parent;
             var camera = surface && surface.renderMode != RenderMode.ScreenSpaceOverlay ? surface.worldCamera : null;
@@ -48,14 +79,35 @@ namespace GameLab.UI
                 !RectTransformUtility.ScreenPointToLocalPointInRectangle(area,screen,camera,out var point))
                 point = area.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
             var half=panel.rect.size*.5f;
-            var position=CursorPosition(area.rect,point,half);
+            panel.localPosition=CursorPosition(area.rect,point,half);
+        }
+
+        // 전투 중에는 가방 칸과 화살 경로를 비워 둔다. 마우스와 키보드 모두 같은 위치를 쓴다.
+        internal void PlaceBesideBag(RectTransform grid, RectTransform speech)
+        {
+            const float inset=12, rim=40, offset=72;
+            var panel=rectTransform;
+            var area=(RectTransform)panel.parent;
+            var rect=grid.rect;
+            Vector2 top=area.InverseTransformPoint(grid.TransformPoint(rect.max));
+            Vector2 bottom=area.InverseTransformPoint(grid.TransformPoint(new Vector2(rect.xMax,rect.yMin)));
+            float edge=Mathf.Max(top.x,bottom.x);
+            var bounds=area.rect;
+            var size=panel.rect.size;
+            float available=bounds.xMax-edge-2*inset;
+            float scale=Mathf.Clamp01(Mathf.Min(available/size.x,(bounds.height-2*inset)/size.y));
+            panel.localScale=new Vector3(scale,scale,1);
+            var half=size*(.5f*scale);
+            var position=new Vector2(
+                Mathf.Min(edge+rim+half.x,bounds.xMax-inset-half.x),
+                Mathf.Clamp(top.y-offset+half.y,bounds.yMin+inset+half.y,bounds.yMax-inset-half.y));
             if(speech && speech.gameObject.activeInHierarchy){
                 const float gap=18;
                 var lower=(Vector2)area.InverseTransformPoint(speech.TransformPoint(speech.rect.min));
                 var upper=(Vector2)area.InverseTransformPoint(speech.TransformPoint(speech.rect.max));
                 if(position.x+half.x>lower.x-gap && position.x-half.x<upper.x+gap &&
                    position.y+half.y>lower.y-gap && position.y-half.y<upper.y+gap)
-                    position.y=Mathf.Max(area.rect.yMin+12+half.y,lower.y-gap-half.y);
+                    position.y=Mathf.Max(bounds.yMin+inset+half.y,lower.y-gap-half.y);
             }
             panel.localPosition=position;
         }
@@ -80,7 +132,7 @@ namespace GameLab.UI
         }
 
 
-        internal void Begin(BagEntry item,BagItem instance,int mana=-1,bool limit=false)
+        internal void Begin(BagEntry item,BagItem instance,int mana=-1,bool limit=false,bool beforeBattle=false)
         {
             if (labels.Count==0 && firstPair!=null) labels.AddRange(firstPair);
             used=icons=0;
@@ -88,6 +140,7 @@ namespace GameLab.UI
             y=BodyTop;
             var data=instance.Record;
             marks.Show(data);
+            if(rolled && (beforeBattle || data.id!=11034))ShowDice(null);
             itemIcon.sprite=item.icon;
             itemIcon.preserveAspect=true;
             itemIcon.material=item.effect;
@@ -97,7 +150,7 @@ namespace GameLab.UI
             rule.text=ItemText.Rule(instance);
             cost.gameObject.SetActive(mana>=0);
             crystal.gameObject.SetActive(mana>0);
-            cost.text=limit?$"필요 {mana}":mana>0?$"마나 {mana}":"무료";
+            cost.text=beforeBattle && data.id==11034 ? "마나 1~3" : limit?$"필요 {mana}":mana>0?$"마나 {mana}":"무료";
             cost.color=Mint;
         }
 

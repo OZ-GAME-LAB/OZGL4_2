@@ -12,6 +12,12 @@ namespace Dungeon
     /// </summary>
     public class RunFlow : MonoBehaviour
     {
+        internal RunProgress Progress { get; } = new();
+        [Header("휴식처 강화")]
+        [SerializeField, Min(1)] internal int upgradesPerRest = 1;
+        [SerializeField] internal MarketCatalog Market = new();
+        [SerializeField] internal OZGL4.Growth.RunThreads Payments = new();
+
         [Header("지도")]
         [SerializeField] private MapController map;
 
@@ -188,7 +194,7 @@ namespace Dungeon
             RewardMultiplier = isRandom ? randomBattleRewardMultiplier : 1f;
 
             // 지도 끄기·전투 켜기·BattleDemo.Begin(node)은 GameFlow가 한다
-            gameFlow.ShowBattle(node);
+            gameFlow.ShowBattle(node, RewardMultiplier);
         }
 
         private void Rest(MapNode node)
@@ -554,7 +560,9 @@ namespace Dungeon
                 (weaponOnly ? i.Data.category == ItemCategory.Weapon
                             : i.Data.category != ItemCategory.Consumable && i.Data.category != ItemCategory.Event));   // 2026-12-21 한승범 | 이벤트 아이템 제외
             // 해금하지 않은 아이템은 후보에서 제외
-            pool.RemoveAll(i => !OZGL4.Growth.RunGrowth.CanAppear(i.Data.id));
+            pool.RemoveAll(i => !WeaponTiers.InSupply(i.Data) || !OZGL4.Growth.RunGrowth.CanAppear(i.Data.id));
+            // 이미 가진 맥동 코어는 후보에서 제외
+            pool.RemoveAll(i => ItemSupplyTable.CoreOwned(i.Data, bag.Inventory));
             if (pool.Count == 0) return "(줄 수 있는 아이템이 없음)";
 
             ItemData item = pool[Random.Range(0, pool.Count)];
@@ -568,7 +576,6 @@ namespace Dungeon
         /// <summary>BattleDemo의 Won 이벤트에 연결</summary>
         public void OnBattleWon()
         {
-            // RewardMultiplier는 다음 전투가 시작될 때까지 유지된다 → 보상 화면에서 읽어 쓰면 된다
 
             // 2026-12-21 한승범 | 무한 모드: 최종 보스를 이기면 다음 회차 지도로
             if (RunMode.Endless && map.IsOnFinalBoss)
@@ -602,7 +609,7 @@ namespace Dungeon
         private void StartNextLoop()
         {
             RunMode.NextLoop();
-            Debug.Log($"무한 모드 {RunMode.Loop}회차 시작 (적 능력치 x{RunMode.EnemyScale:0.00}, 최고 기록 {RunMode.BestText})");
+            Debug.Log($"무한 모드 {RunMode.Loop}회차 시작 (적 체력 x{RunMode.EnemyScale:0.00}, 최고 기록 {RunMode.BestText})");
 
             // 지도를 먼저 켜야 MapView 가 새 지도를 받는다
             gameFlow.ShowMap();

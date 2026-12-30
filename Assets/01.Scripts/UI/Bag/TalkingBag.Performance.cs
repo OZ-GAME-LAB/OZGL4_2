@@ -206,6 +206,7 @@ namespace GameLab.UI
         {
             if(Direction && Direction.Busy){Direction.Direct(dt,reduced);return;}
             if(Stitched){QuietWatch(dt,reduced);return;}
+            CheckHealthCue(dt);
             if(!Poked && InStoryBattle){BattlePerformance(dt,reduced);return;}
             if(Admiring(dt,reduced))return;
             if(mealTime>0){

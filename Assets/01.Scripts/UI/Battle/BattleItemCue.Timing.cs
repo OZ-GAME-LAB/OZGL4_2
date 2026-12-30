@@ -31,6 +31,8 @@ namespace GameLab.UI
             finally { Flushing = false; }
             chainHead=null;
             routed=false;
+            draining=false;
+            drainPack=null;
             predecessors.Clear();
             route.Clear();
         }
@@ -42,12 +44,15 @@ namespace GameLab.UI
             pending?.Invoke();
         }
 
-        int Id=>entry.source.Record.id;
-        bool Heavy=>Id is 11015 or 11016 || entry.source.Record.Effect is EffectKey.SiegeHammer or EffectKey.Flail;
-        bool Dagger=>Id==11006;
+        int Id=>entry.source.Record.FamilyId;
+        bool Heavy=>Id is 11015 or 11016 or 11031 || entry.source.Record.Effect is EffectKey.SiegeHammer or EffectKey.Flail;
+        bool Dagger=>Id is 11006 or 11018 or 11025;
         float ContactAt=>gesture switch{
             Gesture.Shot=>Launch+flightTime,
             Gesture.Blade when InfiniteStrike=>reduced?.105f:.503f,
+            Gesture.Blade when Id==11034=>reduced?.105f:signature.dice.Grade switch{3=>.436f,2=>.331f,1=>.263f,_=>.219f},
+            Gesture.Blade when Id==11019=>.258f,
+            Gesture.Blade when Id==11020=>.264f,
             Gesture.Blade when Heavy=>Id==11013?.307f:.328f,
             Gesture.Blade when Dagger=>.174f,
             Gesture.Blade when Id==11009=>.274f,

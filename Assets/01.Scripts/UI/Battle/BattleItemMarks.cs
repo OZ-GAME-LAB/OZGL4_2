@@ -20,10 +20,13 @@ namespace GameLab.UI
                 _=>"아이템"
             };
             isGem=data.category==ItemCategory.Gem && data.id!=Gauntlet.FadedShard;
-            row=data.Effect==EffectKey.RowBlockBonus;
-            column=data.Effect==EffectKey.ColumnAttackBonus;
+            row=data.Effect==EffectKey.RowBlockBonus || data.id==13016;
+            column=data.Effect==EffectKey.ColumnAttackBonus || data.id is 13016 or 13019;
             range.enabled=isGem;
-            range.text=!isGem?"":row?"가로 전체":column?"세로 전체":"상하좌우";
+            range.text=!isGem?"":data.id switch{
+                13015=>"대각선",13016=>"가로·세로",13020=>"맞은편",13021=>"화살 경로",
+                _=>row?"가로 전체":column?"세로 전체":"상하좌우"
+            };
             SetVerticesDirty();
         }
 
@@ -59,7 +62,10 @@ namespace GameLab.UI
             for(int b=-1;b<=1;b++)
             {
                 if(a==0 && b==0)continue;
-                bool lit=row?b==0:column?a==0:a*b==0;
+                bool lit=item.id switch{
+                    13015=>a*b!=0,13016=>a*b==0,13021=>a*b==0,
+                    _=>row?b==0:column?a==0:a*b==0
+                };
                 int x=cx+a*11,y=cy+b*11;
                 var rim=lit?brass:new Color32(120,93,78,255);
                 Fill(x-4,y-3,9,7,rim);
@@ -79,7 +85,7 @@ namespace GameLab.UI
             {
                 int d=(22-Mathf.Abs(i))*sign-(sign>0?1:0);
                 if(row)Fill(cx+d,cy+i,2,1,brass);
-                else Fill(cx+i,cy+d,1,2,brass);
+                if(column)Fill(cx+i,cy+d,1,2,brass);
             }
         }
     }
