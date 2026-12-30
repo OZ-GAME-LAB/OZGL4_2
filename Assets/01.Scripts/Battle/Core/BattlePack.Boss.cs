@@ -27,11 +27,10 @@ namespace OZGL4.BattleCore
                     break;
                 }
 
-            // 덩굴이 묶을 수 있는 아이템인지 확인한다. 무기와 맥동 코어는 묶지 않는다.
-            // 기계기사는 코어로만 무기를 쓰므로, 코어가 묶이면 덩굴을 풀 방법이 없어진다.
+            // 덩굴이 묶을 후보인지 확인한다. 봉인할 수 있는 아이템만 고르고, 회복약이 없는 비상 주머니는 뺀다.
             static bool Available(BagItem item) =>
                 // item.Record.category != ItemCategory.Weapon && ItemLinks.CanUse(item.Record) &&
-                item.Record.category != ItemCategory.Weapon && item.Record.Effect != EffectKey.PulseCore && ItemLinks.CanUse(item.Record) &&
+                ItemLinks.CanBind(item.Record) &&
                 (item.Record.Effect != EffectKey.RemedyPouch || item.Bottles > 0 && item.HealPerBottle > 0);
         }
 

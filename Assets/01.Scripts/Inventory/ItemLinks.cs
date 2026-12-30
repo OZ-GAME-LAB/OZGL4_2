@@ -11,8 +11,9 @@ public static partial class ItemLinks
     public static bool LeavesEcho(BagItem item) => item.Record.FamilyId is 11002 or 11008;
     // public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe;
     // 전류와 홍옥 효과를 이어 주는 관인지 확인한다.
-    public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe or
-        EffectKey.ChargePipe or EffectKey.ValvePipe or EffectKey.CopyPipe or EffectKey.ResetPipe;
+    // public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe or
+    //     EffectKey.ChargePipe or EffectKey.ValvePipe or EffectKey.CopyPipe or EffectKey.ResetPipe;
+    public static bool IsPipe(EffectKey key) => key.IsCurrent(out var part) && part == CurrentPart.Pipe;
     // 들어온 길을 직각으로 꺾어 내보내는 관인지 확인한다. 밸브관은 어느 갈래를 열어도 몸통과 직각이다.
     internal static bool Bends(BagItem pipe) => pipe.Record.Effect is EffectKey.ElbowPipe or EffectKey.ValvePipe;
     public static bool CanEnhance(ItemRecord data) => data.category == ItemCategory.Weapon ||
@@ -20,6 +21,10 @@ public static partial class ItemLinks
         data.Effect is EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus or EffectKey.RowBlockBonus;
     public static bool CanUse(ItemRecord data) => data.category is ItemCategory.Weapon or ItemCategory.Armor or ItemCategory.Consumable ||
         data.Effect is EffectKey.PulseCore or EffectKey.BladeWheel or EffectKey.Ember or EffectKey.RemedyPouch;
+    // 덩굴처럼 아이템을 봉인하는 효과가 묶을 수 있는 아이템인지 확인한다. 무기와 전류 부품(맥동 코어, 관)은 묶지 않는다.
+    // 기계기사는 코어로만 무기를 쓰므로, 코어가 묶이면 봉인을 풀 방법이 없어진다.
+    public static bool CanBind(ItemRecord data) => data.category != ItemCategory.Weapon && CanUse(data) &&
+        !data.Effect.IsCurrent(out _);
     public static bool Equipment(BagItem item) => item.Record.category is ItemCategory.Weapon or ItemCategory.Armor;
     public static bool Touches(BagItem single, BagItem target)
     {
