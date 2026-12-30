@@ -27,6 +27,9 @@ namespace GameLab.UI
         [SerializeField] Button growth;
         [SerializeField] TMP_Text growthLevel, unspent, heldThreads;
         [SerializeField] GameObject shortage;
+        [SerializeField] GameObject paymentRow;
+        [SerializeField] TMP_Text missingThreads, price, afterPayment;
+        [SerializeField] AdventurerHighlights highlights;
         [SerializeField] CanvasGroup modal, routes, party, routeButtons, portraits, profile;
         [SerializeField] RectTransform page, landscape, vista;
         [SerializeField] Portrait[] travellers;
@@ -258,7 +261,13 @@ namespace GameLab.UI
             CenterCaption();
             balance.text = !owns && selectedWallet?.Available == true && CanPay ?
                 $"보유 {selectedWallet.Balance:N0}개     →     <color=#FFDA89>{selectedWallet.Balance-cost:N0}개 남음</color>" : "";
-            heldThreads.text = selectedWallet?.Available == true ? $"{selectedWallet.Balance:N0}개" : "확인 불가";
+            // 12/31 전찬우. 38번 A안은 비용 아래에 보유량과 부족분을 같이 표시한다.
+            // heldThreads.text = selectedWallet?.Available == true ? $"{selectedWallet.Balance:N0}개" : "확인 불가";
+            price.text = $"{cost}개";
+            bool available = selectedWallet?.Available == true;
+            heldThreads.text = available ? $"보유 {selectedWallet.Balance:N0}개" : "확인 불가";
+            missingThreads.text = available && !CanPay ? $"{cost - selectedWallet.Balance}개 부족" : "";
+            if (equipped) highlights.ShowGear(firstIcon, secondIcon);
             Confirming(false);
         }
 
@@ -316,7 +325,10 @@ namespace GameLab.UI
             growth.gameObject.SetActive(!value && owned);
             growth.interactable = false;
             question.gameObject.SetActive(value);
-            payment.gameObject.SetActive(value);
+            // 12/31 전찬우. 확인창을 열고 닫을 때 39번 A안의 결제 전후 수량과 장식을 한 묶음으로 전환.
+            // payment.gameObject.SetActive(value);
+            paymentRow.SetActive(value);
+            highlights.ShowPrice(hero.rectTransform.anchoredPosition.x, !value && blocked, value);
             confirm.gameObject.SetActive(value);
             cancel.gameObject.SetActive(value);
             readyAt=Time.unscaledTime+.35f;
@@ -329,7 +341,10 @@ namespace GameLab.UI
             if(Owned(picked)){StartRun(true);return;}
             if(selectedWallet!=Wallet || selectedWallet.Revision!=revision){Select(picked);return;}
             question.text=hero.text+" 해금";
-            payment.text=$"재봉실   {selectedWallet.Balance:N0}개   →   <color=#FFD384>{selectedWallet.Balance-ThreadWallet.AdventurerPrice:N0}개 남음</color>";
+            // 12/31 전찬우. 기존 한 줄 문구 대신 승인한 두 수량 칸을 같은 지갑에서 갱신한다.
+            // payment.text=$"재봉실   {selectedWallet.Balance:N0}개   →   <color=#FFD384>{selectedWallet.Balance-ThreadWallet.AdventurerPrice:N0}개 남음</color>";
+            payment.text = $"{selectedWallet.Balance:N0}개";
+            afterPayment.text = $"{selectedWallet.Balance-ThreadWallet.AdventurerPrice:N0}개";
             Confirming(true);
             if(EventSystem.current) EventSystem.current.SetSelectedGameObject(cancel.gameObject);
         }
@@ -531,6 +546,7 @@ namespace GameLab.UI
                 p.button.transform.localScale=Vector3.one*(.96f+.04f*Ease((t-.08f*i)/.49f));
             }
             hero.rectTransform.localScale=Vector3.one*(skip?1:1+.028f*Mathf.Sin(Mathf.PI*Mathf.Clamp01(focusTime/.31f)));
+            highlights.Tick(dt, elapsed, focusTime, skip);
         }
     }
 }
