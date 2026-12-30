@@ -644,10 +644,21 @@ namespace GameLab.UI
             bag.ShowMana(practice);
             if(practice)bag.mana.Display(Target.Mana,PracticeTarget.MaxMana);
             if(!Expanding || Show.PracticeTools)CloseGrowth();
+            // 보상 정리와 확장 확정은 가방 안에 남긴다. 일반 정비에서만 상단 이동 버튼을 쓴다.
+            var link=Show.currentPanel.Find("control_j-btn_0");
+            bool navigation=Show.Run && Show.CanReturn && Show.Current=="bag" && !Sorting && !Expanding && link!=null;
+            if(link!=null)link.anchor.gameObject.SetActive(navigation);
             if(Sorting){DisplayTray();return;}
-            bag.SetAction(Expanding?$"확장 확정  {Model.ExpansionSelection.Count}/{Model.SelectionTarget}":Show.ReturnCaption("정비 마치기"),"");
-            bag.action.button.interactable=!Expanding || Model.CanConfirmExpansion;
-            bag.action.Refresh();
+            if(navigation){
+                link.control.command="action";
+                ButtonFinish.SetAvailable(link.control.button,true);
+                RunRoomView.ReturnLink(link);
+                bag.SetStatus($"빈칸  {Model.OpenCount-Model.UsedCount}개");
+            }else{
+                bag.SetAction(Expanding?$"확장 확정  {Model.ExpansionSelection.Count}/{Model.SelectionTarget}":Show.ReturnCaption("정비 마치기"),"");
+                bag.action.button.interactable=!Expanding || Model.CanConfirmExpansion;
+                bag.action.Refresh();
+            }
             var header=Show.currentPanel.Find("panel_j-header_0");
             if(header!=null)header.texts[0].text="모험가　 /　 Lv. "+Show.testLevel.Level;
             expandText.text=Expanding?"선택 해제":AtLimit?"확장 완료":"가방 확장";

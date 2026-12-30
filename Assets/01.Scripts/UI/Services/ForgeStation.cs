@@ -213,8 +213,10 @@ namespace GameLab.UI
                 card.note.text="마력을 부여하면 이곳에서 휴식할 수 없어요.";
             }
             submit.control.Refresh();
-            if(!Busy && (Spent || resultSample))
-                card.FinishActions(show.currentPanel.Find("control_j-btn_2"),submit);
+            if(!Busy && (Spent || resultSample)){
+                if(show.Run)submit.anchor.gameObject.SetActive(false);
+                else card.FinishActions(show.currentPanel.Find("control_j-btn_2"),submit);
+            }
         }
 
         public bool CanSubmit(int gold)=>!resultSample && !Spent && remaining<=0 && Eligible(Selected) &&

@@ -19,6 +19,26 @@ namespace GameLab.UI
             return count;
         }
 
+        // 제목과 중심선을 맞춘다. 돌아갈 곳은 각 화면의 기존 명령이 결정한다.
+        internal static void ReturnLink(UiWidget link)
+        {
+            const float width = 144, height = 58;
+            var face = new Rect(0, 0, width, height);
+            UiWidget.Place(link.anchor, new Rect(424, 144 - height * .5f, width, height));
+            link.anchor.SetAsLastSibling();
+            if (link.graphic && link.graphic.rectTransform != link.anchor)
+                UiWidget.Place(link.graphic.rectTransform, face);
+            var label = link.texts[0];
+            label.text = "뒤로";
+            label.fontSize = 22;
+            label.alignment = TMPro.TextAlignmentOptions.Midline;
+            label.enableAutoSizing = false;
+            label.margin = Vector4.zero;
+            UiWidget.Place(label.rectTransform, face);
+            if (link.control.TryGetComponent<ButtonFinish>(out var finish))
+                finish.Present(new UiWidgetState { skin = "secondary" });
+        }
+
         internal static void SetLabels(UiPanel page, string key, params string[] values)
         {
             var widget = page.Find(key);

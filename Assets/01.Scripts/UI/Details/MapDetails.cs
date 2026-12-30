@@ -55,6 +55,21 @@ namespace GameLab.UI.Details
                 g.Bead(0, 0, 3, Shade);
                 g.Bead(0, 0, 1.5f, Pearl);
             });
+            var travel = map.MapPage.Find("control_j-btn_3");
+            var ends = Accent(travel.anchor, "Entry flourishes", 264, 42, (g, t) =>
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    g.Line(At(side * 64, 0), At(side * 124, 0), 1.6f, Honey, Fade(Amber, 0));
+                    g.Line(At(side * 56, 0), At(side * 66, 7), 1.8f, Pearl, Amber);
+                    g.Line(At(side * 56, 0), At(side * 66, -7), 1.8f, Pearl, Amber);
+                    g.Bead(side * 77, 0, 5.2f, Honey);
+                    g.Bead(side * 77, 0, 3.1f, Bronze);
+                    g.Bead(side * 77, 0, 1.7f, Pearl);
+                    g.Glint(side * (113 - Ease(t) * 50), 0, 29, Rise(t) * .8f, Pearl);
+                }
+            });
+            ends.raycastTarget = false;
             MapNode last = null;
             string reading = null;
             return opened =>
@@ -67,6 +82,8 @@ namespace GameLab.UI.Details
                 reading = copy.text;
                 bool detail = !string.IsNullOrWhiteSpace(reading);
                 rule.Show(detail);
+                ends.Show(node != null && node.Type != NodeType.Arena && travel.control.button.interactable);
+                if (ends.isActiveAndEnabled) ends.Play(opened || !moved || map.Entering || Calm ? 0 : .4f);
                 Center(floor, 0, 112, 476, 32);
                 Fit(floor, 21);
                 Center(title, 0, detail ? 57 : 14, 480, 68);

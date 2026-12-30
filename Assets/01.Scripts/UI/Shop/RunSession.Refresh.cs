@@ -35,6 +35,8 @@ namespace GameLab.UI
                 var template = Resources.Load<Button>("GameLab/ShopRefresh");
                 if (!template) return;
                 refresh = Instantiate(template, stock.transform, false);
+                // 반대쪽 거래 버튼과 같은 높이에 맞춘다. 소진 안내도 이 기준점을 쓴다.
+                ((RectTransform)refresh.transform).anchoredPosition += Vector2.down * 72;
                 refreshLabel = refresh.GetComponentInChildren<TMP_Text>(true);
                 refresh.onClick.AddListener(() => { if (show && show.Run) show.Run.RefreshMarket(); });
             }
