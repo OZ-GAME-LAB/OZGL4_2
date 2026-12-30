@@ -15,6 +15,11 @@ namespace OZGL4.MonsterTest
     // The same database, bag, forecast and combat controller as the two story encounters.
     public static class BossPatternChecks
     {
+        const int StoryTreantHp = 140;
+        const int TreantHalf = StoryTreantHp / 2;
+        const int StoryDragonHp = 250;
+        const int DragonHalf = StoryDragonHp / 2;
+
         sealed class Fight : IDisposable
         {
             internal readonly PlayerStatus Hero;
@@ -30,6 +35,8 @@ namespace OZGL4.MonsterTest
             internal MonsterCondition Main => Room.Condition(0);
             internal int Hp(int slot) => Battle.GetEnemy(slot).Hp;
             internal int Risk => Battle.PendingDamage;
+            // Both bosses take 80% physical damage. The scythe's base power comes from the item table.
+            internal int ScytheDamage => Hook.Record.value * 80 / 100;
             internal readonly BagInventory Bag = new();
 
             internal Fight(DataManager data, ItemDatabase items, BossMove move, int seed, int leave,
@@ -41,6 +48,10 @@ namespace OZGL4.MonsterTest
                     data.TryGetMonsterRecord(id, out _), "catalog");
                 data.TryGetMonsterRecord(id, out var entry);
                 var row = Dungeon.RunMode.ForEncounter(entry);
+                int expectedHp = dragon ? StoryDragonHp : StoryTreantHp;
+                Check(row.hp == expectedHp && row.attack == (dragon ? 14 : 12), "story boss stats");
+                var repeated = Dungeon.RunMode.ForEncounter(row);
+                Check(repeated.hp == row.hp && repeated.attack == row.attack, "story stats must not stack");
                 root = new GameObject("Phase two test") { hideFlags = HideFlags.HideAndDontSave };
                 root.transform.SetParent(data.transform);
                 root.SetActive(false);
@@ -75,6 +86,8 @@ namespace OZGL4.MonsterTest
                 }
                 Battle.Equip(Bag, Hero, Room);
                 Battle.Start();
+                Check(Unit.MaxHp == expectedHp && Battle.EnemyMaxHp == expectedHp && Hp(0) == expectedHp,
+                    "spawn and battle stats");
                 Check(Turn == null && Room.UnitCount == 1, "opening");
                 if (natural) return;
                 int at = move == Fog ? 3 : move == Slam ? 4 : 2;
@@ -206,10 +219,10 @@ namespace OZGL4.MonsterTest
                     catch (Exception e) { errors.Add($"{move} #{cases.Count}: {e}"); }
                 }
 
-                Case(Roots, f => Check(f.Turn == null, "above half"), 76);
-                Case(Dive, f => Check(f.Turn == null, "above half"), 151);
+                Case(Roots, f => Check(f.Turn == null, "above half"), TreantHalf + 1);
+                Case(Dive, f => Check(f.Turn == null, "above half"), DragonHalf + 1);
                 Case(Roots, f => { f.Use(f.Sword); f.Use(f.Sword); Check(!f.Turn.Cut && f.Risk == 16, "repeat"); f.End(); });
-                Case(Roots, f => { f.Use(f.Shield); f.Use(f.Sword); Check(f.Turn.Cut && f.Risk == 3, "release"); f.End(); }, 74);
+                Case(Roots, f => { f.Use(f.Shield); f.Use(f.Sword); Check(f.Turn.Cut && f.Risk == 3, "release"); f.End(); }, TreantHalf - 1);
                 Case(Roots, f => { f.Main.AddStagger(10); f.End(); Check(f.Steps.Count == 0, "stun"); });
                 Case(Pitch, f => { f.Use(f.Shield); int hp = f.Hp(0); f.End(); Check(f.Hp(0) == hp - 12 && f.Steps.Count == 2, "return"); });
                 Case(Pitch, f => { f.Use(f.Shield); f.End(); Check(f.Battle.Phase == BattlePhase.Won && f.Steps.Count == 1, "return kill"); }, 12);
@@ -224,28 +237,30 @@ namespace OZGL4.MonsterTest
                 });
                 Case(Bark, f =>
                 {
-                    f.Use(f.Pierce); Check(f.Hp(0) == 71 && f.Turn.Direct == 1, "pierce");
+                    f.Use(f.Pierce); Check(f.Hp(0) == TreantHalf - 4 && f.Turn.Direct == 1, "pierce");
                     f.Use(f.Sword); Check(f.Turn.Direct == 2 && f.Main.Stagger == 5, "crack");
                     f.End();
                 });
-                Case(Drain, f => { f.Use(f.Shield); f.End(); Check(f.Hp(0) == 80 && f.Turn != null, "drain heal"); });
-                Case(Drain, f => { f.Use(f.Shield); f.Use(f.Shield); f.End(); Check(f.Hp(0) == 69, "drain reversal"); });
+                Case(Drain, f => { f.Use(f.Shield); f.End(); Check(f.Hp(0) == TreantHalf + 5 && f.Turn != null, "drain heal"); });
+                // Exact block thresholds must not depend on the number of wooden shield uses.
+                Case(Drain, f => { f.Hero.AddBlock(9); f.End(); Check(f.Hp(0) == TreantHalf + 1, "drain one remaining"); });
+                Case(Drain, f => { f.Hero.AddBlock(10); f.End(); Check(f.Hp(0) == TreantHalf - 6, "drain reversal"); });
                 Case(Grove, f =>
                 {
                     Check(f.Room.UnitCount == 4 && f.Battle.CanTarget(3), "four targets");
                     Check(f.Hp(1) == 18 && f.Hp(2) == 18 && f.Hp(3) == 18 && f.Risk == 9, "three saplings");
                     f.Weaken(1, 4); f.Weaken(2, 4); f.Weaken(3, 4);
                     f.Use(f.Hook);
-                    Check(f.Hp(0) == 66 && f.Hp(1) == 0 && f.Hp(2) == 0 && f.Hp(3) == 4 && f.Deaths == 0, "scythe");
+                    Check(f.Hp(0) == TreantHalf - f.ScytheDamage && f.Hp(1) == 0 && f.Hp(2) == 0 && f.Hp(3) == 4 && f.Deaths == 0, "scythe");
                     f.End();
                     Check(f.Turn.Shield == 4, "ward");
-                    f.Use(f.Sword); Check(f.Hp(0) == 66 && f.Turn.Shield == 0, "absorb");
+                    f.Use(f.Sword); Check(f.Hp(0) == TreantHalf - f.ScytheDamage && f.Turn.Shield == 0, "absorb");
                     f.Use(f.Sword, 3); Check(f.Hp(3) == 0 && f.Deaths == 0, "middle");
                 });
                 Case(Grove, f =>
                 {
                     f.Weaken(3, 5); f.Use(f.Sword, 3); f.End();
-                    Check(f.Hp(0) == 79 && f.Turn.Shield == 0 && f.Hero.CurrentHp == 95, "two saplings");
+                    Check(f.Hp(0) == TreantHalf + 4 && f.Turn.Shield == 0 && f.Hero.CurrentHp == 95, "two saplings");
                 });
                 Case(Grove, f =>
                 {
@@ -255,7 +270,7 @@ namespace OZGL4.MonsterTest
                     f.End();
                     Check(f.Hero.CurrentHp == 91 && f.Steps.Where(step => step.Slot > 0).Select(step => step.PlayerDamage)
                         .SequenceEqual(new[] { 2, 3, 4 }), "own turns and damage");
-                    Check(f.Turn.BoundItem == f.Shield && f.Turn.Shield == 4 && f.Hp(0) == 79, "bind and secondary actions");
+                    Check(f.Turn.BoundItem == f.Shield && f.Turn.Shield == 4 && f.Hp(0) == TreantHalf + 4, "bind and secondary actions");
                     f.Weaken(2, 5); f.Use(f.Sword, 2);
                     Check(f.Turn.BoundItem == null && f.Battle.Pack.Preview(f.Shield, 0).Valid, "vine released immediately");
                     f.Use(f.Shield);
@@ -271,18 +286,18 @@ namespace OZGL4.MonsterTest
                     Check(f.Room.Guarded(0), "inherited guard");
                     f.Weaken(1, 4); f.Weaken(2, 4); f.Weaken(3, 4);
                     f.Use(f.Hook);
-                    Check(f.Hp(0) == 71 && f.Hp(1) == 0 && f.Hp(2) == 0 && f.Hp(3) == 4, "guard only on boss");
+                    Check(f.Hp(0) == TreantHalf - f.ScytheDamage / 2 && f.Hp(1) == 0 && f.Hp(2) == 0 && f.Hp(3) == 4, "guard only on boss");
                 }, seed: 41);
                 Case(Grove, f => { f.Use(f.Sword); Check(f.Battle.Phase == BattlePhase.Won && f.Deaths == 1, "boss first"); }, 4);
                 Case(Sap, f => { Check(f.Hp(1) == 30 && f.Hp(2) == 20, "totem HP");
-                    f.Weaken(1, 4); f.Weaken(2, 4); f.Hero.TakeDamage(20); f.Use(f.Hook); Check(f.Hero.CurrentHp == 88 && f.Hp(0) == 60, "both totems"); f.End(); });
+                    f.Weaken(1, 4); f.Weaken(2, 4); f.Hero.TakeDamage(20); f.Use(f.Hook); Check(f.Hero.CurrentHp == 88 && f.Hp(0) == TreantHalf - f.ScytheDamage - 6, "both totems"); f.End(); });
                 Case(Sap, f =>
                 {
                     f.Weaken(2, 5); f.Weaken(1, 5); f.Hero.TakeDamage(20); f.Use(f.Sword, 2); f.End();
-                    Check(f.Turn.Bloom && f.Hp(0) == 73, "bloom");
+                    Check(f.Turn.Bloom && f.Hp(0) == TreantHalf - 2, "bloom");
                     f.Use(f.Sword, 1); Check(f.Hero.CurrentHp == 92 && f.Main.Stagger == 3, "flower");
                 });
-                Case(Sap, f => { f.End(); f.End(); Check(f.Hp(1) == 0 && f.Hp(2) == 0 && f.Hp(0) == 87, "wilt"); });
+                Case(Sap, f => { f.End(); f.End(); Check(f.Hp(1) == 0 && f.Hp(2) == 0 && f.Hp(0) == TreantHalf + 12, "wilt"); });
                 for (int mask = 0; mask < 4; mask++)
                     Case(Nest, f =>
                     {
@@ -349,48 +364,49 @@ namespace OZGL4.MonsterTest
                 Case(Altar, f =>
                 {
                     f.Use(f.Hook);
-                    Check(f.Hp(0) == 141 && f.Hp(1) == 6 && f.Hp(2) == 4 && f.Risk == 34 &&
+                    Check(f.Hp(0) == DragonHalf - f.ScytheDamage && f.Hp(1) == 6 && f.Hp(2) == 4 && f.Risk == 34 &&
                         f.Hero.CurrentBlock == 0, "splash cannot trigger either altar");
                     f.End();
                 });
                 Case(Altar, f =>
                 {
                     f.Use(f.Sword, 1);
-                    Check(f.Hp(1) == 5 && f.Risk == 34 && f.Hp(0) == 150, "damaged flame stays active");
+                    Check(f.Hp(1) == 5 && f.Risk == 34 && f.Hp(0) == DragonHalf, "damaged flame stays active");
                     f.Use(f.Sword, 1);
-                    Check(f.Hp(0) == 140 && f.Risk == 20 && f.Turn.Alive(2), "flame only");
+                    Check(f.Hp(0) == DragonHalf - 10 && f.Risk == 20 && f.Turn.Alive(2), "flame only");
                     f.End(); Check(f.Room.Guarded(0) && f.Steps.Count == 1, "scale still active, single attack");
                 });
                 Case(Altar, f =>
                 {
                     f.Use(f.Hammer, 2);
-                    Check(f.Hp(0) == 150 && f.Risk == 20 && f.Hero.CurrentBlock == 14, "scale only");
+                    Check(f.Hp(0) == DragonHalf && f.Risk == 20 && f.Hero.CurrentBlock == 14, "scale only");
                     f.End(); Check(!f.Room.Guarded(0) && f.Turn.Move == Heat, "prevent scale guard");
                 });
                 Case(Altar, f =>
                 {
                     f.Hero.IncreaseMaxMp(1); f.Hero.RefillMp();
                     f.Use(f.Sword, 1); f.Use(f.Sword, 1); f.Use(f.Hammer, 2);
-                    Check(f.Hp(0) == 140 && f.Risk == 6 && f.Hero.CurrentBlock == 14, "both altars");
+                    Check(f.Hp(0) == DragonHalf - 10 && f.Risk == 6 && f.Hero.CurrentBlock == 14, "both altars");
                     f.End();
                 });
                 Case(Altar, f =>
                 {
                     f.ChipAltars();
                     f.Use(f.Hook);
-                    Check(f.Hp(0) == 131 && f.Risk == 6 && f.Hero.CurrentBlock == 14, "pair"); f.End();
+                    Check(f.Hp(0) == DragonHalf - f.ScytheDamage - 10 && f.Risk == 6 && f.Hero.CurrentBlock == 14, "pair"); f.End();
                 });
                 Case(Altar, f => { f.Main.AddStagger(10); f.End(); Check(f.Turn.Move != Heat && f.Hp(1) == 0 && f.Hp(2) == 0, "no breath"); });
                 Case(Altar, f => { f.Use(f.Sword, 1); f.Use(f.Sword, 1); Check(f.Battle.Phase == BattlePhase.Won && f.Deaths == 1, "backfire"); }, 10);
-                Case(Dive, f => { f.Use(f.Shield); f.Use(f.Shield); f.End(); Check(f.Steps.Count == 1, "dodge"); });
-                Case(Dive, f => { f.Use(f.Shield); f.End(); Check(f.Steps.Count == 2 && f.Hero.CurrentHp == 85, "tail"); }, 149);
+                Case(Dive, f => { f.Hero.AddBlock(9); f.End(); Check(f.Steps.Count == 2 && f.Hero.CurrentHp == 89, "tail after partial block"); });
+                Case(Dive, f => { f.Hero.AddBlock(10); f.End(); Check(f.Steps.Count == 1 && f.Hero.CurrentHp == 100, "dodge"); });
+                Case(Dive, f => { f.Use(f.Shield); f.End(); Check(f.Steps.Count == 2 && f.Hero.CurrentHp == 85, "tail"); }, DragonHalf - 1);
                 Case(Wing, f => { f.Use(f.Hammer); Check(f.Risk == 6 && !f.Room.Guarded(0), "open wing"); f.End(); });
                 Case(Mirror, f =>
                 {
                     f.Use(f.Sword); Check(f.Hero.CurrentHp == 98, "one bounce");
                     int normal = f.Battle.Pack.Predict(f.Pierce, 0).damage;
                     f.Use(f.Pierce); f.Use(f.Pierce);
-                    Check(normal == 8 && f.Hp(0) == 134 && f.Hero.CurrentHp == 98, "second only");
+                    Check(normal == 8 && f.Hp(0) == DragonHalf - 16 && f.Hero.CurrentHp == 98, "second only");
                     f.End();
                 });
                 Case(Heat, f =>
@@ -398,7 +414,7 @@ namespace OZGL4.MonsterTest
                     for (int i = 0; i < 9; i++) f.Room.NotifyItemUsed();
                     int turn = f.Battle.Turn;
                     f.Use(f.Sword);
-                    Check(f.Battle.Turn == turn + 1 && f.Hp(0) == 136 && f.Room.ItemUses == 0, "tenth gear");
+                    Check(f.Battle.Turn == turn + 1 && f.Hp(0) == DragonHalf - 14 && f.Room.ItemUses == 0, "tenth gear");
                 });
                 Case(Rain, f =>
                 {
@@ -407,7 +423,7 @@ namespace OZGL4.MonsterTest
                     f.Use(f.Sword);
                     Check(f.Battle.Phase == BattlePhase.Lost && f.Steps.Count == 1, "tenth item into defeat");
                 });
-                Case(Heat, f => { f.Use(f.Shield); f.Use(f.Sword); Check(f.Hp(0) == 146, "spent"); });
+                Case(Heat, f => { f.Use(f.Shield); f.Use(f.Sword); Check(f.Hp(0) == DragonHalf - 4, "spent"); });
                 Case(Rain, f =>
                 {
                     f.Use(f.Sword);
@@ -436,7 +452,7 @@ namespace OZGL4.MonsterTest
                     f.Weaken(2, 2); f.Weaken(3, 2);
                     f.Use(f.Sword, 1);
                     f.Battle.CollectCompanions();
-                    Check(f.Turn.Rain == 0 && f.Hero.CurrentHp == 97 && f.Hp(0) == 150 && f.Deaths == 0, "chain recoil once");
+                    Check(f.Turn.Rain == 0 && f.Hero.CurrentHp == 97 && f.Hp(0) == DragonHalf && f.Deaths == 0, "chain recoil once");
                 });
                 Case(Rain, f =>
                 {
@@ -488,15 +504,15 @@ namespace OZGL4.MonsterTest
                     f.Main.AddStagger(10);
                     f.Use(f.Sword);
                     f.End();
-                    Check(f.Turn == null && f.Steps.Count == 0 && f.Hp(0) < 75, "recovery");
+                    Check(f.Turn == null && f.Steps.Count == 0 && f.Hp(0) < TreantHalf, "recovery");
                     f.End();
                     Check(f.Turn != null, "shift after recovery");
-                }, 76);
+                }, TreantHalf + 1);
                 Case(Grove, f =>
                 {
                     f.Weaken(1, 5); f.Use(f.Sword, 1);
                     f.End();
-                    Check(f.Hp(0) == 75 && f.Hero.CurrentHp == 93 && f.Turn.Shield == 4 &&
+                    Check(f.Hp(0) == TreantHalf && f.Hero.CurrentHp == 93 && f.Turn.Shield == 4 &&
                         f.Room.UnitCount == 4 && !f.Battle.CanTarget(1), "bud first");
                     Check(f.Room.IntentHidden && f.Room.PreviewDamage(2) == 3 && f.Room.PreviewDamage(3) == 4 && f.Room.PreviewDamage(0) == 0 &&
                         f.Risk == 0, "fog hides only the boss");
@@ -505,7 +521,7 @@ namespace OZGL4.MonsterTest
                 {
                     f.Weaken(2, 5); f.Weaken(3, 5); f.Use(f.Sword, 2);
                     f.End();
-                    Check(f.Hp(0) == 79 && f.Hero.CurrentHp == 94 && f.Turn.Shield == 4 && f.Turn.Move == Fog,
+                    Check(f.Hp(0) == TreantHalf + 4 && f.Hero.CurrentHp == 94 && f.Turn.Shield == 4 && f.Turn.Move == Fog,
                         "thorn first and over threshold");
                     f.Use(f.Sword, 3);
                     f.End();
@@ -533,7 +549,7 @@ namespace OZGL4.MonsterTest
                     f.Battle.CollectCompanions();
                     Check(f.Hero.CurrentHp == f.Hero.MaxHp - 10, "heal once");
                     f.End();
-                    Check(f.Hero.CurrentHp == 84 && f.Hp(0) == 75 && f.Hp(2) == 0, "spine wilt");
+                    Check(f.Hero.CurrentHp == 84 && f.Hp(0) == TreantHalf && f.Hp(2) == 0, "spine wilt");
                 });
                 Case(Nest, f =>
                 {
@@ -583,10 +599,9 @@ namespace OZGL4.MonsterTest
                         .SetValue(f.Battle.Pack, 6);
                     int count = 0;
                     f.Battle.Pack.RiposteQueued += (_, _, _) => count++;
-                    f.Use(f.Shield);
-                    f.Use(f.Shield);
+                    f.Hero.AddBlock(10);
                     f.End();
-                    Check(f.Hp(0) == 147 && f.Steps.Count == 1 && count == 1, "one riposte and no tail");
+                    Check(f.Hp(0) == DragonHalf - 3 && f.Steps.Count == 1 && count == 1, "one riposte and no tail");
                 });
                 Case(Altar, f =>
                 {

@@ -23,6 +23,8 @@ namespace GameLab.UI
         internal static float After(float speed, float sinceHit) =>
             sinceHit <= Tail ? 1f : BlendRate(speed, sinceHit - Tail);
 
+        internal static float StoryBossRecovery(float sinceHit) => After(1.25f, sinceHit);
+
         static float BlendRate(float speed, float seconds)
         {
             float t = Math.Min(1f, seconds / Blend);

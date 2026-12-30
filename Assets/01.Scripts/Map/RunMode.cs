@@ -128,9 +128,19 @@ namespace Dungeon
         // 12/22 전찬우 · 스폰과 전투 검증에 같은 회차 수치 사용 · AI 검토 시 사용자에게 공유
         public static MonsterRecord ForEncounter(MonsterRecord record)
         {
-            if (!Endless) return record;
-            record.hp = Mathf.RoundToInt(record.hp * EnemyScale);
-            record.attack = AttackAt(record.grade, record.attack);
+            if (Endless)
+            {
+                record.hp = Mathf.RoundToInt(record.hp * EnemyScale);
+                record.attack = AttackAt(record.grade, record.attack);
+            }
+            // 스토리 보스는 DB에서 읽은 복사본에 최종값을 지정한다.
+            else if (record.id == 23001)
+                record.hp = 140;
+            else if (record.id == 24001)
+            {
+                record.hp = 250;
+                record.attack = 14;
+            }
             return record;
         }
 

@@ -258,6 +258,9 @@ namespace OZGL4.Monsters
                     age < DropContact(RainShots - 1) * duration;
                 if (!falling) delta = stage.MotionStep(ContactAt * duration - age, delta);
             }
+            // 스토리 묘목의 공격이 닿은 뒤 지원 동작과 효과를 같은 속도로 재생한다.
+            else if (!reduced && stage && StrikingSupport && Following && Landed && !Dungeon.RunMode.Endless)
+                delta *= GameLab.UI.BattlePace.StoryBossRecovery(age - ContactAt * duration);
             Elapsed += delta;
             if (!reduced && Move == Wing && Ally == BossAlly.None && Phase < .965f)
             {
