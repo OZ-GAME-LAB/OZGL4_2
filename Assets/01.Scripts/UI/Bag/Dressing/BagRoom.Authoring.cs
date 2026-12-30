@@ -102,7 +102,7 @@ namespace GameLab.UI
             var bg=gameObject.AddComponent<Image>();bg.color=C("060610");
             page=Area(full,"Observatory",0,0,1920,1080);
             page.anchorMin=page.anchorMax=page.pivot=Vector2.one*.5f;page.anchoredPosition=Vector2.zero;
-            Texture(page,Required<Texture2D>(Textures+"observatory.png"),960,540,1920,1080);
+            Texture(page,Required<Texture2D>(Textures+"observatory.png"),960,540,1920,1080).gameObject.AddComponent<RoomBackdrop>();
             thumbs=Required<Texture2D>(Textures+"portraits.png");
             compass=art.compass;
             Trim(page,BagTrim.Style.Wash,960,162,1920,324,"06081499");
