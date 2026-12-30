@@ -12,6 +12,7 @@ namespace GameLab.UI
         public TMP_Text title, experience;
         public LevelUpView levelUp;
         [SerializeField] TMP_Text[] counts;
+        [SerializeField] VictoryRecovery recovery;
         float ruleStart=192;
         public AnimationCurve unfold=AnimationCurve.EaseInOut(0,0,1,1);
         public const float Duration=2.24f;
@@ -28,10 +29,12 @@ namespace GameLab.UI
             Bind(caption,chests,xp,null,0,false);
         }
 
-        internal void Bind(string caption,Vector3Int chests,string xp,UiRoot root,long delta,bool boss)
+        internal void Bind(string caption,Vector3Int chests,string xp,UiRoot root,long delta,bool boss,
+            (int Before, int Gain, int Maximum) health = default)
         {
             if(levelUp)levelUp.gameObject.SetActive(false);
             if(thread)thread.gameObject.SetActive(false);
+            if (recovery) recovery.Bind(root, health.Before, health.Gain, health.Maximum);
             title.text=caption;
             // 실제로 받은 보상만 가운데 정렬
             const float gap=28;
@@ -85,6 +88,7 @@ namespace GameLab.UI
                 bannerScale=banner.localScale;
             }
             if(thread && thread.gameObject.activeSelf)thread.Sample(seconds,reduced);
+            if (recovery && recovery.gameObject.activeSelf) recovery.Sample(seconds, reduced);
             time=reduced?-1:seconds;
             float t=reduced?1:seconds;
             float appear=unfold.Evaluate(Mathf.Clamp01(t/.48f));

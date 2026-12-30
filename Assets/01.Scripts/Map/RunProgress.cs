@@ -123,9 +123,10 @@ namespace Dungeon
             Track(null);
         }
 
-        internal bool PayExperience(BattleRewards loot, RunThreads payments, MapNode node)
+        internal bool PayVictory(BattleRewards loot, RunThreads payments, MapNode node, PlayerStatus player)
         {
             if (!loot.BeginPayment()) return false;
+            if (loot.Recovery.Gain > 0) player.Heal(loot.Recovery.Gain);
             if (Endless && node != null) payments.Experience(Hero, Loop, node.Floor, loot.Experience);
             Level.AddExp(loot.Experience);
             return true;

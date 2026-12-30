@@ -34,6 +34,18 @@ namespace OZGL4.BattleCore
         internal Chest[] Chests { get; private set; }
         internal bool ExperienceGranted { get; private set; }
         internal int Experience { get; private set; }
+        internal (int Before, int Gain, int Maximum) Recovery { get; private set; }
+
+        // 승리 화면과 정산이 같은 값을 쓴다. 상자 수와 레벨업 여부는 회복량에 영향을 주지 않는다.
+        internal void PrepareRecovery(PlayerStatus player, Dungeon.MapNode node, bool endless)
+        {
+            if (arena || owner.Phase != BattlePhase.Won || ExperienceGranted || Recovery.Maximum != 0 ||
+                node == null || player.IsDead) return;
+            if (node.Type != Dungeon.NodeType.MidBoss && !(endless && node.Type == Dungeon.NodeType.FinalBoss)) return;
+
+            int hp = player.CurrentHp, max = player.MaxHp;
+            Recovery = (hp, Mathf.Min(max - hp, Mathf.RoundToInt(max * .3f)), max);
+        }
 
         internal BattleRewards(BattleController owner, RunGold wallet, float multiplier)
         {
