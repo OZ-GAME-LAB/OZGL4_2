@@ -104,12 +104,8 @@ namespace GameLab.UI
 
         internal void SetPracticePlate(int count)
         {
-            if (plates.Length == count) return;
-            for (int i=count; i<plates.Length; i++)
-            {
-                plates[i].gameObject.SetActive(false);
-                Destroy(plates[i].gameObject);
-            }
+            // 본편의 다섯 명패는 등장 연출과 보스전이 공유한다. 연습 씬에서 부족한 자리만 늘린다.
+            if (plates.Length >= count) return;
             int begin = plates.Length;
             System.Array.Resize(ref plates, count);
             System.Array.Resize(ref targets, count);
