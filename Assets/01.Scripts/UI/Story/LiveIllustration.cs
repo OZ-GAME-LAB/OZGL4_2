@@ -280,6 +280,29 @@ namespace GameLab.Illustrations
                     return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 819, 1229, 60, true, true)
                                    : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1024, 1536, 60, true, true);
                 }
+                case "Whip":
+                {
+                    CheckTexture(template, "_Joints");
+                    int[] patches =
+                    {
+                        1, 72, 55,
+                        2, 41, 42,
+                        3, 30, 72,
+                        4, 44, 38,
+                        5, 33, 30,
+                        6, 36, 20,
+                        7, 22, 23,
+                        8, 17, 47,
+                        9, 27, 26,
+                        10, 37, 56,
+                        11, 76, 46,
+                        12, 4, 5, 13, 4, 5, 14, 4, 5, 15, 4, 5, 16, 4, 5, 17, 4, 5, 18, 4, 5, 19, 4, 5,
+                        30, 1, 1, 31, 1, 1,
+                        32, 1, 1, 33, 1, 1, 34, 1, 1, 35, 1, 1, 36, 1, 1,
+                    };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "balanced16", 819, 1229, 60, true, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "quality16", 1024, 1536, 60, true, true);
+                }
                 case "Kunoichi":
                 {
                     CheckTexture(template, "_Joints");

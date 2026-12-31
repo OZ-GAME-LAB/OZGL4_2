@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace GameLab.UI
 {
     // 모험 선택은 타이틀의 모달 한 개. 스토리는 캐릭터 선택 생략
-    public sealed class AdventureGate : MonoBehaviour, IScrollHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+    public sealed partial class AdventureGate : MonoBehaviour, IScrollHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         [Serializable] public sealed class Portrait
         {
