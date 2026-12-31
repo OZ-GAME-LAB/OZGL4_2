@@ -12,23 +12,26 @@ namespace GameLab.UI
         readonly List<(Rect rect,Color32 color)> parts=new(48);
         static readonly Color32 Edge=new(182,132,84,107), Gold=new(241,202,131,255);
 
-        internal void Begin(BagItem item,float x,float top,float width)
+        internal void Begin(BagItem item,float x,float top,float width,bool medal)
         {
             parts.Clear();
             var d=item.Record;
+            float size=medal && width<150?14:15.5f;
+            string separator=medal?"·":"  ·  ";
             var label=d.category==ItemCategory.Armor?"방어구":ItemText.Category(d);
             if(ItemText.ShowTier(d))
             {
                 string tone=(int)d.tier switch { 1=>"#A6CDDD", 2=>"#DBB0E8", _=>"#E3C6A3" };
-                label+=$"  ·  <color={tone}>{ItemText.Tier(d)}</color>";
+                label+=$"{separator}<color={tone}>{ItemText.Tier(d)}</color>";
             }
-            float pitch=Mathf.Min(7f,22f/Mathf.Max(d.width,d.height));
+            bool narrow=medal && width<120;
+            float pitch=Mathf.Min(narrow?6f:7f,22f/Mathf.Max(d.width,d.height));
             float length=d.width*pitch;
             float cell=d.width==1 && d.height==1?7:pitch*.78f;
             int count=0;
             foreach(var p in item.OccupiedCells())count++;
-            Label(kind,label,x,top,width);
-            float left=x+Mathf.Ceil(kind.GetPreferredValues(label).x)+9;
+            Label(kind,label,x,top,width,size);
+            float left=x+Mathf.Ceil(kind.GetPreferredValues(label).x)+(narrow?4:medal?5:9);
             for(int row=0;row<d.height;row++)
             for(int col=0;col<d.width;col++)
             {
@@ -37,7 +40,7 @@ namespace GameLab.UI
                 Fill(cx-cell*.5f,cy-cell*.5f,cell,cell,Gold);
             }
             bool single=d.category==ItemCategory.Consumable;
-            Label(range,count+"칸"+(single?"  ·  1회용":""),left+length+5,top,single?95:46);
+            Label(range,count+"칸"+(single?separator+"1회용":""),left+length+(medal?4:5),top,single?95:46,size);
         }
 
         // 칸 수 옆의 점유 모양과 분리해, 마나를 쓰지 않는 보석의 오른쪽에만 범위를 그린다.
@@ -69,12 +72,12 @@ namespace GameLab.UI
             }
         }
 
-        static void Label(TMP_Text t,string text,float left,float top,float width)
+        static void Label(TMP_Text t,string text,float left,float top,float width,float size)
         {
             t.enabled=true;
             t.text=text;
             t.enableAutoSizing=false;
-            t.fontSize=15.5f;
+            t.fontSize=size;
             t.color=new Color32(220,196,167,255);
             t.margin=Vector4.zero;
             t.alignment=TextAlignmentOptions.MidlineLeft;

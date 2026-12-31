@@ -13,6 +13,8 @@ namespace GameLab.UI
             ? frames[(int)style] : Texture2D.whiteTexture;
 
         // 원화 기준 절단선. 메달과 가죽 끈이 본문 높이에 따라 길어지지 않게 한다.
+        const float FullWidth=448;
+        const float ArtScale=FullWidth/432;
         static readonly float[][] U =
         {
             new float[]{3,110,378,1370,1605}, new float[]{4,490,692,912,1110,1606},
@@ -53,9 +55,17 @@ namespace GameLab.UI
             float top=style==ItemTipStyle.B?37:style==ItemTipStyle.D?5:0;
             for(int j=8;j>=0;j--)
                 Patch(7-j,top+8-j,w-7+j,h-3+j,704,633,706,635,new Color32(0,0,0,(byte)((10-j)*4)));
+            // 가장자리 장식과 아이콘 받침의 폭은 유지하고, 가죽 면만 늘이거나 줄인다.
+            float Edge(int i)
+            {
+                if(i==0)return 0;
+                if(i==xs.Length-1)return w;
+                if(style==ItemTipStyle.B)return w*.5f+(xs[i]-216)*ArtScale;
+                return i==xs.Length-2?w-(432-xs[i])*ArtScale:xs[i]*ArtScale;
+            }
             for(int col=0;col+1<us.Length;col++)
             {
-                float x=xs[col]*w/432,right=xs[col+1]*w/432;
+                float x=Edge(col),right=Edge(col+1);
                 void Part(float y,float bottom,float v,float last)=>Patch(x,y,right,bottom,us[col],v,us[col+1],last,Color.white);
                 if(style==ItemTipStyle.D && col==0)
                 {

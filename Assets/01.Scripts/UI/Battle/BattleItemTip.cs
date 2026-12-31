@@ -197,6 +197,7 @@ namespace GameLab.UI
             itemIcon.rectTransform.localRotation=rotate?Quaternion.Euler(0,0,-90*instance.QuarterTurns):Quaternion.identity;
             title.text=data.displayName+(instance.Enhancement>0?$" +{instance.Enhancement}":"");
             rule.text=ItemText.Describe(instance,true);
+            PrepareWidth(data);
             if(data.Effect==EffectKey.ValvePipe)
             {
                 int direction=(instance.QuarterTurns+(instance.ValveTurn==0?0:2))%4;
@@ -336,6 +337,39 @@ namespace GameLab.UI
             t.overflowMode=TextOverflowModes.Overflow;
         }
 
+        // D의 이름 시작점과 마나 한 자리, 아이콘, 이름 뒤 여백.
+        const float BookLeft=124, ManaSpace=49;
+        string widthTitle,widthCopy,standardLines;
+        int widthId;
+        float preparedWidth;
+
+        // 설명과 이름이 같으면 보석, 할인, 전투 예측, Shift 상세를 바꿔도 같은 폭을 쓴다.
+        void PrepareWidth(ItemRecord data)
+        {
+            if(widthId!=data.id || widthTitle!=title.text || widthCopy!=rule.text)
+            {
+                widthId=data.id;
+                widthTitle=title.text;
+                widthCopy=rule.text;
+                Face(rule,Cream,18,TextAlignmentOptions.MidlineLeft);
+                standardLines=WrapDescription(widthCopy,FullWidth-2*Left);
+                float needed=rule.GetPreferredValues(standardLines).x+2*Left+2;
+                // B의 메달 옆 분류와 D의 책갈피 옆 이름을 기준으로 네 양식의 폭을 통일한다.
+                title.font=bookFace?bookFace:caption.font;
+                Face(title,Cream,25,TextAlignmentOptions.MidlineLeft);
+                needed=Mathf.Max(needed,BookLeft+title.GetPreferredValues(widthTitle).x+ManaSpace+Left);
+                // 진화 단계 안내와 연계 목록, 전용 표는 설명보다 넓은 공간이 필요하다.
+                if(data.category is ItemCategory.Armor or ItemCategory.Consumable ||
+                    ItemText.ShowTier(data) && data.width>=3 ||
+                    data.id is Gauntlet.Id or 11024 or 15001 or 15010)
+                    needed=Mathf.Max(needed,416);
+                if(data.id is 11018 or 11025 or 11034)needed=FullWidth;
+                preparedWidth=needed<=368?368:needed<=416?416:FullWidth;
+            }
+            if(rectTransform.rect.width!=preparedWidth)
+                rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,preparedWidth);
+        }
+
         string lastCopy,wrapped;
         float lastWidth;
 
@@ -390,27 +424,29 @@ namespace GameLab.UI
             float w=rectTransform.rect.width;
             bool medal=style==ItemTipStyle.B,book=style==ItemTipStyle.D;
             float header=medal?57:book?33:style==ItemTipStyle.A?28:24;
-            float x=medal?Left:book?124:style==ItemTipStyle.A?112:104;
-            var center=Sockets[(int)style];center.x*=w/432;
+            float x=medal?Left:book?BookLeft:style==ItemTipStyle.A?112:104;
+            var center=Sockets[(int)style];center.x=medal?w*.5f:center.x*ArtScale;
             float size=book?50:medal?56:54;
             UiWidget.Place(itemIcon.rectTransform,new Rect(center.x-size/2,center.y-size/2,size,size));
             if(rolled)UiWidget.Place(rolled.rectTransform,new Rect(center.x-size/2,center.y-size/4,size,size/2));
             bool reach=d.category==ItemCategory.Gem && d.id is not (Gauntlet.FadedShard or 13021);
-            float costWidth=Cost(medal?57:header+16)+(reach?46:0);
             title.font=(medal||book) && bookFace?bookFace:caption.font;
             Face(title,Cream,medal?27:25,medal?TextAlignmentOptions.Midline:TextAlignmentOptions.MidlineLeft,!medal&&!book);
+            bool tight=!medal && baseCost>mana && Right-x-title.GetPreferredValues(title.text).x<92;
+            float costWidth=Cost(medal?57:header+16,tight)+(reach?46:0);
             float titleWidth=medal?Width:Right-x-costWidth;
             FitOne(title,titleWidth);
             // 한글과 숫자가 서로 다른 글꼴을 쓸 때도 기준선은 유지하고 위아래 글꼴 영역은 확보한다.
             float titleHeight=Mathf.Max(42,Mathf.Ceil(title.GetPreferredValues(title.text).y)+4);
             float middle=(medal?80:header)+16.5f;
             UiWidget.Place(title.rectTransform,new Rect(x,middle-titleHeight*.5f,titleWidth,titleHeight));
-            marks.Begin(subject,medal?Left:x,medal?46:header+34,medal?w*.5f-72:Right-x);
+            marks.Begin(subject,medal?Left:x,medal?46:header+34,medal?w*.5f-72:Right-x,medal);
             if(reach)marks.Reach(d,Right-18,medal?61:header+26);
             float left=book?x:Left;
             float max=Right-left;
             Face(rule,new Color32(239,220,194,255),18,medal?TextAlignmentOptions.Midline:TextAlignmentOptions.MidlineLeft);
-            rule.text=WrapDescription(rule.text,max);
+            rule.text=!book && (rule.text==widthCopy || rule.text==standardLines)
+                ? standardLines : WrapDescription(rule.text,max);
             rule.textWrappingMode=TextWrappingModes.Normal;
             rule.lineSpacing=4;
             float height=Mathf.Ceil(rule.GetPreferredValues(rule.text,max,Mathf.Infinity).y)+3;
@@ -421,7 +457,7 @@ namespace GameLab.UI
             divider.gameObject.SetActive(false);
         }
 
-        float Cost(float center)
+        float Cost(float center,bool tight)
         {
             bool shown=mana>=0;
             bool range=before && subject.Record.id==11034;
@@ -431,8 +467,8 @@ namespace GameLab.UI
             crystal.gameObject.SetActive(gem);
             if(!shown)return 0;
             bool reduced=baseCost>mana;
-            Face(cost,reduced?Mint:Cream,21,TextAlignmentOptions.MidlineRight,true);
-            cost.text=range?"1~3":all?"전부":reduced?$"<size=82%><color=#DDC5A6>{baseCost} → </color></size>{mana}":mana==0?"무료":mana.ToString();
+            Face(cost,reduced?Mint:Cream,tight?19:21,TextAlignmentOptions.MidlineRight,true);
+            cost.text=range?"1~3":all?"전부":reduced?$"<size=82%><color=#DDC5A6>{baseCost}{(tight?"→":" → ")}</color></size>{mana}":mana==0?"무료":mana.ToString();
             float length=Mathf.Ceil(cost.GetPreferredValues(cost.text).x)+4;
             UiWidget.Place(cost.rectTransform,new Rect(Right-length,center-16,length,32));
             UiWidget.Place(crystal.rectTransform,new Rect(Right-length-21,center-10,18,20));
@@ -550,11 +586,15 @@ namespace GameLab.UI
             float icon=line.nested?18:20;
             float x=edge+(line.icon || indent?icon+6:0);
             float available=Right-x;
-            float rightWidth=solo?0:Mathf.Min(available*.67f,Measure(line.value,size+1)+6);
+            float labelNeed=Measure(line.label,size);
+            float valueNeed=solo?0:Measure(line.value,size+1);
+            // 왼쪽 문구가 짧으면 빈 폭을 오른쪽 값에 먼저 배정한다.
+            float limit=Mathf.Max(available*.67f,available-labelNeed-12);
+            float rightWidth=solo?0:Mathf.Min(limit,valueNeed+6);
             float labelWidth=available-(solo?0:rightWidth+12);
             float h=Pitch;
-            bool multiline=Measure(line.label,size)>labelWidth+1;
-            bool wrapValue=!solo && Measure(line.value,size+1)>rightWidth+1;
+            bool multiline=labelNeed>labelWidth+1;
+            bool wrapValue=valueNeed>rightWidth+1;
             bool split=multiline && wrapValue;
             float firstHeight=0;
             if(split)
