@@ -486,6 +486,78 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!1 &3085196119373339923
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2305322498514502611}
+  - component: {fileID: 350431540130512876}
+  - component: {fileID: 7293116604149022535}
+  m_Layer: 0
+  m_Name: Dice pair
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2305322498514502611
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3085196119373339923}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6532702999994136390}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 61, y: -51.5}
+  m_SizeDelta: {x: 54, y: 27}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &350431540130512876
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3085196119373339923}
+  m_CullTransparentMesh: 1
+--- !u!114 &7293116604149022535
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3085196119373339923}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Texture: {fileID: 0}
+  m_UVRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
 --- !u!1 &3908553865559194308
 GameObject:
   m_ObjectHideFlags: 0
@@ -997,6 +1069,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 8948850202803259655}
   - {fileID: 3334390095760863673}
   - {fileID: 2963427716491755065}
   - {fileID: 381538652949082851}
@@ -1004,9 +1077,9 @@ RectTransform:
   - {fileID: 8855458896116000216}
   - {fileID: 147723814221920714}
   - {fileID: 6476163632778270216}
-  - {fileID: 8948850202803259655}
   - {fileID: 8025209837410409208}
   - {fileID: 7059894021731037432}
+  - {fileID: 2305322498514502611}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -1054,10 +1127,17 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  leather: {fileID: 2800000, guid: d835c4ed3f7576741ba649b0c1a91cf1, type: 3}
+  frames:
+  - {fileID: 2800000, guid: 08bccea26bf864f4a843ee762dc0f86b, type: 3}
+  - {fileID: 2800000, guid: e1d29e2e69264c04fbfac95fa9940c6d, type: 3}
+  - {fileID: 2800000, guid: e40395c8cdd5bd64887574073307f362, type: 3}
+  - {fileID: 2800000, guid: 0ea37df0e77feaf4898f0a768dbd7ba4, type: 3}
   marks: {fileID: 6708580036276969002}
   itemIcon: {fileID: 1799458760396958058}
   crystal: {fileID: 7293430866358168146}
+  rolled: {fileID: 7293116604149022535}
+  coin: {fileID: 21300000, guid: e8e183ea67fec2d4d971e792a0694fcf, type: 2}
+  bookFace: {fileID: 11400000, guid: 9bd6aef944a2ad1408d33b3862c3a3a9, type: 2}
   title: {fileID: 1512815863906134293}
   rule: {fileID: 3000292210457961175}
   cost: {fileID: 8526240467268220681}

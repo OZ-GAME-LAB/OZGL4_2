@@ -20,6 +20,7 @@ namespace GameLab.UI
             public CanvasGroup visibility;
             public TitleRelief seal;
             [NonSerialized] internal TitleRelief starlight;
+            [NonSerialized] internal AdventurerPortrait live;
         }
         [SerializeField] Button story, endless, home, previous, depart;
         [SerializeField] Button growth;
@@ -100,6 +101,7 @@ namespace GameLab.UI
             browseRight.onClick.AddListener(()=>Browse(1));
             for(int i=0;i<travellers.Length;i++) {
                 travellers[i].starlight=PortraitLight.Bind(travellers[i]);
+                travellers[i].live=AdventurerPortrait.Bind(travellers[i],lockedPortrait);
                 int slot = i;
                 travellers[i].button.onClick.AddListener(() => {
                     int step = slot - picked;
@@ -415,7 +417,17 @@ namespace GameLab.UI
             if (!run.BeginEndless(extras, picked + 1) && ui.Current=="title") Show(ui,start);
         }
 
-        void OnDisable()=>beginStory=null;
+        void HidePortraits()
+        {
+            if (travellers == null) return;
+            foreach (var card in travellers) card?.live?.Hide();
+        }
+
+        void OnDisable()
+        {
+            HidePortraits();
+            beginStory=null;
+        }
         void Update()
         {
             if(!ui)return;
@@ -461,7 +473,7 @@ namespace GameLab.UI
                 routeButtons.transform.localPosition=Vector3.down*(24*(1-Ease(t/.68f)));
                 embers.Tick(skip?0:opened);
             }
-            if(mix<=0)return;
+            if(mix<=0){HidePortraits();return;}
             vista.localScale=Vector3.one*(1+.045f*(1-Ease(t/.95f)));
             portraits.alpha=Ease((t-.08f)/.4f);
             profile.alpha=Ease((t-.15f)/.5f);
@@ -484,6 +496,7 @@ namespace GameLab.UI
                 float to=i==picked?1:0;
                 float f=skip || elapsed==0?to:Mathf.MoveTowards(p.light.alpha,to,dt*3.6f);
                 p.light.alpha=f;
+                p.live?.Draw(dt,skip);
                 if(f>0 && p.starlight)p.starlight.Tick(skip?0:Mathf.Floor(opened*30)/30);
                 float v=Mathf.SmoothStep(0,1,f);
                 var tint=Owned(i)?Color.white:new Color(.75f,.74f,.74f);

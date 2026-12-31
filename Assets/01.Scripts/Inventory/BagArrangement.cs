@@ -4,6 +4,49 @@ using UnityEngine;
 
 public sealed partial class BagInventory
 {
+    // 교환은 지금 차지한 칸을 그대로 맞바꿀 때만 허용한다.
+    internal BagItem SwapTarget(BagItem item, Vector2Int at, ItemRecord shape)
+    {
+        if (item == null || item.Locked || IsExpanding || at == item.Position || !items.Contains(item)) return null;
+        var original = item.Record;
+        if (shape.width != original.width || shape.height != original.height) return null;
+        BagItem other = null;
+        for (int y = 0; y < shape.height; y++)
+        for (int x = 0; x < shape.width; x++)
+        {
+            if (shape.IsOccupied(x, y) != original.IsOccupied(x, y)) return null;
+            if (!shape.IsOccupied(x, y)) continue;
+            var occupant = ItemAt(at + new Vector2Int(x, y));
+            if (occupant == null || occupant == item || occupant.Locked || occupant.Position != at) return null;
+            other ??= occupant;
+            if (other != occupant) return null;
+        }
+        if (other == null || other.Size != item.Size) return null;
+        foreach (var cell in other.OccupiedCells())
+            if (!item.OccupiesLocal(cell - at)) return null;
+        foreach (var rule in PlacementRules)
+            if (rule != null && (!rule.CanPlace(this, shape, at, item) ||
+                !rule.CanPlace(this, other.Record, item.Position, other))) return null;
+        return other;
+    }
+
+    internal bool TrySwap(BagItem item, BagItem pose, BagItem other)
+    {
+        if (item == null || pose == null || other == null || item.Uid != pose.Uid || item.Data != pose.Data ||
+            SwapTarget(item, pose.Position, pose.Record) != other) return false;
+        var from = item.Position;
+        var to = other.Position;
+        bool turned = item.QuarterTurns != pose.QuarterTurns;
+        item.Position = to;
+        item.CopyRotationFrom(pose);
+        other.Position = from;
+        if (turned) ItemRotated?.Invoke(item);
+        ItemMoved?.Invoke(item, from);
+        ItemMoved?.Invoke(other, to);
+        NotifyChanged();
+        return true;
+    }
+
     // 위치와 방향을 함께 검증한 뒤 한 번만 알린다. 현재 위치에서 회전할 공간은 필요 없다.
     public bool TryMoveAs(BagItem item, BagItem preview)
     {

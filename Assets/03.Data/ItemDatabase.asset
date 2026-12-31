@@ -1191,11 +1191,11 @@ MonoBehaviour:
     tier: 2
     manaCost: 3
     effectKey: Block
-    value: 14
+    value: 16
     duration: 0
     width: 2
     height: 2
-    description: "\uB9C8\uB098 3\uC5D0 \uBC29\uC5B4\uB3C4 14. \uB0A8\uC740 \uBC29\uC5B4\uB3C4
+    description: "\uB9C8\uB098 3\uC5D0 \uBC29\uC5B4\uB3C4 16. \uB0A8\uC740 \uBC29\uC5B4\uB3C4
       \uC911 5\uAE4C\uC9C0 \uC774\uC6D4."
     shape: 11/11
     weaponType: 0
@@ -1319,8 +1319,9 @@ MonoBehaviour:
     duration: 0
     width: 2
     height: 2
-    description: "\uB9C8\uB098 1\uC5D0 \uBC29\uC5B4\uB3C4 5. \uD55C\uB450 \uBC88
-      \uB098\uB220 \uB9C9\uB294\uB2E4."
+    description: "\uB9C8\uB098 1\uC5D0 \uBC29\uC5B4\uB3C4 5. \uAC19\uC740 \uD134\uC5D0
+      \uB098\uBB34 \uBC29\uD328\uB97C \uC4F8 \uB54C\uB9C8\uB2E4 1\uC529 \uAC10\uC18C.
+      \uCD5C\uC18C 1."
     shape: 11/11
     weaponType: 0
     weaponFamilyId: 0
@@ -2175,7 +2176,7 @@ MonoBehaviour:
     tier: 2
     manaCost: 3
     effectKey: PhysicalDamage
-    value: 12
+    value: 14
     duration: 0
     width: 2
     height: 3

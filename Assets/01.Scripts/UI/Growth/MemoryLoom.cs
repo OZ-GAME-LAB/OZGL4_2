@@ -208,9 +208,10 @@ namespace GameLab.UI
             if(!Root.reduceMotion)bag.React(BagReaction.Open,false);
         }
         void PresentBag(){
-            var cells=new List<Vector2Int>();
-            long extra=plan==null?0:plan.Offers[MemoryUpgrade.BagCells].Current-12;
-            for(int y=0;y<3;y++)for(int x=0;x<(y<extra?5:4);x++)cells.Add(new Vector2Int(x,y));
+            int extra=plan==null?0:(int)plan.Offers[MemoryUpgrade.BagCells].Current-12;
+            var initial=Enumerable.Range(0,12).Select(i=>new Vector2Int(i%4,i/4)).ToArray();
+            var cells=new AdventurePreparation(extra,0,false)
+                .StartCells(initial,InventoryDesk.MaxColumns,InventoryDesk.MaxRows).ToList();
             BagEntry Item(int id,int x){
                 var data=library.entries.First(e=>e.item&&e.item.Data.id==id).item;
                 return library.Present(new BagItem(id,data,new Vector2Int(x,0)),Root.reduceMotion);

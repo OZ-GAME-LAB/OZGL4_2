@@ -55,6 +55,7 @@ namespace GameLab.UI
             }
 #endif
             if (rewards == null && !Loot.Supply(battle, Array.Empty<Chest>())) return;
+            Loot.PrepareRecovery(player, map.Current, Endless);
             ui.Show("reward");
         }
 
@@ -70,17 +71,17 @@ namespace GameLab.UI
                 NodeType.FinalBoss=>"최종 보스 격파", NodeType.MidBoss=>"중간 보스 격파", NodeType.Elite=>"엘리트 격파", _=>"전투 승리"};
             long delta = Endless && journal != null && (!arena || !arena.Running) ? UnshownThreads() : 0;
             view.Bind(caption,counts,xp>0?$"경험치 +{xp}":"",Root,delta,
-                delta > 0 && journal.Last.Source == ThreadSource.Boss);
+                delta > 0 && journal.Last.Source == ThreadSource.Boss, Loot.Recovery);
         }
 
         void AdvanceReward()
         {
             if(!Loot.ExperienceGranted){
                 ui.SampleVictory();
-                if(ui.clock<VictoryView.Duration && !Root.reduceMotion || ui.clock<.4f ||
-                    Pointer.current?.press.isPressed==true)return;
+                float duration = Root.reduceMotion ? (Loot.Recovery.Gain > 0 ? 1.15f : .4f) : VictoryView.Duration;
+                if (ui.clock < duration || Pointer.current?.press.isPressed == true) return;
                 int before=Level.Level, cells=Bag.PendingCells, mana=player.MaxMp;
-                if (!Progress.PayExperience(Loot, Payments, map.Current)) return;
+                if (!Progress.PayVictory(Loot, Payments, map.Current, player)) return;
                 if(ui.BeginLevelUp(before,cells,player.MaxMp-mana))return;
             }
             else if(!ui.FinishLevelUp())return;

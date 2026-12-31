@@ -306,7 +306,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
             hud.BindGuide(battle, playerStatus, battleDemo.EncounterPreview);
             // 12/18 전찬우 수정 · 적 모션 종료 후 다음 행동 표시
-            if (hud.turnBanner) hud.turnBanner.PlayerReady += Refresh;
+            if (hud.turnBanner) hud.turnBanner.PlayerReady += ShowPlayerTurn;
             // 12/18 전찬우 수정 · 통합 전투의 적중 신호 구독
             if (hud.turnBanner && presentation)
             {
@@ -363,7 +363,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         bound.BattleEnded -= OnBattleEnded;
         bound.PlayerHealed -= OnPlayerHealed;
         // 12/18 전찬우 수정 · 전투별 명패 해제
-        if (hud && hud.turnBanner) hud.turnBanner.PlayerReady -= Refresh;
+        if (hud && hud.turnBanner) hud.turnBanner.PlayerReady -= ShowPlayerTurn;
         // 12/18 전찬우 수정 · 이전 전투 적중 신호 해제
         if (hitSource)
         {
@@ -524,11 +524,18 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         var run = owner ? owner.Run : null;
         int round = run && run.Floor > 0 ? run.Floor : bound.Setup.Round;
         SetText(place, 0, round > 0 ? $"제{round}층" : "전투");
+        if (bound.Setup.Grade == MonsterGrade.FinalBoss && battleDemo.EncounterPreview?.ItemTarget.ActionsLeft is int left)
+        {
+            var counter = place.texts[2];
+            counter.richText = true;
+            string color = left <= 1 ? "#FF9374" : left <= 3 ? "#FFB46A" : "#FFDA84";
+            counter.text = left == 0 ? "턴 강제 종료" :
+                $"<color={color}><b><size=110%>{left}회</size></b></color> 행동 후 턴 종료";
+            return;
+        }
         SetText(place, 2, bound.Setup.Grade switch
         {
             MonsterGrade.MidBoss => "· 중간 보스",
-            MonsterGrade.FinalBoss when battleDemo.EncounterPreview?.ItemTarget.ActionsLeft is int left =>
-                left == 0 ? "· 턴 종료" : $"· {left}회 후 종료",
             MonsterGrade.FinalBoss => "· 최종 보스",
             _ => "· 일반 전투",
         });
@@ -618,7 +625,14 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     private void OnTurnStarted(int turn)
     {
         Refresh();
-        ShowRefill(turn);
+        if (!hud || !hud.turnBanner || !hud.turnBanner.ShowingEnemy) ShowRefill(turn);
+    }
+
+    private void ShowPlayerTurn()
+    {
+        Refresh();
+        RefreshMana();
+        if (bound != null) ShowRefill(bound.Turn);
     }
 
     // 몬스터 피격: 그 몬스터 이름표 위에 피해 숫자
@@ -1061,6 +1075,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     private void RefreshMana()
     {
         if (bag == null || playerStatus == null) return;
+        if (bag.mana.PendingTurn) return;
         int visibleMana = hud != null && hud.BossEffects != null
             ? hud.BossEffects.ShownMana(playerStatus) : playerStatus.CurrentMp;
         bag.mana.Display(visibleMana, playerStatus.MaxMp, 0);

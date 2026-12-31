@@ -176,7 +176,7 @@ namespace GameLab.UI
             homeToast.SetActive(false);
             room=Shade("Permanent upgrades","08081AFF");
             page=Center(room.transform,"Atelier");
-            Art(page,"Growth/Workshop",960,540,1920,1081);
+            Art(page,"Growth/Workshop",960,540,1920,1081).gameObject.AddComponent<RoomBackdrop>();
             Metal(page,TitleRelief.Shape.Night,960,540,1920,1080);
             motes=Metal(page,TitleRelief.Shape.Motes,960,540,1920,1080);
             Art(page,"Leather/compass",152,99,84,84);

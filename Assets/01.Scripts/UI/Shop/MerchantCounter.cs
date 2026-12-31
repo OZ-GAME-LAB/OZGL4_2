@@ -270,9 +270,15 @@ namespace GameLab.UI
                 tooltip.InspectItem(show.root,v.entry,"판매 불가",(RectTransform)v.transform,warning:true);
             else
             {
-                bool pending=Unavailable(obj,sell);
-                string label=sell?"판매가":pending?"구매 불가":"구매가";
-                tooltip.InspectItem(show.root,v.entry,label,(RectTransform)v.transform,shelf.Price(obj),pending);
+                // 선택·거래와 같은 견적을 읽되 실제 물건이나 잔액은 바꾸지 않는다.
+                using var preview=new MerchantStock.Offer(shelf,player,obj,sell);
+                string label=sell?"판매가":preview.BuyingNew?"구매가":"되사기";
+                int after=wallet+preview.Delta;
+                string reason=Unavailable(obj,sell)?"전투 효과 준비 중 · 구매 불가":
+                    !preview.Available?sell?"진열대에 맞는 자리가 없습니다.":"가방에 맞는 자리가 없습니다.":
+                    after<0?$"{-after} G 부족":"";
+                tooltip.InspectItem(show.root,v.entry,label,(RectTransform)v.transform,preview.Amount,
+                    bag:sell?player:null,library:show.inventory.library,trade:(wallet,reason));
             }
         }
         void Sell(string id){if(!show.root.IsBlocked && int.TryParse(id,out int uid))Choose(player.Find(uid),true);}

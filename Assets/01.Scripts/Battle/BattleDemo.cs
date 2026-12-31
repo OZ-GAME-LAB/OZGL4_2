@@ -169,6 +169,16 @@ public sealed class BattleDemo : MonoBehaviour
         StartBattle(round, grade, stage.BuildGroup(groupId));
     }
 
+    internal void RetryStoryBattle(float multiplier, System.Action restore)
+    {
+        var setup = Battle.Setup;
+        var group = monsterSpawner ? monsterSpawner.CurrentGroupId : 0;
+        EndCurrentBattle();
+        restore();
+        var enemies = group > 0 ? stage.BuildGroup(group) : stage.BuildFor(setup.Round, setup.Grade);
+        StartBattle(setup.Round, setup.Grade, enemies, multiplier);
+    }
+
     // 적 목록으로 진행을 만들고 무대·화면을 연결한 뒤 시작한다.
     // 몬스터가 하나도 없으면 Inspector 의 enemyHP / enemyAttack 으로 된 가상의 적 하나와 싸운다.
     private void StartBattle(int round, MonsterGrade grade, List<EnemySpec> enemies, float goldMultiplier = 1f)

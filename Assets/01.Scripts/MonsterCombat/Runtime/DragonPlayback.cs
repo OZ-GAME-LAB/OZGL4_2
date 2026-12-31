@@ -306,6 +306,11 @@ namespace OZGL4.Monsters
                 }
                 step = Mathf.Min(stage.MotionStep(next, step), step * GameLab.UI.BattlePace.After(stage.ActionSpeed, previous));
             }
+            // 스토리 흑룡만 마지막 적중 뒤 복귀를 앞당긴다. 연타 간격과 기존 배속은 유지한다.
+            else if (stage && cast.boss && cast.Strike && actor.Grade == MonsterGrade.FinalBoss &&
+                Wave == waves && onImpact == null && !Dungeon.RunMode.Endless)
+                step *= GameLab.UI.BattlePace.StoryBossRecovery((clock - WaveFrame) / rate);
+
             // The surviving flame altar feeds the wind-up. All three contacts are
             // still evaluated on this same clock, including pauses for a counter.
             if (charged && stage && stage.ShowOffering && OfferingTime < 1.032f)

@@ -399,6 +399,15 @@ namespace OZGL4.BattleCore
             }
         }
 
+        // 무한 모드의 전투 포기도 HP와 전투 종료 이벤트를 일반 패배와 같은 순서로 처리한다.
+        internal void Concede()
+        {
+            if (Phase != BattlePhase.PlayerTurn) return;
+            player.ResetBlock();
+            player.TakeDamage(player.CurrentHp);
+            CheckEnd();
+        }
+
         // 승패가 났으면 단계를 바꾸고 BattleEnded 를 알린 뒤 true
         private bool CheckEnd()
         {

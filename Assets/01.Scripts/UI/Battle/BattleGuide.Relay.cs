@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using OZGL4.BattleCore;
 using UnityEngine;
@@ -133,7 +132,6 @@ namespace GameLab.UI
         }
 
         bool HasRoll=>relay.Outcomes[0].RolledWeapon!=null;
-        static string Chance(int denominator)=>(100m/denominator).ToString("0.#",CultureInfo.InvariantCulture)+"%";
 
         void RelayTip(BagEntry entry)
         {
@@ -142,7 +140,7 @@ namespace GameLab.UI
             bool pipe=ItemLinks.IsPipe(entry.source.Record.Effect);
             bool wheel=entry.source==plan.Wheel;
             bool varied=relay.Outcomes.Any(o=>o.ManaSpent!=plan.cost);
-            forecast.Begin(entry,entry.source,pipe?-1:plan.cost,limit:varied);
+            forecast.Begin(entry,entry.source,pipe?-1:plan.cost,limit:varied,choice:root?root.ItemStyle:ItemTipStyle.C);
             // 직접 누를 수 없는 룰렛의 발동 방법 안내
             if (battle.Pack.CoreOnly(entry.source)) forecast.Row("맥동 코어로만 발동");
             if (relay.Outcomes.Any(o=>o.TraitDamage>0 || o.TraitStagger>0))
@@ -158,14 +156,8 @@ namespace GameLab.UI
             }
             if(wheel)
             {
-                foreach(var group in relay.Outcomes.GroupBy(o=>(o.RolledWeapon.Record.id,o.RolledWeapon.Awakened)))
-                {
-                    var o=group.First();
-                    int count=group.Count();
-                    var name=o.RolledWeapon.Record.displayName+(count==1?"":"  ×"+count);
-                    string mana=varied?$"<color=#D8C6AE>마나 {o.ManaSpent}</color>    ":"";
-                    forecast.Row(name,mana+(count>1?"각 ":"")+Chance(o.ChanceDenominator),Badge(o.RolledWeapon),true);
-                }
+                int Paid(BagItem weapon)=>relay.Outcomes.First(o=>o.RolledWeapon==weapon).ManaSpent;
+                forecast.Candidates(plan.Options,Badge,varied?Paid:null);
                 forecast.End($"무기 {plan.Options.Count}종",plan.WheelBonus==0?"기본 피해":$"직격 피해 +{plan.WheelBonus}%");
                 return;
             }
@@ -178,7 +170,7 @@ namespace GameLab.UI
             {
                 var step=steps[i];
                 var node=step.Source;
-                string value=step.Cost==0?"무료":$"마나 {step.Cost}";
+                string value=step.Cost==0?"전류 소모 없음":$"전류 −{step.Cost}";
                 if(step.Item.Awakened && node!=plan.Wheel && relay.Outcomes.Any(o=>o.Steps[i].Cost!=step.Cost))
                     value="추첨에 따라 변동";
                 if(node==plan.Wheel)
@@ -186,6 +178,33 @@ namespace GameLab.UI
                 // 복제관이 추가한 발동은 마나 대신 효과 비율을 보여 준다.
                 if(step.Copier!=null)value=$"추가 발동 · 효과 {step.Copier.Record.value}%";
                 forecast.Row($"{i+1}   {node.Record.displayName}",value,Badge(node),true);
+                // 추첨의 모든 결과에서 이 장비가 실제로 받는 효과만 해당 순번 아래에 놓는다.
+                if(relay.Outcomes.Any(o=>o.Steps[i].Item!=step.Item))continue;
+                var links=step.Links.Where(link=>relay.Outcomes.All(o=>o.Steps[i].Links.Contains(link)));
+                foreach(var group in links.GroupBy(link=>(link.Record.id,link.Enhancement)))
+                {
+                    var gem=group.First();
+                    if(gem.Record.id is 13015 or 13016 or 13020 or 13024)
+                    {
+                        // 같은 전류 안에서 방금 충전된 보석도 다음 장비에 적용될 수 있다.
+                        bool arms=gem.Record.id switch {
+                            13015=>!step.Beat.discount,13016=>ItemLinks.Shield(step.Item),
+                            13024=>step.Item.Record.category==ItemCategory.Consumable || step.Beat.cut!=null,
+                            13020=>!battle.Pack.Charged(gem) && !steps.Take(i).Any(s=>s.Links.Contains(gem)),
+                            _=>false
+                        };
+                        if(arms){forecast.Charging(gem,group.Count(),Badge(gem),true);continue;}
+                        if(gem.Record.id==13020 && group.Count()>1)
+                        {
+                            forecast.Source(gem,1,Badge(gem),nested:true);
+                            forecast.Charging(gem,1,Badge(gem),true);
+                            continue;
+                        }
+                    }
+                    if(gem.Record.Effect==EffectKey.EchoPearl)
+                        forecast.Row(gem.Record.displayName,"여운 중첩",Badge(gem),nested:true);
+                    else forecast.Source(gem,group.Count(),Badge(gem),nested:true);
+                }
             }
             // 갈림관에서 두 갈래로 나뉜 전류를 시계 방향 순서로 보여 준다. 추첨에 따라 양이 바뀔 수 있으면 숫자는 뺀다.
             foreach(var fork in plan.splits)
@@ -209,10 +228,9 @@ namespace GameLab.UI
             if(charger!=null && entry.source.Record.Effect==EffectKey.ChargePipe && !plan.boosts.Contains(entry.source))
                 forecast.Row("이미 늘어난 전류는 더 늘지 않습니다.");
             if(entry.source.Record.Effect==EffectKey.ResetPipe)forecast.Row("이미 쓴 무기도 다시 발동합니다.");
-            if(entry.source.Record.Effect==EffectKey.ValvePipe)forecast.Row("누르면 열린 쪽이 바뀝니다.");
             // 전류가 모자라 발동하지 못하는 장비가 있으면 알려 준다.
             if(plan.Skipped)forecast.Row("전류가 모자란 장비는 지나칩니다.");
-            // if(limit<guaranteed)forecast.Row($"외 {guaranteed-limit}개");
+            if(limit<guaranteed)forecast.Note($"이어서 {guaranteed-limit}회 더 발동");
             // 같은 장비가 두 번 이상 발동하면 장비 수 대신 발동 횟수로 적는다.
             bool repeats=steps.Take(guaranteed).GroupBy(s=>s.Source).Any(g=>g.Count()>1);
             // 뽑힌 무기의 마나에 따라 뒤에서 발동할 장비가 바뀔 수 있다.
@@ -351,13 +369,13 @@ namespace GameLab.UI
             // if(!HasRoll)return;
             // 룰렛까지 그린 길이 닿지 않으면 추첨 확률도 표시하지 않는다.
             if(!HasRoll || relaySource!=relay.Plan.Wheel && !reached.Contains(relay.Plan.Wheel))return;
-            foreach(var choice in relay.Outcomes)
+            foreach(var family in relay.Plan.Options)
+            foreach(var gear in family)
             {
-                var gear=choice.RolledWeapon;
                 var wheel=relay.Plan.Wheel;
                 // relayView.Connect(wheel,Inlet(wheel,gear),gear,rollAt,null);
                 relayView.Connect(wheel,wheel.Position,Inlet(wheel,gear),gear,rollAt,null);
-                relayView.Mark(gear,0,Chance(choice.ChanceDenominator),rollAt+.072f,model,reached.Contains(gear));
+                relayView.Mark(gear,0,BattleItemTip.Chance(relay.Plan.Options.Count*family.Count()),rollAt+.072f,model,reached.Contains(gear));
             }
         }
     }

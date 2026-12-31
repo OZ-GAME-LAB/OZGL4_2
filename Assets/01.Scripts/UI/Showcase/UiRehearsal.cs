@@ -177,7 +177,8 @@ namespace GameLab.UI
         {
             string destination = node.Type switch
             {
-                NodeType.MidBoss or NodeType.Elite => "enemy/elite",
+                NodeType.MidBoss => "enemy",
+                NodeType.Elite => "enemy/elite",
                 NodeType.FinalBoss => "enemy/final",
                 NodeType.Shop => "shop",
                 NodeType.Rest => "rest",
@@ -218,7 +219,12 @@ namespace GameLab.UI
             if (!lid.Playing || ui.root.reduceMotion) Exit();
         }
 
-        internal static int ChestGrade(UiExample result)=>result.mode=="elite"?2:1;
+        internal static int ChestGrade(UiExample result) => result.mode switch
+        {
+            "boss" => 3,
+            "elite" => 2,
+            _ => 1
+        };
 
         internal void PreviewLoot(UiShowcase owner, UiExample result, System.Action<int> add, System.Func<int> wallet)
         {

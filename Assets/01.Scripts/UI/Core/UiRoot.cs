@@ -50,6 +50,7 @@ namespace GameLab.UI
         const string TransitionPreference="GameLab.UI.TransitionPercent";
         const string BattlePreference="GameLab.Battle.AnimationSpeedPercent";
         const string ShakePreference="GameLab.UI.ScreenShake";
+        const string TipStylePreference="GameLab.UI.ItemTipStyle";
         const string TipPreference="GameLab.UI.Battle.ItemTips";
         const string VolumePreference="GameLab.UI.VolumePercent";
         const string MutePreference="GameLab.UI.Muted";
@@ -58,13 +59,15 @@ namespace GameLab.UI
 
         internal bool ShowManaCosts {get;private set;}
         internal bool BattleItemTips {get;private set;}
+        internal ItemTipStyle ItemStyle {get;set;} = ItemTipStyle.C;
+        ItemTipStyle savedItemStyle = ItemTipStyle.C;
         internal void CommitOptions(bool costs, bool tips, bool shake, int transitionPercent, int battlePercent, bool remember)
         {
             transitionPercent=MotionSettings.Valid(MotionSettings.Transitions,transitionPercent);
             battlePercent=MotionSettings.Valid(MotionSettings.Combat,battlePercent);
             if(ShowManaCosts==costs && BattleItemTips==tips && ScreenShake==shake &&
                 TransitionPercent==transitionPercent && BattlePercent==battlePercent &&
-                (!remember || savedSound == (muted, volume))) return;
+                (!remember || savedSound == (muted, volume) && savedItemStyle==ItemStyle)) return;
             ShowManaCosts=costs;
             BattleItemTips=tips;
             ScreenShake=shake;
@@ -73,6 +76,8 @@ namespace GameLab.UI
             if(!remember) return;
             PlayerPrefs.SetInt(CostPreference,costs?1:0);
             PlayerPrefs.SetInt(TipPreference,tips?1:0);
+            PlayerPrefs.SetInt(TipStylePreference,(int)ItemStyle);
+            savedItemStyle=ItemStyle;
             PlayerPrefs.SetInt(ShakePreference,shake?1:0);
             PlayerPrefs.SetInt(TransitionPreference,transitionPercent);
             PlayerPrefs.SetInt(BattlePreference,battlePercent);
@@ -94,6 +99,8 @@ namespace GameLab.UI
             ScreenShake=PlayerPrefs.GetInt(ShakePreference,legacy ? 0 : 1)!=0;
             ShowManaCosts=PlayerPrefs.GetInt(CostPreference,0)==1;
             BattleItemTips=PlayerPrefs.GetInt(TipPreference,1)==1;
+            int choice=PlayerPrefs.GetInt(TipStylePreference,(int)ItemTipStyle.C);
+            savedItemStyle=ItemStyle=choice is >=0 and <=3 ? (ItemTipStyle)choice : ItemTipStyle.C;
             var sounds=Resources.Load<InventorySoundSet>(InventorySoundSet.ResourcePath);
             if(sounds)Feedback=sounds.feedback;
             VoiceLevel=voice ? voice.volume : 1;

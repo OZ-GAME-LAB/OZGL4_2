@@ -88,7 +88,9 @@ namespace GameLab.UI
                 if (!Offers.TryGetValue((MemoryUpgrade)i, out var row) || row.Rank < 0 || row.Limit < 0 ||
                     (row.Limit > 0 && row.Rank > row.Limit) || row.Price < 0) return false;
             }
-            if (Offers[MemoryUpgrade.BagCells].Current is < 12 or > 15 || Offers[MemoryUpgrade.Mana].Current < 1 ||
+            long cells = Offers[MemoryUpgrade.BagCells].Current;
+            if (cells < 12 || cells > 12 + OZGL4.Growth.AdventurePreparation.MaxExtraCells ||
+                Offers[MemoryUpgrade.Mana].Current < 1 ||
                 Offers[MemoryUpgrade.Mana].Current > int.MaxValue) return false;
             if (catalogue) return Stitches.Count == 0 && (Spent == 0 || Dirty);
             for (int i = 0; i < 4; ++i) if (!Bonuses.ContainsKey((MemoryPattern)i)) return false;

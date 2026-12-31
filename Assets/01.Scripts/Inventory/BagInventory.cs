@@ -389,21 +389,43 @@ public sealed partial class BagInventory
     /// <summary>
     /// 지금 고를 수 있는 확장 후보 칸.
     /// 열린 칸 또는 이미 고른 칸과 상하좌우로 붙어 있고, 크기 제한을 넘지 않는 빈 칸이다.
-    /// 이미 고른 칸은 포함하지 않는다.
+    /// 현재 범위를 벗어나려면 그쪽 끝 열이나 행이 모두 열려 있거나 선택되어 있어야 한다.
     /// </summary>
     public List<Vector2Int> ExpansionCandidates()
     {
         var result = new List<Vector2Int>();
         if (!IsExpanding) return result;
         var seen = new HashSet<Vector2Int>();
+        GetBounds(openOrder, out var lo, out var hi);
+        foreach (var c in selection) { lo = Vector2Int.Min(lo, c); hi = Vector2Int.Max(hi, c); }
+
+        bool Filled(Vector2Int p) => openCells.Contains(p) || selection.Contains(p);
+
+        bool CanExtend(Vector2Int c)
+        {
+            if (c.x < lo.x || c.x > hi.x)
+            {
+                if (MaxWidth > 0 && hi.x - lo.x + 1 >= MaxWidth) return false;
+                int x = c.x < lo.x ? lo.x : hi.x;
+                for (int y = lo.y; y <= hi.y; y++)
+                    if (!Filled(new Vector2Int(x, y))) return false;
+            }
+            else if (c.y < lo.y || c.y > hi.y)
+            {
+                if (MaxHeight > 0 && hi.y - lo.y + 1 >= MaxHeight) return false;
+                int y = c.y < lo.y ? lo.y : hi.y;
+                for (int x = lo.x; x <= hi.x; x++)
+                    if (!Filled(new Vector2Int(x, y))) return false;
+            }
+            return true;
+        }
 
         void Visit(Vector2Int from)
         {
             foreach (var d in Directions)
             {
                 var c = from + d;
-                if (openCells.Contains(c) || selection.Contains(c) || !seen.Add(c)) continue;
-                if (FitsSizeLimit(c)) result.Add(c);
+                if (!Filled(c) && seen.Add(c) && CanExtend(c)) result.Add(c);
             }
         }
 
@@ -414,7 +436,7 @@ public sealed partial class BagInventory
 
     /// <summary>
     /// 확장 후보 칸을 누르면 선택/해제한다.
-    /// 해제로 인해 가방과 끊어진 선택 칸은 같이 해제한다.
+    /// 선택을 취소하면 그 칸에 의존하던 선택도 함께 취소한다.
     /// </summary>
     public bool ToggleExpansionCell(Vector2Int cell)
     {
@@ -422,7 +444,11 @@ public sealed partial class BagInventory
 
         if (selection.Remove(cell))
         {
-            PruneDisconnectedSelection();
+            // 연결이 남아 있어도 끝줄에 빈칸이 생기면 다음 줄 선택은 무효다.
+            var remaining = selection.ToArray();
+            selection.Clear();
+            foreach (var c in remaining)
+                if (ExpansionCandidates().Contains(c)) selection.Add(c);
             NotifyChanged();
             return true;
         }
@@ -453,39 +479,6 @@ public sealed partial class BagInventory
         Expanded?.Invoke(opened);
         NotifyChanged();
         return true;
-    }
-
-    // 선택 칸 중 열린 칸과 연결이 끊긴 칸을 제거한다 (가운데 칸을 해제했을 때)
-    void PruneDisconnectedSelection()
-    {
-        var connected = new HashSet<Vector2Int>();
-        var queue = new Queue<Vector2Int>();
-        foreach (var c in selection)
-            foreach (var d in Directions)
-                if (openCells.Contains(c + d)) { if (connected.Add(c)) queue.Enqueue(c); break; }
-
-        while (queue.Count > 0)
-        {
-            var c = queue.Dequeue();
-            foreach (var d in Directions)
-            {
-                var n = c + d;
-                if (selection.Contains(n) && connected.Add(n)) queue.Enqueue(n);
-            }
-        }
-        selection.RemoveAll(c => !connected.Contains(c));
-    }
-
-    // 후보 칸을 더했을 때 전체 가방 크기가 MaxWidth/MaxHeight 를 넘지 않는지 검사
-    bool FitsSizeLimit(Vector2Int candidate)
-    {
-        if (MaxWidth <= 0 && MaxHeight <= 0) return true;
-        GetBounds(openOrder, out var lo, out var hi);
-        foreach (var c in selection) { lo = Vector2Int.Min(lo, c); hi = Vector2Int.Max(hi, c); }
-        lo = Vector2Int.Min(lo, candidate);
-        hi = Vector2Int.Max(hi, candidate);
-        var size = hi - lo + Vector2Int.one;
-        return (MaxWidth <= 0 || size.x <= MaxWidth) && (MaxHeight <= 0 || size.y <= MaxHeight);
     }
 
     /// <summary>칸 목록의 최소·최대 좌표를 구한다.</summary>

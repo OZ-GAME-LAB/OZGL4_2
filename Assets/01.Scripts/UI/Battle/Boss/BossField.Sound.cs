@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using OZGL4.Monsters;
 using UnityEngine;
 using static OZGL4.Monsters.BossMove;
@@ -15,24 +16,31 @@ namespace GameLab.UI
             Refraction, Stream, Blaze, Pyre, Cinder1, Cinder2, Cinder3, Cascade, Release
         }
 
-        AudioClip[] calls, contacts;
+        // 베른은 별도의 연출을 쓴다. 각 보스가 쓰는 예고음만 기술 이름과 연결한다.
+        static readonly BossMove[] TreantCalls = { Grove, Sap, Roots, Pitch, Slam, Fog, Bark, Drain, Quake };
+        static readonly BossMove[] DragonCalls = { Nest, Altar, Dive, Wing, Mirror, Heat, Rain, Eclipse };
+        Dictionary<BossMove, AudioClip> calls;
+        Dictionary<Accent, AudioClip> contacts;
         bool winding, rebound;
         void PrepareSounds()
         {
             if (calls != null) return;
             AudioClip Load(string key) => Resources.Load<AudioClip>("GameLab/Boss/Beats/" + key);
-            calls = new AudioClip[(int)Quake + 1];
-            contacts = new AudioClip[(int)Accent.Release + 1];
-            foreach (BossMove name in System.Enum.GetValues(typeof(BossMove)))
-            {
-                bool fire = name is >= Nest and <= Eclipse;
-                if (name != None && fire == dragon) calls[(int)name] = Load("Tell" + name);
-            }
-            for (int i = 0; i < contacts.Length; i++) contacts[i] = Load(((Accent)i).ToString());
+            var moves = dragon ? DragonCalls : TreantCalls;
+            var tells = new Dictionary<BossMove, AudioClip>(moves.Length);
+            foreach (var move in moves)
+                tells.Add(move, Load("Tell" + move));
+
+            var accents = (Accent[])System.Enum.GetValues(typeof(Accent));
+            var hits = new Dictionary<Accent, AudioClip>(accents.Length);
+            foreach (var accent in accents)
+                hits.Add(accent, Load(accent.ToString()));
+            contacts = hits;
+            calls = tells;
         }
 
-        AudioClip Cue(Accent key) => contacts?[(int)key];
-        AudioClip PatternClip(BossMove move) => calls?[(int)move];
+        AudioClip Cue(Accent key) => contacts?.GetValueOrDefault(key);
+        AudioClip PatternClip(BossMove move) => calls?.GetValueOrDefault(move);
         AudioClip BrokenClip(BossAlly role) => Cue(role switch
         {
             BossAlly.FireEgg or BossAlly.AshEgg => Accent.ShellCrack,

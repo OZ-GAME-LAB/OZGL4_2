@@ -73,6 +73,10 @@ namespace GameLab.UI
             float half = (max - min) * .5f;
             // 3열이면 예전과 같은 322, 7열이면 화면 폭에 맞게 좁힌다
             laneGap = half > 0 ? Mathf.Min(Lane, mapHalfWidth / half) : Lane;
+            // 양 끝 열이 바깥으로 흔들려도 명패와 선택 장식이 지도 마스크 안에 남도록 한다.
+            float inner = rectTransform.rect.width * .5f - 80f;
+            if (half > 0 && inner > 0)
+                laneGap = Mathf.Min(laneGap, inner / (half + 35f / Lane));
             // 칸 사이가 좁아지면 아이콘·이름표도 같이 줄여 겹치지 않게 한다 (3열은 1 그대로)
             pinScale = Mathf.Clamp(laneGap / 260f, .7f, 1f);
         }
@@ -166,7 +170,7 @@ namespace GameLab.UI
             pin.strip.type = pin.strip.sprite.border == Vector4.zero ? Image.Type.Simple : Image.Type.Sliced;
             pin.badge.preserveAspect = true;
             c.ClickSound = gate.waypoint;
-            c.Clicked += _ => Pick(pin.node);
+            c.Clicked += _ => ClickPin(pin.node);
             pins.Add(pin);
             return pin;
         }
@@ -215,8 +219,10 @@ namespace GameLab.UI
                 if (Application.isPlaying) gate.PrepareAudio();
             }
             map = source;
+            LayoutLanes();
             choose = pick;
             reduce = reduceMotion;
+            lastClick = null;
             pending = null;
             dragging = false;
             velocity = 0;
@@ -239,7 +245,7 @@ namespace GameLab.UI
             goalY = keep ? Mathf.Clamp(topY, 0, Limit) : Target(selected?.Floor ?? map.Current?.Floor ?? 1);
             topY = reduce || keep ? goalY : map.Current != null ? Target(map.Current.Floor) : -62;
             originCaption.text = map.Current == null ? "현재 위치" : "던전 입구";
-            hint.text = "드래그 또는 휠로 지도 이동";
+            hint.text = "드래그로 이동   ·   더블클릭으로 입장";
             scrollAge = keep || reduce || map.Current != null ? OpenTime : 0;
             paperOrigin = paper.rectTransform.InverseTransformPoint(rectTransform.position);
             Reveal(keep);
@@ -262,6 +268,23 @@ namespace GameLab.UI
             vista.SetPhase(reduce || keep ? 1 : .38f, 0);
             Pose();
             SampleAccent();
+        }
+
+        MapNode lastClick;
+        double clickedAt;
+
+        void ClickPin(MapNode node)
+        {
+            if (Entering || dragging || !map.CanSelect(node)) return;
+            double now = Time.unscaledTimeAsDouble;
+            bool enter = lastClick == node && selected == node && now - clickedAt <= .36;
+            lastClick = enter ? null : node;
+            clickedAt = now;
+            Pick(node);
+            if (!enter || !page) return;
+            // Use the regular entry command, including story and arena prompts.
+            var button = Widget("control_j-btn_3").control.button;
+            if (button.isActiveAndEnabled && button.IsInteractable()) button.onClick.Invoke();
         }
 
         public void Pick(MapNode node)
@@ -317,6 +340,7 @@ namespace GameLab.UI
 #if UNITY_EDITOR
             Canvas.preWillRenderCanvases -= PreviewGallery;
 #endif
+            lastClick = null;
             pending = null;
             dragging = false;
             base.OnDisable();
@@ -327,6 +351,7 @@ namespace GameLab.UI
             if (Entering || e.button != PointerEventData.InputButton.Left) return;
             dragging = true;
             velocity = 0;
+            lastClick = null;
             e.eligibleForClick = false;
         }
 
@@ -572,7 +597,7 @@ namespace GameLab.UI
                 accent.destination.sprite = node == null ? null : SymbolFor(node);
                 accent.destination.enabled = accent.destination.sprite;
             }
-            Button(3, node == null ? "입장" : node.Type == NodeType.Arena ? "도전 정보" : $"{node.Floor}층 입장", "travel", map.CanSelect(node));
+            Button(3, node?.Type == NodeType.Arena ? "도전 정보" : "입장", "travel", map.CanSelect(node));
             if (node == null)
             {
                 SetLabels("panel_vellum_0", "", "탐험 완료", "");

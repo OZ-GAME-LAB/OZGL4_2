@@ -1190,11 +1190,26 @@ namespace GameLab.UI
             Check(use.TryUse(flask,out _) && dummy.Mana==2 && !use.TryUse(flask,out _),"single use");
             dummy.NextTurn();
             Check(dummy.Mana==5 && dummy.Health==24,"turn");
+            foreach(var dir in new[]{Vector2Int.left,Vector2Int.right,Vector2Int.up,Vector2Int.down}){
+                var grid=new BagInventory{MaxWidth=7,MaxHeight=6};
+                grid.ResetGrid(3,3);
+                grid.GrantExpansion(6);
+                var edge=Vector2Int.one+2*dir;
+                var side=new Vector2Int(dir.y,dir.x);
+                Check(grid.ToggleExpansionCell(edge) && !grid.ToggleExpansionCell(edge+dir),"block thin extension "+dir);
+                Check(grid.ToggleExpansionCell(edge+side) && !grid.ExpansionCandidates().Contains(edge+dir),
+                    "one gap still blocks extension "+dir);
+                Check(grid.ToggleExpansionCell(edge-side) && grid.ConfirmExpansion() &&
+                    grid.ToggleExpansionCell(edge+dir),"complete edge opens next line "+dir);
+            }
+            bag.GrantExpansion(1);
+            Check(bag.ToggleExpansionCell(new Vector2Int(-1,0)) && bag.ConfirmExpansion(),"partial column");
             bag.GrantExpansion(3);
-            bag.ToggleExpansionCell(new Vector2Int(-1,0));
-            bag.ToggleExpansionCell(new Vector2Int(-2,0));
-            bag.ToggleExpansionCell(new Vector2Int(-1,0));
-            Check(bag.ExpansionSelection.Count==0 && !bag.ConfirmExpansion(),"prune disconnected cells");
+            Check(!bag.ToggleExpansionCell(new Vector2Int(-2,0)) && bag.ToggleExpansionCell(new Vector2Int(-1,1)) &&
+                bag.ToggleExpansionCell(new Vector2Int(-1,2)) && bag.ToggleExpansionCell(new Vector2Int(-2,1)),
+                "selected cells complete previous column");
+            Check(bag.ToggleExpansionCell(new Vector2Int(-1,2)) && bag.ExpansionSelection.Count==1 &&
+                bag.IsSelectedForExpansion(new Vector2Int(-1,1)) && !bag.ConfirmExpansion(),"undo dependent column");
             var source=new BagInventory();
             source.ResetGrid(4,3);
             source.TryAdd(library.entries[13].item,out var old);

@@ -58,11 +58,16 @@ namespace GameLab.UI
 
         public SpeedControl transitions, combat;
         public TMP_Text motionHint;
+        [SerializeField] UiControl[] itemStyles;
+        [SerializeField] TMP_Text styleHint;
+        [SerializeField] BattleItemTip sample;
+        [SerializeField] ItemData sampleBow;
+        ItemTipStyle style;
         bool costs, tips, shake;
-        int active;
+        int active, preview=-1;
         readonly System.Collections.Generic.HashSet<UiControl> toggled = new();
         internal bool SwitchedOn(UiControl control) => toggled.Contains(control);
-        internal bool Changed => costs!=ui.root.ShowManaCosts || tips!=ui.root.BattleItemTips ||
+        internal bool Changed => style!=ui.root.ItemStyle || costs!=ui.root.ShowManaCosts || tips!=ui.root.BattleItemTips ||
             shake!=ui.root.ScreenShake || transitions.Percent!=ui.root.TransitionPercent || combat.Percent!=ui.root.BattlePercent;
 
         void Hint() => motionHint.text=transitions.Percent switch
@@ -86,6 +91,12 @@ namespace GameLab.UI
             switches[4].Clicked+=_=>{ shake=!shake; Paint(switches[4],shake); };
             transitions.Bind(MotionSettings.Transitions,Hint);
             combat.Bind(MotionSettings.Combat);
+            for(int i=0;i<itemStyles.Length;i++)
+            {
+                var choice=(ItemTipStyle)i;
+                itemStyles[i].Clicked+=_=>ChooseStyle(choice);
+                itemStyles[i].Pointed+=_=>Preview((int)choice);
+            }
             cancel.Clicked+=_=>ui.Back();
             apply.Clicked+=_=>ui.Handle("apply");
             volume.onValueChanged.AddListener(v=>
@@ -109,6 +120,8 @@ namespace GameLab.UI
             {
                 costs=ui.root.ShowManaCosts;
                 tips=ui.root.BattleItemTips;
+                preview=-1;
+                ChooseStyle(ui.root.ItemStyle);
                 shake=ui.root.ScreenShake;
                 transitions.Set(ui.root.TransitionPercent);
                 combat.Set(ui.root.BattlePercent);
@@ -148,6 +161,7 @@ namespace GameLab.UI
 
         internal void Tab(int index)
         {
+            if(index!=0 && preview>=0)Preview(-1);
             active=index;
             for (int i=0;i<pages.Length;i++)
             {
@@ -159,6 +173,55 @@ namespace GameLab.UI
         }
 
         internal void ShowReturn(string text) => cancel.label.text=text;
-        internal void Commit(bool remember) => ui.root.CommitOptions(costs,tips,shake,transitions.Percent,combat.Percent,remember);
+        void ChooseStyle(ItemTipStyle choice)
+        {
+            style=choice;
+            for(int i=0;i<itemStyles.Length;i++)
+            {
+                var control=itemStyles[i];
+                control.selected=(int)style==i;
+                control.frame.sprite=control.selected?enabledSprite:tabOff;
+                control.Refresh();
+            }
+            Preview(preview);
+        }
+
+        static string StyleName(ItemTipStyle choice)=>choice switch
+        {
+            ItemTipStyle.A=>"기본형  ·  이름과 설명이 왼쪽에 맞춰집니다.",
+            ItemTipStyle.B=>"메달형  ·  아이콘과 이름이 가운데에 놓입니다.",
+            ItemTipStyle.D=>"책갈피형  ·  아이콘 옆에 설명이 나옵니다.",
+            _=>"계산형  ·  기본값과 추가 효과, 합계를 나란히 보여 줍니다."
+        };
+
+        // 미리 보기는 적용하기 전까지 다른 화면의 툴팁에 영향을 주지 않는다.
+        void Preview(int index)
+        {
+            if(index>=0 && (!ui || ui.root.CapturesGameInput))return;
+            preview=index;
+            styleHint.text=StyleName(index<0?style:(ItemTipStyle)index);
+            sample.gameObject.SetActive(index>=0);
+            if(index<0)return;
+            var bow=new BagItem(0,sampleBow,Vector2Int.zero);
+            sample.Inspect(ui.inventory.library.Present(bow,true),bow,(ItemTipStyle)index,bowCells:4);
+        }
+
+        void Update()
+        {
+            if(!ui || !pages[0].activeInHierarchy)return;
+            if(!ui.root.CapturesGameInput)
+            {
+                if(preview>=0 && itemStyles[preview].Highlighted)return;
+                for(int i=0;i<itemStyles.Length;i++)
+                    if(itemStyles[i].Highlighted){Preview(i);return;}
+            }
+            if(preview>=0)Preview(-1);
+        }
+
+        internal void Commit(bool remember)
+        {
+            ui.root.ItemStyle=style;
+            ui.root.CommitOptions(costs,tips,shake,transitions.Percent,combat.Percent,remember);
+        }
     }
 }

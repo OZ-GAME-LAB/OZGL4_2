@@ -61,6 +61,7 @@ namespace GameLab.UI
         RoadEncounter e;
         Action accept;
         bool busy;
+        Color darkLamp;
         UiRoot Root => run.ui.root;
         BagInventory Bag => run.ui.testBag.Inventory;
         InventoryLibrary Art => run.ui.inventory.library;
@@ -156,7 +157,7 @@ namespace GameLab.UI
         void Awake()
         {
             left.onClick.AddListener(() => Act(false));
-            right.onClick.AddListener(() => Act(true));
+            right.onClick.AddListener(() => { if (e.kind != Well) Act(true); });
             collect.onClick.AddListener(Confirm);
             bag.grid.Chosen += SelectGear;
             void Bind(Pick[] list, bool sign)
@@ -169,6 +170,7 @@ namespace GameLab.UI
             }
             Bind(gems, false);
             Bind(lamps, false);
+            darkLamp = lamps[0].button.colors.disabledColor;
             Bind(seals, true);
             silk.view = morsel.view = this;
         }
@@ -236,12 +238,22 @@ namespace GameLab.UI
 
         void Select(int index)
         {
-            if (busy || e.done || index == e.chosen) return;
+            if (busy || e.done) return;
+            if (e.kind == Well)
+            {
+                // 첫 등불도 즉시 누를 수 있다. 선택한 자리와 비용을 한 번에 확정한다.
+                if ((uint)index >= e.spent.Length || e.spent[index] || !e.CanThrow(run.combat.Gold)) return;
+                e.Choose(index);
+                lamps[index].light.enabled = true;
+                Act(true);
+                return;
+            }
+            if (index == e.chosen) return;
             e.Choose(index);
             Root.Play(Root.style.sounds.select);
             Render();
             lightShow.Burst(Focus(), Honey, .45f);
-            if ((e.kind == Enchant || e.kind == Well) && backdrop.TryGetComponent<LivingBackdrop>(out var painting))
+            if (e.kind == Enchant && backdrop.TryGetComponent<LivingBackdrop>(out var painting))
                 painting.Respond(Focus().x, .38f);
         }
 
@@ -265,9 +277,12 @@ namespace GameLab.UI
                 if (!second) { PreviewSeal(-1); return; }
                 second = preview == 1;
             }
+            if (e.kind == Meal) InspectMeal(false);
             busy = true;
             StartCoroutine(PlayChoice(second));
         }
+
+        bool LeavingWell => e.kind == Well && e.done && !e.jackpot && !e.lost;
 
         void Confirm()
         {
@@ -286,7 +301,7 @@ namespace GameLab.UI
             bool sign = e.kind == Sign;
             float center = sign ? RunMapLayout.Axis : 1245;
             float y = sign ? 795 : e.kind == Enchant ? 813 : e.kind == Thread ? 873 : 893;
-            float gap = sign ? 130 : 180;
+            float gap = sign ? 130 : e.kind == Well ? 0 : 180;
             Position(left, center - gap, y);
             Position(right, center + gap, y);
             var buttonSize = sign ? new Vector2(236, 76) : new Vector2(338, 79);
@@ -295,12 +310,12 @@ namespace GameLab.UI
                 new Vector2(buttonSize.x, -buttonSize.y) * .5f;
             leftLabel.rectTransform.sizeDelta = rightLabel.rectTransform.sizeDelta = new Vector2(buttonSize.x - 33, 56);
             left.gameObject.SetActive(!e.done);
-            right.gameObject.SetActive(!e.done);
+            right.gameObject.SetActive(!e.done && e.kind != Well);
             left.interactable = !sign || preview >= 0;
             right.interactable = e.kind switch
             {
                 Meal => run.player.CanIncreaseMaxMp,
-                Well => e.CanThrow(run.combat.Gold),
+                Well => false,
                 Sign => preview >= 0,
                 _ => true
             };
@@ -310,21 +325,18 @@ namespace GameLab.UI
                 leftCommand.Present(left, outline);
                 rightCommand.Present(right, outline);
             }
-            collect.gameObject.SetActive(e.done);
+            collect.gameObject.SetActive(e.done && !LeavingWell);
             Position(collect, center, sign ? 755 : y);
-            bool cash = e.kind == Well && e.done && !e.jackpot;
-            Position(summary, cash ? center + 32 : center, cash ? 571 : sign ? 530 : e.kind == Enchant ? 695 : 764);
+            Position(summary, center, e.kind == Well && !e.jackpot ? 601 : sign ? 530 : e.kind == Enchant ? 695 : 764);
             summary.gameObject.SetActive(e.done);
             Position(footer, center, sign ? (e.done ? 633 : 891) : 966);
-            footer.text = e.Paid > 0 ? $"{Gold($"내 골드 −{e.Paid} G")}     ·     경험치 +6" :
-                e.gold > 0 ? $"{Gold($"+{e.gold} G")}     ·     경험치 +6" : "경험치 +6";
-            footer.gameObject.SetActive(e.done || e.kind != Well);
-            if(!e.done && e.kind==Gems)footer.text="경험치 +6";
+            footer.text = e.kind == Well && e.done && e.Paid > 0 ? $"{Gold($"사용한 골드  {e.Paid} G")}     ·     경험치 +6" :
+                (e.kind != Gems || e.done) && e.gold > 0 ? $"{Gold($"+{e.gold} G")}     ·     경험치 +6" : "경험치 +6";
             gemPrizes.gameObject.SetActive(e.kind==Gems && !e.done);
             threadLoss.gameObject.SetActive(e.kind==Thread && !e.done);
             note.gameObject.SetActive(!e.done && e.kind is not (Enchant or Gems));
             note.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, sign ? 610 : 1081);
-            Position(note, center, e.kind == Well ? 583 : sign ? 682 : e.kind == Thread ? 783 : e.kind == Meal ? 777 : 805);
+            Position(note, center, sign ? 682 : e.kind == Thread ? 783 : e.kind == Meal ? 777 : 805);
             switch (e.kind)
             {
                 case Enchant: Forge(); break;
@@ -338,7 +350,7 @@ namespace GameLab.UI
             manaDrop.gameObject.SetActive(e.fed);
             if (e.done) Result();
             foreach (var pick in e.kind == Well ? lamps : gems) pick.art.raycastTarget = !e.done;
-            food.raycastTarget = !e.done && run.player.CanIncreaseMaxMp;
+            food.raycastTarget = !e.done && e.kind == Meal;
             spool.raycastTarget = !e.done;
             lightShow.Present(e.kind, Focus(), e.done, Root.reduceMotion);
         }
@@ -434,10 +446,22 @@ namespace GameLab.UI
             rightLabel.text = "두 개 다시 뽑기";
         }
 
+        internal void InspectMeal(bool show)
+        {
+            if (!run || e?.kind != Meal) return;
+            if (!show || e.done || busy || Root.HasModal)
+            {
+                run.ui.tooltip.Hide();
+                return;
+            }
+            var item = new BagItem(0, e.Item(e.meal), Vector2Int.zero);
+            run.ui.tooltip.InspectItem(Root, Art.Present(item, Root.reduceMotion), "주운 장비", food.rectTransform, beside: true);
+        }
+
         void Eat()
         {
             var data = e.Item(e.meal).Data;
-            story.text = e.fed ? "가방이 마지막 한 조각까지 꿀꺽 삼켰습니다." : "모닥불 옆에서 장비를 주웠습니다. 가방이 지퍼를 쩍 벌립니다.";
+            story.text = e.fed ? "가방이 마지막 한 조각까지 꿀꺽 삼켰습니다." : "모닥불 옆에서 장비를 주웠습니다. 장비에 마우스를 올려 효과를 확인하세요.";
             food.sprite = Icon(e.meal);
             food.enabled = !e.fed;
             foodName.text = e.fed ? "한 입에 꿀꺽!" : data.displayName;
@@ -449,27 +473,52 @@ namespace GameLab.UI
 
         void Wish()
         {
-            story.text = e.done ? e.jackpot ? "금화가 닿자 달빛이 등불에 깃들었습니다." : e.lost ? "마지막 등불도 꺼졌습니다. 금화는 모두 샘에 가라앉았습니다." : "남은 금화를 주머니에 담았습니다."
-                : $"진짜는 {Gold("네 개 중 하나")}입니다. 등불을 챙기면 두 번째 턴부터 마나를 1 더 회복합니다.";
-            for (int i = 0; i < 4; i++)
+            var wallet = run.combat.Gold;
+            bool canToss = e.CanThrow(wallet);
+            for (int i = 0; i < lamps.Length; i++)
             {
                 var pick = lamps[i];
-                pick.art.sprite = Icon(15007);
-                pick.button.interactable = !e.spent[i];
-                pick.light.enabled = e.done ? e.jackpot && i == e.lamp : i == e.chosen;
-                pick.label.text = e.spent[i] ? "꺼짐" : pick.light.enabled ? e.done ? "달샘 등불" : "선택" : "";
+                pick.art.sprite = Icon(RoadEncounter.WellLamp);
+                // 정답을 공개한 뒤에는 입력만 막는다. 골드 부족과 이미 틀린 자리도 구분한다.
+                bool answer = (e.jackpot || e.lost) && i == e.lamp;
+                var colors = pick.button.colors;
+                colors.disabledColor = answer ? Color.white :
+                    !e.done && !e.spent[i] ? new Color32(169, 175, 190, 205) : darkLamp;
+                pick.button.colors = colors;
+                pick.button.interactable = canToss && !e.spent[i];
+                pick.light.enabled = answer;
+                pick.label.text = e.spent[i] ? "꺼짐" : answer && e.lost ? "정답" : "";
             }
-            terms.text = e.done ? "" : $"경험치 +6    ·    남은 기회 {3 - e.turns}번    ·    다음 성공 확률 {Gold($"1/{4 - e.turns}")}";
-            ShowOffer(kept, 0, 0, "지금 챙기면", e.Purse);
-            ShowOffer(possible, 15007, 13001, "불이 붙으면", Mathf.Max(0, e.Purse - e.NextCost));
-            if (e.done) return;
-            note.text = e.FromWallet == 0
-                ? "샘에서 주운 골드로 던집니다. 마지막 시도에는 내 골드 10 G도 필요합니다."
-                : right.interactable
-                    ? $"샘에서 주운 {e.Purse} G    +    <color=#FFB087>내 골드 {e.FromWallet} G</color>      ·      실패하면 모두 잃습니다."
-                    : $"보유 골드가 {e.FromWallet - run.combat.Gold.Gold} G 부족합니다. 남은 {e.Purse} G를 챙기세요.";
-            leftLabel.text = $"{e.Purse} G 챙기기";
-            rightLabel.text = right.interactable ? $"{e.NextCost} G 던지기" : "골드 부족";
+            if (e.done)
+            {
+                story.text = e.jackpot ? "진짜 등불을 찾았습니다!" :
+                    e.lost ? "기회를 모두 썼습니다. 마지막에 남은 등불이 진짜였습니다." : "달샘을 떠납니다.";
+                if (e.jackpot)
+                {
+                    note.gameObject.SetActive(true);
+                    Position(note, 1245, 562);
+                    note.text = "달샘 등불을 가방에 넣으면 두 번째 턴부터 <color=#9CE6F0>매 턴 마나를 1 더 회복</color>합니다.";
+                }
+                return;
+            }
+
+            string guide = e.turns == 0 ? "등불 네 개 중 진짜 하나를 찾아보세요." :
+                canToss ? "가짜 등불이 꺼졌습니다. 다른 등불을 골라 보세요." : "가짜 등불이 꺼졌습니다.";
+            story.text = $"{guide}      남은 기회  {Gold($"{RoadEncounter.Chances - e.turns}번")}";
+            terms.text = Gold("달샘 등불") + "을 가방에 넣으면 두 번째 턴부터 <color=#9CE6F0>매 턴 마나를 1 더 회복</color>합니다.";
+            ShowOffer(kept, 0, 0, "이번 도전 비용", e.NextCost);
+            ShowOffer(possible, RoadEncounter.WellLamp, RoadEncounter.WellRuby, "성공 보상", 0);
+            string Price(int turn)
+            {
+                string value = $"{RoadEncounter.Cost(turn)} G";
+                if (turn == e.turns) return Gold($"<b>{value}</b>");
+                return turn < e.turns ? $"<color=#9298A3>{value}</color>" : value;
+            }
+            string cost = $"{Price(0)}   →   {Price(1)}   →   {Price(2)}";
+            note.text = canToss ? $"등불을 누르면 골드를 씁니다.      {cost}" :
+                $"<color=#FFB693>도전하려면 {e.NextCost - wallet.Gold} G가 더 필요합니다.</color>      {cost}";
+            leftLabel.text = "나가기";
+            rightLabel.text = "";
         }
 
         void Stamp()
@@ -501,7 +550,7 @@ namespace GameLab.UI
                 Enchant => $"{e.Gear.Record.displayName}    +{e.before}   →   {Gold("+" + e.Gear.Enhancement)}",
                 Thread => e.lost ? "이번 층의 재봉실  0개" : $"재봉실  +{e.threads}개",
                 Meal when e.fed => $"최대 마나    {e.mana}   →   {Gold(run.player.MaxMp.ToString())}",
-                Well when !e.jackpot => $"남은 금화   {e.gold} G",
+                Well when !e.jackpot => e.lost ? "진짜 등불을 찾지 못했습니다" : "",
                 Sign => $"{run.Floor + 1}층 왼쪽 길   ·   " + (e.target.Type == Dungeon.NodeType.Rest ? "휴식처" : "상점"),
                 _ => string.Join("    ·    ", e.drops.Select(d => d.Data.displayName))
             };
@@ -513,7 +562,7 @@ namespace GameLab.UI
                 winnings[i].sprite = Icon(e.drops[i]);
                 Position(winnings[i], 1245 + (e.drops.Count > 1 ? (i == 0 ? -74 : 74) : 0), 645);
             }
-            collectLabel.text = e.kind == Well && e.lost ? "경험치 받기" : e.drops.Count > 0 ? "전리품 정리" : "보상 받기";
+            collectLabel.text = e.kind == Well && e.lost ? "나가기" : e.drops.Count > 0 ? "전리품 정리" : "보상 받기";
         }
         public RawImage manaDrop;
     }

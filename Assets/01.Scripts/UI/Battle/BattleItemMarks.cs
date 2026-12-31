@@ -1,91 +1,122 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace GameLab.UI
 {
-    // 왼쪽 명찰은 현재 점유 모양, 오른쪽 격자는 보석의 기본 범위
-    public sealed class BattleItemMarks : MaskableGraphic
+    // 글자와 같은 좌표계에서 칸 모양, 구분선과 표의 선택 영역을 그린다.
+    public sealed class BattleItemMarks : UnityEngine.UI.MaskableGraphic
     {
         [SerializeField] TMP_Text kind, range;
-        ItemRecord item;
-        bool isGem, row, column;
+        readonly List<(Rect rect,Color32 color)> parts=new(48);
+        static readonly Color32 Edge=new(182,132,84,107), Gold=new(241,202,131,255);
 
-        internal void Show(ItemRecord data)
+        internal void Begin(BagItem item,float x,float top,float width)
         {
-            item=data;
-            kind.text=data.category switch {
-                ItemCategory.Weapon=>"무기",ItemCategory.Armor=>"방어구",ItemCategory.Gem=>"보석",
-                ItemCategory.Consumable=>"소모품",ItemCategory.Support=>"보조",ItemCategory.Event=>"이벤트",
-                _=>"아이템"
-            };
-            isGem=data.category==ItemCategory.Gem && data.id!=Gauntlet.FadedShard;
-            row=data.Effect==EffectKey.RowBlockBonus || data.id==13016;
-            column=data.Effect==EffectKey.ColumnAttackBonus || data.id is 13016 or 13019;
-            range.enabled=isGem;
-            range.text=!isGem?"":data.id switch{
-                13015=>"대각선",13016=>"가로·세로",13020=>"맞은편",13021=>"화살 경로",
-                _=>row?"가로 전체":column?"세로 전체":"상하좌우"
-            };
+            parts.Clear();
+            var d=item.Record;
+            var label=d.category==ItemCategory.Armor?"방어구":ItemText.Category(d);
+            if(ItemText.ShowTier(d))
+            {
+                string tone=(int)d.tier switch { 1=>"#A6CDDD", 2=>"#DBB0E8", _=>"#E3C6A3" };
+                label+=$"  ·  <color={tone}>{ItemText.Tier(d)}</color>";
+            }
+            float pitch=Mathf.Min(7f,22f/Mathf.Max(d.width,d.height));
+            float length=d.width*pitch;
+            float cell=d.width==1 && d.height==1?7:pitch*.78f;
+            int count=0;
+            foreach(var p in item.OccupiedCells())count++;
+            Label(kind,label,x,top,width);
+            float left=x+Mathf.Ceil(kind.GetPreferredValues(label).x)+9;
+            for(int row=0;row<d.height;row++)
+            for(int col=0;col<d.width;col++)
+            {
+                if(!d.IsOccupied(col,row))continue;
+                float cx=left+(col+.5f)*pitch,cy=top+11+(row-(d.height-1)*.5f)*pitch;
+                Fill(cx-cell*.5f,cy-cell*.5f,cell,cell,Gold);
+            }
+            bool single=d.category==ItemCategory.Consumable;
+            Label(range,count+"칸"+(single?"  ·  1회용":""),left+length+5,top,single?95:46);
+        }
+
+        // 칸 수 옆의 점유 모양과 분리해, 마나를 쓰지 않는 보석의 오른쪽에만 범위를 그린다.
+        internal void Reach(ItemRecord item,float cx,float cy)
+        {
+            bool row=item.Effect==EffectKey.RowBlockBonus || item.id==13016;
+            bool column=item.Effect==EffectKey.ColumnAttackBonus || item.id is 13016 or 13019;
+            for(int dy=-1;dy<=1;dy++)
+            for(int dx=-1;dx<=1;dx++)
+            {
+                float x=cx+dx*10,y=cy+dy*10;
+                if(dx==0 && dy==0)
+                {
+                    for(int i=-4;i<=4;i++)
+                    {
+                        float half=4.8f-Mathf.Abs(i);
+                        Fill(x-half,y+i-.5f,half*2,1,new Color32(136,221,203,255));
+                    }
+                    continue;
+                }
+                bool lit=item.id switch {
+                    13015 or 13016 or 13017 or 13019 or 13020 or 13024=>ItemLinks.GemRange(item.id,new Vector2Int(dx,dy)),
+                    _=>row?dy==0:column?dx==0:dx*dy==0
+                };
+                Fill(x-3.5f,y-3.5f,7,7,lit?Gold:new Color32(175,136,91,106));
+                if(!lit)Fill(x-2.5f,y-2.5f,5,5,new Color32(36,23,19,225));
+                else if(row && dy==0 || column && dx==0)
+                    Fill(x+dx*6-(dx==0?1:2),y+dy*6-(dy==0?1:2),dx==0?2:4,dy==0?2:4,Gold);
+            }
+        }
+
+        static void Label(TMP_Text t,string text,float left,float top,float width)
+        {
+            t.enabled=true;
+            t.text=text;
+            t.enableAutoSizing=false;
+            t.fontSize=15.5f;
+            t.color=new Color32(220,196,167,255);
+            t.margin=Vector4.zero;
+            t.alignment=TextAlignmentOptions.MidlineLeft;
+            t.textWrappingMode=TextWrappingModes.NoWrap;
+            t.overflowMode=TextOverflowModes.Overflow;
+            t.raycastTarget=false;
+            UiWidget.Place(t.rectTransform,new Rect(left,top,width,22));
+        }
+
+        internal void Fill(float x,float y,float w,float h,Color32 color) =>
+            parts.Add((new Rect(x,y,w,h),color));
+
+        internal void Line(float x,float y,float w,bool subtle=false) =>
+            Fill(x,y,w,1,subtle?new Color32(171,125,83,51):Edge);
+
+        internal void Bar(float x,float y,float h) => Fill(x,y,1,h,Edge);
+
+        internal void Border(float x,float y,float w,float h,bool selected=false)
+        {
+            Color32 edge=selected?new Color32(233,187,103,205):Edge;
+            Fill(x+2,y,w-4,1,edge);Fill(x+2,y+h-1,w-4,1,edge);
+            Fill(x,y+2,1,h-4,edge);Fill(x+w-1,y+2,1,h-4,edge);
+            Fill(x+1,y+1,1,1,edge);Fill(x+w-2,y+1,1,1,edge);
+            Fill(x+1,y+h-2,1,1,edge);Fill(x+w-2,y+h-2,1,1,edge);
+        }
+
+        internal void Fit(float width,float height)
+        {
+            UiWidget.Place(rectTransform,new Rect(0,0,width,height));
             SetVerticesDirty();
         }
 
-        protected override void OnPopulateMesh(VertexHelper mesh)
+        protected override void OnPopulateMesh(UnityEngine.UI.VertexHelper mesh)
         {
             mesh.Clear();
-            if(item.width<=0 || item.height<=0)return;
             var r=rectTransform.rect;
-            void Corner(float x,float y,Color32 c)=>mesh.AddVert(new Vector3(r.xMin+x,r.yMax-y),c,Vector2.zero);
-            void Quad(float x,float y,float w,float h,Color32 top,Color32 bottom)
+            foreach(var (b,tint) in parts)
             {
                 int n=mesh.currentVertCount;
-                Corner(x,y,top);Corner(x,y+h,bottom);Corner(x+w,y+h,bottom);Corner(x+w,y,top);
+                void Corner(float x,float y)=>mesh.AddVert(new Vector3(r.xMin+x,r.yMax-y),tint,Vector2.zero);
+                Corner(b.x,b.y);Corner(b.x,b.yMax);Corner(b.xMax,b.yMax);Corner(b.xMax,b.y);
                 mesh.AddTriangle(n,n+1,n+2);mesh.AddTriangle(n,n+2,n+3);
-            }
-            void Fill(float x,float y,float w,float h,Color32 color)=>Quad(x,y,w,h,color,color);
-            Fill(93,111,1,17,new Color32(158,115,63,200));
-            int size=Mathf.Max(item.width,item.height);
-            float pitch=Mathf.Min(8f,24f/size);
-            float cell=size==1?8:pitch*.75f;
-            for(int y=0;y<item.height;y++)
-            for(int x=0;x<item.width;x++)
-            {
-                if(!item.IsOccupied(x,y))continue;
-                float u=108+(x-(item.width-1)*.5f)*pitch;
-                float v=119+(y-(item.height-1)*.5f)*pitch;
-                Quad(u-cell/2,v-cell/2,cell,cell,new Color32(255,226,160,255),new Color32(200,142,67,255));
-            }
-            if(!isGem)return;
-            const int cx=401,cy=38;
-            Color32 brass=new(255,212,144,255);
-            for(int a=-1;a<=1;a++)
-            for(int b=-1;b<=1;b++)
-            {
-                if(a==0 && b==0)continue;
-                bool lit=item.id switch{
-                    13015=>a*b!=0,13016=>a*b==0,13021=>a*b==0,
-                    _=>row?b==0:column?a==0:a*b==0
-                };
-                int x=cx+a*11,y=cy+b*11;
-                var rim=lit?brass:new Color32(120,93,78,255);
-                Fill(x-4,y-3,9,7,rim);
-                Fill(x-3,y-4,7,9,rim);
-                if(lit)Quad(x-3,y-3,7,7,new Color32(253,233,196,255),new Color32(205,151,72,255));
-                else Fill(x-3,y-3,7,7,new Color32(24,13,10,255));
-            }
-            int index=mesh.currentVertCount;
-            Corner(cx,cy-5.5f,Color.white);
-            Corner(cx-5.5f,cy,new Color32(202,242,237,255));
-            Corner(cx,cy+5.5f,new Color32(134,218,209,255));
-            Corner(cx+5.5f,cy,new Color32(202,242,237,255));
-            mesh.AddTriangle(index,index+1,index+2);mesh.AddTriangle(index,index+2,index+3);
-            if(!row && !column)return;
-            for(int sign=-1;sign<=1;sign+=2)
-            for(int i=-3;i<=3;i++)
-            {
-                int d=(22-Mathf.Abs(i))*sign-(sign>0?1:0);
-                if(row)Fill(cx+d,cy+i,2,1,brass);
-                if(column)Fill(cx+i,cy+d,1,2,brass);
             }
         }
     }

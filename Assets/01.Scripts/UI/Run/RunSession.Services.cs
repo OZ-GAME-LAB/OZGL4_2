@@ -77,13 +77,17 @@ namespace GameLab.UI
             market.Open(ui, Wallet.Gold, false, false);
             market.PresentRefresh(RefreshesLeft);
             market.RestoreSelection(item, selling);
+            RunRoomView.ReturnLink(Page.Find("control_j-btn_4"));
         }
 
         void PresentForge(BagItem item)
         {
             forge.Open(ui, item ?? lastForged, Wallet.Gold, false);
-            var caption = forged ? UiShowcase.MapReturnCaption : "휴식처로 돌아가기";
-            Button(2, caption, "forge-back");
+            var back = Page.Find("control_j-btn_2");
+            back.control.command = "forge-back";
+            RunRoomView.ReturnLink(back);
+            var submit = Page.Find("control_j-btn_3").anchor;
+            submit.anchoredPosition = new Vector2(((RectTransform)forge.card.transform).anchoredPosition.x, submit.anchoredPosition.y);
         }
 
         void LeaveForge()
@@ -112,7 +116,7 @@ namespace GameLab.UI
                     nextEnchant = Time.unscaledTime + .3f;
                     bool first = !forged;
                     lastForged=chosen;
-                    Button(2,UiShowcase.MapReturnCaption,"forge-back");
+                    RunRoomView.ReturnLink(Page.Find("control_j-btn_2"));
                     forge.Complete(Wallet.Gold);
                     if(first)AfterForge();
                     return true;

@@ -190,6 +190,7 @@ namespace GameLab.UI
         {
             if(battle!=null){battle.BattleEnded-=BattleEnded;battle.EnemyActed-=WarnBeforeStrike;}
             StopSequence();
+            storyAttempt = !Endless && map.Current != null ? new StoryAttempt(this) : null;
             TrackEnemies(next);
             battle=next;
             if (Endless) next.Pack?.SetMastery(Progress.Ranks);
@@ -246,7 +247,8 @@ namespace GameLab.UI
         {
             if(!fighting || resolving || Root.IsBlocked)return;
             if(key!="pause")return;
-            if(battle==null || battle.Phase!=BattlePhase.PlayerTurn)return;
+            if(battle==null || battle.Phase!=BattlePhase.PlayerTurn || Root.HasModal || sequence!=null ||
+               battlePanel.bag && battlePanel.bag.grid.CanPress?.Invoke()==false)return;
             menuFrame=Time.frameCount;
             inMenu=true;
             fighting=false;
@@ -269,6 +271,7 @@ namespace GameLab.UI
         {
             if(inMenu)Resume();
             if(resolving || !fighting)return;
+            storyAttempt=null;
             StopGuide(true);
             if(victory)FinishItemBattle();
             RecordBagVictory(victory);

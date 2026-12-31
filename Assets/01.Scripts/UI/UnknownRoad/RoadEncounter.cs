@@ -37,12 +37,12 @@ namespace GameLab.UI
         internal static int PrizeGold(int matches) => matches == 3 ? 66 : matches == 2 ? 22 : 10;
         internal int Price => PrizeGold(Matches);
         internal int Prize => Gems[Color, Matches - 1];
-        static readonly int[] Costs = { 10, 15, 25 };
-        internal int Purse { get; private set; } = 40;
-        internal int NextCost => done || turns >= Costs.Length ? 0 : Costs[turns];
-        internal int FromWallet => Math.Max(0, NextCost - Purse);
+        internal const int WellLamp = 15007, WellRuby = 13001;
+        internal const int Chances = 3;
+        internal static int Cost(int attempt) => 20 << attempt;
+        internal int NextCost => done || turns >= Chances ? 0 : Cost(turns);
         internal int Paid { get; private set; }
-        internal bool CanThrow(RunGold wallet) => !done && !spent[chosen] && NextCost > 0 && wallet.Gold >= FromWallet;
+        internal bool CanThrow(RunGold wallet) => kind == RoadKind.Well && NextCost > 0 && wallet.Gold >= NextCost;
         internal ItemData Item(int id) => item(id);
 
         internal RoadEncounter(MapData map, MapNode current, BagInventory bag, bool canEarnThread, Func<int, ItemData> lookup, RoadKind practice = default)
@@ -69,7 +69,7 @@ namespace GameLab.UI
             if (canEarnThread) pool.Add(RoadKind.Thread);
             if (Gems.Cast<int>().All(id => item(id))) pool.Add(RoadKind.Gems);
             int mealIndex = pool.Count;
-            if (!bag.Items.Any(i => i.Record.id == 15007) && item(15007) && item(13001)) pool.Add(RoadKind.Well);
+            if (!bag.Items.Any(i => i.Record.id == WellLamp) && item(WellLamp) && item(WellRuby)) pool.Add(RoadKind.Well);
             if (target != null) pool.Add(RoadKind.Sign);
             // 후보 선별만 독립적으로 뽑아 같은 경로의 보상과 재입장 결과를 보존한다.
             if (menu.Count > 0 && (!Dungeon.RunMode.Endless || practice != default || pool.Count == 0 ||
@@ -95,7 +95,7 @@ namespace GameLab.UI
                     if (Matches == 3) SetGems();
                     break;
                 case RoadKind.Meal: meal = menu[roll.Next(menu.Count)]; break;
-                case RoadKind.Well: lamp = roll.Next(4); break;
+                case RoadKind.Well: gold = 0; lamp = roll.Next(spent.Length); break;
             }
         }
 
@@ -104,7 +104,7 @@ namespace GameLab.UI
             if (done || index < 0) return;
             if (kind == RoadKind.Enchant && index < equipment.Count ||
                 kind == RoadKind.Gems && index < 3 ||
-                kind == RoadKind.Well && index < 4 && !spent[index]) chosen = index;
+                kind == RoadKind.Well && index < spent.Length && !spent[index]) chosen = index;
         }
 
         // 한 번의 입력으로 한 단계만 진행한다. 결산 중인 화면은 추가 입력을 받지 않는다.
@@ -142,27 +142,23 @@ namespace GameLab.UI
                     else drops.Add(item(meal));
                     break;
                 case RoadKind.Well:
-                    if (right)
+                    // 샘의 정답은 입장할 때 정한다. 나가거나 이미 꺼진 자리를 누르면 지갑을 건드리지 않는다.
+                    if (!right) break;
+                    if (spent[chosen] || !CanThrow(wallet)) return;
+                    Paid += wallet.WithdrawUpTo(NextCost);
+                    turns++;
+                    if (chosen == lamp)
                     {
-                        if (!CanThrow(wallet)) return;
-                        int price = NextCost;
-                        Paid = wallet.WithdrawUpTo(FromWallet);
-                        Purse = Math.Max(0, Purse - price);
-                        turns++;
-                        if (chosen == lamp)
-                        {
-                            jackpot = true;
-                            drops.Add(item(15007));
-                            drops.Add(item(13001));
-                        }
-                        else
-                        {
-                            spent[chosen] = true;
-                            if (turns < 3) { chosen = Array.IndexOf(spent, false); return; }
-                            lost = true;
-                        }
+                        jackpot = true;
+                        drops.Add(item(WellLamp));
+                        drops.Add(item(WellRuby));
                     }
-                    gold = Purse;
+                    else
+                    {
+                        spent[chosen] = true;
+                        if (turns < Chances) return;
+                        lost = true;
+                    }
                     break;
                 case RoadKind.Sign:
                     RoadMap.Stamp(map, node, target, right ? NodeType.Rest : NodeType.Shop);

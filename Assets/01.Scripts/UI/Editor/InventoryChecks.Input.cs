@@ -575,7 +575,8 @@ namespace GameLab.UI
                 Check(ui.Current=="map/boss","elite advances past camp");
                 ui.Show("enemy");
                 ui.FinishBattle();
-                while(ui.Current=="reward" || root.IsBlocked || rehearsal.coffer.skip.gameObject.activeInHierarchy)yield return 1;
+                Check(ui.Current=="reward/boss","middle boss victory");
+                while(ui.Current=="reward/boss" || root.IsBlocked || rehearsal.coffer.skip.gameObject.activeInHierarchy)yield return 1;
                 Check(d.Sorting && d.skip.IsInteractable(),"middle boss reward");
                 foreach(var step in Click(d.skip))yield return step;
                 Check(d.LeavingLoot,"floor warning before continuing");
