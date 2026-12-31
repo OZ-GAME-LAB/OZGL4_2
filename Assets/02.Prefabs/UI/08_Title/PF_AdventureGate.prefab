@@ -767,7 +767,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &3914532481074285109
 RectTransform:
   m_ObjectHideFlags: 0
@@ -14419,6 +14419,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c1fd0252f5385814e9dedf47eb4c9e9b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.RoomBackdrop
+  placement: 0
 --- !u!1 &6532407115642275293
 GameObject:
   m_ObjectHideFlags: 0
@@ -18875,14 +18876,6 @@ MonoBehaviour:
     comingSoon: 0
     visibility: {fileID: 6405565396623727745}
     seal: {fileID: 5707351335425842279}
-  - button: {fileID: 6109673517444364077}
-    art: {fileID: 3498415746731683417}
-    light: {fileID: 3135216664137706658}
-    label: {fileID: 7328944050950007302}
-    description: "\uCE7C\uB0A0\uC774 \uB2EC\uB9B0 \uAE34 \uCC44\uCC0D\uC744 \uD718\uB450\uB985\uB2C8\uB2E4."
-    comingSoon: 1
-    visibility: {fileID: 2099516630867459926}
-    seal: {fileID: 4883101084855501776}
   lockedPortrait: {fileID: 2100000, guid: 1ce75bd9d3516a44aa07a47bb9a5c4c1, type: 2}
   browseLeft: {fileID: 1070256025082327298}
   browseRight: {fileID: 1931632834873614761}
