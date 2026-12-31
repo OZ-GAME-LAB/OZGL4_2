@@ -121,7 +121,8 @@ namespace GameLab.UI
             float width=v.width/d,full=v.height/d;
             float seam=pose.BodyTop,hem=seam+TalkingBag.FoldTravel;
             Color32 dye=color;
-            if(fold<.002f){
+            // Bern rolls the lining and retracts each pane at its own hinge in the relief pass.
+            if(fold<.002f||design=="bern"){
                 const int columns=56;
                 int rows=Mathf.CeilToInt(full/9);
                 for(int y=0;y<=rows;y++){

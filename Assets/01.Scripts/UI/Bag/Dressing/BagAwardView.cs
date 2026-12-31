@@ -39,7 +39,7 @@ namespace GameLab.UI
         Texture2D still;
         float wait, reveal, lastTime, stepTime, fallbackTime;
         long requestedFrame;
-        bool fallback;
+        bool fallback, preparingBern;
         int opened, pressed;
         bool finished, closing, ended;
         internal bool Confirmed { get; private set; }
@@ -59,7 +59,7 @@ namespace GameLab.UI
             wait = lastTime = stepTime = fallbackTime = 0;
             requestedFrame = 0;
             fallback = false;
-            reveal = look.Grade switch { 0 => .28f, 1 => .68f, _ => 2.2f };
+            reveal = look.id == "bern" ? 5.80f : look.Grade switch { 0 => .28f, 1 => .68f, _ => 2.2f };
             var key = Folder + look.id;
             still = Resources.Load<Texture2D>(key + "_still");
             // Stepping a paused video advances the image but never plays its audio.
@@ -94,6 +94,14 @@ namespace GameLab.UI
                 root.PlayContact(root.Sounds?.awardClasp,.86f);
             }
             else if (!player.clip) Fallback();
+            else if (look.id == "bern")
+            {
+                // Load the prologue before starting its clock. The effects follow the first decoded frame.
+                preparingBern = true;
+                player.timeUpdateMode = Time.captureDeltaTime > 0 && Time.timeScale > 0
+                    ? VideoTimeUpdateMode.GameTime : VideoTimeUpdateMode.UnscaledGameTime;
+                player.Prepare();
+            }
             else
             {
                 if (!sound.clip) player.SetTargetAudioSource(0, sound);
@@ -186,17 +194,29 @@ namespace GameLab.UI
                 return;
             }
 
+            if (preparingBern && player.isPrepared && !ended)
+            {
+                preparingBern = false;
+                // Keep the shared player's frame dropping policy so slow displays follow the soundtrack.
+                player.Play();
+                wait = 0;
+                return;
+            }
+
             var elapsed = (float)player.time;
             if (elapsed > lastTime) { wait = 0; lastTime = elapsed; }
             else wait += dt;
-            if (ended || wait > (player.isPrepared ? .65f : 3f) ||
+            bool decoded = player.texture && player.frame >= 0;
+            // Prepared only means the stream is open. Frame zero can still be pending.
+            float timeout = skin.id == "bern" ? (decoded ? 1.5f : 3f) : (player.isPrepared ? .65f : 3f);
+            if (ended || wait > timeout ||
                 (player.isPrepared && player.length > 0 && elapsed >= player.length-.12))
             {
                 if (lastTime < reveal + 2.7f) Fallback();
                 else Reveal();
                 return;
             }
-            if (!player.texture || player.frame < 0) return;
+            if (!decoded) return;
 
             if (sound.clip && !effectsStarted)
             {
@@ -236,6 +256,8 @@ namespace GameLab.UI
                 stepTime = 0;
                 requestedFrame = 0;
             }
+            // The prologue includes the unlit armour. At frame 171 the live model takes its place.
+            if(skin.id=="bern"&&player.frameRate>0)elapsed=player.frame/(float)player.frameRate;
             Present(player.texture,elapsed);
         }
 
@@ -281,6 +303,7 @@ namespace GameLab.UI
             actor.action.gameObject.SetActive(false);
             actor.face.ResetPose();
             rig.Mount(look,look.initial);
+            if(look.id=="bern")rig.BernAward(0);
             voice=actor.GetComponent<BagAcoustics>();
             phrase=look.id switch { "oak"=>1, "cosmos"=>2, _=>0 };
             var words=look.quips[phrase];
@@ -310,6 +333,10 @@ namespace GameLab.UI
 
         void PlaceBag(float t)
         {
+            if(skin.id=="bern"){
+                PlaceBern(t);
+                return;
+            }
             bool legend=skin.Articulated;
             float age=t-(legend ? .04f : skin.Grade==0 ? .30f : .38f);
             float f=finished ? 1 : legend ? Mathf.InverseLerp(-.08f,.18f,t) : Mathf.InverseLerp(-.49f,-.06f,age);
@@ -337,12 +364,48 @@ namespace GameLab.UI
             model.anchoredPosition=new Vector2(1291+offset.x,-816+y+offset.y);
         }
 
+        void PlaceBern(float elapsed)
+        {
+            bool live=!finished&&!fallback;
+            float clock=elapsed+2.20f;
+            body.alpha=live&&clock<2.099f?0:1;
+            rig.BernAward(live?Mathf.Max(0,clock):-1);
+            if(body.alpha==0)return;
+
+            static float Jump(float phase,float span,float height)
+            {
+                float u=Mathf.Clamp01(phase/span);
+                return 4*height*u*(1-u);
+            }
+            static float Look(float t,float start,float peak,float end)
+            {
+                float u=Mathf.InverseLerp(start,peak,t)*(1-Mathf.InverseLerp(peak,end,t));
+                return Mathf.SmoothStep(0,1,u);
+            }
+
+            float rise=0,tilt=0;
+            if(live){
+                rise=Jump(clock-2.055f,.64f,96)+Jump(clock-2.695f,.249f,13.2f);
+                tilt=.73f*Look(clock,2.063f,2.374f,2.716f)-.44f*Look(clock,2.523f,2.75f,3.2f)
+                    -.41f*Look(clock,3.11f,3.48f,3.9f)+.33f*Look(clock,3.79f,4.13f,4.52f)
+                    -.94f*Look(clock,4.63f,5.27f,5.95f)+.6f*Look(clock,6.198f,6.654f,7.311f);
+                if(!landed&&clock>=2.695f){landed=true;rig.Tug(-1.18f);}
+            }
+            var model=(RectTransform)actor.transform;
+            model.localScale=Vector3.one*zoom;
+            model.localRotation=Quaternion.Euler(0,0,-3.49f*tilt);
+            Vector3 offset=model.localRotation*new Vector3(0,(hem-model.rect.yMax)*zoom);
+            model.anchoredPosition=new Vector2(1291+17*tilt+offset.x,-816+rise+offset.y);
+        }
+
         void OnDisable()
         {
             if (!player) return;
             if (actor) actor.face.target=null;
             if (voice) voice.StopReply();
             player.Stop();
+            if (skin?.id == "bern") player.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime;
+            preparingBern = false;
             player.clip = null;
             picture.texture = null;
             still = null;

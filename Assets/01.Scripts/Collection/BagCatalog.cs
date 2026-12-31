@@ -5,7 +5,7 @@ namespace OZGL4.Collection
 {
     internal static class BagCatalog
     {
-        internal const int CharmCount = 50;
+        internal const int CharmCount = 52;
         internal const int Crescent = 18;
         static readonly Dictionary<string, int[]> slots = new()
         {
@@ -44,6 +44,7 @@ namespace OZGL4.Collection
             ["shade"] = new[] { 46, 47 },
             ["hour"] = new[] { 48, 49 },
             ["theatre"] = new[] { 34, 35 },
+            ["bern"] = new[] { 50, 51 },
         };
 
         internal static string ClassSkin(int adventurer) => adventurer switch
@@ -63,7 +64,7 @@ namespace OZGL4.Collection
         internal static int[] Initial(string id) => (int[])slots[id].Clone();
         internal static int Grade(string id) => id switch
         {
-            "light" or "dark" or "myth" or "cosmos" or "witch" or "hour" or "theatre" => 2,
+            "light" or "dark" or "myth" or "cosmos" or "witch" or "hour" or "theatre" or "bern" => 2,
             "base" or "bin" or "shroom" or "oven" or "loom" or "oak" or "scale" or "letter" => 0,
             _ => 1
         };

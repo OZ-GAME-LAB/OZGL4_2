@@ -49,6 +49,7 @@ namespace GameLab.UI
         BagAura.Rhythm rhythm;
         BagAcoustics sound;
         BagRelief relief;
+        internal void BernAward(float clock){if(relief!=null)relief.BernAward=clock;}
         BagFiligree inlay;
         BagWardrobeParts detail;
         internal bool Sound(BagAcoustics.Cue cue,bool browsing=false)
@@ -85,19 +86,19 @@ namespace GameLab.UI
         }
         static readonly int[] Tone={1,1,0,2,2,4,4,4,3,1,3,3,3,1,3,2,3,1,0,2,0,1,3,5,
             1,0,3,2,3,5,2,2,1,0,
-            3,0,1,3,3,2,1,2,2,1,4,3,5,3,2,3
+            3,0,1,3,3,2,1,2,2,1,4,3,5,3,2,3,2,0
         };
         const int FirstRelic=24;
         static readonly int Enamel=Shader.PropertyToID("_Enamel");
         Shader cut;
         static readonly int[] Height={94,92,94,95,92,95,91,97,93,94,
-            95,99,96,89,96,91,89,96,92,96,94,95,96,94,106,107
+            95,99,96,89,96,91,89,96,92,96,94,95,96,94,106,107,101,98
         };
         static readonly float[] Weight={.67f,1.26f,1.05f,1.24f,1.38f,.82f,1.08f,.75f,1.24f,.84f,
-            1.16f,.86f,.79f,1.31f,1.21f,0.97f,1.18f,0.88f,1.26f,0.74f,0.86f,1.38f,0.96f,1.23f,1.16f,1.29f
+            1.16f,.86f,.79f,1.31f,1.21f,0.97f,1.18f,0.88f,1.26f,0.74f,0.86f,1.38f,0.96f,1.23f,1.16f,1.29f,1.22f,1.07f
         };
         static readonly int[] Bail={199,200,548,541,887,886,1230,1229,1576,1571,
-            176,176,528,528,880,880,1232,1232,176,176,528,528,880,880,1232,1232
+            176,176,528,528,880,880,1232,1232,176,176,528,528,880,880,1232,1232,176,176
         };
         readonly AudioClip[] tones=new AudioClip[Height.Length];
         static readonly string[] Voices={"Bell","Silk","Crystal","Clasp","Wood","Pearl"};
@@ -132,7 +133,8 @@ namespace GameLab.UI
             var atlas=Resources.Load<Texture2D>(BagRelief.Folder+"talismans");
             for(int i=0;i<Bail.Length;i++){
                 if(i==10)atlas=Resources.Load<Texture2D>(BagRelief.Folder+"talismansExtra");
-                var cut=new Rect(Bail[i]-164,atlas.height-(i%2==0?2:445)-440-(i>=18?887:0),328,440);
+                if(i==26)atlas=Resources.Load<Texture2D>(BagRelief.Folder+"talismansBern");
+                var cut=new Rect(Bail[i]-164,atlas.height-(i%2==0?2:445)-440-(i>=18&&i<26?887:0),328,440);
                 var charm=Sprite.Create(atlas,cut,new Vector2(.5f,.918f),100,0,SpriteMeshType.FullRect);
                 charm.name=BagLook.Trinkets[FirstRelic+i];
                 sprites[FirstRelic+i]=charm;
@@ -178,6 +180,11 @@ namespace GameLab.UI
 
         internal void Accessories(int[] slots)
         {
+            if(look.id=="bern"&&relief!=null){
+                relief.HasHand=slots.Length>0&&slots[0]==50;
+                relief.HasBell=slots.Length>1&&slots[1]==51;
+                relief.InBattle=picked==null;
+            }
             for(int i=0;i<4;i++){
                 var h=hinges[i]??=Make(i);
                 h.mount.gameObject.SetActive(i<slots.Length);
@@ -259,6 +266,7 @@ namespace GameLab.UI
                 "eclipse" => (493, -30,690),
                 "hour"    => (562,-62,748),
                 "theatre" => (706,-155,775),
+                "bern"    => (558,-88,688),
                 "light"   => (661,-134,721),
                 "dark"    => (605,-124,723),
                 "myth"    => (685,-146,760),
@@ -419,6 +427,17 @@ namespace GameLab.UI
                 var f=bag.face;
                 f.jaw.sprite=f.mouth[Mathf.RoundToInt(sound.Aperture*(f.mouth.Length-1))];
             }
+            if(look.id=="bern"&&relief!=null){
+                relief.Tick(elapsed,root.reduceMotion,bag.face.Pose,vowel);
+                if(relief.StrikeBell&&!root.reduceMotion){
+                    const int bell=51-FirstRelic;
+                    if(!tones[bell])tones[bell]=Resources.Load<AudioClip>(BagRelief.Folder+"charm51");
+                    root.PlayAccent(tones[bell],.25f);
+                    nextNote=motionTime+.73f;
+                }
+                Refresh(dt);
+                return;
+            }
             Refresh(dt);
             if(inlay&&inlay.enabled)inlay.Tick(dt,root.reduceMotion,vowel);
             if(detail)detail.Step(dt,root.reduceMotion);
@@ -444,6 +463,7 @@ namespace GameLab.UI
                     float tuck=Mathf.Clamp01((TalkingBag.FoldTravel-bag.body.rect.height)/92f);
                     home.y=Mathf.Lerp(251.2f,212,tuck);
                 }
+                if(look.id=="bern"&&relief!=null)home+=relief.ShoulderOffset(i);
                 var anchor=bag.PinPoint(home);
                 // Only the two close-set pairs on the mail and clock bags need smaller
                 // hit boxes while folded. Never move the eyelets off the leather.
@@ -471,6 +491,7 @@ namespace GameLab.UI
                         prior-=1.7f*Mathf.Sin((motionTime-dt)*rate+i*1.7f);
                         neutral=idle;
                     }
+                    if(look.id=="bern"&&relief!=null)idle+=relief.ChainPull(i);
                     h.speed+=side*(impulse*107+movement*(i>1?119:33))/h.weight;
                     int steps=Mathf.Max(1,Mathf.CeilToInt(dt*100));
                     float step=dt/steps;
@@ -589,7 +610,7 @@ namespace GameLab.UI
             .225f,.264f,.271f,.342f, .236f,.223f,.243f,.264f,
             .31f,.321f,.281f,.273f, .304f,.308f,.303f,.270f,
             .245f,.254f,.259f,.244f,.267f,.237f,.285f,.25f,.256f,.29f,
-            363f/1024,354f/1024,0.22474f,0.22384f,0.22653f,0.22653f,0.23013f,0.23102f,0.22294f,0.22294f,0.22115f,0.22115f,0.21576f,0.21576f,0.26405f,0.27539f
+            363f/1024,354f/1024,0.22474f,0.22384f,0.22653f,0.22653f,0.23013f,0.23102f,0.22294f,0.22294f,0.22115f,0.22115f,0.21576f,0.21576f,0.26405f,0.27539f,.24f,.28f
         };
         public override void ModifyMesh(VertexHelper m)
         {

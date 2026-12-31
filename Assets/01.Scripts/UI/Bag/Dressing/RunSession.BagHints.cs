@@ -30,6 +30,7 @@ namespace GameLab.UI
             if (BagCatalog.Ending(id))
                 return !OptionalHint(id) ? "스토리에서 첫 결말을 만나 보세요." :
                     reveal ? EndingHint(id) : "힌트 보기  ›";
+            if (id == "bern") return "미지의 길에서 영혼기사 베른을 쓰러뜨리세요.";
             if (id is "hour" or "theatre") return "획득 조건 미공개";
             if (BagCatalog.Grade(id) == 2 && collection.BestLoop < 3)
             {

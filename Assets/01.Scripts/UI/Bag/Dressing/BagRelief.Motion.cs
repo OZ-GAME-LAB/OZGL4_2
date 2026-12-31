@@ -128,7 +128,10 @@ namespace GameLab.UI
             }
             stillPainted=reduced;
             if(!reduce)time+=elapsed;
-            age=reduce?4:Min(4,age+elapsed);
+            // The last ember touches Bern's bell after the 3.5 s unfurl clip.
+            float lifetime=id=="bern"?5:4;
+            float previous=age;
+            age=reduce?lifetime:Min(lifetime,age+elapsed);
             local=reduce?end:Min(end,local+elapsed);
             reaction=reduce?3:Min(3,reaction+elapsed);
             transition=reduce?1:Min(1,transition+elapsed);
@@ -141,6 +144,7 @@ namespace GameLab.UI
             if(idleFrames>0)Settle();
             bag.FittingPose.Sway?.Gate(p,reduce?0:f[4]);
             if(id=="hour")hourDt=elapsed;
+            if(id=="bern")PrepareBern(pose,vowel,previous);
             ApplyPose(a,b,tween);
             if(id=="hour")DriveHour(elapsed);
             painted=true;
@@ -193,6 +197,7 @@ namespace GameLab.UI
                 // to a new pose would let a planet cross the rim or switch places.
                 if(id=="cosmos"&&h.kind>=31)Orbit(h,ref pos,ref rot,ref scale);
                 if(id=="hour"&&h.kind==81)rot=FollowNeck(rot);
+                if(id=="bern")MoveBern(h,ref pos,ref rot);
                 displayPose[i]=new Pivot{pos=pos,rot=rot,scale=scale,visible=visible};
                 var m=visible?Matrix4x4.TRS(pos,rot,scale):Matrix4x4.zero;
                 if(h.parent>=0)m=world[h.parent]*m;
@@ -213,6 +218,9 @@ namespace GameLab.UI
         {
             float x=0,y=0,blink=0;
             switch(id){
+            case "bern":
+                if(Ceremony)return BernArrivalGaze(BernAward);
+                BernFocus(out x,out y,out blink);break;
             case "theatre":
                 x=35*f[16]+4.5f*Sin(t*.79f);
                 y=8.5f*f[17]+1.8f*Sin(t*1.13f);
@@ -247,7 +255,7 @@ namespace GameLab.UI
                 blink=Max(Pulse(Repeat(t+5.1f,6.6f),.227f,.313f,.439f),Pulse(p,.195f,.229f,.301f));break;
             }
             float followPointer=Smooth(pose.gaze.sqrMagnitude,.02f,.82f);
-            float width=id=="witch"?8:id=="theatre"?43:27;
+            float width=id=="witch"?8:id=="bern"?46:id=="theatre"?43:27;
             if(id=="witch")followPointer*=.57f;
             x=Clamp(x*(1-.78f*followPointer)+pose.gaze.x*width*(id=="witch"?.57f:1f),-width,width);
             y=Clamp(y*(1-.69f*followPointer)+pose.gaze.y*(id=="witch"?3.7f:8f),-13,10);

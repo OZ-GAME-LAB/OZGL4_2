@@ -84,6 +84,7 @@ namespace GameLab.UI
             "shade"=>(Cold,look.quips[0]),
             "hour"=>(Soft,"모래가 새네. 넌 시간 가는 줄 알았어?"),
             "theatre"=>(Wry,"박수는 네가 쳐 줘. 난 손이 없잖아."),
+            "bern"=>(Soft,"쉿. 방금 종소리 들었어?"),
             _=>(Common,"다음엔 뭘 꺼낼까?")
         };
     }

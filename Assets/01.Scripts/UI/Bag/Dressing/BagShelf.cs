@@ -67,6 +67,7 @@ namespace GameLab.UI
                 "shade"=>new FitInfo(32,372.7639f,500.1375f,410.6062f,750.2062f,61f,76.19118f,10.3796f),
                 "hour"=>new FitInfo(33,404,562,468,810,61,69.3392f,9.72679f),
                 "theatre"=>new FitInfo(34,433,598,516,856,61,67.77108f,8.32806f),
+                "bern"=>new FitInfo(35,347.8818f,500.04f,392.3934f,731.9934f,61,76.4990f,10.84711f),
                 _=>new FitInfo(-1,346,480,353,698,61,78,10)
             };
         }
@@ -301,10 +302,12 @@ namespace GameLab.UI
             // The atlas uses a 48-unit compass. Keep its seam and all pins on one uniform scale.
             if(info.tile>=0){
                 float factor=48/info.badgeSize;
-                bool extra=info.tile>=27;
-                int tile=extra?info.tile-27:info.tile;
-                int across=extra?4:6, down=extra?2:5;
-                var atlas=extra?Resources.Load<Texture2D>(BagLook.Path+"portraitsExtra"):thumbs;
+                bool single=info.tile==35;
+                bool extra=info.tile>=27&&!single;
+                int tile=single?0:extra?info.tile-27:info.tile;
+                int across=single?1:extra?4:6, down=single?1:extra?2:5;
+                var atlas=single?Resources.Load<Texture2D>(BagLook.Path+"bern_portrait"):
+                    extra?Resources.Load<Texture2D>(BagLook.Path+"portraitsExtra"):thumbs;
                 var picture=Texture(bust,atlas,0,-45*factor,122*factor,96*factor);
                 picture.uvRect=new Rect((tile%across)/(float)across,1-(tile/across+1)/(float)down,1f/across,1f/down);
                 Texture(bust,compass,(info.badgeX-61)*factor,(info.badgeY-93)*factor,48,48);

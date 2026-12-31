@@ -94,6 +94,9 @@ namespace OZGL4.Collection
             return true;
         }
 
+        internal static bool DefeatBern(BagProfile next, string run) =>
+            !string.IsNullOrEmpty(run) && !next.closed.Contains(run) && Grant(next, "bern");
+
         internal const int ClassBagFloor = 5;
         internal static bool CompleteFloor(BagProfile next, string run, int floor, int adventurer)
         {

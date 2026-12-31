@@ -102,7 +102,7 @@ namespace GameLab.UI
         internal static BagRelief Create(TalkingBag owner,BagLook look,Texture2D art)
         {
             if(!Available||!art)return null;
-            var shader=Resources.Load<Shader>(Folder+"CarvedRelief");
+            var shader=Resources.Load<Shader>(Folder+(look.id=="bern"?"BernRelief":"CarvedRelief"));
             var overlay=Resources.Load<Shader>(Folder+"IlluminatedLeather");
             if(!shader||!shader.isSupported||!overlay||!overlay.isSupported)return null;
             var file=Resources.Load<TextAsset>(Folder+"rig_"+look.id);
@@ -162,12 +162,21 @@ namespace GameLab.UI
                     name=id+" pivots",hideFlags=HideFlags.HideAndDontSave,
                     wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Point};
                 finish=new Material(shader){name=id+" gold",hideFlags=HideFlags.HideAndDontSave};
-                finish.EnableKeyword("RELIC_"+id.ToUpperInvariant());
+                if(id=="bern"){
+                    void Mask(string property,string plate){
+                        var mask=Resources.Load<Texture2D>(Folder+"bern_"+plate);
+                        if(!mask)throw new InvalidDataException(plate);
+                        finish.SetTexture(property,mask);
+                    }
+                    Mask("_Steel","steel");
+                    Mask("_Cap","cap");
+                    Mask("_Glass","windows");
+                }else finish.EnableKeyword("RELIC_"+id.ToUpperInvariant());
                 display=new Material(overlay){name=id+" leather",hideFlags=HideFlags.HideAndDontSave};
                 Rect view=panel.window;
                 float density=Mathf.Clamp(.69f*Screen.height/1080f,.57f,.91f);
                 int w=2*Mathf.CeilToInt(view.width*density*.5f),h=2*Mathf.CeilToInt(view.height*density*.5f);
-                depth=Layer("Relief • depth",w,h,RenderTextureFormat.RHalf);
+                if(id!="bern")depth=Layer("Relief • depth",w,h,RenderTextureFormat.RHalf);
                 var test=new RenderTextureDescriptor(w,h,RenderTextureFormat.ARGB32,24){msaaSamples=2};
                 int msaa=SystemInfo.GetRenderTextureSupportedMSAASampleCount(test);
                 paint=Layer("Relief • pigment",w,h,RenderTextureFormat.ARGB32,Mathf.Max(1,msaa));
@@ -183,7 +192,7 @@ namespace GameLab.UI
                     if(!mask||mask.width!=art.width||mask.height!=art.height)throw new System.InvalidOperationException("Silhouette and painting must align");
                     finish.SetTexture("_HourSilhouette",mask);
                 }
-                finish.SetTexture("_DepthRelief",depth);
+                if(depth)finish.SetTexture("_DepthRelief",depth);
                 finish.SetVector("_Window",new Vector4(view.x,view.y,1/view.width,1/view.height));
                 finish.SetVector("_Frame",new Vector4(1f/w,1f/h,h/view.height,0));
                 draw=new CommandBuffer{name="Fitting room • "+id};
@@ -198,16 +207,18 @@ namespace GameLab.UI
 
         void Draw()
         {
-            if(!depth.IsCreated())depth.Create();
+            if(depth&&!depth.IsCreated())depth.Create();
             if(!paint.IsCreated())paint.Create();
             draw.Clear();
-            draw.SetRenderTarget(depth);
-            draw.ClearRenderTarget(true,true,Color.clear);
-            draw.DrawMesh(solids,Matrix4x4.identity,finish,0,0);
+            if(depth){
+                draw.SetRenderTarget(depth);
+                draw.ClearRenderTarget(true,true,Color.clear);
+                draw.DrawMesh(solids,Matrix4x4.identity,finish,0,0);
+            }
             draw.SetRenderTarget(paint);
             draw.ClearRenderTarget(true,true,Color.clear);
-            draw.DrawMesh(solids,Matrix4x4.identity,finish,0,1);
-            if(mist.Ready)draw.DrawMesh(mist.buffer,Matrix4x4.identity,finish,0,2);
+            draw.DrawMesh(solids,Matrix4x4.identity,finish,0,depth?1:0);
+            if(mist.Ready)draw.DrawMesh(mist.buffer,Matrix4x4.identity,finish,0,depth?2:1);
             Graphics.ExecuteCommandBuffer(draw);
             sheet.spread=p;
             sheet.SetVerticesDirty();

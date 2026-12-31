@@ -40,6 +40,7 @@ namespace GameLab.UI
             };
             (gain,frequency,lag,twist,perch)=id switch {
                 "theatre"=>(1.05f,1.11f,8.3f,.96f,.64f),
+                "bern"=>(.96f,1.19f,8.6f,1.04f,.65f),
                 "hour"=>(.92f,1.25f,8.8f,.93f,.61f),
                 "myth"=>(.81f,1.14f,9.0f,.53f,.88f),
                 "light"=>(.86f,1.28f,10f,.72f,.52f),

@@ -19,6 +19,7 @@ namespace GameLab.UI
             }
             switch(id){
                 // Still leather fallback for devices without a floating-point joint palette.
+                case "bern":Lid(182.87f,299.57f,138.01f,121.61f,120.6f,132.89f,157.06f,158.9f,22.22f,"FFB843","201B22");break;
                 case "hero":Lid(178.40813f,342.12669f,121.47226f,103.33306f,82.48908f,113.04944f,150.4915f,157.94943f,30.53272f,"C2B349","73321A");break;
                 case "clock":Lid(172.94259f,309.89082f,124.236f,113.86943f,113.50564f,121.40259f,146.2515f,148.32362f,25.50071f,"7BBDC8","273047");break;
                 case "spell":Lid(152.03516f,319.26502f,139.66851f,116.75875f,122.22626f,135.3186f,165.84646f,168.03433f,28.51607f,"71B1EE","28304A");break;
@@ -50,6 +51,7 @@ namespace GameLab.UI
             }
             // Each seam is measured in the same local coordinates as its flap. The slider and fangs stay anchored.
             Vector4 seam=id switch {
+                "bern"=>new(238.047f,176.2f,8.43f,0),
                 "hero"=>new(255.4445f,169.84175f,8.28704f,0),
                 "clock"=>new(250.11878f,170.84258f,9.24471f,0),
                 "spell"=>new(233.19606f,177.39177f,10.97623f,0),

@@ -393,6 +393,7 @@ namespace GameLab.UI
         }
         internal static Vector2 GuardPoint(string id)=>id switch {
                     "theatre"=>new Vector2(-.56f,-.51f),
+                    "bern"=>new Vector2(.65f,-.46f),
                     "hour"=>new Vector2(.53f,-.61f),
                     "left" or "hero" or "wood" or "hunger"=>new Vector2(-.84f,-.13f),
                     "dragon" or "fury" or "scale" or "void"=>new Vector2(.34f,.64f),
@@ -464,6 +465,7 @@ namespace GameLab.UI
             if(look.id=="survivor")return true;
             (float x,float y,float hold)=look.id switch {
                 "theatre"=>(.64f,-.51f,.73f),
+                "bern"=>(.72f,-.42f,.76f),
                 "hour"=>(-.22f,-.55f,.71f),
                 "base"=>(-.81f,.44f,.53f), "bread"=>(-.58f,.71f,.6f),
                 "release"=>(.8f,.16f,.83f), "hunger"=>(-.67f,-.12f,.72f),
@@ -488,6 +490,7 @@ namespace GameLab.UI
         internal static (float zoom,float hem) AwardFit(BagLook look)
         {
             var f=FitInfo.For(look.id);
+            if(look.id=="bern")return (.688f*(look.button-look.strip)/401.4f,f.hem);
             return (Mathf.Min((look.Grade==0?673:look.Grade==1?692:725)/f.width,565/f.folded),f.hem);
         }
 

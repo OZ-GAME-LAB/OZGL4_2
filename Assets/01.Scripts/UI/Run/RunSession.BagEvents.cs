@@ -148,7 +148,18 @@ namespace GameLab.UI
         void RecordBagVictory(bool victory)
         {
             // 전투는 승리 시점에 저장한다. 획득 연출은 전리품 정리가 끝나면 이어진다.
-            if (victory && battle.Phase == BattlePhase.Won) ClassBagForFloor(map.Current);
+            if (victory && battle.Phase == BattlePhase.Won)
+            {
+                ClassBagForFloor(map.Current);
+                // 베른을 지나쳐도 방 기록은 남는다. 정식 전투에서 본체를 쓰러뜨렸을 때만 지급한다.
+                if (Collecting && !terminal && player && !player.IsDead && !(arena && arena.Running) &&
+                    map.Current is { Type: NodeType.Random, RoadEvent: (int)RoadKind.Bern } &&
+                    battle.Enemies.Any(e => e.MonsterId == OZGL4.Monsters.BernPattern.Id && e.IsDead))
+                {
+                    collection.DefeatBern(departure.runId);
+                    CheckBagAwards();
+                }
+            }
             if (watched == null) return;
             var report = watched.BossRecord.Finish(player.CurrentHp, watched.Turn);
             bool same = watched == battle;

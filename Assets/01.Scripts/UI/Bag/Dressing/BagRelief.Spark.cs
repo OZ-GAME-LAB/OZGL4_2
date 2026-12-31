@@ -14,6 +14,7 @@ namespace GameLab.UI
         {
             switch(id){
                 case "theatre":TheatreLights();break;
+                case "bern":BernEmbers();break;
                 case "hour":HourMist();break;
                 case "light":Wind();break;
                 case "dark":Filings();break;
