@@ -22,6 +22,7 @@ namespace GameLab.UI
 
         internal void FinishSequence()
         {
+            ReleaseWinding();
             // 첫 장비가 닿기 전에 지나온 관의 값은 빛이 아직 도착하지 않았어도 모두 보여 준다.
             if(swinging && gesture==Gesture.Pulse)RevealLevels(true);
             due.Clear();

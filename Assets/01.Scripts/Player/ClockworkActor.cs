@@ -8,7 +8,7 @@ using UnityEngine.Playables;
 // 2번 기계기사. 이동이 들어 있는 클립을 평가하고 명중과 복귀 시점만 공용 전투에 전달한다.
 [DefaultExecutionOrder(130)]
 [RequireComponent(typeof(Animator))]
-public sealed class ClockworkActor : MonoBehaviour
+public sealed partial class ClockworkActor : MonoBehaviour
 {
     public static ClockworkActor Model => Resources.Load<ClockworkActor>("Clockwork02");
     [SerializeField] Material filigree;
@@ -42,7 +42,7 @@ public sealed class ClockworkActor : MonoBehaviour
     internal bool Attacking => move is Move.Cut or Move.Volley or Move.Spire;
     internal float Progress { get; private set; }
     // 공격을 마치고 대기 자세로 돌아올 때까지 남은 시간(초). 아직 휘두르기 전이면 길게 잡는다.
-    internal float Remaining => !Attacking ? 0 : phase == 3 ? duration - age :
+    internal float Remaining => mechanism?.Active == true ? mechanism.Remaining : !Attacking ? 0 : phase == 3 ? duration - age :
         phase == 4 ? duration - age + SettleFeet :
         !impacted ? 2f :
         duration - age + (move == Move.Cut ? TravelDuration(true) : 0) + SettleFeet;
@@ -105,6 +105,7 @@ public sealed class ClockworkActor : MonoBehaviour
                 if (bone.name.EndsWith(":RightFoot", StringComparison.Ordinal)) rightStep = new TurnFoot(bone, 1);
             }
             foreach (var c in Resources.LoadAll<AudioClip>("ClockworkSfx")) bank[c.name] = c;
+            foreach (var c in Resources.LoadAll<AudioClip>("ClockworkPulse")) bank[c.name] = c;
             fx = new ClockworkEffects(transform, filigree);
         }
         actor.applyRootMotion = false;
@@ -124,6 +125,7 @@ public sealed class ClockworkActor : MonoBehaviour
         }
         AnimationPlayableOutput.Create(graph, "Clockwork", actor).SetSourcePlayable(mixer);
         graph.Play();
+        mechanism ??= new Meridian(this);
         ResetPose();
     }
 
@@ -134,6 +136,7 @@ public sealed class ClockworkActor : MonoBehaviour
 
     void OnDisable()
     {
+        mechanism?.Clear();
         ClearTurn();
         move = Move.Idle;
         if (!graph.IsValid()) return;
@@ -149,12 +152,14 @@ public sealed class ClockworkActor : MonoBehaviour
     void OnDestroy()
     {
         if (graph.IsValid()) graph.Destroy();
+        mechanism?.Dispose();
         fx?.Dispose();
     }
 
     internal void ResetPose()
     {
         if (!graph.IsValid()) return;
+        mechanism?.Stop();
         fx.Clear();
         ClearTurn();
         transform.localPosition = initialPosition;
@@ -170,6 +175,11 @@ public sealed class ClockworkActor : MonoBehaviour
 
     void Begin(Move action, string clip, float seconds, float fade = .055f)
     {
+        if (mechanism?.Active == true && action is not (Move.Cut or Move.Volley or Move.Spire))
+        {
+            mechanism.Stop();
+            transform.localPosition = initialPosition;
+        }
         phase = 0;
         move = action;
         impacted = raised = braceHit = false;
@@ -549,6 +559,12 @@ public sealed class ClockworkActor : MonoBehaviour
         if (!graph.IsValid()) return;
         float dt = Time.deltaTime;
         if (dt <= 0 || ui && (ui.HasModal || ui.IsBlocked) && move == Move.Idle) return;
+        if (mechanism?.Active == true)
+        {
+            mechanism.Tick();
+            mechanism.TrackFeet();
+            return;
+        }
         if (move == Move.Idle)
         {
             age = (age + dt) % duration;
@@ -567,6 +583,7 @@ public sealed class ClockworkActor : MonoBehaviour
         }
         fx.Draw(dt, ui && ui.reduceMotion, hand.position, hand.TransformPoint(tipLocal),
             ShieldPoint, chest.position, point, move == Move.Fortify ? salute : frame, EffectMove, shieldOpen);
+        mechanism?.Idle(dt);
     }
 
     Move EffectMove => move switch

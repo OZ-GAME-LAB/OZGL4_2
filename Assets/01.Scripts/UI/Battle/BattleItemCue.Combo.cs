@@ -59,6 +59,7 @@ namespace GameLab.UI
             BuildPath(plan.arrivals[0]);
             ScoreBranch();
             swinging = actor;
+            BeginWinding(plan.steps[0],actor);
         }
 
         // 마지막 장비가 발동한 뒤 남은 전류를 벽까지 흘려보내는 연출
@@ -278,11 +279,12 @@ namespace GameLab.UI
             bool motion=NeedsMotion(peek.item,peek.slot);
             if(!routed)BuildPath(peek.leg);
             float flow=route.Count*Leg+.046f;
-            if(motion && HoldFlow(flow))return false;
+            bool winding = motion && WindDelayedWeapon();
+            if(motion && !winding && HoldFlow(flow))return false;
             if(!flowing){flowing=true;ScoreBranch();}
             float delay=BranchStart+flow;
             if(elapsed<(reduced?.14f:delay))return false;
-            // 앞선 공격에서 완전히 돌아온 뒤에 다음 공격을 시작한다.
+            // 앞선 타격 콜백이 끝난 뒤 전류가 도착한 무기를 한 번만 발동한다.
             if(motion && striker.IsPlayingAction)return false;
             var next=chain.Dequeue();
             routed=flowing=false;
@@ -293,6 +295,7 @@ namespace GameLab.UI
             // 캐릭터가 움직일 수 없으면 가방 연출만으로 피해를 보여 준다.
             strikeFire=next.fire;
             var actor=motion && startStrike(next.item,next.slot,()=>LandStrike(next.item)) ? striker : null;
+            if (winding && clockwork) clockwork.ConfirmLink(this,actor);
             StartCue(next.item,next.links,next.path,next.hit,next.echo,next.rage,next.fire,next.mana,next.beat,actor);
             if(actor && accepted && bound)
             {

@@ -307,7 +307,9 @@ namespace GameLab.UI
                 if(Id==11034 && gesture==Gesture.Blade && Impacts?.Adventurer==true)
                     progress*=.56f+.44f*Pow(progress,4);
                 if (gesture == Gesture.Pulse)
-                    elapsed += Time.deltaTime;
+                {
+                    if (!TraceCurrent(true)) elapsed += Time.deltaTime;
+                }
                 else if((Impacts?.Adventurer==true || Impacts?.Clockwork==true) && !InfiniteStrike && gesture==Gesture.Shot)
                 {
                     float release = Impacts.Clockwork ? 24f / 39f : AdventurerMotion.BowRelease / AdventurerMotion.BowHit;
@@ -343,7 +345,7 @@ namespace GameLab.UI
                     elapsed=ContactAt*Lerp(lead,.99f,progress);
                 }
             }
-            else elapsed+=Time.unscaledDeltaTime;
+            else if (!TraceCurrent(gesture == Gesture.Pulse)) elapsed+=Time.unscaledDeltaTime;
             if(accepted && elapsed>=ContactAt)Land();
             if(gesture==Gesture.None){
                 if(!hover){Clear();return;}

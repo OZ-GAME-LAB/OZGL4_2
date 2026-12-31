@@ -269,6 +269,15 @@ public sealed partial class BattleHudBridge
                 impacts.Strike(item, targets);
             });
         }
+        else if (item.Record.FamilyId == 11005 && playerPresenter &&
+                 playerPresenter.TryGetComponent<PlayerAnimation>(out var pose) && pose.Clockwork)
+        {
+            // 달의 마도서는 즉시 피해 없이 화상만 건다. 방패·나무에 맞은 경우에는 위의 충돌음을 쓴다.
+            cue.OnImpact(() => {
+                if (cue && cue.isActiveAndEnabled && !cue.Flushing && pose && pose.Clockwork)
+                    pose.Clockwork.GrimoireContact();
+            });
+        }
         if (key == EffectKey.MassWeaken)
         {
             foreach (var enemy in bound.Enemies)

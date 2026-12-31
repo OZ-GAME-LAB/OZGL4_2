@@ -203,6 +203,20 @@ public class PlayerBattlePresenter : MonoBehaviour
         if (_contactMesh) Destroy(_contactMesh);
     }
 
+    // 전류가 무기에 닿기 전에 다음 자세의 보폭만 구한다. 발동할 때는 최신 타점을 다시 읽는다.
+    internal bool TryClockworkAim(int slot, AttackStyle style, out Transform target, out Vector3 contact)
+    {
+        target = null;
+        contact = default;
+        if (!RepeatsStrikes || !isActiveAndEnabled || !_battleDemo || _battleDemo.Stage == null || slot < 0)
+            return false;
+        var unit = _battleDemo.Stage.GetUnit(slot);
+        if (!unit || unit.IsDead && !IsStanding(unit)) return false;
+        target = unit.transform;
+        contact = MeleeContact(unit, style);
+        return true;
+    }
+
     private Vector3 MeleeContact(MonsterUnit unit, AttackStyle style)
     {
         var origin = transform.position;
