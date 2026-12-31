@@ -87,6 +87,7 @@ namespace GameLab.UI
 
         void EnemyAction(EnemyTurnStep step)
         {
+            hud.Guide?.ActionQueued(step.Slot,actors);
             if(!actors || !actors.Tracks(battle))damage+=step.PlayerDamage;
             if(enemyTurn==battle.Turn)return;
             enemyTurn=battle.Turn;
@@ -148,8 +149,7 @@ namespace GameLab.UI
                 PlayerReady?.Invoke();
             }
             if(!announced){
-                stamp[0].text=$"TURN {(enemyTurn>0?enemyTurn:battle.Turn):00}";
-                stamp[1].text=title.text;
+                hud.ShowTurn(stamp,enemyTurn>0?enemyTurn:battle.Turn,title.text);
                 announced=true;
             }
             if(!reveal)return;

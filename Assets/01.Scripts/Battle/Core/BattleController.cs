@@ -202,6 +202,7 @@ namespace OZGL4.BattleCore
             // if (target == null || target.IsDead) target = GetEnemy(DefaultTargetSlot);
             EnemyState target = GetEnemy(ResolveTarget(slot));
             if (target == null) return;
+            if (Encounter?.Boss is { Intercepts: true } knight) target = GetEnemy(knight.Protect(target.Slot));
 
             player.UseMp(1);
             bool empty = BossRecord != null && !player.CanUseMp(1);

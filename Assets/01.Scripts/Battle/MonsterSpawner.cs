@@ -28,8 +28,14 @@ public sealed class MonsterSpawner : MonoBehaviour
         public readonly int MonsterId;              // 데이터 몬스터 ID. 지정하지 않았으면 0
         public readonly OverheadHealthBar HealthBar; // 이 몬스터를 따라가는 체력바. 프리팹이 없으면 null
 
+        internal readonly MonsterRecord? Record;
+
         public SpawnedMonster(GameObject instance, MonsterUnit unit, int monsterId, OverheadHealthBar healthBar)
+            : this(instance, unit, monsterId, healthBar, null) { }
+
+        internal SpawnedMonster(GameObject instance, MonsterUnit unit, int monsterId, OverheadHealthBar healthBar, MonsterRecord? record)
         {
+            Record = record;
             Instance = instance;
             Unit = unit;
             MonsterId = monsterId;
@@ -165,11 +171,19 @@ public sealed class MonsterSpawner : MonoBehaviour
 
     // 이전 몬스터를 지우고 지점 순서대로 몬스터를 생성한다.
     // onlyListed 가 true 면 ids 에 있는 수만큼만, false 면 모든 지점에 생성한다(ID 가 없는 지점은 프리팹 값 그대로).
-    private void SpawnIds(int[] ids, bool onlyListed)
+    internal void SpawnFormation(MonsterFormationSet.Member[] members)
+    {
+        if (members == null || members.Length == 0 || members.Length > GetPoints().Length)
+            throw new System.InvalidOperationException("선택한 편성의 배치 지점이 부족합니다.");
+        CurrentGroupId = 0;
+        SpawnIds(System.Array.ConvertAll(members, m => m.record.id), true, members);
+    }
+
+    private void SpawnIds(int[] ids, bool onlyListed, MonsterFormationSet.Member[] formation = null)
     {
         Clear();
 
-        if (prefabs.Count == 0 && prefabCatalog == null)
+        if (formation == null && prefabs.Count == 0 && prefabCatalog == null)
         {
             Debug.LogWarning("[MonsterSpawner] 생성할 프리팹이 없습니다. Prefabs 목록이나 Prefab Catalog 를 채워 주세요.", this);
             return;
@@ -188,7 +202,8 @@ public sealed class MonsterSpawner : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             int monsterId = ids != null && i < ids.Length ? ids[i] : 0;
-            GameObject prefab = PrefabFor(monsterId);
+            var member = formation?[i];
+            GameObject prefab = member == null ? PrefabFor(monsterId) : member.prefab.gameObject;
             if (prefab == null) continue;
 
             // 지점의 자식으로 생성해서 지점을 옮기거나 회전하면 몬스터도 같이 따라가게 한다.
@@ -196,15 +211,20 @@ public sealed class MonsterSpawner : MonoBehaviour
             if (count == 1 && singlePoint) point = singlePoint;
             else if (count == 2 && pairPoints is { Length: 2 } && pairPoints[0] && pairPoints[1]) point = pairPoints[i];
             GameObject instance = Instantiate(prefab, point.position, point.rotation, point);
-            instance.name = $"{prefab.name} ({point.name})";
+            instance.name = member?.record.displayName ?? $"{prefab.name} ({point.name})";
 
             // MonsterUnit 이 없는 테스트 프리팹(MonsterCube 등)은 기본 HP/공격력으로 하나 붙여서
             // 다른 몬스터와 똑같이 공격받고 체력바에 HP가 표시되게 한다.
             MonsterUnit unit = instance.GetComponent<MonsterUnit>();
             if (unit == null) unit = instance.AddComponent<MonsterUnit>();
-            ApplyData(unit, monsterId);
+            if (member == null) ApplyData(unit, monsterId);
+            else if (!unit.TryInitialize(member.record.hp, member.record.attack))
+            {
+                Destroy(instance);
+                throw new System.InvalidOperationException($"{monsterId} 체력과 공격력을 설정할 수 없습니다.");
+            }
 
-            var monster = new SpawnedMonster(instance, unit, monsterId, CreateHealthBar(instance.transform));
+            var monster = new SpawnedMonster(instance, unit, monsterId, CreateHealthBar(instance.transform), member?.record);
             spawned.Add(monster);
             RefreshHealthBar(monster);
         }
@@ -236,7 +256,7 @@ public sealed class MonsterSpawner : MonoBehaviour
         // 쓰러진 몬스터는 몬스터와 체력바를 함께 숨긴다.
         if (monster.Unit != null && monster.Unit.IsDead)
         {
-            if (monster.Instance != null) monster.Instance.SetActive(false);
+            if (monster.Instance != null && !monster.Unit.HoldingImpact) monster.Instance.SetActive(false);
             monster.HealthBar.gameObject.SetActive(false);
             return;
         }

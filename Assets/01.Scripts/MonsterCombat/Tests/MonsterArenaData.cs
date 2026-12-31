@@ -64,10 +64,12 @@ namespace OZGL4.MonsterTest
             var sources = units.Select(unit => {
                 if (!rows.TryGetValue(MonsterActionSource.DbType(unit.Type), out var row))
                     throw new InvalidDataException($"{grade} {unit.Type} ID 누락");
+                // 전투 모드에 맞춰 수치가 바뀌기 전에 두 DB의 원본을 비교한다.
+                if (manager && (!manager.TryGetMonsterRecord(row.id, out var raw) ||
+                    JsonUtility.ToJson(raw) != JsonUtility.ToJson(row)))
+                    throw new InvalidDataException($"{row.id} DataManager와 로컬 DB 불일치");
                 var source = manager ? new MonsterActionSource(manager, row.id, unit)
                     : new MonsterActionSource(row, unit, actions.TryGetValue);
-                if (manager && JsonUtility.ToJson(source.Record) != JsonUtility.ToJson(row))
-                    throw new InvalidDataException($"{row.id} DataManager와 로컬 DB 불일치");
                 if (manager && row.actions.Any(link => !manager.TryGetMonsterAction(link.actionId, out var actual)
                     || !actions.TryGetValue(link.actionId, out var expected) || !actual.Equals(expected)))
                     throw new InvalidDataException($"{row.id} 행동 DB 불일치");

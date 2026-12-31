@@ -311,6 +311,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             if (hud.turnBanner && presentation)
             {
                 hitSource = presentation;
+                hitSource.CombatAudio = uiRoot;
+                hitSource.EquipmentArt = itemLibrary;
+                hitSource.TreeHealthPresented += ShowTreeHealth;
                 hitSource.StrikeStarting += FaceAttacker;
                 hitSource.HitPresented += PresentHit;
                 // 12/26 전찬우 · 반격 숫자와 명패는 단검이 닿을 때 함께 표시. AI 검토 시 사용자에게 공유.
@@ -369,7 +372,13 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         {
             hitSource.StrikeStarting -= FaceAttacker;
             hitSource.HitPresented -= PresentHit;
+            hitSource.TreeHealthPresented -= ShowTreeHealth;
             hitSource.RipostePresented -= PresentRiposte;
+        }
+        if (hitSource)
+        {
+            hitSource.CombatAudio = null;
+            hitSource.EquipmentArt = null;
         }
         hitSource = null;
         if (hud != null) hud.ReleaseGuide();
@@ -483,6 +492,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         {
             EnemyState enemy = shownEnemies[i];
             if (hud && hud.BossEffects?.Holding(enemy.Slot) == true) continue;
+            if (enemy.IsDead && bound.Encounter?.Trees != null && battleDemo.Stage.GetUnit(enemy.Slot) is { } held &&
+                held.TryGetComponent<OZGL4.Monsters.TreantGrowth>(out var tree) && tree.AwaitingContact)
+                continue;
             // 12/19 전찬우 · 타격 전에 적 명패 체력이 먼저 줄어드는 현상 방지 · AI 검토 시 사용자에게 공유
             if (!enemy.IsDead && bound.Phase==BattlePhase.PlayerTurn && pendingImpacts.ContainsKey(enemy.Slot)) continue;
             if (!enemy.IsDead && hitSource && hitSource.WaitingForRiposte(enemy.Slot)) continue;
@@ -505,7 +517,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
             SetText(plate, 0, action);
             SetText(plate, 2, amount);
-            SetText(plate, 3, DisplayName(enemy));
+            // 작은 이름표에서는 베른의 칭호를 덜어 세 자리 체력과 간격을 둔다.
+            string plateName = enemy.MonsterId == OZGL4.Monsters.BernPattern.Id ? "베른" : DisplayName(enemy);
+            SetText(plate, 3, plateName);
             SetText(plate, 4, $"{enemy.Hp} / {enemy.MaxHp}");
             // 12/18 전찬우 수정 · 행동과 남은 체력 반영
             if (hud != null) hud.Guide?.Enemy(i, enemy, amount);
@@ -550,15 +564,21 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (hud && hud.turnBanner && hud.turnBanner.ShowingEnemy && !bound.Finished) return;
         UiWidget stamp = panel.Find("hud_turn-stamp_0");
         if (stamp == null) return;
-        SetText(stamp, 0, $"TURN {Mathf.Max(1, bound.Turn):00}");
-        SetText(stamp, 1, bound.Phase switch
+        int number = Mathf.Max(1, bound.Turn);
+        string phase = bound.Phase switch
         {
             BattlePhase.PlayerTurn => "나의 턴",
             BattlePhase.EnemyTurn => "적의 턴",
             BattlePhase.Won => "승리",
             BattlePhase.Lost => "패배",
             _ => "",
-        });
+        };
+        if (hud) hud.ShowTurn(stamp.texts, number, phase);
+        else
+        {
+            SetText(stamp, 0, $"TURN {number:00}");
+            SetText(stamp, 1, phase);
+        }
     }
 
     // 플레이어 상태와 "피격 후 체력" 예고 (이번 턴을 끝내면 받을 피해 = 전투의 PendingDamage, 방어도 반영됨)
@@ -647,6 +667,17 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         // 연쇄 중 쓰러진 적은 쓰러뜨린 장비가 닿을 때 숫자와 명패를 함께 정리한다.
         else if (Recording && hitSource && hitSource.HoldsFall(slot)) QueueFall(slot,damage);
         else PresentDamage(slot,damage);
+    }
+
+    private void ShowTreeHealth(int slot, int change, int hp)
+    {
+        if (bound?.Encounter?.Trees == null || !hud || !hud.isActiveAndEnabled) return;
+        int i = IndexOf(slot);
+        if (i < 0) return;
+        hud.Guide?.ShowHealth(i, hp);
+        var origin = hud.DamageOrigin(i);
+        if (change > 0) hud.ShowValue(BattleValue.Heal, change, origin, Minimal);
+        else hud.Impact("반동 " + change, origin, new Color32(255, 211, 149, 255), Minimal);
     }
 
     private void PresentRiposte(int slot,int damage)
@@ -1020,7 +1051,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         HideBag();
         bag = panel.bag;
-        inventory = PlayerBag.Instance.Inventory;
+        inventory = bound.Pack?.Inventory ?? PlayerBag.Instance.Inventory;
+        if (hud && hud.itemCue) hud.itemCue.BattleInventory = inventory;
         actions = new InventoryActions(inventory, this);
 
         bag.grid.FitAllCells = true;
@@ -1056,6 +1088,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         // 12/20 전찬우 · 별도 분노 구독 중단에 맞춰 해제도 제외 · AI 검토 시 사용자에게 공유
         // if (rage != null) rage.Changed -= RefreshBag;
         bag = null;
+        if (hud && hud.itemCue) hud.itemCue.BattleInventory = null;
         inventory = null;
         actions = null;
     }
@@ -1179,6 +1212,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                     {
                         committed = match.GetEnemy(slot);
                         impacts?.PrepareAttack(first);
+                        PrimeTreeGuard(match, item, slot);
                         // if (cue) cue.BeginPulse(item, core.pipes, first, playerPresenter);
                         if (cue) cue.BeginPulse(item, core, playerPresenter);
                         return;
@@ -1191,6 +1225,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             {
                 // impacts?.PrepareAttack(item.Data.AttackStyle);
                 impacts?.PrepareAttack(item);
+                PrimeTreeGuard(match, item, slot);
                 if (cue && ItemLinks.Direct(item))
                 {
                     cue.BeginSwing(item, match.Pack.Predict(item, slot), playerPresenter, item.Awakened ? playerStatus.CurrentMp : 0);
@@ -1234,8 +1269,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                     if (cue && ItemLinks.CanUse(data)) cue.Deny(item,missingMana>0);
                     if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback switch
                     {
-                        "뿌리손을 직접 치면 풀립니다." => "뿌리손을 직접 쳐. 그럼 풀려.",
-                        "다시 공격하거나 턴을 넘기면 풀립니다." => "한 번 더 공격하거나 턴을 넘기면 풀려.",
+                        "덩굴목을 직접 치면 아이템을 되찾습니다." => "덩굴목을 치면 돌려받을 수 있어.",
+                        "가시 덩굴목을 직접 치면 아이템을 되찾습니다." => "가시 덩굴목을 치면 돌려받을 수 있어.",
                         BattlePack.VineHint => "가시묘목을 쓰러뜨리면 덩굴이 풀려.",
                         _ => feedback
                     });
@@ -1472,7 +1507,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         EffectKey.PhysicalDamage => $"피해 {amount}",
         EffectKey.Pierce => $"관통 피해 {amount}",
-        EffectKey.Block => $"방어도 {amount}",
+        EffectKey.Block => $"보호막 {amount}",
         EffectKey.Heal => $"체력 {amount} 회복",
         EffectKey.Mana => $"마나 {amount} 회복",
         EffectKey.Burn => $"화상 {amount}{TurnsText(data.duration)}",

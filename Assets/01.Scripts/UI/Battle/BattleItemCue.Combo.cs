@@ -151,7 +151,7 @@ namespace GameLab.UI
                 {
                     chainHead = item;
                     pulseContactFrame = chainFrame = Time.frameCount;
-                    // ItemLinks.Trace(PlayerBag.Instance.Inventory, item, edge:(from,to)=>predecessors[to]=from);
+                    // ItemLinks.Trace(CueInventory, item, edge:(from,to)=>predecessors[to]=from);
                 }
                 consumedEcho=echo;
                 spentRage=rage;
@@ -223,7 +223,7 @@ namespace GameLab.UI
             // if(key==EffectKey.PulseCore)
             // {
             //     predecessors.Clear();
-            //     ItemLinks.Trace(PlayerBag.Instance.Inventory,item,edge:(from,to)=>predecessors[to]=from);
+            //     ItemLinks.Trace(CueInventory,item,edge:(from,to)=>predecessors[to]=from);
             // }
             // else foreach (var link in links)
             // 코어가 지나갈 길은 전투 판정이 넘겨준 구간으로 그린다.
@@ -316,7 +316,7 @@ namespace GameLab.UI
             stride=step.magnitude;
             openMask=0;
             for(int i=1;i<=path.length;i++)
-                if(PlayerBag.Instance.Inventory.ItemAt(path.CellAt(i))==null)openMask|=1<<i;
+                if(CueInventory.ItemAt(path.CellAt(i))==null)openMask|=1<<i;
             flightTime=(bow?.12f:.108f)+(bow?.071f:.059f)*path.length;
             passage=path.Effect;
             gateCenter=ShotPoint(stride*path.distance);

@@ -98,6 +98,7 @@ namespace GameLab.UI
             var view = camera.transform;
             float depth = Vector3.Dot(point - view.position, view.forward);
             if (depth <= camera.nearClipPlane) return;
+            if (surface == null && unit.TryGetComponent<TreantGrowth>(out _)) surface = "Bark";
             var kind = surface switch
             {
                 "Metal" => DebrisKind.Metal,

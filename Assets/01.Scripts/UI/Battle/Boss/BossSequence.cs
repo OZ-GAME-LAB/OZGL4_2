@@ -48,11 +48,13 @@ namespace GameLab.UI
 
             bool dragon = grade == MonsterGrade.FinalBoss;
             // 실제 편성에 다른 보스가 들어오면 그 모델에 맞지 않는 동작을 재생하지 않는다.
-            if (model.Attack.name != (dragon ? "BreatheFire" : "PunchBigLeft")) return;
+            unit.TryGetComponent<BernKnight>(out var knight);
+            if (!knight && model.Attack.name != (dragon ? "BreatheFire" : "PunchBigLeft")) return;
+            if (knight && (!knight.procession || !knight.vow)) return;
             var body = shot == BossShot.Fall ? model.DefeatVisual : model;
             if (!body || !body.isActiveAndEnabled || !body.Model || !body.Facing) return;
             sequence = new BossSequence();
-            try { sequence.Begin(this, stage, actors, body, dragon, shot); }
+            try { sequence.Begin(this, stage, actors, body, dragon, shot, knight); }
             catch (Exception e) { Debug.LogException(e); StopSequence(); }
         }
 
@@ -141,15 +143,16 @@ namespace GameLab.UI
         static float Ease(float a,float b,float t) => SmoothStep(0,1,InverseLerp(a,b,t));
 
         internal void Begin(RunSession owner, BattleStageDirector stage, ChaTierView actors,
-            MonsterAppearance subject, bool fire, BossShot mode)
+            MonsterAppearance subject, bool fire, BossShot mode, BernKnight knight)
         {
             run = owner;
             root = owner.ui.root;
             body = subject;
             dragon = fire;
+            bern = knight;
             shot = mode;
             if (shot == BossShot.Shift) shift = actors;
-            if (shot == BossShot.Triumph)
+            if (!bern && shot == BossShot.Triumph)
             {
                 var poses = Resources.Load<BossVictoryMotion>("GameLab/Boss/Triumph");
                 if (!poses) return;
@@ -170,6 +173,15 @@ namespace GameLab.UI
             hand = Bone(fire ? "YoungDragonLWingPalm" : "TreantLPalm");
             footL = Bone(fire ? "YoungDragonLArmPalm" : "TreantLFoot");
             footR = Bone(fire ? "YoungDragonRArmPalm" : "TreantRFoot");
+            if (bern)
+            {
+                cortege = subject.Facing.GetComponentInChildren<BernProcession>(true);
+                if (!cortege) return;
+                head = cortege.soul;
+                hand = Bone("hand_r");
+                footL = Bone("foot_l");
+                footR = Bone("foot_r");
+            }
             if (!terrain || (dragon && !jaw) || !head || !hand || !footL || !footR) return;
             origin = subject.transform.position;
             origin.y = Ground(origin);
@@ -182,7 +194,7 @@ namespace GameLab.UI
             hero = actors.player;
             player = hero.GetComponent<Renderer>();
             if (player) { playerHidden = player.forceRenderingOff; if (!ending) player.forceRenderingOff = true; }
-            if (shift) HideGear(hero);
+            if (shift || bern && !ending) HideGear(hero);
             if (ending)
             {
                 if (shot == BossShot.Fall) body.DefeatTime = 0;
@@ -193,25 +205,26 @@ namespace GameLab.UI
                 duration = shift ? 4 : 6.4f;
                 showHud = run.battlePanel.gameObject.activeSelf;
                 run.battlePanel.battle.HideForSettings();
-                if (shift && showHud) run.ui.FinishBossHeaders();
+                if (shift && showHud || bern && shot == BossShot.Intro) run.ui.FinishBossHeaders();
             }
 
+            if (bern) PrepareKnight();
             bars = new CinematicBars(root.screens);
             rig = new GameObject("Boss shot");
             rig.transform.SetParent(run.transform, false);
             voice = rig.AddComponent<AudioSource>();
             voice.playOnAwake = false;
-            voice.clip = Resources.Load<AudioClip>("GameLab/Boss/" +
+            voice.clip = bern ? KnightSound() : Resources.Load<AudioClip>("GameLab/Boss/" +
                 (shift ? (fire ? "Molten" : "Upheaval") :
                  shot == BossShot.Triumph ? (fire ? "Dominion" : "TimberRoar") :
                  ending ? (fire ? "Ash" : "Break") : (fire ? "Furnace" : "Timber")));
             voice.outputAudioMixerGroup = root.voice ? root.voice.outputAudioMixerGroup : null;
-            particles = new BossParticles(camera, terrain);
+            if (!bern) particles = new BossParticles(camera, terrain);
             Lighting();
             if (ending) rig.SetActive(false);
             camera.nearClipPlane = .08f;
             if (shift && dragon) shift.BossShiftPosed += BraceShift;
-            if (shift) RenderPipelineManager.beginContextRendering += DrawShift;
+            if (shift || bern) RenderPipelineManager.beginContextRendering += DrawShift;
         }
 
         internal bool Revealed { get; private set; }
@@ -281,20 +294,26 @@ namespace GameLab.UI
             float enter = Ease(0,ending?.32f:.56f,clock);
             float leave = Ease(duration-(ending?.38f:.58f),duration,clock);
             bars.Draw(.096f*enter*(1-leave));
-            if (!shift) Draw();
+            if (bern) StageKnight();
+            else if (!shift) Draw();
             return true;
         }
 
         // 두 LateUpdate의 호출 순서와 상관없이 변신 자세가 완성된 뒤 전투 카메라만 따라간다.
         void DrawShift(ScriptableRenderContext context, List<Camera> cameras)
         {
-            if (!camera || !rig || !rig.activeSelf || !shift || !head || renderedFrame == Time.frameCount || !cameras.Contains(camera)) return;
+            if (!camera || !rig || !rig.activeSelf || (!shift && !bern) || !head || renderedFrame == Time.frameCount || !cameras.Contains(camera)) return;
             renderedFrame = Time.frameCount;
             Draw();
         }
 
         void Draw()
         {
+            if (bern)
+            {
+                DrawKnight();
+                return;
+            }
             if (shot == BossShot.Triumph) Triumph(clock);
             else if (shot == BossShot.Shift) TransformBoss(clock);
             else if (ending) Fall(clock);
@@ -309,9 +328,11 @@ namespace GameLab.UI
 
         internal void Restore()
         {
+            if (bern || shot == BossShot.Shift)
+                RenderPipelineManager.beginContextRendering -= DrawShift;
+            if (bern) ReturnKnight();
             if (shot == BossShot.Shift)
             {
-                RenderPipelineManager.beginContextRendering -= DrawShift;
                 if (shift && dragon) shift.BossShiftPosed -= BraceShift;
                 // 이미 호출 목록에 담긴 마지막 렌더 콜백은 복구한 렌즈를 다시 덮어쓰지 않는다.
                 shift = null;
@@ -331,7 +352,7 @@ namespace GameLab.UI
             if (shot != BossShot.Shift && body && body.isActiveAndEnabled && (shot != BossShot.Fall || body.DefeatTime.HasValue))
             {
                 if (shot == BossShot.Fall) body.EndDefeat();
-                else if (!body.Reacting) body.SamplePresentation(null,0,0,null,0,0,Vector3.zero);
+                else if (!bern && !body.Reacting) body.SamplePresentation(null,0,0,null,0,0,Vector3.zero);
             }
             if (blocked && root && root.inputBlocker) root.inputBlocker.gameObject.SetActive(false);
             if (showHud && run && run.isActiveAndEnabled && run.battlePanel) run.battlePanel.gameObject.SetActive(true);
@@ -427,6 +448,11 @@ namespace GameLab.UI
                 }
                 shotCamera.dithering = true;
             }
+            if (bern)
+            {
+                ChapelLights(t);
+                return;
+            }
             float dusk = shot == BossShot.Fall ? Ease(1.18f,2.8f,t) : 0;
             grade.postExposure.Override((dragon ? -.12f : .28f) - .64f*dusk);
             key.intensity = (dragon ? 69 : 121)*(1-.64f*dusk);
@@ -480,7 +506,7 @@ namespace GameLab.UI
             float depth = 1 - Ease(27,44,fov);
             focus.focusDistance.Override(distance);
             focus.focalLength.Override(Lerp(Clamp(Sqrt(distance * (1400+1180*depth)),48,128),16,exit));
-            focus.aperture.Override(Lerp(2.45f,14,exit));
+            focus.aperture.Override(Lerp(bern ? LensStop(clock) : 2.45f,14,exit));
             volume.weight = 1-exit;
             camera.transform.SetPositionAndRotation(eyeWorld, facing);
             camera.fieldOfView = field;

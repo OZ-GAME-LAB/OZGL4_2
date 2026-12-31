@@ -80,7 +80,7 @@ namespace GameLab.UI
         }
 
         internal void Forecast(float elapsed,bool still,RectTransform target,TMP_Text counter,int limit,
-            int remains,float tick,float snap,bool second)
+            int remains,float tick,float snap,bool second,TMP_Text intent=null)
         {
             if (!AvailableForForecast) return;
             var size = ((RectTransform)transform).rect.size;
@@ -189,40 +189,35 @@ namespace GameLab.UI
             Submit(1,sign.texture);
 
             Glint(x0+18,y-20,.86f*shine,.92f*shine,flare);
-            if (target && target.gameObject.activeInHierarchy)
+            if (target && intent && intent.isActiveAndEnabled && intent.alpha>0)
             {
-                // 명패가 움직이는 동안 실제 행동 줄 양끝을 따라간다.
-                var r = target.rect;
-                var left = plate.InverseTransformPoint(target.TransformPoint(new Vector3(r.center.x-r.width*.366f,r.yMax-r.height*.26f)));
-                var right = plate.InverseTransformPoint(target.TransformPoint(new Vector3(r.center.x+r.width*.366f,r.yMax-r.height*.26f)));
-                float center = 540-left.y;
-                float half = (right.x-left.x)*.123f;
+                // 예고 글자와 같은 높이에서 양끝만 밝힌다. 이름표와 체력까지 번지는 섬광은 쓰지 않는다.
+                var line=intent.rectTransform;
+                var middle=target.InverseTransformPoint(line.TransformPoint(line.rect.center));
+                var r=target.rect;
+                float scale=Abs(plate.InverseTransformVector(target.TransformVector(Vector3.right)).x);
+                float strength=intent.alpha*(.6f+.4f*shine);
                 for (int s=-1;s<=1;s+=2)
                 {
-                    float x = (s<0 ? left.x : right.x)+s*(6+9*(1-reveal));
-                    Bloom(x,center,16,28,Ink(accent,.42f));
-                    for (int j=-1;j<=1;j+=2)
-                    {
-                        float h=center+half*j;
-                        Rule(x,center+j*5,x,h-4*j,2,Ink(flare));
-                        Rule(x,h-4*j,x-5*s,h,2,Ink(flare));
-                        Stroke(new Vector2(x-5*s,h),new Vector2(x-25*s,h),1.9f,Ink(flare),Ink(flare,0));
-                    }
-                    Gem(x,center,3,5,Ink(0xfff5cd),Ink(flare));
-                    Glint(x,center,shine,.65f*shine,flare);
+                    var point=plate.InverseTransformPoint(target.TransformPoint(
+                        new Vector3(s<0 ? r.xMin : r.xMax,middle.y)));
+                    float x=point.x-s*scale, yMid=540-point.y;
+                    Bloom(x,yMid,6*scale,7.5f*scale,Ink(accent,.38f*strength));
+                    Rule(x,yMid-5*scale,x,yMid+5*scale,1.35f*scale,Ink(flare,strength));
+                    Gem(x,yMid,(2+shine)*scale,3.6f*scale,Ink(0xffefc6,strength),Ink(flare,strength));
                 }
             }
             if(counter)Gauge(counter,limit,remains,tick,snap,still,second);
             Submit(2);
         }
 
-        // 10칸은 실제 전투가 보고한 사용 한도에 맞춘다. 남은 수와 강제 종료는 기존 층수 표시에 붙인다.
+        // 사용 한도만큼 턴 패널 아래에 눈금을 그린다. 강제 종료 문구로 바뀌어도 눈금 중심은 고정한다.
         void Gauge(TMP_Text counter,int limit,int remaining,float tick,float snap,bool still,bool second)
         {
             if(limit<=0)return;
             bool released=snap<1.05f;
             int left=released?0:Clamp(remaining,0,limit);
-            var at=plate.InverseTransformPoint(counter.rectTransform.TransformPoint(counter.textBounds.center));
+            var at=plate.InverseTransformPoint(counter.rectTransform.TransformPoint(counter.rectTransform.rect.center));
             float x=at.x,y=540-at.y+23;
             float gap=Min(12.5f,130f/limit);
             float sweep=still?0:1-Smooth(.03f,.45f,tick);

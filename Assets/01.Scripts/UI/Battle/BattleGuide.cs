@@ -11,6 +11,8 @@ namespace GameLab.UI
         readonly EncounterEnemySide source;
         readonly PlayerStatus player;
         BattlePlate[] plates;
+        readonly BattleMarkStrip marks;
+        readonly bool boss;
         readonly BagGrid grid;
         readonly BattleHud status;
         readonly BattleIntentView details;
@@ -28,6 +30,8 @@ namespace GameLab.UI
 
         public void EnemyResult(bool showing,int damage)
         {
+            if(showing && !showingResult)
+                foreach(var plate in plates) plate.Select(false);
             showingResult=showing;
             Refresh();
         }
@@ -42,8 +46,10 @@ namespace GameLab.UI
             battle=current;
             source=preview;
             player=actor;
+            marks = Resources.Load<BattleMarkStrip>("GameLab/BattleMarkStrip");
+            boss = current.Setup.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss;
             plates=new BattlePlate[hud.VisibleCount];
-            for(int i=0;i<plates.Length;i++)plates[i]=new BattlePlate(labels,hud.symbols,i,hud.PlateFinish);
+            for(int i=0;i<plates.Length;i++)plates[i]=new BattlePlate(labels,hud.symbols,i,hud.PlateFinish,marks);
             root=hud.GetComponentInParent<UiRoot>();
             slot=hud.panel.bagSlot;
             homeRotation=slot?slot.localRotation:Quaternion.identity;
@@ -67,7 +73,7 @@ namespace GameLab.UI
             {
                 System.Array.Resize(ref plates, status.VisibleCount);
                 for (int i = old; i < plates.Length; i++)
-                    plates[i] = new BattlePlate(labels, status.symbols, i, status.PlateFinish);
+                    plates[i] = new BattlePlate(labels, status.symbols, i, status.PlateFinish,marks);
             }
             projected = null;
             if (selected >= plates.Length) selected = 0;
@@ -90,14 +96,38 @@ namespace GameLab.UI
         {
             if(!enemy.IsDead && battle.Pack?.Condition(enemy.Slot) is {} condition)
                 plates[index].ShowStagger(condition.Stagger);
-            if(!enemy.IsDead)plates[index].Update(enemy,source,battle.Phase,amount,details);
-            else if(details)details.Clear(index);
+            if (enemy.IsDead)
+            {
+                if (details) details.Clear(index);
+                return;
+            }
+            bool duplicate=false;
+            for (int i=0;i<battle.Enemies.Count;i++)
+            {
+                var other=battle.Enemies[i];
+                if (other.Slot!=enemy.Slot && other.MonsterId==enemy.MonsterId && !other.IsDead) { duplicate=true; break; }
+            }
+            bool locked = battle.Phase==BattlePhase.PlayerTurn && !battle.CanTarget(enemy.Slot);
+            var plate=plates[index];
+            plate.Update(enemy,source,battle.Phase,amount,details,locked,boss,duplicate);
+            plate.Select(index==selected && !showingResult);
+        }
+
+        internal void ActionQueued(int slot, ChaTierView actors)
+        {
+            for (int i=0; i<plates.Length && i<battle.Enemies.Count; i++)
+            {
+                if (battle.Enemies[i].Slot!=slot) continue;
+                plates[i].Queue(actors,source?.ItemTarget?.UnitAt(slot));
+                if (details && source!=null) details.Queue(i,source.ActiveEffects(slot));
+                break;
+            }
         }
 
         public void Focus(int index)
         {
             selected=index;
-            for(int i=0;i<plates.Length;i++)plates[i].Select(i==selected);
+            for(int i=0;i<plates.Length;i++)plates[i].Select(i==selected && !showingResult);
             Refresh();
         }
 
@@ -135,7 +165,12 @@ namespace GameLab.UI
             status.bagStatus.Tick(grid && grid.isActiveAndEnabled && !status.panel.bag.Folded,
                 presenting,relayView && relayView.isActiveAndEnabled);
             status.bagStatus.UpdateFury(PlayerReady);
-            if(status.PlateFinish) for(int i=0;i<plates.Length;i++)plates[i].DrawChanges(root && root.reduceMotion);
+            for(int i=0;i<plates.Length;i++)
+            {
+                if (plates[i].FinishAction() && details) details.AfterAction(i);
+                plates[i].DrawChanges(root && root.reduceMotion);
+            }
+            if (details) details.RefreshMarks();
         }
 
         void PreviewHealth(bool inspecting,bool presenting)
@@ -160,7 +195,7 @@ namespace GameLab.UI
                 if(plate.ShowingGroggy && status.turnBanner && status.turnBanner.ShowingEnemy &&
                    battle.Pack?.Condition(enemy.Slot) is { Exposed:false } recovered){
                     plate.ShowStagger(recovered.Stagger);
-                    if(details)details.Clear(i);
+                    if(details)details.Recovered(i);
                 }
                 // 판정 직후부터 명중 신호까지 명패에 표시 중인 예측 유지
                 var target=ready && !enemy.IsDead && enemy.Slot < projected?.Targets.Count ? projected.Targets[enemy.Slot] : null;
@@ -173,7 +208,7 @@ namespace GameLab.UI
             }
         }
 
-        string Target(int index)=>index<0?"대상 없음":$"{index+1}번  {plates[index].Name}";
+        string Target(int index)=>(uint)index < (uint)plates.Length ? plates[index].Name : "대상 없음";
 
         public void Refresh()
         {

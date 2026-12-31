@@ -22,6 +22,31 @@ public sealed partial class BattleHudBridge
     bool detonated;
     bool Recording => recording && bound?.Phase == BattlePhase.PlayerTurn;
 
+    // 모든 예측 결과에서 대신 막을 때만 목표 앞에 있던 뿌리를 먼저 올린다. 실제 차감은 명중 때 처리한다.
+    void PrimeTreeGuard(BattleController match, BagItem item, int slot)
+    {
+        if (slot < 0 || match.Encounter?.Trees is not { } trees || !battleDemo) return;
+        BattlePack.UseForecast forecast = null;
+        foreach (var enemy in match.Enemies)
+        {
+            int i = enemy.Slot;
+            if (enemy.IsDead || !trees.Covers(i, slot)) continue;
+            forecast ??= match.Pack.Forecast(item, slot);
+            if (forecast.Outcomes.Count == 0) return;
+            bool covers = true;
+            foreach (var outcome in forecast.Outcomes)
+            {
+                if (outcome.Trees != null && outcome.Trees.Bark(i) < trees.Bark(i)) continue;
+                covers = false;
+                break;
+            }
+            if (!covers) continue;
+            var protector = battleDemo.Stage.GetUnit(i);
+            if (protector && protector.TryGetComponent<TreantGrowth>(out var tree))
+                tree.ReachFor(battleDemo.Stage.GetUnit(slot), playerPresenter);
+        }
+    }
+
     // 12/21 전찬우 · 사용 판정의 마나 부족량 전달 · AI 검토 시 사용자에게 공유
     // bool UseWithPresentation(BagItem item, int slot, out string feedback)
     bool UseWithPresentation(BagItem item, int slot, out string feedback, out int missingMana)
@@ -167,8 +192,45 @@ public sealed partial class BattleHudBridge
         }
         // A fully absorbed hit consumes shield without sending EnemyDamaged.
         // Sample every link, including utility steps, before queuing the visual contact.
+        bool woodGuard = false;
+        if (Recording && bound?.Encounter?.Trees != null)
+        {
+            var target = aim >= 0 ? battleDemo.Stage.GetUnit(aim) : null;
+            foreach (var enemy in bound.Enemies)
+            {
+                var unit = battleDemo.Stage.GetUnit(enemy.Slot);
+                if (!unit || !unit.TryGetComponent<TreantGrowth>(out var tree)) continue;
+                int absorbedByTree = tree.AfterItem(cue.OnImpact, struckSlots.Contains(enemy.Slot), target);
+                if (absorbedByTree <= 0) continue;
+                woodGuard = true;
+                int slot = enemy.Slot;
+                bool ally = unit != target;
+                int barkLeft = bound.Encounter.Trees.Bark(slot);
+                if (ally && !affected.Contains(slot)) affected.Add(slot);
+                cue.OnImpact(() =>
+                {
+                    if (!hud || !hud.isActiveAndEnabled || bound?.Encounter?.Trees == null) return;
+                    int i = IndexOf(slot);
+                    if (i < 0) return;
+                    hud.Guide?.ShowCover(i, barkLeft);
+                    string text = (ally ? "호위 " : "보호막 흡수 ") + absorbedByTree;
+                    hud.Impact(text, hud.DamageOrigin(i), new Color32(202, 226, 164, 255), Minimal);
+                });
+            }
+            if (woodGuard && target && !struckSlots.Contains(aim)) struckSlots.Add(aim);
+        }
         var boss = bound?.Encounter?.Boss;
         bool absorbed = Recording && boss != null && boss.Shield < shieldBefore && !struckSlots.Contains(0);
+        if (Recording && boss != null && boss.Shield < shieldBefore)
+        {
+            int left = boss.Shield;
+            if (!affected.Contains(0)) affected.Add(0);
+            cue.OnImpact(() =>
+            {
+                if (hud && hud.isActiveAndEnabled && bound?.Encounter?.Boss == boss)
+                    hud.Guide?.ShowCover(IndexOf(0),left);
+            });
+        }
         shieldBefore = boss?.Shield ?? 0;
         if (!Recording && recording) recording.FlushUnclaimed();
         if (!Recording || key is EffectKey.PulseCore or EffectKey.BladeWheel)
@@ -196,7 +258,7 @@ public sealed partial class BattleHudBridge
                 bool killed = bound.GetEnemy(slot).IsDead;
                 bool stagger = !killed && bound.Pack.Condition(slot).Exposed && exposedSlots.Add(slot);
                 targets[i] = new BattleImpact.Target(unit, slot == aim, killed, stagger,
-                    slot == aim && slot == bound.Pack.GuardedStrikeSlot, absorbed && slot == 0);
+                    slot == aim && (woodGuard || slot == bound.Pack.GuardedStrikeSlot), absorbed && slot == 0);
             }
             struckSlots.Clear();
             cue.OnImpact(() => {

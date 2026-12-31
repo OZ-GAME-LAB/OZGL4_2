@@ -37,7 +37,7 @@ namespace OZGL4.BattleCore
         static int Percent(int n, int rate) => (int)((long)n * rate / 100);
         static bool UsesLeft(int count, int rank) => rank == 3 || count < rank;
         bool EarlyRage => IsBerserker && fury == 2 && !talent.emberUsed && UsesLeft(talent.emberCount, ranks.second);
-        bool HasShield => bag.Items.Any(i => ItemLinks.Shield(i) || i.Record.Effect == EffectKey.Crescent);
+        bool HasShield => bag.Items.Any(i => !BoundByTree(i) && (ItemLinks.Shield(i) || i.Record.Effect == EffectKey.Crescent));
         int OpeningCover => ranks.second switch { 1 => 5, 2 => 8, 3 => 10, _ => 0 };
         BagItem ChainLead => previous ?? talent.lead;
 

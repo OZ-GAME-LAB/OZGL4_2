@@ -50,6 +50,7 @@ namespace OZGL4.Monsters
         readonly MonsterActionResolver battle;
         readonly Receiver receiver;
         readonly EncounterBossPattern[] patterns;
+        readonly BernPattern bern;
         Phase phase;
         Step pending;
         public int Round => battle.Round;
@@ -92,9 +93,16 @@ namespace OZGL4.Monsters
             if (!player || gold == null) throw new ArgumentException("플레이어 또는 재화 관리 누락");
             if (spawned == null) throw new ArgumentNullException(nameof(spawned));
             receiver = new Receiver(player, gold);
-            slots = spawned.Select(x => new MonsterTurnPlanner(x.Unit, data, x.MonsterId, true)).ToArray();
+            slots = spawned.Select(x => x.Record is { } row
+                ? new MonsterTurnPlanner(x.Unit, new MonsterActionSource(row, x.Unit, data.TryGetMonsterAction), true)
+                : new MonsterTurnPlanner(x.Unit, data, x.MonsterId, true)).ToArray();
             if (slots.Any(s => s.Unit.BattleAttached)) throw new InvalidOperationException("이미 등록된 몬스터");
-            if (testRoll == null)
+            if (slots.Length == 1 && slots[0].Source.Record.id == BernPattern.Id)
+            {
+                bern = new BernPattern();
+                slots[0].ScriptedIntent = _ => slots[0].Source.Attack;
+            }
+            else if (testRoll == null)
             {
                 for (int i = 0; i < slots.Length; i++)
                 {
@@ -184,8 +192,9 @@ namespace OZGL4.Monsters
             if (patterns != null)
                 for (int i = 0; i < patterns.Length; i++)
                     patterns[i]?.Observe(battle.Round, battle.Conditions[i].SkipAction, battle.ForceEndRequested);
+            bool interrupted = bern != null && battle.Conditions[0].SkipAction;
             battle.CompleteRound();
-            PrepareBoss();
+            PrepareBoss(interrupted);
             phase = Phase.Player;
             return true;
         }
@@ -196,6 +205,7 @@ namespace OZGL4.Monsters
             phase = Phase.Closed;
             pending = null;
             battle.Dispose();
+            ReleaseDeparted(true);
             foreach (var s in slots) if (s.Unit) s.Unit.BattleAttached = false;
             if (Boss != null)
                 for (int i = 1; i < slots.Length; i++) ReleaseCompanion(slots[i].Unit);

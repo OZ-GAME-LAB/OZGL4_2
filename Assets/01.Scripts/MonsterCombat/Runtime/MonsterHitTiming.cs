@@ -46,6 +46,8 @@ namespace OZGL4.Monsters
                 MonsterType.FinalBoss => BlackDragon,
                 _ when knight => Knight,
                 _ when view.TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.dragonVfx => BlueDragon,
+                // 같은 GotHit04-Front1을 쓰는 테스트 전투에서도 보스의 하체 보정을 함께 쓴다.
+                _ when view.TryGetComponent<TreantGrowth>(out _) => Treant,
                 _ => Fishman
             };
             // 다른 길이의 동작을 도입한 경우에는 원본 타이밍을 사용한다.

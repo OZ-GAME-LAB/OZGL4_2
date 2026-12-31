@@ -209,7 +209,7 @@ namespace GameLab.UI
             }
             int value=InventoryActions.BaseAmount(item);
             string stat=d.Effect switch {
-                EffectKey.Block or EffectKey.Crescent => $"기본 방어도 {value}",
+                EffectKey.Block or EffectKey.Crescent => $"기본 보호막 {value}",
                 EffectKey.SealBuff => "강화 차단",
                 EffectKey.Weaken or EffectKey.MassWeaken => $"공격력 -{value}",
                 EffectKey.Burn or EffectKey.Ember => $"화상 {value} × {d.duration}턴",

@@ -5,7 +5,7 @@ using static OZGL4.Monsters.BossMove;
 
 namespace GameLab.UI
 {
-    internal readonly struct BossWarning
+    internal readonly partial struct BossWarning
     {
         internal readonly BossMove Mark;
         internal readonly string Tag, Title, Response, RiskLabel;
@@ -111,6 +111,7 @@ namespace GameLab.UI
             BattlePack.Outcome aim = null, int slot = -1)
         {
             var state = encounter.Boss;
+            if (state.Bern) return BernNotice(encounter, hero, risk, aim, slot);
             var main = encounter.Condition(0);
             var move = state.Move;
             bool left = state.Alive(1), right = state.Alive(2), center = state.Alive(3);
@@ -177,10 +178,10 @@ namespace GameLab.UI
                     riskLabel = "남은 피해";
                     return Notice("파괴 시", altar == BossAlly.Flame ?
                         "화염 제단 파괴  ·  브레스가 한 번만 적중합니다." :
-                        "비늘 제단 파괴  ·  방어도 +14", 2 - live, 2, risk == 0);
+                        "비늘 제단 파괴  ·  보호막 +14", 2 - live, 2, risk == 0);
                 }
                 return Notice("조준", altar == BossAlly.Flame ? "화염 제단을 깨면 브레스가 한 번만 적중합니다." :
-                    "비늘 제단을 깨면 방어도를 14 얻습니다.", 2 - live, 2);
+                    "비늘 제단을 깨면 보호막을 14 얻습니다.", 2 - live, 2);
             }
             return move switch
             {
@@ -204,7 +205,7 @@ namespace GameLab.UI
                 Pitch when first <= 0 => Notice("약화", "껍질 피해가 사라져 가시 공격만 남았습니다."),
                 Pitch when stopped => Notice("반격 준비", own > first ?
                     $"껍질 되치기  ·  남은 가시 피해 {own - first}" : "껍질을 되받아치면 가시 피해도 없습니다.", clear: risk == 0),
-                Pitch => Notice("예고", $"방어도가 {first} 이상이면 껍질을 되받아칩니다."),
+                Pitch => Notice("예고", $"보호막이 {first} 이상이면 껍질을 되받아칩니다."),
                 Slam when state.Broken(main) => Notice("여진 차단", own > 0 ?
                     $"이번 턴 내려찍기 {own}  ·  다음 턴 여진 차단" : "내려찍기와 다음 턴 여진을 막았습니다.", 3, 3, risk == 0),
                 Slam => Notice("예고", $"그로기를 {3-stagger} 더 쌓으면 여진을 막습니다.", stagger, 3),
@@ -213,7 +214,7 @@ namespace GameLab.UI
                     Notice("은폐", "가시묘목을 처치하면 봉인된 방패를 쓸 수 있습니다.", hide: true),
                 Fog when state.Hidden && state.Bloom && left =>
                     Notice("은폐", "방패로 안개를 걷으세요. 곧 토템이 시듭니다.", hide: true),
-                Fog when state.Hidden => Notice("은폐", "방패로 방어도를 얻으면 행동이 드러납니다.", hide: true),
+                Fog when state.Hidden => Notice("은폐", "방패로 보호막을 얻으면 행동이 드러납니다.", hide: true),
                 Fog when state.Spent => Notice("포착", "약점을 맞혀 그로기가 2 더 쌓였습니다.", clear: true),
                 Fog when state.Bloom && left => Notice("개화", "치유 토템 파괴 시 체력 +12  ·  트렌트 그로기 +3"),
                 Fog => Notice("기회", "무기로 맞히면 그로기가 2 더 쌓입니다."),
@@ -222,7 +223,7 @@ namespace GameLab.UI
                     "한 번 더 맞히면 갑옷이 깨집니다.", direct, 2),
                 Drain when first <= 0 => Notice("약화", "트렌트가 체력을 빼앗을 수 없습니다.", clear: true),
                 Drain when stopped => Notice("반격 준비", "흡수를 막고 트렌트에게 피해 6을 돌려줍니다.", clear: true),
-                Drain => Notice("예고", $"방어도가 {first} 이상이면 흡수를 막고 반격합니다."),
+                Drain => Notice("예고", $"보호막이 {first} 이상이면 흡수를 막고 반격합니다."),
                 Nest when live == 0 => Notice("차단", "알을 모두 깨서 부화를 막았습니다.", 2, 2, true),
                 Nest => Notice("부화 예고", left && right ? (state.ManaDrained > 0 ?
                     $"마나 {state.ManaDrained}칸을 빼앗겼습니다. 턴이 끝나면 알이 부화합니다." :
@@ -233,11 +234,11 @@ namespace GameLab.UI
                 Altar when left => Notice("예고", right ?
                     "화염 제단을 깨면 브레스가 한 번만 적중합니다." :
                     "비늘 제단이 부서졌습니다. 화염 제단을 노리세요.", 2 - live, 2, label: "강화 브레스 3연타"),
-                Altar => Notice("약화", "비늘 제단을 깨면 방어도를 14 얻습니다.", 1, 2, label: "브레스"),
+                Altar => Notice("약화", "비늘 제단을 깨면 보호막을 14 얻습니다.", 1, 2, label: "브레스"),
                 Dive when first <= 0 => Notice("약화", "착지 피해는 없습니다. 꼬리에 대비하세요."),
                 Dive when stopped => Notice("방어 준비", "착지를 막을 수 있습니다. 꼬리 공격도 빗나갑니다.", clear: true),
                 Dive when own > first => Notice("예고", $"착지 {first} → 꼬리 {own - first}  ·  착지를 막으면 꼬리도 피합니다."),
-                Dive => Notice("예고", $"방어도 {first}로 착지 공격을 막을 수 있습니다."),
+                Dive => Notice("예고", $"보호막이 {first} 이상이면 착지 공격을 막습니다."),
                 Wing when ember && state.Sleeps(1, main) => Notice("보호 해제",
                     $"약해진 돌풍 {own}  ·  불씨용의 불똥 취소", 3, 3, risk == 0),
                 Wing when sparks > 0 => Notice("예고",

@@ -27,6 +27,9 @@ namespace GameLab.UI
         readonly BattleCompass compass;
         readonly UiWidget row;
         readonly TMP_Text counter;
+        readonly Transform counterHome;
+        readonly int counterOrder;
+        readonly Vector2 counterPosition;
         readonly bool dragon;
         readonly Vector3 origin;
         readonly Quaternion facing;
@@ -47,7 +50,7 @@ namespace GameLab.UI
             var encounter = demo.EncounterPreview?.ItemTarget;
             var entry=demo.Stage.Spawned[0];
             var panel=owner.battlePanel.GetComponentInChildren<BattleCompass>(true);
-            if (!panel || encounter==null || !entry.Unit || entry.MonsterId is not (23001 or 24001)) return null;
+            if (!panel || encounter==null || !entry.Unit || entry.MonsterId is not (23001 or 24001 or BernPattern.Id)) return null;
             return new BossField(owner,encounter,view,stage.view,entry.Unit.transform,panel,entry.MonsterId==24001);
         }
 
@@ -65,7 +68,22 @@ namespace GameLab.UI
             compass = panel;
             dragon=fire;
             row=hud.panel.Find("enemy_nameplate_0");
-            if (fire) counter=owner.battlePanel.Find("hud_place_0").texts[2];
+            if (fire)
+            {
+                var header=owner.battlePanel.Find("hud_place_0");
+                counter=header.texts[2];
+                // 턴 패널의 본문 중앙에 맞춘다. 문구와 보석은 같은 기준점을 쓴다.
+                var stamp=owner.battlePanel.Find("hud_turn-stamp_0").anchor;
+                var label=counter.rectTransform;
+                counterHome=label.parent;
+                counterOrder=label.GetSiblingIndex();
+                counterPosition=label.anchoredPosition;
+                // 왼쪽 층 제목은 94%로 축소된다. 턴 정보와 같은 부모 아래에서 배치한다.
+                label.SetParent(stamp,false);
+                HudLayout.Line(counter,282.75f-109,91,218,20,
+                    TextAlignmentOptions.Midline,18);
+                counter.color=new Color32(255,239,213,255);
+            }
             limit=encounter.ActionsLeft??0;
             var bones=boss.GetComponentsInChildren<Transform>(true);
             Transform Joint(string n) => Array.Find(bones,x=>x.name==n);
@@ -84,6 +102,14 @@ namespace GameLab.UI
             facing=aim.sqrMagnitude>.01f?Quaternion.LookRotation(aim):boss.rotation;
             try
             {
+                if (unit.TryGetComponent(out knight))
+                {
+                    // 베른은 첫 턴부터 행동 예고 문장이 있다.
+                    RaiseTurnRibbon();
+                    actors.ReducePatternMotion = ShortCast;
+                    RenderPipelineManager.beginContextRendering += Render;
+                    return;
+                }
                 SetupScene();
                 hud.BossEffects = this;
                 actors.BossAccent=VoiceAction;
@@ -138,12 +164,21 @@ namespace GameLab.UI
         void Conclude(bool won)
         {
             if (disposed || closing) return;
-            if (!second || weather<=0) { Dispose(); return; }
+            if (!knight && (!second || weather<=0)) { Dispose(); return; }
             // Settle waits for this same playback before the defeat cutscene.
             // The result can arrive while the killing blow is still queued.
             if (!won && battle.Phase == BattlePhase.Lost && actors && actors.Tracks(battle) &&
                 actors.PlayingActions && hud && hud.isActiveAndEnabled && run && !run.InBossShot)
                 return;
+            if (knight)
+            {
+                // 마지막 일격이 빠르면 나의 턴이 아직 떠 있다. 승리 시 알림의 시간이
+                // 멈추므로 제자리로 돌리기 전에 남은 글자만 숨긴다.
+                if (won && hud && hud.turnBanner && !hud.turnBanner.ShowingEnemy && hud.turnBanner.opacity)
+                    hud.turnBanner.opacity.alpha = 0;
+                Dispose();
+                return;
+            }
             RestoreTurnRibbon();
             ShowLimitNotice(false);
             closing=true;
@@ -213,6 +248,11 @@ namespace GameLab.UI
                 if (closing) { EaseOut(); return; }
                 if (!hud || !hud.turnBanner || !actors || !actors.isActiveAndEnabled || !boss || !actors.player)
                 { Dispose(); return; }
+                if (knight)
+                {
+                    AnnounceKnight();
+                    return;
+                }
                 Show();
                 float lift = Max(actors.PatternBeat?.DiveFraming ?? 0, actors.BreathLift);
                 if (lift > 0 && !still && !disposed && !framed)
@@ -249,7 +289,7 @@ namespace GameLab.UI
 
         // The tenth item can hand control to an enemy before its own animation
         // has finished. Keep the limit notice by the gems, clear of the cast.
-        const string LimitNotice = "· 턴 강제 종료";
+        const string LimitNotice = "턴 강제 종료";
         string heldCounter;
 
         void ShowLimitNotice(bool hold)
@@ -336,13 +376,7 @@ namespace GameLab.UI
             if (shift>=0)
             {
                 if (hud.isActiveAndEnabled && shift<3.98f) skipped=battle.Turn;
-                if (!second && hud.turnBanner.transform is RectTransform ribbon)
-                {
-                    // Leave the centre seal clear while the turn title fades.
-                    turnRibbon = ribbon;
-                    ribbonHome = ribbon.anchoredPosition;
-                    ribbon.anchoredPosition = new Vector2(0, -52);
-                }
+                if (!second) RaiseTurnRibbon();
                 second=true;
             }
             still=ShortCast();
@@ -384,9 +418,7 @@ namespace GameLab.UI
             float subAge = -1, fade = 1;
             if (acting && !still) DescribeBeat(ref actual, out subAge, out fade);
             // 판정은 이미 다음 턴일 수 있다. 실제로 공개한 예고와 같은 적 차례에만 중복 문구를 거둔다.
-            if (hud.turnBanner.ShowingEnemy && forecastTurn == hud.turnBanner.EnemyTurn &&
-                actors.HatchAge < 0 && actors.PatternBeat?.Entrance != true &&
-                actual.tag is "발동" or "연계" or "약화" or "흡수") actual = default;
+            if (RepeatedAction(actual.tag)) actual = default;
             if (performing != actual) FinishAction();
             bool clear=!blocked && !pressed && shift<0 && battle.Phase==BattlePhase.PlayerTurn && !actors.PlayingActions &&
                 !hud.turnBanner.ShowingEnemy && !(hud.itemCue && hud.itemCue.Presenting) && compass.AvailableForForecast;
@@ -428,7 +460,7 @@ namespace GameLab.UI
             else if (showing || count)
             {
                 compass.Forecast(showing?notice:locking?snapAge*1.98f:-1,still,showing?row.graphic.rectTransform:null,
-                    count?counter:null,limit,forced?0:left,debtAge,snapAge,second);
+                    count?counter:null,limit,forced?0:left,debtAge,snapAge,second,showing?row.texts[0]:null);
                 panelInUse=true;
             }
             else if (panelInUse) Suppress();
@@ -451,8 +483,20 @@ namespace GameLab.UI
             var state = encounter.Boss;
             var main = encounter.Condition(0);
             int live = (state.Alive(1) ? 1 : 0) | (state.Alive(2) ? 2 : 0) | (state.Alive(3) ? 4 : 0);
-            int flags = live | (main.SkipAction ? 8 : 0) | (state.Spent ? 16 : 0) |
+            int flags = live | (state.Alive(4) ? 128 : 0) | (main.SkipAction ? 8 : 0) | (state.Spent ? 16 : 0) |
                 (state.Revealed ? 32 : 0) | (state.Cut ? 64 : 0);
+            // 베른과 마나가 그대로여도 소환 무기만 기절하거나 화상으로 사라질 수 있다.
+            if (knight)
+            {
+                for (int i = 1; i <= 4; i++)
+                {
+                    if (!state.Alive(i)) continue;
+                    var status = encounter.Condition(i);
+                    if (status.SkipAction) flags |= 1 << (7 + i);
+                    if (status.BurnsLeft > 0 && state.AfterBurn(i, encounter.UnitAt(i).CurrentHp, status) <= 0)
+                        flags |= 1 << (11 + i);
+                }
+            }
             var key = (flags, state.Gear, state.Direct, main.Stagger, run.player.CurrentBlock, run.player.CurrentMp);
             var aim = hud.Guide?.Aim;
             int slot = hud.Guide?.AimSlot ?? -1;
@@ -461,7 +505,9 @@ namespace GameLab.UI
             lastSlot = slot;
             warningState = key;
             needsText = false;
-            compass.ShowWarning(BossWarning.Read(encounter, run.player, battle.PendingDamage, aim, slot), notice);
+            var forecast = BossWarning.Read(encounter, run.player, battle.PendingDamage, aim, slot);
+            if (knight) edict = forecast;
+            compass.ShowWarning(forecast, notice);
         }
 
         void StartCue(bool tactic)
@@ -490,7 +536,7 @@ namespace GameLab.UI
             announced = turn;
             showing = true;
             notice = first ? 0 : 2.61f;
-            if (first && !still)
+            if (first && !still && !knight)
             {
                 var sound=text switch {
                     "강공격"=>heavy, "방어"=>guard, "공격 강화"=>power, "반사"=>reflect,
@@ -506,6 +552,7 @@ namespace GameLab.UI
         {
             if (!showing) return;
             showing = detail = false;
+            if (knight && knight.Chapel) knight.Chapel.Erase();
             if (compass!=null) compass.EndForecast();
         }
         void Suppress()
@@ -515,6 +562,20 @@ namespace GameLab.UI
             if (panelInUse && compass!=null) compass.ReleaseForecast();
             panelInUse=locking=false;
         }
+        // 적이 실제 행동하는 동안만, 그 턴에 보여 준 예고와 겹치는 자막을 거둔다.
+        bool RepeatedAction(string tag) =>
+            hud.turnBanner.ShowingEnemy && forecastTurn == hud.turnBanner.EnemyTurn &&
+            actors.HatchAge < 0 && actors.PatternBeat?.Entrance != true &&
+            tag is "발동" or "연계" or "약화" or "흡수";
+
+        void RaiseTurnRibbon()
+        {
+            if (turnRibbon || hud.turnBanner.transform is not RectTransform ribbon) return;
+            turnRibbon = ribbon;
+            ribbonHome = ribbon.anchoredPosition;
+            ribbon.anchoredPosition = new Vector2(0, -52);
+        }
+
         void RestoreTurnRibbon()
         {
             if (turnRibbon) turnRibbon.anchoredPosition = ribbonHome;
@@ -526,6 +587,13 @@ namespace GameLab.UI
             if(disposed)return;
             RestoreTurnRibbon();
             ShowLimitNotice(false);
+            if (counter && counterHome)
+            {
+                var label=counter.rectTransform;
+                label.SetParent(counterHome,false);
+                label.SetSiblingIndex(counterOrder);
+                label.anchoredPosition=counterPosition;
+            }
             disposed=true;
             stopListening?.Invoke();
             if (actors && actors.BossAccent == VoiceAction) actors.BossAccent = null;
@@ -535,6 +603,7 @@ namespace GameLab.UI
             RenderPipelineManager.endContextRendering-=RestoreDive;
             RestoreDive(default, null);
             Suppress();
+            if (knight) return;
             ClearProps();
             if (hud && hud.BossEffects == this)
             {

@@ -14,14 +14,14 @@ namespace GameLab.UI
         public TMP_Text body => card.Rule;
         public Image icon => card.Icon;
 
-        RectTransform follow, bowArea;
+        RectTransform follow, bagArea;
         bool besideItem;
         UiRoot owner;
         Canvas surface;
 
         public void Hide()
         {
-            follow = bowArea = null;
+            follow = bagArea = null;
             owner = null;
             panel.gameObject.SetActive(false);
         }
@@ -34,7 +34,14 @@ namespace GameLab.UI
             if (item == null || !anchor) { Hide(); return; }
             owner = root;
             follow = anchor;
-            bowArea = bowGrid;
+            bagArea = bowGrid;
+            // 상점 진열대와 전리품은 제외하고, 모험가 가방의 고정된 표시 영역을 찾는다.
+            if (anchor.TryGetComponent<BagItemView>(out var view) && view.owner &&
+                view.owner.GetComponentInParent<TalkingBag>() is { } bagView && view.owner==bagView.grid)
+            {
+                var grid=view.owner;
+                bagArea=grid.scroll && grid.scroll.viewport ? grid.scroll.viewport : grid.content;
+            }
             besideItem = beside;
             panel.gameObject.SetActive(true);
             panel.SetAsLastSibling();
@@ -73,12 +80,12 @@ namespace GameLab.UI
             float room=besideItem?bounds.height-706:bounds.height-24;
             float fit=Mathf.Clamp01(Mathf.Min((bounds.width-24)/panel.rect.width,room/panel.rect.height));
             panel.localScale=new Vector3(fit,fit,1);
-            if (bowArea)
+            if (bagArea && !owner.TooltipAtPointer)
             {
-                // 활의 방향과 마우스 위치에 관계없이 가방 칸과 숫자를 가리지 않는다.
+                // 고정 위치는 가방 오른쪽을 기준으로 잡는다.
                 var canvasRect = (RectTransform)panel.parent;
-                var edge = canvasRect.InverseTransformPoint(bowArea.TransformPoint(bowArea.rect.max));
-                var center = canvasRect.InverseTransformPoint(follow.TransformPoint(follow.rect.center));
+                var edge = canvasRect.InverseTransformPoint(bagArea.TransformPoint(bagArea.rect.max));
+                var center = canvasRect.InverseTransformPoint(bagArea.TransformPoint(bagArea.rect.center));
                 var radius = panel.rect.size * (.5f*fit);
                 var limits = canvasRect.rect;
                 panel.localPosition = new Vector2(

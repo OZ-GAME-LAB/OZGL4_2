@@ -135,13 +135,13 @@ namespace OZGL4.BattleCore
                 plan.currents.Add(plan.currents[^1]-plan.prices[^2]);
                 plan.copiers.Add(copier);
                 plan.arrivals.Add(plan.arrivals[^1]);
-            },plan.boosts.Add,level:plan.levels.Add);
+            },plan.boosts.Add,level:plan.levels.Add,blocked: Captured);
         }
 
         // 밸브관의 열린 갈래를 반대쪽으로 바꾼다. 내 턴에만 바꿀 수 있고 마나와 횟수 제한은 없다.
         internal bool TurnValve(BagItem valve)
         {
-            if (stopped || revealing || battle.Phase!=BattlePhase.PlayerTurn || valve==null ||
+            if (stopped || revealing || battle.Phase!=BattlePhase.PlayerTurn || valve==null || IsBound(valve) ||
                 valve.Record.Effect!=EffectKey.ValvePipe || bag.Find(valve.Uid)!=valve) return false;
             valve.ValveTurn=1-valve.ValveTurn;
             return true;
@@ -163,11 +163,11 @@ namespace OZGL4.BattleCore
         int ManaToFire(BagItem core,int mana)
         {
             const int limit=999;
-            if(!ItemLinks.Trace(bag,core).Any(gear=>!IsBound(gear) && (gear.Record.Effect!=EffectKey.BladeWheel ||
+            if(!ItemLinks.Trace(bag,core,blocked: Captured).Any(gear=>!IsBound(gear) && (gear.Record.Effect!=EffectKey.BladeWheel ||
                 !wheelUsed && ItemLinks.NearbyWeapons(bag,gear).Count>0)))return 0;
             while(++mana<limit)
             {
-                var plan=new Plan();
+                var plan=new Plan { owner=this };
                 Discharge(core,plan,mana,null);
                 if(plan.steps.Count>0)break;
             }
@@ -180,7 +180,7 @@ namespace OZGL4.BattleCore
             if (stopped || battle.Phase!=BattlePhase.PlayerTurn || bag.IsExpanding ||
                 item==null || bag.Find(item.Uid)!=item) { plan.error="지금은 사용할 수 없어.";return plan; }
             var d=item.Record;
-            if (IsBound(item)) { plan.error=VineHint; return plan; }
+            if (IsBound(item)) { plan.error=BindingHint(item); return plan; }
             if (!ItemLinks.CanUse(d)) {plan.error="이건 가방 안에 놔둬. 자리가 중요해.";return plan;}
             if (d.Effect==EffectKey.PulseCore)
             {
@@ -190,9 +190,9 @@ namespace OZGL4.BattleCore
                 Discharge(item,plan,power,null);
                 // 발동할 수 있는 장비가 없으면 하나라도 발동하는 데 필요한 마나를 보여 준다.
                 plan.cost=plan.steps.Count>0 ? power : ManaToFire(item,power);
-                if (plan.Valid && plan.steps.Count==0 && plan.cost==0 && ItemLinks.Trace(bag,item).Any(IsBound)) plan.error=VineHint;
+                if (plan.Valid && plan.steps.Count==0 && plan.cost==0 && ItemLinks.Trace(bag,item).FirstOrDefault(IsBound) is { } held) plan.error=BindingHint(held);
                 if (plan.Valid && plan.steps.Count==0 && plan.cost==0)
-                    plan.error=ItemLinks.Trace(bag,item).Count==0?"전류가 지나갈 길에 장비를 놓아 줘.":
+                    plan.error=ItemLinks.Trace(bag,item,blocked: Captured).Count==0?"전류가 지나갈 길에 장비를 놓아 줘.":
                         wheelUsed?"이번 턴에 룰렛을 이미 돌렸어.":"룰렛 옆에 직격 무기를 놓아 줘.";
                 // if (plan.steps.Count>=2) plan.cost=Math.Max(1,plan.cost-d.value);
             }
@@ -250,7 +250,7 @@ namespace OZGL4.BattleCore
                 // if (!spent.Contains(gem) && gem.Record.Effect==EffectKey.RowBlockBonus && InventoryActions.Affects(gem,item))
                 // 12/19 전찬우 · 연쇄 중 새 보석 전부 제외 · AI 확인 시 사용자에게 변경 안내
                 // if (gem!=newShard && !spent.Contains(gem) && gem.Record.Effect==EffectKey.RowBlockBonus && InventoryActions.Affects(gem,item))
-                if (!freshGems.Contains(gem) && !spent.Contains(gem) && gem.Record.Effect==EffectKey.RowBlockBonus && InventoryActions.Affects(gem,item))
+                if (!freshGems.Contains(gem) && !BoundByTree(gem) && !spent.Contains(gem) && gem.Record.Effect==EffectKey.RowBlockBonus && InventoryActions.Affects(gem,item))
                 {
                     amount+=InventoryActions.BaseAmount(gem);
                     links?.Add(gem);
@@ -355,7 +355,7 @@ namespace OZGL4.BattleCore
                 current=actor.CurrentMp;
                 if(plan.Wheel!=null)
                 {
-                    plan=new Plan();
+                    plan=new Plan { owner=this };
                     Discharge(source,plan,current,rolled);
                 }
                 // 가진 마나를 한꺼번에 내보낸다. 쓰지 못한 전류도 마나로 돌아오지 않는다.
@@ -373,6 +373,7 @@ namespace OZGL4.BattleCore
             {
                 if (stopped || battle.Turn != turn || battle.Phase != BattlePhase.PlayerTurn) break;
                 at++;
+                if (Trees != null && IsBound(node)) continue;
                 bool roll=node==plan.Wheel;
                 // if ((roll || NeedsTarget(node)) && !Alive(slot)) continue;
                 // 코어 전류로 발동하는 장비는 대상이 쓰러졌으면 살아 있는 다음 적을 노린다. 남은 적이 없을 때만 건너뛴다.
@@ -449,12 +450,16 @@ namespace OZGL4.BattleCore
                 StrikeMana=step.Awakened?basis:0;
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links);
                 int blockBefore = projection?.Block ?? actor.CurrentBlock;
+                var protectedItem = awaken ? Captured : null;
                 StrikeBeat = PrepareBeat(step,source==step);
+                int actual = CurrentBoss is { Intercepts: true } knight &&
+                    (ItemLinks.Direct(step) || step.Record.Effect == EffectKey.Pierce) ? knight.Protect(slot) : slot;
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost, source==step, core);
-                var path = Apply(step, slot, (roll ? 100+plan.WheelBonus : 100)*copyPower/100, links, basis, source==step, core);
+                var path = Apply(step, actual, (roll ? 100+plan.WheelBonus : 100)*copyPower/100, links, basis, source==step, core);
                 copyPower=100;
                 if (step.Record.category == ItemCategory.Consumable) ArmCitrine(step,links);
-                CommitBossStep(step, slot, blockBefore);
+                CommitBossStep(step, actual, blockBefore);
+                CommitBinding(step, actual, core);
                 if (step.Record.category == ItemCategory.Weapon)
                 {
                     coreWeapon |= core;
@@ -467,7 +472,7 @@ namespace OZGL4.BattleCore
                 }
                 // 이번 타격과 보석 연계 정산 후 각성
                 threwDice |= step.Record.id == 11034;
-                Absorbed=awaken ? bag.Awaken(step) : null;
+                Absorbed=awaken ? bag.Awaken(step, protectedItem ?? Captured) : null;
                 if(Absorbed!=null)StrikeReward=step;
                 Record?.Step(step,links,battle.Turn,actor.CurrentBlock-blockBefore);
                 Triggered?.Invoke(step, links, path);
@@ -492,6 +497,8 @@ namespace OZGL4.BattleCore
             }
             if (projection?.Turn is { } turnState && !projection.Finished && !turnState.Hidden)
                 projection.BossIncoming = enemies.ProjectBoss(projection);
+            if (projection?.Trees != null && !projection.Finished)
+                projection.BossIncoming = projection.Trees.Incoming();
             return used > 0;
         }
 

@@ -44,7 +44,13 @@ namespace GameLab.UI
                 bodies[i] = feet ? feet.GetComponentsInChildren<SkinnedMeshRenderer>(escort || companion) :
                     System.Array.Empty<SkinnedMeshRenderer>();
                 if (!companion) continue;
-                ornaments[i] = feet.GetComponentsInChildren<MeshRenderer>(true);
+                // 외곽선 패스는 원본 셰이더의 투명도를 읽지 않는다. 마법진과 잔광은 빼고 금속만 그린다.
+                if (feet.TryGetComponent<OZGL4.Monsters.BernRelic>(out var relic) &&
+                    relic.steel is MeshRenderer weapon)
+                    ornaments[i] = relic.shield is MeshRenderer guard
+                        ? new[] { weapon, guard } : new[] { weapon };
+                else
+                    ornaments[i] = feet.GetComponentsInChildren<MeshRenderer>(true);
                 if (bodies[i].Length == 0) feet.TryGetComponent(out shapes[i]);
             }
         }

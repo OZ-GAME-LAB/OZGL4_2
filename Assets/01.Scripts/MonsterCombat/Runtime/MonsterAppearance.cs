@@ -121,6 +121,9 @@ namespace OZGL4.Monsters
         TreantStance treeStance;
 
         MonsterFooting footing;
+        TreantGrowth treant;
+        SkinnedMeshRenderer fallenBark;
+        float lastBarkWeight;
         SkinnedMeshRenderer[] contactSkins;
         Mesh sampleMesh;
         // 12/18 전찬우 수정 · 전투 맵별 모델 배율에 맞춘 접지
@@ -270,6 +273,9 @@ namespace OZGL4.Monsters
         internal bool Reacting => pose == Pose.Hit || pose == Pose.Death;
 
         KnightVeil knight;
+        // 베른의 피격은 들고 있는 무기의 자세로 복귀한다.
+        internal AnimationClip HitGuard { get; set; }
+        internal float RecoilTime => pose == Pose.Hit ? transition : -1f;
         AnimationCurve hitTiming;
         int hitTrack, hitReserve;
         float hitBlend, hitStop;
@@ -322,6 +328,7 @@ namespace OZGL4.Monsters
             if (skins == null)
             {
                 if (directModel) footing = animator.GetComponent<MonsterFooting>();
+                TryGetComponent(out treant);
                 skins = facing.GetComponentsInChildren<SkinnedMeshRenderer>();
                 if (TryGetComponent<MonsterSpeedProfile>(out var profile) && profile.contactMeshes?.Length > 0)
                     contactSkins = System.Array.FindAll(skins, skin =>
@@ -448,6 +455,12 @@ namespace OZGL4.Monsters
             var copy = visual.AddComponent<MonsterAppearance>();
             copy.facing = Instantiate(facing, visual.transform, true);
             copy.animator = copy.facing.GetComponentInChildren<Animator>(true);
+            if (treant)
+            {
+                copy.fallenBark = treant.DressFall(copy.facing);
+                if (copy.fallenBark && copy.fallenBark.enabled)
+                    copy.lastBarkWeight = copy.fallenBark.GetBlendShapeWeight(0);
+            }
             copy.directModel = true;
             copy.MeasureSoles = MeasureSoles;
             copy.idle = idle;
@@ -514,6 +527,18 @@ namespace OZGL4.Monsters
             for (int i = 0; i < tracks.Length; i++)
                 mixer.SetInputWeight(i, Mathf.Lerp(previous[i], i == target ? 1 : 0, weight));
             tracks[target].SetTime(time);
+            if (pose == Pose.Hit && HitGuard)
+            {
+                float bend = Mathf.SmoothStep(0, 1, transition / .088f);
+                float hold = Mathf.SmoothStep(1, 0, (transition - .089f) / .312f);
+                float amount = .31f * bend * hold;
+                for (int i = 0; i < tracks.Length; i++)
+                {
+                    bool brace = tracks[i].GetAnimationClip() == HitGuard;
+                    if (brace) tracks[i].SetTime(Time.time % HitGuard.length);
+                    mixer.SetInputWeight(i, brace ? 1 - amount : i == target ? amount : 0);
+                }
+            }
             facing.localPosition = originalPosition;
             graph.Evaluate(0);
             if (treeStance != null && hitTiming != null)
@@ -525,6 +550,12 @@ namespace OZGL4.Monsters
             }
 
             if (IsGroggy) ApplyGroggy();
+            if (fallenBark && lastBarkWeight > 0 && pose == Pose.Death)
+            {
+                float part = Mathf.SmoothStep(1, 0, time / .235f);
+                fallenBark.enabled = part > .004f;
+                if (fallenBark.enabled) fallenBark.SetBlendShapeWeight(0, lastBarkWeight * part);
+            }
             GroundModel(false, mixer.GetInputWeight((int)Pose.Idle));
         }
 
@@ -542,12 +573,29 @@ namespace OZGL4.Monsters
 
             // 발톱이 몸체와 분리된 모델은 지정한 메시를 함께 측정한다.
             // 월드 변환에서 배율이 적용되므로 BakeMesh에서는 중복 적용하지 않는다.
+            if ((planted || IsGroggy) && treant && treant.TrySole(out float soles))
+            {
+                facing.position += Vector3.up * (facing.position.y + floorOffset - soles);
+                return;
+            }
             bool useContactSkins = !IsGroggy && contactSkins?.Length > 0 && pose != Pose.Death && !airborne;
             float lowest = float.PositiveInfinity;
             foreach (var skin in useContactSkins ? contactSkins : skins)
             {
                 if (!skin || !skin.enabled || !skin.gameObject.activeInHierarchy) continue;
                 if (!useContactSkins && planted && skin != footing.Body) continue;
+                if ((treant && skin == treant.bark) || skin == fallenBark) continue;
+                if (fallenBark)
+                {
+                    // BakeMesh(false)는 이미 리그의 크기를 반영한다. 회전과 위치만 월드에 적용한다.
+                    skin.BakeMesh(sampleMesh, false);
+                    soleVertices ??= new System.Collections.Generic.List<Vector3>(sampleMesh.vertexCount);
+                    sampleMesh.GetVertices(soleVertices);
+                    var height = Matrix4x4.TRS(skin.transform.position, skin.transform.rotation, Vector3.one).GetRow(1);
+                    foreach (var v in soleVertices)
+                        lowest = Mathf.Min(lowest, height.x * v.x + height.y * v.y + height.z * v.z + height.w);
+                    continue;
+                }
                 if (IsGroggy || MeasureSoles || useContactSkins)
                 {
                     // skin.BakeMesh(sampleMesh, useScale: !IsGroggy && !useContactSkins);
@@ -799,7 +847,7 @@ namespace OZGL4.Monsters
                 Pose.Charge => .08f + Mathf.SmoothStep(0, 1, chargingTime / ChargePoseTime)
                               * (1.18f + .12f * Mathf.Sin(chargingTime * 4)),
                 // 같은 무리의 호흡이 한 박자에 겹치지 않게 대기 클립만 조금씩 앞서 읽는다.
-                _ => (elapsed + IdlePhase * length) % length
+                _ => (elapsed * (treant ? treant.IdleRate : 1f) + IdlePhase * length) % length
             };
             Sample(time);
             if (knight) knight.Recoil(pose == Pose.Hit ? time / length : -1, mixer.GetInputWeight(hitTrack));

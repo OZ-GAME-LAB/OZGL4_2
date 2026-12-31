@@ -46,7 +46,7 @@ namespace OZGL4.Monsters
                 throw new InvalidOperationException($"몬스터 {id} 등급, 타입, 능력치 또는 가중치 오류");
             var expected = record.grade switch
             {
-                MonsterGrade.MidBoss => MonsterSpecialKey.HideIntent,
+                MonsterGrade.MidBoss when id != BernPattern.Id => MonsterSpecialKey.HideIntent,
                 MonsterGrade.FinalBoss => MonsterSpecialKey.ForceEndTurn,
                 _ => MonsterSpecialKey.None
             };

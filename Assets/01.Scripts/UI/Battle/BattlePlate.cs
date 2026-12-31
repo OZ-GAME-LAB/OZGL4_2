@@ -15,79 +15,152 @@ namespace GameLab.UI
     }
 
     // 명패 하나에 행동 아이콘, 선택 테두리, 체력과 예상 감소량을 한 번에 표시
-    internal sealed class BattlePlate
+    internal sealed partial class BattlePlate
     {
         readonly UiWidget widget;
-        Details.BossPlateRows rows;
-        bool compact;
-        string HealthLabel => compact ? ShownHp.ToString() : $"{ShownHp} / {maxHealth}";
-
-        void Compact(bool next)
-        {
-            if (compact == next) return;
-            compact = next;
-            if (next)
-            {
-                if (!rows && !frame.TryGetComponent(out rows)) rows=frame.gameObject.AddComponent<Details.BossPlateRows>();
-                rows.Compact(widget);
-            }
-            else if (rows) rows.Restore(widget);
-            text[4].color=next?new Color32(255,237,197,255):new Color32(231,214,191,255);
-        }
-
         readonly BattleSymbols art;
         readonly Material panel;
         readonly TMP_Text[] text;
         readonly Image frame;
-        readonly Sprite normal, focused;
-        readonly int order;
-        static readonly int IconId=Shader.PropertyToID("_Icon"), TileId=Shader.PropertyToID("_Tile"),
-            HealthId=Shader.PropertyToID("_Health"), LossId=Shader.PropertyToID("_Loss"),
-            PreviewId=Shader.PropertyToID("_Preview"), StaggerId=Shader.PropertyToID("_Stagger");
-        static readonly int RecoilId=Shader.PropertyToID("_Recoil");
+        readonly int index;
+        internal readonly Details.BossPlateRows Rows;
+        static readonly int IconId = Shader.PropertyToID("_Icon"), TileId = Shader.PropertyToID("_Tile"),
+            BarrierId = Shader.PropertyToID("_Barrier"),
+            HealthId = Shader.PropertyToID("_Health"), LossId = Shader.PropertyToID("_Loss"),
+            PreviewId = Shader.PropertyToID("_Preview"), StaggerId = Shader.PropertyToID("_Stagger"),
+            RecoilId = Shader.PropertyToID("_Recoil");
         Details.UiDetails.PulseClock pulse;
-        Vector4 previousPulse;
-        int stagger=-1;
-        internal bool ShowingGroggy=>stagger>=MonsterCondition.Threshold;
-        float initialStagger,staggerAt;
-        Vector4 lastGauge;
-        int maxHealth=1;
+        Vector4 previousPulse, lastGauge;
+        int stagger = -1;
+        internal bool ShowingGroggy => stagger >= MonsterCondition.Threshold;
+        internal int Stagger => Mathf.Max(0,stagger);
+        internal int Projection { get; private set; }
+        internal int Remaining => Mathf.Max(0,ShownHp-predictedLoss);
+        internal int Maximum => maxHealth;
+        internal bool Locked { get; private set; }
+        internal bool Aiming { get; private set; }
+        internal string Timing => text[1].text;
+        internal BattleMark Symbol { get; private set; }
+        float initialStagger, staggerAt;
+        int maxHealth = 1;
         readonly bool originalRichText;
         int predictedLoss;
         float revealStart;
         bool revealing;
         string predictedLabel;
-        public string Name=>text[3].text;
+        readonly Material labelSource, healthInk;
+        public string Name { get; private set; }
+        internal int Barrier { get; private set; }
+        float lastBarrier, startBarrier, barrierAt;
+        float gleam = 1;
+        bool gaining;
+        static readonly int IceId = Shader.PropertyToID("_BarrierLight");
+        string barrierLabel = "";
+        string HealthLabel => Rows.Compact ? ShownHp.ToString() : $"{ShownHp} / {maxHealth}" + barrierLabel;
 
-        public BattlePlate(UiWidget[] labels, BattleSymbols symbols, int index, Shader finish)
+        internal void ShowBarrier(int value)
         {
-            widget=labels[index];
-            focused=labels[0].EnemyLayout.sprite;
-            normal=labels[1].EnemyLayout.sprite;
-            art=symbols;
-            frame=widget.graphic;
-            text=widget.texts;
-            order=index+1;
-            panel=new Material(finish?finish:art.plate){name="Monster plate "+order};
-            if(finish)panel.EnableKeyword("DETAIL_MONSTER");
-            frame.type=Image.Type.Simple;
-            frame.color=Color.white;
-            frame.material=panel;
-            HudLayout.Line(text[1],22,19,28,16.8f,TextAlignmentOptions.Midline);
-            HudLayout.Line(text[3],18,57,98,17.4f,min:14);
-            HudLayout.Line(text[4],119,57,74,16.8f,TextAlignmentOptions.MidlineRight,13);
-            originalRichText=text[4].richText;
-            text[4].richText=true;
-            text[1].text=order.ToString();
-            text[0].color=text[3].color=new Color32(255,240,211,255);
-            text[4].color=new Color32(231,214,191,255);
-            text[2].color=new Color32(255,203,127,255);
+            value = Mathf.Max(0,value);
+            if (Barrier == value) return;
+            gaining = value > Barrier;
+            startBarrier = lastBarrier;
+            gleam = 0;
+            barrierAt = Time.unscaledTime;
+            Barrier = value;
+            barrierLabel = value > 0 ? $"<color=#79DEFF> +{value}</color>" : "";
+            var digits = text[4];
+            if (predictedLoss > 0) predictedLabel = ForecastLabel();
+            digits.text = predictedLoss > 0 ? predictedLabel : HealthLabel;
         }
 
-        public void Select(bool active)
+        // 실제로 조판된 숫자의 폭을 사용해 체력 중심을 유지한다. 예측 수치도 같은 규칙이다.
+        // 매번 원본 정점에서 시작하므로 보호막이 여러 번 줄어도 이전 보정이 누적되지 않는다.
+        void PositionHealth(TMP_TextInfo info)
         {
-            frame.sprite=active?focused:normal;
-            text[1].color=active?new Color32(54,29,16,255):new Color32(250,222,176,255);
+            if (Barrier <= 0) return;
+            int plus = -1, end = -1;
+            var chars = info.characterInfo;
+            for (int i=0; i<info.characterCount; i++)
+            {
+                if (chars[i].character == '+') { plus=i; break; }
+                if (chars[i].isVisible) end=i;
+            }
+            if (plus<0 || end<0) return;
+            var last = chars[info.characterCount-1];
+            float shift = (last.xAdvance-chars[end].xAdvance)*.5f;
+            float room = text[4].rectTransform.rect.xMax-last.topRight.x;
+            shift = Mathf.Min(shift,room);
+            float fade = Mathf.SmoothStep(0,1,Mathf.Min(gleam*2,1));
+            float pulse = Mathf.Sin(gleam*Mathf.PI);
+            for (int i=0; i<info.characterCount; i++)
+            {
+                var c = chars[i];
+                if (!c.isVisible) continue;
+                var mesh=info.meshInfo[c.materialReferenceIndex];
+                for (int j=c.vertexIndex; j<c.vertexIndex+4; j++)
+                {
+                    mesh.vertices[j].x += shift;
+                    if (i<plus || gleam>=1) continue;
+                    mesh.vertices[j].y += gaining ? (fade-1)*1.1f : pulse*.72f;
+                    var color = mesh.colors32[j];
+                    color.r = (byte)Mathf.Lerp(color.r,220,pulse);
+                    if (gaining) color.a = (byte)(color.a*(.62f+.38f*fade));
+                    mesh.colors32[j] = color;
+                }
+            }
+        }
+
+        public BattlePlate(UiWidget[] labels, BattleSymbols symbols, int order, Shader finish, BattleMarkStrip template)
+        {
+            index = order;
+            widget = labels[index];
+            art = symbols;
+            frame = widget.graphic;
+            text = widget.texts;
+            panel = new Material(finish ? finish : art.plate) { name = "Monster plate " + (index+1) };
+            if (finish) panel.EnableKeyword("DETAIL_MONSTER");
+            frame.type = Image.Type.Simple;
+            frame.sprite = null; // 명패 전체가 0..1인 UV를 사용한다.
+            frame.color = Color.white;
+            frame.material = panel;
+            originalRichText = text[4].richText;
+            text[4].richText = true;
+            text[4].OnPreRenderText += PositionHealth;
+            // 밝은 피격광과 예측 빗금이 지나갈 때도 숫자 외곽에 얇은 어둠을 남긴다.
+            labelSource = text[4].fontSharedMaterial;
+            if (labelSource && labelSource.HasProperty(ShaderUtilities.ID_OutlineWidth))
+            {
+                healthInk = new Material(labelSource) { name = "Monster health digits" };
+                healthInk.SetFloat(ShaderUtilities.ID_OutlineWidth, .155f);
+                healthInk.SetColor(ShaderUtilities.ID_OutlineColor, new Color32(46, 11, 8, 255));
+                text[4].fontSharedMaterial = healthInk;
+                text[4].UpdateMeshPadding();
+            }
+            Rows = new Details.BossPlateRows(widget,panel,template);
+            panel.SetTexture(IconId,Rows.Marks.Atlas);
+        }
+
+        public void Select(bool active) => Rows.Select(active && !Locked);
+
+        ChaTierView acting;
+        MonsterUnit actor;
+        float queuedUntil;
+        internal void Queue(ChaTierView view, MonsterUnit unit)
+        {
+            acting = view;
+            actor = unit;
+            queuedUntil = Time.unscaledTime + .13f;
+            Rows.Select(false);
+            if (text[1].text == "이번턴")
+                Rows.Caption("행동중",text[0].text,text[2].text,true);
+        }
+
+        internal bool FinishAction()
+        {
+            if (queuedUntil<=0 || Time.unscaledTime<queuedUntil || acting && acting.Presenting(actor)) return false;
+            queuedUntil = 0;
+            if (!Aiming && Symbol is not (BattleMark.Stun or BattleMark.Stop)) Rows.Reveal(false);
+            return true;
         }
 
         // 타격 시점에 확정된 수치만 채우고 예상 구간은 따로 표시
@@ -101,7 +174,8 @@ namespace GameLab.UI
 
         internal void DrawStagger(int forecast,bool reduced)
         {
-            if(stagger<0)return;
+            Projection = forecast;
+            if(stagger<0 || !Rows.HasGauge)return;
             const int limit=MonsterCondition.Threshold;
             float amount=reduced?stagger:Mathf.SmoothStep(initialStagger,stagger,(Time.unscaledTime-staggerAt)/.18f);
             var value=new Vector4(amount,forecast>stagger?forecast:0,stagger>=limit?1:0,limit);
@@ -113,6 +187,20 @@ namespace GameLab.UI
         // 예고값을 제외한 실제 체력 변화를 타격 프레임에 맞춰 표시한다.
         internal void DrawChanges(bool reduced)
         {
+            Rows.Tick(reduced);
+            float target = (float)Barrier/maxHealth;
+            if (gleam < 1)
+            {
+                gleam = reduced ? 1 : Mathf.Clamp01((Time.unscaledTime-barrierAt)/(gaining ? .24f : .19f));
+                // TMP는 속성 변경이 없으면 기존 메시를 재사용한다. 마지막 프레임의 위치·알파까지 복원한다.
+                if (Barrier>0) text[4].havePropertiesChanged=true;
+                panel.SetFloat(IceId,gleam>=1 ? 0 : Mathf.Sin(gleam*Mathf.PI));
+            }
+            if (lastBarrier != target)
+            {
+                lastBarrier = reduced ? target : Mathf.SmoothStep(startBarrier,target,(Time.unscaledTime-barrierAt)/(gaining ? .19f : .135f));
+                panel.SetFloat(BarrierId,lastBarrier);
+            }
             Vector4 next=pulse.Sample((float)ShownHp/maxHealth,lastGauge,reduced);
             if(previousPulse==next)return;
             previousPulse=next;
@@ -128,9 +216,15 @@ namespace GameLab.UI
             text[4].text=HealthLabel;
         }
 
-        // public void Predict(int loss)=>panel.SetFloat(LossId,(float)loss/maxHealth);
+        string ForecastLabel()
+        {
+            var space=ShownHp>=100?"":" ";
+            return $"<color=#F1E2CE>{ShownHp}</color><color=#E6B876>{space}→{space}</color><color=#FFDD88><b>{ShownHp-predictedLoss}</b></color>" + barrierLabel;
+        }
+
         public void Predict(int loss,bool reduced)
         {
+            loss=Mathf.Clamp(loss,0,ShownHp);
             if(predictedLoss!=loss){
                 predictedLoss=loss;
                 panel.SetFloat(LossId,(float)loss/maxHealth);
@@ -141,8 +235,7 @@ namespace GameLab.UI
                     return;
                 }
                 revealStart=Time.unscaledTime;
-                var space=ShownHp>=100?"":" ";
-                predictedLabel=$"<color=#F1E2CE>{ShownHp}</color><color=#E6B876><size=88%>{space}→{space}</size></color><color=#FFDD88><b>{ShownHp-loss}</b></color>";
+                predictedLabel=ForecastLabel();
             }
             if(loss==0)return;
             if(text[4].text!=predictedLabel)text[4].text=predictedLabel;
@@ -155,109 +248,287 @@ namespace GameLab.UI
             revealing=elapsed<sweep;
         }
 
-        public void Update(EnemyState enemy, EncounterEnemySide source, BattlePhase phase, string amount, BattleIntentView details)
+        public void Update(EnemyState enemy, EncounterEnemySide source, BattlePhase phase, string amount,
+            BattleIntentView details, bool locked, bool boss, bool numbered)
         {
-            maxHealth=Mathf.Max(1,enemy.MaxHp);
-            bool changed=ShownHp!=enemy.Hp;
-            ShownHp=enemy.Hp;
-            if(changed)Predict(0,false);
-            panel.SetFloat(HealthId,(float)enemy.Hp/maxHealth);
-            if(details)details.Clear(order-1);
-            Compact(source?.ItemTarget?.Boss?.Role(enemy.Slot)==BossAlly.Fireball);
-            if(compact) {
-                if(details)details.ShowOrb(order-1);
-                text[4].text=predictedLoss>0 ? predictedLabel : HealthLabel;
+            bool changed = ShownHp != enemy.Hp || maxHealth != enemy.MaxHp;
+            maxHealth = Mathf.Max(1,enemy.MaxHp);
+            if (phase == BattlePhase.PlayerTurn) queuedUntil = 0;
+            int slot = enemy.Slot;
+            var fight = source?.ItemTarget;
+            var turn = fight?.Boss;
+            var role = turn?.Role(slot) ?? BossAlly.None;
+            string label = enemy.MonsterId switch
+            {
+                23001 => "트렌트",
+                24001 => "흑룡",
+                _ => text[3].text
+            };
+            Name = numbered ? $"{slot+1}번 {label}" : label;
+            Locked = locked;
+            Aiming = false;
+            Rows.Configure(boss && slot==0, role, Name, locked);
+            var forest = fight?.Trees;
+            ShowBarrier(forest?.Role(slot)==TreantRole.Husk ? forest.Bark(slot) : slot==0 ? turn?.Shield ?? 0 : 0);
+            if (changed) ShowHealth(enemy.Hp);
+            else text[4].text = predictedLoss>0 ? predictedLabel : HealthLabel;
+            if (details) details.Prepare(index,this);
+            if (Rows.Compact)
+            {
+                Rows.Caption("","","",false);
+                if (details) details.ShowOrb(index,slot);
                 return;
             }
-            text[0].color=new Color32(255,240,211,255);
-            text[2].color=new Color32(255,203,127,255);
-            var condition=source?.ItemTarget?.Condition(enemy.Slot);
-            if(condition?.SkipAction==true){
-                if(details)details.Show(order-1,enemy.Slot,null,source.ActiveEffects(enemy.Slot));
-                Intent(art.inspect,details?"행동 불가":"기절");
-                text[0].color=BattleIntentView.Stunned;
+
+            var condition = fight?.Condition(slot);
+            bool stun = condition?.SkipAction == true;
+            bool hidden = slot==0 && turn?.Hidden == true;
+            var step = stun || hidden ? null : source?.PreviewStep(slot);
+            var state = source?.ActiveEffects(slot) ?? default;
+            if (details) details.Show(index,slot,step,state);
+            if (stun)
+            {
+                Intent(BattleMark.Stun,"기절","","");
                 return;
             }
-            if(phase==BattlePhase.EnemyTurn && source!=null && source.Acted(enemy.Slot)){
-                Intent(art.inspect,"행동 완료");
+            if (state.interrupted)
+            {
+                Intent(BattleMark.Stop,"시전 차단","","");
                 return;
             }
-            var step=source?.PreviewStep(enemy.Slot);
-            if(details && phase==BattlePhase.PlayerTurn){
-                var state=source.ActiveEffects(enemy.Slot);
-                details.Show(order-1,enemy.Slot,step,state);
-                if(state.interrupted){
-                    Intent(art.inspect,"시전 차단");
-                    text[0].color=BattleIntentView.Positive;
-                    return;
-                }
-                if (BossTell.Read(source.ItemTarget, art, enemy.Slot, out var tell))
+            if (phase is BattlePhase.Won or BattlePhase.Lost ||
+                phase == BattlePhase.EnemyTurn && source != null && source.Acted(slot))
+            {
+                Rows.Caption("","","",false);
+                return;
+            }
+            if (slot > 0 && turn?.Bern == true && fight.Condition(0).SkipAction)
+            {
+                Intent(BattleMark.Stop, "행동 불가", "", "");
+                return;
+            }
+            if (hidden)
+            {
+                Intent(BattleMark.Unknown,"행동 미공개","","");
+                return;
+            }
+            if (fight != null)
+            {
+                var tree = TreantTell.Read(fight.Trees,slot);
+                if (step is { TreeRole: TreantRole.Ward or TreantRole.Husk, Strike:false })
                 {
-                    Intent(tell.Icon, tell.Short, tell.Value);
+                    bool denied=fight.Trees.SealedCover(slot);
+                    Intent(denied ? BattleMark.Seal : step.TreeRole==TreantRole.Ward ? BattleMark.Escort : BattleMark.Shield,
+                        tree.Intent,denied ? "" : $"+{step.Action.value}");
                     return;
                 }
-                if(step!=null && step.Action.key==Key.Heal && step.Target>=0){
-                    var target=details.Recipient(step.Target);
-                    if(target!=null){
-                        int gain=Mathf.Min(step.Action.value,target.MaxHp-target.Hp);
-                        Intent(art.heal,$"{step.Target+1}번 회복",$"+{gain}");
-                        text[0].color=text[2].color=BattleIntentView.Positive;
-                        return;
-                    }
+                if (tree.Intent != null && (step == null || step.Strike))
+                {
+                    var trees=fight.Trees;
+                    BattleMark icon = trees.Interrupted(slot) || trees.Spilt(slot) ? BattleMark.Stop :
+                        TreantTurn.Binds(trees.Role(slot)) ? BattleMark.Vine :
+                        trees.Healing(slot) ? BattleMark.Heal : step==null ? BattleMark.Stop :
+                        step.Action.key==Key.HeavyAttack ? BattleMark.Heavy : BattleMark.Sword;
+                    Intent(icon,tree.Intent,step == null ? "" : amount);
+                    return;
+                }
+                if (BossTell.Read(fight,art,slot,out var tell))
+                {
+                    BossIntent(fight, slot, role, tell);
+                    return;
+                }
+                if (details && step != null && !step.Strike && step.Action.key == Key.Heal && step.Target >= 0 &&
+                    details.Recipient(step.Target) is {} receiver)
+                {
+                    int gain = Mathf.Min(step.Action.value, receiver.MaxHp-receiver.Hp);
+                    Intent(BattleMark.Heal,slot == step.Target ? "자신 회복" : "회복","+"+gain);
+                    details.Healing(index,step.Target,gain);
+                    return;
                 }
             }
-            if(step==null){
-                if(source==null && amount.Length>0)Intent(art.sword,"공격",amount);
-                else Intent(art.inspect,phase is BattlePhase.Won or BattlePhase.Lost?"전투 종료":"행동 미공개");
+            if (step == null)
+            {
+                if (source == null && !string.IsNullOrEmpty(amount)) Intent(BattleMark.Sword,"공격",amount);
+                else Intent(BattleMark.Unknown,"행동 미공개","","");
                 return;
             }
-            var a=step.Action;
-            if(step.Strike){
-                Intent(art.sword,step.Actor.Released || a.key==Key.HeavyAttack?"강공격":"공격",amount);
+            var a = step.Action;
+            if (step.Strike)
+            {
+                bool heavy = step.Actor.Released || a.key == Key.HeavyAttack;
+                Intent(heavy ? BattleMark.Heavy : BattleMark.Sword,heavy ? "강공격" : "공격",source.IntentHidden ? "?" : amount);
                 return;
             }
-            // 표시명 대신 시트 키 기준. 공격으로 전환된 회복은 위에서 처리
-            switch(a.key){
-                case Key.Defend: Intent(art.shield,"방어",a.value+"%");break;
-                case Key.Taunt: Intent(art.shield,"도발",a.turns+"턴");break;
-                case Key.Heal: Intent(art.heal,"회복");break;
-                case Key.ManaBurn: Intent(art.staff,"마나 감소",a.value.ToString());break;
-                case Key.StealGold: Intent(art.coin,"골드 탈취");break;
-                case Key.ChargeHeavyAttack: Intent(art.sword,"강공격 준비");break;
-                case Key.DamageTakenUp: Intent(art.staff,"취약",a.value+"%");break;
-                case Key.AllyDamageUp: Intent(art.staff,"아군 강화",a.value+"%");break;
-                case Key.SelfBuff: Intent(art.sword,"공격 강화",a.value+"%");break;
-                case Key.ReflectBuff: Intent(art.shield,"반사",a.value+"%");break;
-                default: Intent(art.inspect,a.displayName);break;
+            switch (a.key)
+            {
+                case Key.Defend: Intent(BattleMark.Defense,"방어"); break;
+                case Key.Taunt: Intent(BattleMark.Taunt,"도발",a.turns+"턴"); break;
+                case Key.Heal: Intent(BattleMark.Heal,"회복"); break;
+                case Key.ManaBurn: Intent(BattleMark.Mana,"마나 감소",a.value.ToString()); break;
+                case Key.StealGold: Intent(BattleMark.Coin,"골드 탈취"); break;
+                case Key.ChargeHeavyAttack: Intent(BattleMark.Charge,"강공격 준비"); break;
+                case Key.DamageTakenUp: Intent(BattleMark.Broken,"취약",a.value+"%"); break;
+                case Key.AllyDamageUp: Intent(BattleMark.Allies,"아군 강화",a.value+"%"); break;
+                case Key.SelfBuff: Intent(BattleMark.Power,"공격 강화",a.value+"%"); break;
+                case Key.ReflectBuff: Intent(BattleMark.Mirror,"반사",a.value+"%"); break;
+                default: Intent(BattleMark.Unknown,a.displayName); break;
             }
         }
 
-        void Intent(Sprite icon,string title,string value="")
+        // 같은 힘으로 모두 적중하는 연타만 묶는다. 첫 타 경감이나 중간 차단이 있으면 실제 예측 합계를 쓴다.
+        void BossIntent(MonsterEncounter fight, int slot, BossAlly role, BossTell tell)
         {
-            var uv=UnityEngine.Sprites.DataUtility.GetOuterUV(icon);
-            panel.SetTexture(IconId,icon.texture);
-            panel.SetVector(TileId,new Vector4(uv.x,uv.y,uv.z-uv.x,uv.w-uv.y));
-            // float right=value.Length switch {0=>0,1=>22,2=>30,_=>42};
-            // HudLayout.Line(text[0],95,18,89-right,18.5f,TextAlignmentOptions.Midline,14);
-            // HudLayout.Line(text[2],182-right,18,Mathf.Max(1,right),20,TextAlignmentOptions.MidlineRight,14);
-            // 긴 행동명과 퍼센트 사이에도 여백 유지
-            const float start=87, end=185;
-            float right=value.Length switch {0=>0,1=>20,2=>29,3 when title.Length>=5=>33,_=>42};
-            float gap=right>0?5:0;
-            HudLayout.Line(text[0],start,18,end-start-right-gap,18.5f,TextAlignmentOptions.Midline,13);
-            HudLayout.Line(text[2],end-right,18,Mathf.Max(1,right),20,TextAlignmentOptions.MidlineRight,14);
-            text[0].text=title;
-            text[2].text=value;
+            var turn = fight.Boss;
+            var glyph = BossSymbol(turn, role, tell);
+            string title = tell.Short, value = tell.Value, when = "이번턴";
+            if (tell.Short == "화상")
+            {
+                Intent(glyph, title, value, "이번턴");
+                return;
+            }
+            if (turn.Sleeps(slot, fight.Condition(0)))
+            {
+                Intent(BattleMark.Stop, "행동 불가", "", "");
+                return;
+            }
+            Aiming = tell.Short == "조준";
+            if (Aiming)
+            {
+                Intent(BattleMark.Target, "조준", "", "준비중");
+                return;
+            }
+            int hits = 1;
+            switch (role)
+            {
+                case BossAlly.FireEgg:
+                case BossAlly.AshEgg: when = "다음턴"; value = ""; break;
+                case BossAlly.Flame: title = "증폭"; break;
+                case BossAlly.Scale: when = "다음턴"; title = "방어"; value = ""; break;
+                case BossAlly.Ash: when = "다음턴"; value = "+" + value; break;
+                case BossAlly.Roth: title = "찌르기"; glyph = BattleMark.Spear; break;
+                case BossAlly.Bram:
+                case BossAlly.GreatEcho: title = "낙하"; break;
+                case BossAlly.LanceEcho: title = "투창"; break;
+                case BossAlly.Ethan: hits = 2; break;
+                case BossAlly.BladeEcho:
+                    hits = turn.Following(slot, 0, false) < 0 ? 1 : 2;
+                    if (turn.Direct == 0) { title = "대기"; value = ""; }
+                    break;
+                case BossAlly.Ine:
+                case BossAlly.StaffEcho:
+                    if (value == "0") { title = "회복 대기"; value = ""; }
+                    break;
+                case BossAlly.None when turn.Move == BossMove.Rain && turn.Rain > 0:
+                    title = "불비";
+                    hits = turn.Rain;
+                    break;
+                case BossAlly.None when turn.Move == BossMove.Altar:
+                    title = "브레스";
+                    break;
+                case BossAlly.None when turn.Bern && turn.Move != BossMove.Rally:
+                    if (turn.Arm == BernArm.Staff && value == "0")
+                    {
+                        title = "마나 감시"; value = ""; glyph = BattleMark.Mana;
+                    }
+                    else if (turn.Arm == BernArm.Sword && turn.Move != BossMove.Draw)
+                    {
+                        title = "베기";
+                        hits = 2;
+                    }
+                    break;
+            }
+            if (hits > 1 && int.TryParse(value, out int total) && total > 0 && total % hits == 0 &&
+                fight.EqualHits(slot))
+                value = $"{total / hits}×{hits}";
+            Intent(glyph, title, value, when);
+        }
+
+        BattleMark BossSymbol(BossTurn turn,BossAlly role,BossTell tell)
+        {
+            if (tell.Short=="화상") return BattleMark.Burn;
+            if (tell.Short=="방어") return BattleMark.Defense;
+            if (tell.Short?.StartsWith("강화")==true) return BattleMark.Power;
+            if (tell.Short?.StartsWith("공격")==true) return BattleMark.Sword;
+            if (tell.Short is "지휘 중단" or "토템 파괴") return BattleMark.Stop;
+            if (role!=BossAlly.None) return role switch
+            {
+                BossAlly.Flower => BattleMark.Flower,
+                BossAlly.Spines => BattleMark.Vine,
+                BossAlly.FireEgg or BossAlly.AshEgg => BattleMark.Egg,
+                BossAlly.Ember or BossAlly.Flame => BattleMark.Burn,
+                BossAlly.Ash => BattleMark.Shield,
+                BossAlly.Scale => BattleMark.Defense,
+                BossAlly.Thorn => BattleMark.Vine,
+                BossAlly.Roth or BossAlly.LanceEcho => BattleMark.Spear,
+                BossAlly.GreatEcho or BossAlly.Bram => BattleMark.Heavy,
+                BossAlly.StaffEcho or BossAlly.Ine => BattleMark.Heal,
+                _ => BattleMark.Sword
+            };
+            return turn.Move switch
+            {
+                BossMove.Grove or BossMove.Rally => BattleMark.Allies,
+                BossMove.Sap => BattleMark.Flower,
+                BossMove.Roots when !turn.Cut => BattleMark.Vine,
+                BossMove.Dive or BossMove.Slam or BossMove.Gate or BossMove.Prayer or BossMove.Overlap => BattleMark.Heavy,
+                BossMove.Rush or BossMove.Memory or BossMove.Brand => BattleMark.Spear,
+                BossMove.Kindle or BossMove.Watch or BossMove.Muster => BattleMark.Staff,
+                BossMove.Quake or BossMove.Heat => BattleMark.Burst,
+                BossMove.Bark => turn.Direct<2 ? BattleMark.Defense : BattleMark.Broken,
+                BossMove.Drain => BattleMark.Drain,
+                BossMove.Nest => BattleMark.Egg,
+                BossMove.Altar => BattleMark.Burn,
+                BossMove.Wing => BattleMark.Wing,
+                BossMove.Mirror => turn.Direct==0 ? BattleMark.Mirror : BattleMark.Broken,
+                BossMove.Rain => turn.Rain==0 ? BattleMark.Stop : BattleMark.Orb,
+                BossMove.Eclipse => BattleMark.Mana,
+                _ => tell.Icon==art.heal ? BattleMark.Heal : tell.Icon==art.shield ? BattleMark.Defense :
+                    tell.Icon==art.staff ? BattleMark.Staff : tell.Icon==art.sword ? BattleMark.Sword : BattleMark.Next
+            };
+        }
+
+        void Intent(BattleMark symbol, string title, string value="", string timing="이번턴")
+        {
+            Symbol = symbol;
+            Rect uv = BattleMarkStrip.Tile(symbol);
+            panel.SetVector(TileId,new Vector4(uv.x,uv.y,uv.width,uv.height));
+            var tone = symbol switch
+            {
+                BattleMark.Shield or BattleMark.Defense => new Color32(170,218,255,255),
+                BattleMark.Stun or BattleMark.Target or BattleMark.Charge => BattleIntentView.Stunned,
+                BattleMark.Heal or BattleMark.Stop or BattleMark.Allies or BattleMark.Escort => BattleIntentView.Positive,
+                BattleMark.Mirror or BattleMark.Heavy or BattleMark.Taunt => new Color32(255,172,142,255),
+                _ => new Color32(255,239,215,255)
+            };
+            text[0].color = text[2].color = tone;
+            text[1].color = timing=="다음턴" ? new Color32(153,222,255,255) :
+                timing=="준비중" ? BattleIntentView.Positive : new Color32(238,204,164,255);
+            Rows.Caption(timing,title ?? "",value ?? "",true);
         }
 
         public void Release()
         {
-            if(frame)Compact(false);
-            if(text[4]){
-                Predict(0,false);
-                text[4].richText=originalRichText;
+            if (Rows.Marks) Rows.Marks.gameObject.SetActive(false);
+            if (text[4])
+            {
+                text[4].OnPreRenderText -= PositionHealth;
+                text[4].richText = originalRichText;
+                text[4].margin = Vector4.zero;
             }
-            if(frame && frame.material==panel)frame.material=null;
+            if (frame && frame.material == panel)
+            {
+                frame.material = null;
+                frame.sprite = widget.EnemyLayout?.sprite;
+                for (int i = 0; i < 5; i++) text[i].enabled = true;
+            }
+            if (healthInk)
+            {
+                if (text[4] && text[4].fontSharedMaterial == healthInk)
+                {
+                    text[4].fontSharedMaterial = labelSource;
+                    text[4].UpdateMeshPadding();
+                }
+                Object.Destroy(healthInk);
+            }
             Object.Destroy(panel);
         }
     }

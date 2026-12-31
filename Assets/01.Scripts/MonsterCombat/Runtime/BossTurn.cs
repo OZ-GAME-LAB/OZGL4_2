@@ -7,13 +7,15 @@ namespace OZGL4.Monsters
     internal enum BossMove
     {
         None, Grove, Sap, Roots, Pitch, Slam, Fog, Bark, Drain,
-        Nest, Altar, Dive, Wing, Mirror, Heat, Rain, Eclipse, Quake
+        Nest, Altar, Dive, Wing, Mirror, Heat, Rain, Eclipse, Quake,
+        TwinCut, Rush, Gate, Kindle, Falling, Memory, Watch, Prayer, Draw, Overlap, Muster, Brand, Rally
     }
 
     internal enum BossAlly
     {
         None, Bud, Thorn, Shell, Flower, Spines,
-        FireEgg, AshEgg, Ember, Ash, Flame, Scale, Fireball
+        FireEgg, AshEgg, Ember, Ash, Flame, Scale, Fireball,
+        BladeEcho, LanceEcho, GreatEcho, StaffEcho, Ethan, Roth, Bram, Ine
     }
 
     internal static class BossNames
@@ -27,7 +29,14 @@ namespace OZGL4.Monsters
             BossMove.Nest => "쌍둥이 알", BossMove.Altar => "흑요 제단",
             BossMove.Dive => "급강하", BossMove.Wing => "날개 후려치기",
             BossMove.Mirror => "거울 날개", BossMove.Heat => "달아오른 역린",
-            BossMove.Rain => "불비", BossMove.Eclipse => "검은 일식", _ => ""
+            BossMove.Rain => "불비", BossMove.Eclipse => "검은 일식",
+            BossMove.TwinCut => "두 번 베기", BossMove.Rush => "방패 돌진",
+            BossMove.Gate => "성문 가르기", BossMove.Kindle => "혼불 점화",
+            BossMove.Falling => "뒤따르는 대검", BossMove.Memory => "칼의 기억",
+            BossMove.Watch => "망루의 창", BossMove.Prayer => "진혼의 기도",
+            BossMove.Draw => "방패 속 발도", BossMove.Overlap => "포개진 칼날",
+            BossMove.Muster => "마지막 점호", BossMove.Brand => "낙인의 돌격",
+            BossMove.Rally => "기사단 집결", _ => ""
         };
 
         internal static string Name(this BossAlly ally) => ally switch
@@ -37,13 +46,17 @@ namespace OZGL4.Monsters
             BossAlly.FireEgg => "불씨 알", BossAlly.AshEgg => "잿빛 알",
             BossAlly.Ember => "불씨용", BossAlly.Ash => "잿빛용",
             BossAlly.Fireball => "불덩이",
-            BossAlly.Flame => "화염 제단", BossAlly.Scale => "비늘 제단", _ => ""
+            BossAlly.Flame => "화염 제단", BossAlly.Scale => "비늘 제단",
+            BossAlly.BladeEcho => "장검의 잔영", BossAlly.LanceEcho => "망루의 창",
+            BossAlly.GreatEcho => "대검의 잔영", BossAlly.StaffEcho => "기도의 지팡이",
+            BossAlly.Ethan => "에단의 장검", BossAlly.Roth => "로트의 창과 방패",
+            BossAlly.Bram => "브람의 대검", BossAlly.Ine => "이네의 지팡이", _ => ""
         };
     }
 
     // Only value fields and an immutable identity for the first piece of gear.
     // The targeting forecast works on an independent copy of this same turn.
-    internal sealed class BossTurn
+    internal sealed partial class BossTurn
     {
         // Companion HP is per target. Only attack values scale with the run.
         internal static int Health(BossAlly role) => role switch
@@ -57,13 +70,17 @@ namespace OZGL4.Monsters
             BossAlly.Fireball => 5,
             BossAlly.Flame => 10,
             BossAlly.Scale => 8,
+            BossAlly.Ethan => 5, BossAlly.Roth => 8, BossAlly.Bram => 12, BossAlly.Ine => 7,
+            _ when role.IsEcho() => 1,
             _ => 4
         };
 
         internal static int Attack(BossAlly role) => role switch
         {
             BossAlly.Bud => 2, BossAlly.Thorn => 3, BossAlly.Shell => 4,
-            BossAlly.Ember => 8, BossAlly.Spines => 6, _ => 0
+            BossAlly.Ember => 8, BossAlly.Spines => 6,
+            BossAlly.Ethan or BossAlly.Roth or BossAlly.BladeEcho => 4, BossAlly.Bram => 18,
+            BossAlly.GreatEcho or BossAlly.LanceEcho => 12, _ => 0
         };
 
         internal static int Protection(BossAlly role) =>
@@ -138,8 +155,8 @@ namespace OZGL4.Monsters
         internal bool Hidden => Move == BossMove.Fog && !Revealed;
         internal bool ReplacesAction => Move is not (BossMove.None or BossMove.Fog or BossMove.Heat);
         internal bool Spawns => Move is BossMove.Grove or BossMove.Sap or BossMove.Nest or BossMove.Altar;
-        internal bool HasTargets => Left != BossAlly.None || Right != BossAlly.None || Middle != BossAlly.None;
-        internal BossAlly Role(int slot) => slot switch { 1 => Left, 2 => Right, 3 => Middle, _ => BossAlly.None };
+        internal bool HasTargets => Left != BossAlly.None || Right != BossAlly.None || Middle != BossAlly.None || Fourth != BossAlly.None;
+        internal BossAlly Role(int slot) => slot switch { 1 => Left, 2 => Right, 3 => Middle, 4 => Fourth, _ => BossAlly.None };
         internal bool Alive(int slot) => Role(slot) != BossAlly.None && (cleared & (1 << slot)) == 0;
         internal bool ExtraStrike => (Alive(1) && Left is BossAlly.FireEgg or BossAlly.Ember) ||
                                      (Alive(1) && Left == BossAlly.Bud) ||
@@ -223,6 +240,7 @@ namespace OZGL4.Monsters
                 first = item;
                 HeatedHit = direct;
             }
+            if (Bern) Remember(item, direct);
             Gear++;
             if (Move == BossMove.Roots)
             {
@@ -236,7 +254,7 @@ namespace OZGL4.Monsters
         internal (int hurt, int heal, int block, int stagger) Collect(int outOfHealth)
         {
             int hurt = 0, heal = 0, block = 0, stagger = 0;
-            for (int i = 1; i <= 3; i++)
+            for (int i = 1; i <= 4; i++)
             {
                 if ((outOfHealth & (1 << i)) == 0) continue;
                 switch (Break(i))

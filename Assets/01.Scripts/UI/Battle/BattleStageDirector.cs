@@ -23,6 +23,9 @@ namespace GameLab.UI
         BattleDemo demo;
         ChaTierView actors;
         StageLightingSettings active;
+        StageLightingSettings returnStage;
+        BattleStageSet.Layout returnLayout;
+        BernKnight knight;
         BattleStageSet.Layout layout;
         BattleStageSet.MonsterLook look;
         float framing, lift;
@@ -32,6 +35,47 @@ namespace GameLab.UI
 #if UNITY_EDITOR
         BattleStageTuner tuner;
 #endif
+        float trialFov, trialAspect, trialRange;
+        Vector3 trialPivot;
+        Quaternion trialRotation;
+
+        // 테스트 전투와 베른의 폐예배당은 좁은 화면에서도 무기 끝까지 들어오게 한다.
+        void FrameTrial()
+        {
+            trialAspect = view.aspect;
+            const float reference = 16f / 9f;
+            view.fieldOfView = trialAspect > 0 && trialAspect < reference
+                ? Camera.HorizontalToVerticalFieldOfView(
+                    Camera.VerticalToHorizontalFieldOfView(trialFov, reference), trialAspect)
+                : trialFov;
+            // 세로가 길거나 양옆이 넓으면 지형 바깥이 보인다. 전투 중심은 두고 위에서 조금 더 내려다본다.
+            float tilt = Mathf.Max(.814f * (view.fieldOfView - trialFov),
+                3.34f * Mathf.InverseLerp(1.89f, 2.34f, trialAspect));
+            PoseTrial(Mathf.Min(tilt, 10));
+        }
+
+        void PoseTrial(float tilt)
+        {
+            var facing = trialRotation * Quaternion.Euler(tilt, 0, 0);
+            view.transform.SetPositionAndRotation(trialPivot - facing * Vector3.forward * trialRange, facing);
+        }
+
+        void Update()
+        {
+            if (trialFov <= 0 || !view) return;
+            if (!demo.IsTrial && !knight) ResetFraming();
+            else if (!Mathf.Approximately(trialAspect, view.aspect)) FrameTrial();
+        }
+
+        void ResetFraming()
+        {
+            if (trialFov > 0 && view)
+            {
+                view.fieldOfView = trialFov;
+                PoseTrial(0);
+            }
+            trialFov = 0;
+        }
 
         void Awake()
         {
@@ -56,6 +100,7 @@ namespace GameLab.UI
 
         void End(bool _)
         {
+            if (returnStage) RestoreSanctuary();
             if (fillLight) fillLight.enabled = false;
             if (rimLight) rimLight.enabled = false;
         }
@@ -63,6 +108,10 @@ namespace GameLab.UI
         void Begin(BattleController battle)
         {
             var setup = battle.Setup;
+            RestoreSanctuary();
+            if (demo.Stage.Spawned.Count == 1 && demo.Stage.Spawned[0].MonsterId == BernPattern.Id &&
+                demo.Stage.Spawned[0].Unit)
+                demo.Stage.Spawned[0].Unit.TryGetComponent(out knight);
             (look, framing, lift) = setup.Grade switch
             {
                 // 큰 적은 덜 당기고, 중간 보스는 명패 아래로 머리가 보이도록 시선을 높인다.
@@ -72,6 +121,14 @@ namespace GameLab.UI
                 _ when setup.Round >= catalog.tierTwoStart => (stages.tierTwo, .82f, 0f),
                 _ => (stages.tierOne, 1f, 0f)
             };
+            if (knight)
+            {
+                look.scale = 1.29f;
+                look.fill = 1.54f;
+                look.rim = 2.13f;
+                look.radius = 1.13f;
+                look.offset = Vector2.zero;
+            }
             // 배경·지형에 보조광이 번지지 않도록 렌더링 레이어 분리
             uint layer = (uint)fillLight.renderingLayerMask;
             bool isolated = GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp &&
@@ -88,8 +145,11 @@ namespace GameLab.UI
                 spawn.Instance.transform.localScale *= look.scale;
                 if (!isolated) continue;
                 spawn.Instance.GetComponentsInChildren(true, skins);
+                // 단풍과 풀잎에는 캐릭터 전용 테두리 조명을 얹지 않는다.
+                var canopy = spawn.Instance.TryGetComponent<TreantGrowth>(out var tree) ? tree.leaves : null;
                 foreach (var skin in skins)
                 {
+                    if (skin == canopy) continue;
                     skin.renderingLayerMask |= layer;
                     if (!stages.darkArmor || skin.sharedMaterial != stages.darkArmor) continue;
                     // 흑기사 갑옷만 보정. 방패와 공용 원본은 유지
@@ -109,9 +169,42 @@ namespace GameLab.UI
                 Place(ring != null && ring.prefab ? ring : stages.For(setup.Round));
                 return;
             }
+            if (demo.IsTrial || knight)
+            {
+                if (knight && knight.sanctuary)
+                {
+                    // 같은 폐예배당을 쓰는 일반 전투의 조명과 배치를 그대로 보관한다.
+                    returnStage = active;
+                    returnLayout = layout;
+                    Place(stages.regular[2].WithPrefab(knight.sanctuary));
+                    if (active.TryGetComponent<BernChapel>(out var chapel))
+                        chapel.Enter(knight, actors.player, hud.GetComponentInParent<UiRoot>(true));
+                }
+                else Place(stages.For(5));
+                return;
+            }
             Place(TryGetComponent<BattleSceneryBinding>(out var binding) && binding.enabled
                 ? BattleBackdrops.Choose(stages, binding.map, setup.Grade, setup.Round)
                 : stages.For(setup.Round));
+        }
+
+        internal void RestoreSanctuary()
+        {
+            knight = null;
+            if (!returnStage) return;
+            ResetFraming();
+            if (active && active != returnStage)
+            {
+                active.gameObject.SetActive(false);
+                Destroy(active.gameObject);
+            }
+            (active, layout) = (returnStage, returnLayout);
+            returnStage = null;
+            returnLayout = null;
+            active.gameObject.SetActive(true);
+            actors.ground = active.GetComponentInChildren<Terrain>().transform;
+            if (fillLight) fillLight.enabled = false;
+            if (rimLight) rimLight.enabled = false;
         }
 
         void Place(BattleStageSet.Layout next)
@@ -122,7 +215,7 @@ namespace GameLab.UI
             if (next != layout)
             {
                 active.gameObject.SetActive(false);
-                Destroy(active.gameObject);
+                if (active != returnStage) Destroy(active.gameObject);
                 active = Instantiate(next.prefab, next.origin, Quaternion.identity);
                 layout = next;
             }
@@ -137,8 +230,28 @@ namespace GameLab.UI
             // 투기장의 낮은 시점에서도 보스 머리 위에 명패가 들어갈 자리를 둔다.
             if (ring && demo.Battle.Setup.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss)
                 frame.rise += .65f;
+            // 가장 큰 손날과 높이 든 수액 팔 위로도 이름과 행동이 한 줄에 들어가도록 한다.
+            if (demo.IsTrial || knight)
+            {
+                frame.rise += .65f;
+                frame.range += .56f;
+                if (demo.Stage.Spawned.Count == 3) frame.pan += .57f;
+            }
+            if (knight)
+            {
+                frame.rise -= .41f;
+                frame.pan -= .36f;
+            }
             frame.range += extra * 1.64f;
             frame.Frame(view, frame.range);
+            trialFov = demo.IsTrial || knight ? frame.fov : 0;
+            if (trialFov > 0)
+            {
+                trialRotation = view.transform.rotation;
+                trialRange = frame.range;
+                trialPivot = view.transform.position + view.transform.forward * trialRange;
+                FrameTrial();
+            }
 
             Vector3 Point(Vector2 at, float height)
             {
@@ -165,7 +278,13 @@ namespace GameLab.UI
                     2 => layout.Offset((i - .5f) * .86f, .6f),
                     _ => layout.Offset((i - 1) * .5f, .5f)
                 };
-                var position = Point(frame.Slot(group.Count, i) + spread * extra, .88f);
+                var spot = frame.Slot(group.Count, i) + spread * extra;
+                if (demo.IsTrial && group.Count > 1)
+                {
+                    float lane = i - .5f * (group.Count - 1);
+                    spot += frame.Offset(lane * (group.Count == 2 ? .39f : .05f), lane * .20f);
+                }
+                var position = Point(spot, .88f);
                 group[i].Instance.transform.parent.position = position;
                 center += position;
             }

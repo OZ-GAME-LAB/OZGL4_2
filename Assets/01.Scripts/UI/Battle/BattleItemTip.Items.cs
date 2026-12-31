@@ -193,21 +193,21 @@ namespace GameLab.UI
         {
             if(current>0)
             {
-                Metric("방어도",(current+total).ToString());
+                Metric("보호막",(current+total).ToString());
                 baseName="현재";
                 startValue=current.ToString();
                 bonusName="획득량";
                 bonusValue=Delta(total);
-                if(total!=basis || gems>0)Add(Group.Damage,subject.Record.displayName,"방어도 +"+basis);
+                if(total!=basis || gems>0)Add(Group.Damage,subject.Record.displayName,"보호막 +"+basis);
             }
             else
             {
-                Metric("획득 방어도","+"+total);
+                Metric("획득 보호막","+"+total);
                 if(total!=basis)
                 {
                     baseName="기본";
                     startValue=basis.ToString();
-                    bonusName=total<basis?"감소량":"추가 방어도";
+                    bonusName=total<basis?"감소량":"추가 보호막";
                     bonusValue=Delta(total-basis);
                 }
             }
@@ -217,7 +217,7 @@ namespace GameLab.UI
                 12010=>"잔열",12007 when rest==subject.Record.value=>"방패 연계",
                 12001 when rest<0=>"반복 사용",_=>"전투 효과"
             };
-            Add(Group.Damage,name,"방어도 "+Delta(rest));
+            Add(Group.Damage,name,"보호막 "+Delta(rest));
         }
         internal void Cut(BagItem cut,Sprite icon)
         {
@@ -232,7 +232,7 @@ namespace GameLab.UI
         };
         internal static string MealBonus(int index)=>index switch
         {
-            0=>"피해 +1",1=>"피해 +3",2=>"방어도 +3",3=>"그로기 +2",_=>"약화 2 · 1턴"
+            0=>"피해 +1",1=>"피해 +3",2=>"보호막 +3",3=>"그로기 +2",_=>"약화 2 · 1턴"
         };
 
         internal static string Chance(int denominator)=>(100m/denominator).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)+"%";
@@ -270,7 +270,7 @@ namespace GameLab.UI
                 13024=>(Group.Damage,"피해 +3"),
                 ItemLinks.PrismId=>(Group.Other,"화살 방향 전환"),
                 _ when d.Effect==EffectKey.WedgeAmber=>(Group.Stagger,"그로기 +"+amount),
-                _ when d.Effect==EffectKey.RowBlockBonus=>(Group.Damage,"방어도 +"+amount),
+                _ when d.Effect==EffectKey.RowBlockBonus=>(Group.Damage,"보호막 +"+amount),
                 _=>(Group.Damage,"피해 +"+amount)
             };
             if(!nested && group==Group.Damage && d.Effect!=EffectKey.RowBlockBonus)

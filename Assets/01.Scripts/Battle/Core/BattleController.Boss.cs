@@ -18,7 +18,8 @@ namespace OZGL4.BattleCore
             {
                 var spec = source.Companion(i);
                 if (i == enemies.Count) enemies.Add(new EnemyState(spec));
-                else if (enemies[i].MonsterId != spec.MonsterId || source.Boss.Role(i) == BossAlly.Fireball)
+                else if (enemies[i].MonsterId != spec.MonsterId || source.Boss.Role(i) == BossAlly.Fireball ||
+                    source.Boss.Bern && source.Boss.Alive(i) && !source.Boss.KeepsArm(i))
                     enemies[i] = new EnemyState(spec);
                 enemies[i].SetHp(source.UnitAt(i).CurrentHp);
             }

@@ -7,17 +7,17 @@ namespace OZGL4.BattleCore
     public sealed partial class BattlePack
     {
         BagItem[] GemsAt(int id, BagItem source) => bag.Items
-            .Where(g => g.Record.id == id && !freshGems.Contains(g) && ItemLinks.Contact(g,source)).ToArray();
+            .Where(g => g.Record.id == id && !BoundByTree(g) && !freshGems.Contains(g) && ItemLinks.Contact(g,source)).ToArray();
 
         BagItem OpalFor(BagItem item) => item != forge.opalSource && ItemLinks.Direct(item) && !item.Awakened
-            ? forge.opals?.FirstOrDefault(g => ItemLinks.Diagonal(g,item)) : null;
+            ? forge.opals?.FirstOrDefault(g => !BoundByTree(g) && ItemLinks.Diagonal(g,item)) : null;
         BagItem JadeFor(BagItem item) => ItemLinks.CanStagger(item)
-            ? forge.jade?.FirstOrDefault(g => ItemLinks.Aligned(g,item,true)) : null;
-        BagItem CitrineFor(BagItem item) => forge.citrine?.FirstOrDefault(g => ItemLinks.Touches(g,item));
-        BagItem BloodFor(BagItem item) => forge.bloodGem != null && ItemLinks.Across(forge.bloodGem,forge.bloodSource,item)
+            ? forge.jade?.FirstOrDefault(g => !BoundByTree(g) && ItemLinks.Aligned(g,item,true)) : null;
+        BagItem CitrineFor(BagItem item) => forge.citrine?.FirstOrDefault(g => !BoundByTree(g) && ItemLinks.Touches(g,item));
+        BagItem BloodFor(BagItem item) => forge.bloodGem != null && !BoundByTree(forge.bloodGem) && ItemLinks.Across(forge.bloodGem,forge.bloodSource,item)
             ? forge.bloodGem : null;
 
-        internal bool Charged(BagItem gem) => gem.Record.id switch
+        internal bool Charged(BagItem gem) => !BoundByTree(gem) && gem.Record.id switch
         {
             13015 => forge.opals?.Contains(gem) == true,
             13016 => forge.jade?.Contains(gem) == true,
@@ -101,7 +101,7 @@ namespace OZGL4.BattleCore
             }
             if (echo >= 2 && !ItemLinks.LeavesEcho(item) && forge.moon == null)
             {
-                forge.moon = bag.Items.FirstOrDefault(g => g.Record.id == 13019 && ItemLinks.Aligned(g,item,true));
+                forge.moon = bag.Items.FirstOrDefault(g => g.Record.id == 13019 && !BoundByTree(g) && ItemLinks.Aligned(g,item,true));
                 if (forge.moon != null) links.Add(forge.moon);
             }
             if (rage < 2) return;

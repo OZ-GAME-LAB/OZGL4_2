@@ -7,11 +7,17 @@ Shader "GameLab/UI/Details"
         _Crop ("Sprite rectangle",Vector)=(0,0,1,1)
         _Icon ("Intent",2D)="white"{}
         _Tile ("Atlas",Vector)=(0,0,1,1)
+        _Barrier ("Shield", Float) = 0
+        _BarrierLight ("Shield edge", Float) = 0
         _Health ("Current HP",Float)=1
         _Peril ("Low health and pulse",Vector)=(0,0,0,0)
         _Loss ("Predicted loss",Float)=0
         _Preview ("Prediction",Vector)=(0,0,0,0)
         _Stagger ("Stagger",Vector)=(0,0,0,0)
+        _Readout ("Plate and tab",Vector)=(152,63,15,84)
+        _Tracks ("HP and stagger",Vector)=(37,14,5,4)
+        _Signal ("Timing and intent",Vector)=(41,60,19,19)
+        _Choice ("Focus",Vector)=(0,1,0,0)
         _Recoil ("Feedback",Vector)=(1,1,0,1)
         _StencilComp ("Stencil comparison", Float)=8
         _Stencil ("Stencil", Float)=0
@@ -50,96 +56,7 @@ Shader "GameLab/UI/Details"
             }
             float4 _Tile;
           #if defined(DETAIL_LIFE) || defined(DETAIL_MONSTER)
-            float4 _Recoil; // last HP fraction, impact age, prior stagger fraction, stagger age
-            float _Health;
-            half3 polish(half3 displayRGB){
-              #ifdef UNITY_COLORSPACE_GAMMA
-                return saturate(displayRGB);
-              #else
-                return GammaToLinearSpace(saturate(displayRGB));
-              #endif
-            }
-            float softLight(float d){return exp2(-d*d);}
-            // u is the distance along the true gauge. y is -1 at the lower rim,
-            // +1 at the upper rim. The residual trail is never filled life.
-            half3 enamel(float u,float y,float across,float enemy) {
-                float v=saturate(y*.5+.5);
-                float old=_Recoil.x,age=_Recoil.y;
-                float fresh=1-smoothstep(.06,.96,age);
-                float extent=abs(old-_Health)*across;
-                float strength=saturate(extent/54);
-                float healed=step(old,_Health);
-                float f=u*across;
-                float px=max(.55,fwidth(f));
-                float edge=(_Health-u)*across;
-                float change=1-smoothstep(.47,.87,age);
-                float live=saturate(.5+edge/px)*step(.00001,_Health);
-                float core=.34+.5*v+.095*sin(3.14159*v);
-                float top=softLight((y-.68)*7.6);
-                float foot=softLight((y+.74)*8);
-                float fold=1-smoothstep(-.14,.19,y-.19);
-                float cut=abs(frac(u*10-.035*y)-.5);
-                float facet=sin(u*14+v*2.2)*.035;
-                float facetEdge=saturate((cut*2-abs(y))*5+.5);
-                float back=step(.5,frac(u*10-.035*y));
-                float bevel=(.038+.08*back)*facetEdge-.052;
-                float shade=lerp(facet, .08*(1-cut*3.2)+.048*step(.24,cut)+bevel,_Cut);
-                half3 ruby=lerp(half3(.38,.037,.08),half3(1,.32,.13),saturate(core+shade-.05*_Cut));
-                ruby.r+=.075+.06*foot;
-                ruby.g+=.047*v;
-                ruby+=_Cut*half3(.012,-.062,.048);
-                ruby+=half3(.030,.025,.015)*enemy;
-                ruby.b+=.028*v;
-                ruby+=half3(.16,.255,.18)*top+half3(.21,.064,.032)*foot;
-                ruby+=half3(.055,.092,.092)*(1-fold);
-                ruby-=half3(.082,.054,.025)*smoothstep(.76,1,abs(y));
-                half3 recess=lerp(half3(.062,.032,.057),half3(.21,.088,.066),saturate(1-v));
-                recess+=half3(.069,.039,.016)*foot;
-                float travel=smoothstep(.07,.72,age);
-                float tip=lerp(old,_Health,travel);
-                float d=f-tip*across;
-                float span=saturate(.5+(min(old,_Health)-u)*-across/px)*saturate(.5+(max(old,_Health)-u)*across/px);
-                float sweep=softLight((d+.9*y)/lerp(3.25,9,strength));
-                float blade=softLight((d+(1-healed)*y*2.5)/max(.85,px));
-                // On loss the darker band contracts into the new edge. On recovery
-                // the new life is immediately real, and only its reflection travels.
-                float residual=span*(1-healed)*change*saturate(.5-d/px);
-                float engraving=smoothstep(.62,.95,cos((f+2.7*y)*.91));
-                float wear=(.13+.2*_Cut)*engraving;
-                half3 lacquer=lerp(half3(.30,.044,.048),half3(.58,.185,.074),v);
-                lacquer+=half3(.11,.096,.062)*top;
-                lacquer*=1-wear;
-                recess=lerp(recess,lacquer,residual*(.88-.24*age));
-                float filament=softLight(y*6.1);
-                float weave=softLight((y-.33*sin(d*.29))*7.2);
-                float bead=saturate(.5*softLight(edge/2.1)+.42*softLight(edge/1.06));
-                ruby=lerp(ruby,half3(1,.80,.41),bead*(.59+.22*_Cut));
-                half3 ink=lerp(recess,ruby,live);
-                float pin=1-smoothstep(.25,.98,abs(frac(u*10+.5)-.5)*across*.10);
-                // The HP cuts stop at the shoulders. Leave the middle ribbon intact
-                // so it cannot read as a second row of stagger counters.
-                float shoulder=lerp(smoothstep(.38,.72,abs(y)),smoothstep(.06,.68,y),enemy);
-                float divisions=1;
-                float nick=pin*divisions*shoulder*step(2,min(f,across-f));
-                ink=lerp(ink,half3(.23,.108,.063),nick*(.88-.1*enemy));
-                float spark=softLight((abs(frac(u*10+.5)-.5)*across*.1-1.1)*1.3);
-                ink+=half3(.33,.25,.16)*spark*nick;
-                float mid=abs(f-across*.5);
-                float notch=saturate(1.45-mid-1.7*(1-y));
-                ink=lerp(ink,half3(1,.852,.53),.84*_Cut*notch);
-                float glint=softLight(edge/7)*softLight(y*2.8);
-                ink+=half3(.18,.133,.089)*glint*step(.0001,_Health)*(.16+.84*live);
-                half3 resting=ink;
-                half3 energy=lerp(half3(1,.54,.18),half3(.42,1,.88),healed);
-                float hit=softLight((age-.10)*8.7);
-                ink+=energy*(span*.23*hit+(.34+.13*_Cut)*sweep*fresh+blade*.47*fresh);
-                ink+=lerp(energy,half3(1,.95,.81),.37)*_Cut*(filament*.58+weave*.34)*change*span;
-                float returnGlow=softLight((age-.59)*5.7);
-                ink+=energy*glint*returnGlow*fresh*(.5+.20*strength);
-                // Preserve a real sliver of red even when just one point remains.
-                float last=saturate((12-_Health*across)/8)*live;
-                return polish(lerp(ink,resting,last*(.78-.12*healed)));
-            }
+            #include "BattleVitals.cginc"
             #ifdef DETAIL_LIFE
             half4 heartStone(float2 uv) {
                 float w=max(_Tile.x,1),h=max(_Tile.y,1);
@@ -201,95 +118,6 @@ Shader "GameLab/UI/Details"
                     jewel=half4(lerp(light,color,cover),max(cover,outside));
                 }
                 return jewel;
-            }
-            #else
-            sampler2D _Icon;
-            float _Loss;
-            float4 _Preview,_Stagger;
-            // Use the plate's existing forecast. A preview is hatched and recedes
-            // on pointer exit. No recoil is inferred from a forecast.
-            half3 projected(float2 p,half3 color){
-                float u=saturate((p.x-30)/140);
-                float width=max(.8,fwidth(p.x));
-                float amount=(u-_Health+_Loss)*140;
-                float trace=saturate(.5+amount/width)*saturate(.5+(_Health-u)*140/width)*_Preview.x;
-                float z=(82.5-p.y)*.125;
-                float mark=smoothstep(-.14,.68,cos((p.x-.55*p.y)*1.09));
-                float sheen=softLight((amount/max(140*_Loss,.001)-_Preview.y)*7.5);
-                float lead=softLight(amount/width)*_Preview.x;
-                half3 honey=lerp(half3(.66,.35,.10),half3(1,.88,.55),saturate(.08+.56*z+.23*mark+.42*sheen));
-                color=lerp(color,polish(honey),trace);
-                return lerp(color,polish(half3(1,.96,.75)),lead);
-            }
-            void groggyTrack(float2 p, inout half4 skin){
-                float2 q=abs(p-float2(100,90.35));
-                float edge=max(max(q.x-70.5,q.y-2.70),q.x+q.y-71.84);
-                float px=max(.62,fwidth(p.x));
-                float u=saturate((p.x-30)/140);
-                float unit=140/max(1,_Stagger.w);
-                float count=u*_Stagger.w;
-                float split=abs(frac(count+.5)-.5)*unit;
-                float v=saturate((90.35-p.y)*.2+.50);
-                float bright=_Stagger.z;
-                float age=_Recoil.w;
-                float dx=(_Stagger.x-count)*unit;
-                float solid=saturate(.5+dx/px)*step(.0001,_Stagger.x);
-                float remaining=(_Stagger.y-count)*unit;
-                float adding=saturate(.5+remaining/px)*step(.001,_Stagger.y);
-                float mark=.5+.5*cos((p.x+.73*p.y)*1.45);
-                float heat=lerp(v,.76*v+.24*step(.32,frac(count)),_Cut);
-                half3 brass=lerp(half3(.36,.19,.085),half3(.92,.7,.38),v);
-                half3 amber=lerp(half3(.79,.39,.05),half3(1,.90,.39),saturate(heat+.14));
-                amber=lerp(amber,half3(1,.965,.64),.58*bright);
-                half3 forecast=lerp(half3(.4,.235,.13),half3(1,.945,.68),.63*mark+.35*v);
-                half3 pit=lerp(half3(.084,.068,.093),half3(.18,.13,.12),1-v);
-                half3 fill=lerp(lerp(pit,forecast,adding),amber,solid);
-                float gap=(1-smoothstep(.15,px*1.02,split))*(.38+.25*_Cut);
-                float window=1-smoothstep(.68,.97,age);
-                // A single spark runs to the filled edge. At the threshold, the
-                // reflection races back over the ten rivets like a struck string.
-                float wave=smoothstep(.20,.85,age);
-                float echo=softLight((dx-140*wave)/(10+7*wave))*bright*window;
-                float beat=softLight((age-.29)*7.5)*window;
-                float fresh=step(_Recoil.z*140-1,u*140)*solid*window;
-                float impact=softLight(dx/3.7)*window+.65*fresh*beat;
-                float shine=echo+impact+bright*beat*.37;
-                fill=lerp(fill,half3(.122,.059,.024),gap*(1-.87*saturate(shine)));
-                fill=lerp(fill,half3(1,.99,.86),saturate(shine));
-                float inset=smoothstep(.00,1.02,-edge);
-                half3 rail=lerp(brass,fill,inset);
-                rail+=half3(.17,.18,.23)*shine;
-                float rim=saturate(.58-edge);
-                float shadow=saturate(1.67-edge);
-                skin.rgb=lerp(skin.rgb,polish(half3(.101,.038,.027)),shadow);
-                skin.rgb=lerp(skin.rgb,polish(rail),rim);
-                float glitter=saturate((.66*impact+.72*echo)*softLight(q.y*.26));
-                skin.rgb=lerp(skin.rgb,polish(half3(1,.847,.46)),glitter*(1-rim));
-                skin.a=max(skin.a,max(.96*shadow,glitter));
-            }
-            half4 enemyPlate(float2 uv){
-                float2 p=float2(uv.x,1-uv.y)*float2(200,102);
-                if(p.y<45&&p.x>61&&p.x<156)
-                    uv.x=lerp(97,156,(p.x-61)/95)/200;
-                half4 skin=tex2D(_MainTex,uv);
-                float2 local=(p-float2(55,13))/28;
-                half4 icon=tex2D(_Icon,_Tile.xy+float2(local.x,1-local.y)*_Tile.zw);
-                if(all(local>=0)&&all(local<=1))skin.rgb=lerp(skin.rgb,icon.rgb,icon.a);
-                UNITY_BRANCH if(p.y>=74.5&&p.y<=82.5&&p.x>=29.5&&p.x<=170.5) {
-                    float t=saturate((p.x-30)/140);
-                    half3 stone=enamel(t,(78.5-p.y)/4,140,1);
-                    if(_Loss>.00001)stone=projected(p,stone);
-                    // Follow the existing brass sockets instead of painting over
-                    // the original rounded corners of the two plate variants.
-                    float dx=max(abs(p.x-100)-66.15,0);
-                    float roundness=length(float2(dx,p.y-78.5))-4.01;
-                    float face=saturate(.57-roundness/max(.70,fwidth(p.x)));
-                    half3 bevel=skin.rgb*lerp(.14,1,step(.985,_Health));
-                    skin.rgb=lerp(bevel,stone,face);
-                }
-                UNITY_BRANCH if(_Stagger.w>0&&p.y>84.5&&p.y<96.5&&abs(p.x-100)<74)
-                    groggyTrack(p,skin);
-                return skin;
             }
             #endif
             #endif

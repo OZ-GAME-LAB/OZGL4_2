@@ -483,10 +483,11 @@ namespace GameLab.UI
             if(!Show.root.Dragging && !InFlight && (linkHold<=0 || HoldingBow))
                 HighlightLinks(Expanding?null:item??Selected,item!=null);
             if(item==null || Expanding || InFlight || Show.root.Dragging || Show.root.HasModal){Show.tooltip.Hide();return;}
-            string context=Reward && IndexOf(arrangement.Offers,item)>=0?"전리품":"내 물건";
+            bool offer=Reward && IndexOf(arrangement.Offers,item)>=0;
+            string context=offer?"전리품":"내 물건";
             bool bow = item.Record.Effect == EffectKey.WindBow;
             Show.tooltip.InspectItem(Show.root,view.entry,context,(RectTransform)view.transform,
-                bowCells:bow ? ItemLinks.Shot(Model,item).open : -1, bowGrid:bow ? Grid.content : null,
+                bowCells:bow ? ItemLinks.Shot(Model,item).open : -1, bowGrid:bow || !offer ? Grid.content : null,
                 bag:Model,library:library);
         }
 
@@ -723,7 +724,7 @@ namespace GameLab.UI
             }
             turnText.text=Target.Health==0 || Target.Enemy==0?"다시 연습":"다음 턴";
             foreach(var s in samples)s.button.interactable=!Expanding;
-            stats.text=$"{Target.Turn}턴     체력 {Target.Health} / {PracticeTarget.MaxHealth}     방어 {Target.Block}     적 체력 {Target.Enemy} / {PracticeTarget.MaxEnemy}";
+            stats.text=$"{Target.Turn}턴     체력 {Target.Health} / {PracticeTarget.MaxHealth}     보호막 {Target.Block}     적 체력 {Target.Enemy} / {PracticeTarget.MaxEnemy}";
             if(Target.Weaken>0)stats.text+="   약화 "+Target.Weaken;
             if(Target.Burn>0)stats.text+="   지속 "+Target.Burn;
             if(Target.Boost>0)stats.text+="   강화 "+Target.Boost;

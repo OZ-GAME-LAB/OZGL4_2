@@ -7,6 +7,7 @@ namespace OZGL4.Monsters
     public sealed partial class MonsterEncounter
     {
         // 12/18 전찬우 수정 · 방어 전 피해 예측 · AI 확인 시 사용자에게 변경 안내
+        internal TreantTurn Trees => battle.Trees;
         internal int IncomingDamage => Finished?0:battle.Incoming();
         internal MonsterCondition Condition(int slot) =>
             slot>=0 && slot<slots.Length ? battle.Conditions[slot] : null;
@@ -95,7 +96,7 @@ namespace OZGL4.Monsters
             if (Finished || Condition(slot)==null || slots[slot].Unit.IsDead || amount<=0) return 0;
             // return slots[slot].Unit.TakeDamage(Condition(slot).Exposed ? amount*3/2 : amount);
             int power = ExtraPower(amount, Condition(slot).Exposed);
-            return slots[slot].Unit.TakeDamage(Boss?.Absorb(slot, power, true) ?? power);
+            return slots[slot].Unit.TakeDamage(Boss?.Absorb(slot, power, true) ?? Trees?.Absorb(slot, power, true, false) ?? power);
         }
     }
 }

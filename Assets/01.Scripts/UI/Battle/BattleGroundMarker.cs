@@ -14,6 +14,7 @@ namespace GameLab.UI
         static readonly int Onset = Shader.PropertyToID("_Onset");
         Terrain floor;
         Transform unit, facing;
+        TreantGrowth tree;
         Vector3 last;
         BattleStageSet.MonsterLook look;
 
@@ -50,6 +51,7 @@ namespace GameLab.UI
         {
             unit = facing = null;
             companion = null;
+            tree = null;
         }
 
         public void Draw(Camera view, Transform feet)
@@ -60,6 +62,7 @@ namespace GameLab.UI
             {
                 unit = feet;
                 feet.TryGetComponent(out companion);
+                feet.TryGetComponent(out tree);
                 facing = feet.TryGetComponent<MonsterAppearance>(out var body) && body.Facing ? body.Facing : feet;
                 ink.SetFloat(Onset, Time.time);
             }
@@ -86,7 +89,8 @@ namespace GameLab.UI
 
         void UpdateFootprint(bool changed)
         {
-            var center = companion ? facing.position :
+            // 트랜트는 접지된 두 발 사이를 쓴다. 층 공통 보정은 다른 몬스터에만 적용한다.
+            var center = tree ? tree.StanceCenter : companion ? facing.position :
                 facing.position + facing.rotation * new Vector3(look.offset.x, 0, look.offset.y);
             center.y = 0;
             if (changed || (center - last).sqrMagnitude > .0001f) Conform(center);

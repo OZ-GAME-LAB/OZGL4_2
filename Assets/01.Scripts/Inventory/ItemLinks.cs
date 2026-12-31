@@ -175,7 +175,7 @@ public static partial class ItemLinks
     public static int Flow(BagInventory bag, BagItem core, int power, Func<BagItem,int,int> spend,
         List<BagItem> route = null, Action<CurrentLeg> leg = null, Action<CurrentEnd> wall = null,
         Action<BagItem,int,int> split = null, Action<BagItem,BagItem> copy = null, Action<BagItem> boost = null, bool probe = false,
-        Action<CurrentLevel> level = null)
+        Action<CurrentLevel> level = null, BagItem blocked = null)
     {
         // var passed = new HashSet<BagItem> { core };
         // 초기화관을 지나지 않은 전류의 바퀴. 뒤 바퀴에서 지난 관과 장비도 함께 담는다.
@@ -205,6 +205,7 @@ public static partial class ItemLinks
                 // 여러 칸짜리 장비는 마지막으로 지난 칸에서 다음 구간이 이어진다.
                 if (next == from) { last = cell; continue; }
                 if (next == null) continue;
+                if (next == blocked && IsPipe(next.Record.Effect)) { left += power; return; }
                 if (IsPipe(next.Record.Effect))
                 {
                     int back = (dir + 2) % 4;
@@ -284,7 +285,7 @@ public static partial class ItemLinks
         internal readonly HashSet<BagItem> passed = new();
         internal bool charged;
     }
-    public static List<BagItem> Trace(BagInventory bag, BagItem start, List<BagItem> route = null, Action<BagItem,BagItem> edge = null)
+    public static List<BagItem> Trace(BagInventory bag, BagItem start, List<BagItem> route = null, Action<BagItem,BagItem> edge = null, BagItem blocked = null)
     {
         var result = new List<BagItem>();
         // 코어는 마나 제한 없이 전류가 닿을 수 있는 모든 장비를 찾는다.
@@ -293,7 +294,7 @@ public static partial class ItemLinks
             // Flow(bag,start,int.MaxValue,(item,_) => { result.Add(item); return 0; },route,
             //     link => edge?.Invoke(link.from,link.to));
             Flow(bag,start,int.MaxValue,(item,_) => { if (!result.Contains(item)) result.Add(item); return 0; },route,
-                link => edge?.Invoke(link.from,link.to),probe:true);
+                link => edge?.Invoke(link.from,link.to),probe:true,blocked: blocked);
             return result;
         }
         var visited = new HashSet<BagItem> { start };
@@ -303,7 +304,7 @@ public static partial class ItemLinks
             var cell = from + Step[dir];
             if (!bag.IsOpen(cell)) return;
             var next = bag.ItemAt(cell);
-            if (next == null || visited.Contains(next)) return;
+            if (next == null || next == blocked || visited.Contains(next)) return;
             // 홍옥은 기존 무기 판정 유지
             // if (Equipment(next))
             if (Equipment(next) || (!ruby && next.Record.Effect==EffectKey.BladeWheel))

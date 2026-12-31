@@ -45,7 +45,7 @@ namespace GameLab.UI
                 {
                     if(core.Record.Effect!=EffectKey.PulseCore)continue;
                     branch.Clear();
-                    ItemLinks.Trace(pack.Inventory,core,branch);
+                    ItemLinks.Trace(pack.Inventory,core,branch,blocked: pack.Captured);
                     if(!branch.Contains(item))continue;
                     if(source!=null)return;
                     source=core;

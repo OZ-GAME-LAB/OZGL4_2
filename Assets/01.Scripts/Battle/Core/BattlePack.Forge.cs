@@ -90,7 +90,7 @@ namespace OZGL4.BattleCore
                 if (item.Record.id == 11018 && forge.face == 0) forge.face = random.Next(1,5) * 2;
                 if (item.Record.id == 11034 && forge.dice.red == 0) RollWager();
             }
-            if (echo == 0 && old.moon != null) { echo = 1; echoPlus = false; }
+            if (echo == 0 && old.moon != null && !BoundByTree(old.moon)) { echo = 1; echoPlus = false; }
             if (old.attacker is { IsDead:false } enemy && battle.GetEnemy(enemy.Slot) == enemy)
                 Status(enemy.Slot,EffectKey.Weaken,2,1);
         }
@@ -112,7 +112,7 @@ namespace OZGL4.BattleCore
             continuingSlot = enemies.Acted(step.Slot) ? -1 : step.Slot;
             blockedAction |= lastShield > 0;
             woundedAction |= lastHit > 0;
-            if (lastShield > 0 && forge.pin != null && actor.CurrentBlock == 0)
+            if (lastShield > 0 && forge.pin != null && !BoundByTree(forge.pin) && actor.CurrentBlock == 0)
             {
                 forge.attacker = battle.GetEnemy(step.Slot);
                 forge.pin = null;
@@ -133,10 +133,10 @@ namespace OZGL4.BattleCore
             if (amount <= 0 || !Alive(slot)) return;
             int before = TargetHealth(slot);
             Extra(slot,amount);
-            if (TargetHealth(slot) >= before || forge.heat >= 2 || !bag.Items.Any(i => i.Record.id is 11030 or 12010)) return;
+            if (TargetHealth(slot) >= before || forge.heat >= 2 || !bag.Items.Any(i => i.Record.id is 11030 or 12010 && !BoundByTree(i))) return;
             forge.heat++;
             if (censer == null || forge.heat == 2 || forge.garnetUsed) return;
-            var gem = bag.Items.FirstOrDefault(g => g.Record.id == 13017 && ItemLinks.Touches(g,censer));
+            var gem = bag.Items.FirstOrDefault(g => g.Record.id == 13017 && !BoundByTree(g) && ItemLinks.Touches(g,censer));
             if (gem == null) return;
             forge.garnetUsed = true;
             forge.heat++;
@@ -150,7 +150,9 @@ namespace OZGL4.BattleCore
             switch (item.Record.id)
             {
                 case 11018: beat.face = DaggerFace; break;
-                case 11019: if (manual) beat.cut = ItemLinks.Pocket(bag,item); break;
+                case 11019:
+                    if (manual && ItemLinks.Pocket(bag,item) is { } bottle && !BoundByTree(bottle)) beat.cut = bottle;
+                    break;
                 case 11020: beat.bonus = forge.spear ? 0 : 4; break;
                 case 11025: beat.firstMeal = !forge.meal; beat.meal = bag.LastMeal; break;
                 case 11027: beat.layers = ItemLinks.Wall(bag,item); break;

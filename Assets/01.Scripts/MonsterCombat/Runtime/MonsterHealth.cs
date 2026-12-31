@@ -46,6 +46,10 @@ namespace OZGL4.Monsters
         // End of a temporary target's lifetime. This is not a kill.
         internal void Retire() => CurrentHp = 0;
 
+#if UNITY_EDITOR
+        // 패턴 연습의 시작 체력은 피격으로 집계하지 않는다.
+        internal void BeginAtHalfHealth() => CurrentHp = Math.Max(1, MaxHp / 2);
+#endif
         public void Reset() => CurrentHp = MaxHp;
     }
 }

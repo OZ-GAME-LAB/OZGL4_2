@@ -1,0 +1,301 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc37c661405ba6e42be59c41450f1a70, type: 3}
+  m_Name: TreantTrial
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterFormationSet
+  members:
+  - prefab: {fileID: 5161722688792129383, guid: ca6fb5c6ef6467b4fa4203c1f1c1eb0d, type: 3}
+    record:
+      id: 54001
+      displayName: "\uC639\uC774\uBAA9"
+      grade: 0
+      type: 0
+      hp: 41
+      attack: 3
+      defense: 0
+      physicalTaken: 100
+      magicTaken: 100
+      chaosTaken: 100
+      actions:
+      - actionId: 31001
+        weight: 100
+      specialKey: 0
+      specialValue: 0
+      description: "2\uD134\uBD80\uD130 \uC639\uC774\uAC00 \uAD73\uC740 \uC8FC\uBA39\uC73C\uB85C
+        9\uB97C \uCE5C\uB2E4. \uC804\uBD80 \uB9C9\uC73C\uBA74 \uC8FC\uBA39\uC774
+        \uBD80\uB7EC\uC9C0\uACE0 \uBC18\uB3D9\uC73C\uB85C \uCCB4\uB825\uC744 12 \uC783\uB294\uB2E4."
+  - prefab: {fileID: 8766738667292491591, guid: 0178114a2ea5468448c941bba0f66ab9, type: 3}
+    record:
+      id: 54005
+      displayName: "\uB369\uAD74\uBAA9"
+      grade: 0
+      type: 0
+      hp: 35
+      attack: 2
+      defense: 0
+      physicalTaken: 100
+      magicTaken: 100
+      chaosTaken: 100
+      actions:
+      - actionId: 31001
+        weight: 100
+      specialKey: 0
+      specialValue: 0
+      description: "\uAE34 \uBFCC\uB9AC\uB97C \uB545\uC5D0 \uBC15\uC544 \uBC1C\uBC11\uC744
+        \uCC0C\uB978\uB2E4. 2\uD134\uACFC 4\uD134\uC5D0 \uB3D9\uB8CC\uBD80\uD130
+        \uCE58\uBA74 \uC544\uC774\uD15C \uD558\uB098\uB97C \uBD99\uC7A1\uB294\uB2E4.
+        \uB369\uAD74\uBAA9\uC744 \uC9C1\uC811 \uCE58\uBA74 \uB418\uCC3E\uB294\uB2E4."
+  - prefab: {fileID: 5228850389770353129, guid: ea90b3588ea4ab94c9d09560d16adc4b, type: 3}
+    record:
+      id: 54002
+      displayName: "\uC218\uD638\uBAA9"
+      grade: 0
+      type: 0
+      hp: 44
+      attack: 2
+      defense: 0
+      physicalTaken: 100
+      magicTaken: 100
+      chaosTaken: 100
+      actions:
+      - actionId: 31001
+        weight: 100
+      specialKey: 0
+      specialValue: 0
+      description: "\uBCF4\uD638\uB9C9 9\uB85C \uBC14\uB85C \uC606 \uB3D9\uB8CC\uB4E4\uC744
+        \uC9C0\uD0A8\uB2E4. \uBCF4\uD638\uB9C9\uC774 \uB2E4 \uB5A8\uC5B4\uC9C0\uBA74
+        \uACF5\uACA9\uC744 \uC26C\uACE0 \uB2E4\uC2DC \uCC44\uC6B4\uB2E4. \uC790\uC2E0\uC740
+        \uBCF4\uD638\uD558\uC9C0 \uBABB\uD55C\uB2E4."
+  - prefab: {fileID: 4804738172016751016, guid: 9556b9ef893a29c438e52234fc661884, type: 3}
+    record:
+      id: 54004
+      displayName: "\uAF43\uB4F1\uBAA9"
+      grade: 0
+      type: 2
+      hp: 36
+      attack: 2
+      defense: 0
+      physicalTaken: 100
+      magicTaken: 100
+      chaosTaken: 100
+      actions:
+      - actionId: 31001
+        weight: 100
+      specialKey: 0
+      specialValue: 0
+      description: "3\uD134\uACFC 5\uD134\uC5D0 \uAF43\uC744 \uD53C\uC6CC \uCCB4\uB825\uC744
+        \uAC00\uC7A5 \uB9CE\uC774 \uC783\uC740 \uB098\uBB34\uB97C 9\uAE4C\uC9C0 \uCE58\uB8CC\uD55C\uB2E4.
+        \uAF43\uC774 \uD53C\uC5C8\uC744 \uB54C \uC9C1\uC811 \uD53C\uD574\uB97C \uC8FC\uBA74
+        \uD68C\uBCF5\uC744 \uB04A\uC744 \uC218 \uC788\uB2E4."
+  - prefab: {fileID: 5922543377125027912, guid: a121f679f009e0d42bff65b6828b772b, type: 3}
+    record:
+      id: 54107
+      displayName: "\uC7BF\uBD88 \uC639\uC774\uBAA9"
+      grade: 1
+      type: 0
+      hp: 64
+      attack: 4
+      defense: 0
+      physicalTaken: 100
+      magicTaken: 100
+      chaosTaken: 100
+      actions:
+      - actionId: 31001
+        weight: 100
+      specialKey: 0
+      specialValue: 0
+      description: "2\uD134\uC5D0 \uC190\uB0A0\uB85C 9\uB97C \uCE58\uACE0 3\uD134\uBD80\uD130\uB294
+        14\uB85C \uB0B4\uB824\uCC0D\uB294\uB2E4. \uC804\uBD80 \uB9C9\uC73C\uBA74
+        \uC190\uB0A0\uC774 \uBD80\uB7EC\uC9C4\uB2E4. 14\uB97C \uB9C9\uC73C\uBA74
+        \uB2E4\uC74C \uD134\uAE4C\uC9C0 \uC270\uB2E4."
+  - prefab: {fileID: 6598533087222821300, guid: e629cfc1c0094aa4ab1efc98a191fb72, type: 3}
+    record:
+      id: 54106
+      displayName: "\uCCA0\uAC11 \uC218\uD638\uBAA9"
+      grade: 1
+      type: 0
+      hp: 66
+      attack: 3
+      defense: 0
+      physicalTaken: 100
+      magicTaken: 100
+      chaosTaken: 100
+      actions:
+      - actionId: 31001
+        weight: 100
+      specialKey: 0
+      specialValue: 0
+      description: "\uAC00\uC2B4 \uAECD\uC9C8 12\uB85C \uC790\uC2E0\uACFC \uBC14\uB85C
+        \uC606 \uB3D9\uB8CC\uB97C \uC9C0\uD0A8\uB2E4. \uAECD\uC9C8\uC774 \uB0A8\uC73C\uBA74
+        \uB3CC\uC9C4\uD55C\uB2E4. \uC606\uC5D0 \uB3D9\uB8CC\uAC00 \uC788\uC73C\uBA74
+        \uAE68\uC9C4 \uAECD\uC9C8\uC744 \uB2E4\uC2DC \uD0A4\uC6B4\uB2E4."
+  - prefab: {fileID: 8635646889584273424, guid: 2797ff04390999940ad5075ab67abdcd, type: 3}
+    record:
+      id: 54108
+      displayName: "\uAC00\uC2DC \uB369\uAD74\uBAA9"
+      grade: 1
+      type: 0
+      hp: 62
+      attack: 4
+      defense: 0
+      physicalTaken: 100
+      magicTaken: 100
+      chaosTaken: 100
+      actions:
+      - actionId: 31001
+        weight: 100
+      specialKey: 0
+      specialValue: 0
+      description: "\uB369\uAD74\uBAA9\uACFC \uAC19\uC740 \uBC29\uC2DD\uC73C\uB85C
+        \uC544\uC774\uD15C\uC744 \uBD99\uC7A1\uACE0 \uB545\uC18D\uC73C\uB85C \uBFCC\uB9AC\uB97C
+        \uBED7\uB294\uB2E4. \uD3C9\uC18C\uC5D0\uB294 4, 2\uD134\uACFC 4\uD134\uC5D0\uB294
+        8\uB85C \uCC0C\uB978\uB2E4."
+  groups:
+  - code: T01
+    grade: 0
+    ids: f1d20000f5d20000
+    hint: "2\uD134\uC5D0 \uB369\uAD74\uBAA9\uC744 \uBA3C\uC800 \uCE58\uACE0 \uB098\uBB34
+      \uBC29\uD328\uB97C \uB450 \uBC88 \uB4E4\uC5B4 \uBCF4\uC138\uC694. \uBFCC\uB9AC
+      \uACF5\uACA9\uC744 \uB04A\uACE0 \uC639\uC774\uBAA9\uC758 \uC8FC\uBA39\uB3C4
+      \uBD80\uC220 \uC218 \uC788\uC2B5\uB2C8\uB2E4."
+  - code: T02
+    grade: 0
+    ids: f1d20000f4d20000
+    hint: "\uC639\uC774\uBAA9\uC758 \uC8FC\uBA39\uC744 \uB9C9\uC73C\uBA74 \uBC18\uB3D9\uC73C\uB85C
+      \uCCB4\uB825\uC774 \uC904\uC5B4\uB4ED\uB2C8\uB2E4. 3\uD134\uC5D0 \uAF43\uB4F1\uBAA9\uC744
+      \uCCD0\uC11C \uCE58\uB8CC\uB97C \uB9C9\uC544 \uBCF4\uC138\uC694."
+  - code: T03
+    grade: 0
+    ids: f1d20000f2d20000
+    hint: "\uC218\uD638\uBAA9\uC740 \uBCF4\uD638\uB9C9 9\uB85C \uC639\uC774\uBAA9\uC744
+      \uC9C0\uD0B5\uB2C8\uB2E4. \uC639\uC774\uBAA9\uC758 \uC8FC\uBA39\uC744 \uC804\uBD80
+      \uB9C9\uC544 \uBCF4\uC138\uC694. \uBC18\uB3D9 \uD53C\uD574\uB294 \uC218\uD638\uBAA9\uB3C4
+      \uB9C9\uC9C0 \uBABB\uD569\uB2C8\uB2E4."
+  - code: T04
+    grade: 0
+    ids: f5d20000f4d20000
+    hint: "2\uD134\uC5D0\uB294 \uB369\uAD74\uBAA9\uC744 \uCCD0\uC11C \uBFCC\uB9AC
+      \uACF5\uACA9\uC744 \uB04A\uC73C\uC138\uC694. 3\uD134\uC5D0\uB294 \uAF43\uB4F1\uBAA9\uC744
+      \uCCD0\uC11C \uD68C\uBCF5\uC744 \uB04A\uC5B4 \uBCF4\uC138\uC694."
+  - code: TE1
+    grade: 1
+    ids: 5ad30000f5d20000
+    hint: "2\uD134\uC5D0 \uB369\uAD74\uBAA9\uC744 \uC138 \uBC88 \uCCD0 \uBCF4\uC138\uC694.
+      \uCC98\uC74C \uB450 \uBC88\uC73C\uB85C \uBCF4\uD638\uB9C9 12\uB97C \uAE68\uACE0
+      \uC138 \uBC88\uC9F8\uB85C \uBFCC\uB9AC \uACF5\uACA9\uC744 \uB04A\uC2B5\uB2C8\uB2E4."
+  - code: TE2
+    grade: 1
+    ids: 5bd30000f4d20000
+    hint: "2\uD134\uC5D0 \uC190\uB0A0\uC744 \uBD80\uB7EC\uB728\uB9AC\uBA74 3\uD134\uC5D0\uB294
+      \uAF43\uB4F1\uBAA9\uC744 \uCE60 \uC5EC\uC720\uAC00 \uC0DD\uAE41\uB2C8\uB2E4.
+      3\uD134\uAE4C\uC9C0 \uAE30\uB2E4\uB838\uB2E4\uAC00 14\uB97C \uB9C9\uC73C\uBA74
+      \uC7BF\uBD88 \uC639\uC774\uBAA9\uC774 \uD55C \uD134 \uC27D\uB2C8\uB2E4."
+  - code: TE3
+    grade: 1
+    ids: 5bd300005cd30000
+    hint: "2\uD134\uC5D0 \uAC00\uC2DC \uB369\uAD74\uBAA9\uC744 \uBA3C\uC800 \uCE58\uACE0
+      \uB098\uBB34 \uBC29\uD328\uB97C \uB450 \uBC88 \uB4DC\uC138\uC694. \uC7BF\uBD88
+      \uC639\uC774\uBAA9\uC758 \uC190\uB0A0\uC744 \uBD80\uB7EC\uB728\uB9B4 \uC218
+      \uC788\uC2B5\uB2C8\uB2E4."
+  - code: TE4
+    grade: 1
+    ids: 5ad300005cd30000
+    hint: "2\uD134\uC5D0 \uCCA0\uAC11 \uC218\uD638\uBAA9\uC744 \uBA3C\uC800 \uCE58\uBA74
+      \uAC00\uC2DC \uB369\uAD74\uBAA9\uC774 \uC544\uC774\uD15C\uC744 \uC7A1\uC2B5\uB2C8\uB2E4.
+      \uAC00\uC2DC \uB369\uAD74\uBAA9\uC744 \uCCD0\uC11C \uB418\uCC3E\uACE0 \uBFCC\uB9AC
+      \uACF5\uACA9\uB3C4 \uB04A\uC5B4 \uBCF4\uC138\uC694."
+  - code: TX
+    grade: 0
+    ids: f1d20000f5d20000f4d20000
+    hint: "2\uD134\uC5D0 \uB369\uAD74\uBAA9\uC744 \uBA3C\uC800 \uCE58\uACE0 \uC8FC\uBA39\uC744
+      \uB9C9\uC73C\uC138\uC694. \uB2E4\uC74C \uD134\uC5D0 \uAF43\uB4F1\uBAA9\uC774
+      \uB2E4\uCE5C \uC639\uC774\uBAA9\uC744 \uCE58\uB8CC\uD558\uB824 \uD558\uBA74
+      \uAF43\uB4F1\uBAA9\uC744 \uCE58\uC138\uC694."
+  - code: T1
+    grade: 0
+    ids: f1d20000
+    hint: "2\uD134\uC5D0 \uC639\uC774\uBAA9\uC758 \uAC15\uD0C0 9\uB97C \uC804\uBD80
+      \uB9C9\uC73C\uBA74 \uC8FC\uBA39\uC774 \uBD80\uB7EC\uC9D1\uB2C8\uB2E4. \uC639\uC774\uBAA9\uC740
+      \uBC18\uB3D9\uC73C\uB85C \uCCB4\uB825\uC744 12 \uC783\uC2B5\uB2C8\uB2E4."
+  - code: T5
+    grade: 0
+    ids: f5d20000
+    hint: "\uAE34 \uBFCC\uB9AC\uB97C \uB545\uC5D0 \uBC15\uC73C\uBA74 \uBC1C\uBC11\uC5D0\uC11C
+      \uBFCC\uB9AC\uAC00 \uC19F\uC2B5\uB2C8\uB2E4. 2\uD134\uC5D0 \uB369\uAD74\uBAA9\uC758
+      \uCCB4\uB825\uC744 \uAE4E\uC544 \uBCF4\uC138\uC694. \uC544\uC774\uD15C \uC7A1\uAE30\uB294
+      T01\uC5D0\uC11C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4."
+  - code: T2
+    grade: 0
+    ids: f2d20000
+    hint: "\uC218\uD638\uBAA9\uC740 \uD63C\uC790 \uB0A8\uC73C\uBA74 \uBC00\uCE58\uAE30\uB85C
+      \uACF5\uACA9\uD569\uB2C8\uB2E4. \uC591\uC606\uC744 \uB9C9\uC544 \uC8FC\uB294
+      \uB3D9\uC791\uC740 TW\uC5D0\uC11C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4."
+  - code: T4
+    grade: 0
+    ids: f4d20000
+    hint: "3\uD134\uC5D0 \uAF43\uC774 \uC5F4\uB9AC\uBA74 \uAF43\uB4F1\uBAA9\uC758
+      \uCCB4\uB825\uC744 \uAE4E\uC544 \uD68C\uBCF5\uC744 \uB9C9\uC544 \uBCF4\uC138\uC694.
+      \uD63C\uC790\uC77C \uB54C\uB294 \uC790\uC2E0\uC758 \uC0C1\uCC98\uB97C \uCE58\uB8CC\uD569\uB2C8\uB2E4."
+  - code: T7
+    grade: 1
+    ids: 5bd30000
+    hint: "2\uD134\uC5D0 9\uB97C \uB9C9\uC544 \uC190\uB0A0\uC744 \uBD80\uB7EC\uB728\uB9AC\uAC70\uB098,
+      3\uD134\uC5D0 14\uB97C \uB9C9\uC544 \uB2E4\uC74C \uD134\uAE4C\uC9C0 \uC26C\uAC8C
+      \uD574 \uBCF4\uC138\uC694."
+  - code: T6
+    grade: 1
+    ids: 5ad30000
+    hint: "2\uD134\uC5D0 \uAC00\uC2B4 \uAECD\uC9C8 12\uAC00 \uC790\uB78D\uB2C8\uB2E4.
+      \uD63C\uC790\uC77C \uB54C\uB294 \uAECD\uC9C8\uC744 \uD55C \uBC88\uB9CC \uAE68\uBA74
+      \uB354\uB294 \uB3CC\uC9C4\uD558\uC9C0 \uBABB\uD569\uB2C8\uB2E4."
+  - code: T8
+    grade: 1
+    ids: 5cd30000
+    hint: "\uAC00\uC2DC \uB369\uAD74\uBAA9\uB3C4 \uAE34 \uBFCC\uB9AC\uB97C \uB545\uC5D0
+      \uBC15\uC2B5\uB2C8\uB2E4. 2\uD134\uC5D0 \uCCB4\uB825\uC744 \uAE4E\uC544 \uACF5\uACA9
+      8\uC744 \uB04A\uC5B4 \uBCF4\uC138\uC694. \uC544\uC774\uD15C \uC7A1\uAE30\uB294
+      TE3\uC5D0\uC11C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4."
+  - code: TW
+    grade: 0
+    ids: f1d20000f2d20000f5d20000
+    hint: "2\uD134\uC5D0 \uC639\uC774\uBAA9\uC744 \uD55C \uBC88 \uCE58\uACE0 \uB369\uAD74\uBAA9\uC744
+      \uCCD0 \uBCF4\uC138\uC694. \uC218\uD638\uBAA9\uC774 \uBCF4\uD638\uB9C9 9\uB97C
+      \uB2E4 \uC4F0\uBA74 \uB369\uAD74\uBAA9\uC774 \uB2E4\uCCD0 \uBFCC\uB9AC \uACF5\uACA9\uC744
+      \uBA48\uCDA5\uB2C8\uB2E4."
+  - code: T05
+    grade: 0
+    ids: f2d20000f4d20000f2d20000
+    hint: "\uC591\uC606 \uC218\uD638\uBAA9\uC774 \uAF43\uB4F1\uBAA9\uC744 \uB300\uC2E0
+      \uC9C0\uD0B5\uB2C8\uB2E4. \uD55C\uCABD \uC218\uD638\uBAA9\uC5D0 \uACF5\uACA9\uC744
+      \uBAA8\uC544 \uAF43\uB4F1\uBAA9\uC774 \uD68C\uBCF5\uD558\uAE30 \uC804\uC5D0
+      \uC4F0\uB7EC\uB728\uB824 \uBCF4\uC138\uC694."
+  - code: T06
+    grade: 0
+    ids: f1d20000f2d20000f1d20000
+    hint: "\uAC00\uC6B4\uB370 \uC218\uD638\uBAA9\uC758 \uBCF4\uD638\uB9C9\uC740 \uC591\uC606\uC774
+      \uD568\uAED8 \uC501\uB2C8\uB2E4. \uBA3C\uC800 \uB4E4\uC5B4\uC624\uB294 \uAC15\uD0C0\uB97C
+      \uC644\uC804\uD788 \uB9C9\uC544 \uBCF4\uC138\uC694. \uC639\uC774\uAC00 \uAE68\uC9C8
+      \uB54C\uB294 \uC218\uD638\uBAA9\uB3C4 \uB9C9\uC544 \uC8FC\uC9C0 \uBABB\uD569\uB2C8\uB2E4."
+  - code: T07
+    grade: 0
+    ids: f4d20000f5d20000f4d20000
+    hint: "2\uD134\uC5D0\uB294 \uAC00\uC6B4\uB370 \uB369\uAD74\uBAA9\uC744 \uBA3C\uC800
+      \uCE58\uC138\uC694. 3\uD134\uC5D0\uB294 \uC591\uC606 \uAF43\uB4F1\uBAA9\uC744
+      \uD55C \uBC88\uC529 \uCCD0\uC57C \uB450 \uBC88\uC758 \uD68C\uBCF5\uC744 \uBAA8\uB450
+      \uB9C9\uC2B5\uB2C8\uB2E4."
+  - code: TE5
+    grade: 1
+    ids: f1d200005cd30000f1d20000
+    hint: "2\uD134\uC5D0 \uAC00\uC2DC \uB369\uAD74\uBAA9\uC744 \uBA3C\uC800 \uCCD0\uC11C
+      \uBFCC\uB9AC\uB97C \uB04A\uACE0 \uBC29\uD328\uB97C \uC9C0\uD0A4\uC138\uC694.
+      \uB098\uBB34 \uBC29\uD328 \uB450 \uBC88\uC73C\uB85C \uCCAB \uAC15\uD0C0\uB97C
+      \uB9C9\uC544\uB3C4 \uBC18\uB300\uCABD \uAC15\uD0C0\uB294 \uB0A8\uC2B5\uB2C8\uB2E4."

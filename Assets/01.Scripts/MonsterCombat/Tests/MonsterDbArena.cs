@@ -219,7 +219,7 @@ namespace OZGL4.MonsterTest
         {
             if (Busy || Done || Hero.Mana <= 0) return;
             Hero.Guard(GuardValue);
-            Record($"방어도 +{GuardValue}");
+            Record($"보호막 +{GuardValue}");
             CountItem();
         }
 
@@ -331,12 +331,12 @@ namespace OZGL4.MonsterTest
             GUI.color = Color.white;
             string phase = Done ? (Hero.Hp == 0 ? "패배" : "승리") : Busy ? "적 행동 중" : Battle.IntentHidden ? "예상 피해 ?" :
                 $"예상 피해 {Math.Min(Hero.Hp,Math.Max(0, Battle.Incoming()-Hero.Block))}";
-            GUI.Label(new Rect(14,y+6,670,30), $"R{Battle.Round}     HP {Hero.Hp}/100    MP {Hero.Mana}/3    방어 {Hero.Block}    골드 {Hero.Gold}    {phase}", label);
+            GUI.Label(new Rect(14,y+6,670,30), $"R{Battle.Round}     HP {Hero.Hp}/100    MP {Hero.Mana}/3    보호막 {Hero.Block}    골드 {Hero.Gold}    {phase}", label);
             GUI.Label(new Rect(14,y+36,630,30), boss ? boss.Status : $"강화 +{Battle.Power}% ({Battle.PowerTurns}턴)    취약 +{Battle.Vulnerability}% ({Battle.VulnerabilityTurns}턴)    {Slots[selected].Source.Record.displayName} 선택", label);
             GUI.enabled = !Busy && !Done && Hero.Mana > 0;
             if (GUI.Button(new Rect(12,y+78,120,50),"물리 공격",button)) Attack(false);
             if (GUI.Button(new Rect(138,y+78,120,50),"마법 공격",button)) Attack(true);
-            if (GUI.Button(new Rect(264,y+78,110,50),$"방어 +{GuardValue}",button)) Defend();
+            if (GUI.Button(new Rect(264,y+78,110,50),$"보호막 +{GuardValue}",button)) Defend();
             GUI.enabled = !Busy && !Done;
             if (GUI.Button(new Rect(380,y+78,118,50),"턴 종료",button)) EndTurn();
             GUI.enabled = !Busy;

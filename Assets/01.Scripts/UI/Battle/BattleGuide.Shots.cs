@@ -22,7 +22,7 @@ namespace GameLab.UI
             {
                 foreach(var gear in pack.Inventory.Items)
                 {
-                    var shot=ItemLinks.Shot(pack.Inventory,gear);
+                    var shot=ItemLinks.Shot(pack.Inventory,gear,pack.Captured);
                     if(shot.gate==item || shot.prism==item || shot.crystal==item)shots.Add((gear,shot));
                 }
                 return;

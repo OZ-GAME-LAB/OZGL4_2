@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
+using OZGL4.Monsters;
+
 namespace OZGL4.BattleCore
 {
     // 12/18 전찬우 추가 · 직격 예측과 실제 공격 계산 공유 · AI 확인 시 사용자에게 변경 안내
@@ -71,7 +73,7 @@ namespace OZGL4.BattleCore
             if (d.Effect==EffectKey.Flail && !flailBonus) hit.power+=Math.Min(lastBlocked,plus?6:4);
             if (d.Effect is EffectKey.WindBow or EffectKey.SteelCrossbow)
             {
-                var shot=ItemLinks.Shot(bag,item);
+                var shot=ItemLinks.Shot(bag,item,Captured);
                 hit.path=shot;
                 if (d.Effect==EffectKey.WindBow)
                 {
@@ -95,7 +97,7 @@ namespace OZGL4.BattleCore
             hit.power+=borrowedPower;
             foreach(var (die,weapon) in rolls)
             {
-                if(weapon!=item || spent.Contains(die))continue;
+                if(weapon!=item || spent.Contains(die) || BoundByTree(die))continue;
                 hit.power+=die.Record.value;
                 hit.links.Add(die);
             }
@@ -103,7 +105,7 @@ namespace OZGL4.BattleCore
             {
                 foreach (var gem in bag.Items)
                 {
-                    if(gem.Record.category!=ItemCategory.Gem || freshGems.Contains(gem) || SpentFor(gem,item))continue;
+                    if(gem.Record.category!=ItemCategory.Gem || freshGems.Contains(gem) || BoundByTree(gem) || SpentFor(gem,item))continue;
                     if(gem.Record.Effect==EffectKey.TwinRuby && !hit.twin && Twin(gem,item))hit.twin=true;
                     else if(!Boosts(gem,item))continue;
                     hit.power+=InventoryActions.BaseAmount(gem);
@@ -125,9 +127,11 @@ namespace OZGL4.BattleCore
             {
                 hit.beforeShield = enemies.ProjectStrike(slot, hit.power, hit.magic, hit.pierce, percent,
                     Condition(slot), hit.ignoreGuard, projection.Turn, Condition(0));
-                hit.damage = Math.Clamp(projection.Turn?.Absorb(slot, hit.beforeShield, false) ?? hit.beforeShield,
+                hit.damage = Math.Clamp(projection.Turn?.Absorb(slot, hit.beforeShield, false) ??
+                    Trees?.Absorb(slot, hit.beforeShield, false) ?? hit.beforeShield,
                     0, projection.Targets[slot].Hp - (d.id==11020?1:0));
             }
+            if (hit.power > 0 && CurrentBoss?.Role(slot).IsEcho() == true) hit.damage = 1;
             return hit;
         }
 
@@ -190,7 +194,9 @@ namespace OZGL4.BattleCore
             if (projection != null)
             {
                 projection.Turn?.Absorb(slot, hit.beforeShield, true);
+                Trees?.Absorb(slot, hit.beforeShield, true);
                 ProjectHit(slot, hit.damage);
+                Trees?.Hit(slot, hit.damage);
                 if (Alive(slot)) projection.Turn?.Hit(slot, Condition(0), d.category == ItemCategory.Weapon);
             }
             else
@@ -263,7 +269,7 @@ namespace OZGL4.BattleCore
             {
                 // int layers=d.FamilyId==11008?2:1;
                 int layers=Share(d.FamilyId==11008?2:1);
-                var pearl=bag.Items.FirstOrDefault(i=>i.Record.Effect==EffectKey.EchoPearl && ItemLinks.Touches(i,item));
+                var pearl=bag.Items.FirstOrDefault(i=>i.Record.Effect==EffectKey.EchoPearl && !BoundByTree(i) && ItemLinks.Touches(i,item));
                 if (pearl!=null) links.Add(pearl);
                 echo=pearl!=null ? Math.Min(3,savedEcho+layers) : Math.Max(savedEcho,layers);
                 storedEcho=savedCarry;

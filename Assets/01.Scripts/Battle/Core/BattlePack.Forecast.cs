@@ -90,6 +90,7 @@ namespace OZGL4.BattleCore
             public int Echo { get; internal set; }
             // public bool? AutoDrink { get; internal set; }
             internal readonly BossTurn Turn;
+            internal readonly TreantTurn Trees;
             internal int? BossIncoming;
             // Keep recoil separate from heals, item costs and the next enemy action.
             internal int RecoilLoss, RecoilBlocked;
@@ -104,6 +105,7 @@ namespace OZGL4.BattleCore
                     targets[enemy.Slot] = new TargetForecast(enemy.Hp, pack.Condition(enemy.Slot));
                 Targets = targets;
                 Turn = pack.enemies.Boss?.Copy();
+                Trees = pack.enemies.Trees?.Copy(this);
                 Hp = pack.actor.CurrentHp;
                 Mp = pack.actor.CurrentMp;
                 Block = pack.actor.CurrentBlock;

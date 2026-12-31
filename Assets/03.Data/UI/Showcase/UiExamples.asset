@@ -2977,7 +2977,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -3243,7 +3243,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -3509,7 +3509,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -4250,7 +4250,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: -1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -4457,7 +4457,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: -1
       position: {x: 1, y: 1}
       size: {x: 2, y: 2}
@@ -4674,7 +4674,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: -1
       position: {x: 2, y: 1}
       size: {x: 2, y: 2}
@@ -4893,7 +4893,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: -1
       position: {x: 2, y: 1}
       size: {x: 2, y: 2}
@@ -5455,7 +5455,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: -1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -6034,7 +6034,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: -1
       position: {x: 2, y: 1}
       size: {x: 2, y: 2}
@@ -13224,7 +13224,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -13896,7 +13896,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -14628,7 +14628,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -15333,7 +15333,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -16006,7 +16006,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -16680,7 +16680,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -17365,7 +17365,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 2, y: 1}
       size: {x: 2, y: 2}
@@ -18087,7 +18087,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -18761,7 +18761,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -19738,7 +19738,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -20273,7 +20273,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -20772,7 +20772,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -21319,7 +21319,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -21878,7 +21878,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -22437,7 +22437,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -23123,7 +23123,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}
@@ -27620,7 +27620,7 @@ MonoBehaviour:
     - id: shield2
       kind: shield
       title: "\uB098\uBB34 \uBC29\uD328"
-      detail: "\uC774\uBC88 \uD134\uC5D0 \uBC29\uC5B4\uB3C4\uB97C \uC5BB\uB294\uB2E4."
+      detail: "\uC774\uBC88 \uD134\uC5D0 \uBCF4\uD638\uB9C9\uC744 \uC5BB\uB294\uB2E4."
       cost: 1
       position: {x: 1, y: 0}
       size: {x: 2, y: 2}

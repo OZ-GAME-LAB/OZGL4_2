@@ -29,6 +29,52 @@ namespace GameLab.UI
                 Arc(x + a, y + b, r, 0, Tau, width, light, 28, 0);
             switch (move)
             {
+                case BossMove.Rally:
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float v = Tau * i * .25f;
+                        Chip(4 * Cos(v), 4 * Sin(v), 20 * Cos(v), 20 * Sin(v), 4f);
+                    }
+                    Ring(0, 0, 6, 2.3f);
+                    break;
+                case BossMove.TwinCut:
+                case BossMove.Draw:
+                case BossMove.Falling:
+                    Chip(-12, 10, 5, -14, 3.1f);
+                    Chip(-3, 14, 14, -10, 3.1f);
+                    Line(-15, 4, -7, 10, 2);
+                    Line(-6, 8, 2, 14, 2);
+                    break;
+                case BossMove.Rush:
+                case BossMove.Memory:
+                case BossMove.Brand:
+                    Line(-12, -9, 0, -14);
+                    Line(0, -14, 12, -9);
+                    for (int i = -1; i <= 1; i += 2)
+                    {
+                        Line(12 * i, -9, 10 * i, 6);
+                        Line(10 * i, 6, 0, 15);
+                    }
+                    Rune(0, -3, 4, 9);
+                    break;
+                case BossMove.Gate:
+                case BossMove.Prayer:
+                case BossMove.Overlap:
+                    Chip(0, 6, 0, -18, 6);
+                    Line(-10, 4, -7, 8);
+                    Line(10, 4, 7, 8);
+                    Line(-7, 8, 7, 8);
+                    Line(0, 7, 0, 16, 3);
+                    Rune(0, 16, 3.5f, 3.5f);
+                    break;
+                case BossMove.Kindle:
+                case BossMove.Watch:
+                case BossMove.Muster:
+                    Rune(0, -7, 4.5f, 8);
+                    Arc(x, y - 7, 11, -.44f, 4.02f, 2.8f, light, 22);
+                    Line(0, 5, 0, 16);
+                    Rune(0, 16, 3, 3);
+                    break;
                 case BossMove.Grove:
                     for (int i = -1; i <= 1; ++i)
                     {

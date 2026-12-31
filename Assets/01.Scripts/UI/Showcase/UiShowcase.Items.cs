@@ -99,6 +99,11 @@ namespace GameLab.UI
                 var notice=currentPanel.Find("hud_event_0");
                 notice.texts[0].text=entry==null?"":$"{entry.title}  ·  {entry.detail}";
             }
+            if(rehearsal && used!=null)
+            {
+                currentPanel.battle.PreviewExample(power,aim);
+                return;
+            }
             if(!loss || power<=0)return;
             loss.gameObject.SetActive(true);
             loss.rectTransform.anchorMin=new Vector2((float)remaining/max,0);

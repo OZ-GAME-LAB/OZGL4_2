@@ -83,6 +83,18 @@ namespace GameLab.UI
                     }
             }
             forecast.ShowDice(pair);
+            if (root && root.TooltipAtPointer)
+            {
+                var anchor=(RectTransform)grid.transform;
+                foreach (var view in grid.Items)
+                    if (view.isActiveAndEnabled && view.entry==inspected)
+                    {
+                        anchor=(RectTransform)view.transform;
+                        break;
+                    }
+                forecast.PlaceNearItem(anchor);
+                return;
+            }
             // The left shrine and the flowering totem share the normal item
             // tooltip lane. Keep their last turn and break reward in view.
             var turn = source?.ItemTarget.Boss;

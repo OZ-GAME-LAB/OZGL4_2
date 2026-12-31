@@ -13,7 +13,7 @@ namespace OZGL4.Monsters
 
         internal void CaptureMana()
         {
-            if (Boss?.Move == Eclipse) finalMana = Hero.CurrentMp;
+            if (Boss?.Move == Eclipse || Boss?.Bern == true) finalMana = Hero.CurrentMp;
         }
 
         internal void SetCompanion(int index, MonsterTurnPlanner actor)
@@ -33,6 +33,7 @@ namespace OZGL4.Monsters
 
         Step BossStep(int index, MonsterTurnPlanner actor)
         {
+            if (Boss.Bern) return BernStep(index, actor);
             var role = Boss.Role(index);
             if (index != 0 && (!Boss.Alive(index) || Boss.Sleeps(index, Conditions[0]) ||
                 role is BossAlly.Fireball or BossAlly.FireEgg or BossAlly.AshEgg or BossAlly.Flame or BossAlly.Scale)) return null;
@@ -138,6 +139,7 @@ namespace OZGL4.Monsters
         // Shared by the live intent and the equipment forecast. No roll, buff or cover is consumed.
         internal int ProjectBoss(BossTurn turn, int requested, BattleCore.BattlePack.Outcome preview = null)
         {
+            if (turn.Bern) return ProjectBern(turn, requested, preview);
             int cover = FirstStrikeReduction, total = 0;
             var main = preview?.Targets[0].Condition ?? Conditions[0];
             if (requested <= 0 && turn.Hidden && !main.SkipAction || (preview?.Targets[0].Hp ?? slots[0].Unit.CurrentHp) <= 0)

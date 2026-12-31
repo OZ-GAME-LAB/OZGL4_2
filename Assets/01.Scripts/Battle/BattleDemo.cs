@@ -56,6 +56,7 @@ public sealed class BattleDemo : MonoBehaviour
 
     /// <summary>지금 전투가 MonsterEncounter 로 돌아가는지 (false 면 단순 규칙)</summary>
     public bool UsingEncounter { get; private set; }
+    internal bool IsTrial { get; private set; }
     // 12/18 전찬우 수정 · 현재 전투의 행동 예고 연결
     // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
     internal EncounterEnemySide EncounterPreview { get; private set; }
@@ -169,19 +170,10 @@ public sealed class BattleDemo : MonoBehaviour
         StartBattle(round, grade, stage.BuildGroup(groupId));
     }
 
-    internal void RetryStoryBattle(float multiplier, System.Action restore)
-    {
-        var setup = Battle.Setup;
-        var group = monsterSpawner ? monsterSpawner.CurrentGroupId : 0;
-        EndCurrentBattle();
-        restore();
-        var enemies = group > 0 ? stage.BuildGroup(group) : stage.BuildFor(setup.Round, setup.Grade);
-        StartBattle(setup.Round, setup.Grade, enemies, multiplier);
-    }
-
     // 적 목록으로 진행을 만들고 무대·화면을 연결한 뒤 시작한다.
     // 몬스터가 하나도 없으면 Inspector 의 enemyHP / enemyAttack 으로 된 가상의 적 하나와 싸운다.
-    private void StartBattle(int round, MonsterGrade grade, List<EnemySpec> enemies, float goldMultiplier = 1f)
+    private void StartBattle(int round, MonsterGrade grade, List<EnemySpec> enemies, float goldMultiplier = 1f,
+        BagInventory trialBag = null)
     {
         bool hasMonsters = enemies.Count > 0;
         if (!hasMonsters)
@@ -192,30 +184,84 @@ public sealed class BattleDemo : MonoBehaviour
         if (!hasMonsters) enemies = Dungeon.RunMode.ScaleEnemies(enemies);
 
         var setup = new BattleSetup(round, grade, enemies, attack, blockAmount);
-        IEnemySide enemySide = CreateEnemySide(setup, hasMonsters);
+        var wallet = trialBag == null ? Gold : new RunGold(Gold.Gold);
+        IEnemySide enemySide = CreateEnemySide(setup, hasMonsters, wallet);
+        if (trialBag != null && !UsingEncounter)
+        {
+            enemySide.Dispose();
+            throw new InvalidOperationException("연습 전투에 몬스터의 행동을 연결하지 못했습니다.");
+        }
         // 12/18 전찬우 수정 · 단순 전투는 기본 예고 유지
         EncounterPreview = enemySide as EncounterEnemySide;
 
         Battle = new BattleController(setup, battlePlayer, enemySide);
-        Rewards = new BattleRewards(Battle, Gold, goldMultiplier);
+        Rewards = new BattleRewards(Battle, wallet, goldMultiplier);
         // 12/18 전찬우 수정 · 실전 가방 아이템 판정 연결 · AI 확인 시 사용자에게 변경 안내
-        if (EncounterPreview != null && PlayerBag.Instance)
-            Battle.Equip(PlayerBag.Instance.Inventory, _playerStatus, EncounterPreview.ItemTarget);
+        if (EncounterPreview != null && (trialBag != null || PlayerBag.Instance))
+            Battle.Equip(trialBag ?? PlayerBag.Instance.Inventory, _playerStatus, EncounterPreview.ItemTarget);
         Battle.Log += OnBattleLog;
         stage.Bind(Battle, mirrorDamage: !UsingEncounter);
+        IsTrial = trialBag != null;
         screen.Bind(Battle);
         BattleStarted?.Invoke(Battle);
 
         Battle.Start();
     }
 
+    // 스토리 재도전에서는 방을 다시 뽑지 않고 입장할 때의 편성과 보상 배율을 쓴다.
+    OZGL4.Monsters.MonsterFormationSet.Member[] roadFormation;
+    internal void RetryStoryBattle(float multiplier, Action restore)
+    {
+        var setup = Battle.Setup;
+        var group = monsterSpawner ? monsterSpawner.CurrentGroupId : 0;
+        var formation = roadFormation;
+        EndCurrentBattle();
+        restore();
+        roadFormation = formation;
+        var enemies = formation != null ? stage.BuildFormation(formation) :
+            group > 0 ? stage.BuildGroup(group) : stage.BuildFor(setup.Round, setup.Grade);
+        StartBattle(setup.Round, setup.Grade, enemies, multiplier);
+    }
+
+    // 지정 편성도 현재 모험의 지갑, 가방과 승패 처리를 공유한다.
+    internal void BeginRoadBattle(int floor, OZGL4.Monsters.MonsterFormationSet.Member[] formation, float multiplier)
+    {
+        EndCurrentBattle();
+        roadFormation = formation;
+        StartBattle(floor, formation[0].record.grade, stage.BuildFormation(formation), multiplier);
+    }
+
+#if UNITY_EDITOR
+    internal void BeginTrial(OZGL4.Monsters.MonsterFormationSet.Member[] members, MonsterGrade grade, BagInventory bag,
+        OZGL4.Monsters.BossMove practice = OZGL4.Monsters.BossMove.None)
+    {
+        if (!isActiveAndEnabled || bag == null) throw new InvalidOperationException("연습 전투 무대나 가방이 준비되지 않았습니다.");
+        EndCurrentBattle();
+        Battle = null;
+        var roster = stage.BuildFormation(members);
+        if (practice != OZGL4.Monsters.BossMove.None && stage.GetUnit(0).TryGetComponent<OZGL4.Monsters.BernKnight>(out var knight))
+            knight.Practice = practice;
+        StartBattle(0, grade, roster, trialBag: bag);
+    }
+
+    internal void LeaveTrial()
+    {
+        EndCurrentBattle();
+        if (TryGetComponent<GameLab.UI.BattleStageDirector>(out var director)) director.RestoreSanctuary();
+        Battle = null;
+        Rewards = null;
+        UsingEncounter = IsTrial = false;
+        stage.Clear();
+    }
+#endif
+
     // 적 쪽 규칙을 고른다. MonsterEncounter 를 먼저 시도하고, 안 되면 단순 규칙.
-    private IEnemySide CreateEnemySide(BattleSetup setup, bool hasMonsters)
+    private IEnemySide CreateEnemySide(BattleSetup setup, bool hasMonsters, RunGold wallet)
     {
         UsingEncounter = false;
         if (useMonsterEncounter && hasMonsters)
         {
-            if (EncounterEnemySide.TryCreate(stage.Spawned, DataManager.Instance, _playerStatus, Gold,
+            if (EncounterEnemySide.TryCreate(stage.Spawned, DataManager.Instance, _playerStatus, wallet,
                     out EncounterEnemySide encounter, out string error))
             {
                 UsingEncounter = true;
@@ -229,6 +275,7 @@ public sealed class BattleDemo : MonoBehaviour
     // 이전 전투의 무대·화면 구독을 풀고, 적 쪽 등록(MonsterEncounter)을 해제한다.
     private void EndCurrentBattle()
     {
+        roadFormation = null;
         stage?.Unbind();
         screen?.Unbind();
         if (Battle == null) return;

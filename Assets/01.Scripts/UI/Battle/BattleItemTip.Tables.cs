@@ -146,7 +146,7 @@ namespace GameLab.UI
             {
                 if(!expanded && meal!=-1)return;
                 Table(null,new[]{"먹이 없음","무기","방어구","보석","소모품·보조"},null,
-                    new[]{"피해 +1","피해 +3","방어도 +3","그로기 +2","약화 2 · 1턴"},meal);
+                    new[]{"피해 +1","피해 +3","보호막 +3","그로기 +2","약화 2 · 1턴"},meal);
             }
             else if(subject.Awakened)
             {

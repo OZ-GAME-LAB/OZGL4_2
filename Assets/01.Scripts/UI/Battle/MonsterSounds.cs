@@ -78,7 +78,7 @@ namespace GameLab.UI
         readonly AudioClip step, snap, thud, wood, earth, drawBreath, throat;
         readonly Variation obsidianRise, azureWing, drakeLand, obsidianWind, obsidianFlare;
         readonly AudioClip shortWind, longWind, scabbard;
-        readonly Variation mail, crush, branches;
+        readonly Variation mail, bernPlate, crush, branches;
 
         internal void Accent(UiRoot ui, MonsterCue cue, MonsterUnit attacker)
         {
@@ -180,6 +180,7 @@ namespace GameLab.UI
         internal MonsterSounds(BattleImpact owner)
         {
             mail = new Variation(owner, "KnightMail", 3);
+            bernPlate = new Variation(owner, "BernPlate", 3);
             crush = new Variation(owner, "DragonCrush", 3);
             branches = new Variation(owner, "TreantBranch", 3);
             obsidianRise = new Variation(owner, "ObsidianRise", 2);
@@ -219,12 +220,14 @@ namespace GameLab.UI
 
         internal Set For(MonsterUnit unit, string surface)
         {
-            if (!unit) return null;
+            // 소환 무기를 반격했을 때도 생물의 신음 없이 쇳소리만 남긴다.
+            if (!unit || unit.TryGetComponent<BernRelic>(out _)) return null;
             var set = surface switch
             {
                 "Metal" => knight,
                 "Bark" => treant,
                 "Scales" => unit.Grade == MonsterGrade.FinalBoss ? blackDragon : dragon,
+                null when unit.TryGetComponent<TreantGrowth>(out var tree) && tree.HasPresenter => treant,
                 _ => fish
             };
             return set.Ready ? set : null;
@@ -232,20 +235,36 @@ namespace GameLab.UI
 
         internal void Play(UiRoot ui, Set set, BattleImpact.Target hit, bool magic, bool arrow, bool strong, bool rapid)
         {
+            // 트랜트는 장비가 닿을 때 각자 껍질 소리를 낸다. 방어를 뚫었을 때만 신음을 더한다.
+            bool localHit = false;
+            if (set == treant && !hit.killed && hit.unit.TryGetComponent<TreantGrowth>(out var tree) &&
+                tree.HasPresenter && !tree.IsMoving)
+            {
+                localHit = tree.ItemWound;
+                if (hit.resisted && !localHit) return;
+            }
             float now = Time.unscaledTime;
             float gain = magic ? .47f : arrow ? .55f : .63f;
             if (strong || hit.stagger) gain *= 1.1f;
+            // 베른 본체에는 사람의 신음 대신 빈 흉갑이 울린다. 그로기 파열음과 연타에는 여백을 둔다.
+            bool hollow = set == knight && hit.unit.TryGetComponent<BernKnight>(out _);
+            if (hollow && bernPlate.Ready)
+            {
+                bernPlate.Play(ui, gain * (hit.stagger ? 1.14f : 1.58f) * (rapid ? .48f : 1f));
+                return;
+            }
+            if (hollow && hit.stagger) return;
             // 강타와 그로기에는 갑옷 잔향을 더하지 않는다.
-            if (set == knight && mail.Ready)
+            if (set == knight && mail.Ready && !(hollow && strong))
             {
                 if (!hit.stagger && !strong) mail.Play(ui, gain * (rapid ? .71f : 1.56f));
             }
             else if (set == blackDragon && strong && !rapid && crush.Ready)
                 crush.Play(ui, gain * 2.12f);
-            else set.Contact(ui, rapid ? gain * .48f : gain);
+            else if (!localHit) set.Contact(ui, rapid ? gain * .48f : gain);
 
             // 피격음 앞에 짧은 여백을 두어 타격음과 분리했다. 별도 지연 호출은 쓰지 않는다.
-            if (hit.killed || now < nextVoice) return;
+            if (hollow || hit.killed || now < nextVoice) return;
             float level = hit.stagger || strong ? .76f : magic ? .72f : .63f;
             if (hit.unit.IsElite) level *= 1.06f;
             if (set.React(ui, now, rapid ? .48f : level))

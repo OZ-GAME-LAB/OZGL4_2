@@ -43,7 +43,7 @@ namespace GameLab.UI
                     break;
                 case "Crescent":case "Block":
                     Block += value;
-                    result = $"이번 턴 방어도 +{value}";
+                    result = $"이번 턴 보호막 +{value}";
                     break;
                 case "MassWeaken":case "Weaken":
                     Weaken = value;

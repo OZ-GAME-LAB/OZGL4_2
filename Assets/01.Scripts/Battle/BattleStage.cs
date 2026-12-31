@@ -100,6 +100,15 @@ public sealed class BattleStage
     }
 
     // 생성된 몬스터를 slot 순서대로 EnemySpec 으로 바꾼다. HP·공격력은 스포너가 데이터로 초기화한 값.
+    internal List<EnemySpec> BuildFormation(MonsterFormationSet.Member[] members)
+    {
+        if (!spawner) throw new System.InvalidOperationException("몬스터 스포너 누락");
+        spawner.SpawnFormation(members);
+        var result = CollectSpecs();
+        if (result.Count != members.Length) throw new System.InvalidOperationException("몬스터 배치가 완전하지 않습니다.");
+        return result;
+    }
+
     private List<EnemySpec> CollectSpecs()
     {
         unitsBySlot.Clear();

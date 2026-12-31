@@ -7,7 +7,7 @@ namespace OZGL4.Monsters
 {
     // The model belongs to the target generation, never to the boss animator.
     [DisallowMultipleComponent, RequireComponent(typeof(MonsterUnit))]
-    public sealed class BossCompanion : MonoBehaviour
+    public sealed partial class BossCompanion : MonoBehaviour
     {
         [SerializeField] Transform body;
         [SerializeField] Transform emitter;
@@ -179,6 +179,11 @@ namespace OZGL4.Monsters
             if (!stage || !owner) return;
             var lens = stage.GetComponent<BattleStageDirector>()?.view;
             if (!lens) return;
+            if (Role.IsArm())
+            {
+                if (!anchored) PlaceArm(lens);
+                return;
+            }
             if (Orb)
             {
                 if (anchored) return;
@@ -362,6 +367,11 @@ namespace OZGL4.Monsters
         void React(MonsterHealth hp)
         {
             if (Orb || !shown || dying) return;
+            if (Role.IsArm())
+            {
+                ReactArm(hp.CurrentHp == 0);
+                return;
+            }
             if (hp.CurrentHp == 0) BeginExit();
             else
             {
@@ -408,7 +418,7 @@ namespace OZGL4.Monsters
                 dying = unit.IsDead;
                 return;
             }
-            if (unit.IsDead && !dying && !Queued) BeginExit();
+            if (unit.IsDead && !dying && !Queued && armContacts == 0) BeginExit();
             if (!shown) return;
             Animate(Time.deltaTime);
         }
@@ -440,6 +450,11 @@ namespace OZGL4.Monsters
                 }
             }
 
+            if (Role.IsArm())
+            {
+                DriftArm(dt, size);
+                return;
+            }
             bool casting = remaining > 0 && !dying;
             remaining = Mathf.Max(0, remaining - dt);
             recoil = Mathf.Max(0, recoil - dt);

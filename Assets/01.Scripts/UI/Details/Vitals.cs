@@ -271,10 +271,10 @@ namespace GameLab.UI.Details
                 if (count != digits)
                 {
                     digits = count;
-                    float current = Mathf.Min(55, Mathf.Ceil(hud.health.GetPreferredValues(hud.health.text).x));
+                    float current = Mathf.Min(62, Mathf.Ceil(hud.health.GetPreferredValues(hud.health.text).x));
                     var caption = limit.rectTransform;
                     var position = caption.anchoredPosition;
-                    position.x = hud.health.rectTransform.anchoredPosition.x - hud.health.rectTransform.rect.width * hud.health.rectTransform.pivot.x + current + 8 + caption.rect.width * caption.pivot.x;
+                    position.x = hud.health.rectTransform.anchoredPosition.x - hud.health.rectTransform.rect.width * hud.health.rectTransform.pivot.x + current + 6 + caption.rect.width * caption.pivot.x;
                     caption.anchoredPosition = position;
                 }
 

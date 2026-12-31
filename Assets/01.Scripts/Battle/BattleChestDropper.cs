@@ -67,7 +67,7 @@ public sealed class BattleChestDropper : MonoBehaviour
     private void OnBattleStarted(BattleController next)
     {
         Unwatch();
-        if (next == null) return;
+        if (next == null || combat.IsTrial) return;
         battle = next;
         droppedGrades.Clear();
         battle.EnemyDied += OnEnemyDied;

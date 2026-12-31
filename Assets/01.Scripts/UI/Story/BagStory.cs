@@ -202,7 +202,7 @@ namespace GameLab.UI
             yield return Bag("검 쥘 때 손 아프지?",Worried).Pause(.34f);
             yield return Me("응.");
             var pact=Say("가방","내가 잡아 줄까?",null,"넌 뒤를 봐 줘. 검은 내가 쥘게.",heroLines.entrustHand);
-            pact.detail="이후 전투마다 뒤를 맡기면 방어도 +6, 손을 맡기면 첫 공격 +5.";
+            pact.detail="이후 전투마다 뒤를 맡기면 보호막 +6, 손을 맡기면 첫 공격 +5.";
             yield return pact;
             bool hunt=Answer==1;
             if(hunt){

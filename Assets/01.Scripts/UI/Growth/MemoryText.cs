@@ -38,9 +38,9 @@ namespace GameLab.UI
             var text = pattern switch
             {
                 MemoryPattern.Blade => "첫 직격 피해 +",
-                MemoryPattern.Padding => "첫 방어도 +",
+                MemoryPattern.Padding => "첫 보호막 +",
                 MemoryPattern.Fracture => "첫 그로기 +",
-                _ => "시작 방어도 +"
+                _ => "시작 보호막 +"
             };
             return text + view.Bonuses[pattern];
         }

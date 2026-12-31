@@ -28,6 +28,10 @@ namespace OZGL4.Monsters
             internal readonly int Part, SavedMana, RainCount, RainMask;
             internal bool FullyBlocked, Disrupted;
             internal int BossHpChange;
+            internal TreantRole TreeRole;
+            internal BernBlow Blow;
+            internal float Growth;
+            internal int Fracture, Mended, HealthAtContact, RestoredBark;
             internal bool Custom => Move != BossMove.None || Ally != BossAlly.None;
             internal Step(MonsterTurnPlanner actor, MonsterActionRecord action, int target, bool changed,
                 BossMove move = BossMove.None, BossAlly ally = BossAlly.None, int part = 0, int savedMana = 0, int rainCount = 0, int rainMask = 0)
@@ -51,6 +55,7 @@ namespace OZGL4.Monsters
         readonly IMonsterActionReceiver player;
         readonly Func<float> roll;
         EncounterTeamPattern teamPattern;
+        internal TreantTurn Trees { get; }
         MonsterEffectState effects;
         Step pending;
         int cursor;
@@ -89,6 +94,7 @@ namespace OZGL4.Monsters
             this.roll = roll;
             if (slots.Length == 0 || slots.Select(s => s.Unit).Distinct().Count() != slots.Length)
                 throw new ArgumentException("전투 개체 누락 또는 중복");
+            Trees = TreantTurn.Create(slots, this);
             foreach (var s in slots) s.Unit.Defeated += OnDeath;
         }
 
@@ -129,15 +135,17 @@ namespace OZGL4.Monsters
         {
             if (Round != 0) throw new InvalidOperationException("이미 시작된 전투입니다.");
             // 팀 전투에서만 조율한다. 독립 실험과 지정 난수 검증은 원래의 추첨 순서를 쓴다.
-            if (roll == null) teamPattern = EncounterTeamPattern.Create(slots, this);
+            if (roll == null && Trees == null) teamPattern = EncounterTeamPattern.Create(slots, this);
             BeginRound();
         }
 
         void BeginRound()
         {
             // 12/18 전찬우 · 첫 라운드에 상태 지속 턴이 줄어드는 문제 방지 · AI 검토 시 사용자에게 공유
+            Trees?.BeforeRefill();
             if (Round>0) foreach (var effect in Conditions) effect.NextRound();
             Round++;
+            Trees?.Prepare();
             ForceEndRequested = false;
             cursor = 0;
             part = 0;
@@ -216,7 +224,7 @@ namespace OZGL4.Monsters
             int ward = Math.Max(s.Guard, turn?.Ward(index, main) ?? 0);
             decimal guard = pierce ? 0 : ward * (100 - ignoreGuard) / 100m;
             int power = (int)(amount * (decimal)ratio * (100-guard) * percent * (exposed ? 1.5m : 1m) / 1000000m);
-            if (turn == null) return power;
+            if (turn == null) return preShield || Trees == null ? power : Trees.Absorb(index, power, false);
             power += turn.Bonus(index, gear);
             return preShield ? power : turn.Absorb(index, power, false);
         }
@@ -250,9 +258,11 @@ namespace OZGL4.Monsters
                 // int reflected = (int)(damage * (long)s.Reflect / 100);
             int raw = PowerBeforeShield(index, amount, magic, pierce, percent, Conditions[index].Exposed,
                 ignoreGuard, Boss, Conditions[0], gear, true);
-            int damage = Boss?.Absorb(index, raw, true) ?? raw;
-            if (spare) damage = Math.Min(damage, Math.Max(0, s.Unit.CurrentHp - 1));
+            int damage = Boss?.Absorb(index, raw, true) ?? Trees?.Absorb(index, raw, true) ?? raw;
+            if (Boss?.Role(index).IsEcho() == true) damage = 1;
+            else if (spare) damage = Math.Min(damage, Math.Max(0, s.Unit.CurrentHp - 1));
             damage = s.Unit.TakeDamage(damage);
+            Trees?.Hit(index, damage);
             if (!s.Unit.IsDead)
             {
                 int reflected = ReflectedDamage(index, damage, Boss);
@@ -282,6 +292,7 @@ namespace OZGL4.Monsters
             if (Conditions[index].SkipAction) return null;
             if (s.Unit.IsDead || s.Interrupted) return null;
             if (Boss != null && (index > 0 || Boss.ReplacesAction)) return BossStep(index, s);
+            if (Trees != null && Trees.Role(index) != TreantRole.None) return Trees.Plan(index);
             if (s.Intent.key != Key.Heal) return new Step(s, s.Intent, -1, false);
             int target = s.HealTarget;
             if (target < 0 || slots[target].Unit.IsDead || slots[target].Unit.CurrentHp == slots[target].Unit.MaxHp)
@@ -371,6 +382,7 @@ namespace OZGL4.Monsters
             string result;
             // 12/18 전찬우 · 봉인된 적의 다음 자기 강화나 방어 한 번 차단 · AI 검토 시 사용자에게 공유
             var condition = Conditions[cursor-1];
+            if (step.Move.IsBern()) return ResolveBern(ticket, cursor - 1, condition);
             if (!step.Strike && condition.SealBuff && a.key is Key.SelfBuff or Key.ReflectBuff or Key.Defend)
             {
                 condition.SealBuff = false;
@@ -389,9 +401,16 @@ namespace OZGL4.Monsters
                 // int amount = player.TakeHit(StrikePower(cursor-1,step,effects,Conditions[cursor-1].SuppressPower));
                 int strike = AfterCover(StrikePower(cursor-1,step,effects,condition.SuppressPower), FirstStrikeReduction);
                 FirstStrikeReduction = condition.DrainReduction = 0;
+                bool covered = ticket.TreeRole != TreantRole.None && strike > 0 && Hero && Hero.CurrentBlock >= strike;
                 int amount = player.TakeHit(strike);
+                if (covered && amount == 0)
+                {
+                    ticket.FullyBlocked = true;
+                    Trees.OnBlock(cursor - 1, ticket);
+                    ticket.HealthAtContact = s.Unit.CurrentHp;
+                }
                 // EnemyActed supplies positive HP damage only. Preserve fully absorbed strikes.
-                if (amount == 0)
+                if (amount == 0 && ticket.TreeRole == TreantRole.None)
                     s.Unit.NotifyPresentation(Key.Attack, null);
                 result = (s.Intent.key == Key.Heal ? "회복 대상 없음 → " : s.Released || a.key == Key.HeavyAttack ? "강" : "") + $"공격 피해 {amount}";
             }
@@ -401,6 +420,11 @@ namespace OZGL4.Monsters
                 case Key.ReflectBuff:
                     s.Buff(a);
                     result = $"{a.displayName} {a.value}% / {a.turns}턴";
+                    break;
+                case Key.Defend when TreantTurn.Protects(ticket.TreeRole):
+                    // 기존 강화 차단을 통과한 뒤에만 회복한다. 일반 방어(%)와 섞지 않는다.
+                    ticket.RestoredBark = Trees.Raise(cursor - 1);
+                    result = $"뿌리 방벽 · 보호막 +{ticket.RestoredBark}";
                     break;
                 case Key.Defend:
                     s.Guard = a.value;
@@ -418,7 +442,12 @@ namespace OZGL4.Monsters
                 case Key.Heal:
                     var ally = slots[step.Target];
                     int healed = ally.Unit.Health.Heal(a.value);
-                    if (healed > 0) s.Unit.NotifyPresentation(a.key, ally.Unit);
+                    if (ticket.TreeRole != TreantRole.None)
+                    {
+                        ticket.Mended = healed;
+                        ticket.HealthAtContact = ally.Unit.CurrentHp;
+                    }
+                    else if (healed > 0) s.Unit.NotifyPresentation(a.key, ally.Unit);
                     result = (step.Retargeted ? "대상 변경 " : "") + $"{ally.Source.Record.displayName} 회복 +{healed}";
                     break;
                 case Key.ChargeHeavyAttack:

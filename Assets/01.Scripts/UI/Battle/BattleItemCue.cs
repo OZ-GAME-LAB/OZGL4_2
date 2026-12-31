@@ -18,6 +18,8 @@ namespace GameLab.UI
         Gesture gesture;
         Family family;
         BagItemView hover,source;
+        internal BagInventory BattleInventory { get; set; }
+        BagInventory CueInventory => BattleInventory ?? PlayerBag.Instance.Inventory;
         BagEntry entry;
         Vector2 center,rest;
         Vector2 grip,edge,artSize,localGrip,localEdge;
@@ -249,7 +251,7 @@ namespace GameLab.UI
                 _=>new Color32(173,156,255,255)
             };
             if(used)tint=Accent(Id,tint);
-            if(gesture==Gesture.Shot)Aim(actual ? path : ItemLinks.Shot(PlayerBag.Instance.Inventory,entry.source));
+            if(gesture==Gesture.Shot)Aim(actual ? path : ItemLinks.Shot(CueInventory,entry.source));
             if(gesture==Gesture.Blade && bound)FitSwing();
             if(Id==11007 || Id==11014)tint=new Color32(255,143,61,255);
             if(Id==11012)tint=new Color32(142,218,255,255);

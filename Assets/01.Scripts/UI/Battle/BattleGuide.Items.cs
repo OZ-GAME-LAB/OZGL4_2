@@ -34,7 +34,7 @@ namespace GameLab.UI
                 if (forecast && status.ItemTips)
                 {
                     forecast.Begin(entry,item,-1,choice:root?root.ItemStyle:ItemTipStyle.C);
-                    forecast.Blocked(BattlePack.VineHint,"덩굴 봉인");
+                    forecast.Blocked(pack.BindingHint(item),pack.BindingName(item));
                 }
                 return;
             }
@@ -92,7 +92,7 @@ namespace GameLab.UI
                     Mathf.Max(0, risk - projected.Block).ToString());
             if (projected?.Turn != null && slot > 0 && projected.Targets[slot].Hp == 0)
             {
-                if (projected.Turn.Role(slot) == OZGL4.Monsters.BossAlly.Scale) forecast.Row("비늘 제단", "방어도 +14");
+                if (projected.Turn.Role(slot) == OZGL4.Monsters.BossAlly.Scale) forecast.Row("비늘 제단", "보호막 +14");
                 if (projected.Targets[0].Damage > 0) forecast.Row("본체 피해", projected.Targets[0].Damage.ToString());
             }
             if (pack.IsBerserker && d.FamilyId==11007)
@@ -237,7 +237,7 @@ namespace GameLab.UI
                     if(beat.firstMeal)forecast.MealRow(beat.meal);
                     else forecast.Note("첫 공격 효과 사용함");
                     break;
-                case 11026:if(beat.block>0)forecast.Row("마지막 마나","방어도 +4");break;
+                case 11026:if(beat.block>0)forecast.Row("마지막 마나","보호막 +4");break;
                 case 11027:if(beat.layers>0)forecast.Bonus($"벽에 닿은 칸 {beat.layers}개",beat.layers);break;
                 case 11029:if(beat.splinter>0)forecast.Row("양옆 적",$"각각 피해 {beat.splinter}");break;
                 case 11030:if(beat.layers>0)forecast.Bonus($"잔열 {beat.layers}겹",beat.layers*2);break;
@@ -260,9 +260,9 @@ namespace GameLab.UI
                 forecast.Bonus(hit.early?"끓는 피 2칸 · 3칸 효과":hit.furyUsed>0?$"끓는 피 {hit.furyUsed}칸":pack.TraitName,hit.traitDamage);
 
             if (hit.ignoreGuard>0 && !hit.pierce) forecast.Row("틈새 베기",$"방어 {hit.ignoreGuard}% 무시");
-            if (hit.traitArmor>0) forecast.Row("연속 교대",$"방어도 +{hit.traitArmor}");
+            if (hit.traitArmor>0) forecast.Row("연속 교대",$"보호막 +{hit.traitArmor}");
             if (projected!=null && pack.IsSuccubus && projected.Block>player.CurrentBlock && projected.Turn?.Role(slot)!=OZGL4.Monsters.BossAlly.Scale)
-                forecast.Row("핏빛 장막",$"방어도 +{projected.Block-player.CurrentBlock}");
+                forecast.Row("핏빛 장막",$"보호막 +{projected.Block-player.CurrentBlock}");
 
             if (projected!=null && projected.Hp>player.CurrentHp)
                 forecast.Row(projected.Turn?.Role(slot)==OZGL4.Monsters.BossAlly.Flower?"수액":"피의 갈증",$"체력 +{projected.Hp-player.CurrentHp}");
@@ -453,7 +453,7 @@ namespace GameLab.UI
                     _ when pack.Spent(item)=>"이번 턴 사용함",
                     EffectKey.WedgeAmber when slot<0 || pack.Condition(slot).Stagger is <1 or >=10=>"대상 그로기 1~9 필요",
                     EffectKey.WedgeAmber=>"그로기 +2",
-                    EffectKey.RowBlockBonus=>$"방어도 +{InventoryActions.BaseAmount(item)}",
+                    EffectKey.RowBlockBonus=>$"보호막 +{InventoryActions.BaseAmount(item)}",
                     _=>$"피해 +{InventoryActions.BaseAmount(item)}"
                 };
                 forecast.End($"{links.Count}개 연계",effect);

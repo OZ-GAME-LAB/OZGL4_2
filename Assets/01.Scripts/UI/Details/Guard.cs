@@ -37,14 +37,13 @@ namespace GameLab.UI.Details
                 Line(-71, k * 23, -77, k * 17, 1.05f, gilding, leaf);
             }
 
-            m.Glow(-52, y, 21, 21, evening, a * (.12f + .44f * light));
-            m.Divide(22, y, 33, leaf, .49f * a);
+            m.Glow(-39, y, 21, 21, evening, a * (.12f + .44f * light));
             m.Rule(-12, y + 22.8f, 94, gilding, .96f * a);
             m.Rule(25, y - 23.2f, 83, gilding, .68f * a);
             if (hit)
             {
                 m.Rule(-26, y + 21, 95, Pearl, a * light, 1.8f);
-                m.Glow(-51, y, 32, 21, Pearl, .45f * light * a);
+                m.Glow(-39, y, 32, 21, Pearl, .45f * light * a);
                 if (split)
                 {
                     Line(23, 21, 20, 14, 1.38f, Pearl, leaf, light);
@@ -64,14 +63,9 @@ namespace GameLab.UI.Details
         void GuardTransition(BattleHud hud, CombatReadout body)
         {
             var badge = Field<RectTransform>(body, "Shield");
-            var label = Field<TMP_Text>(body, "Defense");
             var number = hud.defense;
             var shieldCenter = badge.anchoredPosition;
             var shieldSize = badge.sizeDelta;
-            var title = label.rectTransform.anchoredPosition;
-            var titleSize = label.rectTransform.sizeDelta;
-            var titleColor = label.color;
-            var labelAlignment = label.alignment;
             var valueColor = number.color;
             var originalPosition = number.rectTransform.anchoredPosition;
             var originalSize = number.rectTransform.sizeDelta;
@@ -79,7 +73,7 @@ namespace GameLab.UI.Details
             var size = number.fontSizeMax;
             var minimum = number.fontSizeMin;
             int previous = 0;
-            float height = 0, from = 0, travelAt = -1, pulseAt = -1, initialX = 0;
+            float height = 0, from = 0, travelAt = -1, pulseAt = -1;
             bool mounted = false, hit = false, split = false;
             var chip = Moon;
             var stamp = Accent(body.transform, "Guard reserve", 166, 58, (m, t) =>
@@ -104,8 +98,9 @@ namespace GameLab.UI.Details
                         m.Spark(x, y, 2.7f, strength);
                 }
             });
-            stamp.transform.SetSiblingIndex(Mathf.Min(badge.GetSiblingIndex(), label.transform.GetSiblingIndex()));
-            Place(stamp, 421, 43, 166, 58);
+            stamp.transform.SetSiblingIndex(badge.GetSiblingIndex());
+            Place(stamp, 434, 43, 166, 58);
+            stamp.transform.localScale = new Vector3(127f / 153f, 1, 1);
             stamp.Show(false);
             void ResetText()
             {
@@ -113,10 +108,6 @@ namespace GameLab.UI.Details
                     return;
                 badge.anchoredPosition = shieldCenter;
                 badge.sizeDelta = shieldSize;
-                label.rectTransform.anchoredPosition = title;
-                label.rectTransform.sizeDelta = titleSize;
-                label.color = titleColor;
-                label.alignment = labelAlignment;
                 number.rectTransform.anchoredPosition = originalPosition;
                 number.rectTransform.sizeDelta = originalSize;
                 number.fontSize = number.fontSizeMax = size;
@@ -159,8 +150,6 @@ namespace GameLab.UI.Details
                     {
                         from = height;
                         travelAt = now;
-                        float width = Mathf.Min(originalSize.x, number.GetPreferredValues(number.text).x);
-                        initialX = originalPosition.x + (width - originalSize.x) * .5f;
                     }
 
                     previous = count;
@@ -182,8 +171,10 @@ namespace GameLab.UI.Details
                     return;
                 }
 
-                bool redraw = height != (armed ? 1 : 0) || !mounted || number.alignment != TextAlignmentOptions.Center;
-                if (!redraw && elapsed > .5f)
+                // 피격 연출의 마지막 프레임을 건너뛰어도 방패를 원래 크기로 돌려놓는다.
+                bool settled = mounted && height == 1 && badge.sizeDelta == At(40, 40) &&
+                    number.alignment == TextAlignmentOptions.Center;
+                if (armed && settled && elapsed > .5f)
                     return;
                 float f = instant ? 1 : Ease(armed ? Part(now - travelAt, 0, .235f) : Part(now - travelAt, .052f, .264f));
                 height = Mathf.Lerp(from, armed ? 1 : 0, f);
@@ -194,17 +185,13 @@ namespace GameLab.UI.Details
                 }
 
                 float shine = instant ? 0 : Rise(Part(elapsed, .025f, .29f));
-                badge.anchoredPosition = Vector2.Lerp(shieldCenter, At(369, -43), height);
+                badge.anchoredPosition = Vector2.Lerp(shieldCenter, At(401, -43), height);
                 badge.sizeDelta = Vector2.Lerp(shieldSize, At(40, 40), height) * (1 + shine * (hit ? -.055f : .098f));
-                label.rectTransform.anchoredPosition = At(Mathf.Lerp(title.x, 413, Mathf.Min(1, height * 1.85f)), Mathf.Lerp(title.y, -43, height));
-                label.rectTransform.sizeDelta = Vector2.Lerp(titleSize, At(59, 37), height);
-                label.color = Color.Lerp(titleColor, new Color32(243, 218, 179, 255), height);
-                label.alignment = TextAlignmentOptions.Center;
-                number.rectTransform.anchoredPosition = Vector2.Lerp(At(initialX, originalPosition.y), At(468, -43), height);
-                number.rectTransform.sizeDelta = At(39, 41);
+                number.rectTransform.anchoredPosition = Vector2.Lerp(originalPosition, At(453, -43), height);
+                number.rectTransform.sizeDelta = At(56, 40);
                 number.alignment = TextAlignmentOptions.Center;
-                number.fontSize = number.fontSizeMax = Mathf.Lerp(size, 28, height);
-                number.fontSizeMin = 15;
+                number.fontSize = number.fontSizeMax = Mathf.Lerp(size, 26, height);
+                number.fontSizeMin = 18;
                 number.color = Color.Lerp(valueColor, new Color32(228, 241, 251, 255), height);
                 mounted = true;
             }, Hide);

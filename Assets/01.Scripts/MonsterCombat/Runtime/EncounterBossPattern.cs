@@ -7,6 +7,7 @@ namespace OZGL4.Monsters
     public sealed partial class MonsterEncounter
     {
         internal bool IsSecondPhase(int slot) =>
+            slot == 0 && bern?.SecondPhase == true ||
             patterns != null && (uint)slot < (uint)patterns.Length && patterns[slot]?.SecondPhase == true;
     }
 

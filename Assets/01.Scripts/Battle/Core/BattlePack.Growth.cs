@@ -30,7 +30,7 @@ namespace OZGL4.BattleCore
             foreach(var gem in bag.Items)
                 // 12/19 전찬우 · 빛바랜 조각은 힘 제외 · AI 확인 시 사용자에게 변경 안내
                 // if(gem.Record.category==ItemCategory.Gem && ItemLinks.Touches(gem,pick) && ++count==2)break;
-                if(gem.Record.category==ItemCategory.Gem && gem.Record.id!=Gauntlet.FadedShard &&
+                if(gem.Record.category==ItemCategory.Gem && !BoundByTree(gem) && gem.Record.id!=Gauntlet.FadedShard &&
                     ItemLinks.Touches(gem,pick) && ++count==limit)break;
             return count;
         }
@@ -94,7 +94,7 @@ namespace OZGL4.BattleCore
             if(amberUsed || Condition(slot).Stagger==0)return;
             foreach(var gem in bag.Items)
             {
-                if(gem.Record.Effect!=EffectKey.WedgeAmber || !ItemLinks.Touches(gem,item))continue;
+                if(gem.Record.Effect!=EffectKey.WedgeAmber || BoundByTree(gem) || !ItemLinks.Touches(gem,item))continue;
                 hit.stagger+=gem.Record.value;
                 hit.links.Add(gem);
                 hit.amber=true;

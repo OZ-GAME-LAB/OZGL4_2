@@ -32,13 +32,13 @@ namespace GameLab.UI
             {
                 if(item.Record.Effect==EffectKey.AdjacentAttackBonus)
                 {
-                    foreach(var gear in ItemLinks.Trace(pack.Inventory,item))
+                    foreach(var gear in ItemLinks.Trace(pack.Inventory,item,blocked: pack.Captured))
                         if(ItemLinks.Direct(gear))partners.Add(gear);
                 }
                 else
                 {
                     foreach(var gear in pack.Inventory.Items)
-                        if((ItemLinks.Equipment(gear) || item.Record.id==13024) && Matches(item,gear,pack))partners.Add(gear);
+                        if((ItemLinks.Equipment(gear) || item.Record.id==13024) && !pack.BoundByTree(gear) && Matches(item,gear,pack))partners.Add(gear);
                 }
                 foreach(var gear in partners)
                 {
@@ -52,6 +52,7 @@ namespace GameLab.UI
             {
                 foreach(var gem in pack.Inventory.Items)
                 {
+                    if(pack.BoundByTree(gem))continue;
                     if(gem.Record.Effect==EffectKey.GamblerDie)
                     {
                         if(pack.ChosenWeapon(gem)==item)
@@ -79,7 +80,7 @@ namespace GameLab.UI
         {
             EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus=>pack.Boosts(gem,gear),
             EffectKey.RowBlockBonus=>InventoryActions.Affects(gem,gear),
-            _ when gem.Record.id==13021=>ItemLinks.Shot(pack.Inventory,gear).crystal==gem,
+            _ when gem.Record.id==13021=>ItemLinks.Shot(pack.Inventory,gear,pack.Captured).crystal==gem,
             _ when gem.Record.id is 13015 or 13016 or 13017 or 13019 or 13020 or 13024=>ItemLinks.Contact(gem,gear),
             EffectKey.WedgeAmber=>ItemLinks.Contact(gem,gear),
             EffectKey.EchoPearl or EffectKey.TwinRuby=>ItemLinks.Contact(gem,gear),

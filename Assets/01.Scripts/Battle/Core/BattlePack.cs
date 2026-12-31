@@ -43,13 +43,13 @@ namespace OZGL4.BattleCore
 
         public event Action<BagItem,IReadOnlyList<BagItem>,ItemLinks.ProjectilePath> Triggered;
         public BagInventory Inventory => bag;
-        public BagItem ChosenWeapon(BagItem die) => die!=null && rolls.TryGetValue(die,out var weapon)?weapon:null;
+        public BagItem ChosenWeapon(BagItem die) => die!=null && !BoundByTree(die) && rolls.TryGetValue(die,out var weapon)?weapon:null;
         internal static bool Repeats(BagItem gear,BagItem source) =>
             gear.Record.id==11016 && source.Record.Effect is EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus;
 
         internal bool SpentFor(BagItem source,BagItem gear)=>!Repeats(gear,source) && Spent(source);
-        internal bool Boosts(BagItem gem,BagItem gear) => ItemLinks.Direct(gear) && gem.Record.Effect switch {
-            EffectKey.AdjacentAttackBonus=>ItemLinks.Trace(bag,gem).Contains(gear),
+        internal bool Boosts(BagItem gem,BagItem gear) => !BoundByTree(gem) && ItemLinks.Direct(gear) && gem.Record.Effect switch {
+            EffectKey.AdjacentAttackBonus=>ItemLinks.Trace(bag,gem,blocked: Captured).Contains(gear),
             EffectKey.ColumnAttackBonus=>InventoryActions.Affects(gem,gear),
             _=>false
         };
@@ -87,7 +87,7 @@ namespace OZGL4.BattleCore
         internal int CarryBlock => solar ? Math.Min(5,Math.Max(0,actor.CurrentBlock - talent.veil)) : 0;
         public MonsterCondition Condition(int slot) => projection == null ? enemies.Condition(slot) :
             slot >= 0 && slot < projection.Targets.Count ? projection.Targets[slot].Condition : null;
-        BagItem Find(EffectKey key) => bag.Items.FirstOrDefault(x=>x.Record.Effect==key);
+        BagItem Find(EffectKey key) => bag.Items.FirstOrDefault(x=>x.Record.Effect==key && !BoundByTree(x));
         bool Alive(int slot) => slot >= 0 && (projection == null
             ? battle.GetEnemy(slot) is { IsDead:false }
             : slot < projection.Targets.Count && projection.Targets[slot].Hp > 0);
@@ -161,6 +161,7 @@ namespace OZGL4.BattleCore
             storedEcho=0;
             if(echo==0)echoPlus=false;
             BeginForge();
+            PrepareBindings();
             if (battle.Turn==1)
                 feather=bag.Items.FirstOrDefault(i=>i.Record.Effect==EffectKey.Feather && ItemLinks.HasSpace(bag,i));
             foreach(var die in bag.Items)
@@ -183,6 +184,8 @@ namespace OZGL4.BattleCore
 
         internal void BeforeEnemy()
         {
+            // 화상이나 반동으로 마지막 동료가 사라져도 약속한 방벽이 갑자기 공격으로 바뀌지 않는다.
+            enemies.Trees?.CommitCover();
             lastHit=lastShield=0;
             woundedThisTurn=false;
             forge.counter=0;
@@ -195,7 +198,7 @@ namespace OZGL4.BattleCore
                 BurnTick(slot,Condition(slot).TakeBurn());
             }
             battle.CollectCompanions();
-            if (feather!=null && battle.Enemies.Any(e=>!e.IsDead && enemies.Preview(e.Slot)?.Strike==true))
+            if (feather!=null && !BoundByTree(feather) && battle.Enemies.Any(e=>!e.IsDead && enemies.Preview(e.Slot)?.Strike==true))
             {
                 actor.AddBlock(feather.Record.value);
                 Triggered?.Invoke(feather,Array.Empty<BagItem>(),default);
@@ -237,14 +240,14 @@ namespace OZGL4.BattleCore
 
         void Extra(int slot,int amount)
         {
-            if (amount <= 0 || !Alive(slot)) return;
+            if (amount <= 0 || !Alive(slot) || CurrentBoss?.Role(slot).IsEcho() == true) return;
             // 복제관의 추가 발동이면 비율만큼만 준다.
             amount = Share(amount);
             if (projection == null) battle.ItemDamage(slot, enemies.ExtraHit(slot, amount));
             else if (projection.Hp > 0)
             {
                 int power = MonsterEncounter.ExtraPower(amount, Condition(slot).Exposed);
-                projection.Targets[slot].Hit(projection.Turn?.Absorb(slot, power, true) ?? power, false);
+                projection.Targets[slot].Hit(projection.Turn?.Absorb(slot, power, true) ?? Trees?.Absorb(slot, power, true, false) ?? power, false);
             }
         }
         void Status(int slot,EffectKey key,int amount,int turns)

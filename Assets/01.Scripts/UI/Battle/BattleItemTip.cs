@@ -56,7 +56,18 @@ namespace GameLab.UI
             panel.localPosition=CursorPosition(area.rect,point,half);
         }
 
-        // 전투 중에는 가방 칸과 화살 경로를 비워 둔다. 마우스와 키보드 모두 같은 위치를 쓴다.
+        internal void PlaceNearItem(RectTransform anchor)
+        {
+            RefreshDetails();
+            var panel=rectTransform;
+            var room=((RectTransform)panel.parent).rect.size-Vector2.one*24;
+            var size=panel.rect.size;
+            float fit=Mathf.Min(1,Mathf.Min(room.x/size.x,room.y/size.y));
+            panel.localScale=new Vector3(fit,fit,1);
+            PlaceByPointer(panel,canvas,anchor);
+        }
+
+        // 고정 위치는 기존 가방 옆 공간과 보스 패턴의 예외 처리를 유지한다.
         internal void PlaceBesideBag(RectTransform grid, RectTransform speech, RectTransform reward = null,
             RectTransform mana = null)
         {

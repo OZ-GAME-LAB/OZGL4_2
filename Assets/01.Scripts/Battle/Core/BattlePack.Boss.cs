@@ -10,7 +10,8 @@ namespace OZGL4.BattleCore
         internal BagItem RootGear => CurrentBoss is { Move: BossMove.Roots, Cut: false } turn ? turn.FirstGear : null;
 
         internal const string VineHint = "가시묘목을 처치하면 덩굴이 풀립니다.";
-        internal bool IsBound(BagItem item) => item != null && item == CurrentBoss?.BoundItem;
+        internal bool IsBound(BagItem item) => item != null && item.Record.category != ItemCategory.Weapon &&
+            (item == CurrentBoss?.BoundItem || BoundByTree(item));
 
         internal void BindVine(BossTurn turn)
         {

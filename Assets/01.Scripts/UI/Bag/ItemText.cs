@@ -20,14 +20,14 @@ namespace GameLab.UI
                     _=>$"피해 {DamageRange(d,n-d.value)} · 마나 1~3"
                 };
             }
-            if(d.id is 12008 or 12010)return $"방어도 {n} · {Compact(d)}";
+            if(d.id is 12008 or 12010)return $"보호막 {n} · {Compact(d)}";
             if(d.id is 13015 or 13016 or 13017 or 13019 or 13020 or 13021 or 13024 or ItemLinks.PrismId)return Compact(d);
             return d.effectKey switch {
                 "PhysicalDamage" or "ArcaneDamage" or "SiegeHammer" or "WindBow" or "SteelCrossbow" or "Flail" or "Censer"=>$"피해 {n} · {Compact(d)}",
-                "Crescent"=>$"방어도 {n} · 방패 사용 후 +{d.value}",
+                "Crescent"=>$"보호막 {n} · 방패 사용 후 +{d.value}",
                 "MassWeaken"=>$"모든 적 공격력 -{n}",
                 "Pierce"=>$"방어 무시 피해 {n}",
-                "Block"=>$"이번 턴 방어도 +{n}",
+                "Block"=>$"이번 턴 보호막 +{n}",
                 "Heal"=>$"체력 {n} 회복",
                 "Mana"=>$"마나 {n} 회복",
                 "Burn"=>$"{d.duration}턴 동안 매 턴 피해 {n}",
@@ -41,7 +41,7 @@ namespace GameLab.UI
                 "RemedyPouch"=>$"회복약 {d.value}병 보관 · 클릭 시 한 병 사용",
                 "TwinRuby"=>$"인접 무기 교대 시 두 번째 직격 +{n}",
                 "EchoPearl"=>$"인접한 봉과 지팡이의 여운 최대 {n}겹",
-                "Feather"=>$"빈칸 인접 시 첫 피격 방어도 +{n}",
+                "Feather"=>$"빈칸 인접 시 첫 피격 보호막 +{n}",
                 // "PulseCore"=>$"장비 2개 이상 연쇄 시 마나 {n} 절약",
                 "PulseCore"=>"남은 마나를 전류로 방출 · 지나는 장비 발동",
                 "StraightPipe"=>"직선으로 연결 · 코어와 홍옥 효과 전달",
@@ -59,7 +59,7 @@ namespace GameLab.UI
                 "BladeWheel"=>$"인접 무기 추첨 · 추가 1종당 +{n}%",
                 "AdjacentAttackBonus"=>$"턴마다 인접 무기 첫 직격 +{n}",
                 "ColumnAttackBonus"=>$"턴마다 같은 열 무기 첫 직격 +{n}",
-                "RowBlockBonus"=>$"턴마다 같은 행 첫 방패 방어도 +{n}",
+                "RowBlockBonus"=>$"턴마다 같은 행 첫 방패 보호막 +{n}",
                 _=>d.description
             };
         }
@@ -68,7 +68,7 @@ namespace GameLab.UI
         {
             EffectKey.AdjacentAttackBonus=>$"이 보석에 닿거나 관으로 이어진 무기의 직격 피해가 {amount} 늘어납니다. 매 턴 한 번만 발동하지만 광맥 곡괭이는 매번 적용됩니다.",
             EffectKey.ColumnAttackBonus=>$"같은 세로줄 무기의 직격 피해가 {amount} 늘어납니다. 매 턴 한 번만 발동하지만 광맥 곡괭이는 매번 적용됩니다.",
-            EffectKey.RowBlockBonus=>$"매 턴 같은 가로줄에서 처음 방패를 쓸 때 방어도를 {amount} 더 얻습니다.",
+            EffectKey.RowBlockBonus=>$"매 턴 같은 가로줄에서 처음 방패를 쓸 때 보호막을 {amount} 더 얻습니다.",
             _=>string.Empty
         };
 
@@ -128,21 +128,21 @@ namespace GameLab.UI
                 case 11024:return card?"매 턴 이 홀로 처음 공격할 때 뽑은 보석에 따라 피해와 그로기가 정해집니다.":
                     $"매 턴 첫 타에 세 보석 중 하나를 뽑습니다. 파랑은 피해 {3+rank}와 그로기 5, 금빛은 {9+rank}와 2, 빨강은 {15+rank}와 1입니다. 이후에는 피해 {7+rank}와 그로기 1을 줍니다.";
                 case 11025:return "송곳을 넣어 두면 가방이 마지막 먹이를 기억합니다. 전투마다 송곳의 첫 타에 그 효과가 붙습니다."+
-                    (card?"":" 무기는 피해 +3, 방어구는 방어도 +3, 보석은 그로기 +2, 소모품과 보조는 약화 2. 먹이가 없으면 피해 +1.");
-                case 11026:return "이 검으로 마나 1을 써서 마나가 0이 되면 방어도를 4 얻습니다. 턴당 한 번입니다.";
+                    (card?"":" 무기는 피해 +3, 방어구는 보호막 +3, 보석은 그로기 +2, 소모품과 보조는 약화 2. 먹이가 없으면 피해 +1.");
+                case 11026:return "이 검으로 마나 1을 써서 마나가 0이 되면 보호막을 4 얻습니다. 턴당 한 번입니다.";
                 case 11027:return "칼등이 가방 벽이나 잠긴 칸에 닿으면 한 칸당 피해가 1씩, 최대 3까지 늘어납니다.";
                 case 11029:return "사용한 여운 한 겹마다 양옆의 적에게 피해를 2씩 줍니다. 한쪽에 최대 4까지 줍니다.";
                 case 11030:return "화상으로 적의 체력이 줄면 잔열이 최대 2겹까지 쌓입니다. 잔열을 모두 써서 한 겹당 피해를 2 더합니다.";
                 case 11031:return "적의 공격을 완전히 막을 때마다 반격이 최대 2겹까지 쌓입니다. 반격을 모두 써서 한 겹당 피해 2와 그로기 1을 더합니다.";
                 case 11034:return "내 턴이 시작될 때와 던진 직후에 굴립니다. 빨간 눈은 피해를, 상아색 눈은 마나 소모를 정합니다."+
                     (card?"":$" 피해 {3+rank}~{13+rank}, 마나 1~3.");
-                case 12001:return (card?"":$"방어도를 {amount} 얻습니다. ")+"같은 턴에는 다른 나무 방패를 써도 얻는 방어도가 1씩 줄어듭니다. 최소 1은 얻습니다.";
+                case 12001:return (card?"":$"보호막을 {amount} 얻습니다. ")+"같은 턴에는 다른 나무 방패를 써도 얻는 보호막이 1씩 줄어듭니다. 최소 1은 얻습니다.";
                 case 12003:return "주문 피해를 전부 막으면 막은 만큼, 최대 4까지 적에게 돌려줍니다. 턴당 한 번입니다.";
-                case 12005:return "남은 방어도를 최대 5까지 다음 내 턴으로 넘깁니다.";
-                case 12007:return $"이번 턴에 방패를 먼저 썼다면 방어도를 {d.value} 더 얻습니다.";
-                case 12008:return "적이 내 방어도를 모두 깎으면 다음 내 턴에 그 적의 공격력을 1턴 동안 2 낮춥니다.";
-                case 12010:return "화상으로 적의 체력이 줄면 잔열이 최대 2겹까지 쌓입니다. 잔열을 모두 써서 한 겹당 방어도를 3 더 얻습니다.";
-                case 13010:return "전투 시작 시 상하좌우에 빈칸이 있으면 적이 처음 공격하기 직전에 방어도를 4 얻습니다. 여러 개를 놓아도 한 번만 적용됩니다.";
+                case 12005:return "남은 보호막을 최대 5까지 다음 내 턴으로 넘깁니다.";
+                case 12007:return $"이번 턴에 방패를 먼저 썼다면 보호막을 {d.value} 더 얻습니다.";
+                case 12008:return "적이 내 보호막을 모두 깎으면 다음 내 턴에 그 적의 공격력을 1턴 동안 2 낮춥니다.";
+                case 12010:return "화상으로 적의 체력이 줄면 잔열이 최대 2겹까지 쌓입니다. 잔열을 모두 써서 한 겹당 보호막을 3 더 얻습니다.";
+                case 13010:return "전투 시작 시 상하좌우에 빈칸이 있으면 적이 처음 공격하기 직전에 보호막을 4 얻습니다. 여러 개를 놓아도 한 번만 적용됩니다.";
                 case 13011:return "이 보석에 닿은 서로 다른 계열의 무기로 연속 공격하면 두 번째 직격에 피해를 3 더합니다. 턴당 한 번입니다.";
                 case 13012:return "이 진주에 닿은 마법봉과 지팡이는 여운을 최대 3겹까지 쌓습니다. 한 겹당 다음 직격 피해가 3 늘어납니다.";
                 case 13013:return "적의 그로기가 1~9일 때 보석 옆 무기로 그로기를 쌓으면 2 더 쌓입니다. 여러 개를 놓아도 턴당 한 번입니다.";
@@ -218,10 +218,10 @@ namespace GameLab.UI
         internal static string Compact(ItemRecord d) => d.FamilyId switch {
             11018=>"첫 피해 2 · 4 · 6 · 8",11019=>"소모품 절단 +8",11020=>"첫 타 +4 · 체력 1 남김",
             11021=>"옆 무기 그로기 시 +4",11023=>"약화를 화상으로",11024=>"첫 피해 3 · 9 · 15",
-            11025=>"먹은 물건에 따라 첫 타 강화",11026=>"마지막 마나로 방어도 +4",
+            11025=>"먹은 물건에 따라 첫 타 강화",11026=>"마지막 마나로 보호막 +4",
             11027=>"칼등이 닿은 벽마다 +1",11029=>"여운으로 양옆 공격",11030=>"잔열당 피해 +2",
             11031=>"완전 방어 시 반격 축적",11034=>"피해 3~13 · 마나 1~3",
-            12008=>"방어가 깨지면 약화 2",12010=>"잔열당 방어도 +3",
+            12008=>"보호막 소진 시 약화 2",12010=>"잔열당 보호막 +3",
             13015=>"대각선 최저 눈으로 다른 무기 마나 −1",13016=>"가로 방패 → 세로 그로기 +2",
             13017=>"옆 향로로 잔열 +1",13019=>"같은 세로줄 여운 1 회수",
             13020=>"분노로 반대편 피해 +4",13021=>"변환된 화살 그로기 +2",
@@ -232,8 +232,8 @@ namespace GameLab.UI
             11015=>"울림으로 그로기 +2",11016=>"옆 보석으로 힘 축적 · 채굴",11017=>Gauntlet.Progress(d.value),
             Gauntlet.FadedShard=>"빛바랜 조각",
             13013=>"인접 무기 그로기 +2",
-            12001=>"방어도 +5",12002=>"약화 2 × 2",12003=>"주문 반사",12004=>"강화 1회 차단",12005=>"최대 5 이월",
-            12006=>"약화 2",12007=>$"방패 사용 후 방어도 +{d.value}",
+            12001=>"보호막 +5",12002=>"약화 2 × 2",12003=>"주문 반사",12004=>"강화 1회 차단",12005=>"최대 5 이월",
+            12006=>"약화 2",12007=>$"방패 사용 후 보호막 +{d.value}",
             13010=>"빈칸과 인접 시 +4",13011=>"서로 다른 무기 연속 사용",13012=>"인접한 봉·지팡이",
             14003=>"첫 타 +3 × 2턴",14004=>"약화 3 × 2",
             // 15001=>"연쇄 마나 −1",15002=>"직선으로 연결",15003=>"직각으로 연결",15004=>"위부터 시계 방향",
@@ -256,10 +256,10 @@ namespace GameLab.UI
         static string Stat(ItemRecord d,int value) => d.Effect switch {
             _ when d.id is 11018 or 11024=>$"첫 타 피해 {DamageRange(d,value-d.value)}",
             _ when d.id==11034=>$"피해 {DamageRange(d,value-d.value)}",
-            EffectKey.Block or EffectKey.Crescent=>$"기본 방어도 {value}",
+            EffectKey.Block or EffectKey.Crescent=>$"기본 보호막 {value}",
             EffectKey.Weaken=>$"적 공격력 −{value}",
             EffectKey.MassWeaken=>$"모든 적 공격력 −{value}",
-            EffectKey.RowBlockBonus=>$"방어도 +{value}",
+            EffectKey.RowBlockBonus=>$"보호막 +{value}",
             EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus=>$"첫 직격 피해 +{value}",
             EffectKey.Burn=>$"화상 {value} × {d.duration}턴",
             _=>$"기본 피해 {value}"
@@ -309,13 +309,13 @@ namespace GameLab.UI
                 if(HasRoll(data.id))note=data.id==11034?"마나 비용과 눈이 나올 확률은 그대로입니다.":"첫 타와 이후 공격이 모두 강해집니다.";
                 else if(InventoryActions.ChangesEffect(data))note=Trait(data,true)+" 유지";
                 else if(item.Awakened)note="마나 2 기준입니다. 실제 피해는 소모한 마나에 따라 달라집니다.";
-                else if(data.Effect==EffectKey.Crescent)note=$"방패 사용 후 방어도 +{data.value} 유지";
+                else if(data.Effect==EffectKey.Crescent)note=$"방패 사용 후 보호막 +{data.value} 유지";
                 else if(data.Effect==EffectKey.Weaken)note=$"{data.duration}턴 동안 적 하나에게 적용";
                 else if(data.Effect==EffectKey.MassWeaken)note=$"{data.duration}턴 동안 적 전체에 적용";
             }
             if(gems>0)
             {
-                string when=data.Effect==EffectKey.Block?"첫 방어":data.id==11016?"직격마다":"첫 직격";
+                string when=data.Effect==EffectKey.Block?"첫 보호막":data.id==11016?"직격마다":"첫 직격";
                 if(note.Length>0)note+="    ·    ";
                 note+=$"{when} 보석 연계 +{gems}";
             }

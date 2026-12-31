@@ -32,9 +32,15 @@ namespace OZGL4.Monsters
         internal float BreathLift => PlayingCharged && !Quiet ? dragon?.Framing ?? 0 : 0;
         internal bool PlayingCharged { get; private set; }
         internal Vector3 FlightAnchor { get; set; }
+        // 판정이 다음 턴으로 넘어간 뒤에도 화면은 현재 처리할 무기를 가리킨다.
+        internal BossAlly QueuedWeapon =>
+            attacks.Count > 0 && attacks.Peek().ticket is { } next ? next.Ally : BossAlly.None;
+
         internal bool TailFollows => attacks.Count != 0 && attacks.Peek().ticket is { Move: BossMove.Dive, Part: 1 };
         internal float HatchAge { get; private set; } = -1;
         BossMoveArt moveArt;
+        BernKnight bern;
+        internal (BernBlow blow, Vector3 direction, bool summoned)? BernContact => bern ? bern.ContactNow : null;
         internal AnimationClip HatchPose => moveArt ? moveArt.uncoil : null;
         int revealed;
         // Input stays locked across the phase cut. That lock must not shorten the next cast.
@@ -100,6 +106,15 @@ namespace OZGL4.Monsters
 
         IEnumerator Perform(MonsterUnit actor, MonsterAppearance view, BossMove move, MonsterActionResolver.Step ticket)
         {
+            if (bern && move.IsBern() && ticket != null)
+            {
+                PlayingMove = move;
+                PlayingKey = ticket.Action.key;
+                bool chain = attacks.Count > 0 && attacks.Peek().unit == actor && attacks.Peek().ticket?.Move == move;
+                yield return bern.Perform(actor, ticket, chain, Quiet, Contact);
+                while (counterSlot >= 0) yield return null;
+                yield break;
+            }
             if (!moveArt) moveArt = BossMoveArt.Load();
             if (!moveArt)
             {
@@ -189,8 +204,21 @@ namespace OZGL4.Monsters
         }
 
         internal event System.Action<PlayerHit> HitPresented;
+        internal event System.Action<int, int, int> TreeHealthPresented;
         internal event System.Action StrikeStarting; // 12/22 신영준 ·막기 타이밍 추가
+        internal GameLab.UI.UiRoot CombatAudio { get; set; }
+        internal GameLab.UI.InventoryLibrary EquipmentArt { get; set; }
         internal bool PendingHits => pendingHits > 0;
+        MonsterUnit onStage;
+        // 전투 판정이 한 프레임에 끝나도 마지막 연타가 남아 있는 적은 예고를 유지한다.
+        internal bool Presenting(MonsterUnit unit)
+        {
+            if (!unit || !PlayingActions) return false;
+            if (onStage == unit) return true;
+            foreach (var queued in attacks)
+                if (queued.unit == unit) return true;
+            return false;
+        }
         internal bool Tracks(BattleController battle) =>
             current != null && current == battle && vitals && target && isActiveAndEnabled && models.Count > 0;
         readonly Dictionary<MonsterUnit, (FishmanHands hands, ChaRoleMotion role, MonsterFooting.ActionIK feet)> models = new();
@@ -212,7 +240,7 @@ namespace OZGL4.Monsters
         // 12/18 전찬우 수정 · 적 모션이 끝난 뒤 내 턴 안내
         // 후속 AI 인계 · 이 파일 검토 시 사용자에게 변경 내용과 이유 안내
         internal bool PlayingEntrances => entrances.Count > 0;
-        internal bool PlayingActions => playback != null;
+        internal bool PlayingActions => playback != null || (bern && bern.Pending);
         internal event System.Action BossShiftStarting;
         internal event System.Action<float> BossShiftPosed;
         internal float BossShiftTime { get; private set; } = -1;
@@ -240,6 +268,8 @@ namespace OZGL4.Monsters
         void Unbind()
         {
             signals?.Clear();
+            if (bern) bern.Unbind();
+            bern = null;
 
             if (formation) formation.Clear();
             EndEntrances();
@@ -264,7 +294,11 @@ namespace OZGL4.Monsters
             standing.Clear();
             current = null;
             foreach (var unit in models.Keys)
-                if (unit) unit.PresentationRequested -= QueueAction;
+            {
+                if (!unit) continue;
+                unit.PresentationRequested -= QueueAction;
+                if (unit.TryGetComponent<TreantGrowth>(out var tree)) tree.Unbind();
+            }
             boss?.Dispose();
             boss = null;
             dragon?.Dispose();
@@ -284,6 +318,7 @@ namespace OZGL4.Monsters
             PlayingKey = null;
             PlayingCharged = false;
             attacks.Clear();
+            onStage = null;
             PatternBeat = null;
             revealed = 0;
             if (motion) motion.Cancel();
@@ -316,13 +351,20 @@ namespace OZGL4.Monsters
                     ? FishmanHands.Bind(view.Model) : null;
                 var role = view.HasRoleMotion ? new ChaRoleMotion(view, unit.Type, view.Model) : null;
                 unit.PresentationRequested += QueueAction;
+                if (battle.Encounter?.Trees is { } trees && unit.TryGetComponent<TreantGrowth>(out var tree))
+                    tree.Bind(this, trees, enemy.Slot, unit, view);
                 BindGroggy(battle, enemy.Slot, unit, view);
                 if (player) view.Face(player.position);
                 models[unit] = (hands, role, MonsterFooting.ActionIK.Bind(view.Model));
                 var art = view.TryGetComponent<MonsterSpeedProfile>(out var layout) ? layout.dragonVfx : null;
                 if (layout && layout.phaseAsset)
                     phases.Add(new BossPhasePlayback(this, enemy.Slot, unit, view, layout));
-                if (art || unit.Grade == MonsterGrade.MidBoss)
+                if (unit.TryGetComponent<BernKnight>(out var knight))
+                {
+                    bern = knight;
+                    bern.Bind(this, battle, view);
+                }
+                else if (art || unit.Grade == MonsterGrade.MidBoss)
                 {
                     if (!formation) formation = gameObject.AddComponent<DragonFormation>();
                     formation.Track(enemy.Slot, view, art);
@@ -343,7 +385,7 @@ namespace OZGL4.Monsters
 
             void Enter()
             {
-                if (current == battle && state.Exposed && unit && !unit.IsDead && view && view.isActiveAndEnabled)
+                if (current == battle && state.Exposed && unit && !unit.IsDead && !unit.HoldingImpact && view && view.isActiveAndEnabled)
                     view.SetGroggy(true);
             }
             void Show(bool active)
@@ -383,7 +425,7 @@ namespace OZGL4.Monsters
         void ShowDefeat(int slot)
         {
             var unit = demo.Stage.GetUnit(slot);
-            if (!unit || !models.ContainsKey(unit) || !unit.TryGetComponent<MonsterAppearance>(out var view)) return;
+            if (!unit || unit.HoldingImpact || !models.ContainsKey(unit) || !unit.TryGetComponent<MonsterAppearance>(out var view)) return;
             // var visual = view.PlayDefeatVisual(transform, ground.position.y);
             EndEntrances();
             // var visual = view.PlayDefeatVisual(transform, GroundAt(unit.transform.position));
@@ -429,6 +471,13 @@ namespace OZGL4.Monsters
         void ShowAttack(EnemyTurnStep step)
         {
             var unit = demo.Stage.GetUnit(step.Slot);
+            if (unit && step.Ticket is { TreeRole: not TreantRole.None } tree)
+            {
+                if (unit.ResolvedActionBlocked) return;
+                Enqueue(unit, tree.Strike ? MonsterActionKey.Attack : tree.Action.key,
+                    tree.Target >= 0 ? demo.Stage.GetUnit(tree.Target) : null, step.PlayerDamage, tree);
+                return;
+            }
             if (unit && step.Ticket is { Custom: true } move)
             {
                 if (unit.ResolvedActionBlocked) return;
@@ -518,7 +567,10 @@ namespace OZGL4.Monsters
             counterAge=0;
             // 12/26 전찬우 · 반격 궤적과 접촉 효과가 같은 몸통 위치를 사용한다. AI 검토 시 사용자에게 공유.
             // activeView.HoldStrike();
-            activeView.HoldStrike(dragon?.RipostePoint);
+            // 트랜트가 내민 손과 어깨는 몸통보다 멀리 앞으로 나온다. 멈춘 순간의 타격점을 유지한다.
+            treeCounter = current?.Encounter?.Trees != null && counterSource.TryGetComponent<TreantGrowth>(out var tree)
+                ? tree.CounterPoint : null;
+            activeView.HoldStrike(treeCounter ?? dragon?.RipostePoint);
             if (vitals && vitals.TryGetComponent(out PlayerAnimation visual)) assassin=visual.Assassin;
             if (assassin)
             {
@@ -532,6 +584,7 @@ namespace OZGL4.Monsters
         // A sustained action may trigger a riposte on more than one fully blocked hit.
         readonly Dictionary<MonsterUnit,Queue<(int slot,int damage)>> counterHits=new();
         MonsterUnit counterSource;
+        Vector3? treeCounter;
         AssassinActor assassin;
         int counterSlot=-1;
         float counterAge;
@@ -573,6 +626,7 @@ namespace OZGL4.Monsters
             if (activeView) activeView.ReleaseStrike();
             assassin=null;
             counterSource=null;
+            treeCounter=null;
             counterSlot=-1;
             counterLanded=false;
         }
@@ -665,6 +719,16 @@ namespace OZGL4.Monsters
 
             spells?.Tick();
             if (counterSlot < 0) PatternBeat?.Tick();
+            if (bern)
+            {
+                if (playback == null && bern.Pending) playback = StartCoroutine(PlayAttacks());
+                bern.Pose(counterSlot >= 0, Quiet);
+                if (bern.Changing)
+                {
+                    BossShiftTime = bern.ShiftAge;
+                    BossShiftPosed?.Invoke(BossShiftTime);
+                }
+            }
             if (phases.Count > 0)
             {
                 if (playback == null && (PendingPhase() != null || ArrivalPending()))
@@ -680,7 +744,7 @@ namespace OZGL4.Monsters
             // 자세와 진형이 확정된 뒤 암살자의 LateUpdate보다 먼저 조준하고, 단검이 닿으면 고정한다.
             if (counterSlot >= 0 && !counterLanded && activeView && assassin)
             {
-                activeView.TrackRiposte(dragon?.RipostePoint);
+                activeView.TrackRiposte(treeCounter ?? dragon?.RipostePoint);
                 assassin.AimRiposte(activeView.RipostePoint);
             }
         }
@@ -721,6 +785,17 @@ namespace OZGL4.Monsters
                 // 이전 턴에 예약된 공격과 적중 처리를 끝낸 뒤 전환한다.
                 if (attacks.Count == 0)
                 {
+                    if (bern && bern.Pending)
+                    {
+                        yield return bern.Change(Quiet, begin =>
+                        {
+                            // 다른 보스처럼 자세를 마친 프레임에 컷을 닫고 이후 소환은 전투 화면에서 보여 준다.
+                            BossShiftTime = begin ? 0 : -1;
+                            if (begin) BossShiftStarting?.Invoke();
+                        });
+                        BossShiftTime = -1;
+                        continue;
+                    }
                     var next = PendingPhase();
                     if (next == null)
                     {
@@ -763,6 +838,7 @@ namespace OZGL4.Monsters
                 // var (unit, action, recipient) = attacks.Dequeue();
                 var (unit, action, recipient, hit, ticket, flameAltar, pattern) = attacks.Dequeue();
                 activeHit = hit;
+                onStage = unit;
                 try
                 {
                     if (unit && ticket is { Ally: not BossAlly.None })
@@ -777,11 +853,36 @@ namespace OZGL4.Monsters
                     if (view.IsGroggy) view.SetGroggy(false);
                     while (unit && !unit.IsDead && view && view.isActiveAndEnabled && (view.Reacting || view.IsGroggy))
                         yield return null;
-                    if (!unit || unit.IsDead || !view || !view.isActiveAndEnabled) continue;
+                    if (!unit || (unit.IsDead && !unit.HoldingImpact) || !view || !view.isActiveAndEnabled) continue;
                     if (!models.TryGetValue(unit, out var model)) continue;
                     var (hands, role, feet) = model;
                     activeView = view;
                     cues = 0;
+                    if (ticket is { TreeRole: not TreantRole.None } && unit.TryGetComponent<TreantGrowth>(out var tree))
+                    {
+                        PlayingKey = ticket.Action.key;
+                        if (activeHit.HasValue) StrikeStarting?.Invoke();
+                        tree.Begin(ticket, target, recipient, Quiet, () =>
+                        {
+                            Contact();
+                            if (ticket.Fracture > 0)
+                                TreeHealthPresented?.Invoke(tree.Slot, -ticket.Fracture, ticket.HealthAtContact);
+                            else if (ticket.Mended > 0)
+                                TreeHealthPresented?.Invoke(ticket.Target, ticket.Mended, ticket.HealthAtContact);
+                        });
+                        while ((tree && tree.IsMoving) || counterSlot >= 0) yield return null;
+                        if (tree && tree.HoldingImpact)
+                        {
+                            tree.HoldingImpact = false;
+                            if (unit.IsDead)
+                            {
+                                unit.gameObject.SetActive(false);
+                                ShowDefeat(tree.Slot);
+                            }
+                            else if (current?.Pack?.Condition(tree.Slot)?.Exposed == true) view.SetGroggy(true);
+                        }
+                        continue;
+                    }
                     if (ticket != null)
                     {
                         if (activeHit.HasValue) StrikeStarting?.Invoke();
@@ -870,6 +971,7 @@ namespace OZGL4.Monsters
                             RipostePresented?.Invoke(missed.slot,missed.damage);
                         }
                     ReleaseFeet();
+                    onStage = null;
                 }
             }
             playback = null;

@@ -52,7 +52,7 @@ namespace GameLab.UI
                         lucky[chosen]=lucky.TryGetValue(chosen,out int n)?n+1:1;
                     if (pack.IsBound(item))
                     {
-                        items[item] = new State(Mark.Vine);
+                        items[item] = new State(Mark.Vine, pack.BoundByTree(item) ? 1 : 0);
                         continue;
                     }
                     if(record.FamilyId==11007 && !pack.IsBerserker)items[item]=new State(Mark.Rage,pack.Rage(item));
@@ -174,7 +174,8 @@ namespace GameLab.UI
                     view.icon.color = Color.Lerp(original, new Color(.58f,.66f,.56f,original.a),
                         Mathf.SmoothStep(0,1,age/.27f));
                     ink.SetVector(Params,new Vector4((int)kind,0,age,0));
-                    ink.SetVector(Shape,new Vector4(size.x,size.y,cell,1));
+                    // 보스의 가시덩굴은 그대로 두고 트랜트가 붙잡은 방어구 위에는 가는 가지 한 줄만 감는다.
+                    ink.SetVector(Shape,new Vector4(size.x,size.y,count == 1 ? cell * .92f : cell,1 + count));
                     return;
                 }
                 bool words=kind==Mark.Rage && area.x>86;
@@ -290,6 +291,7 @@ namespace GameLab.UI
         RawImage rageBar;
         Material rageInk;
         int shownFury, oldFury;
+        internal int? DisplayedFury => rageBar ? shownFury : null;
         float rageAt;
         readonly HashSet<BagItemView> chainHints=new();
 
@@ -302,8 +304,8 @@ namespace GameLab.UI
             rageBar.raycastTarget=false;
             rageBar.material=rageInk=Ink();
             var text=rageBar.GetComponentInChildren<TMP_Text>(true);
-            if(text){ text.text="분노"; text.gameObject.SetActive(true); text.raycastTarget=false; }
-            UiWidget.Place(rageBar.rectTransform,new Rect(399,17,88,23));
+            if(text) text.gameObject.SetActive(false);
+            UiWidget.Place(rageBar.rectTransform,new Rect(48,87,74,26));
             rageBar.rectTransform.localScale=Vector3.one;
             shownFury=oldFury=0;
             rageAt=-5;
@@ -325,8 +327,8 @@ namespace GameLab.UI
             if (playerReady) ShowFury(current.fury);
             float now=Time.unscaledTime;
             rageInk.SetVector(Params,new Vector4((int)Mark.Rage,shownFury,Reduced?2:now-rageAt,oldFury));
-            rageInk.SetVector(Shape,new Vector4(81,21,Reduced?0:now,1));
-            rageInk.SetVector(Accent,new Vector4(0,0,1,0));
+            rageInk.SetVector(Shape,new Vector4(55,19,Reduced?0:now,1));
+            rageInk.SetVector(Accent,Vector4.zero);
         }
 
         internal void PreviewChain(bool visible)
@@ -403,6 +405,7 @@ namespace GameLab.UI
         }
 
         internal BagItem PendingVine { get; set; }
+        internal TreantCarry Carry { get; set; }
 
         internal void Tick(bool visible,bool casting,bool showingRelay)
         {
@@ -451,7 +454,9 @@ namespace GameLab.UI
                 if(item==traveller)origin=view;
                 if (stamp != null && (!current.items.TryGetValue(item, out var next) || next.kind != Mark.Vine)
                     && stamp.Opening(view, Reduced)) continue;
-                if (item == PendingVine)
+                if (item == PendingVine || !Reduced && Carry != null &&
+                    current.items.TryGetValue(item, out var rootLock) && rootLock.kind == Mark.Vine &&
+                    rootLock.value == 1 && Carry.Approaching(item))
                 {
                     stamp?.Hide();
                     continue;

@@ -187,6 +187,7 @@ namespace GameLab.UI
                 if(rehearsal && currentPanel.Find("hud_turn-stamp_0")!=null){
                     currentPanel.battle.OpenSettings=OpenPreviewSettings;
                     currentPanel.battle.SetJourney(rehearsal.EndlessPreview,1);
+                    currentPanel.battle.ShowExamples(active);
                 }
             }
         }

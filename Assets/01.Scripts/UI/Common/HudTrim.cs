@@ -7,9 +7,17 @@ namespace GameLab.UI
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class HudTrim : MaskableGraphic
     {
-        public enum Kind { Ribbon, Rule, Divider, Health, Experience, Settings=6, Portrait, Sun, Gear }
+        public enum Kind { Ribbon, Rule, Divider, Health, Experience, Settings=6, Portrait, Sun, Gear, Inlay, Tooltip }
         public Kind kind;
         public Texture2D source;
+        public Rect region;
+
+        internal void SetRegionX(float x)
+        {
+            if (region.x == x) return;
+            region.x = x;
+            SetVerticesDirty();
+        }
         public override Texture mainTexture => source ? source : Texture2D.whiteTexture;
 
         int adventurer;
@@ -67,6 +75,22 @@ namespace GameLab.UI
             Color32 gold = new(225,175,99,224), clear = new(186,129,66,0);
             switch (kind)
             {
+                case Kind.Tooltip:
+                    // 턴 표시의 네 모서리는 고정하고 중앙의 설정 구분 장식은 비운다.
+                    void Row(float y,float size,float v,float span)
+                    {
+                        Quad(0,y,14,size,white,white,45f/576,v/320,14f/576,span/320);
+                        Quad(14,y,w-28,size,white,white,62f/576,v/320,154f/576,span/320);
+                        Quad(w-14,y,14,size,white,white,278f/576,v/320,14f/576,span/320);
+                    }
+                    Row(0,12,145,12);
+                    Row(12,h-24,157,32);
+                    Row(h-12,12,189,12);
+                    break;
+                case Kind.Inlay:
+                    // 전투 명패 원본의 1배 좌표. 조각 사이의 투명 여백은 샘플링에서 제외한다.
+                    Quad(0,0,w,h,white,white,region.x/576,region.y/320,region.width/576,region.height/320);
+                    break;
                 case Kind.Ribbon:
                     // CollectorsCase의 왼쪽 내피만 사용한다. 양 끝은 화면 위로 자연스럽게 사라진다.
                     float x0 = w*.08f, x1 = w*.945f;

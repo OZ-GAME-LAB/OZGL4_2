@@ -492,7 +492,7 @@ public sealed partial class BagInventory
 
     // 12/19 전찬우 · 처치 성장 직후 가방 갱신 · AI 확인 시 사용자에게 변경 안내
     // 12/19 전찬우 · 긴 변 양쪽 네 칸 일괄 검증 후 소모 · AI 확인 시 사용자에게 변경 안내
-    internal BagItem[] Awaken(BagItem glove)
+    internal BagItem[] Awaken(BagItem glove, BagItem protectedItem = null)
     {
         if(glove.Record.id!=Gauntlet.Id || glove.Awakened || glove.Kills!=Gauntlet.MaxKills ||
             !items.Contains(glove))return null;
@@ -504,7 +504,7 @@ public sealed partial class BagInventory
         {
             var cell=glove.Position+along*(i%2)+across*(i<2?-1:1);
             var gem=ItemAt(cell);
-            if(gem==null || !gem.CanRemove)return null;
+            if(gem==null || gem==protectedItem || !gem.CanRemove)return null;
             int socket=Gauntlet.Socket(gem.Record.id);
             if(socket<0 || shards[socket]!=null)return null;
             shards[socket]=gem;

@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc37c661405ba6e42be59c41450f1a70, type: 3}
+  m_Name: BernTrial
+  m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterFormationSet
+  members:
+  - prefab: {fileID: 504819758524484548, guid: 1e2eb2da0c6f1524e9bca2c93efbdaf8, type: 3}
+    record:
+      id: 55001
+      displayName: "\uC601\uD63C\uAE30\uC0AC \uBCA0\uB978"
+      grade: 2
+      type: 3
+      hp: 240
+      attack: 8
+      defense: 0
+      physicalTaken: 100
+      magicTaken: 100
+      chaosTaken: 100
+      actions:
+      - actionId: 31001
+        weight: 100
+      specialKey: 0
+      specialValue: 0
+      description: "\uB124 \uBB34\uAE30\uC5D0 \uAE43\uB4E0 \uAE30\uC0AC\uB2E8\uC744
+        \uC774\uB044\uB294 \uB9C8\uAC80\uC0AC."
+  groups:
+  - code: "\uBCA0\uB978"
+    grade: 2
+    ids: d9d60000
+    hint: "\uCCAB \uBCA0\uAE30\uB97C \uC804\uBD80 \uB9C9\uC73C\uBA74 \uB450 \uBC88\uC9F8
+      \uCE7C\uC740 \uB0A0\uC544\uC624\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.\n\uCCB4\uB825\uC774
+      \uC808\uBC18 \uC774\uD558\uAC00 \uB418\uBA74 \uBCA0\uB978\uC774 \uB450 \uBB34\uAE30\uB97C
+      \uC5F0\uB2EC\uC544 \uC501\uB2C8\uB2E4."
+  - code: "\uAE30\uC0AC\uB2E8 \uC9D1\uACB0"
+    grade: 2
+    ids: d9d60000
+    hint: "\uB85C\uD2B8\uAC00 \uC0B4\uC544 \uC788\uC73C\uBA74 \uB9E4 \uD134 \uBCA0\uB978\uC744
+      \uB178\uB9B0 \uCCAB \uC9C1\uACA9\uC744 \uB300\uC2E0 \uB9DE\uC2B5\uB2C8\uB2E4.\n\uB450
+      \uBC88\uC9F8 \uD134\uC5D0 \uB5A8\uC5B4\uC9C8 \uB300\uAC80\uC744 \uAE68\uAC70\uB098
+      \uC9C0\uD321\uC774\uC758 \uD68C\uBCF5\uC744 \uB04A\uC5B4 \uBCF4\uC138\uC694."
+  - code: "\uB4A4\uB530\uB974\uB294 \uB300\uAC80"
+    grade: 2
+    ids: d9d60000
+    hint: "\uCCAB \uBCA0\uAE30\uB97C \uBC29\uD328\uB85C \uB9C9\uC544\uB3C4 \uB300\uAC80\uC774
+      \uB5A8\uC5B4\uC838 \uD53C\uD574\uB97C 12 \uC90D\uB2C8\uB2E4.\n\uB5A0 \uC788\uB294
+      \uB300\uAC80\uC744 \uC9C1\uC811 \uD55C \uBC88 \uB9DE\uD788\uBA74 \uB099\uD558\uB97C
+      \uB9C9\uC2B5\uB2C8\uB2E4."
+  - code: "\uCE7C\uC758 \uAE30\uC5B5"
+    grade: 2
+    ids: d9d60000
+    hint: "\uBCA0\uB978\uC5D0\uAC8C \uC9C1\uACA9\uC744 \uAC00\uD560 \uB54C\uB9C8\uB2E4
+      \uC7A5\uAC80\uC774 \uD55C \uBC88\uC529 \uB418\uBC1B\uC544\uCE69\uB2C8\uB2E4.\n\uB450
+      \uBC88\uAE4C\uC9C0 \uBCA0\uB2C8 \uB5A0 \uC788\uB294 \uAC80\uBD80\uD130 \uB178\uB9AC\uC138\uC694."
+  - code: "\uB9DD\uB8E8\uC758 \uCC3D"
+    grade: 2
+    ids: d9d60000
+    hint: "\uB9C8\uB098\uB97C \uD55C \uCE78 \uC774\uC0C1 \uB0A8\uAE30\uACE0 \uB5A0
+      \uC788\uB294 \uCC3D\uC744 \uD55C \uBC88 \uB9DE\uD788\uC138\uC694.\n\uADF8\uB300\uB85C
+      \uB450\uBA74 \uB2E4\uC74C \uD134\uC5D0 \uC7A5\uAC80\uC774 \uBCA4 \uC790\uB9AC\uC5D0
+      \uCC3D\uC774 \uB0A0\uC544\uC640 \uD53C\uD574\uB97C 12 \uC90D\uB2C8\uB2E4."
+  - code: "\uC9C4\uD63C\uC758 \uAE30\uB3C4"
+    grade: 2
+    ids: d9d60000
+    hint: "\uBCA0\uB978\uC774 \uB300\uAC80\uC744 \uB0B4\uB9AC\uCE5C \uB4A4 \uC9C0\uD321\uC774\uAC00
+      \uBCA0\uB978\uC758 \uCCB4\uB825\uC744 12 \uD68C\uBCF5\uD569\uB2C8\uB2E4.\n\uC9C0\uD321\uC774\uB97C
+      \uC9C1\uC811 \uD55C \uBC88 \uB9DE\uD788\uBA74 \uD68C\uBCF5\uC744 \uB9C9\uC2B5\uB2C8\uB2E4."
+  - code: "\uBC29\uD328 \uC18D \uBC1C\uB3C4"
+    grade: 2
+    ids: d9d60000
+    hint: "\uCCAB \uC7A5\uBE44\uB85C \uBCA0\uB978\uC744 \uC9C1\uC811 \uB9DE\uD788\uC138\uC694.\n\uC7A5\uAC80\uC73C\uB85C
+      \uBCA4 \uB4A4 \uBC29\uD328\uB85C \uB4E4\uC774\uBC1B\uB294 \uCD94\uAC00 \uACF5\uACA9\uC744
+      \uB04A\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4."
+  - code: "\uD3EC\uAC1C\uC9C4 \uCE7C\uB0A0"
+    grade: 2
+    ids: d9d60000
+    hint: "\uC11C\uB85C \uB2E4\uB978 \uC7A5\uBE44 \uB450 \uAC1C\uB97C \uC368\uC11C
+      \uB450 \uBC88\uC9F8 \uCE7C\uB0A0\uC744 \uB9C9\uC73C\uC138\uC694.\n\uAC19\uC740
+      \uAC80\uB9CC \uC4F0\uBA74 \uD53C\uD574\uB97C 6 \uB354 \uBC1B\uC2B5\uB2C8\uB2E4."
+  - code: "\uB9C8\uC9C0\uB9C9 \uC810\uD638"
+    grade: 2
+    ids: d9d60000
+    hint: "\uB9C8\uB098\uB97C \uD55C \uCE78\uB9CC \uB0A8\uAE30\uBA74 \uB450 \uACF5\uACA9\uC744
+      \uBAA8\uB450 \uD53C\uD569\uB2C8\uB2E4.\n\uB9C8\uB098\uAC00 \uC5C6\uC73C\uBA74
+      \uD53C\uD574\uB97C 16 \uBC1B\uACE0 \uB450 \uCE78 \uC774\uC0C1\uC774\uBA74 10
+      \uBC1B\uC2B5\uB2C8\uB2E4."
+  - code: "\uB099\uC778\uC758 \uB3CC\uACA9"
+    grade: 2
+    ids: d9d60000
+    hint: "\uBC29\uC5B4\uBD80\uD130 \uD558\uACE0 \uB9C8\uC9C0\uB9C9 \uC7A5\uBE44\uB85C
+      \uBCA0\uB978\uC744 \uC9C1\uC811 \uB9DE\uD788\uC138\uC694.\n\uB3CC\uC9C4 \uB4A4\uC5D0
+      \uD130\uC9C0\uB294 \uB099\uC778\uC774 \uC0AC\uB77C\uC9D1\uB2C8\uB2E4."

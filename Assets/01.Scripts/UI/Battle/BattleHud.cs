@@ -8,7 +8,7 @@ namespace GameLab.UI
 {
     // 몬스터 모션(100) 적용 후 최종 위치 투영
     [DefaultExecutionOrder(160)]
-    public sealed class BattleHud : MonoBehaviour
+    public sealed partial class BattleHud : MonoBehaviour
     {
         internal BossField BossEffects { get; set; }
         public RectTransform[] plates;
@@ -41,6 +41,18 @@ namespace GameLab.UI
             return number == 1 ? defaultName : title;
         }
         TurnReadout turn;
+        internal TurnReadout Turn => turn;
+        internal int DisplayedLimit { get; private set; }
+        internal void ShowTurn(TMP_Text[] stamp, int number, string phase)
+        {
+            if (turn)
+                turn.SetPhase(stamp, number, phase, owner && owner.reduceMotion);
+            else
+            {
+                stamp[0].text=$"TURN {number:00}";
+                stamp[1].text=phase;
+            }
+        }
         internal bool ItemTips => !owner || owner.BattleItemTips;
 
         internal void ShowSound(bool muted)
@@ -56,6 +68,7 @@ namespace GameLab.UI
         internal void ReportItem(BagItem item) => ItemCommitted?.Invoke(item);
         internal void BindGuide(OZGL4.BattleCore.BattleController battle, PlayerStatus player, EncounterEnemySide source)
         {
+            ClearExamples();
             ReleaseGuide();
             if(symbols?.plate && player){
                 if(tooltipToggle)tooltipToggle.gameObject.SetActive(false);
@@ -94,6 +107,7 @@ namespace GameLab.UI
             internal bool Present => !companion || head && companion.ShowPlate;
             public bool isTargetable;
         }
+        TreantCarry carrying;
         Camera world;
         Anchor[] actors;
         Terrain terrain;
@@ -102,12 +116,18 @@ namespace GameLab.UI
             public SkinnedMeshRenderer[] body;
             public Transform[] bones;
             public BossMoveArt.Tip[] canopy;
+            public OZGL4.Monsters.TreantGrowth tree;
+            public Vector3 treeTop, treeCenter;
+            public float measuredGrowth = -1, nextSample;
+            public bool settled;
+            public OZGL4.Monsters.BernKnight knight;
             public float clearance=float.NaN;
             public Vector2 anchor;
         }
         Silhouette[] silhouettes;
         bool escort;
         internal bool UsesBossLayout => presentation && presentation.PhaseTwo;
+        internal bool EnemyAnimating => presentation && presentation.PlayingActions;
         Rect[] heads;
         readonly List<Vector3> vertices = new();
         Mesh sample;
@@ -125,9 +145,17 @@ namespace GameLab.UI
             Entering=source && bindings is { Length: >0 };
             if(Entering)ArrivalStarted?.Invoke();
             escort=false;
+            carrying?.Reset();
+            bagStatus.Carry = null;
             world=sceneCamera;actors=bindings;
             if(actors!=null)for(int i=0;i<actors.Length;i++)
-                if(actors[i].feet)actors[i].feet.TryGetComponent(out actors[i].appearance);
+                if (actors[i].feet)
+                {
+                    actors[i].feet.TryGetComponent(out actors[i].appearance);
+                    if (actors[i].feet.TryGetComponent<OZGL4.Monsters.TreantGrowth>(out var tree) &&
+                        OZGL4.Monsters.TreantTurn.Binds(tree.role))
+                        tree.Carry = bagStatus.Carry = carrying ??= new TreantCarry(this);
+                }
             if(monsterOutline && world){
                 MonsterFocus ??= new BattleMonsterFocus(monsterOutline);
                 MonsterFocus.Bind(world,actors);
@@ -160,7 +188,8 @@ namespace GameLab.UI
         void Awake(){
             owner=GetComponentInParent<UiRoot>();
             intents=GetComponent<BattleIntentView>();
-            occupied=new Rect[plates.Length];
+            // 마지막 칸은 영혼기사 전투의 경고문 영역이다. 연타 숫자도 이 칸을 피해 올라간다.
+            occupied=new Rect[plates.Length+1];
             heads=new Rect[plates.Length];
             enemyLabels=new UiWidget[plates.Length];
             for(int i=0;i<plates.Length;i++)enemyLabels[i]=panel.Find("enemy_nameplate_"+i);
@@ -179,7 +208,7 @@ namespace GameLab.UI
             for(int i=0;i<plates.Length;i++){
                 plates[i].gameObject.SetActive(i<VisibleCount && (actors==null || actors[i].Present));
                 // if(i<VisibleCount && actors!=null && enemyLabels!=null)HudLayout.Enemy(enemyLabels[i]);
-                if(Guide==null && i<VisibleCount && actors!=null && enemyLabels!=null)HudLayout.Enemy(enemyLabels[i]);
+                if(Guide==null && examples==null && i<VisibleCount && actors!=null && enemyLabels!=null)HudLayout.Enemy(enemyLabels[i]);
                 targets[i].interactable=i<VisibleCount&&(actors==null||actors[i].isTargetable);
             }
             if(target>=n)Focus(0,false);
@@ -187,6 +216,7 @@ namespace GameLab.UI
         public void Focus(int i,bool active){
             target=active&&i>=0&&i<expected?i:-1;
             Guide?.Focus(target);
+            if(examples!=null)for(int j=0;j<examples.Length;j++)examples[j]?.Select(j==target);
             if(groundMarker!=null){
                 if(target<0)groundMarker.Reset();
                 return;
@@ -211,7 +241,7 @@ namespace GameLab.UI
                 BattleValue.Hurt=>"-"+amount,
                 BattleValue.Heal=>"체력 +"+amount,
                 BattleValue.Mana=>"마나 +"+amount,
-                BattleValue.Block=>"방어 +"+amount,_=>amount.ToString()};
+                BattleValue.Block=>"보호막 +"+amount,_=>amount.ToString()};
             numbers.Show(kind,text,origin,minimal,Color.white);
         }
         internal int DisplayedHp { get; private set; }
@@ -239,12 +269,20 @@ namespace GameLab.UI
             }
             if(!owner)owner=GetComponentInParent<UiRoot>();
             readout.Bind(this);
-            ReadoutLine(hero.texts[0],new Rect(160,10,92,36),27);
-            ReadoutLine(hero.texts[1],new Rect(257,15,90,30),20);
-            hero.texts[1].color=new Color32(233,191,133,255);
-            ReadoutLine(hero.texts[2],new Rect(195,49,58,34),26);
-            ReadoutLine(hero.texts[3],new Rect(258,51,83,32),20);
-            ReadoutLine(hero.texts[4],new Rect(433,49,65,34),24);
+            var lines = hero.texts;
+            ReadoutLine(lines[0],new Rect(159,1,116,33),22);
+            ReadoutLine(lines[1],new Rect(251,2,71,33),17);
+            lines[0].font=panel.style.typography.title;
+            lines[0].fontStyle=FontStyles.Normal;
+            lines[1].color=new Color32(235,196,143,255);
+            ReadoutLine(lines[2],new Rect(193,43,62,36),25);
+            ReadoutLine(lines[3],new Rect(239,43,99,36),25);
+            lines[2].font=lines[3].font=lines[4].font=panel.style.typography.body;
+            lines[2].fontStyle=lines[3].fontStyle=lines[4].fontStyle=FontStyles.Bold;
+            lines[2].color=new Color32(255,245,227,255);
+            lines[3].color=new Color32(244,228,204,255);
+            ReadoutLine(lines[4],new Rect(428,41,55,40),26,TextAlignmentOptions.Center);
+            lines[4].color=new Color32(185,206,222,255);
             lifeTrail.anchoredPosition=new Vector2(159,-98);
             lifeTrail.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,339);
         }
@@ -263,15 +301,23 @@ namespace GameLab.UI
                 turn=Instantiate(Resources.Load<TurnReadout>("GameLab/TurnReadout"),stamp.anchor,false);
                 turn.transform.SetAsFirstSibling();
             }
-            ReadoutLine(stamp.texts[0],new Rect(205,10,100,29),18);
-            stamp.texts[0].color=new Color32(240,199,139,255);
-            ReadoutLine(stamp.texts[1],new Rect(101,34,193,38),27);
+            var number=stamp.texts[0];
+            var phase=stamp.texts[1];
+            ReadoutLine(number,new Rect(151,17,53,33),24,TextAlignmentOptions.Center);
+            number.font=panel.style.typography.body;
+            number.fontStyle=FontStyles.Bold;
+            number.raycastTarget=phase.raycastTarget=false;
+            ReadoutLine(phase,new Rect(226.75f,36,112,27),23,TextAlignmentOptions.Midline);
+            phase.font=panel.style.typography.title;
+            phase.fontStyle=FontStyles.Normal;
             turn.Bind(this,endless,loop);
+            ShowTurn(stamp.texts,1,"나의 턴");
         }
 
         public void ShowStatus(int hp,int maxHp,int block,int previousHp){
             bool refresh=lifeTrail.gameObject.activeSelf && DisplayedHp==hp && previousHp==hp;
             DisplayedHp=hp;
+            DisplayedLimit=maxHp;
             DisplayedBlock=block;
             health.text=hp.ToString();defense.text=block.ToString();
             panel.Find("hud_traveller_0").texts[3].text="/ "+maxHp;
@@ -331,6 +377,7 @@ namespace GameLab.UI
         void LateUpdate(){
             if(Entering && CanRevealTargets())Entering=false;
             Guide?.Tick();
+            if(examples!=null)foreach(var example in examples)example?.DrawChanges(owner && owner.reduceMotion);
             numbers.Tick(Time.unscaledDeltaTime);
             if(pulse>=0){
                 pulse+=Time.unscaledDeltaTime;
@@ -339,8 +386,10 @@ namespace GameLab.UI
                 if(pulse>=.86f)pulse=-1;
             }
             ProjectAll();
+            carrying?.Tick(owner && owner.HasModal);
             if(groundMarker!=null && ShowMarker && actors!=null && target<actors.Length &&
-               actors[target].isTargetable && actors[target].feet && plates[target].gameObject.activeInHierarchy)
+               actors[target].isTargetable && actors[target].feet && plates[target].gameObject.activeInHierarchy &&
+               (!silhouettes[target].tree || !silhouettes[target].tree.InTransit))
                 groundMarker.Draw(world, actors[target].feet);
         }
         internal static Vector2 PlateSize(RectTransform plate)=>Vector2.Scale(plate.rect.size,plate.localScale);
@@ -377,13 +426,21 @@ namespace GameLab.UI
         Vector2 PlacePlate(int index,Vector2 head)
         {
             var bounds=PlateBounds(index);
+            if (silhouettes[index].tree)
+            {
+                // 기본은 각 나무의 몸통 바로 위. 문구와 배지를 포함해 겹칠 때만 기존 배치기로 비킨다.
+                var box = new Rect(head.x + bounds.xMin, head.y + 18 + 94 * silhouettes[index].tree.ClearHands,
+                    bounds.width, bounds.height);
+                occupied[index] = NearestFree(box, index);
+                return occupied[index].min - bounds.min;
+            }
             if (actors[index].companion && actors[index].companion.Orb)
             {
                 var at = head + Vector2.up * (bounds.height * .5f + 13);
                 occupied[index] = new Rect(at + bounds.min, bounds.size);
                 return at;
             }
-            var center=head+Vector2.up*(PlateSize(plates[index]).y*.5f+24);
+            var center=head+Vector2.up*(24-bounds.yMin);
             if (index == 0 && UsesBossLayout)
             {
                 // Keep the boss above horns and branches, clear of the centred two-line cue.
@@ -394,10 +451,38 @@ namespace GameLab.UI
                 occupied[index] = new Rect(center + bounds.min, bounds.size);
                 return center;
             }
-            if (escort && index > 0) center.y += 13;
+            if (actors[index].companion && actors[index].companion.FloatingWeapon)
+            {
+                center.y = head.y + 11 - bounds.yMin;
+                if (actors[index].companion.Role == BossAlly.Bram)
+                {
+                    // 브람은 앞줄에 있고 이네의 지팡이는 그 뒤에 있다. 두 줄의 정면을 보존한다.
+                    // 뒤쪽 지팡이의 끝까지 회피하면 대검 이름표가 지팡이 위로 뛰어오른다.
+                    var field = Field();
+                    center.x = Mathf.Clamp(head.x + 30, field.xMin - bounds.xMin, field.xMax - bounds.xMax);
+                    center.y = Mathf.Clamp(head.y + 1 - bounds.yMin, field.yMin - bounds.yMin, field.yMax - bounds.yMax);
+                    var plate = new Rect(center + bounds.min, bounds.size);
+                    bool clear = true;
+                    for (int i = 0; i < index; ++i)
+                        if (occupied[i].Overlaps(plate)) { clear = false; break; }
+                    if (clear)
+                    {
+                        occupied[index] = plate;
+                        return center;
+                    }
+                }
+            }
+            else if (escort && index > 0) center.y += 13;
             var wanted=new Rect(center+bounds.min,bounds.size);
             occupied[index]=NearestFree(wanted,index);
             return occupied[index].min-bounds.min;
+        }
+
+        Rect NoticeArea()
+        {
+            var area=((RectTransform)transform).rect.size;
+            float fit=Mathf.Min(area.x/1920,area.y/1080);
+            return new Rect(area.x*.5f-266*fit,-276*fit,532*fit,190*fit);
         }
 
         // 기존 위치와 인접 명패의 네 변만 후보로 사용. 머리 아래로 내려가는 후보는 마지막 순위
@@ -406,9 +491,7 @@ namespace GameLab.UI
             const float gap=8;
             var field=Field();
             var best=wanted;
-            var area=((RectTransform)transform).rect.size;
-            float fit=Mathf.Min(area.x/1920,area.y/1080);
-            var notice=new Rect(area.x*.5f-266*fit,-276*fit,532*fit,190*fit);
+            var notice=NoticeArea();
             int obstacles=count+expected+(reserveNotice ? 1 : 0);
             Rect Block(int i)=>i==count+expected ? notice : i<count ? occupied[i] : heads[i-count];
             float score=float.PositiveInfinity;
@@ -449,11 +532,14 @@ namespace GameLab.UI
             return best;
         }
 
-        internal Vector2 HintCenter(int index,Vector2 size,bool reserveNotice=false)
+        internal Vector2 ReadoutHint(bool top,Vector2 size)
         {
-            var box=occupied[index];
-            var wanted=new Rect(box.center.x-size.x*.5f,box.yMax+10,size.x,size.y);
-            return NearestFree(wanted,expected,reserveNotice).center;
+            RectTransform tr=top ? (RectTransform)turn.transform : (RectTransform)readout.transform;
+            var anchor=(Vector2)((RectTransform)transform).InverseTransformPoint(tr.TransformPoint(tr.rect.center));
+            var area=((RectTransform)transform).rect;
+            float x=anchor.x-area.xMin+(top ? 38 : 0)-size.x*.5f;
+            float y=anchor.y-area.yMax+(top ? -60-size.y : 67);
+            return NearestFree(new Rect(x,y,size.x,size.y),expected,UsesBossLayout).center;
         }
 
         internal Vector2 DamageOrigin(int index)
@@ -462,6 +548,18 @@ namespace GameLab.UI
             var box=occupied[index];
             var tr=plates[index];
             float top=Mathf.Max(box.yMax,tr.anchoredPosition.y+PlateSize(tr).y*.5f+28);
+            if (occupied[plates.Length].width>0)
+            {
+                // 위로 피하면 에단의 피해가 멀리 있는 오른쪽 설명 칸까지 넘어간다.
+                // 명패 옆에서 솟도록 첫 후보를 정하고, 적이 사라져도 마지막 좌표는 유지한다.
+                var center=tr.anchoredPosition;
+                float half=Mathf.Max(box.width*.5f,PlateSize(tr).x*.5f);
+                float side=center.x>Field().xMax-264 ? -1 : 1;
+                if(index==1)side=-1;
+                var spot=new Vector2(center.x+side*(half+59),Mathf.Min(center.y-23,NoticeArea().yMin-86));
+                var area=NearestFree(new Rect(spot.x-47,spot.y-29,94,104),expected,true);
+                return area.min+new Vector2(47,29);
+            }
             return NearestFree(new Rect(tr.anchoredPosition.x-42,top+6,84,90),expected).min+new Vector2(42,22);
         }
 
@@ -485,6 +583,17 @@ namespace GameLab.UI
             silhouettes=new Silhouette[actors.Length];
             for(int i=0;i<actors.Length;i++){
                 var feet=actors[i].feet;
+                // 베른은 고정 명패와 혼불 기준점이 있다. 매 프레임 갑옷 전체를 구울 필요가 없다.
+                if (feet && feet.TryGetComponent(out OZGL4.Monsters.BernKnight knight) && knight.fire)
+                {
+                    silhouettes[i] = new Silhouette { knight = knight, body = System.Array.Empty<SkinnedMeshRenderer>() };
+                    continue;
+                }
+                if (feet && feet.TryGetComponent<OZGL4.Monsters.TreantGrowth>(out var tree))
+                {
+                    silhouettes[i] = new Silhouette { tree = tree, body = new[] { tree.body, tree.bark, tree.leaves } };
+                    continue;
+                }
                 var parts=feet ? feet.GetComponentsInChildren<SkinnedMeshRenderer>(escort) : System.Array.Empty<SkinnedMeshRenderer>();
                 var upper=System.Array.FindAll(parts,skin=>System.Array.Exists(skin.bones,
                     bone=>bone && bone.name.IndexOf("Head",System.StringComparison.OrdinalIgnoreCase)>=0));
@@ -519,7 +628,8 @@ namespace GameLab.UI
                     }
                     continue;
                 }
-                skin.BakeMesh(sample,useScale:true);
+                // 트랜트의 축소 비율은 아래 localToWorldMatrix에서 한 번만 적용한다.
+                skin.BakeMesh(sample, useScale: !shape.tree);
                 sample.GetVertices(vertices);
                 var matrix=clip*skin.transform.localToWorldMatrix;
                 int best=-1;
@@ -535,12 +645,56 @@ namespace GameLab.UI
                 if(best>=0)point=skin.transform.TransformPoint(vertices[best]);
             }
             crown=default;
-            return float.IsFinite(highest) && Project(point,out crown);
+            if (!float.IsFinite(highest) || !Project(point, out crown)) return false;
+            if (shape.tree) shape.treeTop = point - shape.tree.transform.position;
+            return true;
+        }
+
+        // 성장 단계가 바뀔 때만 실제 잎·껍질·몸의 윗선을 다시 잰다. 공격이나 피격에는 자리와 높이를 유지한다.
+        bool TreeAnchor(Silhouette shape, Matrix4x4 clip)
+        {
+            var tree = shape.tree;
+            var origin = tree.transform.position;
+            float growth = tree.HudGrowth;
+            bool first = shape.measuredGrowth < 0;
+            bool ready = tree.CanMeasureHud;
+            bool changed = !Mathf.Approximately(shape.measuredGrowth, growth);
+            if (first || ready && (!shape.settled || changed && Time.unscaledTime >= shape.nextSample))
+            {
+                if (Crown(shape, clip, out _))
+                {
+                    var center = tree.StanceCenter;
+                    if (tree.pelvis) center = Vector3.Lerp(center, tree.pelvis.position, .55f);
+                    if (first || !shape.settled) shape.treeCenter = center - origin;
+                    shape.measuredGrowth = growth;
+                    shape.nextSample = Time.unscaledTime + .105f;
+                    shape.settled = ready;
+                }
+                else if (first) return false;
+            }
+            if (!Project(origin + shape.treeCenter, out var middle) ||
+                !Project(origin + shape.treeTop, out var top)) return false;
+
+            // 가시 덩굴목은 숙인 순간에 잎을 재도 대기 중 가장 높은 잎까지 여유를 둔다.
+            // 전투 카메라에서 1080 높이 기준 몸체 원점부터 잎 끝까지 최대 132였다.
+            if (tree.role == OZGL4.Monsters.TreantRole.Hook && Project(origin, out var pivot))
+            {
+                float fit = ((RectTransform)transform).rect.height / 1080f;
+                top.y = Mathf.Max(top.y, pivot.y + 136 * fit);
+            }
+
+            // 꽃등목의 잎이 펴지고 접힐 때 계단처럼 움직이지 않도록 한다.
+            float gap = top.y - middle.y;
+            if (float.IsNaN(shape.clearance)) shape.clearance = gap;
+            else shape.clearance = Mathf.Lerp(shape.clearance, gap, 1 - Mathf.Exp(-20 * Time.unscaledDeltaTime));
+            shape.anchor = middle + Vector2.up * Mathf.Max(gap - 7, shape.clearance);
+            return true;
         }
 
         public void ProjectAll(){
             if(actors==null||!world)return;
             if(silhouettes==null)BindSilhouettes();
+            occupied[plates.Length]=expected>0 && silhouettes[0].knight ? NoticeArea() : default;
             var clip=world.projectionMatrix*world.worldToCameraMatrix;
             // 모든 적의 머리 영역부터 확보. 다른 적이 돌진해도 명패가 얼굴을 가리지 않게 처리
             for(int i=0;i<expected;i++){
@@ -555,6 +709,24 @@ namespace GameLab.UI
                 plates[i].gameObject.SetActive(on);
                 heads[i]=default;
                 if(!on){occupied[i]=default;continue;}
+                if (shape.knight && shape.knight.fire && Project(shape.knight.fire.position, out var flame))
+                {
+                    heads[i] = new Rect(flame.x - 61, flame.y - 83, 122, 127);
+                    continue;
+                }
+                // 부유 무기는 고정된 HPPoint를 쓴다. 창끝과 방패의 빛줄기를 따라 명패가 움직이지 않는다.
+                if (a.companion && a.companion.FloatingWeapon)
+                {
+                    var pylon = shape.anchor;
+                    heads[i] = new Rect(pylon.x - 36, pylon.y - 96, 72, 96);
+                    continue;
+                }
+                if (shape.tree && TreeAnchor(shape, clip))
+                {
+                    var tip = shape.anchor;
+                    heads[i] = new Rect(tip.x - 55, tip.y - 105, 110, 105);
+                    continue;
+                }
                 var p=shape.anchor;
                 var top=p;
                 if(Crown(shape,clip,out var crown)){
@@ -599,6 +771,8 @@ namespace GameLab.UI
         }
         // void OnDestroy()=>numbers?.Release();
         void OnDestroy(){
+            ClearExamples();
+            carrying?.Dispose();
             ReleaseGuide();
             MonsterFocus?.Release();
             groundMarker?.Release();
@@ -618,7 +792,10 @@ namespace GameLab.UI
             groundMarker?.Reset();
             numbers?.Clear();
             targetRing.gameObject.SetActive(false);value.alpha=0;
-            if(hidingForSettings)return;
+            if (hidingForSettings) { carrying?.Hide(); return; }
+            ClearExamples();
+            carrying?.Reset();
+            bagStatus.Carry = null;
             pulse=-1;
             lifeTrail.gameObject.SetActive(false);
             target=-1;

@@ -63,11 +63,23 @@ namespace GameLab.UI
         [SerializeField] BattleItemTip sample;
         [SerializeField] ItemData sampleBow;
         ItemTipStyle style;
-        bool costs, tips, shake;
+        [SerializeField] UiControl positionPrevious, positionNext;
+        [SerializeField] TMP_Text positionValue, positionHint;
+        bool costs, tips, shake, atPointer;
+
+        void Position(bool follow)
+        {
+            atPointer=follow;
+            if (!positionValue || !positionHint) return;
+            positionValue.text=follow?"마우스 위치":"고정 위치";
+            positionHint.text=follow?"아이템과 몬스터 설명이 마우스를 따라갑니다.":
+                "아이템은 가방 오른쪽에, 몬스터 설명은 화면 오른쪽 아래에 뜹니다.";
+        }
+
         int active, preview=-1;
         readonly System.Collections.Generic.HashSet<UiControl> toggled = new();
         internal bool SwitchedOn(UiControl control) => toggled.Contains(control);
-        internal bool Changed => style!=ui.root.ItemStyle || costs!=ui.root.ShowManaCosts || tips!=ui.root.BattleItemTips ||
+        internal bool Changed => atPointer!=ui.root.TooltipAtPointer || style!=ui.root.ItemStyle || costs!=ui.root.ShowManaCosts || tips!=ui.root.BattleItemTips ||
             shake!=ui.root.ScreenShake || transitions.Percent!=ui.root.TransitionPercent || combat.Percent!=ui.root.BattlePercent;
 
         void Hint() => motionHint.text=transitions.Percent switch
@@ -91,6 +103,8 @@ namespace GameLab.UI
             switches[4].Clicked+=_=>{ shake=!shake; Paint(switches[4],shake); };
             transitions.Bind(MotionSettings.Transitions,Hint);
             combat.Bind(MotionSettings.Combat);
+            if (positionPrevious) positionPrevious.Clicked+=_=>Position(!atPointer);
+            if (positionNext) positionNext.Clicked+=_=>Position(!atPointer);
             for(int i=0;i<itemStyles.Length;i++)
             {
                 var choice=(ItemTipStyle)i;
@@ -120,6 +134,7 @@ namespace GameLab.UI
             {
                 costs=ui.root.ShowManaCosts;
                 tips=ui.root.BattleItemTips;
+                Position(ui.root.TooltipAtPointer);
                 preview=-1;
                 ChooseStyle(ui.root.ItemStyle);
                 shake=ui.root.ScreenShake;
@@ -221,6 +236,7 @@ namespace GameLab.UI
         internal void Commit(bool remember)
         {
             ui.root.ItemStyle=style;
+            ui.root.TooltipAtPointer=atPointer;
             ui.root.CommitOptions(costs,tips,shake,transitions.Percent,combat.Percent,remember);
         }
     }

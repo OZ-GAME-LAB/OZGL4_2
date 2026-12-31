@@ -200,7 +200,9 @@ namespace GameLab.UI
 
         static string Surface(MonsterUnit unit)
         {
-            if (unit.TryGetComponent<KnightVeil>(out _)) return "Metal";
+            // 베른은 중간 보스 등급을 쓰지만 본체와 네 무기 모두 철제다.
+            if (unit.TryGetComponent<KnightVeil>(out _) || unit.TryGetComponent<BernKnight>(out _) ||
+                unit.TryGetComponent<BernRelic>(out _)) return "Metal";
             if (unit.Grade == MonsterGrade.MidBoss) return "Bark";
             if (unit.Grade == MonsterGrade.FinalBoss ||
                 unit.TryGetComponent<MonsterSpeedProfile>(out var model) && model.dragonVfx) return "Scales";
@@ -247,7 +249,7 @@ namespace GameLab.UI
                 var role = unit.TryGetComponent<BossCompanion>(out var companion) ? companion.Role : BossAlly.None;
                 // A shield or a prop has a contact sound, but no creature pain voice.
                 bool prop = role is BossAlly.Flower or BossAlly.Spines or BossAlly.Flame or BossAlly.Scale
-                    or BossAlly.FireEgg or BossAlly.AshEgg or BossAlly.Fireball;
+                    or BossAlly.FireEgg or BossAlly.AshEgg or BossAlly.Fireball || role.IsArm();
                 string surface = hit.absorbed ? "Metal" : role switch
                 {
                     BossAlly.Flower or BossAlly.Spines or BossAlly.Thorn or BossAlly.Shell or BossAlly.Bud => "Bark",
@@ -474,6 +476,21 @@ namespace GameLab.UI
                                    enemy.ResolvedAction == MonsterActionKey.HeavyAttack);
             var stance = Adventurer ? actor.Guard : null;
             float pause = full ? 1f / 60 : heavy ? 1f / 30 : .025f;
+            if (stage && stage.BernContact is { } stroke)
+            {
+                heavy = stroke.blow is BernBlow.Charge or BernBlow.Bash or BernBlow.Cleave or BernBlow.Plunge;
+                if (!full)
+                {
+                    pause = stroke.blow switch
+                    {
+                        BernBlow.Cleave or BernBlow.Plunge => .063f,
+                        BernBlow.Charge or BernBlow.Bash => .046f,
+                        BernBlow.Cut => .023f,
+                        BernBlow.Thrust or BernBlow.Spear => .026f,
+                        _ => .033f
+                    };
+                }
+            }
             if (actor && actor.Clockwork) actor.Clockwork.Hold(ui.reduceMotion ? 0 : pause);
             if (actor && actor.Assassin) actor.Assassin.Hold(ui.reduceMotion ? 0 : pause);
             else if (stance && stance.enabled) stance.Accent(forward, heavy, ui.reduceMotion ? 0 : pause);
@@ -527,7 +544,9 @@ namespace GameLab.UI
             }
             else if (clip) ui.PlayAccent(clip, deflect ? .61f :
                 shield ? .64f : Adventurer ? guard ? .97f : .85f : hitLevel);
-            if (!Adventurer && heavy && enemy.Grade == MonsterGrade.MidBoss) ui.PlayAccent(Sound("Quake"), .74f);
+            // 베른의 강타에는 이미 무기마다 다른 충격음이 들어 있다.
+            if (!Adventurer && heavy && enemy.Grade == MonsterGrade.MidBoss && (!stage || !stage.BernContact.HasValue))
+                ui.PlayAccent(Sound("Quake"), .74f);
         }
 
         // 첫 충격을 두 프레임가량 유지하고 한 번만 되받는다. 시간은 초 단위다.
@@ -596,6 +615,24 @@ namespace GameLab.UI
                 axis = -axis;
                 pulse = weight;
                 size = 5.6f;
+            }
+            if (receiving && stage && contact != ImpactContact.Block && stage.BernContact is { } stroke)
+            {
+                // 방패로 완전히 막으면 공용 방어 반동을 쓴다. 갑옷을 맞혔을 때만 공격 방향을 따른다.
+                var travel = Vector3.ProjectOnPlane(stroke.direction, tr.forward);
+                if (travel.sqrMagnitude > .0001f) axis = travel.normalized;
+                (pulse, size, axis) = stroke.blow switch
+                {
+                    BernBlow.Cut or BernBlow.ReturnCut or BernBlow.ThinBlade =>
+                        (slash, stroke.blow == BernBlow.Cut ? 4.4f : 5.2f, axis),
+                    BernBlow.Thrust or BernBlow.Spear => (thrust, 5.85f, axis),
+                    BernBlow.Charge or BernBlow.Bash => (weight, 6.4f, (axis - tr.up * .16f).normalized),
+                    BernBlow.Cleave or BernBlow.Plunge => (weight, 7.8f, (axis * .22f - tr.up).normalized),
+                    BernBlow.Rumble => (thrust, 5.8f, (axis + tr.up * .32f).normalized),
+                    BernBlow.Ignition or BernBlow.Flare => (spell, 6.2f, (axis * .55f + tr.up).normalized),
+                    _ => (pulse, size, axis)
+                };
+                if (stroke.summoned && stroke.blow != BernBlow.Plunge) size *= .85f;
             }
             float pixels = Mathf.Min(size * amount, 14f);
             impulse = axis * (pixels * depth / (540f * camera.projectionMatrix.m11));

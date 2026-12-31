@@ -66,6 +66,52 @@ Shader "GameLab/UI/BattleBagStatus"
              float2 d=abs(p)-float2(w,h)+r;
              return length(max(d,0))+min(max(d.x,d.y),0)-r;
             }
+            // 목질 섬유 두 가닥이 겹쳐지며 가방 중앙의 잠금쇠에 걸린다.
+            void bindBark(inout half4 color,float2 p,float2 size,float age)
+            {
+                float extent=min(size.x,size.y);
+                float reach=extent*.998;
+                const float tilt=.64;
+                [unroll]for(int stem=0;stem<2;stem++)
+                {
+                    float side=stem==0?1:-1;
+                    float2 q=p*side;
+                    float2 axis=normalize(float2(1,tilt));
+                    float x=dot(q,axis), y=dot(q,float2(-axis.y,axis.x));
+                    float u=x/(reach*(.99+.067*side));
+                    float wind=smoothstep(0,.37,age-stem*.042);
+                    float base=saturate((u-.04)*1.12);
+                    float onset=smoothstep(.92,1.12,u+wind);
+                    float taper=(1-smoothstep(.72,1,u))*smoothstep(.0,.105,u);
+                    float wave=sin((2.2*u+.12*side)*3.14159);
+                    float off=wave*1.61+sin(6.7*u+side)*.94-3*base*side;
+                    float t=(y-off);
+                    float radius=(3.04-.71*base+.17*cos(x*.644))*taper;
+                    float rim=abs(t)-radius;
+                    float fade=onset*smoothstep(0,.34,taper);
+                    cover(color,float3(.047,.028,.013),ink(rim-1.16)*fade);
+                    cover(color,float3(.165,.108,.056),ink(rim)*fade);
+                    float grain=.13*cos(x*.76+t*2+.4*side)+.09*cos(x*.21-t*4.1);
+                    float glow=saturate(.38+.42*side*t/max(.1,radius)+grain);
+                    float3 tint=lerp(float3(.207,.153,.09),float3(.708,.621,.339),glow);
+                    cover(color,tint,ink(rim+.53)*fade);
+                    cover(color,float3(.811,.739,.435),.67*ink(abs(t-radius*.38*side)-.23)*fade);
+                    float h2=saturate((u-.21)/.52);
+                    float y2=t+side*(4.4*sin(h2*3.14159)-2.56*h2);
+                    float shoot=abs(y2)-(1.63-.95*h2);
+                    float split=fade*smoothstep(.0,.21,h2)*(1-smoothstep(.68,1,h2));
+                    cover(color,float3(.066,.06,.032),ink(shoot-.86)*split);
+                    cover(color,lerp(float3(.456,.384,.201),float3(.65,.661,.279),h2),ink(shoot)*split);
+                    float z=frac((x+side*3.46)/14.2)*14.2-6.7;
+                    float a=side*t;
+                    float h=saturate((a-1.7)/6.75);
+                    float d=abs(z+3.34*h+2.21*h*h)-sin(h*3.14159)*(1.76-.58*h);
+                    float leaf=fade*(1-smoothstep(.54,.69,u))*smoothstep(.14,.23,u)*smoothstep(1.4,2.8,a)*(1-smoothstep(7.21,8.67,a));
+                    cover(color,float3(.076,.083,.039),ink(d-.78)*leaf);
+                    cover(color,lerp(float3(.293,.352,.137),float3(.741,.719,.362),h),ink(d)*leaf);
+                }
+            }
+
             sampler2D _MainTex;
             half4 frag(F f):SV_Target{
              float2 wh=_GateSpec.xy;
@@ -95,31 +141,35 @@ Shader "GameLab/UI/BattleBagStatus"
                 float2 axis=normalize(edge);
                 float diag=length(edge);
                 float clasp=smoothstep(.17,.42,age);
-                [unroll]for(int stem=0;stem<2;stem++){
-                  float flip=stem==0?1:-1;
-                  float2 w=float2(q.x,q.y*flip);
-                  float2 v=float2(dot(w,axis),dot(w,float2(-axis.y,axis.x)));
-                  float u=v.x/diag;
-                  float height=2.28*sin(v.x*.24+flip*1.7)*(1-u*u);
-                  float y=v.y-height;
-                  float f=smoothstep(-.08,.055,(age-stem*.045)*3.5-1+abs(u));
-                  float k=1-smoothstep(.84,1,abs(u));
-                  float radius=(2.91-.68*abs(u)+.32*sin(v.x*1.43))*k*f;
-                  float vein=abs(y)-radius;
-                  float emerge=f*k;
-                  cover(o,float3(.018,.034,.02),ink(vein-1.18)*emerge);
-                  cover(o,float3(.13,.234,.112),ink(vein)*emerge);
-                  cover(o,float3(.35,.55,.19),ink(vein+.75)*emerge);
-                  cover(o,float3(.83,.92,.45),ink(abs(y-.86)-.38)*ink(vein)*emerge);
-                  float h=abs(v.x)+stem*3;
-                  float leaf=frac((h-6)*.057)*17.54-8.77;
-                  float2 tip=float2(leaf,-flip*y*sign(v.x));
-                  float l=saturate(tip.y/7.6);
-                  float width=(1.92-.99*l)*sin(l*3.14159);
-                  float d=abs(tip.x+4.6*l*l+1.2*l)-width;
-                  float a=emerge*smoothstep(0,2,tip.y)*(1-smoothstep(6.6,8,tip.y));
-                  cover(o,float3(.025,.064,.032),ink(d-1.02)*a);
-                  cover(o,lerp(float3(.34,.57,.21),gold,l),ink(d)*a);
+                if(_GateSpec.w>1.5) bindBark(o,q,edge,age);
+                else
+                {
+                   [unroll]for(int stem=0;stem<2;stem++){
+                     float flip=stem==0?1:-1;
+                     float2 w=float2(q.x,q.y*flip);
+                     float2 v=float2(dot(w,axis),dot(w,float2(-axis.y,axis.x)));
+                     float u=v.x/diag;
+                     float height=2.28*sin(v.x*.24+flip*1.7)*(1-u*u);
+                     float y=v.y-height;
+                     float f=smoothstep(-.08,.055,(age-stem*.045)*3.5-1+abs(u));
+                     float k=1-smoothstep(.84,1,abs(u));
+                     float radius=(2.91-.68*abs(u)+.32*sin(v.x*1.43))*k*f;
+                     float vein=abs(y)-radius;
+                     float emerge=f*k;
+                     cover(o,float3(.018,.034,.02),ink(vein-1.18)*emerge);
+                     cover(o,float3(.13,.234,.112),ink(vein)*emerge);
+                     cover(o,float3(.35,.55,.19),ink(vein+.75)*emerge);
+                     cover(o,float3(.83,.92,.45),ink(abs(y-.86)-.38)*ink(vein)*emerge);
+                     float h=abs(v.x)+stem*3;
+                     float leaf=frac((h-6)*.057)*17.54-8.77;
+                     float2 tip=float2(leaf,-flip*y*sign(v.x));
+                     float l=saturate(tip.y/7.6);
+                     float width=(1.92-.99*l)*sin(l*3.14159);
+                     float d=abs(tip.x+4.6*l*l+1.2*l)-width;
+                     float a=emerge*smoothstep(0,2,tip.y)*(1-smoothstep(6.6,8,tip.y));
+                     cover(o,float3(.025,.064,.032),ink(d-1.02)*a);
+                     cover(o,lerp(float3(.34,.57,.21),gold,l),ink(d)*a);
+                   }
                 }
                 float2 lockAt=q/max(.02,clasp);
                 float disk=length(lockAt);
