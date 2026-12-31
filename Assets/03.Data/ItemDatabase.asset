@@ -1597,6 +1597,9 @@ MonoBehaviour:
   - {fileID: 4143419261005793936}
   - {fileID: 920400706128410262}
   - {fileID: 6120485937714025581}
+  - {fileID: 7382527359310107517}
+  - {fileID: 7223928710359015448}
+  - {fileID: 5196842957322829746}
 --- !u!114 &78991818030050600
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1682,10 +1685,9 @@ MonoBehaviour:
     duration: 0
     width: 1
     height: 1
-    description: "\uC804\uB958\uB97C \uB4E4\uC5B4\uC628 \uAE38\uC744 \uBE80 \uB450
-      \uAC08\uB798\uB85C \uC808\uBC18\uC529 \uB098\uB208\uB2E4. \uD640\uC218\uBA74
-      \uB0A8\uB294 1\uC740 \uC0AC\uB77C\uC9C4\uB2E4. \uC804\uB958\uAC00 1\uC774\uBA74
-      \uC2DC\uACC4 \uBC29\uD5A5 \uCCAB \uAC08\uB798\uB85C\uB9CC \uD750\uB978\uB2E4."
+    description: "\uC804\uB958\uC640 \uACF5\uBA85\uAD00\uC758 \uC704\uB825\uC744
+      \uB450 \uAC08\uB798\uB85C \uC808\uBC18\uC529 \uB098\uB208\uB2E4. \uD640\uC218\uBA74
+      \uB0A8\uB294 1\uC740 \uC0AC\uB77C\uC9C4\uB2E4."
     shape: 1
     weaponType: 0
     weaponFamilyId: 0
@@ -2682,6 +2684,37 @@ MonoBehaviour:
     weaponFamilyId: 0
   icon: {fileID: 21300000, guid: 78f3d75b38069f54dad3a77ae3e86c63, type: 3}
   _attackStyle: 0
+--- !u!114 &5196842957322829746
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_15107
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 15107
+    displayName: "\uACFC\uC5F4\uAD00"
+    category: 4
+    tier: 1
+    manaCost: 0
+    effectKey: OverheatPipe
+    value: 4
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uC804\uB958\uB97C \uB728\uAC81\uAC8C \uB2EC\uAD70\uB2E4. \uBC14\uB85C
+      \uB2E4\uC74C \uCE78\uC758 \uC7A5\uBE44\uB294 \uC704\uB825\uC774 4 \uC624\uB974\uACE0,
+      \uD55C \uCE78 \uBA40\uC5B4\uC9C8 \uB54C\uB9C8\uB2E4 1\uC529 \uC904\uC5B4\uB4E0\uB2E4."
+    shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
+  icon: {fileID: 21300000, guid: 6ffb33c95c1447f783e638f2d25ca070, type: 3}
+  _attackStyle: 0
 --- !u!114 &5211494345742033177
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3057,6 +3090,67 @@ MonoBehaviour:
     weaponType: 0
     weaponFamilyId: 0
   icon: {fileID: 21300000, guid: a437ef436bd95084b8448d1efac6f423, type: 3}
+  _attackStyle: 0
+--- !u!114 &7223928710359015448
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_15106
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 15106
+    displayName: "\uACF5\uBA85\uAD00"
+    category: 4
+    tier: 2
+    manaCost: 0
+    effectKey: ResonancePipe
+    value: 2
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uC0C1\uD558\uC88C\uC6B0\uC5D0 \uB193\uC778 \uBCF4\uC11D \uD558\uB098\uB2F9
+      \uB2E4\uC74C \uC7A5\uBE44\uC758 \uC704\uB825\uC774 2 \uC624\uB978\uB2E4. \uC5EC\uB7EC
+      \uAC1C\uB97C \uC9C0\uB098\uBA74 \uBAA8\uB450 \uB354\uD55C\uB2E4."
+    shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
+  icon: {fileID: 21300000, guid: cce63e6f685e4c3882970f5b0ca64e73, type: 3}
+  _attackStyle: 0
+--- !u!114 &7382527359310107517
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 974ca32439a14d65bc21a5f1767c8f1b, type: 3}
+  m_Name: Item_15105
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  data:
+    id: 15105
+    displayName: "\uAD50\uCC28\uAD00"
+    category: 4
+    tier: 1
+    manaCost: 0
+    effectKey: CrossPipe
+    value: 0
+    duration: 0
+    width: 1
+    height: 1
+    description: "\uAC00\uB85C \uC804\uB958\uC640 \uC138\uB85C \uC804\uB958\uAC00
+      \uC11E\uC774\uC9C0 \uC54A\uACE0 \uAC01\uAC01 \uACE7\uAC8C \uC9C0\uB098\uAC11\uB2C8\uB2E4."
+    shape: 1
+    weaponType: 0
+    weaponFamilyId: 0
+  icon: {fileID: 21300000, guid: f79d61fa3ccf4d9996640f94a656d960, type: 3}
   _attackStyle: 0
 --- !u!114 &7433964690990927029
 MonoBehaviour:

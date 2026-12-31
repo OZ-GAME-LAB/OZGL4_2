@@ -56,6 +56,9 @@ public enum EffectKey
     [Current(CurrentPart.Pipe)] ValvePipe,  // 밸브관: T자의 두 갈래 중 열린 쪽으로만 전류를 모두 보내고, 전투 중 누르면 열린 쪽이 바뀐다
     [Current(CurrentPart.Pipe)] CopyPipe,   // 복제관: 직선으로 잇고, 전류가 다음에 발동하는 장비를 줄어든 효과로 한 번 더 발동시킨다
     [Current(CurrentPart.Pipe)] ResetPipe,  // 초기화관: 직선으로 잇고, 지나는 전류를 정해진 양으로 되돌려 이미 쓴 무기를 다시 발동할 수 있게 한다
+    [Current(CurrentPart.Pipe)] CrossPipe,  // 교차관: 가로 전류와 세로 전류를 섞지 않고 각각 곧게 통과시킨다
+    [Current(CurrentPart.Pipe)] ResonancePipe, // 공명관: 직선으로 잇고, 상하좌우에 놓인 보석 수만큼 다음에 발동하는 무기의 피해나 방패의 방어도를 늘린다
+    [Current(CurrentPart.Pipe)] OverheatPipe, // 과열관: 직선으로 잇고, 지나간 전류로 발동하는 무기의 피해와 방패의 방어도를 가까울수록 크게 늘린다
 }
 
 /// <summary>상태 효과 표시: 이 효과는 상태 중계기를 통해 target 쪽에 걸린다</summary>

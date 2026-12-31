@@ -197,6 +197,9 @@ namespace GameLab.UI
                 EffectKey.ValvePipe=>"전투 중 눌러서 방향 전환",
                 EffectKey.CopyPipe=>$"다음 장비 추가 발동 {d.value}%",
                 EffectKey.ResetPipe=>$"전류를 {d.value}로 · 무기 한 번 더",
+                EffectKey.CrossPipe=>"가로와 세로 각각 통과",
+                EffectKey.ResonancePipe=>$"인접 보석당 다음 무기 · 방패 +{d.value}",
+                EffectKey.OverheatPipe=>$"가까운 무기와 방패 최대 +{d.value}",
                 EffectKey.Gate=>"투사체 통과 시 발동",
                 EffectKey.Moonwell=>"중복 적용 불가",
                 _=>"가방 배치 효과"

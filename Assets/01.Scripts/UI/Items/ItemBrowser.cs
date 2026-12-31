@@ -335,6 +335,8 @@ namespace GameLab.UI
                 "ChargePipe"=>"전류 +"+d.value,
                 "ValvePipe"=>"방향 전환","CopyPipe"=>$"추가 발동 {d.value}%",
                 "ResetPipe"=>"전류 → "+d.value,
+                "CrossPipe"=>"교차 통과","ResonancePipe"=>$"보석당 +{d.value}",
+                "OverheatPipe"=>"최대 +"+d.value,
                 "None" when d.id==Gauntlet.FadedShard=>"알 수 없음",
                 "Moonwell"=>"마나 +"+d.value,"ArenaToken"=>"무기 교체","SealedPact"=>"보석 획득",_=>"–"
             };

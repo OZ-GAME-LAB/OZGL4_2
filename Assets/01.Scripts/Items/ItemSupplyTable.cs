@@ -70,6 +70,9 @@ internal static class ItemSupplyTable
         {15102, (16, Season.Any,    2,  80)}, // 밸브관
         {15103, (28, Season.Any,    3,  80)}, // 복제관
         {15104, (18, Season.Any,    2,  80)}, // 초기화관
+        {15105, (14, Season.Any,    2,  80)}, // 교차관
+        {15106, (28, Season.Any,    3,  80)}, // 공명관
+        {15107, (18, Season.Any,    2,  80)}, // 과열관
         {15005, (22, Season.Any,    2, 100)}, // 변환문
         {15006, (10, Season.Any,    1,  85)}, // 불씨 부적
         {15007, (26, Season.Any,    3, 100)}, // 달샘 등불

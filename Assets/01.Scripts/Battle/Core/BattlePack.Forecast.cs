@@ -57,9 +57,13 @@ namespace OZGL4.BattleCore
             internal readonly ItemBeat Beat;
             // 이 발동을 추가한 복제관. 원래 발동이면 null
             internal readonly BagItem Copier;
+            // 이 발동의 피해나 방어도를 늘린 공명관들과 늘어난 수치. 없으면 비어 있다.
+            internal readonly ItemLinks.Bonus Tuning;
+            // 이 발동의 피해나 방어도를 늘린 과열관들과 늘어난 수치. 없으면 비어 있다.
+            internal readonly ItemLinks.Bonus Heat;
 
             // internal StepForecast(BagItem source, BagItem item, int cost, List<BagItem> links, ItemLinks.ProjectilePath path, ItemBeat beat)
-            internal StepForecast(BagItem source, BagItem item, int cost, List<BagItem> links, ItemLinks.ProjectilePath path, ItemBeat beat, BagItem copier=null)
+            internal StepForecast(BagItem source, BagItem item, int cost, List<BagItem> links, ItemLinks.ProjectilePath path, ItemBeat beat, BagItem copier=null, ItemLinks.Bonus tuning=default, ItemLinks.Bonus heat=default)
             {
                 Source = source;
                 Item = item;
@@ -68,6 +72,8 @@ namespace OZGL4.BattleCore
                 Path = path;
                 Beat = beat;
                 Copier = copier;
+                Tuning = tuning;
+                Heat = heat;
             }
         }
 

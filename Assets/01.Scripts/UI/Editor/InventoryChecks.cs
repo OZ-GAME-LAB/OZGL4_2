@@ -719,9 +719,20 @@ namespace GameLab.UI
                         var reset=models.Single(a=>a.item.Data.id==15104);
                         Check(reset.item.Data.Effect==EffectKey.ResetPipe && reset.model==straight.model && reset.item.Icon==reset.sprite &&
                             reset.modelMaterial!=copier.modelMaterial && reset.sprite!=copier.sprite,"reset pipe art");
+                        // 공명관은 색이 다른 직선관이고, 교차관은 직선관 두 개를 겹친 모형을 쓴다.
+                        var cross=models.Single(a=>a.item.Data.id==15105);
+                        var resonance=models.Single(a=>a.item.Data.id==15106);
+                        Check(cross.item.Data.Effect==EffectKey.CrossPipe && resonance.item.Data.Effect==EffectKey.ResonancePipe &&
+                            cross.model!=straight.model && resonance.model==straight.model && cross.item.Icon==cross.sprite &&
+                            resonance.item.Icon==resonance.sprite && resonance.modelMaterial!=copier.modelMaterial &&
+                            resonance.sprite!=copier.sprite,"cross and resonance pipe art");
+                        // 과열관도 직선관 모형에 색이 다른 재질을 쓴다.
+                        var overheat=models.Single(a=>a.item.Data.id==15107);
+                        Check(overheat.item.Data.Effect==EffectKey.OverheatPipe && overheat.model==straight.model && overheat.item.Icon==overheat.sprite &&
+                            overheat.modelMaterial!=resonance.modelMaterial && overheat.sprite!=resonance.sprite,"overheat pipe art");
                         // var original=models.Where(a=>a!=charge && !a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
                         // var original=models.Where(a=>a!=charge && a!=valve && a!=copier && !a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
-                        var original=models.Where(a=>a!=charge && a!=valve && a!=copier && a!=reset && !a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
+                        var original=models.Where(a=>a!=charge && a!=valve && a!=copier && a!=reset && a!=cross && a!=resonance && a!=overheat && !a.item.Data.IsTierWeapon && !forged.Contains(a.item.Data.id)).ToArray();
                         var tiers=models.Where(a=>a.item.Data.IsTierWeapon).ToArray();
                         Check(original.Length==55 && original.Select(a=>a.model).Distinct().Count()==55 &&
                             original.All(a=>a.model && a.model.triangles.Length is >=8700 and <=9000),"original item models");
