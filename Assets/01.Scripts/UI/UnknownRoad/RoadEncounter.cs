@@ -7,7 +7,7 @@ using OZGL4.Growth;
 namespace GameLab.UI
 {
     // 숫자는 이어하기 파일의 칸 기록이기도 하므로 순서를 바꾸지 않는다.
-    internal enum RoadKind { Enchant = 1, Thread, Gems, Meal, Well, Sign }
+    internal enum RoadKind { Enchant = 1, Thread, Gems, Meal, Well, Sign, Bern = 7 }
 
     internal sealed class RoadEncounter
     {

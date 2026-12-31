@@ -70,7 +70,7 @@ namespace GameLab.UI
                 !CanTest()) return;
             if (Route == "title")
             {
-                if (test == UiTest.Road && index >= 1 && index <= 6 && TryGetComponent<UnknownRoad>(out var road))
+                if (test == UiTest.Road && index >= 1 && index <= (int)RoadKind.Bern && TryGetComponent<UnknownRoad>(out var road))
                     TestRoad(road, (RoadKind)index);
                 else if (test == UiTest.Threads)
                 {
@@ -190,7 +190,7 @@ namespace GameLab.UI
             void Key(int i,string text,Action action,bool ok=true,bool stay=false,bool cheat=true)
             {
                 var cell = i < 18 ? Rect(text,pad,-248+i%3*248,146-i/3*68,234,54)
-                    : Rect(text,events,0,146-(i-18)*65,314,52);
+                    : Rect(text,events,0,150-(i-18)*58,314,48);
                 cell.gameObject.AddComponent<Image>().color = new Color32(97,68,48,255);
                 var button = cell.gameObject.AddComponent<Button>();
                 button.interactable = ok;
@@ -262,13 +262,13 @@ namespace GameLab.UI
             }
             if (roadTools)
             {
-                for (int i=0; i<6; i++)
+                for (int i=0; i<(int)RoadKind.Bern; i++)
                 {
                     var kind = (RoadKind)(i+1);
                     Key(18+i, RoadView.TitleOf(kind), () => TestRoad(road, kind), true, false, false);
                 }
                 if (roadReturn != null && onMap && PracticeRun)
-                    Key(24,"원래 모험으로",ReturnFromRoad,true,false,false);
+                    Key(25,"원래 모험으로",ReturnFromRoad,true,false,false);
             }
             Root.OpenModal(tools,focus,CloseTools);
         }

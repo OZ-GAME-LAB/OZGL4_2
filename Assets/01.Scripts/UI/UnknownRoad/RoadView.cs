@@ -66,8 +66,8 @@ namespace GameLab.UI
         BagInventory Bag => run.ui.testBag.Inventory;
         InventoryLibrary Art => run.ui.inventory.library;
         static readonly string[] Titles = { "불안정한 마력 부여", "안감 속 금실", "보석상의 내기", "한 입만!", "달샘에 던진 금화", "지워진 이정표" };
-        internal static string TitleOf(RoadKind kind) => Titles[(int)kind - 1];
-        static readonly string[] Greetings = { "제일 아끼는 장비가 뭐야?", "그거 내 실밥 아니지?", "하나는 꼭 쥐고 있어.", "저거 한 입만 먹어 봐도 돼?", "귀 기울여 봐.", "" };
+        internal static string TitleOf(RoadKind kind) => kind == RoadKind.Bern ? "영혼기사 베른" : Titles[(int)kind - 1];
+        static readonly string[] Greetings = { "제일 아끼는 장비가 뭐야?", "그거 내 실밥 아니지?", "하나는 꼭 쥐고 있어.", "저거 한 입만 먹어 봐도 돼?", "어느 게 진짜일까?", "" };
         static readonly string[] Colors = { "홍옥", "청옥", "녹옥" };
         static readonly Color Honey = new Color32(255, 211, 131, 255);
         static readonly Color Ivory = new Color32(255, 238, 201, 255);

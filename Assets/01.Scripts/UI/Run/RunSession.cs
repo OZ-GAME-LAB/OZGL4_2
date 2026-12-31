@@ -237,6 +237,7 @@ namespace GameLab.UI
             place[3].rectTransform.anchoredPosition=new Vector2(216, -20.89f);
             place[1].rectTransform.anchoredPosition=new Vector2(249, -20.89f);
             place[^1].text=arena && arena.Running ? $"투기장  {arena.CurrentFight} / {arena.FightCount}" : map.Current?.Type switch {
+                NodeType.Random when map.Current.RoadEvent == (int)RoadKind.Bern => "히든 보스",
                 NodeType.Elite=>"엘리트 전투",
                 NodeType.MidBoss=>"중간 보스",NodeType.FinalBoss=>"최종 보스",
                 _=>rooms.IsRandomBattle?"기습 전투":"일반 전투"};

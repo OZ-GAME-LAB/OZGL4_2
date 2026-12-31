@@ -35,12 +35,13 @@ namespace GameLab.UI
         bool Enter(MapNode node)
         {
             if (!run.isActiveAndEnabled) return false;
-            if (!view) view = Instantiate(prefab, run.ui.root.screens, false);
             RoadKind choice = default;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (run.IsPracticeRun) choice = practiceChoice;
             practiceChoice = default;
 #endif
+            if (run.TryInviteBern(node, choice)) return true;
+            if (!view) view = Instantiate(prefab, run.ui.root.screens, false);
             return run.BeginRoad(node, view, choice);
         }
     }

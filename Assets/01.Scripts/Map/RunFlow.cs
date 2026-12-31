@@ -188,11 +188,23 @@ namespace Dungeon
         }
 
         // 칸 정보를 넘겨 전투를 시작한다. 층·칸 종류에 맞는 몬스터는 BattleDemo 가 고른다.
-        private void StartBattle(MapNode node, bool isRandom)
+        private void SetBattleRewards(bool isRandom)
         {
             IsRandomBattle = isRandom;
             RewardMultiplier = isRandom ? randomBattleRewardMultiplier : 1f;
+        }
 
+        // 미지의 길에서 수락한 전투. 지도 칸과 방 완료 경로는 그대로 두고 편성만 지정한다.
+        internal void StartRoadBattle(MapNode node, OZGL4.Monsters.MonsterFormationSet.Member[] formation)
+        {
+            SetBattleRewards(true);
+            gameFlow.ShowArenaStage();
+            battle.BeginRoadBattle(node.Floor, formation, RewardMultiplier);
+        }
+
+        private void StartBattle(MapNode node, bool isRandom)
+        {
+            SetBattleRewards(isRandom);
             // 지도 끄기·전투 켜기·BattleDemo.Begin(node)은 GameFlow가 한다
             gameFlow.ShowBattle(node, RewardMultiplier);
         }

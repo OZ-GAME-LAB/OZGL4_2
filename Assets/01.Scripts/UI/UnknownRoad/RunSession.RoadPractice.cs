@@ -49,6 +49,7 @@ namespace GameLab.UI
                 foreach (var node in row)
                 {
                     if (node.Type != NodeType.Random) continue;
+                    if (choice == RoadKind.Bern && !KnightRoad(node)) continue;
                     if (choice == RoadKind.Sign && RoadMap.StampTarget(map.Data, node) == null) continue;
                     if (candidate == null || choice == RoadKind.Sign && node.Next.Count == 1) candidate = node;
                 }
