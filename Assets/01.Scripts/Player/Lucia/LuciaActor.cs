@@ -54,6 +54,19 @@ public sealed class LuciaActor : MonoBehaviour
     }
 
     // 전투 층을 바꾸면 이전 지형은 비활성화되고 새 지형이 생성된다.
+    internal void BeginCombo(PlayerCombo combo)
+    {
+        magic.combo = combo;
+        magic.battleTarget = combo.Point;
+    }
+
+    internal void EndCombo()
+    {
+        magic.combo = null;
+        movement.ComboVeil(default, default, 1f);
+        EndAim();
+    }
+
     void LateUpdate()
     {
         if (movement && (!movement.ground || !movement.ground.isActiveAndEnabled))
@@ -162,6 +175,7 @@ public sealed class LuciaActor : MonoBehaviour
 
     void Update()
     {
+        if (host && host.Combo) return;
         if (!actor || !actor.isActiveAndEnabled)
         {
             ResetTempo();

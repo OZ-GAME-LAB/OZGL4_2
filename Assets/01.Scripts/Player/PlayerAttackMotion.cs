@@ -3,7 +3,7 @@ using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 
-public class PlayerAttackMotion : MonoBehaviour
+public partial class PlayerAttackMotion : MonoBehaviour
 {
 
     [Header("이동")]
@@ -43,7 +43,7 @@ public class PlayerAttackMotion : MonoBehaviour
     private bool _isFinishReceived;
     private CancellationToken _destroyToken;
 
-    public bool IsAttacking => _isAttacking;
+    public bool IsAttacking => _isAttacking && !(sequence && sequence.enabled && sequence.CanAct);
 
     // 12/25 전찬우 · 모험가의 궤적도 이번 공격에서 정한 좌표를 따른다.
     internal Vector3 AttackTarget => _targetPoint;
@@ -99,6 +99,7 @@ public class PlayerAttackMotion : MonoBehaviour
 
     private void OnDisable()
     {
+        EndCombo();
         if (_playerAnimation == null)
         {
             return;
@@ -115,6 +116,7 @@ public class PlayerAttackMotion : MonoBehaviour
 
     internal async UniTask PlayAttackAsync(Vector3 targetPoint, CancellationToken cancellationToken, Action onContact, AttackStyle style = AttackStyle.Melee)
     {
+        FinishRecovery();
         if (_isAttacking)
         {
             return;

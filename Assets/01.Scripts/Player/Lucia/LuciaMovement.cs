@@ -373,6 +373,14 @@ public sealed class LuciaMovement : MonoBehaviour
         ps.Simulate(.49f+1.47f*t,false,true,false);
     }
 
+    internal void ComboVeil(Vector3 home, Vector3 landing, float u, bool returning=false)
+    {
+        float size=transform.lossyScale.y;
+        Mask(Smooth(.13f,.355f,u)*(1-Smooth(.545f,.775f,u)),u<.46f,size);
+        Mist(outgoing,smokeOut,returning?landing:home,u,false,size);
+        Mist(incoming,smokeIn,returning?home:landing,u,true,size);
+    }
+
     void Mask(float value,bool leaving,float scale)
     {
         bool active=value>.001f;

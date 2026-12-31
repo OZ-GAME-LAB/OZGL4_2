@@ -35,6 +35,8 @@ namespace GameLab.UI
         [SerializeField] RectTransform storageRule;
         public UiStyle style;
         internal Func<bool> CanPress;
+        internal Func<BagItemView,PointerEventData,bool> WeaponDown;
+        internal Action<BagItemView,int,bool> WeaponUp;
         public event Action<string> Chosen;
         public event Action<BagItemView> Inspected;
         public event Action<string,Vector2Int> Dropped;

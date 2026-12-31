@@ -109,7 +109,7 @@ namespace GameLab.UI
         }
 
         // 기계기사는 전용 관절 보정이 끝난 직후 양쪽 발끝을 넘긴다.
-        internal void Draw(PlayerAnimation actor, Transform left = null, Transform right = null, float height = 0, bool close = false, Transform stride = null)
+        internal void Draw(PlayerAnimation actor, Transform left = null, Transform right = null, float height = 0, bool close = false, Transform stride = null, bool pairedLanding = false)
         {
             if (frame == Time.frameCount) return;
             frame = Time.frameCount;
@@ -120,23 +120,26 @@ namespace GameLab.UI
                 if (output) output.enabled = false;
                 return;
             }
-            bool active = left && right;
+            var sequence = actor && !actor.Clockwork ? actor.Combo : null;
+            bool active = sequence || left && right;
             if (stride) melee = close;
             if (!active && !armed && puffs.Count == 0) return;
             interval = Mathf.Clamp(Time.deltaTime * 60, .001f, 6);
             now += Time.deltaTime;
             if (!active) armed = false;
             else if (!armed || !body || !feet[0].toe || !feet[1].toe)
-                armed = Start(actor, left, right, height, close, stride);
+                armed = sequence
+                    ? Start(actor, sequence.Toe(true), sequence.Toe(false), sequence.Origin.y, sequence.Style == AttackStyle.Melee)
+                    : Start(actor, left, right, height, close, stride);
             else if (Time.deltaTime > 0)
             {
                 elapsed += interval;
-                Track();
+                Track(pairedLanding);
             }
             if (output && (puffs.Count != 0 || output.enabled)) Render();
         }
 
-        void Track()
+        void Track(bool pairedLanding)
         {
             var delta = Vector3.ProjectOnPlane(body.position - previousRoot, Vector3.up) / scale;
             previousRoot = body.position;
@@ -164,7 +167,7 @@ namespace GameLab.UI
             {
                 high = Mathf.Max(high, gap);
                 covered += distance;
-                if (gap < .052f && (speed < .138f || blink))
+                if (gap < .052f && (speed < .138f || blink || pairedLanding && gap <= .025f))
                 {
                     if (covered > .51f || high > .105f)
                     {
@@ -182,8 +185,8 @@ namespace GameLab.UI
                 moving = true;
                 span = 0;
                 int heel = feet[0].previous.y < feet[1].previous.y ? 0 : 1;
-                if (pushes < 2 && melee && elapsed-lastSound > 11)
-                    Sound(heel, feet[heel].previous, .53f);
+                if (!pairedLanding && pushes < 2 && melee && elapsed-lastSound > 11 && (!blink || hero != 4 || pushes == 0))
+                    Sound(heel, feet[heel].previous, hero == 4 ? .355f : .53f);
                 pushes++;
             }
             if (moving)
@@ -191,16 +194,16 @@ namespace GameLab.UI
                 span += distance;
                 if (span > .42f && speed < .122f && gap <= .047f)
                 {
-                    if (elapsed-lastPlant > 10) Sound(low, feet[low].toe.position, .87f);
+                    if (!pairedLanding && elapsed-lastPlant > 10) Sound(low, feet[low].toe.position, hero == 4 ? .58f : .87f);
                     moving = false;
                 }
                 else if (speed < .002f && grounded > 9) moving = false;
             }
-            TrackFoot(0);
-            TrackFoot(1);
+            TrackFoot(0, pairedLanding);
+            TrackFoot(1, pairedLanding);
         }
 
-        void TrackFoot(int index)
+        void TrackFoot(int index, bool pairedLanding)
         {
             var foot = feet[index];
             var point = foot.toe.position;
@@ -211,6 +214,11 @@ namespace GameLab.UI
             float sweep = Vector3.ProjectOnPlane(point-foot.origin, Vector3.up).magnitude / scale;
             foot.distance = Mathf.Min(2, foot.distance + planar.magnitude);
             foot.height = Mathf.Max(foot.height, height);
+            // 기계기사 복귀 시 뒤쪽 발은 몸에 가린다. 나중에 닿은 앞발에서도 작게 흙을 턴다.
+            // 금속 착지음은 기계기사 쪽에서 한 번만 재생한다.
+            if (pairedLanding && elapsed-lastRush <= 4 && foot.lastDust < lastRush &&
+                height <= .036f && stride.y <= .002f * scale * interval)
+                Scatter(index, point, heading, .68f, plant: true);
             if (height <= .079f)
             {
                 foot.planted = point;
@@ -235,7 +243,7 @@ namespace GameLab.UI
             foot.travel = Mathf.Min(.95f, foot.travel + planar.magnitude);
             if (height <= .038f && stride.y <= .003f * interval)
             {
-                if (!moving && elapsed-lastSound > (melee ? 11 : 16) && foot.raised > (melee ? .067f : .059f) &&
+                if (!pairedLanding && !moving && elapsed-lastSound > (melee ? 11 : 16) && foot.raised > (melee ? .067f : .059f) &&
                     foot.travel > (melee ? .132f : .081f) && speed < .135f)
                 {
                     if (!rushing && elapsed-lastDust >= 15)
@@ -255,8 +263,8 @@ namespace GameLab.UI
             if (height > .088f || height < -.16f) return;
             bool land = strength >= .74f;
             int voice = (land ? 2 : 0) + (alternation++ & 1);
-            float force = Mathf.Clamp01(strength);
-            float gain = force * (land ? .106f : .120f);
+            float force = Mathf.Clamp01(strength * (hero == 5 ? 1.14f : hero == 4 ? .78f : hero == 6 ? .84f : 1));
+            float gain = force * (hero == 2 ? land ? .106f : .120f : land ? .168f : .13f) * (hero == 5 ? 1.06f : hero == 4 ? .87f : hero == 6 ? .88f : 1);
             if (sounds[voice] && !ui.muted) ui.PlayAccent(sounds[voice], gain);
             lastSound = feet[index].lastSound = elapsed;
             if (land) lastPlant = elapsed;
@@ -271,9 +279,10 @@ namespace GameLab.UI
             direction.y = 0;
             if (direction.sqrMagnitude < .00001f) direction = heading;
             point.y = floor + .016f;
+            float force = strength * (hero == 5 ? 1.07f : hero == 4 ? .88f : hero == 6 ? .93f : 1);
             puffs.Add(new Puff
             {
-                point = point, direction = direction.normalized, time = now, force = Mathf.Clamp(strength,.26f,1.12f),
+                point = point, direction = direction.normalized, time = now, force = Mathf.Clamp(force,.26f,1.12f),
                 seed = 917 * hero + serial++ * 337 + index * 29, push = push
             });
             lastDust = feet[index].lastDust = elapsed;

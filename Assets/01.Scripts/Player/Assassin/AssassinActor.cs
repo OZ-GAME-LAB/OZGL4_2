@@ -289,8 +289,55 @@ internal sealed partial class AssassinActor : MonoBehaviour
         else ReleaseTurn(dt);
     }
 
+    internal void BeginCombo(PlayerCombo combo)
+    {
+        Attack(combo.Style,combo.Point);
+        if (combo.Index>0 && combo.Style == AttackStyle.Melee) age = 17;
+        if (combo.Index>0 && combo.Style == AttackStyle.Magic && ui && HasSound)
+            ui.PlayAccent(sounds["Kindle"],.335f);
+    }
+
+    internal void PoseCombo(PlayerCombo combo)
+    {
+        if (!Attacking) return;
+        float previousFrame = age;
+        float delta = combo.SinceHit;
+        float frame = impact + (delta<0 ? delta : Mathf.Max(0,delta-(action == Move.Cut ? 2 : 0)));
+        if (action == Move.Fire && combo.Index==0 && combo.SinceRelease<0)
+            frame = 37*Mathf.InverseLerp(-33,0,combo.SinceRelease);
+        if (combo.Index>0 && action == Move.Cut) frame = Mathf.Max(17.01f,frame);
+        effects.Tick(Time.deltaTime);
+        freeze = Mathf.Max(0,freeze-Time.deltaTime);
+        age = frame;
+        effects.Draw(action,previousFrame,age,point,combo);
+        SoundFrame(previousFrame);
+        sent = delta >= 0;
+    }
+
+    // 수동 그래프는 콤보 중에 정지한다. 마지막 공격 자세를 매 프레임 다시 섞지 않도록
+    // 복귀 구간에서만 대기의 첫 자세를 평가한다. 효과와 판정은 PoseCombo가 계속 담당한다.
+    internal void PrepareComboRest()
+    {
+        if (!graph.IsValid() || !Attacking) return;
+        int idle = (int)Move.Idle;
+        if (active != idle)
+        {
+            for (int i = 0; i < slots.Length; i++) mixer.SetInputWeight(i, i == idle ? 1 : 0);
+            slots[idle].SetTime(0);
+            previous = -1;
+            active = idle;
+        }
+        graph.Evaluate(0);
+    }
+
+    internal void EndCombo()
+    {
+        if (graph.IsValid() && Attacking) Begin(Move.Idle,5);
+    }
+
     void LateUpdate()
     {
+        if (host && host.Combo) return;
         if (!graph.IsValid()) return;
         float dt = Time.deltaTime;
         if (dt <= 0 || (action == Move.Idle && ui && (ui.HasModal || ui.IsBlocked))) return;

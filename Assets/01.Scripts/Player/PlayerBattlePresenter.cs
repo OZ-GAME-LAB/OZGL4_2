@@ -129,10 +129,18 @@ public class PlayerBattlePresenter : MonoBehaviour
     // 12/20 전찬우 · 직접 사용한 무기는 돌진 후 판정, 시연용 경로 유지 · AI 검토 시 사용자에게 공유
     internal float SwingProgress => _playerAnimation ? _playerAnimation.SwingProgress : 0f;
 
+    internal void FinishRecovery()
+    {
+        if (_attackMotion) _attackMotion.FinishRecovery();
+    }
+
+    internal bool CanCombo => _playerAnimation && !_playerAnimation.Clockwork && _attackMotion &&
+        _attackMotion.CanCombo;
+
     internal bool TryPlayItemAttack(BattleController match, int slot, System.Action onContact,
         // 12/26 전찬우 · 모험가별 공격 위치와 전용 방어 효과 반영. AI 검토 시 사용자에게 공유.
     // AttackStyle style = AttackStyle.Melee)
-        AttackStyle style = AttackStyle.Melee, bool chained = false)
+        AttackStyle style = AttackStyle.Melee, bool chained = false, PlayerCombo.Input follow = null)
     {
         if (!_isAutoPlayingAttack || !isActiveAndEnabled || _battle != match || !_battleDemo ||
             _battleDemo.Stage == null || !_attackMotion || !_attackMotion.isActiveAndEnabled ||
@@ -148,7 +156,14 @@ public class PlayerBattlePresenter : MonoBehaviour
             _weaponVisual.Equip(style);
         }
 
-        _attackMotion.PlayAttackAsync(MeleeContact(unit, style), _destroyToken, onContact, style).Forget();
+        Vector3 contact = MeleeContact(unit, style);
+        if (!chained && follow != null && CanCombo)
+        {
+            var origin = transform.position;
+            if (_attackMotion.StartCombo(style, unit.transform, contact, onContact, follow,
+                () => ContactFrom(unit, style, origin), _destroyToken)) return true;
+        }
+        _attackMotion.PlayAttackAsync(contact, _destroyToken, onContact, style).Forget();
         return true;
     }
 
@@ -217,9 +232,11 @@ public class PlayerBattlePresenter : MonoBehaviour
         return true;
     }
 
-    private Vector3 MeleeContact(MonsterUnit unit, AttackStyle style)
+    private Vector3 MeleeContact(MonsterUnit unit, AttackStyle style) =>
+        ContactFrom(unit, style, transform.position);
+
+    private Vector3 ContactFrom(MonsterUnit unit, AttackStyle style, Vector3 origin)
     {
-        var origin = transform.position;
         var target = unit.transform.position;
         var hit = unit.HitPoint(target);
         var axis = Vector3.ProjectOnPlane(target - origin, Vector3.up);
@@ -459,6 +476,7 @@ public class PlayerBattlePresenter : MonoBehaviour
     private void HandleBattleStarted(BattleController battle)
     {
         BindBattle(battle);
+        if (CanCombo) _attackMotion.WarmCombo();
 
         if (_weaponVisual != null)
         {

@@ -95,7 +95,8 @@ public sealed partial class ClockworkActor
             if (footsteps == null)
                 return;
             if (Active)
-                footsteps.Draw(owner.host, soles[0], soles[1], home.y, banks[stroke].near, hipsJoint);
+                footsteps.Draw(owner.host, soles[0], soles[1], home.y, banks[stroke].near, hipsJoint,
+                    pairedLanding: Returning && banks[stroke].near && ReturnAge(stroke) >= 10);
             else
                 footsteps.Draw(owner.host);
         }

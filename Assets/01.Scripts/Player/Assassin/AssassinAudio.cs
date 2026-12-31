@@ -23,9 +23,10 @@ internal sealed partial class AssassinActor
     // 명중음은 실제 피해 판정에서 한 번만 낸다. 동작 쪽에서는 준비와 발사만 담당한다.
     internal AudioClip Contact(bool star, bool magic)
     {
-        if (magic) return sounds["Ignite"];
-        if (star) return sounds[(starIndex++ & 1) == 0 ? "Star1" : "Star2"];
-        return sounds[(cutIndex++ % 3) switch { 0 => "Cut1", 1 => "Cut2", _ => "Cut3" }];
+        AudioClip original = magic ? sounds["Ignite"] : star ?
+            sounds[(starIndex++ & 1) == 0 ? "Star1" : "Star2"] :
+            sounds[(cutIndex++ % 3) switch { 0 => "Cut1", 1 => "Cut2", _ => "Cut3" }];
+        return host && host.Combo ? host.Combo.Voice(magic ? "Ignite" : star ? "Star" : "Cut", original) : original;
     }
 
     internal AudioClip Received(string key) => sounds[key == "Parry" ? "Deflect" : key];
@@ -35,7 +36,10 @@ internal sealed partial class AssassinActor
         if (!ui || !HasSound) return;
         void AtFrame(int frame, string key, float gain)
         {
-            if (last < frame && age >= frame) ui.PlayAccent(sounds[key], gain);
+            if (last >= frame || age < frame) return;
+            var combo = host ? host.Combo : null;
+            if (combo && (key == "Land" || key == "Step" || (key == "Retreat" && !combo.Returning))) return;
+            ui.PlayAccent(combo ? combo.Voice(key, sounds[key]) : sounds[key], gain);
         }
         switch (action)
         {

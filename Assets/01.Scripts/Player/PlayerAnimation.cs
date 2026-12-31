@@ -28,6 +28,7 @@ public class PlayerAnimation : MonoBehaviour
 
     private Animator _animator;
     internal Animator VisualAnimator => _animator;
+    internal PlayerCombo Combo { get; set; }
     private bool _isBattleOver;
     private bool _isStatusReactionEnabled = true;
 
@@ -171,6 +172,7 @@ public class PlayerAnimation : MonoBehaviour
     {
         get
         {
+            if (Combo && !Combo.Opening) return Combo.Progress;
             if (Assassin) return Assassin.Progress;
             if (Clockwork) return Clockwork.Progress;
             var state = _animator.IsInTransition(0)
@@ -385,7 +387,7 @@ public class PlayerAnimation : MonoBehaviour
         if (!_animator || !_animator.isActiveAndEnabled || Clockwork || Assassin || !_animator.runtimeAnimatorController) return;
         var state = _animator.IsInTransition(0) ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
         int pose = state.shortNameHash;
-        if (_turn != null && !_isBattleOver)
+        if (_turn != null && !_isBattleOver && (!Combo || Combo.Opening))
             _turn.Update(pose, _animator.IsInTransition(0) || (_guard && _guard.enabled && !_guard.TurningToAttack));
         if (pose == _lastPose) return;
 

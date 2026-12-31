@@ -93,6 +93,22 @@ public sealed class LuciaMagic : MonoBehaviour
     Effect[] hand,flight,contact;
     float Scale=>Mathf.Clamp(weaponScale,.72f,1.28f);
 
+    internal bool TryBladeSegment(out Vector3 first,out Vector3 tip,out Vector3 up)
+    {
+        first=tip=up=default;
+        if(!right || hand==null || hand.Length<4)return false;
+        if(!hand[0].TryBladePose(out var tr,out var ratio) && !hand[3].TryBladePose(out tr,out ratio))return false;
+        float size=Mathf.Clamp(ratio*Mathf.Max(.01f,transform.lossyScale.x),0,Scale);
+        if(size<.20f)return false;
+        Vector3 axis=tr.rotation*(Quaternion.Inverse(Quaternion.Euler(swordAngles))*Vector3.forward);
+        Vector3 grip=tr.position-axis*(swordOffset*size);
+        if((grip-Grip(right,rightPalm,rightGripOffset)).sqrMagnitude>.12f*.12f)return false;
+        first=grip+axis*(.025f*size);
+        tip=tr.position+axis*(.90f*size);
+        up=tr.up;
+        return true;
+    }
+
     enum FadeStyle { Shrink, Aura, Barrier }
 
     sealed class Effect
@@ -112,6 +128,15 @@ public sealed class LuciaMagic : MonoBehaviour
         // 파티클은 메인 스레드에서 한 시스템씩 읽고 바로 돌려 쓴다.
         static ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[64];
         readonly FadeStyle style;
+
+        internal bool TryBladePose(out Transform tr,out float ratio)
+        {
+            tr=fx?fx.transform:null;
+            ratio=0;
+            if(!tr || !tr.gameObject.activeInHierarchy || fading || scale.sqrMagnitude<.000001f)return false;
+            ratio=tr.localScale.magnitude/scale.magnitude;
+            return true;
+        }
 
         public Effect(ParticleSystem prefab, FadeStyle style=FadeStyle.Shrink)
         {
@@ -406,8 +431,17 @@ public sealed class LuciaMagic : MonoBehaviour
         currentGuard.At(transform.position+Vector3.up*1.01f,transform.rotation,age,size);
     }
 
+    internal PlayerCombo combo;
     void LateUpdate()
     {
+        if (combo)
+        {
+            int kind = (int)combo.Style + (combo.Index%3 == 1 ? 3 : 0);
+            bool melee = combo.Style == AttackStyle.Melee;
+            float t = combo.Timing(melee ? Hit[kind] : Release[kind], Hit[kind], melee ? 21 : 17);
+            Draw(kind, t);
+            return;
+        }
         var state=actor.GetCurrentAnimatorStateInfo(0);
         if(actor.IsInTransition(0))
         {
@@ -547,8 +581,11 @@ public sealed class LuciaMagic : MonoBehaviour
         if(!actor)Bind();
         face?.Apply(kind,t,Application.isPlaying && actor.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Hit"),Application.isPlaying?Time.deltaTime:1f/60f);
         float playback=t;
-        if(quickTiming)t=SourcePhase(kind,t);
-        float hidden=movement?movement.Pose(kind,t,target,Scale,playback,battleTarget):0;
+        if(quickTiming && !combo)t=SourcePhase(kind,t);
+        float hidden=movement && !combo?movement.Pose(kind,t,target,Scale,playback,battleTarget):0;
+        if(combo && movement && combo.Style==AttackStyle.Melee)
+            movement.ComboVeil(combo.Origin,combo.Landing,combo.Returning?
+                (combo.SinceHit-8)/28 : combo.Index==0?(combo.Travel-1)/27:1f,combo.Returning);
         if(Application.isPlaying)
         {
             AdvanceEffects(Time.deltaTime);
@@ -587,7 +624,7 @@ public sealed class LuciaMagic : MonoBehaviour
         if(kind==0 || kind==3)Blade(kind,t,hidden,r,to,size,dive);
         else
         {
-            var grip=kind==4?r:l;
+            var grip=combo && combo.Hand==2?(l+r)*.5f:kind==4?r:l;
             var axis=(to-grip).normalized;
             var pose=Quaternion.LookRotation(axis);
             float release=Release[kind];

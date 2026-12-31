@@ -31,6 +31,38 @@ Shader "GameLab/Combat/Glints"
                 half3 pale = lerp(dye, half3(.92,.95,1), .64);
                 half shine = i.uv.w;
                 // The adventurer's blade sweeps a continuous surface from the hilt to the outer edge.
+
+                // 모험가의 손끝과 마법 탄두, 금빛 꼬리. 기존 타격 메시 안에서 그린다.
+                if (i.uv.z > 3.5)
+                {
+                    float2 s = float2(2 * p.x - 1, p.y);
+                    half3 light = half3(1, .663, .256);
+                    if (i.uv.z > 5.5)
+                    {
+                        float d = abs(s.x) + abs(s.y);
+                        float w = clamp(fwidth(d), .035, .48);
+                        half body = 1 - smoothstep(1 - w, 1, d);
+                        half cut = smoothstep(-w, w, -s.x * s.y);
+                        half edge = 1 - smoothstep(0, w * 1.5, abs(d - .86));
+                        half3 gem = dye * (.28 + cut * .63 + edge * .28);
+                        gem += light * (edge * .65 + cut * .12 + exp2(-13 * d * d) * shine);
+                        return half4(a * body * gem, 0);
+                    }
+                    if (i.uv.z > 4.5)
+                    {
+                        float u = saturate(p.x);
+                        float y = p.y * p.y;
+                        half tip = smoothstep(.0, .54, u) * (1 - smoothstep(.81, 1, u));
+                        half core = exp2(-48 * y);
+                        half veil = exp2(-5.2 * y) * saturate(1 - y);
+                        half3 thread = dye * (veil * .71 + core * .58) + light * (core * shine);
+                        return half4(thread * a * tip, 0);
+                    }
+                    float r2 = dot(s, s);
+                    half bloom = exp2(-4.3 * r2) * saturate(1 - r2);
+                    half pin = exp2(-33 * r2);
+                    return half4(a * (dye * bloom + (light + .4 * dye) * pin * shine), 0);
+                }
                 if (i.uv.z > 2.5)
                 {
                     float age = saturate(p.x);

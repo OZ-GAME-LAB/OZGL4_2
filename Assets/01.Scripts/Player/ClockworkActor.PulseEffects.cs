@@ -92,7 +92,8 @@ public sealed partial class ClockworkActor
             {
                 if (Crossed(st.hit + (int)ReturnHead(i) + 1))
                     owner.Sound("Recoil", .74f);
-                if (Crossed(st.hit + (int)ReturnHead(i) + 16))
+                // 뒷발이 닿고 앞발까지 내려오는 사이에 금속 착지음을 한 번만 낸다.
+                if (Crossed(st.hit + ReturnHead(i) + 17))
                     owner.Sound("Land", .52f);
             }
 

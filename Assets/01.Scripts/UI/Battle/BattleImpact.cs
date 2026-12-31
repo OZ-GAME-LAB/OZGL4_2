@@ -25,6 +25,8 @@ namespace GameLab.UI
         bool Hidden() => !ui || ui.reduceMotion || ui.HasModal || ui.IsBlocked;
 
         readonly ContactDebris debris;
+        readonly BattleFootsteps footsteps;
+        readonly BattleAfterimage afterimages;
         struct Fall
         {
             public MonsterUnit target;
@@ -87,6 +89,11 @@ namespace GameLab.UI
             }
             foreach (var clip in Resources.LoadAll<AudioClip>("CombatContacts"))
                 sounds[clip.name] = clip;
+            if (actor && camera)
+            {
+                if (!actor.Clockwork) footsteps = new BattleFootsteps(owner, camera, ui);
+                afterimages = new BattleAfterimage();
+            }
             monsterSounds = new MonsterSounds(this);
             if (stage) stage.Cued += PlayMonsterCue;
             HasWeaponAudio = Sound("Cut1") && Sound("Cut2") && Sound("Cut3") &&
@@ -146,6 +153,8 @@ namespace GameLab.UI
             }
 
             debris?.Dispose();
+            footsteps?.Dispose();
+            afterimages?.Release();
             falls.Clear();
 
             aura.Release();
@@ -167,7 +176,20 @@ namespace GameLab.UI
                 if (burst) UnityEngine.Object.Destroy(burst.gameObject);
         }
 
-        internal AudioClip Sound(string name) => sounds.TryGetValue(name, out var value) ? value : null;
+        internal PlayerCombo Combo => actor ? actor.Combo : null;
+        internal AudioClip Sound(string name)
+        {
+            if (!sounds.TryGetValue(name, out var original) || !Combo) return original;
+            var key = name switch
+            {
+                "Cut1" or "Cut2" or "Cut3" => "Cut",
+                "Bow1" or "Bow2" => "Bow",
+                "PlainCut1" or "PlainCut2" or "PlainCut3" => "PlainCut",
+                "PlainBow1" or "PlainBow2" => "PlainBow",
+                _ => name
+            };
+            return Combo.Voice(key, original);
+        }
         internal bool HasWeaponAudio { get; }
         internal BerserkerActor Greatsword => actor ? actor.Berserker : null;
         internal BerserkerSounds Steel => Greatsword && Greatsword.Effects ? Greatsword.Effects.Sounds : null;
@@ -401,6 +423,7 @@ namespace GameLab.UI
             else if (berserker)
             {
                 impact = steel.Contact(arrow, magic, heavy);
+                if (Combo) impact = Combo.Voice(magic ? "Fault" : arrow ? "Sever" : "Anvil", impact);
                 gain = magic ? 1.08f : arrow ? .985f : heavy ? 1.17f : 1.08f;
                 if (stagger && heavy) accentHit = Sound("Stagger");
             }
@@ -703,6 +726,8 @@ namespace GameLab.UI
         {
             if (!camera || view != camera || shifted) return;
             if (falls.Count > 0) PresentFalls();
+            footsteps?.Draw(actor);
+            afterimages?.Draw(view, actor, actor && actor.isActiveAndEnabled && status && !status.IsDead && !Hidden());
 
             debris?.Draw(ui && !ui.reduceMotion && !ui.IsBlocked && !ui.HasModal);
             if (actor && actor.isActiveAndEnabled && status && !status.IsDead && ui)
@@ -722,6 +747,7 @@ namespace GameLab.UI
 
         void Restore(ScriptableRenderContext context, Camera view)
         {
+            if (view == camera) afterimages?.Capture();
             if (!shifted || view != camera) return;
             if (view) view.transform.position = rest;
             shifted = false;

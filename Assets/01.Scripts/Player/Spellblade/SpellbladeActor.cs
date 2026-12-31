@@ -662,8 +662,22 @@ public sealed class SpellbladeActor : MonoBehaviour
         bow.SetPositionAndRotation(Vector3.Lerp(anchor,leftGrip.position,hand)-releaseClearance,gripRotation);
     }
 
+    internal void PoseCombo(PlayerCombo combo)
+    {
+        bool shooting = combo.Style == AttackStyle.Ranged;
+        float t = combo.Phase;
+        DrawString(shooting && t>=0,t*ShotSeconds,t);
+        if (!effects) return;
+        var action = t<0 ? SpellbladeEffects.Action.None :
+            shooting ? SpellbladeEffects.Action.Arrow : combo.Style == AttackStyle.Melee ?
+            SpellbladeEffects.Action.Blade : SpellbladeEffects.Action.Spell;
+        effects.Draw(action,Mathf.Max(0,t),shooting ? ShotSeconds : combo.Style == AttackStyle.Melee ? 1.37143f : 1.26f,
+            shooting ? RangedImpact : combo.Style == AttackStyle.Melee ? MeleeImpact : MagicImpact);
+    }
+
     void LateUpdate()
     {
+        if (host && host.Combo) return;
         var from = actor.GetCurrentAnimatorStateInfo(0);
         var state = actor.IsInTransition(0) ? actor.GetNextAnimatorStateInfo(0) : from;
         int key = state.shortNameHash;
@@ -760,6 +774,11 @@ public sealed class SpellbladeActor : MonoBehaviour
                 strap * Quaternion.Euler(8f*sweep + 4f*cast + 21f*fall,-90f,0));
         }
 
+        DrawString(shooting,sec,time);
+    }
+
+    void DrawString(bool shooting, float sec, float time)
+    {
         var pull = shooting ? Window(sec, .777f, .927f, 1.24f, 1.279f) : 0;
         var hand = bow.InverseTransformPoint(nockHand.position);
         // 활시위 양쪽 길이의 합이 일정하게 유지되도록 활대 변형량을 구한다.

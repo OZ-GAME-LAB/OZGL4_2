@@ -80,9 +80,11 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // private const string EndTurnInput = "@endturn";
     // private readonly Queue<string> queuedInputQueue = new Queue<string>();
 
-    private bool CanAct() =>
+    private bool CanAct() => !IsPlayerActing && CombatOpen();
+
+    private bool CombatOpen() =>
         isActiveAndEnabled && bound != null && bound.Phase == BattlePhase.PlayerTurn &&
-        !bound.KnightBusy && !IsPlayerActing && !StrikesPending() && (!hud || hud.BossEffects?.Resolving != true) &&
+        !bound.KnightBusy && !StrikesPending() && (!hud || hud.BossEffects?.Resolving != true) &&
         pendingImpacts.Count == 0 && (!hud || !hud.turnBanner || !hud.turnBanner.ShowingEnemy) &&
         (!uiRoot || (!uiRoot.HasModal && !uiRoot.IsBlocked));
 
@@ -846,6 +848,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // - Space: 가방 아래 버튼 (턴 종료)
     private void Update()
     {
+        CheckPress();
         if (bound == null) return;
         // 메뉴·전투 입력 중복 방지: HUD 가 꺼져 있거나 팝업·입력 차단 중이면 전투 입력을 받지 않는다
         if (panel != null && !panel.gameObject.activeInHierarchy) return;
@@ -1083,6 +1086,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
         // 12/22 전찬우 · 공격 중 눌렀다가 복귀 후 뗀 입력도 무시 · AI 검토 시 사용자에게 공유
         bag.action.CanPress = bag.grid.CanPress = CanAct;
+        bag.grid.WeaponDown = PressWeapon;
+        bag.grid.WeaponUp = ReleaseWeapon;
         bag.Requested += OnBagRequested;
         bag.grid.Chosen += OnItemChosen;
         bag.grid.Inspected += OnItemInspected;
@@ -1098,6 +1103,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         if (bag == null) return;
         ClearTarget();
+        ClearPress();
+        bag.grid.WeaponDown = null;
+        bag.grid.WeaponUp = null;
         bag.action.CanPress = bag.grid.CanPress = null;
         bag.Requested -= OnBagRequested;
         bag.grid.Chosen -= OnItemChosen;
@@ -1154,6 +1162,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         //     return;
         // }
         if (!CanAct()) return;
+        if (playerPresenter) playerPresenter.FinishRecovery();
         // 12/19 전찬우 수정 · 턴 전환 전 남은 타격 마감
         if (hud && hud.itemCue) hud.itemCue.FinishSequence();
         if (uiRoot && uiRoot.Sounds && uiRoot.Sounds.enemyTurn) uiRoot.SuppressClick();
@@ -1183,6 +1192,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         if (!CanAct()) return;
         BagItem item = FindItem(id);
         if (item == null) return;
+        if (playerPresenter) playerPresenter.FinishRecovery();
         ItemRecord data = item.Record;
         // 12/17 전찬우 · 전투 가방 거절 연출 연결
         var cue = hud ? hud.itemCue : null;
@@ -1238,10 +1248,28 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                 }
             }
             // 12/22 신영준 수정· 무기 공격방식 전달
+            bool paid = false;
             if (playerPresenter && data.category == ItemCategory.Weapon && match.Pack.Preview(item, slot).Valid &&
-                playerPresenter.TryPlayItemAttack(match, slot, UseNow, item.Data.AttackStyle))
+                playerPresenter.TryPlayItemAttack(match, slot, UseNow, item.Data.AttackStyle,
+                    follow: item == pressedWeapon ? new PlayerCombo.Input(Waiting, ContinueAttack, PrepareSwing) : null))
             {
-                // impacts?.PrepareAttack(item.Data.AttackStyle);
+                PrepareSwing();
+                return;
+            }
+            UseNow();
+
+            bool Waiting() => this && pressedWeapon == item && WantsNext();
+
+            bool ContinueAttack()
+            {
+                if (!paid || !this || !playerPresenter || !playerPresenter.CanCombo ||
+                    bound != match || turn != match.Turn || !TakeNext(item)) return false;
+                paid = false;
+                return true;
+            }
+
+            void PrepareSwing()
+            {
                 impacts?.PrepareAttack(item);
                 PrimeTreeGuard(match, item, slot);
                 if (cue && ItemLinks.Direct(item))
@@ -1260,9 +1288,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                         cue.AimDice(itemLibrary, mark, start);
                     }
                 }
-                return;
             }
-            UseNow();
 
             void UseNow()
             {
@@ -1294,6 +1320,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                     });
                     return;
                 }
+                paid = true;
                 if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
                 // 12/21 전찬우 · 하단 카드 대신 명패와 툴팁 갱신 · AI 검토 시 사용자에게 공유
                 // if (hud && hud.Guide==panelGuide) panelGuide?.Used(item,slot,before);

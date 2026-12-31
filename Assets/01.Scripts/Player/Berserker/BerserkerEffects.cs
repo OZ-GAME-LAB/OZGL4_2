@@ -330,7 +330,7 @@ public sealed class BerserkerEffects : MonoBehaviour
 
     internal void Rupture(Vector3 first, Vector3 end, Vector3 aim, float seconds)
     {
-        sounds.Rupture(ui, seconds);
+        sounds.Rupture(ui, seconds, owner ? owner.Combo : null);
         first.y = owner.Floor(first) + .013f;
         float distance = Vector3.ProjectOnPlane(end - first, Vector3.up).magnitude;
         float scale = Mathf.Clamp(distance / 10.5f, .256f, .452f) * (Quiet ? .59f : 1);
@@ -369,11 +369,20 @@ public sealed class BerserkerEffects : MonoBehaviour
         var st = rig.IsInTransition(0) ? rig.GetNextAnimatorStateInfo(0) : rig.GetCurrentAnimatorStateInfo(0);
         int id = st.shortNameHash;
         float t = st.normalizedTime;
+        if (owner && owner.Combo)
+        {
+            var combo = owner.Combo;
+            id = combo.Style == AttackStyle.Magic ? Lift : combo.Style == AttackStyle.Ranged ?
+                Animator.StringToHash("AttackRanged") : combo.Index%3 == 0 ? BerserkerActor.HeavyState : Normal;
+            float release = id == Lift ? BerserkerActor.Cast : id == Normal ? BerserkerActor.Cut :
+                id == BerserkerActor.HeavyState ? BerserkerActor.Slam : BerserkerActor.Wave;
+            t = combo.Timing(release,release,combo.Style == AttackStyle.Melee ? 39 : 31);
+        }
         if (id != state || t < time) time = -1;
         state = id;
         bool strong = id == BerserkerActor.HeavyState;
         bool Crossed(float threshold) => time < threshold && t >= threshold;
-        sounds.Tick(ui, id, time, t);
+        sounds.Tick(ui, id, time, t, owner ? owner.Combo : null);
         if (!Quiet)
         {
             if (contact) TouchDown();

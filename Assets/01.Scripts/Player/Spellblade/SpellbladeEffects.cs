@@ -22,6 +22,7 @@ public sealed class SpellbladeEffects : MonoBehaviour
     Mesh mesh;
     MeshRenderer display;
     SpellbladeActor rig;
+    PlayerAnimation owner;
     Transform palm;
     Action last;
     float previous;
@@ -233,13 +234,19 @@ public sealed class SpellbladeEffects : MonoBehaviour
         {
             bool store = Crossed(.455f / SpellbladeActor.ShotSeconds);
             if (!store && !Crossed(2.19f / SpellbladeActor.ShotSeconds)) return;
+            // 연사 중에는 이미 활을 들고 있어 걸쇠를 다시 열지 않는다.
+            if (store && owner && owner.Combo && owner.Combo.Index > 0) return;
             var sound = Sounds();
             if (sound != null) ui.PlayAccent(store ? sound.latch : sound.silver, store ? .31f : .24f);
         }
         else if (kind == Action.Spell && Crossed(SpellbladeActor.MagicImpact))
         {
             var sound = Sounds();
-            if (sound != null) ui.PlayAccent(sound.arc, .52f);
+            if (sound != null)
+            {
+                var arc = owner && owner.Combo ? owner.Combo.Voice("arc", sound.arc) : sound.arc;
+                ui.PlayAccent(arc, .52f);
+            }
         }
         else if (kind == Action.Charge && Crossed(.43f))
         {
@@ -251,6 +258,7 @@ public sealed class SpellbladeEffects : MonoBehaviour
     void Awake()
     {
         rig = GetComponent<SpellbladeActor>();
+        owner = GetComponentInParent<PlayerAnimation>();
         palm = GetComponent<Animator>().GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
         var layer = new GameObject("Spellblade light");
         layer.transform.SetParent(transform, false);

@@ -159,10 +159,19 @@ public sealed partial class BerserkerActor
         return 0;
     }
 
-    void GroundPose()
+    // 콤보 복귀 시 평소 대기 자세와 같은 발 위치, 골반 높이, 상체 각도와 검의 무게를 쓴다.
+    internal void PrepareComboRest()
+    {
+        if (left == null || !actor.isInitialized || actor.IsInTransition(0) ||
+            actor.GetCurrentAnimatorStateInfo(0).shortNameHash != Ready) return;
+        GroundPose(false);
+        CarryBlade();
+    }
+
+    void GroundPose(bool turn = true)
     {
         float dt = Time.deltaTime;
-        Face(dt);
+        if (turn) Face(dt);
         if (left == null || !actor.isInitialized) return;
         if (!floor || !floor.isActiveAndEnabled) floor = Terrain.activeTerrain;
         var from = actor.GetCurrentAnimatorStateInfo(0);

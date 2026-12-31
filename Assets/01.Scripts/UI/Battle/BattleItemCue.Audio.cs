@@ -41,6 +41,19 @@ namespace GameLab.UI
         }
         void At(float t,AudioClip clip,float gain, bool followBow = false)
         {
+            var combo = Impacts?.Combo;
+            if (clip && combo && clips is { } source && !InfiniteStrike)
+            {
+                string key = clip == source.blade ? "blade" : clip == source.draw ? "draw" :
+                    clip == source.bow ? "bow" : clip == source.arc ? "arc" :
+                    clip == source.ring ? "ring" : clip == source.aura ? "aura" : null;
+                if (key != null) clip = combo.Voice(key, clip);
+                if (key == "blade" && Impacts.Succubus && combo.Index > 0)
+                {
+                    float lead = (combo.Index % 3) switch { 1 => .134f, 2 => .114f, _ => .119f };
+                    t = ContactAt * Max(.03f, 1 - lead / Max(.01f, -combo.SinceHit / 60));
+                }
+            }
             if(clip && notesLeft<notes.Length)
                 notes[notesLeft++]=new Note{time=reduced?Min(t,.145f):t,clip=clip,gain=gain,followBow=followBow};
         }
@@ -51,7 +64,9 @@ namespace GameLab.UI
             switch (gesture)
             {
                 case Gesture.Blade:
-                    At(hit * .09f, Impacts.Plain("PlainStep", null), .34f);
+                    // 연속 공격은 발이 땅에 닿는 순간에만 BattleFootsteps에서 발소리를 낸다.
+                    if (!Impacts.Combo || root.reduceMotion)
+                        At(hit * .09f, Impacts.Plain("PlainStep", null), .34f);
                     At(hit * (Heavy ? .766f : .80f),
                         Impacts.Plain(Heavy ? "PlainSwingHeavy" : "PlainSwing", Heavy ? s.maul : s.blade), Id==11034?.136f : Id==11019?.22f : Heavy ? .44f : WeaponAudio.HasStrike(Id)?.34f:.52f);
                     if (!Impacts.HasWeaponAudio) At(hit, Heavy ? s.heavyHit : s.slice, .79f);

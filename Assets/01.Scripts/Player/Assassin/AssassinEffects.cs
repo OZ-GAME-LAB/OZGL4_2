@@ -265,13 +265,13 @@ internal sealed partial class AssassinEffects
         pool[set.burnTrail].Release();
     }
 
-    void Fly(bool flame, float time, Vector3 point)
+    void Fly(bool flame, float time, Vector3 point, PlayerCombo combo)
     {
         int count = flame ? 1 : 3;
         if (!flying)
         {
             flying = true;
-            startPoint = (flame ? right : left).position;
+            startPoint = ((combo ? combo.Hand != 0 : flame) ? right : left).position;
             for (int i=0; i<count; ++i)
             {
                 stars[i].position = startPoint;
@@ -306,7 +306,7 @@ internal sealed partial class AssassinEffects
         }
     }
 
-    internal void Draw(Move action, float last, float f, Vector3 point)
+    internal void Draw(Move action, float last, float f, Vector3 point, PlayerCombo combo = null)
     {
         if (action == Move.Idle) return;
         bool Cross(float frame) => last < frame && f >= frame;
@@ -322,14 +322,18 @@ internal sealed partial class AssassinEffects
                 direction = Vector3.ProjectOnPlane(point - start, Vector3.up).normalized;
                 side = Vector3.Cross(Vector3.up, direction);
                 float arrival = Mathf.Max(.32f, Vector3.Distance(point,start) * .42f);
-                if (f <= 62) Edges(f, Mathf.Max(Window(f,30,39,44,48), .4f*Window(f,23,26,30,35)), true, arrival);
+                if (f <= 62) Edges(f, Mathf.Max(Window(f,30,39,44,48), .4f*Window(f,23,26,30,35)), true, arrival, showMist: !combo || combo.Index == 0);
                 break;
             case Move.Throw:
             case Move.Fire:
                 bool fire = action == Move.Fire;
-                if (fire && Cross(17)) pool[set.castHand].Show(right.position, yaw, .34f, right);
+                if (fire && Cross(17))
+                {
+                    var palm = combo && combo.Hand == 0 ? left : right;
+                    pool[set.castHand].Show(palm.position, yaw, .34f, palm);
+                }
                 float t = (f - (fire ? 37 : 29)) / 14;
-                if (t >= 0 && t < 1) Fly(fire, t, point);
+                if (t >= 0 && t < 1) Fly(fire, t, point, combo);
                 if (Cross(fire ? 51 : 43))
                 {
                     HideStars();

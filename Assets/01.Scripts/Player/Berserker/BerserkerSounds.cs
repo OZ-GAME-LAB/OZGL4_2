@@ -32,42 +32,43 @@ internal sealed class BerserkerSounds
 
     internal void Reset() => rolling = false;
 
-    internal void Rupture(UiRoot ui, float travel)
+    internal void Rupture(UiRoot ui, float travel, PlayerCombo combo)
     {
         began = Time.time;
         travelTime = travel;
         // 첫 균열이 열리고 다음 갈래가 퍼진 뒤에만 자갈이 한 번 더 구른다.
         rolling = ui && travel > .16f * Time.timeScale;
-        if (ui) ui.PlayAccent(rubble, .68f);
+        if (ui) ui.PlayAccent(combo ? combo.Voice("Rubble", rubble) : rubble, .68f);
     }
 
-    internal void Tick(UiRoot ui, int id, float from, float to)
+    internal void Tick(UiRoot ui, int id, float from, float to, PlayerCombo combo)
     {
         if (!ui || ui.IsBlocked || ui.HasModal)
         {
             Reset();
             return;
         }
+        AudioClip Swing(string key, AudioClip fallback) => combo ? combo.Voice(key, fallback) : fallback;
         bool Pass(float t) => from < t && to >= t;
         if (id == Draw && Pass(.278f)) ui.PlayAccent(drawSteel, .62f);
         else if (id == Stow && Pass(.205f)) ui.PlayAccent(buckle, .64f);
         else if (id == Advance && Pass(.073f)) ui.PlayAccent(vault, .34f);
         else if (id == Retreat && Pass(.694f)) ui.PlayAccent(weight, .335f);
-        else if (id == Cut && Pass(.222f)) ui.PlayAccent(hew, .91f);
+        else if (id == Cut && Pass(.222f)) ui.PlayAccent(Swing("Drop", hew), combo ? 1.04f : .91f);
         else if (id == BerserkerActor.HeavyState)
         {
-            if (Pass(.112f)) ui.PlayAccent(surge, .47f);
-            if (Pass(.328f)) ui.PlayAccent(drop, 1.04f);
+            if (Pass(.112f)) ui.PlayAccent(Swing("Surge", surge), .47f);
+            if (Pass(.328f)) ui.PlayAccent(Swing("Drop", drop), 1.04f);
         }
-        else if (id == Spin && Pass(.29f)) ui.PlayAccent(arc, .93f);
-        else if (id == Lift && Pass(.118f)) ui.PlayAccent(rend, .85f);
+        else if (id == Spin && Pass(.29f)) ui.PlayAccent(Swing("Arc", arc), .93f);
+        else if (id == Lift && Pass(.118f)) ui.PlayAccent(Swing("Rend", rend), .85f);
 
         if (!rolling) return;
         float age = Time.time - began;
         if (id != Lift || age >= travelTime - .058f * Time.timeScale) { Reset(); return; }
         if (age < .53f * travelTime) return;
         // 실제 도착음에 돌 깨지는 소리가 겹치지 않도록 거리가 짧으면 더 낮춘다.
-        ui.PlayAccent(rubble, Mathf.Lerp(.32f, .47f, Mathf.InverseLerp(.234f, .31f, travelTime)));
+        ui.PlayAccent(Swing("Rubble", rubble), Mathf.Lerp(.32f, .47f, Mathf.InverseLerp(.234f, .31f, travelTime)));
         Reset();
     }
 }

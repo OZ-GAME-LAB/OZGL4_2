@@ -54,6 +54,7 @@ namespace GameLab.UI
             else EndTrace();
             if (!view) return;
             adventurerStrike = adventurer == 1;
+            if (adventurerStrike) crystal = Facet(ink);
             weapon = path;
             var tr = view.transform;
             right = tr.right;
@@ -506,6 +507,9 @@ namespace GameLab.UI
             else if (adventurerStrike && result == ImpactResult.Normal && time < .16f)
                 ContactEdge(local, time);
             if (following && posed) FollowBlade(local);
+            if (adventurerStrike && result == ImpactResult.Normal &&
+                contact is not (ImpactContact.Block or ImpactContact.Resist) && weapon != ImpactPath.Riposte)
+                GoldContact(local, time);
             Upload();
         }
 

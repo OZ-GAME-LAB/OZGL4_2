@@ -13,6 +13,7 @@ namespace GameLab.UI
         AttackStyle style;
         ImpactPath weapon;
         Vector3 departure, flightAxis;
+        Color crystal;
         bool tracing, adventurerStrike, launched, hasFlightAxis;
 
         internal void Trace(PlayerAnimation actor, PlayerAttackMotion motion, UiRoot ui, Camera view, AttackStyle type, Color tint)
@@ -23,6 +24,8 @@ namespace GameLab.UI
             if (!hand) return;
             form = actor.GetComponent<AdventurerMotion>();
             samples = 0;
+            wake.Clear();
+            strikeIndex = actor.Combo ? actor.Combo.Index : -1;
             following = false;
 
             wielder = actor;
@@ -31,6 +34,7 @@ namespace GameLab.UI
             hud = ui;
             style = type;
             dye = tint;
+            crystal = Facet(tint);
             launched = hasFlightAxis = false;
             tracing = true;
             mesh.Clear();
@@ -68,20 +72,23 @@ namespace GameLab.UI
             up = tr.up;
             eye = -tr.forward;
             var local = BeginMesh();
-            float t = state.normalizedTime;
+            bool linked = wielder.Combo && !wielder.Combo.Opening;
+            float t = linked ? wielder.Combo.Phase : state.normalizedTime;
             if (style == AttackStyle.Melee)
             {
-                if (state.IsName("Base Layer.Attack") && t > .23f)
+                if (wielder.Combo && wielder.Combo.Index % 3 == 2)
+                    SwordLight(local, wielder.Combo);
+                else if ((linked || state.IsName("Base Layer.Attack")) && t > .23f)
                     Sword(local, t);
+                if (wielder.Combo && wielder.Combo.Index % 3 != 2) SwordLight(local, wielder.Combo);
+                new AmberBrush(this, local, 1, crystal).Tonal(ImpactPath.Slash, false);
             }
-            else if (style == AttackStyle.Ranged && state.IsName("Base Layer.AttackRanged") ||
+            else if (linked || style == AttackStyle.Ranged && state.IsName("Base Layer.AttackRanged") ||
                      style == AttackStyle.Magic && state.IsName("Base Layer.AttackMagic"))
             {
                 // Range_Attack, Magic_Attack의 OnAttackImpacted 지점. 가방 UI의 준비율과 다르다.
                 bool bow = style == AttackStyle.Ranged;
-                Aim(local, t, bow);
-                Flight(local, Mathf.InverseLerp(bow ? AdventurerMotion.BowRelease : AdventurerMotion.SpellRelease,
-                    bow ? AdventurerMotion.BowHit : AdventurerMotion.SpellHit, t), bow);
+                GoldFlight(local, t, bow);
             }
             Upload();
         }
@@ -161,91 +168,21 @@ namespace GameLab.UI
                 hud && !hud.reduceMotion && !hud.HasModal && !hud.IsBlocked)
             {
                 var state = wielder.VisualAnimator.GetCurrentAnimatorStateInfo(0);
-                if (state.IsName("Base Layer.Attack") && state.normalizedTime < .463f)
+                bool linked = wielder.Combo && !wielder.Combo.Opening;
+                float t = linked ? wielder.Combo.Phase : state.normalizedTime;
+                if (wielder.Combo && wielder.Combo.Index == strikeIndex && wielder.Combo.SinceHit < 12)
                 {
-                    Sword(local, state.normalizedTime);
+                    if (strikeIndex % 3 != 2) Sword(local, t);
+                    SwordLight(local, wielder.Combo);
+                    return;
+                }
+                if (strikeIndex < 0 && state.IsName("Base Layer.Attack") && t < .463f)
+                {
+                    Sword(local, t);
                     return;
                 }
             }
             EndTrace();
-        }
-
-        void Aim(Matrix4x4 local, float t, bool bow)
-        {
-            if (!form || !form.enabled) return;
-            float release = bow ? AdventurerMotion.BowRelease : AdventurerMotion.SpellRelease;
-            float gather = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(bow ? .056f : .206f, release, t));
-            if (gather <= 0 || t > release + .04f) return;
-            var point = bow ? form.ArrowRest : hand.position;
-            pixelSize = PixelAt(point);
-            var color = bow ? new Color(1,.51f,.085f) : dye;
-            float strength = gather * (1 - Mathf.InverseLerp(release, release + .04f, t));
-            if (bow)
-            {
-                var nock = Vector3.Lerp(form.Nock, (form.Top + form.Bottom) * .5f, Mathf.InverseLerp(release, release + .024f, t));
-                Line(local, form.Top, nock, 1.25f, color, .48f * strength);
-                Line(local, form.Bottom, nock, 1.25f, color, .48f * strength);
-                if (t <= release)
-                    Line(local, nock, point + (attack.AttackTarget - point).normalized * .23f, 1.72f, color, .67f * gather);
-            }
-            else
-            {
-                point += eye * .065f;
-                for (int i = 0; i < 11; i++)
-                {
-                    float a = i * 2.4f + 2.6f * gather;
-                    float u = Mathf.Clamp01(gather * 1.42f - (i % 5) * .104f);
-                    float radius = (1 - u * u) * (17 + i % 3 * 5);
-                    var ray = (right * Mathf.Cos(a) + up * Mathf.Sin(a)) * pixelSize;
-                    var drop = point + ray * radius;
-                    Line(local, drop + ray * 7, drop, 2.6f, color, Mathf.Sin(u * Mathf.PI) * .74f);
-                }
-            }
-            Line(local, point - up * (pixelSize * 14), point + up * (pixelSize * 5), 3, color, .68f * strength);
-            Line(local, point - right * (pixelSize * 11), point + right * (pixelSize * 5), 5, color, .63f * strength);
-        }
-
-        void Flight(Matrix4x4 local, float t, bool bow)
-        {
-            if (t <= 0) return;
-            if (!launched)
-            {
-                departure = bow && form && form.enabled ? form.ArrowRest : hand.position;
-                flightAxis = (attack.AttackTarget - departure).normalized;
-                launched = hasFlightAxis = true;
-            }
-            var axis = Vector3.ProjectOnPlane(flightAxis, eye).normalized;
-            var side = Vector3.Cross(axis, eye);
-            var head = Vector3.Lerp(departure, attack.AttackTarget, t);
-            pixelSize = PixelAt(head);
-            if (!bow) head += side * (pixelSize * 21 * 4 * t * (1 - t));
-            float distance = Mathf.Min(bow ? 94 : 76, (head - departure).magnitude / pixelSize);
-            var along = axis * pixelSize;
-            var across = side * pixelSize;
-            var tail = head - along * distance;
-            var bend = bow ? Vector3.zero : across * (9 * (2 * t - 1));
-            Ribbon(local, tail, head, bend, bow ? 2.5f : 4f, .88f);
-            Ribbon(local, tail, head, bend, bow ? 7 : 12, .19f);
-            if (bow)
-            {
-                Line(local, head - along * 32, head + along * 1.5f, 1.65f, Color.white, .97f);
-                for (int s = -1; s <= 1; s += 2)
-                    Line(local, head - along * 14 + across * (s * 4), head, 1.55f, dye, .94f);
-            }
-            else
-            {
-                // 두 가닥이 한 번만 교차하고 작은 물방울이 뒤에 남는다.
-                for (int s = -1; s <= 1; s += 2)
-                    Ribbon(local, tail - across * (9 * s), head, bend + across * (s * 7), 1.8f, .58f);
-                Line(local, head - along * 20, head + along * 5, 9, dye, .88f);
-                Line(local, head - across * 11, head + across * 4, 2.1f, Color.white, .72f);
-            }
-            for (int i = 0; i < (bow ? 9 : 18); i++)
-            {
-                float u = Mathf.Repeat(i * .618034f + t * 1.8f, 1);
-                var mote = head - along * (distance * u) + across * (Mathf.Sin(i * 14.3f) * u * (bow ? 8 : 19));
-                Line(local, mote - along * (bow ? 7 : 4), mote, 1.9f, dye, .86f * (1 - u));
-            }
         }
 
         void ContactEdge(Matrix4x4 local, float time)

@@ -5,7 +5,7 @@ using TMPro;
 namespace GameLab.UI
 {
     [RequireComponent(typeof(CanvasGroup))]
-    public sealed class BagItemView : MonoBehaviour, IPointerEnterHandler,IPointerExitHandler,IPointerDownHandler,IBeginDragHandler,IDragHandler,IEndDragHandler,IScrollHandler
+    public sealed class BagItemView : MonoBehaviour, IPointerEnterHandler,IPointerExitHandler,IPointerDownHandler,IPointerUpHandler,IBeginDragHandler,IDragHandler,IEndDragHandler,IScrollHandler
     {
         public Image icon,frame,highlight,badge,star;
         public Image[] outline;
@@ -144,14 +144,25 @@ namespace GameLab.UI
             icon.rectTransform.localRotation=Quaternion.Euler(0,0,entry.tilt+turnOffset);
         }
         public void OnPointerDown(PointerEventData e){
-            if(e.button==PointerEventData.InputButton.Left && owner && owner.CanPress?.Invoke()==false)
+            if(e.button!=PointerEventData.InputButton.Left || !owner)return;
+            if(owner.WeaponDown?.Invoke(this,e)==true || owner.CanPress?.Invoke()==false)
                 e.eligibleForClick=false;
+        }
+        public void OnPointerUp(PointerEventData e){
+            if(e.button==PointerEventData.InputButton.Left && owner)
+                owner.WeaponUp?.Invoke(this,e.pointerId,false);
         }
         public void OnScroll(PointerEventData e)=>owner.Scroll(this,e);
         void Awake(){button.onClick.AddListener(()=>owner.Select(entry.id));}
         public void OnPointerEnter(PointerEventData e)=>KeyboardFocus.Point(this,true);
-        public void OnPointerExit(PointerEventData e)=>KeyboardFocus.Point(this,false);
-        public void OnBeginDrag(PointerEventData e){if(e.button==PointerEventData.InputButton.Left)owner.StartDrag(this,e);}
+        public void OnPointerExit(PointerEventData e){
+            if(owner)owner.WeaponUp?.Invoke(this,e.pointerId,true);
+            KeyboardFocus.Point(this,false);
+        }
+        public void OnBeginDrag(PointerEventData e){if(e.button==PointerEventData.InputButton.Left){
+            owner.WeaponUp?.Invoke(this,e.pointerId,true);
+            owner.StartDrag(this,e);
+        }}
         public void OnDrag(PointerEventData e)=>owner.Drag(this,e);
         public void OnEndDrag(PointerEventData e)=>owner.EndDrag(this,e);
     }

@@ -5,6 +5,11 @@ using UnityEngine;
 public sealed partial class ClockworkActor
 {
     Meridian mechanism;
+
+    // 맥동 코어는 PlayerCombo를 거치지 않는다. 보정이 끝난 관절과 검격·사격·시전 시점을 전달한다.
+    internal (Transform chest, Transform hips, Transform left, Transform right) TrailBones => (chest, hips, palm, hand);
+    internal (bool active, AttackStyle style, int cut, float age) Trail => mechanism?.Trail ?? default;
+
     // 판정과 장비 소모는 기존 타격 콜백 한 곳에서만 진행한다.
     internal bool WindCore(BattleItemCue cue, BagItem item, int legs)
     {
@@ -99,6 +104,18 @@ public sealed partial class ClockworkActor
         internal bool Waiting { get; private set; }
         internal bool Supporting { get; private set; }
         internal bool Returning => doneTick > 0;
+        // 근접 여부와 관계없이 이번 동작을 따른다. 사격과 시전은 명중보다 앞선 발동 시각을 쓴다.
+        internal (bool active, AttackStyle style, int cut, float age) Trail
+        {
+            get
+            {
+                if (!Active || stroke < 0 || Supporting || (Returning && ReturnAge(stroke) >= 0))
+                    return default;
+                var current = banks[stroke];
+                if (current.kind == Blade) return (true, AttackStyle.Melee, stroke, Local(stroke));
+                return (true, current.kind == Shot ? AttackStyle.Ranged : AttackStyle.Magic, stroke, nowTick - current.launch);
+            }
+        }
         internal BattleItemCue Cue { get; set; }
         internal float Remaining => Returning ? Mathf.Max(0, (doneTick - nowTick) / 60f) : Waiting ? Mathf.Max(0, (Reload(stroke) + 6 - nowTick) / 60f) : 2;
 

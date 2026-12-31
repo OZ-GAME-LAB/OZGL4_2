@@ -143,13 +143,53 @@ internal sealed class AdventurerMotion : MonoBehaviour
         return null;
     }
 
+    internal void Follow()
+    {
+        if (diving && sword2 && rig.runtimeAnimatorController == sword2)
+        {
+            rig.runtimeAnimatorController = sword2.runtimeAnimatorController;
+            rig.Play("Base Layer.Idle",0,.15f);
+        }
+        diving = false;
+        rig.speed = normalSpeed;
+        rig.SetFloat(Style,0);
+        gear.Equip(AttackStyle.Melee);
+        gear.Bow.gameObject.SetActive(action == Shot);
+    }
+
     internal void End() => enabled = false;
+
+    AdventurerBow bowString;
+    internal bool HasString => bowString?.Active == true;
+
+    internal void UseString(AdventurerBow value)
+    {
+        if (bowString != value)
+        {
+            bowString?.Dispose();
+            bowString = value;
+        }
+        if (!HasString) bowString?.Attach(gear.Bow);
+    }
+
+    void OnDestroy() => bowString?.Dispose();
 
     void OnDisable()
     {
+        bowString?.Restore();
         if (!rig) return;
         if (diving && sword2 && rig.runtimeAnimatorController == sword2)
+        {
+            // 단타는 LateUpdate에서 끝난다. 컨트롤러 교체 직후에도 같은 대기 자세를 그린다.
+            var idle = rig.isActiveAndEnabled && rig.isInitialized && !rig.IsInTransition(0)
+                ? rig.GetCurrentAnimatorStateInfo(0) : default;
             rig.runtimeAnimatorController = sword2.runtimeAnimatorController;
+            if (idle.shortNameHash == Idle)
+            {
+                rig.Play(idle.fullPathHash, 0, idle.normalizedTime);
+                rig.Update(0f);
+            }
+        }
         diving = false;
         rig.speed = normalSpeed;
         rig.SetFloat(Style, 0);
@@ -174,6 +214,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
     // PlayerHitStop이 이번 프레임의 정지 시간을 뺄 수 있도록 먼저 속도를 정한다.
     void Update()
     {
+        if (host && host.Combo && !host.Combo.Opening) return;
         if (!rig || !rig.isActiveAndEnabled) { End(); return; }
         bool blend = rig.IsInTransition(0);
         var state = blend ? rig.GetNextAnimatorStateInfo(0) : rig.GetCurrentAnimatorStateInfo(0);
@@ -210,6 +251,7 @@ internal sealed class AdventurerMotion : MonoBehaviour
 
     void LateUpdate()
     {
+        if (host && host.Combo && !host.Combo.Opening) return;
         if (!rig || !gear || !gear.HasLoadout) return;
         bool blend = rig.IsInTransition(0);
         var from = rig.GetCurrentAnimatorStateInfo(0);
@@ -672,9 +714,9 @@ internal sealed class AdventurerMotion : MonoBehaviour
     }
 
     internal Vector3 ArrowRest => gear.Bow.TransformPoint(new Vector3(.00113f, 0, .00614f));
-    internal Vector3 Top => gear.Bow.TransformPoint(new Vector3(-.00488f, 0, .00988f));
-    internal Vector3 Bottom => gear.Bow.TransformPoint(new Vector3(.00487f, 0, .00006f));
-    internal Vector3 Nock => swordArm.end.position;
+    internal Vector3 Top => HasString ? bowString.Top : gear.Bow.TransformPoint(new Vector3(-.00488f, 0, .00988f));
+    internal Vector3 Bottom => HasString ? bowString.Bottom : gear.Bow.TransformPoint(new Vector3(.00487f, 0, .00006f));
+    internal Vector3 Nock => HasString ? bowString.Nock : swordArm.end.position;
 
     void Shoot(float t, float fade)
     {

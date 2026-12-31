@@ -291,8 +291,11 @@ public sealed partial class BerserkerActor : MonoBehaviour
         return (margin + gap) * (margin + gap) / (4f * margin);
     }
 
+    internal PlayerCombo Combo => host ? host.Combo : null;
+
     void LateUpdate()
     {
+        if (Combo) return;
         if (!actor || !actor.isActiveAndEnabled) return;
         if (host) GroundPose();
         CarryBlade();

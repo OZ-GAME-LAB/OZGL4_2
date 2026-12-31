@@ -120,9 +120,12 @@ sealed class DrawSet{
     static Vector3 Cat(Vector3 a,Vector3 b,Vector3 c,Vector3 d,float t){
        return b+.5f*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*b-a-3*c+d)));
     }
+    internal static void BladeSegment(Transform hand,int which,out Vector3 near,out Vector3 tip){
+       near=hand.TransformPoint(new Vector3(which==0?-.036f:.036f,.068f,-.098f));
+       tip=hand.TransformPoint(new Vector3(which==0?-.014f:.059f,.068f,-.366f));
+    }
     void Edge(Transform hand,int which,float f,float gate,bool cut){
-       var near=hand.TransformPoint(new Vector3(which==0?-.036f:.036f,.068f,-.098f));
-       var tip=hand.TransformPoint(new Vector3(which==0?-.014f:.059f,.068f,-.366f));
+       BladeSegment(hand,which,out var near,out var tip);
        var line=twins[which];
        // 근접 베기는 원본 클립의 프레임을 기준으로 한다. 저사양에서도 빠른 검끝이 순간이동으로 처리되지 않는다.
        const float life=5.8f;
@@ -256,7 +259,7 @@ sealed class DrawSet{
     }
 
     // void Edges(float f, float strength, bool actionMist = false, float arrival = 0)
-    void Edges(float f, float strength, bool actionMist = false, float arrival = 0, Vector3 riposte = default)
+    void Edges(float f, float strength, bool actionMist = false, float arrival = 0, Vector3 riposte = default, bool showMist = true)
     {
         trail.Clear();
         light.Clear();
@@ -264,7 +267,7 @@ sealed class DrawSet{
         {
             fog.Clear();
             wisp.Clear();
-            if (view && f < 33) Fog(f, arrival);
+            if (showMist && view && f < 33) Fog(f, arrival);
             fog.Flush();
             wisp.Flush();
         }

@@ -52,7 +52,9 @@ namespace GameLab.UI
             float radius = spread * impactScale;
             transform.localScale = Vector3.one * radius;
             floor.SetPositionAndRotation(new Vector3(point.x, ground + .015f, point.z), Quaternion.identity);
-            Color sparks = ImpactPalette.Contact(adventurer, tint, false);
+            bool golden = adventurer == 1 && authored && result == ImpactResult.Normal &&
+                path != ImpactPath.Riposte && contact is not (ImpactContact.Block or ImpactContact.Resist);
+            Color sparks = golden ? new Color32(255, 155, 37, 255) : ImpactPalette.Contact(adventurer, tint, false);
             foreach (var system in layers)
             {
                 system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -85,7 +87,7 @@ namespace GameLab.UI
             duration = .084f + .042f * scale;
             peak = (authored ? 2.2f : 3.2f) * scale;
             flash.transform.position = point - direction * (.19f * impactScale) + Vector3.up * (.14f * impactScale);
-            flash.color = adventurer is 2 or 5
+            flash.color = golden ? new Color(1, .53f, .102f) : adventurer is 2 or 5
                 ? Color.Lerp(ImpactPalette.Contact(adventurer, Color.white, true), Color.white, .13f)
                 : Color.Lerp(tint, Color.white, .18f);
             flash.range = 2.56f * radius;
