@@ -456,14 +456,14 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // private bool hiddenIntent;
 
 
-    private void RefreshCompanions()
+    private bool RefreshCompanions()
     {
-        if (bound.Encounter?.Boss == null || hud == null || shownEnemies == null) return;
+        if (bound.Encounter?.Boss == null || hud == null || shownEnemies == null) return false;
         int count = Mathf.Min(bound.Enemies.Count, hud.plates.Length);
         bool changed = count != shownEnemies.Length;
         for (int i = 1; i < count && !changed; i++)
             changed = shownEnemies[i] != bound.Enemies[i];
-        if (!changed) return;
+        if (!changed) return false;
         if (targetSlot > 0 && targetSlot < shownEnemies.Length &&
             bound.GetEnemy(targetSlot) != shownEnemies[targetSlot])
         {
@@ -474,6 +474,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         }
         BuildAnchors(bound);
         hud.Companions(anchors);
+        return true;
     }
 
     private void RefreshEnemies()
@@ -486,7 +487,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         // 12/21 전찬우 · 피격 예고 카드 정리 · AI 검토 시 사용자에게 공유
         // hiddenIntent = false;
 
-        RefreshCompanions();
+        bool rebound = RefreshCompanions();
         if (shownEnemies == null) return;
         for (int i = 0; i < shownEnemies.Length; i++)
         {
@@ -524,7 +525,12 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             // 12/18 전찬우 수정 · 행동과 남은 체력 반영
             if (hud != null) hud.Guide?.Enemy(i, enemy, amount);
         }
-        if (hud != null) hud.ShowCount(shownEnemies.Length);
+        if (hud != null)
+        {
+            hud.ShowCount(shownEnemies.Length);
+            // 새 소환물의 실제 글자와 게이지 폭이 정해진 뒤 첫 프레임부터 머리 위에 놓는다.
+            if (rebound) hud.ProjectAll();
+        }
     }
 
     // 층 표시: [0] "제N층", [2] 전투 종류

@@ -16,6 +16,29 @@ namespace GameLab.UI
             cameraHome = lens.transform.rotation;
         }
 
+        Vector3 WingOffset(BossBeat step, Vector3 axis)
+        {
+            var tr = lens.transform;
+            float u = step.Phase;
+            bool muted = step.Soft;
+            float pressure = muted ? .49f : 1;
+            float contact = step.ContactAt;
+            float swing = Ease(.013f, .29f, u) * (1 - Ease(.48f, .94f, u));
+            float bank = Ease(.09f, .342f, u) * (1 - Ease(.63f, .98f, u));
+            var drift = (tr.up * 1.79f - tr.forward * 4.43f) * swing + tr.right * bank * .31f;
+            drift -= tr.up * Ease(.464f, .691f, u) * (1 - Ease(.712f, .976f, u)) * .71f;
+            float hit = Max(0, u - contact);
+            float bump = step.Landed ? Exp(-hit * 19) * Sin(hit * 152) : 0;
+            drift += pressure * (axis * .183f - tr.up * .164f) * bump;
+            float early = Ease(.441f, .528f, u) * (1 - Ease(.554f, .691f, u));
+            float snap = Ease(contact - .08f, contact, u) * (1 - Ease(contact + .018f, .89f, u));
+            float shove = (step.Landed ? Cos(hit * 141f) * Exp(-hit * 24f) : 0) * pressure;
+            drift += tr.right * (.23f * early - .39f * snap - .212f * shove) + tr.forward * (.962f * snap - .426f * shove) + tr.up * (-.202f * shove - .366f * early);
+            var breathe = Ease(.103f, .266f, u) * (1 - Ease(.503f, .662f, u));
+            drift += (tr.up * 1.339f - tr.forward * 1.175f - tr.right * .418f) * breathe;
+            return drift * (muted ? .887f : 1);
+        }
+
         void WingAttack()
         {
             var tr = lens.transform;
@@ -37,22 +60,9 @@ namespace GameLab.UI
                 PlayOnce(muted ? Foley.SquallSoft : Foley.Squall);
             if ((contact - u) * beat.Duration <= .076f)
                 PlayOnce(muted ? Foley.GustSoft : Foley.Gust);
-            float swing = Ease(.013f, .29f, u) * (1 - Ease(.48f, .94f, u));
-            float bank = Ease(.09f, .342f, u) * (1 - Ease(.63f, .98f, u));
-            var drift = (tr.up * 1.79f - tr.forward * 4.43f) * swing + tr.right * bank * .31f;
-            drift -= tr.up * Ease(.464f, .691f, u) * (1 - Ease(.712f, .976f, u)) * .71f;
             float after = InverseLerp(contact, 1, u);
-            float hit = Max(0, u - contact);
-            float bump = beat.Landed ? Exp(-hit * 19) * Sin(hit * 152) : 0;
-            drift += pressure * (axis * .183f - tr.up * .164f) * bump;
             FrameCamera();
-            float early = Ease(.441f, .528f, u) * (1 - Ease(.554f, .691f, u));
-            float snap = Ease(contact - .08f, contact, u) * (1 - Ease(contact + .018f, .89f, u));
-            float shove = (beat.Landed ? Cos(hit * 141f) * Exp(-hit * 24f) : 0) * pressure;
-            drift += tr.right * (.23f * early - .39f * snap - .212f * shove) + tr.forward * (.962f * snap - .426f * shove) + tr.up * (-.202f * shove - .366f * early);
-            var breathe = Ease(.103f, .266f, u) * (1 - Ease(.503f, .662f, u));
-            drift += (tr.up * 1.339f - tr.forward * 1.175f - tr.right * .418f) * breathe;
-            tr.position += drift * (muted ? .887f : 1);
+            tr.position += WingOffset(beat, axis);
             float travel = InverseLerp(release, contact, u);
             float ran = .132f + .868f * travel + .52f * (1 - Pow(1 - after, 2.31f));
             float clean = 1 - Ease(.739f, .944f, u);

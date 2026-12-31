@@ -123,10 +123,11 @@ namespace GameLab.UI
             public OZGL4.Monsters.BernKnight knight;
             public float clearance=float.NaN;
             public Vector2 anchor;
+            public Transform trackedHead;
         }
         Silhouette[] silhouettes;
         bool escort;
-        internal bool UsesBossLayout => presentation && presentation.PhaseTwo;
+        internal bool UsesBossLayout => (presentation && presentation.PhaseTwo) || BossEffects?.PlateHead;
         internal bool EnemyAnimating => presentation && presentation.PlayingActions;
         Rect[] heads;
         readonly List<Vector3> vertices = new();
@@ -142,6 +143,7 @@ namespace GameLab.UI
         public Image forecastIcon;
         public void Attach(Camera sceneCamera,Anchor[] bindings,OZGL4.Monsters.ChaTierView source=null){
             presentation=source;
+            slideFrame=-2;
             Entering=source && bindings is { Length: >0 };
             if(Entering)ArrivalStarted?.Invoke();
             escort=false;
@@ -352,15 +354,18 @@ namespace GameLab.UI
             return tr.TransformPoint(local+new Vector2(tr.rect.xMin,tr.rect.yMax));
         }
 
-        public bool Project(Vector3 point,out Vector2 position){
+        public bool Project(Vector3 point,out Vector2 position) => ProjectPoint(point, out position, false);
+
+        bool ProjectPoint(Vector3 point, out Vector2 position, bool clampToField)
+        {
             position=default;
             if(!world||!canvas)return false;
             var v=world.WorldToScreenPoint(point);
-            if(v.z<world.nearClipPlane||v.z>world.farClipPlane||!world.pixelRect.Contains(v))return false;
+            if(v.z<world.nearClipPlane||v.z>world.farClipPlane||!clampToField&&!world.pixelRect.Contains(v))return false;
             if(!RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform,v,canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.worldCamera,out var local))return false;
             var area=((RectTransform)transform).rect;
             position=new Vector2(local.x-area.xMin,local.y-area.yMax);
-            return area.Contains(local);
+            return clampToField || area.Contains(local);
         }
         bool CanRevealTargets(){
             if(!presentation || actors==null)return true;
@@ -386,6 +391,7 @@ namespace GameLab.UI
                 if(pulse>=.86f)pulse=-1;
             }
             ProjectAll();
+            BossEffects?.DrawPlateCue();
             carrying?.Tick(owner && owner.HasModal);
             if(groundMarker!=null && ShowMarker && actors!=null && target<actors.Length &&
                actors[target].isTargetable && actors[target].feet && plates[target].gameObject.activeInHierarchy &&
@@ -423,9 +429,81 @@ namespace GameLab.UI
             return Rect.MinMaxRect(left,189.6f-size.y,size.x-12f,-160f);
         }
 
+        float bossAside, asideSpeed;
+        int slideFrame = -2;
+
+        // 머리의 이동은 그대로 투영하고, 예고를 피할 때 생긴 가로 간격만 보간한다.
+        float Slide(float offset, bool immediate)
+        {
+            int frame = Time.frameCount;
+            if (immediate || slideFrame < frame - 1)
+            {
+                bossAside = offset;
+                asideSpeed = 0;
+            }
+            else if (frame != slideFrame)
+            {
+                float ease = offset > bossAside ? .14f : .17f;
+                bossAside = Mathf.SmoothDamp(bossAside, offset, ref asideSpeed, ease, Mathf.Infinity,
+                    Mathf.Min(.05f, BattleOrnament.FrameStep));
+            }
+            slideFrame = frame;
+            return bossAside;
+        }
+
+        Vector2 PlaceBoss(Silhouette shape, Rect bounds)
+        {
+            var field = Field();
+            var point = shape.anchor;
+            float zoom = Mathf.Clamp(Mathf.Tan(36.5f * Mathf.Deg2Rad * .5f) /
+                Mathf.Tan(world.fieldOfView * Mathf.Deg2Rad * .5f), .76f, 1.25f);
+            float rise = shape.knight ? 50 : BossEffects.PlateRise;
+            var center = point + Vector2.up * (rise * zoom + 10 - bounds.yMin);
+            float ceiling = field.yMax - bounds.yMax;
+            if (EnemyAnimating)
+                ceiling += Mathf.SmoothStep(0, 55, Mathf.InverseLerp(-310, -162, point.y));
+            center.y = Mathf.Clamp(center.y, field.yMin - bounds.yMin, ceiling);
+
+            var cue = NoticeArea();
+            float top = center.y + bounds.yMax;
+            float near = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(cue.yMin - 62, cue.yMin - 4, top));
+            bool reserve = shape.knight ? !EnemyAnimating : BossEffects.ReserveCue;
+            float aside = reserve ? Mathf.Max(0, cue.xMax + 4 - bounds.xMin - center.x) * near : 0;
+            center.x += Slide(aside, owner && owner.reduceMotion);
+            center.x = Mathf.Clamp(center.x, field.xMin - bounds.xMin, field.xMax - bounds.xMax);
+            occupied[0] = new Rect(center + bounds.min, bounds.size);
+            return center;
+        }
+
+        // 내려찍기는 왕복할 때 서로 다른 묘목 앞을 지난다. 타격 시점에 맞춰 먼저 길을 비운다.
+        Vector2 GroveSpace(int index, BossAlly role, Rect bounds)
+        {
+            if (!presentation || presentation.PlayingMove != OZGL4.Monsters.BossMove.Slam ||
+                presentation.PlayingKey != MonsterActionKey.HeavyAttack ||
+                presentation.SpellImpact <= 0 || occupied[0].width <= 0)
+                return Vector2.zero;
+
+            float phase = presentation.SpellFrame / presentation.SpellImpact;
+            float Ease(float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, phase));
+            float gap = (occupied[0].width + bounds.width) * .5f + 8;
+            if (role == BossAlly.Bud)
+                return new Vector2(-gap, bounds.height + 16) * (Ease(.38f, .87f) * (1 - Ease(1.75f, 2.36f)));
+            if (role == BossAlly.Shell)
+            {
+                // 껍질지기는 꽃지기의 머리 위를 돌아간다. 옆으로 비키기 전에 높이를 먼저 확보한다.
+                float over = heads[1].height > 0 ? heads[1].yMax - heads[index].yMax - 14 : 0;
+                float up = Mathf.Max(bounds.height * .46f, over);
+                return new Vector2(-gap * .72f * Ease(1.31f, 1.72f) * (1 - Ease(1.85f, 2.26f)),
+                    up * Ease(1.09f, 1.52f) * (1 - Ease(2.07f, 2.39f)));
+            }
+            return Vector2.zero;
+        }
+
         Vector2 PlacePlate(int index,Vector2 head)
         {
             var bounds=PlateBounds(index);
+            if (index == 0 && silhouettes[0].trackedHead)
+                return PlaceBoss(silhouettes[0], bounds);
             if (silhouettes[index].tree)
             {
                 // 기본은 각 나무의 몸통 바로 위. 문구와 배지를 포함해 겹칠 때만 기존 배치기로 비킨다.
@@ -472,7 +550,12 @@ namespace GameLab.UI
                     }
                 }
             }
-            else if (escort && index > 0) center.y += 13;
+            else if (escort && index > 0)
+            {
+                center.y += 13;
+                if (actors[index].companion)
+                    center += GroveSpace(index, actors[index].companion.Role, bounds);
+            }
             var wanted=new Rect(center+bounds.min,bounds.size);
             occupied[index]=NearestFree(wanted,index);
             return occupied[index].min-bounds.min;
@@ -583,7 +666,7 @@ namespace GameLab.UI
             silhouettes=new Silhouette[actors.Length];
             for(int i=0;i<actors.Length;i++){
                 var feet=actors[i].feet;
-                // 베른은 고정 명패와 혼불 기준점이 있다. 매 프레임 갑옷 전체를 구울 필요가 없다.
+                // 베른은 혼불을 따라가므로 매 프레임 갑옷 전체를 구울 필요가 없다.
                 if (feet && feet.TryGetComponent(out OZGL4.Monsters.BernKnight knight) && knight.fire)
                 {
                     silhouettes[i] = new Silhouette { knight = knight, body = System.Array.Empty<SkinnedMeshRenderer>() };
@@ -611,7 +694,7 @@ namespace GameLab.UI
         }
 
         // 모션·접지·그로기 적용 후 렌더링될 자세의 화면상 최고점
-        bool Crown(Silhouette shape,Matrix4x4 clip,out Vector2 crown)
+        bool Crown(Silhouette shape,Matrix4x4 clip,out Vector2 crown, Vector3 viewOffset = default)
         {
             float highest=float.NegativeInfinity;
             Vector3 point=default;
@@ -645,7 +728,7 @@ namespace GameLab.UI
                 if(best>=0)point=skin.transform.TransformPoint(vertices[best]);
             }
             crown=default;
-            if (!float.IsFinite(highest) || !Project(point, out crown)) return false;
+            if (!float.IsFinite(highest) || !Project(point - viewOffset, out crown)) return false;
             if (shape.tree) shape.treeTop = point - shape.tree.transform.position;
             return true;
         }
@@ -695,7 +778,9 @@ namespace GameLab.UI
             if(actors==null||!world)return;
             if(silhouettes==null)BindSilhouettes();
             occupied[plates.Length]=expected>0 && silhouettes[0].knight ? NoticeArea() : default;
+            var viewOffset = BossEffects?.PlateViewOffset() ?? Vector3.zero;
             var clip=world.projectionMatrix*world.worldToCameraMatrix;
+            if (viewOffset != Vector3.zero) clip *= Matrix4x4.Translate(-viewOffset);
             // 모든 적의 머리 영역부터 확보. 다른 적이 돌진해도 명패가 얼굴을 가리지 않게 처리
             for(int i=0;i<expected;i++){
                 var a=actors[i];
@@ -705,13 +790,16 @@ namespace GameLab.UI
                 // Keep the queued cast visible. Clear its plate when the exit starts.
                 bool hidden=!a.Present;
                 if(hidden && i==target)groundMarker?.Reset();
-                bool on=!hidden && a.head && Project(a.head.position+travel,out shape.anchor);
+                if (i == 0) shape.trackedHead = shape.knight ? shape.knight.fire : BossEffects?.PlateHead;
+                var joint = shape.trackedHead ? shape.trackedHead : a.head;
+                bool on = !hidden && a.head && ProjectPoint(joint.position - viewOffset +
+                    (shape.trackedHead ? Vector3.zero : travel), out shape.anchor, shape.trackedHead);
                 plates[i].gameObject.SetActive(on);
                 heads[i]=default;
                 if(!on){occupied[i]=default;continue;}
-                if (shape.knight && shape.knight.fire && Project(shape.knight.fire.position, out var flame))
+                if (shape.trackedHead)
                 {
-                    heads[i] = new Rect(flame.x - 61, flame.y - 83, 122, 127);
+                    heads[i] = new Rect(shape.anchor.x - 61, shape.anchor.y - 83, 122, 127);
                     continue;
                 }
                 // 부유 무기는 고정된 HPPoint를 쓴다. 창끝과 방패의 빛줄기를 따라 명패가 움직이지 않는다.
@@ -729,7 +817,7 @@ namespace GameLab.UI
                 }
                 var p=shape.anchor;
                 var top=p;
-                if(Crown(shape,clip,out var crown)){
+                if(Crown(shape,clip,out var crown,viewOffset)){
                     top=crown;
                     // 고개를 들 때는 즉시 확보하고 숙일 때만 천천히 복귀
                     float offset=top.y-p.y;
@@ -768,6 +856,9 @@ namespace GameLab.UI
         }
         void OnEnable(){
             if(target>=0 && target<plates.Length && panel.bag)panel.bag.face.target=plates[target];
+            // 보스 연출은 LateUpdate 뒤에 끝나기도 한다. 복귀 첫 화면에 이전 카메라의 명패 위치가 남지 않게 한다.
+            if (world && expected > 0 && silhouettes != null && (silhouettes[0].knight || BossEffects?.PlateHead))
+                ProjectAll();
         }
         // void OnDestroy()=>numbers?.Release();
         void OnDestroy(){

@@ -31,6 +31,11 @@ namespace GameLab.UI
         readonly int counterOrder;
         readonly Vector2 counterPosition;
         readonly bool dragon;
+        internal Transform PlateHead => head;
+        internal float PlateRise => dragon ? 99 : 79;
+        internal bool ReserveCue => showing || locking || (!actors.PlayingActions &&
+            battle.Phase == BattlePhase.PlayerTurn && (encounter.Boss != null || turn != battle.Turn ||
+                turn != announced && elapsed < .65f));
         readonly Vector3 origin;
         readonly Quaternion facing;
         readonly int limit;
@@ -261,7 +266,7 @@ namespace GameLab.UI
                     viewHome = tr.position;
                     cameraHome = tr.rotation;
                     framed = true;
-                    tr.position += (tr.up * 2.58f - tr.forward * 2.79f) * lift;
+                    tr.position += LiftOffset(lift);
                 }
             }
             catch(Exception ex){Dispose(); Debug.LogException(ex);}
@@ -459,8 +464,13 @@ namespace GameLab.UI
             }
             else if (showing || count)
             {
-                compass.Forecast(showing?notice:locking?snapAge*1.98f:-1,still,showing?row.graphic.rectTransform:null,
-                    count?counter:null,limit,forced?0:left,debtAge,snapAge,second,showing?row.texts[0]:null);
+                if (showing && !detail)
+                {
+                    plateCueTime = notice;
+                    plateCueCounter = count;
+                }
+                else
+                    DrawForecast(showing ? notice : locking ? snapAge * 1.98f : -1, count, forced ? 0 : left);
                 panelInUse=true;
             }
             else if (panelInUse) Suppress();
@@ -468,6 +478,25 @@ namespace GameLab.UI
             if (!blocked || second) Paint(dt);
             Mix(still?0:1);
             if (showing) notice+=step;
+        }
+
+        float plateCueTime = -1;
+        bool plateCueCounter;
+
+        // 렌더 콜백에서 만든 UI는 다음 화면에 나온다. 양끝의 빛은 그 화면의 명패를 배치한 직후에 그린다.
+        internal void DrawPlateCue()
+        {
+            if (plateCueTime < 0) return;
+            float time = plateCueTime;
+            plateCueTime = -1;
+            if (!disposed && showing && !detail && compass && VisibleRow && !root.HasModal)
+                DrawForecast(time, plateCueCounter, left);
+        }
+
+        void DrawForecast(float time, bool count, int remaining)
+        {
+            compass.Forecast(time, still, showing ? row.graphic.rectTransform : null,
+                count ? counter : null, limit, remaining, debtAge, snapAge, second, showing ? row.texts[0] : null);
         }
 
         bool VisibleRow=>row?.texts?.Length>2 && row.graphic && row.graphic.isActiveAndEnabled;
@@ -521,8 +550,9 @@ namespace GameLab.UI
                 if (text!="행동 미공개") return;
                 value="";
             }
+            // 방어의 감소율은 툴팁에서만 공개한다. 숫자가 비어도 방어 예고는 표시한다.
             else if (!tactic && !special && (text is not ("공격" or "강공격" or "반사" or "방어" or "공격 강화") ||
-                string.IsNullOrWhiteSpace(value) || value=="?")) return;
+                value == "?" || (text != "방어" && string.IsNullOrWhiteSpace(value)))) return;
             bool firstVeil = !dragon && !second && encounter.IntentHidden && !explainedVeil;
             if (!compass.BeginForecast(hud.symbols, dragon,
                 special && !encounter.IntentHidden ? tell.Title : text, value, second, limit,
@@ -551,6 +581,7 @@ namespace GameLab.UI
         void FinishCue()
         {
             if (!showing) return;
+            plateCueTime = -1;
             showing = detail = false;
             if (knight && knight.Chapel) knight.Chapel.Erase();
             if (compass!=null) compass.EndForecast();
