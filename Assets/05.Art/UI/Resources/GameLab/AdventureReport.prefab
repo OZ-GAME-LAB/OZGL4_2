@@ -1662,6 +1662,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3514174456678340692}
   - component: {fileID: 4290582431500611221}
+  - component: {fileID: 4421181587998991985}
   m_Layer: 5
   m_Name: Lantern and awards
   m_TagString: Untagged
@@ -1708,6 +1709,14 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
+--- !u!222 &4421181587998991985
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2812113114964713912}
+  m_CullTransparentMesh: 1
 --- !u!1 &2888777506680803607
 GameObject:
   m_ObjectHideFlags: 0
@@ -1719,6 +1728,7 @@ GameObject:
   - component: {fileID: 1233825838027703213}
   - component: {fileID: 1810628461333139300}
   - component: {fileID: 8898211973985530380}
+  - component: {fileID: 6506167544101570182}
   m_Layer: 5
   m_Name: atelier
   m_TagString: Untagged
@@ -1780,6 +1790,19 @@ MonoBehaviour:
     y: 0
     width: 1
     height: 1
+--- !u!114 &6506167544101570182
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2888777506680803607}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1fd0252f5385814e9dedf47eb4c9e9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.RoomBackdrop
+  placement: 0
 --- !u!1 &2911047672825690061
 GameObject:
   m_ObjectHideFlags: 0

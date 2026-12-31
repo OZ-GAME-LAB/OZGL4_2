@@ -60,6 +60,7 @@ namespace GameLab.UI
                 "Zenith" => "Zenith",
                 "observatory" => "Starlight",
                 "LeatherWorkshop" => placement == Placement.BagLayout ? "Stitch" : "Leather",
+                "atelier" => "Afterglow",
                 "Workshop" => "Orrery",
                 "Camp" => "Supper",
                 "Tailor" => "Brocade",
