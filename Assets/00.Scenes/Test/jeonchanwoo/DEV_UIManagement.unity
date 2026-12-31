@@ -40502,7 +40502,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4228485748720351580, guid: 68dee7e3f10e2694c8f98f77253fcada, type: 3}
       insertIndex: -1
       addedObject: {fileID: 268274998}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7230375353476309275, guid: 68dee7e3f10e2694c8f98f77253fcada, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1494494368}
   m_SourcePrefab: {fileID: 100100000, guid: 68dee7e3f10e2694c8f98f77253fcada, type: 3}
 --- !u!114 &1494494363 stripped
 MonoBehaviour:
@@ -40530,6 +40533,24 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 3576789512347279873, guid: 68dee7e3f10e2694c8f98f77253fcada, type: 3}
   m_PrefabInstance: {fileID: 1494494362}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1494494367 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7230375353476309275, guid: 68dee7e3f10e2694c8f98f77253fcada, type: 3}
+  m_PrefabInstance: {fileID: 1494494362}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1494494368
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1494494367}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1fd0252f5385814e9dedf47eb4c9e9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.RoomBackdrop
+  placement: 2
 --- !u!1001 &1495923995
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -96,6 +96,32 @@ namespace GameLab.Illustrations
                     return economy ? Prepare(id, template, painting, crop, 12f, patches, "lite8", 1920, 1080, 30, false, true)
                                    : Prepare(id, template, painting, crop, 12f, patches, "native8", 1920, 1080, 60, false, false);
                 }
+                case "Vigil":
+                {
+                    CheckTexture(template, "_Behind");
+                    CheckTexture(template, "_Joints");
+                    CheckTexture(template, "_Breath");
+                    CheckTexture(template, "_Mist");
+                    int[] patches =
+                    {
+                        0, 1, 1, 1, 1, 1, 2, 21, 7, 3, 1, 1,
+                        10, 21, 36, 11, 25, 64,
+                        4, 9, 13, 5, 9, 13, 6, 1, 1,
+                        7, 32, 10, 8, 26, 9,
+                        12, 34, 40, 13, 32, 48,
+                        14, 21, 31, 15, 17, 25, 16, 23, 26,
+                        17, 41, 38, 18, 17, 35,
+                        19, 46, 52, 20, 31, 36, 21, 34, 26, 22, 31, 20,
+                        23, 29, 24, 24, 34, 29, 25, 29, 29, 26, 17, 24,
+                        27, 3, 11, 28, 22, 18,
+                        30, 1, 1, 31, 29, 39, 32, 28, 48, 33, 26, 42, 34, 19, 44, 29, 30, 18, 35, 1, 1,
+                        36, 4, 20, 37, 1, 1, 38, 1, 1, 39, 1, 1,
+                        40, 1, 1, 41, 1, 1, 42, 1, 1, 43, 1, 1, 44, 1, 1, 45, 1, 1, 46, 1, 1, 47, 1, 1, 48, 1, 1, 49, 1, 1, 50, 1, 1, 51, 1, 1, 52, 1, 1, 53, 1, 1, 54, 1, 1, 55, 1, 1, 56, 1, 1, 57, 1, 1, 58, 1, 1, 59, 1, 1, 60, 1, 1, 61, 1, 1, 62, 1, 1, 63, 1, 1, 64, 1, 1, 65, 1, 1, 66, 1, 1, 67, 1, 1, 68, 1, 1, 69, 1, 1, 70, 1, 1, 71, 1, 1,
+                        72, 48, 8, 73, 1, 1, 74, 1, 1, 75, 1, 1, 76, 1, 1, 77, 1, 1, 78, 1, 1, 79, 1, 1, 80, 1, 1, 81, 1, 1, 82, 1, 1, 83, 1, 1, 84, 1, 1, 85, 1, 1, 86, 1, 1, 87, 1, 1,
+                    };
+                    return economy ? Prepare(id, template, painting, crop, 12f, patches, "lite8", 1920, 1080, 30, false, true)
+                                   : Prepare(id, template, painting, crop, 12f, patches, "native8", 1920, 1080, 60, false, false);
+                }
                 case "Leather":
                 {
                     CheckTexture(template, "_Behind");
