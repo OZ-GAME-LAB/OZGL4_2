@@ -63,7 +63,7 @@ namespace GameLab.UI
         }
 
         StoryAttempt storyAttempt;
-        bool CanForfeit => inMenu && !fighting && !terminal && !resolving &&
+        bool CanForfeit => inMenu && !fighting && !terminal && !resolving && !combat.IsTrial &&
             battle != null && combat.Battle == battle && battle.Phase == BattlePhase.PlayerTurn &&
             (Endless || storyAttempt != null);
 

@@ -190,12 +190,17 @@ namespace GameLab.UI
         {
             if(battle!=null){battle.BattleEnded-=BattleEnded;battle.EnemyActed-=WarnBeforeStrike;}
             StopSequence();
-            storyAttempt = !Endless && map.Current != null ? new StoryAttempt(this) : null;
-            TrackEnemies(next);
+#if UNITY_EDITOR
+            bool record = !InTrial;
+#else
+            const bool record = true;
+#endif
+            storyAttempt = record && !Endless && map.Current != null ? new StoryAttempt(this) : null;
+            if (record) TrackEnemies(next);
             battle=next;
             if (Endless) next.Pack?.SetMastery(Progress.Ranks);
-            WatchBoss();
-            int borrowed=story?.TakeLoan(map.Current?.Type==NodeType.FinalBoss)??0;
+            if (record) WatchBoss();
+            int borrowed=record ? story?.TakeLoan(map.Current?.Type==NodeType.FinalBoss)??0 : 0;
             if(borrowed!=0){
                 if(borrowed==1)next.TurnStarted+=DefendOnce;
                 else if(next.Pack!=null)next.Pack.LendAttack();
@@ -204,8 +209,11 @@ namespace GameLab.UI
                 next.TurnStarted-=DefendOnce;
                 if(turn==1)player.AddBlock(6);
             }
-            BeginItemBattle(next);
-            Progress.BeginFight();
+            if (record)
+            {
+                BeginItemBattle(next);
+                Progress.BeginFight();
+            }
             if (battlePanel.bag) battlePanel.bag.BeginHealthCue(ui.LowHealth);
             battle.BattleEnded+=BattleEnded;
             ListenForStrike();
@@ -217,7 +225,7 @@ namespace GameLab.UI
             if(battlePanel.battle.turnBanner)
                 battlePanel.battle.turnBanner.Bind(battle,combat.GetComponent<OZGL4.Monsters.ChaTierView>(),battlePanel,Root);
             BeginSequence(BossShot.Intro);
-            StartGuide();
+            if (record) StartGuide();
         }
 
         void BattleLabels()
@@ -232,6 +240,13 @@ namespace GameLab.UI
                 NodeType.Elite=>"엘리트 전투",
                 NodeType.MidBoss=>"중간 보스",NodeType.FinalBoss=>"최종 보스",
                 _=>rooms.IsRandomBattle?"기습 전투":"일반 전투"};
+#if UNITY_EDITOR
+            if (InTrial)
+            {
+                place[1].text = visit.group.code;
+                place[^1].text = "테스트 전투  ·  F1";
+            }
+#endif
             battlePanel.Find("hud_traveller_0").texts[1].text="Lv. "+Level.Level;
         }
 
@@ -271,6 +286,9 @@ namespace GameLab.UI
         {
             if(inMenu)Resume();
             if(resolving || !fighting)return;
+#if UNITY_EDITOR
+            if (InTrial) { TrialEnded(victory); return; }
+#endif
             storyAttempt=null;
             StopGuide(true);
             if(victory)FinishItemBattle();

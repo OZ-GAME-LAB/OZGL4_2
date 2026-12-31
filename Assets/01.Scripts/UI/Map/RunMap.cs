@@ -494,12 +494,18 @@ namespace GameLab.UI
         void PresentMap()
         {
             routes.Present(Page, map, Root.reduceMotion, Endless ? loop : 0);
+#if UNITY_EDITOR
+            if (enableDeveloperTools) routes.ShowTrial();
+#endif
             OfferDiscovery();
         }
 
         bool MapCommand(string command)
         {
             if (routes.Entering) return true;
+#if UNITY_EDITOR
+            if (command == "trial") { ShowTrials(); return true; }
+#endif
             if (command == "center") { routes.Center(); return true; }
             if (command != "travel") return false;
             if (Time.unscaledTime < travelAfter) return true;
@@ -576,6 +582,24 @@ namespace GameLab.UI
                 floor > 0 ? $"{location}   /   {map.Data.FloorCount}층" : location;
             SetLabels("panel_j-header_0", caption, "탐험 지도");
         }
+
+#if UNITY_EDITOR
+        internal void ShowTrial()
+        {
+            var trial = Widget("control_j-btn_2");
+            var enter = Widget("control_j-btn_3");
+            var pos = enter.anchor.anchoredPosition;
+            trial.anchor.gameObject.SetActive(true);
+            trial.anchor.SetAsLastSibling();
+            const float width = 268, height = 56;
+            UiWidget.Place(trial.anchor, new Rect(RunMapLayout.Axis - width * .5f, -pos.y + 54, width, height));
+            UiWidget.Place(trial.control.visual, new Rect(0, 0, width, height));
+            UiWidget.Place(trial.texts[0].rectTransform, new Rect(8, 0, width - 16, height));
+            trial.texts[0].fontSize = 23;
+            Button(2, "테스트 전투", "trial", true);
+            trial.control.label = trial.texts[0];
+        }
+#endif
 
         internal static string FinalBossHint()
         {

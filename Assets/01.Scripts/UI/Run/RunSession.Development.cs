@@ -205,6 +205,22 @@ namespace GameLab.UI
                     if (stay && CanTest()) ShowTools();
                 });
             }
+#if UNITY_EDITOR
+            if (InTrial)
+            {
+                pad.Find("Info").GetComponent<TMP_Text>().text = "연습을 마치면 원래 지도와 가방으로 돌아갑니다.";
+                Key(0, "이어서 싸우기", () => { }, true, false, false);
+                Key(1, "1배속", () => SetSpeed(1), true, true, false);
+                Key(2, "3배속", () => SetSpeed(3), true, true, false);
+                Key(3, "처음부터 다시", () => StartCoroutine(RepeatTrial()), true, false, false);
+                Key(4, "지도로 돌아가기", LeaveTrial, true, false, false);
+                Key(5, "마나 +1", () => AddMana(1), true, true, false);
+                if (trialPanel && trialPanel.bern && trialPanel.bern.Selected)
+                    Key(6, "패턴 다시 선택", () => StartCoroutine(ReselectTrial()), true, false, false);
+                Root.OpenModal(tools,focus,CloseTools);
+                return;
+            }
+#endif
             bool atTitle = Route=="title";
             bool onMap = Route=="map";
             bool playerReady = !atTitle;

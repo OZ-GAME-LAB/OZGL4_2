@@ -74,6 +74,9 @@ namespace GameLab.UI
             catch (Exception e) { Debug.LogException(e); }
             bool resolved = sequence.Revealed && combat && combat.Battle == battle && resolving;
             ReleaseShot();
+#if UNITY_EDITOR
+            if (InTrial) return;
+#endif
             if (resolved) FinishResolution();
         }
 

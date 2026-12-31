@@ -118,7 +118,13 @@ namespace OZGL4.Save
         }
 
         void MarkDirty() => dirty = true;
-        void StatusChanged(int hp, int maxHp) => dirty = true;
+        void StatusChanged(int hp, int maxHp)
+        {
+#if UNITY_EDITOR
+            if (session && session.InTrial) return;
+#endif
+            dirty = true;
+        }
         void GoldChanged(int gold) => dirty = true;
 
         // 다음 칸을 고를 수 있게 되면 지도 저장을 예약한다. 비워지는 것은 칸에 들어가는 순간이라 저장하지 않는다
@@ -129,6 +135,9 @@ namespace OZGL4.Save
 
         void LateUpdate()
         {
+#if UNITY_EDITOR
+            if (session && session.InTrial) return;
+#endif
             if (!session) return;
 
             if (!collectionReady)
@@ -201,6 +210,9 @@ namespace OZGL4.Save
         // 정상 종료나 앱 전환 때 아직 쓰지 않은 변화를 한 번 더 저장한다
         void Flush()
         {
+#if UNITY_EDITOR
+            if (session && session.InTrial) return;
+#endif
             if (session) session.FlushCollection();
             if (!session || file == null || !collectionReady || session.SavingBags || (resumeOnStart && session.IsPracticeRun)) return;
             if (session.RunOver)
