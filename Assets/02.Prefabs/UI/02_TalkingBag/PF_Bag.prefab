@@ -689,6 +689,7 @@ GameObject:
   - component: {fileID: 456998237601398461}
   - component: {fileID: 1572391078390494677}
   - component: {fileID: 5775021276525183658}
+  - component: {fileID: 6352827232712938842}
   m_Layer: 5
   m_Name: Frame
   m_TagString: Untagged
@@ -766,6 +767,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.UiBackdrop
   edgeFade: {fileID: 0}
+--- !u!114 &6352827232712938842
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2539859068209443022}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1fd0252f5385814e9dedf47eb4c9e9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameLab.UI.RoomBackdrop
+  placement: 1
 --- !u!1 &3710186860812064049
 GameObject:
   m_ObjectHideFlags: 0

@@ -12,6 +12,10 @@ namespace GameLab.UI
         static readonly int Source = Shader.PropertyToID("_Source");
         static readonly int Surface = Shader.PropertyToID("_Surface");
 
+        // The layout desk and expansion desk share one painting, but have different moving parts.
+        enum Placement { Painting, BagLayout }
+        [SerializeField] Placement placement;
+
         Graphic image;
         UiRoot root;
         Texture observed;
@@ -55,7 +59,7 @@ namespace GameLab.UI
             {
                 "Zenith" => "Zenith",
                 "observatory" => "Starlight",
-                "LeatherWorkshop" => "Leather",
+                "LeatherWorkshop" => placement == Placement.BagLayout ? "Stitch" : "Leather",
                 "Workshop" => "Orrery",
                 "Camp" => "Supper",
                 "Tailor" => "Brocade",
