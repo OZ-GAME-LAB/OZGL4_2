@@ -57,7 +57,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 6f894723cb58d184484a4d5436bd73b5, type: 3}
       disabled: 0
       labels:
-      - text: 01:04
+      - text: 00:43
         tag: duration
         rect:
           serializedVersion: 2
@@ -225,7 +225,7 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 6a8e720d36590d8469256642fb4186ea, type: 3}
       disabled: 0
       labels:
-      - text: 01:04
+      - text: 00:43
         tag: duration
         rect:
           serializedVersion: 2

@@ -23,6 +23,20 @@ namespace GameLab.UI
             if(queue.Request(intent,Current,key))queue.Reply(queue.Current.ticket,true);
         }
         public string moviePath;
+
+        internal void PlayStoryOpening(System.Action begin)
+        {
+            var next=samples.Resolve("opening");
+            var panel=System.Array.Find(panels,p=>p && p.screenId=="opening");
+            if(next==null || !panel || !panel.film){begin();return;}
+
+            // 모드 선택 직후에는 오프닝 메뉴와 패널 등장 연출을 건너뛴다.
+            headers?.Finish();
+            ReplacePanel(panel,next,false);
+            AfterChange();
+            panel.film.Play(0,begin);
+        }
+
         public void LockBehind(){
             bool overlay=false;
             foreach(var state in active.layout){
@@ -50,7 +64,7 @@ namespace GameLab.UI
             road=active.mode=="camp"?3:active.mode=="boss"?5:0;
             if(currentPanel.film){
                 var movie=currentPanel.film;movie.linked=Current=="opening";movie.Finished+=Title;
-                movie.Source=string.IsNullOrWhiteSpace(moviePath)?System.IO.Path.GetFullPath("Library/GameLabUI/Opening.mp4"):moviePath;
+                movie.Source=Run ? null : moviePath;
             }
             if(currentPanel.battle){
                 currentPanel.battle.TargetChosen+=TargetPicked;

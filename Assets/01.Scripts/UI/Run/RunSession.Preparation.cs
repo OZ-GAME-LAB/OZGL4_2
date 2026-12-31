@@ -48,7 +48,13 @@ namespace GameLab.UI
                 target.TryAddAt(second, kit.SecondCell, out _);
         }
 
-        void NewGame() => BeginAdventure(false, default);
+        void NewGame()
+        {
+            ui.PlayStoryOpening(() => {
+                if (!BeginAdventure(false, default)) ui.Show("title");
+            });
+            Resources.LoadAsync<GameObject>("GameLab/Story/StoryStage");
+        }
 
     }
 }

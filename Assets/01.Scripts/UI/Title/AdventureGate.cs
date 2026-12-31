@@ -433,7 +433,7 @@ namespace GameLab.UI
             if(!Ready || choosing!=infinite || (infinite && (Unavailable || !CanDepart || !depart.IsInteractable())))return;
             moving=true;
             Root.PlayButton(leave);
-            if (ui.Run) Root.PrepareAdventure(!infinite, () => EnterRun(infinite));
+            if (ui.Run && infinite) Root.PrepareAdventure(false, () => EnterRun(true));
             else EnterRun(infinite);
         }
 
