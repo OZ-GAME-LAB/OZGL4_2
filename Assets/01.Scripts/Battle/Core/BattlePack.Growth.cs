@@ -19,7 +19,7 @@ namespace OZGL4.BattleCore
         public int PickStrength(BagItem item) => pickStrength.TryGetValue(item,out var n) ? n : 0;
         // public bool CanGrow(BagItem item,int slot) => item.Record.id==11017 && item.Kills<6 &&
         public bool CanGrow(BagItem item,int slot) => item.Record.id==Gauntlet.Id && item.Kills<Gauntlet.MaxKills &&
-            bladeGains<2 && originalTargets.Contains(battle.GetEnemy(slot));
+            bladeGains<2 && battle.FirstBody(slot) && originalTargets.Contains(battle.GetEnemy(slot));
 
         public const int MaxPickStrength=5;
         public int PickGain(BagItem pick)
@@ -61,7 +61,7 @@ namespace OZGL4.BattleCore
         }
 
         public bool MiningTarget(BagItem item,int slot) => item.Record.id==11016 &&
-            Alive(slot) && originalTargets.Contains(battle.GetEnemy(slot));
+            Alive(slot) && battle.FirstBody(slot) && originalTargets.Contains(battle.GetEnemy(slot));
 
         public bool HasMiningSpace => bag.UsedCount < bag.OpenCount;
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using OZGL4.Monsters;
+using OZGL4.Monsters.Knights;
 using UnityEngine;
 
 /// <summary>
@@ -176,20 +177,58 @@ public sealed class MonsterSpawner : MonoBehaviour
         if (members == null || members.Length == 0 || members.Length > GetPoints().Length)
             throw new System.InvalidOperationException("선택한 편성의 배치 지점이 부족합니다.");
         CurrentGroupId = 0;
-        SpawnIds(System.Array.ConvertAll(members, m => m.record.id), true, members);
+        SpawnIds(System.Array.ConvertAll(members, m => m.record.id), true, formation: members);
     }
 
-    private void SpawnIds(int[] ids, bool onlyListed, MonsterFormationSet.Member[] formation = null)
+#if UNITY_EDITOR
+    private Transform practicePoint;
+#endif
+    private void OnDestroy()
+    {
+#if UNITY_EDITOR
+        if (practicePoint) Destroy(practicePoint.gameObject);
+#endif
+        foreach (var seat in knightSeats) if (seat) Destroy(seat.gameObject);
+    }
+
+    internal void SpawnFormation(int[] ids, EncounterSet.Spawn[] members, bool practice = false)
+    {
+        var targets = GetPoints();
+#if UNITY_EDITOR
+        if (practice && targets.Length == 3 && ids.Length == 4)
+        {
+            // 무대가 각 지점의 월드 위치를 잡는다. 원본 지점 배열과 자식 수는 그대로 둔다.
+            if (!practicePoint)
+            {
+                practicePoint = new GameObject("M06 연습 지점").transform;
+                practicePoint.SetParent(transform.parent, false);
+            }
+            practicePoint.SetPositionAndRotation(targets[2].position, targets[2].rotation);
+            System.Array.Resize(ref targets, 4);
+            targets[3] = practicePoint;
+        }
+#endif
+        if (members.Length != ids.Length || targets.Length < ids.Length)
+            throw new System.InvalidOperationException("멀록 편성 생성 지점 부족");
+        CurrentGroupId = 0;
+        SpawnIds(ids, true, members, targets);
+        if (spawned.Count != ids.Length)
+            throw new System.InvalidOperationException("편성 일부 누락");
+    }
+
+    // onlyListed가 true면 지정한 수만큼, false면 모든 지점에 생성한다.
+    private void SpawnIds(int[] ids, bool onlyListed, EncounterSet.Spawn[] members = null, Transform[] formationPoints = null,
+        MonsterFormationSet.Member[] formation = null)
     {
         Clear();
 
-        if (formation == null && prefabs.Count == 0 && prefabCatalog == null)
+        if (formation == null && members == null && prefabs.Count == 0 && prefabCatalog == null)
         {
             Debug.LogWarning("[MonsterSpawner] 생성할 프리팹이 없습니다. Prefabs 목록이나 Prefab Catalog 를 채워 주세요.", this);
             return;
         }
 
-        Transform[] targets = GetPoints();
+        Transform[] targets = formationPoints ?? GetPoints();
         int count = targets.Length;
         if (onlyListed)
         {
@@ -203,7 +242,8 @@ public sealed class MonsterSpawner : MonoBehaviour
         {
             int monsterId = ids != null && i < ids.Length ? ids[i] : 0;
             var member = formation?[i];
-            GameObject prefab = member == null ? PrefabFor(monsterId) : member.prefab.gameObject;
+            var fish = members?[i];
+            GameObject prefab = fish != null ? fish.Prefab : member != null ? member.prefab.gameObject : PrefabFor(monsterId);
             if (prefab == null) continue;
 
             // 지점의 자식으로 생성해서 지점을 옮기거나 회전하면 몬스터도 같이 따라가게 한다.
@@ -217,7 +257,18 @@ public sealed class MonsterSpawner : MonoBehaviour
             // 다른 몬스터와 똑같이 공격받고 체력바에 HP가 표시되게 한다.
             MonsterUnit unit = instance.GetComponent<MonsterUnit>();
             if (unit == null) unit = instance.AddComponent<MonsterUnit>();
-            if (member == null) ApplyData(unit, monsterId);
+            if (fish != null)
+            {
+                var row = Dungeon.RunMode.ForEncounter(fish.Record);
+                unit.FormationSlot = fish;
+                instance.name = row.displayName;
+                if (row.id != monsterId || !unit.TryInitialize(row.hp, row.attack))
+                {
+                    Destroy(instance);
+                    throw new System.InvalidOperationException($"편성 {monsterId} 초기화 실패");
+                }
+            }
+            else if (member == null) ApplyData(unit, monsterId);
             else if (!unit.TryInitialize(member.record.hp, member.record.attack))
             {
                 Destroy(instance);
@@ -236,9 +287,16 @@ public sealed class MonsterSpawner : MonoBehaviour
         foreach (var monster in spawned)
         {
             if (monster.HealthBar != null) Destroy(monster.HealthBar.gameObject);
+            if (monster.Unit && monster.Unit.KnightFight != null)
+            {
+                monster.Unit.GetComponent<KnightRole>().ReleaseVisual();
+                continue; // 기사 개체는 전용 위치 부모와 같이 제거한다.
+            }
             if (monster.Instance != null) Destroy(monster.Instance);
         }
         spawned.Clear();
+        foreach (var seat in knightSeats) if (seat) Destroy(seat.gameObject);
+        knightSeats.Clear();
     }
 
     /// <summary>모든 몬스터의 체력바를 현재 HP 로 다시 그린다. 몬스터가 피해를 받은 뒤 호출한다.</summary>
@@ -266,6 +324,58 @@ public sealed class MonsterSpawner : MonoBehaviour
     }
 
     // 지정된 지점이 있으면 그것을, 없으면 자식 오브젝트를 스폰 지점으로 쓴다.
+    internal int Capacity => Mathf.Min(3, GetPoints().Length);
+    private readonly List<Transform> knightSeats = new();
+
+    internal void SpawnKnights(KnightCatalog catalog, MonsterRecord[] rows, KnightBattle fight, bool practice)
+    {
+        var points = GetPoints();
+        if (rows.Length != fight.Room.Members.Count || (!practice && rows.Length > Capacity) ||
+            practice && (points.Length < 3 || rows.Length != 5 || fight.Room.Map))
+            throw new System.InvalidOperationException("기사 편성 정원 불일치");
+        var staging = new GameObject("기사 생성 대기");
+        staging.SetActive(false);
+        var ready = new List<SpawnedMonster>();
+        var seats = new List<Transform>();
+        try
+        {
+            for (int i = 0; i < rows.Length; ++i)
+            {
+                var row = rows[i];
+                var slot = fight.Slot(i);
+                if (!catalog.TryGetPrefab(row.id, out var prefab) || slot.Id != row.id)
+                    throw new System.InvalidOperationException("기사 슬롯 검증 실패");
+                var template = prefab.GetComponent<MonsterUnit>();
+                if (!MonsterUnit.TrySpawnExternal(template, staging.transform, row.id, template.Type, template.IsElite,
+                    slot.MaxHp, slot.Attack, out var unit, out string error)) throw new System.InvalidOperationException(error);
+                unit.name = row.displayName;
+                unit.KnightFight = fight;
+                row.hp = slot.MaxHp;
+                row.attack = slot.Attack;
+                unit.KnightRow = row;
+                var point = rows.Length == 2 && pairPoints is { Length: 2 } && pairPoints[i]
+                    ? pairPoints[i] : points[Mathf.Min(i, points.Length - 1)];
+                var seat = new GameObject("기사 위치 " + i).transform;
+                seat.SetParent(staging.transform, false);
+                seats.Add(seat);
+                seat.SetPositionAndRotation(point.position, point.rotation);
+                unit.transform.SetParent(seat, false);
+                ready.Add(new SpawnedMonster(unit.gameObject, unit, row.id, null));
+            }
+            Clear();
+            CurrentGroupId = 0;
+            knightSeats.AddRange(seats);
+            spawned.AddRange(ready);
+            foreach (var seat in seats) seat.SetParent(null, true);
+        }
+        catch
+        {
+            foreach (var seat in seats) if (seat) Destroy(seat.gameObject);
+            throw;
+        }
+        finally { Destroy(staging); }
+    }
+
     private Transform[] GetPoints()
     {
         if (points != null && points.Length > 0)

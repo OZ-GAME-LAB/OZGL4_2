@@ -14,6 +14,7 @@ namespace OZGL4.Monsters
         readonly Vector3 origin;
         readonly float scale;
         readonly KnightVeil knight;
+        readonly FishmanMotion fish;
         readonly List<(Renderer skin, Material original, Material veil, bool hidden)> parts = new();
         static readonly int Phase = Shader.PropertyToID("_Phase");
         static readonly int Root = Shader.PropertyToID("_Root");
@@ -54,7 +55,8 @@ namespace OZGL4.Monsters
                 wingDust = new DragonWingDust(view.transform, art, slot);
             knight = view.GetComponent<KnightVeil>();
             if (knight) knight.BeginEntry(view);
-            bool includeGear = art || view.TryGetComponent<FishmanRelic>(out _);
+            view.TryGetComponent(out fish);
+            bool includeGear = art || fish || view.TryGetComponent<FishmanRelic>(out _);
             foreach (var skin in view.Model.GetComponentsInChildren<Renderer>())
             {
                 // 등장 대기 중에는 뼈에 붙인 장식도 몸체와 함께 숨긴다.
@@ -102,7 +104,9 @@ namespace OZGL4.Monsters
             if (Frame >= last + data.blendFrames) return false;
             float weight = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(last, last + data.blendFrames, Frame));
             float at = Mathf.Min(last, Frame);
+            if (fish) weight *= 1 - fish.OpeningPose(at / last);
             data.SamplePose(joints, view.Facing, origin, scale, at, weight, out var power, out var reveal);
+            if (fish) fish.SettleGrip();
             var hip = joints[0].position;
             foreach (var part in parts)
             {

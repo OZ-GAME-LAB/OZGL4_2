@@ -74,6 +74,8 @@ namespace Dungeon
             Data.BackdropCount = nextLoop ? previous.BackdropCount : 0;
             Current = null;
 
+            Data.FishmanVersion = OZGL4.Monsters.FishmanRoutes.Version;
+            Data.KnightVersion = OZGL4.Monsters.Knights.KnightRoutes.Version;
             MapCreated?.Invoke(Data);
             if (logMap) Debug.Log(ToText(Data));
 
@@ -121,6 +123,8 @@ namespace Dungeon
 
             if (Current == null) available.AddRange(Data.Floors[0]);
             else available.AddRange(Current.Next);
+            OZGL4.Monsters.Knights.KnightRoutes.Prepare(Data, available);
+            OZGL4.Monsters.FishmanRoutes.Prepare(Data, available);
 
             AvailableChanged?.Invoke(available);
         }

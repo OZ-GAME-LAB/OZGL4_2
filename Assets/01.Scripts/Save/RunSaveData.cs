@@ -54,6 +54,8 @@ namespace OZGL4.Save
     [Serializable]
     public sealed class MapSave
     {
+        public int knightVersion;
+        public int fishmanVersion;
         public int seed;
         public int backdropSeed, backdropCount;
 
@@ -71,12 +73,18 @@ namespace OZGL4.Save
             return new MapSave
             {
                 seed = data.Seed,
+                knightVersion = data.KnightVersion,
+                fishmanVersion = data.FishmanVersion,
                 backdropSeed = data.BackdropSeed,
                 backdropCount = data.BackdropCount,
                 current = current != null ? index[current] : -1,
                 nodes = all.Select(node => new NodeSave
                 {
                     floor = node.Floor,
+                    knightKey = node.KnightKey,
+                    knightStarted = node.KnightStarted,
+                    fishmanKey = node.FishmanKey,
+                    fishmanStarted = node.FishmanStarted,
                     lane = node.Lane,
                     type = (int)node.Type,
                     visited = node.Visited,
@@ -95,7 +103,7 @@ namespace OZGL4.Save
                 rules == null || rules.columns <= 0 || rules.floorCount < 2 ||
                 nodes.Length > (long)rules.columns * rules.floorCount) return false;
 
-            var result = new MapData { Seed = seed };
+            var result = new MapData { Seed = seed, KnightVersion = knightVersion, FishmanVersion = fishmanVersion };
             var all = new MapNode[nodes.Length];
             var lanes = new HashSet<int>();
             for (int i = 0; i < nodes.Length; i++)
@@ -114,6 +122,16 @@ namespace OZGL4.Save
                 if ((type == NodeType.FinalBoss) != (node.floor == rules.floorCount)) return false;
                 all[i] = new MapNode { Floor = node.floor, Lane = node.lane, Type = type,
                     Visited = node.visited, RoadEvent = node.roadEvent };
+                if (knightVersion == OZGL4.Monsters.Knights.KnightRoutes.Version)
+                {
+                    all[i].KnightKey = node.knightKey;
+                    all[i].KnightStarted = node.knightStarted && node.visited;
+                }
+                if (fishmanVersion == OZGL4.Monsters.FishmanRoutes.Version && all[i].KnightKey == 0)
+                {
+                    all[i].FishmanKey = node.fishmanKey;
+                    all[i].FishmanStarted = node.fishmanStarted && node.visited && node.fishmanKey != 0;
+                }
                 result.Floors[node.floor - 1].Add(all[i]);
             }
             if (result.FloorCount != rules.floorCount || result.Floors[result.FloorCount - 1].Count != 1) return false;
@@ -147,6 +165,10 @@ namespace OZGL4.Save
     public sealed class NodeSave
     {
         public int floor, lane, type;
+        public int knightKey;
+        public int fishmanKey;
+        public bool knightStarted;
+        public bool fishmanStarted;
         public int roadEvent;
         public bool visited;
 

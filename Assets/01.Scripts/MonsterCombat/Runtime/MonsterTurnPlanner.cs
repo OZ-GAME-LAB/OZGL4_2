@@ -92,6 +92,8 @@ namespace OZGL4.Monsters
 
         internal void Charge() => chargedRound = plannedRound + Intent.turns;
 
+        internal void CancelCast() => Interrupted = true;
+
         internal bool Interrupt(bool magic)
         {
             if (!Unit.IsElite || Interrupted ||

@@ -231,8 +231,17 @@ namespace OZGL4.Monsters
             if (!graph.IsValid() || Reacting || IsGroggy) return;
             if (action == idle) actionWeight = 0;
             float rest = 1 - actionWeight;
+            // 피격 직후 바로 행동하면 아직 대기로 돌아오는 중인 자세를 이어받는다.
+            float baseWeight = rest * (1 - travelWeight);
+            float recovery = fishMotion && pose == Pose.Idle && transition < blendSeconds
+                ? mixer.GetInputWeight(hitTrack) * baseWeight : 0f;
             for (int i = 0; i < tracks.Length; i++)
             {
+                if (i == hitTrack && recovery > 0f)
+                {
+                    mixer.SetInputWeight(i, recovery);
+                    continue;
+                }
                 if (hitTiming != null && (i == hitReserve || i == hitReserve + 1))
                 {
                     mixer.SetInputWeight(i, 0);
@@ -240,7 +249,7 @@ namespace OZGL4.Monsters
                 }
                 var clip = tracks[i].GetAnimationClip();
                 float mix = 0;
-                if (clip == idle) mix = rest * (1 - travelWeight);
+                if (clip == idle) mix = baseWeight - recovery;
                 else if (clip == action)
                 {
                     tracks[i].SetTime(actionTime);
@@ -276,6 +285,8 @@ namespace OZGL4.Monsters
         // 베른의 피격은 들고 있는 무기의 자세로 복귀한다.
         internal AnimationClip HitGuard { get; set; }
         internal float RecoilTime => pose == Pose.Hit ? transition : -1f;
+        FishmanMotion fishMotion;
+        internal Vector3? StationaryCrown => fishMotion ? fishMotion.StationaryCrown : null;
         AnimationCurve hitTiming;
         int hitTrack, hitReserve;
         float hitBlend, hitStop;
@@ -285,12 +296,15 @@ namespace OZGL4.Monsters
         {
             if (pose == Pose.Hit && !IsGroggy && graph.IsValid())
                 hitStop = Mathf.Max(hitStop, seconds);
+            else if (!enabled && TryGetComponent<Knights.KnightRole>(out var role))
+                role.Actor?.HoldHit(seconds);
         }
 
         void OnEnable()
         {
             if (!animator || !facing || !idle || !attack || !move || !hit || !death) return;
             knight = GetComponent<KnightVeil>();
+            TryGetComponent(out fishMotion);
             if (directModel) animator.fireEvents = false;
             graph = PlayableGraph.Create(name);
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
@@ -462,7 +476,7 @@ namespace OZGL4.Monsters
                     copy.lastBarkWeight = copy.fallenBark.GetBlendShapeWeight(0);
             }
             copy.directModel = true;
-            copy.MeasureSoles = MeasureSoles;
+            copy.MeasureSoles = MeasureSoles || fishMotion;
             copy.idle = idle;
             copy.move = move;
             copy.attack = attack;
@@ -556,6 +570,8 @@ namespace OZGL4.Monsters
                 fallenBark.enabled = part > .004f;
                 if (fallenBark.enabled) fallenBark.SetBlendShapeWeight(0, lastBarkWeight * part);
             }
+            // 전용 멀록 동작은 같은 프레임의 SamplePresentation에서 최종 자세에 한 번만 접지한다.
+            if (pose == Pose.Idle && !IsGroggy && fishMotion && fishMotion.SamplesPose) return;
             GroundModel(false, mixer.GetInputWeight((int)Pose.Idle));
         }
 
@@ -564,6 +580,10 @@ namespace OZGL4.Monsters
 
         void GroundModel(bool airborne, float idleWeight, Vector3? travelOffset = null)
         {
+            if (fishMotion && !IsGroggy && !airborne && pose != Pose.Death &&
+                fishMotion.Place(contactSkins, sampleMesh, travelOffset, mixer.GetInputWeight((int)Pose.Idle),
+                    Reacting ? null : ActionFeet)) return;
+
             bool planted = !IsGroggy && footing && footing.Body && footing.Body.enabled && footing.Body.gameObject.activeInHierarchy &&
                            pose != Pose.Death && !airborne;
             if (planted) footing.Plant(facing, idleWeight);
@@ -600,7 +620,7 @@ namespace OZGL4.Monsters
                 {
                     // skin.BakeMesh(sampleMesh, useScale: !IsGroggy && !useContactSkins);
                     // 그로기 중에도 전투 화면의 발밑 높이는 대기 때와 같은 배율로 잰다.
-                    bool scaled = !IsGroggy || (MeasureSoles && (stagedBoss || knight));
+                    bool scaled = !IsGroggy || fishMotion || (MeasureSoles && (stagedBoss || knight));
                     skin.BakeMesh(sampleMesh, useScale: scaled && !useContactSkins);
                     soleVertices ??= new System.Collections.Generic.List<Vector3>(sampleMesh.vertexCount);
                     sampleMesh.GetVertices(soleVertices);

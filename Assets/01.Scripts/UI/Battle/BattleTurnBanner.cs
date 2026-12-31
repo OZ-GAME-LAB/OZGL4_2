@@ -59,6 +59,7 @@ namespace GameLab.UI
             if (!compass) compass = BattleCompass.Attach(panel.transform);
             transform.SetAsLastSibling();
             battle.EnemyActed+=EnemyAction;
+            battle.KnightTurnStarted+=BeginEnemyDisplay;
             battle.TurnStarted+=PlayerTurn;
         }
 
@@ -66,6 +67,7 @@ namespace GameLab.UI
         {
             if(battle!=null){
                 battle.EnemyActed-=EnemyAction;
+                battle.KnightTurnStarted-=BeginEnemyDisplay;
                 battle.TurnStarted-=PlayerTurn;
             }
             battle=null;
@@ -89,6 +91,11 @@ namespace GameLab.UI
         {
             hud.Guide?.ActionQueued(step.Slot,actors);
             if(!actors || !actors.Tracks(battle))damage+=step.PlayerDamage;
+            BeginEnemyDisplay();
+        }
+
+        void BeginEnemyDisplay()
+        {
             if(enemyTurn==battle.Turn)return;
             enemyTurn=battle.Turn;
             if(mana)mana.PendingTurn=true;

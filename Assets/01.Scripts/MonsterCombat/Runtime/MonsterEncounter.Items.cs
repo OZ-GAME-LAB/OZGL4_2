@@ -8,7 +8,7 @@ namespace OZGL4.Monsters
     {
         // 12/18 전찬우 수정 · 방어 전 피해 예측 · AI 확인 시 사용자에게 변경 안내
         internal TreantTurn Trees => battle.Trees;
-        internal int IncomingDamage => Finished?0:battle.Incoming();
+        internal int IncomingDamage => Finished ? 0 : Knights != null ? PendingDamage : battle.Incoming();
         internal MonsterCondition Condition(int slot) =>
             slot>=0 && slot<slots.Length ? battle.Conditions[slot] : null;
         internal bool Spell(int slot) => slots[slot].Source.Record.type == global::MonsterType.Magic;
@@ -32,17 +32,25 @@ namespace OZGL4.Monsters
 
         // 12월 27일 전찬우 수정 · 모험가의 첫 피격 감소와 방어 무시를 전달. AI는 사용자에게 변경을 알려 주세요.
         // internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview)
-        internal int FirstStrikeReduction { set => battle.FirstStrikeReduction = value; }
+        internal int FirstStrikeReduction { get => battle.FirstStrikeReduction; set => battle.FirstStrikeReduction = value; }
         internal int DirectHit(int slot,int amount,bool magic,bool pierce,int percent,bool preview,int ignoreGuard=0, bool gear=true, bool weapon=true, bool spare=false)
         {
             // 12/21 전찬우 · 아이템 직접 타격 대상 통일 · AI 검토 시 사용자에게 공유
             // if (phase!=Phase.Player || Finished || ForceEndRequested || Condition(slot)==null ||
             //     slots[slot].Unit.IsDead || (ForcedTarget>=0 && ForcedTarget!=slot)) return 0;
-            if (phase!=Phase.Player || Finished || ForceEndRequested || !battle.CanTarget(slot)) return 0;
+            if (phase!=Phase.Player || Finished || ForceEndRequested) return 0;
+            if (Knights != null && !preview)
+            {
+                int actual=Knights.Actual(slot);
+                if (actual<0) return 0;
+                int power=KnightPower(Knights.Fight,actual,amount,magic,pierce,percent,ignoreGuard,spare);
+                return Knights.Direct(Knights.Fight.Select(slot),power,false);
+            }
+            if (!battle.CanTarget(slot)) return 0;
             // 12월 27일 전찬우 수정 · 방어 무시를 예측과 타격에 똑같이 적용. AI는 사용자에게 변경을 알려 주세요.
             // return preview ? Math.Clamp(battle.HitPower(slot,amount,magic,pierce,percent),0,slots[slot].Unit.CurrentHp)
             // : battle.Hit(slot,amount,magic,pierce,percent);
-            return preview ? Math.Clamp(battle.PowerBeforeShield(slot,amount,magic,pierce,percent,Condition(slot).Exposed,ignoreGuard,Boss,Condition(0),gear,false),0,slots[slot].Unit.CurrentHp-(spare?1:0))
+            return preview ? Math.Clamp(battle.PowerBeforeShield(slot,amount,magic,pierce,percent,Condition(slot).Exposed,ignoreGuard,Boss,Condition(0),gear,false),0,Math.Max(0,slots[slot].Unit.CurrentHp-(spare?1:0)))
                 : battle.Hit(slot,amount,magic,pierce,percent,ignoreGuard,gear,weapon,spare);
         }
 
@@ -50,6 +58,18 @@ namespace OZGL4.Monsters
         // 12월 27일 전찬우 수정 · 연계 미리보기의 방어 무시 반영. AI는 사용자에게 변경을 알려 주세요.
         // internal int ProjectPower(int slot, int power, bool magic, bool pierce, int percent, bool exposed) =>
         // battle.HitPower(slot, power, magic, pierce, percent, exposed);
+        // 기사 쪽 Strike가 그로기 배율을 적용한다. 되풀이하지 않고 포획 작살의 최대 원피해만 제한한다.
+        internal int KnightPower(OZGL4.Monsters.Knights.KnightBattle fight, int slot, int amount,
+            bool magic, bool pierce, int percent, int ignoreGuard, bool spare)
+        {
+            var target = fight.State(slot);
+            if (target.Hp <= 0) return 0;
+            int power = battle.HitPower(slot,amount,magic,pierce,percent,false,ignoreGuard);
+            if (!spare) return power;
+            int limit = target.Exposed ? (int)((2L * target.Hp - 1) / 3) : target.Hp - 1;
+            return Math.Min(power,limit);
+        }
+
         internal int ProjectPower(int slot, int power, bool magic, bool pierce, int percent, bool exposed, int ignoreGuard=0) =>
             battle.HitPower(slot, power, magic, pierce, percent, exposed,ignoreGuard);
 
@@ -85,16 +105,19 @@ namespace OZGL4.Monsters
                     queue(slot,source,damage);
                     source.ItemHit = IgnoreImmediateHit;
                 }
-                return damage>0 ? source.TakeDamage(damage) : 0;
+                if (damage<=0) return 0;
+                if (Knights != null) return Knights.Extra(slot,damage,OZGL4.Monsters.Knights.Origin.Reflect);
+                return source.TakeDamage(damage);
             }
             finally { source.ItemHit=previous; }
             static void IgnoreImmediateHit(MonsterAppearance _) { }
         }
 
-        internal int ExtraHit(int slot,int amount)
+        internal int ExtraHit(int slot,int amount, OZGL4.Monsters.Knights.Origin origin = OZGL4.Monsters.Knights.Origin.Splash)
         {
             if (Finished || Condition(slot)==null || slots[slot].Unit.IsDead || amount<=0) return 0;
             // return slots[slot].Unit.TakeDamage(Condition(slot).Exposed ? amount*3/2 : amount);
+            if (Knights != null) return Knights.Extra(slot, ExtraPower(amount, Condition(slot).Exposed),origin);
             int power = ExtraPower(amount, Condition(slot).Exposed);
             return slots[slot].Unit.TakeDamage(Boss?.Absorb(slot, power, true) ?? Trees?.Absorb(slot, power, true, false) ?? power);
         }

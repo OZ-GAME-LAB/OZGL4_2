@@ -105,6 +105,8 @@ namespace OZGL4.BattleCore
             random = new System.Random();
             actor.Damaged+=Damaged;
             ResetValves();
+            if (enemies.Knights != null) enemies.Knights.Forecast = KnightDamage;
+            if (enemies.Fish != null) enemies.Fish.PlayerForecast = FishmanDamage;
         }
 
         public void Dispose()
@@ -113,10 +115,14 @@ namespace OZGL4.BattleCore
             stopped=true;
             actor.Damaged-=Damaged;
             ResetValves();
+            if (enemies.Knights != null) enemies.Knights.Forecast = null;
+            if (enemies.Fish != null) enemies.Fish.PlayerForecast = null;
         }
 
         void Damaged(int absorbed,int hp)
         {
+            if (enemies.Fish is { } fish && (fish.Reacting ||
+                battle.Phase == BattlePhase.EnemyTurn && fish.LastWasStone)) return;
             if (projection == null)
             {
                 RecordAbsorption(absorbed, hp);
@@ -208,6 +214,11 @@ namespace OZGL4.BattleCore
 
         internal void AfterEnemy(EnemyTurnStep step)
         {
+            if (enemies.Fish?.LastWasStone == true)
+            {
+                lastHit = lastShield = 0;
+                return;
+            }
             // 적의 직격만 센다. 반사, 자해, 턴 종료 지속 피해는 행동 밖에서 처리된다.
             ForgeAfterEnemy(step);
             talent.struck |= lastHit > 0 || lastShield > 0;
@@ -219,7 +230,7 @@ namespace OZGL4.BattleCore
             if (silver && lastShield>0 && lastHit==0 && enemies.Spell(step.Slot))
             {
                 silver=false;
-                Extra(step.Slot,Math.Min(lastShield,4));
+                Extra(step.Slot,Math.Min(lastShield,4), Monsters.Knights.Origin.Reflect);
             }
             // 은매 방패의 반사를 먼저 계산하고 남은 체력으로 반격 피해를 제한한다.
             if (adventurer == 6 && lastShield > 0 && lastHit == 0 && !actor.IsDead)
@@ -238,15 +249,16 @@ namespace OZGL4.BattleCore
             // Triggered?.Invoke(pouch,Array.Empty<BagItem>(),default);
         }
 
-        void Extra(int slot,int amount)
+        void Extra(int slot,int amount, Monsters.Knights.Origin source = Monsters.Knights.Origin.Splash)
         {
             if (amount <= 0 || !Alive(slot) || CurrentBoss?.Role(slot).IsEcho() == true) return;
             // 복제관의 추가 발동이면 비율만큼만 준다.
             amount = Share(amount);
-            if (projection == null) battle.ItemDamage(slot, enemies.ExtraHit(slot, amount));
+            if (projection == null) battle.ItemDamage(slot, enemies.ExtraHit(slot, amount, source));
             else if (projection.Hp > 0)
             {
                 int power = MonsterEncounter.ExtraPower(amount, Condition(slot).Exposed);
+                projection.Knights?.Indirect(slot, power, source);
                 projection.Targets[slot].Hit(projection.Turn?.Absorb(slot, power, true) ?? Trees?.Absorb(slot, power, true, false) ?? power, false);
             }
         }

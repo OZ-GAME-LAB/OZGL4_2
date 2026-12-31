@@ -33,6 +33,12 @@ namespace OZGL4.Monsters
             return applied;
         }
 
+        internal void Reassemble(int hp)
+        {
+            if (CurrentHp != 0 || hp <= 0 || hp > MaxHp) throw new InvalidOperationException("기사 재조립 HP 오류");
+            CurrentHp = hp;
+        }
+
         public int Heal(int amount)
         {
             if (CurrentHp == 0)

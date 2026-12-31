@@ -109,7 +109,7 @@ public sealed class BattleStage
         return result;
     }
 
-    private List<EnemySpec> CollectSpecs()
+    internal List<EnemySpec> CollectSpecs()
     {
         unitsBySlot.Clear();
         var specs = new List<EnemySpec>();

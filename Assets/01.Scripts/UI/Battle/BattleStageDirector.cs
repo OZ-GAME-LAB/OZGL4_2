@@ -141,6 +141,7 @@ namespace GameLab.UI
             foreach (var spawn in demo.Stage.Spawned)
             {
                 if (!spawn.Instance || !spawn.Instance.TryGetComponent<MonsterAppearance>(out var model)) continue;
+                if (spawn.Unit && spawn.Unit.KnightFight != null) continue;
                 model.MeasureSoles = true;
                 spawn.Instance.transform.localScale *= look.scale;
                 if (!isolated) continue;
@@ -227,6 +228,21 @@ namespace GameLab.UI
             bool ring = layout == stages.arena;
             var shift = new Vector2(0f, ring ? .76f : .30f);
             var frame = layout.ForBattle(framing, lift, shift, demo.Stage.Spawned.Count);
+#if UNITY_EDITOR
+            if (demo.FourSeatPractice || demo.FiveSeatPractice)
+            {
+                var middle = (frame.trio[0] + frame.trio[1] + frame.trio[2]) * (Mathf.Lerp(1f, .70f, framing) / 3f) +
+                    layout.Offset(shift.x, shift.y);
+                // M06만 기존 세 자리와 같은 중심에서 양쪽으로 펼친다.
+                var half = layout.Offset(1.03f, -.42f);
+                if (demo.FiveSeatPractice)
+                {
+                    frame.trio = new[] { middle-4*half, middle-2*half, middle, middle+2*half, middle+4*half };
+                    frame.range += 2f;
+                }
+                else frame.trio = new[] { middle - 3*half, middle - half, middle + half, middle + 3*half };
+            }
+#endif
             // 투기장의 낮은 시점에서도 보스 머리 위에 명패가 들어갈 자리를 둔다.
             if (ring && demo.Battle.Setup.Grade is MonsterGrade.MidBoss or MonsterGrade.FinalBoss)
                 frame.rise += .65f;

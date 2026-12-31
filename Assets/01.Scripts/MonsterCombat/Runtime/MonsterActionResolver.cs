@@ -56,6 +56,13 @@ namespace OZGL4.Monsters
         readonly Func<float> roll;
         EncounterTeamPattern teamPattern;
         internal TreantTurn Trees { get; }
+        internal readonly FishmanPattern Fish;
+        internal Knights.KnightCombat Knights { get; private set; }
+        internal void AttachKnights(PlayerStatus actor, IPartyGold gold)
+        {
+            if (slots.Any(p => p.Unit.KnightFight != null))
+                Knights = new Knights.KnightCombat(slots, Conditions, actor, gold);
+        }
         MonsterEffectState effects;
         Step pending;
         int cursor;
@@ -64,11 +71,12 @@ namespace OZGL4.Monsters
         public int Power => effects.Power;
         public int PowerTurns => Power == 0 ? 0 : effects.PowerEnd - Round;
         public int VulnerabilityTurns => Vulnerability == 0 ? 0 : effects.VulnerabilityEnd - Round;
-        public bool Finished(int index) => index < cursor;
+        public bool Finished(int index) => Knights != null ? index < Knights.Fight.Cursor : Fish != null ? executing && Fish.Acted(index)
+            : index < cursor;
         public int Vulnerability => effects.Vulnerability;
         // 12/21 전찬우 · 동시 도발 슬롯별 확인 · AI 검토 시 사용자에게 공유
         // public int Taunt => Array.FindIndex(slots, s => !s.Unit.IsDead && s.TauntUntil >= Round && Round > 0);
-        public bool IsTaunting(int index) => Round > 0 && index >= 0 && index < slots.Length &&
+        public bool IsTaunting(int index) => Knights != null ? index >= 0 && Knights.Fight.Taunter == index : Round > 0 && index >= 0 && index < slots.Length &&
             !slots[index].Unit.IsDead && slots[index].TauntUntil >= Round;
 
         public int Taunt
@@ -94,12 +102,15 @@ namespace OZGL4.Monsters
             this.roll = roll;
             if (slots.Length == 0 || slots.Select(s => s.Unit).Distinct().Count() != slots.Length)
                 throw new ArgumentException("전투 개체 누락 또는 중복");
-            Trees = TreantTurn.Create(slots, this);
+            if (slots.Any(s => s.Unit.KnightFight != null)) return;
+            if (slots.Any(s => s.Unit.FormationSlot != null)) Fish = new FishmanPattern(slots, Conditions);
+            else Trees = TreantTurn.Create(slots, this);
             foreach (var s in slots) s.Unit.Defeated += OnDeath;
         }
 
         public void Dispose()
         {
+            Knights?.Dispose();
             foreach (var s in slots) if (s.Unit) s.Unit.Defeated -= OnDeath;
             pending = null;
         }
@@ -135,7 +146,7 @@ namespace OZGL4.Monsters
         {
             if (Round != 0) throw new InvalidOperationException("이미 시작된 전투입니다.");
             // 팀 전투에서만 조율한다. 독립 실험과 지정 난수 검증은 원래의 추첨 순서를 쓴다.
-            if (roll == null && Trees == null) teamPattern = EncounterTeamPattern.Create(slots, this);
+            if (Knights == null && roll == null && Fish == null && Trees == null) teamPattern = EncounterTeamPattern.Create(slots, this);
             BeginRound();
         }
 
@@ -154,6 +165,12 @@ namespace OZGL4.Monsters
             foreach (var s in slots)
                 if (s.GuardUntil < Round) s.Guard = 0;
 
+            if (Knights != null) return;
+            if (Fish != null)
+            {
+                Fish.Prepare(Round);
+                return;
+            }
             if (teamPattern != null)
                 teamPattern.Prepare(Round);
             else
@@ -262,6 +279,7 @@ namespace OZGL4.Monsters
             if (Boss?.Role(index).IsEcho() == true) damage = 1;
             else if (spare) damage = Math.Min(damage, Math.Max(0, s.Unit.CurrentHp - 1));
             damage = s.Unit.TakeDamage(damage);
+            Fish?.DirectDamage(index, damage);
             Trees?.Hit(index, damage);
             if (!s.Unit.IsDead)
             {
@@ -288,7 +306,8 @@ namespace OZGL4.Monsters
         Step Resolve(MonsterTurnPlanner s)
         {
             // 12/18 전찬우 수정 · 그로기 예고와 실제 행동 동시 취소 · AI 확인 시 사용자에게 변경 안내
-            int index = Array.IndexOf(slots, s);
+            int index = Array.IndexOf(slots,s);
+            if (Fish != null) return Fish.Resolve(index);
             if (Conditions[index].SkipAction) return null;
             if (s.Unit.IsDead || s.Interrupted) return null;
             if (Boss != null && (index > 0 || Boss.ReplacesAction)) return BossStep(index, s);
@@ -302,13 +321,13 @@ namespace OZGL4.Monsters
             return new Step(s, target < 0 ? s.Source.Attack : s.Intent, target, target != s.HealTarget);
         }
 
-        public Step Preview(int index) => Hide(index) ? null : Resolve(slots[index]);
+        public Step Preview(int index) => Knights != null ? Knights.Describe(Knights.Fight.Intent(index)) : Hide(index) ? null : Resolve(slots[index]);
 
         // 가중치를 다시 뽑지 않고 현재 순서대로 남은 공격을 합산한다. 방어도는 수신자가 처리한다.
         // 12월 27일 전찬우 수정 · 모험가의 첫 직격 감소를 예상 피해에도 적용. AI는 사용자에게 변경을 알려 주세요.
         // public int Incoming() => Forecast(-1);
         internal int FirstStrikeReduction;
-        static int AfterCover(int amount, int rate) => amount - (int)((long)amount * rate / 100);
+        internal static int AfterCover(int amount, int rate) => amount - (int)((long)amount * rate / 100);
         public int Incoming() => Forecast(-1);
         public int AttackPreview(int index) => Forecast(index);
 
@@ -319,6 +338,16 @@ namespace OZGL4.Monsters
             // 12월 27일 전찬우 수정 · 미리보기에서 첫 피격 보너스 소모 방지. AI는 사용자에게 변경을 알려 주세요.
             // var projected = effects;
             int cover = FirstStrikeReduction;
+            if (Fish != null)
+            {
+                // 먼저 행동한 멀록이 첫 타 감소를 사용한다. 슬롯 한 곳을 조회해도 같은 순서로 계산한다.
+                return Fish.Forecast(-1, (i, step) =>
+                {
+                    int damage = AfterCover(StrikePower(i,step,effects,Conditions[i].SuppressPower),cover);
+                    cover = 0;
+                    return requested < 0 || requested == i ? damage : 0;
+                });
+            }
             var projected = effects;
             // 12/18 전찬우 · 피해 예고가 실제 봉인 상태를 바꾸지 않도록 복사 · AI 검토 시 사용자에게 공유
             var suppressed = Conditions.Select(c=>c.SuppressPower).ToArray();
@@ -353,12 +382,24 @@ namespace OZGL4.Monsters
         int StrikePower(int i, Step step, MonsterEffectState modifiers, bool suppressed)
         {
             if (suppressed) modifiers.Power = 0;
-            return Conditions[i].Attack(modifiers.Damage(step.Actor.Unit.AttackDamage,step.Action.value,step.Actor.SelfPower));
+            return StrikePower(step, Conditions[i], modifiers);
+        }
+
+        internal static int StrikePower(Step step, MonsterCondition condition, MonsterEffectState modifiers)
+        {
+            return condition.Attack(modifiers.Damage(step.Actor.Unit.AttackDamage,step.Action.value,step.Actor.SelfPower));
         }
 
         public Step Next()
         {
             executing = true;
+            if (Knights != null)
+            {
+                var action = Knights.Fight.Next();
+                if (action == null) cursor = slots.Length;
+                return pending ??= Knights.Describe(action);
+            }
+            if (Fish != null) return pending ??= Fish.Next(ref cursor);
             while (pending == null && cursor < slots.Length)
             {
                 pending = Resolve(slots[cursor]);
@@ -371,9 +412,12 @@ namespace OZGL4.Monsters
         {
             if (ticket == null || ticket != pending) return false;
             pending = null;
+            if (Knights != null) return Knights.Impact(Knights.Fight.Next());
             var s = ticket.Actor;
-            var step = Resolve(s);
-            cursor++;
+            int slot = Fish == null ? cursor : Array.IndexOf(slots, s);
+            if (Fish != null && !Fish.Confirm(slot)) return false;
+            var step = Fish == null ? Resolve(s) : ticket;
+            if (Fish == null) cursor++;
             part = 0;
             if (step == null) return false;
             var a = step.Action;
@@ -381,8 +425,8 @@ namespace OZGL4.Monsters
             s.Unit.ResolvedAction = s.Released ? Key.HeavyAttack : a.key;
             string result;
             // 12/18 전찬우 · 봉인된 적의 다음 자기 강화나 방어 한 번 차단 · AI 검토 시 사용자에게 공유
-            var condition = Conditions[cursor-1];
-            if (step.Move.IsBern()) return ResolveBern(ticket, cursor - 1, condition);
+            var condition = Conditions[slot];
+            if (step.Move.IsBern()) return ResolveBern(ticket, slot, condition);
             if (!step.Strike && condition.SealBuff && a.key is Key.SelfBuff or Key.ReflectBuff or Key.Defend)
             {
                 condition.SealBuff = false;
@@ -390,7 +434,7 @@ namespace OZGL4.Monsters
                 Log?.Invoke("올빼미 가면 · 강화 차단");
                 return true;
             }
-            if (step.Custom) return ApplyMove(ticket, cursor - 1, condition);
+            if (step.Custom) return ApplyMove(ticket, slot, condition);
             if (Boss != null && s.Unit.Grade == MonsterGrade.FinalBoss && a.key == Key.HeavyAttack)
                 Boss.Breath = true;
             if (step.Strike)
@@ -399,14 +443,14 @@ namespace OZGL4.Monsters
                 // int amount = player.TakeHit(effects.Damage(s.Unit.AttackDamage, a.value, s.SelfPower));
                 // 12월 27일 전찬우 수정 · 첫 피격과 서큐버스 약화는 실제 공격 시 한 번만 소모. AI는 사용자에게 변경을 알려 주세요.
                 // int amount = player.TakeHit(StrikePower(cursor-1,step,effects,Conditions[cursor-1].SuppressPower));
-                int strike = AfterCover(StrikePower(cursor-1,step,effects,condition.SuppressPower), FirstStrikeReduction);
+                int strike = AfterCover(StrikePower(slot,step,effects,condition.SuppressPower), FirstStrikeReduction);
                 FirstStrikeReduction = condition.DrainReduction = 0;
                 bool covered = ticket.TreeRole != TreantRole.None && strike > 0 && Hero && Hero.CurrentBlock >= strike;
                 int amount = player.TakeHit(strike);
                 if (covered && amount == 0)
                 {
                     ticket.FullyBlocked = true;
-                    Trees.OnBlock(cursor - 1, ticket);
+                    Trees.OnBlock(slot, ticket);
                     ticket.HealthAtContact = s.Unit.CurrentHp;
                 }
                 // EnemyActed supplies positive HP damage only. Preserve fully absorbed strikes.
@@ -423,7 +467,7 @@ namespace OZGL4.Monsters
                     break;
                 case Key.Defend when TreantTurn.Protects(ticket.TreeRole):
                     // 기존 강화 차단을 통과한 뒤에만 회복한다. 일반 방어(%)와 섞지 않는다.
-                    ticket.RestoredBark = Trees.Raise(cursor - 1);
+                    ticket.RestoredBark = Trees.Raise(slot);
                     result = $"뿌리 방벽 · 보호막 +{ticket.RestoredBark}";
                     break;
                 case Key.Defend:
@@ -476,9 +520,22 @@ namespace OZGL4.Monsters
                     break;
                 default: throw new InvalidOperationException(a.key.ToString());
             }
-            teamPattern?.Observe(cursor - 1, s.Unit.ResolvedAction);
+            teamPattern?.Observe(slot, s.Unit.ResolvedAction);
             Log?.Invoke($"{s.Source.Record.displayName}  {result}");
             return true;
+        }
+
+        internal void RespondToStrike(int index, Func<bool> finished)
+        {
+            if (Fish == null || executing || finished()) return;
+            Fish.PlayerStrike(index, (source, name, amount) =>
+            {
+                int lost = player.TakeHit(amount);
+                if (Fish.Stone(source) && !finished())
+                    slots[source].Unit.NotifyPresentation(Key.Attack, null);
+                Log?.Invoke($"{slots[source].Source.Record.displayName} {name} {amount} / 체력 피해 {lost}");
+                return !finished();
+            });
         }
 
         public void CompleteRound()

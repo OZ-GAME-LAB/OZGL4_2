@@ -23,8 +23,12 @@ namespace OZGL4.Monsters
             _ => throw new ArgumentOutOfRangeException(nameof(type))
         };
 
-        static MonsterRecord Read(DataManager data, int id)
+        static MonsterRecord Read(DataManager data, int id, MonsterUnit unit)
         {
+            if (unit && unit.KnightFight != null && unit.KnightRow.id == id)
+                return unit.KnightRow; // 스폰 시 회차 배율을 한 번 적용한 전투 행
+            if (unit && unit.FormationSlot is { } slot && slot.Record.id == id)
+                return Dungeon.RunMode.ForEncounter(slot.Record);
             if (!data || !data.TryGetMonsterRecord(id, out var row) || row.id != id)
                 throw new InvalidOperationException($"몬스터 {id} DB 누락");
             // 12/22 전찬우 · 회차별 초기 체력·공격력 검증 일치 · AI 검토 시 사용자에게 공유
@@ -33,7 +37,7 @@ namespace OZGL4.Monsters
         }
 
         public MonsterActionSource(DataManager data, int id, MonsterUnit unit)
-            : this(Read(data,id), unit, data.TryGetMonsterAction) => this.data = data;
+            : this(Read(data,id,unit), unit, data.TryGetMonsterAction) => this.data = data;
 
         internal MonsterActionSource(MonsterRecord record, MonsterUnit unit, Lookup lookup)
         {

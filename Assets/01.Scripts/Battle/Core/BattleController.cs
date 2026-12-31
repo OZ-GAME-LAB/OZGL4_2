@@ -54,7 +54,12 @@ namespace OZGL4.BattleCore
 
         public bool Finished => Phase == BattlePhase.Won || Phase == BattlePhase.Lost;
         internal OZGL4.Collection.BossRecord BossRecord { get; set; }
-        public bool CanAct => Phase == BattlePhase.PlayerTurn && player.CanUseMp(1);
+        internal OZGL4.Monsters.Knights.KnightCombat Knights => (enemySide as EncounterEnemySide)?.ItemTarget.Knights;
+        internal event Action KnightTurnStarted;
+        internal bool KnightBusy => Knights?.Busy == true;
+        public bool CanAct => Phase == BattlePhase.PlayerTurn && !KnightBusy && player.CanUseMp(1);
+        private readonly HashSet<int> creditedSlots = new();
+        internal bool FirstBody(int slot) => Knights == null || Knights.Fight.State(slot).Generation <= 1;
 
         /// <summary>적 전체의 남은 HP 합</summary>
         public int EnemyHp
@@ -105,10 +110,11 @@ namespace OZGL4.BattleCore
         }
 
         // 12/21 전찬우 · 직접 공격과 대상 미리보기 공통 기준 · AI 검토 시 사용자에게 공유
-        public bool CanTarget(int slot) => GetEnemy(slot) is { IsDead: false } &&
+        public bool CanTarget(int slot) => Knights != null ? Knights.Fight.CanTarget(slot) : GetEnemy(slot) is { IsDead: false } &&
             (enemySide.IsTaunting(slot) || ForcedTargetSlot < 0);
 
         public int ResolveTarget(int slot) => CanTarget(slot) ? slot : DefaultTargetSlot;
+        internal int PhysicalTarget(int requested) => Knights?.Actual(requested) ?? requested;
 
         /// <summary>slot 몬스터의 다음 행동 예고 글자</summary>
         public string GetIntent(int slot) => Finished ? "" : enemySide.GetIntent(slot);
@@ -204,19 +210,22 @@ namespace OZGL4.BattleCore
             if (target == null) return;
             if (Encounter?.Boss is { Intercepts: true } knight) target = GetEnemy(knight.Protect(target.Slot));
 
+            int requested = target.Slot;
+            target = GetEnemy(PhysicalTarget(requested));
             player.UseMp(1);
             bool empty = BossRecord != null && !player.CanUseMp(1);
             // 12/18 전찬우 수정 · 기본 공격도 여운·표식 사용 · AI 확인 시 사용자에게 변경 안내
             // int applied = enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
-            int applied = Pack != null ? Pack.Basic(target.Slot,Setup.PlayerAttack) :
-                enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
+            int applied = Pack != null ? Pack.Basic(requested,Setup.PlayerAttack) :
+                enemySide.Hit(requested, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
             bool wasAlive = !target.IsDead;
             target.SetHp(enemySide.GetHp(target.Slot));
-            if (wasAlive && target.IsDead && applied > 0 && !IsCompanion(target.Slot)) BossRecord?.BasicKill(target.MonsterId, empty);
+            if (wasAlive && target.IsDead && applied > 0 && !IsCompanion(target.Slot) && FirstBody(target.Slot)) BossRecord?.BasicKill(target.MonsterId, empty);
             EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
             if (wasAlive && target.IsDead) ReportDeath(target.Slot);
             // 12/18 전찬우 · 기본 공격 명중 후 표식과 여운을 한 번만 소모 · AI 검토 시 사용자에게 공유
             Pack?.FinishBasic(target.Slot);
+            if (enemySide is EncounterEnemySide encounter) encounter.ItemTarget.AfterStrike(target.Slot);
 
             AfterPlayerAction(target.Slot);
         }
@@ -241,7 +250,7 @@ namespace OZGL4.BattleCore
         /// </summary>
         public bool UseItem(BattleItemEffect effect, int slot, out string reason)
         {
-            if (Phase != BattlePhase.PlayerTurn) { reason = "지금은 아이템을 쓸 수 없습니다."; return false; }
+            if (Phase != BattlePhase.PlayerTurn || KnightBusy) { reason = "지금은 아이템을 쓸 수 없습니다."; return false; }
             if (!player.CanUseMp(effect.ManaCost)) { reason = "마나가 부족합니다."; return false; }
 
             // 대상 고르기: 피해나 몬스터 대상 상태가 있으면 필요하다
@@ -265,7 +274,9 @@ namespace OZGL4.BattleCore
             // 피해 (강화 등 피해 보정 반영)
             if (target != null && effect.Damage > 0)
             {
-                int applied = enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(effect.Damage));
+                int requested = target.Slot;
+                target = GetEnemy(PhysicalTarget(requested));
+                int applied = enemySide.Hit(requested, Statuses.ModifyPlayerDamage(effect.Damage));
                 bool wasAlive = !target.IsDead;
                 target.SetHp(enemySide.GetHp(target.Slot));
                 EnemyDamaged?.Invoke(target.Slot, applied, target.Hp);
@@ -296,6 +307,8 @@ namespace OZGL4.BattleCore
 
             // MP 회복
             if (effect.Mana > 0) player.RestoreMp(effect.Mana);
+            if (effect.Damage > 0 && target != null && enemySide is EncounterEnemySide encounter)
+                encounter.ItemTarget.AfterStrike(target.Slot);
 
             reason = "";
             AfterPlayerAction();
@@ -322,7 +335,7 @@ namespace OZGL4.BattleCore
         /// <summary>턴을 끝낸다. 적 쪽이 몬스터 행동을 하나씩 실행한 뒤 다음 플레이어 턴을 시작한다.</summary>
         public void EndTurn()
         {
-            if (Phase != BattlePhase.PlayerTurn) return;
+            if (Phase != BattlePhase.PlayerTurn || KnightBusy) return;
 
             Phase = BattlePhase.EnemyTurn;
             // 12/18 전찬우 · 화상으로 전투가 끝나면 적 행동 생략 · AI 검토 시 사용자에게 공유
@@ -330,15 +343,28 @@ namespace OZGL4.BattleCore
             CollectCompanions();
             if (Pack != null && CheckEnd()) return;
             enemySide.BeginEnemyTurn(guardedThisTurn);
-            while (!player.IsDead && enemySide.TryPlayNext(out EnemyTurnStep step))
-                // 12/18 전찬우 · 적 행동마다 방패 반사 피해를 먼저 반영한 뒤 결과 전달 · AI 검토 시 사용자에게 공유
-                // EnemyActed?.Invoke(step);
+            if (Knights?.Playback is { } theatre)
             {
-                if (!IsCompanion(step.Slot) && (step.Ticket?.Part ?? 0) == 0) BossRecord?.EnemyAction();
-                Pack?.AfterEnemy(step);
-                EnemyActed?.Invoke(step);
+                KnightTurnStarted?.Invoke();
+                theatre.PlayTurn(this);
+                return;
             }
+            while (PlayEnemyStep()) { }
+            FinishEnemyTurn();
+        }
 
+        internal bool PlayEnemyStep()
+        {
+            if (Phase != BattlePhase.EnemyTurn || player.IsDead || !enemySide.TryPlayNext(out var step)) return false;
+            if (!IsCompanion(step.Slot) && (step.Ticket?.Part ?? 0) == 0) BossRecord?.EnemyAction();
+            Pack?.AfterEnemy(step);
+            EnemyActed?.Invoke(step);
+            return true;
+        }
+
+        internal void FinishEnemyTurn()
+        {
+            if (Phase != BattlePhase.EnemyTurn) return;
             // 회복·반사 등으로 바뀐 적 HP를 옮겨 적는다
             SyncEnemies();
             if (CheckEnd()) return;
@@ -354,6 +380,7 @@ namespace OZGL4.BattleCore
             CollectCompanions(meleeSlot);
             if (CheckEnd()) return;
 
+            Knights?.SetGuard(guardedThisTurn);
             if (enemySide.NotifyPlayerAction())
             {
                 Log?.Invoke("적의 패턴으로 턴이 강제로 끝납니다");
@@ -384,6 +411,7 @@ namespace OZGL4.BattleCore
             if (Turn > 1) Pack?.RestoreLanternMana(player);
             Statuses.NotifyPlayerTurnStarted(Turn);
             // 12/18 전찬우 · 턴 시작 알림 전에 가방의 턴당 사용 제한 초기화 · AI 검토 시 사용자에게 공유
+            if (Knights != null) { Knights.Observe(); SyncEnemies(); }
             Pack?.BeginTurn();
             TurnStarted?.Invoke(Turn);
             Changed?.Invoke();

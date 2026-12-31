@@ -132,7 +132,7 @@ namespace OZGL4.BattleCore
         {
             if (amount <= 0 || !Alive(slot)) return;
             int before = TargetHealth(slot);
-            Extra(slot,amount);
+            Extra(slot,amount, Monsters.Knights.Origin.Burn);
             if (TargetHealth(slot) >= before || forge.heat >= 2 || !bag.Items.Any(i => i.Record.id is 11030 or 12010 && !BoundByTree(i))) return;
             forge.heat++;
             if (censer == null || forge.heat == 2 || forge.garnetUsed) return;

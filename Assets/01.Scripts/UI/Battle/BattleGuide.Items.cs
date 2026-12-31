@@ -7,6 +7,18 @@ namespace GameLab.UI
 {
     internal sealed partial class BattleGuide
     {
+        void ReactionRows(BattlePack.Outcome after)
+        {
+            if (after == null) return;
+            if (after.ReactionDamage + after.ReactionBlocked > 0)
+                forecast.Row("즉시 반격", $"방어 -{after.ReactionBlocked}  체력 -{after.ReactionDamage}");
+            if (after.EnemyDamage is int damage)
+            {
+                string cost = after.ManaLoss > 0 ? $"  마나 -{after.ManaLoss}" : "";
+                forecast.Row("이대로 턴 종료", (damage > 0 ? $"체력 -{damage}" : "피해 없음") + cost);
+            }
+        }
+
         void DrawInspection()
         {
             var entry=inspected;
@@ -66,6 +78,7 @@ namespace GameLab.UI
                 (item.Awakened && player.CurrentMp<=0) ||
                 (plan.steps.Count==0 && plan.cost==0) ? -1 : plan.cost;
             forecast.Begin(entry,item,mana,choice:root?root.ItemStyle:ItemTipStyle.C);
+            ReactionRows(projected);
             if(hit?.beat.discount==true && mana>=0)forecast.ManaDiscount(pack.RawMana(item));
             if(projected?.Steps.Count>0)
             {

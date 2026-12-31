@@ -87,6 +87,11 @@ namespace OZGL4.BattleCore
             public int Mp { get; internal set; }
             public int Hp { get; internal set; }
             public int Block { get; internal set; }
+            internal bool SpikeSpent, DirectAttack;
+            internal int? EnemyDamage;
+            internal int ManaLoss;
+            internal int ReactionDamage, ReactionBlocked;
+            internal readonly Monsters.Knights.KnightBattle Knights;
             public int Echo { get; internal set; }
             // public bool? AutoDrink { get; internal set; }
             internal readonly BossTurn Turn;
@@ -106,6 +111,7 @@ namespace OZGL4.BattleCore
                 Targets = targets;
                 Turn = pack.enemies.Boss?.Copy();
                 Trees = pack.enemies.Trees?.Copy(this);
+                Knights = pack.enemies.Knights?.Fight.Fork();
                 Hp = pack.actor.CurrentHp;
                 Mp = pack.actor.CurrentMp;
                 Block = pack.actor.CurrentBlock;
@@ -152,7 +158,7 @@ namespace OZGL4.BattleCore
                 for (int roll = 1; roll <= 3; roll++)
                 {
                     var option = new Outcome(this,weapon,denominator) { StoneRoll = roll };
-                    new BattlePack(this,option).ResolveSteps(item,slot,plan,battle.Turn);
+                    new BattlePack(this,option).ResolvePreview(item,slot,plan);
                     option.CountStone();
                     branches.Add(option);
                     canSkip &= !option.Steps.Any(s => s.Source == plan.Wheel);
@@ -187,6 +193,8 @@ namespace OZGL4.BattleCore
             ranks = live.ranks;
             talent = live.talent;
             coreWeapon = live.coreWeapon;
+            feather = live.feather;
+            silver = live.silver;
             spellSpent = live.spellSpent;
             drained = live.drained;
             recovered = live.recovered;
@@ -226,6 +234,123 @@ namespace OZGL4.BattleCore
             boost = live.boost;
             borrowedPower = live.borrowedPower;
             boosted = live.boosted;
+        }
+
+        void ResolvePreview(BagItem item, int slot, Plan plan)
+        {
+            ResolveSteps(item,slot,plan,battle.Turn);
+            if (enemies.Fish != null && !projection.Finished)
+                projection.EnemyDamage = FishmanDamage(-1);
+            if (enemies.Knights != null && !projection.Finished)
+                projection.EnemyDamage = KnightDamage(-1);
+        }
+
+        // 요청 슬롯은 방어 전 공격력, -1은 지금 턴을 끝냈을 때 실제 체력 손실.
+        // TakeBurn이나 TakeDamage를 호출하지 않아 예고 조회는 횟수를 소모하지 않는다.
+        int KnightDamage(int requested)
+        {
+            var forecast = KnightState.Fork();
+            if (forecast.Phase != Monsters.Knights.Phase.Player) return 0;
+            int hp = projection?.Hp ?? actor.CurrentHp;
+            int block = projection?.Block ?? actor.CurrentBlock;
+            if (adventurer == 2 && coreWeapon && (projection?.Mp ?? actor.CurrentMp) >= 1) block += 5;
+            var burn = new int[forecast.Count];
+            for (int i=0; i<burn.Length; ++i)
+            {
+                var c = Condition(i);
+                forecast.MatchGauge(i,c);
+                burn[i] = MonsterEncounter.ExtraPower(c.Burn,c.Exposed);
+            }
+            for (int i=0; i<burn.Length; ++i)
+                if (burn[i]>0) forecast.Indirect(i,burn[i],Monsters.Knights.Origin.Burn);
+            if (forecast.Phase != Monsters.Knights.Phase.Player) return 0;
+            if (feather != null && Enumerable.Range(0,forecast.Count).Any(i => Monsters.Knights.KnightBattle.Attacks(forecast.Intent(i))))
+                block += feather.Record.value;
+            forecast.Observe(hp,block,projection?.Mp ?? actor.CurrentMp,actor.MaxMp,forecast.Wallet,guarded);
+            int Power(Monsters.Knights.EnemyStep e) => Condition(e.Actor).Attack(e.Power);
+            forecast.ProjectedPower = Power;
+            forecast.BeginEnemy();
+            int power=0;
+            bool reflect=silver;
+            while (forecast.Next() is { } action)
+            {
+                int before = forecast.Block;
+                forecast.Impact(action);
+                if (!Monsters.Knights.KnightBattle.Attacks(action)) continue;
+                int hit=Power(action);
+                if (requested==action.Owner) power+=hit;
+                if (reflect && hit>0 && before>=hit && enemies.Spell(action.Actor))
+                {
+                    reflect=false;
+                    forecast.Indirect(action.Actor,MonsterEncounter.ExtraPower(Math.Min(hit,4),
+                        Condition(action.Actor).Exposed),Monsters.Knights.Origin.Reflect);
+                }
+            }
+            if (projection != null) projection.ManaLoss=Math.Max(0,forecast.ManaLoss-LanternMana);
+            return requested>=0 ? power : hp-forecast.Health;
+        }
+
+        int FishmanDamage(int requested)
+        {
+            var fish = enemies.Fish;
+            int hp = projection?.Hp ?? actor.CurrentHp;
+            int block = projection?.Block ?? actor.CurrentBlock;
+            if (adventurer == 2 && coreWeapon && (projection?.Mp ?? actor.CurrentMp) >= 1)
+                block += 5;
+            bool reflect = silver, firstStrike = true;
+            int loss = 0, power = 0, drain = 0, defeated = -1;
+
+            int Remaining(int i)
+            {
+                var c = Condition(i);
+                int health = projection?.Targets[i].Hp ?? battle.GetEnemy(i).Hp;
+                return health - MonsterEncounter.ExtraPower(c.Burn, c.Exposed);
+            }
+            bool Available(int i) => i != defeated && !Condition(i).SkipAction && Remaining(i) > 0 &&
+                !(projection?.DirectAttack == true && fish.CancelOnAttack(i));
+
+            fish.Project(Available, (i, step) =>
+            {
+                if (loss >= hp) return;
+                if (!step.Strike)
+                {
+                    if (step.Action.key == MonsterActionKey.ManaBurn && !(projection?.Targets[i].Direct > 0))
+                        drain += step.Action.value;
+                    return;
+                }
+                if (firstStrike && feather != null) block += feather.Record.value;
+                int hit = MonsterActionResolver.StrikePower(step, Condition(i), default);
+                if (firstStrike) hit = MonsterActionResolver.AfterCover(hit, enemies.FirstStrikeReduction);
+                firstStrike = false;
+                if (requested == i) power += hit;
+                int blocked = Math.Min(block, hit);
+                block -= blocked;
+                loss += hit - blocked;
+                if (reflect && !fish.Stone(i) && blocked > 0 && blocked == hit && enemies.Spell(i))
+                {
+                    reflect = false;
+                    if (Remaining(i) <= MonsterEncounter.ExtraPower(Math.Min(blocked,4),Condition(i).Exposed))
+                        defeated = i;
+                }
+            });
+            if (projection != null && loss < hp) projection.ManaLoss = Math.Max(0, drain - LanternMana);
+            return requested >= 0 ? power : Math.Min(hp, loss);
+        }
+
+        // 예측 한 갈래 안에서만 첫 가시를 소모한다. 가방 연쇄 중에도 실전 상태는 건드리지 않는다.
+        void ProjectReaction(int slot)
+        {
+            if (projection.Finished) return;
+            projection.DirectAttack = true;
+            enemies.Fish.Respond(slot, Alive, Condition, ref projection.SpikeSpent, (_, _, amount) =>
+            {
+                int blocked = Math.Min(projection.Block, amount);
+                projection.ReactionBlocked += blocked;
+                projection.ReactionDamage += Math.Min(projection.Hp, amount - blocked);
+                projection.Block -= blocked;
+                projection.Hp = Math.Max(0, projection.Hp - (amount - blocked));
+                return projection.Hp > 0;
+            });
         }
 
         void ProjectHit(int slot, int damage)

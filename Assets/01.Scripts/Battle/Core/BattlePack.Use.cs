@@ -177,7 +177,7 @@ namespace OZGL4.BattleCore
         public Plan Preview(BagItem item,int slot)
         {
             var plan=new Plan { owner=this, core=item?.Record.Effect==EffectKey.PulseCore };
-            if (stopped || battle.Phase!=BattlePhase.PlayerTurn || bag.IsExpanding ||
+            if (stopped || battle.KnightBusy || battle.Phase!=BattlePhase.PlayerTurn || bag.IsExpanding ||
                 item==null || bag.Find(item.Uid)!=item) { plan.error="지금은 사용할 수 없어.";return plan; }
             var d=item.Record;
             if (IsBound(item)) { plan.error=BindingHint(item); return plan; }
@@ -226,7 +226,9 @@ namespace OZGL4.BattleCore
                     plan.Options.Max(group=>group.Max(w=>plan.Budget(discount,w).minimum));
                 plan.cost=plan.MayAwaken?Math.Max(minimum,actor.CurrentMp):minimum;
             }
-            if (plan.Valid && (plan.Wheel!=null || plan.steps.Any(NeedsTarget)) && !Alive(battle.ResolveTarget(slot))) plan.error="공격할 대상이 없어.";
+            if (plan.Valid && (plan.Wheel!=null || plan.steps.Any(NeedsTarget)) && !Alive(battle.ResolveTarget(slot)) &&
+                !(enemies.Knights?.IsSoul(slot) == true && battle.CanTarget(slot) &&
+                  (plan.Wheel != null || plan.steps.Any(IsDirect)))) plan.error="공격할 대상이 없어.";
             if (plan.Valid && !actor.CanUseMp(plan.cost)){
                 plan.MissingMana=plan.cost-actor.CurrentMp;
                 plan.error=$"마나가 {plan.MissingMana} 더 필요해.";
@@ -339,10 +341,18 @@ namespace OZGL4.BattleCore
             return first;
         }
 
+        bool IsDirect(BagItem item) => ItemLinks.Direct(item) || item.Record.Effect == EffectKey.Pierce;
+        Monsters.Knights.KnightBattle KnightState => projection?.Knights ?? enemies.Knights?.Fight;
+        Monsters.Knights.Target knightTarget;
+        bool followUp;
+
         bool ResolveSteps(BagItem source, int slot, Plan plan, int turn)
         {
             int used = 0;
             bool threwDice = false;
+            var fight = KnightState;
+            followUp = false;
+            if (fight != null && fight.CanTarget(slot)) knightTarget = fight.Select(slot);
             bool core = source.Record.Effect == EffectKey.PulseCore;
             // 건틀렛이 쓰는 마나를 확정할 때만 추첨을 앞당김. 룰렛 사용 처리는 발동 시점에만
             BagItem rolled=projection?.RolledWeapon;
@@ -375,13 +385,17 @@ namespace OZGL4.BattleCore
                 at++;
                 if (Trees != null && IsBound(node)) continue;
                 bool roll=node==plan.Wheel;
-                // if ((roll || NeedsTarget(node)) && !Alive(slot)) continue;
-                // 코어 전류로 발동하는 장비는 대상이 쓰러졌으면 살아 있는 다음 적을 노린다. 남은 적이 없을 때만 건너뛴다.
-                if ((roll || NeedsTarget(node)) && !Alive(slot))
+                if (roll || NeedsTarget(node))
                 {
-                    int next=core ? NextTarget() : -1;
-                    if (next<0) continue;
-                    slot=next;
+                    bool direct = fight != null && (roll || IsDirect(node));
+                    if (direct ? fight.ResolveTarget(knightTarget, followUp) < 0 : !Alive(slot))
+                    {
+                        // 코어의 다음 장비는 살아 있는 적에게 넘긴다. 막 생긴 영혼은 자동 선택하지 않는다.
+                        int next = core ? NextTarget() : -1;
+                        if (next < 0 || fight != null && !fight.CanTarget(next)) continue;
+                        slot = next;
+                        if (fight != null) knightTarget = fight.Select(slot);
+                    }
                 }
                 // 추가 발동이면 비율을 정한다. 룰렛은 앞에서 뽑은 무기를 그대로 다시 쓴다.
                 var copier=at<plan.copiers.Count ? plan.copiers[at] : null;
@@ -464,6 +478,11 @@ namespace OZGL4.BattleCore
                 {
                     coreWeapon |= core;
                     talent.weaponMana += cost;
+                }
+                if (fight != null)
+                {
+                    if (IsDirect(step)) followUp = true;
+                    for (int i=0; i<fight.Count; i++) fight.MatchGauge(i,Condition(i));
                 }
                 if (projection != null)
                 {

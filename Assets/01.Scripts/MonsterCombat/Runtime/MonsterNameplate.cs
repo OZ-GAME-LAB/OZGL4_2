@@ -43,6 +43,7 @@ namespace OZGL4.Monsters
 
         internal static string Resolve(MonsterUnit unit, DataManager data, int id)
         {
+            if (unit.FormationSlot is { } slot) return slot.Record.displayName;
             var grade = unit.Grade;
             var type = MonsterActionSource.DbType(unit.Type);
             if (data && id > 0 && data.TryGetMonsterRecord(id, out var record) &&

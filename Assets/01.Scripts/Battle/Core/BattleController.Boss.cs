@@ -83,7 +83,9 @@ namespace OZGL4.BattleCore
 
         void ReportDeath(int slot)
         {
-            if (!IsCompanion(slot)) EnemyDied?.Invoke(slot);
+            if (IsCompanion(slot)) return;
+            if (Knights == null || Knights.Fight.State(slot).Credited && creditedSlots.Add(slot))
+                EnemyDied?.Invoke(slot);
         }
     }
 }

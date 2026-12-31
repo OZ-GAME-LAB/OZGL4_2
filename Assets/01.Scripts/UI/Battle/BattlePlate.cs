@@ -346,6 +346,18 @@ namespace GameLab.UI
                     return;
                 }
             }
+            if (source?.ItemTarget.Knights is { } knights)
+            {
+                var knightHint = knights.Hint(enemy.Slot);
+                Intent(step?.Strike == true ? BattleMark.Sword : BattleMark.Unknown, knightHint);
+                if (details) details.Knight(index,knightHint,knights.Fight.State(enemy.Slot));
+                return;
+            }
+            if (source?.ItemTarget.Fish is { } fish && fish.Hint(enemy.Slot) is string hint) {
+                Intent(step?.Strike == true ? BattleMark.Sword : BattleMark.Unknown, hint,
+                    fish.ShowStrikeValue(enemy.Slot) ? source.ItemTarget.PreviewDamage(enemy.Slot).ToString() : "");
+                return;
+            }
             if (step == null)
             {
                 if (source == null && !string.IsNullOrEmpty(amount)) Intent(BattleMark.Sword,"공격",amount);

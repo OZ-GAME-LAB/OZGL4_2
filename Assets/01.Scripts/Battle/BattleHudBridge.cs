@@ -82,7 +82,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
     private bool CanAct() =>
         isActiveAndEnabled && bound != null && bound.Phase == BattlePhase.PlayerTurn &&
-        !IsPlayerActing && !StrikesPending() && (!hud || hud.BossEffects?.Resolving != true) &&
+        !bound.KnightBusy && !IsPlayerActing && !StrikesPending() && (!hud || hud.BossEffects?.Resolving != true) &&
         pendingImpacts.Count == 0 && (!hud || !hud.turnBanner || !hud.turnBanner.ShowingEnemy) &&
         (!uiRoot || (!uiRoot.HasModal && !uiRoot.IsBlocked));
 
@@ -401,6 +401,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     // 적 slot 순서대로 이름표 위치(머리·발)를 만든다. 이름표는 최대 HUD 의 plates 수만큼.
     private void BuildAnchors(BattleController battle)
     {
+#if UNITY_EDITOR
+        hud.SetPracticePlate(battleDemo.FiveSeatPractice ? 5 : battleDemo.FourSeatPractice ? 4 : 3);
+#endif
         int count = Mathf.Min(battle.Enemies.Count, hud.plates.Length);
         anchors = new BattleHud.Anchor[count];
         shownEnemies = new EnemyState[count];
@@ -412,6 +415,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             anchors[i] = new BattleHud.Anchor
             {
                 id = enemy.Slot,
+                knight = battle.Knights != null,
                 head = unit != null ? HeadOf(unit.transform) : null,
                 feet = unit != null ? unit.transform : null,
                 isTargetable = !enemy.IsDead,
@@ -504,13 +508,21 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             if (falling.Contains(enemy.Slot)) continue;
 
             // 쓰러진 몬스터는 이름표를 숨기고 대상에서 뺀다 (머리 위치가 없으면 HUD 가 이름표를 끈다)
-            if (enemy.IsDead)
+            if (bound.Knights != null)
+            {
+                if (!bound.Knights.Visible(i)) anchors[i].head = null;
+                anchors[i].isTargetable = bound.CanTarget(i);
+            }
+            else if (enemy.IsDead)
             {
                 anchors[i].head = null;
                 anchors[i].isTargetable = false;
             }
 
             UiWidget plate = panel.Find("enemy_nameplate_" + i);
+#if UNITY_EDITOR
+            if (i >= 3 && hud && (battleDemo.FourSeatPractice || battleDemo.FiveSeatPractice)) plate = hud.PracticeSlot(i);
+#endif
             if (plate == null) continue;
             SplitIntent(bound.GetIntent(enemy.Slot), out string action, out string amount);
             // 12/21 전찬우 · 피격 예고 카드 정리 · AI 검토 시 사용자에게 공유
@@ -885,7 +897,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     {
         if (bound == null || bound.Phase != BattlePhase.PlayerTurn) return;
         EnemyState enemy = bound.GetEnemy(slot);
-        if (enemy == null || enemy.IsDead) return;
+        if (enemy == null || enemy.IsDead && !bound.CanTarget(slot)) return;
 
         // 12/21 전찬우 · 금지된 대상을 눌러도 현재 도발자 선택 유지 · AI 검토 시 사용자에게 공유
         // int forced = bound.ForcedTargetSlot;
@@ -1036,7 +1048,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         float bestDistance = float.MaxValue;
         foreach (EnemyState enemy in shownEnemies)
         {
-            if (enemy.IsDead) continue;
+            if (enemy.IsDead && !bound.CanTarget(enemy.Slot)) continue;
             OZGL4.Monsters.MonsterUnit unit = battleDemo.Stage.GetUnit(enemy.Slot);
             if (unit == null) continue;
             foreach (Collider body in unit.GetComponentsInChildren<Collider>())

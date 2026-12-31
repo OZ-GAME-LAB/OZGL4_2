@@ -141,6 +141,7 @@ namespace GameLab.UI
             bool wheel=entry.source==plan.Wheel;
             bool varied=relay.Outcomes.Any(o=>o.ManaSpent!=plan.cost);
             forecast.Begin(entry,entry.source,pipe?-1:plan.cost,limit:varied,choice:root?root.ItemStyle:ItemTipStyle.C);
+            if (relay.Outcomes.Count == 1) ReactionRows(relay.Outcomes[0]);
             // 직접 누를 수 없는 룰렛의 발동 방법 안내
             if (battle.Pack.CoreOnly(entry.source)) forecast.Row("맥동 코어로만 발동");
             if (relay.Outcomes.Any(o=>o.TraitDamage>0 || o.TraitStagger>0))

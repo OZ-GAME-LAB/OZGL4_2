@@ -93,9 +93,17 @@ public sealed class EncounterEnemySide : IEnemySide, IEnemyStatusReceiver, IStat
 
     public string GetIntent(int slot)
     {
-        if (GetHp(slot) <= 0) return "";
+        if (encounter.UnitAt(slot) is not { } unit || !unit || (unit.IsDead && encounter.Knights == null)) return "";
 
+        if (encounter.Knights != null) return encounter.Knights.Hint(slot);
         var step = encounter.Preview(slot);
+        if (encounter.Fish is { } fish)
+        {
+            if (encounter.Condition(slot).SkipAction) return "그로기";
+            if (encounter.ActiveEffects(slot).interrupted) return "시전 차단";
+            if (fish.Hint(slot) is string hint)
+                return fish.ShowStrikeValue(slot) ? $"{hint} {encounter.PreviewDamage(slot)}" : hint;
+        }
         if (step == null) return "?";
 
         string name = string.IsNullOrEmpty(step.Action.displayName) ? step.Action.key.ToString() : step.Action.displayName;

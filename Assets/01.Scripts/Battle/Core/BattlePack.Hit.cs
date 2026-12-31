@@ -45,6 +45,7 @@ namespace OZGL4.BattleCore
         {
             var d=item.Record;
             // var hit=new Strike { power=d.value+Math.Max(0,item.Enhancement-1),
+            if (!paid && KnightState != null) slot = KnightState.Redirect(slot);
             int power=InventoryActions.AttackPower(item,mana<0?actor.CurrentMp:mana);
             var hit=new Strike { power=power,
                 pierce=piercing || d.Effect==EffectKey.Pierce,
@@ -129,7 +130,7 @@ namespace OZGL4.BattleCore
                     Condition(slot), hit.ignoreGuard, projection.Turn, Condition(0));
                 hit.damage = Math.Clamp(projection.Turn?.Absorb(slot, hit.beforeShield, false) ??
                     Trees?.Absorb(slot, hit.beforeShield, false) ?? hit.beforeShield,
-                    0, projection.Targets[slot].Hp - (d.id==11020?1:0));
+                    0, Math.Max(0, projection.Targets[slot].Hp - (d.id==11020?1:0)));
             }
             if (hit.power > 0 && CurrentBoss?.Role(slot).IsEcho() == true) hit.damage = 1;
             return hit;
@@ -173,6 +174,12 @@ namespace OZGL4.BattleCore
             var d=item.Record;
             bool plus=item.Enhancement>0;
             // var hit=Predict(item,slot,percent);
+            var fight = KnightState;
+            if (fight != null)
+            {
+                slot = fight.ResolveTarget(knightTarget,followUp);
+                if (slot < 0) throw new InvalidOperationException("기사 타격 대상 만료");
+            }
             int stone = 0;
             if (d.id==11024 && !forge.stones)
             {
@@ -181,6 +188,24 @@ namespace OZGL4.BattleCore
             }
             var hit=Predict(item,slot,percent,cost,manual,core,stone,true);
             int consumedRage = IsBerserker ? hit.furyUsed : Rage(item);
+            int knightPower = 0;
+            if (fight != null)
+            {
+                knightPower = enemies.KnightPower(fight,slot,hit.power,hit.magic,hit.pierce,percent,hit.ignoreGuard,d.id==11020);
+                if (projection != null)
+                {
+                    int hp = fight.State(slot).Hp;
+                    if (!fight.Strike(knightTarget,fight.NextInput,knightPower,followUp:followUp))
+                        throw new InvalidOperationException("기사 예측 대상 만료");
+                    hit.damage = hp - fight.State(slot).Hp;
+                    if (hp == 0) return hit.path;
+                }
+                else if (fight.State(slot).Form == Monsters.Knights.Form.Soul)
+                {
+                    enemies.Knights.Direct(knightTarget,0,followUp);
+                    return hit.path;
+                }
+            }
             // 12/19 전찬우 · 그로기 진입타 제외, 처치와 추첨 구분 · AI 확인 시 사용자에게 변경 안내
             // bool canMine=projection==null && CanMine(item,slot);
             bool canMine=projection==null && MiningTarget(item,slot);
@@ -205,7 +230,9 @@ namespace OZGL4.BattleCore
                 if (guard && !hit.pierce && hit.ignoreGuard < 100 && hit.damage > 0 &&
                     hit.damage < enemies.DirectHit(slot, hit.power, hit.magic, false, percent, true, 100))
                     GuardedStrikeSlot = slot;
-                int applied=enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false,hit.ignoreGuard,weapon:d.category==ItemCategory.Weapon,spare:d.id==11020);
+                int applied = fight == null
+                    ? enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,false,hit.ignoreGuard,weapon:d.category==ItemCategory.Weapon,spare:d.id==11020)
+                    : enemies.Knights.Direct(knightTarget,knightPower,followUp);
                 // 12/19 전찬우 · 실제로 준 피해만 채굴과 처치에 반영 · AI 확인 시 사용자에게 변경 안내
                 hit.damage=applied;
                 if(applied>0 && Record!=null && d.category==ItemCategory.Weapon)
@@ -216,7 +243,7 @@ namespace OZGL4.BattleCore
                         hit.path.gate!=null,maker?0:echo,bag);
                 }
                 battle.ItemDamage(slot,applied);
-                if (applied > 0 && !battle.IsCompanion(slot) && battle.BossRecord != null && battle.GetEnemy(slot) is { IsDead: true } killed)
+                if (applied > 0 && !battle.IsCompanion(slot) && battle.FirstBody(slot) && battle.BossRecord != null && battle.GetEnemy(slot) is { IsDead: true } killed)
                     battle.BossRecord.DirectKill(killed.MonsterId, hit.magic && d.category == ItemCategory.Weapon &&
                         item.Data.AttackStyle == AttackStyle.Magic);
             }
@@ -303,6 +330,11 @@ namespace OZGL4.BattleCore
                 first.Add(item);
             }
             if(d.Effect!=EffectKey.Censer)first.Add(item);
+            if (enemies.Fish != null)
+            {
+                if (projection == null) enemies.AfterStrike(slot);
+                else ProjectReaction(slot);
+            }
             return hit.path;
         }
 
