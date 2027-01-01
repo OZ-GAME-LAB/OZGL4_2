@@ -143,6 +143,7 @@ namespace GameLab.Scenery
                 for (int i = 0; i < surfaces.Length; ++i)
                     dynamicSurfaces[i] = new Surface(surfaces[i], clip.surfaces[i], clip.frames);
                 if (lanterns.Length + shafts.Length > 0) block = new MaterialPropertyBlock();
+                BattleSceneryGlow.Place(this, director.view, ui);
             }
             SetQuiet(ui && ui.reduceMotion);
         }
