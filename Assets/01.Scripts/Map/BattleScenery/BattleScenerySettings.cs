@@ -46,10 +46,11 @@ namespace GameLab.Scenery
                 if (!director.TryGetComponent<ChaTierView>(out var actors)) continue;
                 var binding = director.gameObject.AddComponent<BattleSceneryBinding>();
                 binding.actors = actors;
+                binding.map.director = director;
                 foreach (var session in sessions)
                 {
                     if (!session.combat || session.combat.gameObject != director.gameObject) continue;
-                    binding.map = session.map;
+                    binding.map.route = session.map;
                     break;
                 }
             }

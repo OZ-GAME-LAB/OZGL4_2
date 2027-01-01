@@ -58,6 +58,7 @@ namespace OZGL4.Save
         public int fishmanVersion;
         public int seed;
         public int backdropSeed, backdropCount;
+        public int[] backdropVisits;
 
         // 마지막으로 끝낸 칸. -1 이면 던전 입구
         public int current = -1;
@@ -77,6 +78,7 @@ namespace OZGL4.Save
                 fishmanVersion = data.FishmanVersion,
                 backdropSeed = data.BackdropSeed,
                 backdropCount = data.BackdropCount,
+                backdropVisits = (int[])data.BackdropVisits.Clone(),
                 current = current != null ? index[current] : -1,
                 nodes = all.Select(node => new NodeSave
                 {
@@ -155,6 +157,13 @@ namespace OZGL4.Save
 
             result.BackdropSeed = backdropSeed;
             result.BackdropCount = backdropCount;
+            // 이전 저장에는 종족별 기록이 없다. 기존 진행을 유지하고 각 묶음의 첫 장부터 시작한다.
+            if (backdropVisits != null)
+            {
+                for (int i = 0; i < Math.Min(backdropVisits.Length, result.BackdropVisits.Length); ++i)
+                    if (backdropVisits[i] >= 0 && backdropVisits[i] <= backdropCount)
+                        result.BackdropVisits[i] = backdropVisits[i];
+            }
             data = result;
             position = current >= 0 ? all[current] : null;
             return true;

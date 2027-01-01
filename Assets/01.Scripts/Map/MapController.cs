@@ -71,7 +71,11 @@ namespace Dungeon
             bool nextLoop = RunMode.Endless && RunMode.Loop > 1 && IsOnFinalBoss && previous != null;
             Data = MapGenerator.Generate(useSeed, rules, ResolveMidBossFloor(), storyStart);
             Data.BackdropSeed = nextLoop ? previous.BackdropSeed : Data.Seed;
-            Data.BackdropCount = nextLoop ? previous.BackdropCount : 0;
+            if (nextLoop)
+            {
+                Data.BackdropCount = previous.BackdropCount;
+                previous.BackdropVisits.CopyTo(Data.BackdropVisits, 0);
+            }
             Current = null;
 
             Data.FishmanVersion = OZGL4.Monsters.FishmanRoutes.Version;

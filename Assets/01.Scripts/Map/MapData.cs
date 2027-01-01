@@ -38,6 +38,9 @@ namespace Dungeon
 
 
 
+    // 저장한 전투 배경 횟수의 인덱스다. 새 종족은 끝에 추가한다.
+    internal enum BackdropFamily { Murloc, Knight, Dragon, Treant, Count }
+
     // 지도 전체. Floors[0] = > 1층임
     public class MapData
     {
@@ -48,16 +51,19 @@ namespace Dungeon
         // 회차가 바뀌어도 일반 전투 배경 순서는 한 판 동안 이어진다.
         internal int BackdropSeed;
         internal int BackdropCount;
-        MapNode lastBackdropNode;
+        internal readonly int[] BackdropVisits = new int[(int)BackdropFamily.Count];
+        readonly MapNode[] lastBackdropNodes = new MapNode[(int)BackdropFamily.Count];
 
-        internal int BackdropFor(MapNode node)
+        internal int BackdropFor(MapNode node, BackdropFamily family)
         {
-            if (node != lastBackdropNode)
+            int i = (int)family;
+            if (node != lastBackdropNodes[i])
             {
-                lastBackdropNode = node;
+                lastBackdropNodes[i] = node;
+                BackdropVisits[i]++;
                 BackdropCount++;
             }
-            return BackdropCount - 1;
+            return BackdropVisits[i] - 1;
         }
         public readonly List<List<MapNode>> Floors = new List<List<MapNode>>();
 
