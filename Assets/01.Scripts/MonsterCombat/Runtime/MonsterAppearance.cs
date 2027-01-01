@@ -291,6 +291,14 @@ namespace OZGL4.Monsters
         int hitTrack, hitReserve;
         float hitBlend, hitStop;
 
+        // 연속 찌르기 지원이 확정되면 피격 자세에서 바로 준비 자세로 섞는다.
+        // ResetPose는 블렌드를 건너뛰므로 현재 피격 가중치를 유지하는 전환을 쓴다.
+        internal void RecoverForFishmanVolley()
+        {
+            if (fishMotion && pose == Pose.Hit && !IsGroggy && graph.IsValid())
+                Set(Pose.Idle);
+        }
+
         // 12/25 전찬우 · 첫 반동이 보인 뒤 피격 자세만 잠깐 유지한다. 전투 시계와 종료 시각은 유지한다.
         internal void HoldReaction(float seconds)
         {

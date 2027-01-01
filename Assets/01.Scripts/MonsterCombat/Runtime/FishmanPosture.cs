@@ -210,9 +210,11 @@ namespace OZGL4.Monsters
             path = Vector3.Lerp(path,stride,travelBlend);
             clip = sharedStep.clip;
             time = travelFrame/FishmanArt.FramesPerSecond;
-            float travel = action*travelBlend;
+            // 남은 대기 비중을 직접 더한다. 1 - action을 다시 빼면 반올림으로 이동 비율이 1을 넘어 대기 자세가 중복된다.
+            float idle = 1f - action;
+            float travel = action * travelBlend;
             action -= travel;
-            mix = travel/Mathf.Max(.0001f, 1-action);
+            mix = travel / Mathf.Max(.0001f, idle + travel);
         }
 
         float Elevation(float t)
@@ -313,7 +315,7 @@ namespace OZGL4.Monsters
             var r = face.right;
             head.rotation = Quaternion.AngleAxis((3.6f*focus-4.25f*exhale)*weight,r)
                 * Quaternion.AngleAxis(glance*weight,face.up)*head.rotation;
-            // 회복 원본에 이미 좌우 디딤이 있다. 지지발은 클립 진입과 복귀 때 그대로 둔다.
+            // 시전자는 원래 방향을 유지하고 고개만 작게 따라간다.
         }
 
         internal void Apply(float delta, FishmanArt art, FishmanArt.Take take, float at, Transform tip, FishmanHands hands)

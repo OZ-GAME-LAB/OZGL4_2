@@ -84,7 +84,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
 
     private bool CombatOpen() =>
         isActiveAndEnabled && bound != null && bound.Phase == BattlePhase.PlayerTurn &&
-        !bound.KnightBusy && !StrikesPending() && (!hud || hud.BossEffects?.Resolving != true) &&
+        !bound.KnightBusy && (!hitSource || !hitSource.FishBusy) && !StrikesPending() && (!hud || hud.BossEffects?.Resolving != true) &&
         pendingImpacts.Count == 0 && (!hud || !hud.turnBanner || !hud.turnBanner.ShowingEnemy) &&
         (!uiRoot || (!uiRoot.HasModal && !uiRoot.IsBlocked));
 
@@ -315,9 +315,10 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                 hitSource = presentation;
                 hitSource.CombatAudio = uiRoot;
                 hitSource.EquipmentArt = itemLibrary;
-                hitSource.TreeHealthPresented += ShowTreeHealth;
+                hitSource.MonsterHealthPresented += ShowMonsterHealth;
                 hitSource.StrikeStarting += FaceAttacker;
                 hitSource.HitPresented += PresentHit;
+                hitSource.StanceShown += ShowFishStance;
                 // 12/26 전찬우 · 반격 숫자와 명패는 단검이 닿을 때 함께 표시. AI 검토 시 사용자에게 공유.
                 hitSource.RipostePresented += PresentRiposte;
             }
@@ -374,7 +375,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         {
             hitSource.StrikeStarting -= FaceAttacker;
             hitSource.HitPresented -= PresentHit;
-            hitSource.TreeHealthPresented -= ShowTreeHealth;
+            hitSource.StanceShown -= ShowFishStance;
+            hitSource.MonsterHealthPresented -= ShowMonsterHealth;
             hitSource.RipostePresented -= PresentRiposte;
         }
         if (hitSource)
@@ -689,15 +691,45 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
         else PresentDamage(slot,damage);
     }
 
-    private void ShowTreeHealth(int slot, int change, int hp)
+    private void ShowMonsterHealth(int slot, int change, int hp)
     {
-        if (bound?.Encounter?.Trees == null || !hud || !hud.isActiveAndEnabled) return;
+        if (!hud || !hud.isActiveAndEnabled || bound?.Encounter is not { } encounter ||
+            (encounter.Trees == null && encounter.Fish == null)) return;
         int i = IndexOf(slot);
         if (i < 0) return;
         hud.Guide?.ShowHealth(i, hp);
-        var origin = hud.DamageOrigin(i);
+        var origin = change > 0 && encounter.Fish != null ? FishStatusOrigin(i) : hud.DamageOrigin(i);
         if (change > 0) hud.ShowValue(BattleValue.Heal, change, origin, Minimal);
         else hud.Impact("반동 " + change, origin, new Color32(255, 211, 149, 255), Minimal);
+    }
+
+    private static Color32 StanceTint(bool shield) =>
+        shield ? new Color32(255, 220, 148, 255) : new Color32(151, 235, 224, 255);
+
+    private Vector2 FishStatusOrigin(int index)
+    {
+        var plate = hud.plates[index];
+        var p = plate.anchoredPosition + Vector2.up * (BattleHud.PlateSize(plate).y * .5f + 32f);
+        // 명패 위에 시전 이름을 놓는다. 두 줄로 배치된 명패나 화면 위쪽과 만날 때만 빈칸을 찾는다.
+        if (p.y > -68f) return hud.DamageOrigin(index);
+        var area = new Rect(p.x - 85, p.y - 17, 170, 68);
+        for (int i = 0; i < shownEnemies.Length; i++)
+        {
+            var other = hud.plates[i];
+            if (i == index || !other || !other.gameObject.activeInHierarchy) continue;
+            var size = BattleHud.PlateSize(other);
+            if (area.Overlaps(new Rect(other.anchoredPosition - size * .5f, size))) return hud.DamageOrigin(index);
+        }
+        return p;
+    }
+
+    private void ShowFishStance(int slot)
+    {
+        if (!hud || !hud.isActiveAndEnabled || bound?.Encounter?.Fish is not { } fish || bound.Finished) return;
+        int index = IndexOf(slot);
+        if (index < 0 || (!fish.CanDodge(slot) && !fish.CanParry(slot))) return;
+        if (hud.TryGetComponent<BattleIntentView>(out var details)) details.ShowStance(index, slot);
+        hud.Impact(fish.StanceName(slot), FishStatusOrigin(index), StanceTint(fish.ShieldBearer(slot)), Minimal, hold: .86f);
     }
 
     private void PresentRiposte(int slot,int damage)
@@ -784,6 +816,9 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                 uiRoot.PlayContact(rebound, 1.85f, .12f);
             });
         }
+        // 가시복은 접촉 순간 전용음을 낸다. 가방 표정과 반동만 유지하고 금속음은 겹치지 않는다.
+        else if (bound.Encounter?.Fish?.ReflectingThorns == true && hitSource && hitSource.CombatAudio && hitSource.Tracks(bound))
+            bag.React(BagReaction.Hurt, false);
         else bag.React(BagReaction.Hurt);
     }
 
@@ -1241,6 +1276,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                         committed = match.GetEnemy(slot);
                         impacts?.PrepareAttack(first);
                         PrimeTreeGuard(match, item, slot);
+                        PrimeInterception(match, first, slot);
                         // if (cue) cue.BeginPulse(item, core.pipes, first, playerPresenter);
                         if (cue) cue.BeginPulse(item, core, playerPresenter);
                         return;
@@ -1271,6 +1307,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
             void PrepareSwing()
             {
                 impacts?.PrepareAttack(item);
+                PrimeInterception(match, item, slot);
                 PrimeTreeGuard(match, item, slot);
                 if (cue && ItemLinks.Direct(item))
                 {
@@ -1320,7 +1357,8 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
                     });
                     return;
                 }
-                paid = true;
+                paid = !match.Pack.BrokeMelee;
+                if (!paid && pressedWeapon == item) ClearPress();
                 if (bag && !string.IsNullOrEmpty(feedback)) bag.Say(feedback);
                 // 12/21 전찬우 · 하단 카드 대신 명패와 툴팁 갱신 · AI 검토 시 사용자에게 공유
                 // if (hud && hud.Guide==panelGuide) panelGuide?.Used(item,slot,before);

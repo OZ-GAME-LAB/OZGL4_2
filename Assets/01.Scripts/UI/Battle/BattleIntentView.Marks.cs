@@ -189,10 +189,18 @@ namespace GameLab.UI
                 if (total>0)
                 {
                     int amount=Mathf.Min(total,n.plate.Maximum-n.plate.ShownHp);
-                    if(amount>0)n.Add(BattleMark.Heal,"회복",$"회복 대상  +{amount}","적 턴에 체력을 회복합니다. 행동 전에 대상이 바뀔 수 있습니다.",1);
+                    if(amount>0)n.Add(BattleMark.Heal,"회복",$"회복 대상  +{amount}",
+                        source?.ItemTarget.Fish != null
+                            ? "주술사가 이 적의 체력을 회복합니다.\n먼저 처치하면 회복이 취소됩니다."
+                            : "적 턴에 체력을 회복합니다. 행동 전에 대상이 바뀔 수 있습니다.",1);
                 }
                 var row=n.plate.Rows;
-                row.Effects(n.active.Count,!lastTips,stock!=null);
+                // 강화 가시복이 도발한 동안은 흔적만 보고도 몇 번 더 반격하는지 읽게 한다.
+                int thorns = n.Has(BattleMark.Thorns) && source?.ItemTarget.Fish is {} fish &&
+                    i < battle.Enemies.Count && fish.Elite(battle.Enemies[i].Slot)
+                    ? fish.Points(battle.Enemies[i].Slot) : 0;
+                bool stance = source?.ItemTarget.Fish != null && (n.Has(BattleMark.Shield) || n.Has(BattleMark.Wing));
+                row.Effects(n.active.Count,!lastTips,stock!=null || thorns>0 || stance);
                 var bar=row.Marks;
                 for(int j=0;j<bar.Visible;j++)
                 {
@@ -201,6 +209,10 @@ namespace GameLab.UI
                     if(extra)bar.Draw(j,BattleMark.More,"+"+(n.active.Count-j));
                     else if(e.mark==BattleMark.Escort && stock!=null)
                         bar.Draw(j,e.mark,lastTips ? stock : "호위 "+stock);
+                    else if(e.mark==BattleMark.Thorns && thorns>0 && lastTips)
+                        bar.Draw(j,e.mark,thorns.ToString());
+                    else if(stance && lastTips && e.mark is BattleMark.Shield or BattleMark.Wing)
+                        bar.Draw(j,e.mark,"1");
                     else bar.Draw(j,e.mark,lastTips ? null : e.shortName);
                 }
                 n.moreTitle = n.moreBody = null;

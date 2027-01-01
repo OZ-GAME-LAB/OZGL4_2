@@ -30,6 +30,7 @@ namespace OZGL4.BattleCore
             public int Damage => Before - Hp;
             public int Direct { get; private set; }
             public int Extra => Damage - Direct;
+            internal bool Intercepted;
 
             internal TargetForecast(int hp, MonsterCondition condition)
             {
@@ -87,7 +88,8 @@ namespace OZGL4.BattleCore
             public int Mp { get; internal set; }
             public int Hp { get; internal set; }
             public int Block { get; internal set; }
-            internal bool SpikeSpent, DirectAttack;
+            internal int SpikeSpent;
+            internal bool DirectAttack;
             internal int? EnemyDamage;
             internal int ManaLoss;
             internal int ReactionDamage, ReactionBlocked;
@@ -306,7 +308,8 @@ namespace OZGL4.BattleCore
                 int health = projection?.Targets[i].Hp ?? battle.GetEnemy(i).Hp;
                 return health - MonsterEncounter.ExtraPower(c.Burn, c.Exposed);
             }
-            bool Available(int i) => i != defeated && !Condition(i).SkipAction && Remaining(i) > 0 &&
+            bool Survives(int i) => i != defeated && Remaining(i) > 0;
+            bool Available(int i) => Survives(i) && !Condition(i).SkipAction &&
                 !(projection?.DirectAttack == true && fish.CancelOnAttack(i));
 
             fish.Project(Available, (i, step) =>
@@ -326,19 +329,19 @@ namespace OZGL4.BattleCore
                 int blocked = Math.Min(block, hit);
                 block -= blocked;
                 loss += hit - blocked;
-                if (reflect && !fish.Stone(i) && blocked > 0 && blocked == hit && enemies.Spell(i))
+                if (reflect && blocked > 0 && blocked == hit && enemies.Spell(i) && !fish.Supporting(i, Survives))
                 {
                     reflect = false;
                     if (Remaining(i) <= MonsterEncounter.ExtraPower(Math.Min(blocked,4),Condition(i).Exposed))
                         defeated = i;
                 }
-            });
+            }, Survives);
             if (projection != null && loss < hp) projection.ManaLoss = Math.Max(0, drain - LanternMana);
             return requested >= 0 ? power : Math.Min(hp, loss);
         }
 
         // 예측 한 갈래 안에서만 첫 가시를 소모한다. 가방 연쇄 중에도 실전 상태는 건드리지 않는다.
-        void ProjectReaction(int slot)
+        void ProjectReaction(int slot, FishmanPattern.Contact contact = FishmanPattern.Contact.Hit)
         {
             if (projection.Finished) return;
             projection.DirectAttack = true;
@@ -350,7 +353,7 @@ namespace OZGL4.BattleCore
                 projection.Block -= blocked;
                 projection.Hp = Math.Max(0, projection.Hp - (amount - blocked));
                 return projection.Hp > 0;
-            });
+            }, contact);
         }
 
         void ProjectHit(int slot, int damage)

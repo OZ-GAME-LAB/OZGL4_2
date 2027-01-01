@@ -2246,9 +2246,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterUnit
   type: 2
-  isElite: 1
-  maxHp: 32
-  attackDamage: 8
+  isElite: 0
+  maxHp: 18
+  attackDamage: 5
   visualRoot: {fileID: 5150241237414990410}
   projectileOrigin: {fileID: 7940048588720724705}
   hitPoint: {fileID: 3950900493156066320}
@@ -2340,6 +2340,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.FishmanMotion
   art: {fileID: 11400000, guid: 6ed92723b50052a48882f01f71ccdd9d, type: 2}
+  customPose:
+    weight: 0
+    lift: []
+    windup: []
+    approachArt: {fileID: 0}
+  mendCurrent: {fileID: 0}
+  marshDust: {fileID: 0}
+  wake: {fileID: 2100000, guid: 6191ceb10f7f96d489c1392b51315ad6, type: 2}
+  staff: {fileID: 0}
+  tide: {fileID: 0}
   projectile: {fileID: 6294029309262883796}
   chest: {fileID: 8024313792257310005}
   tip: {fileID: 0}
@@ -2351,9 +2361,19 @@ MonoBehaviour:
   gripHeight: 0.016
   cupWidth: 1
   impactWeight: 1.04
-  castRangeScale: 0.8
+  spearSpan: 0
+  spearDrive: 0
+  tideCast: 0
+  boardBeat: 0
+  shieldDrive: 0
+  slingDrive: 0
   lanceStride: 1
+  castRangeScale: 0.8
   releaseStyle: 1
+  rushWeight: 0
+  stoneTempo: 0
+  rockGrip: {x: 0, y: 0, z: 0}
+  rockSize: 0
 --- !u!1 &2925998796372032331
 GameObject:
   m_ObjectHideFlags: 0
@@ -4763,7 +4783,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &1660330769259440589
 Transform:
   m_ObjectHideFlags: 0
@@ -4774,7 +4794,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.95, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4158460982885046022}

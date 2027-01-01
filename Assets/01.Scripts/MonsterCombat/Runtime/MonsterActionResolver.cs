@@ -460,6 +460,10 @@ namespace OZGL4.Monsters
             }
             else switch (a.key)
             {
+                case Key.SelfBuff when Fish != null:
+                    Fish.CastStance(slot);
+                    result = a.displayName;
+                    break;
                 case Key.SelfBuff:
                 case Key.ReflectBuff:
                     s.Buff(a);
@@ -486,7 +490,8 @@ namespace OZGL4.Monsters
                 case Key.Heal:
                     var ally = slots[step.Target];
                     int healed = ally.Unit.Health.Heal(a.value);
-                    if (ticket.TreeRole != TreantRole.None)
+                    // 실제 회복량과 그 시점의 체력을 함께 보낸다. 회복 빛이 닿을 때까지 명패만 기다린다.
+                    if (ticket.TreeRole != TreantRole.None || Fish != null)
                     {
                         ticket.Mended = healed;
                         ticket.HealthAtContact = ally.Unit.CurrentHp;
@@ -525,13 +530,13 @@ namespace OZGL4.Monsters
             return true;
         }
 
-        internal void RespondToStrike(int index, Func<bool> finished)
+        internal void RespondToStrike(int index, FishmanPattern.Contact contact, Func<bool> finished)
         {
             if (Fish == null || executing || finished()) return;
-            Fish.PlayerStrike(index, (source, name, amount) =>
+            Fish.PlayerStrike(index, contact, (source, name, amount) =>
             {
                 int lost = player.TakeHit(amount);
-                if (Fish.Stone(source) && !finished())
+                if (Fish.Stone(source) || Fish.Parrying)
                     slots[source].Unit.NotifyPresentation(Key.Attack, null);
                 Log?.Invoke($"{slots[source].Source.Record.displayName} {name} {amount} / 체력 피해 {lost}");
                 return !finished();

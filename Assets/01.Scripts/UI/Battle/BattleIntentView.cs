@@ -30,6 +30,7 @@ namespace GameLab.UI
         string shownName;
         Image leather;
         Graphic[] tipLayers;
+        readonly System.Collections.Generic.List<TMP_SubMeshUI> tipLetters = new(3);
         float appearance, resize, oldHeight, exit;
         bool leaving, monsterCard;
         bool bossHints;
@@ -107,8 +108,30 @@ namespace GameLab.UI
                 actions[index] = (hint.Icon, hint.Title, hint.Tip);
         }
 
+        // 적의 연출이 끝나기 전에는 다음 행동을 미리 바꾸지 않고 자세 표식만 연다.
+        internal void ShowStance(int index, int slot)
+        {
+            if (notes == null || (uint)index >= notes.Length || source?.ItemTarget is not { } fight) return;
+            AddStance(notes[index], fight, slot);
+            RefreshMarks();
+        }
+
+        static void AddStance(Notes n, MonsterEncounter fight, int slot)
+        {
+            if (fight.Fish is { } stance && (stance.CanDodge(slot) || stance.CanParry(slot)) &&
+                !(fight.UnitAt(slot).TryGetComponent<FishmanMotion>(out var pose) && pose.ConcealStance))
+            {
+                if (stance.CanParry(slot))
+                    n.Add(BattleMark.Shield, "반격 1", "방패 반격 1회",
+                        $"첫 근접 공격을 쳐내고 연타를 끊습니다.\n창으로 한 번 찔러 피해를 {stance.CounterPower(slot)} 줍니다.\n원거리와 마법은 막지 못합니다.", 0);
+                else
+                    n.Add(BattleMark.Wing, "회피 1", "회피 1회",
+                        "첫 직격을 피합니다. 근접 연타는 여기서 끊깁니다.\n근접 공격을 피하면 물러나는 모험가에게 돌을 던집니다.\n원거리와 마법은 첫 타만 피합니다.", 0);
+            }
+        }
+
         internal void Show(int i, int slot, MonsterActionResolver.Step step,
-            (bool interrupted, int guard, int reflect, int turns) state)
+            (bool interrupted, int guard, int reflect, int turns) state, FishmanTell shoal)
         {
             var n=notes[i];
             var art=hud.symbols;
@@ -134,8 +157,18 @@ namespace GameLab.UI
                 else if(role==TreantRole.Sap) n.Add(BattleMark.Flower,"수액",tree.Mark,tree.Tip,2);
                 else n.Add(fight.Trees.Broken(slot) ? BattleMark.Stop : BattleMark.Power,role==TreantRole.Knuckle ? "주먹" : "손날",tree.Mark,tree.Tip,2);
             }
+            AddStance(n, fight, slot);
             if (fight.Fish?.Thorns(slot) is int thorns && thorns > 0)
-                n.Add(BattleMark.Taunt,"가시","가시 도발",$"첫 직격에 가시 피해 {thorns}을 돌려줍니다.",0);
+            {
+                int left = fight.Fish.Points(slot);
+                if (fight.Fish.Elite(slot))
+                    n.Add(BattleMark.Thorns,$"가시 {left}회",$"가시 반격 {left}회",
+                        $"도발 중이라 이 적만 공격할 수 있습니다.\n직격을 버틸 때마다 가시로 피해 {thorns}을 줍니다.",0);
+                else n.Add(BattleMark.Thorns,"가시 "+thorns,"가시 반격",
+                    $"도발 중이라 이 적만 공격할 수 있습니다.\n첫 직격을 버티면 한 번만 반격합니다. 가시 피해 {thorns}.",0);
+            }
+            else if (source.IsTaunting(slot) && fight.Fish?.Puffer(slot) == true)
+                n.Add(BattleMark.Taunt,"도발","도발","가시 반격은 끝났습니다.\n도발이 남아 있어 이 적만 공격할 수 있습니다.",0);
             else if(source.IsTaunting(slot))
                 n.Add(BattleMark.Taunt,"도발","도발","도발 중인 적만 공격할 수 있습니다." +
                     (actor != null ? Duration(actor.TauntUntil-fight.Round+1) : ""),0);
@@ -174,7 +207,9 @@ namespace GameLab.UI
             if (condition?.SealBuff==true)
                 n.Add(BattleMark.Seal,"차단","강화 차단",fight.Trees?.Role(slot) is TreantRole.Ward or TreantRole.Husk
                     ? "뿌리 방벽의 회복을 막습니다. 이미 세운 방벽은 유지됩니다."
-                    : "동료의 공격력 강화 효과를 받지 못합니다.",2);
+                    : fight.Fish is { } group && (group.ShieldBearer(slot) || group.Elite(slot) && group.Stone(slot))
+                        ? "다음에 자세를 준비할 때 한 번 막습니다. 이미 준비한 자세는 유지됩니다."
+                        : "동료의 공격력 강화 효과를 받지 못합니다.",2);
             if (fight.HasAllyPower(slot))
             {
                 var team=fight.PartyAttack;
@@ -188,11 +223,14 @@ namespace GameLab.UI
             if(condition?.SkipAction==true)actions[i]=(Glyph(BattleMark.Stun),"기절","이번 행동을 쉽니다.");
             else if(slot>0 && turn?.Bern==true && fight.Condition(0).SkipAction)
                 actions[i]=(Glyph(BattleMark.Stop),"행동 불가","베른이 기절해 무기도 이번 행동을 쉽니다.");
+            else if (shoal.Caption != null) actions[i]=(Glyph(shoal.Mark),shoal.Title,shoal.Tip);
             else if(state.interrupted)actions[i]=(art.inspect,"시전 차단","시전 중이던 행동이 취소됐습니다.");
             else if (tree.Intent != null)
                 actions[i] = (source.ItemTarget.Trees.Raising(slot) ? art.shield : source.ItemTarget.Trees.Healing(slot) ? art.heal : art.sword, tree.Intent, tree.Tip);
             else if (BossTell.Read(source.ItemTarget, art, slot, out var tell))
                 actions[i] = (tell.Icon, tell.Title, tell.Tip);
+            else if (source.ItemTarget.Fish != null && source.IntentHidden)
+                actions[i]=(art.inspect,"행동 미공개","이 적의 다음 행동은 알 수 없습니다.");
             else if (source.ItemTarget.Fish is { } fish && fish.Detail(slot) is string detail)
                 actions[i]=(art.inspect,fish.Hint(slot) ?? step?.Action.displayName ?? "대기",detail);
             else if(step==null)actions[i]=(art.inspect,"행동 미공개","이 적의 다음 행동은 알 수 없습니다.");
@@ -526,6 +564,15 @@ namespace GameLab.UI
             }
             foreach (var layer in tipLayers)
                 if (layer) layer.canvasRenderer.SetAlpha(opacity*(layer==body ? fit : 1));
+            // 보조 글꼴은 Bind 이후 문구를 처음 표시할 때 생긴다. 페이드 도중의 알파가 남지 않도록
+            // 제목, 이름, 본문의 보조 글자도 각 원문의 투명도를 그대로 따른다.
+            if (monsterCard && source?.ItemTarget.Fish != null)
+            {
+                tip.GetComponentsInChildren(true, tipLetters);
+                foreach (var letters in tipLetters)
+                    if (letters && letters.textComponent)
+                        letters.canvasRenderer.SetAlpha(letters.textComponent.canvasRenderer.GetAlpha());
+            }
         }
 
         void PlaceTip(int index)

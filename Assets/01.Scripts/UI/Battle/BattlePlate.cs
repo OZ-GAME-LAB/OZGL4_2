@@ -285,7 +285,8 @@ namespace GameLab.UI
             bool hidden = slot==0 && turn?.Hidden == true;
             var step = stun || hidden ? null : source?.PreviewStep(slot);
             var state = source?.ActiveEffects(slot) ?? default;
-            if (details) details.Show(index,slot,step,state);
+            var shoal = stun || hidden ? default : FishmanTell.Read(fight, slot, step, state.interrupted, details);
+            if (details) details.Show(index,slot,step,state,shoal);
             if (stun)
             {
                 Intent(BattleMark.Stun,"기절","","");
@@ -293,7 +294,7 @@ namespace GameLab.UI
             }
             if (state.interrupted)
             {
-                Intent(BattleMark.Stop,"시전 차단","","");
+                Intent(BattleMark.Stop,shoal.Caption ?? "시전 차단","","");
                 return;
             }
             if (phase is BattlePhase.Won or BattlePhase.Lost ||
@@ -337,6 +338,14 @@ namespace GameLab.UI
                     BossIntent(fight, slot, role, tell);
                     return;
                 }
+                if (shoal.Caption != null)
+                {
+                    Intent(shoal.Mark, shoal.Caption, shoal.Amount, shoal.Timing);
+                    if (details && shoal.Mark == BattleMark.Heal && step != null && step.Target >= 0 &&
+                        details.Recipient(step.Target) is { } ally)
+                        details.Healing(index, step.Target, Mathf.Min(step.Action.value, ally.MaxHp - ally.Hp));
+                    return;
+                }
                 if (details && step != null && !step.Strike && step.Action.key == Key.Heal && step.Target >= 0 &&
                     details.Recipient(step.Target) is {} receiver)
                 {
@@ -353,7 +362,7 @@ namespace GameLab.UI
                 if (details) details.Knight(index,knightHint,knights.Fight.State(enemy.Slot));
                 return;
             }
-            if (source?.ItemTarget.Fish is { } fish && fish.Hint(enemy.Slot) is string hint) {
+            if (source?.ItemTarget.Fish is { } fish && !source.IntentHidden && fish.Hint(enemy.Slot) is string hint) {
                 Intent(step?.Strike == true ? BattleMark.Sword : BattleMark.Unknown, hint,
                     fish.ShowStrikeValue(enemy.Slot) ? source.ItemTarget.PreviewDamage(enemy.Slot).ToString() : "");
                 return;

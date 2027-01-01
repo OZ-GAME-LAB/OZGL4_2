@@ -314,6 +314,8 @@ namespace OZGL4.BattleCore
         }
 
         // 12/19 전찬우 · 예측과 실제 사용 순서 및 비용 공유 · AI 확인 시 사용자에게 변경 안내
+        internal bool BrokeMelee { get; private set; }
+        internal bool StrikeEvaded { get; private set; }
         internal int StrikeMana {get;private set;}
         // 마지막 코어 전류가 벽에 닿은 자리. 가방 연출에 쓴다.
         internal IReadOnlyList<ItemLinks.CurrentEnd> CurrentEnds {get;private set;}
@@ -348,6 +350,7 @@ namespace OZGL4.BattleCore
 
         bool ResolveSteps(BagItem source, int slot, Plan plan, int turn)
         {
+            BrokeMelee = StrikeEvaded = false;
             int used = 0;
             bool threwDice = false;
             var fight = KnightState;
@@ -399,6 +402,9 @@ namespace OZGL4.BattleCore
                 }
                 // 추가 발동이면 비율을 정한다. 룰렛은 앞에서 뽑은 무기를 그대로 다시 쓴다.
                 var copier=at<plan.copiers.Count ? plan.copiers[at] : null;
+                // 복제된 같은 근접 타격만 함께 멈춘다. 별개의 장비와 방어, 원거리 후속타는 그대로 실행한다.
+                if (BrokeMelee && copier != null && IsDirect(node) && node.Data.AttackStyle == AttackStyle.Melee) continue;
+                StrikeEvaded = false;
                 copyPower=copier?.Record.value ?? 100;
                 // 화면 연출이 이번 장비의 실제 대상을 따라가도록 알린다.
                 if (projection==null)

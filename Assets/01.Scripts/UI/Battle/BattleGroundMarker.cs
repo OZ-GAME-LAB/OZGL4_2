@@ -14,9 +14,13 @@ namespace GameLab.UI
         static readonly int Onset = Shader.PropertyToID("_Onset");
         Terrain floor;
         Transform unit, facing;
+        FishmanMotion fish;
         TreantGrowth tree;
         Vector3 last;
-        BattleStageSet.MonsterLook look;
+        Vector2 offset;
+        // 카메라 구도용 MonsterLook.radius와 분리한다. 모든 선택 원은 같은 월드 반지름으로 지형에 투영한다.
+        internal const float Radius = .72f;
+        const float Spacing = Radius * 2.4f / Steps;
 
         public BattleGroundMarker(Shader shader)
         {
@@ -42,7 +46,7 @@ namespace GameLab.UI
         public void Bind(Terrain terrain, BattleStageSet.MonsterLook profile)
         {
             floor = terrain;
-            look = profile;
+            offset = profile.offset;
             Reset();
         }
 
@@ -52,6 +56,7 @@ namespace GameLab.UI
             unit = facing = null;
             companion = null;
             tree = null;
+            fish = null;
         }
 
         public void Draw(Camera view, Transform feet)
@@ -62,6 +67,7 @@ namespace GameLab.UI
             {
                 unit = feet;
                 feet.TryGetComponent(out companion);
+                feet.TryGetComponent(out fish);
                 feet.TryGetComponent(out tree);
                 facing = feet.TryGetComponent<MonsterAppearance>(out var body) && body.Facing ? body.Facing : feet;
                 ink.SetFloat(Onset, Time.time);
@@ -89,9 +95,10 @@ namespace GameLab.UI
 
         void UpdateFootprint(bool changed)
         {
-            // 트랜트는 접지된 두 발 사이를 쓴다. 층 공통 보정은 다른 몬스터에만 적용한다.
+            // 접지 기준이 따로 있는 종족에는 층 공통 오프셋을 중복 적용하지 않는다.
             var center = tree ? tree.StanceCenter : companion ? facing.position :
-                facing.position + facing.rotation * new Vector3(look.offset.x, 0, look.offset.y);
+                fish ? fish.StanceCenter :
+                facing.position + facing.rotation * new Vector3(offset.x, 0, offset.y);
             center.y = 0;
             if (changed || (center - last).sqrMagnitude > .0001f) Conform(center);
         }
@@ -99,12 +106,11 @@ namespace GameLab.UI
         void Conform(Vector3 center)
         {
             last = center;
-            float spacing = (companion ? companion.Footprint : look.radius) * 2.4f / Steps;
             float baseY = floor.transform.position.y + .035f;
             for (int z = 0; z < Row; z++)
             for (int x = 0; x < Row; x++)
             {
-                var p = center + new Vector3(x - Steps / 2, 0, z - Steps / 2) * spacing;
+                var p = center + new Vector3(x - Steps / 2, 0, z - Steps / 2) * Spacing;
                 p.y = baseY + floor.SampleHeight(p);
                 vertices[z * Row + x] = p;
             }

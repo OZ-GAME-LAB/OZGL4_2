@@ -23,6 +23,15 @@ public sealed partial class BattleHudBridge
     bool Recording => recording && bound?.Phase == BattlePhase.PlayerTurn;
 
     // 모든 예측 결과에서 대신 막을 때만 목표 앞에 있던 뿌리를 먼저 올린다. 실제 차감은 명중 때 처리한다.
+    void PrimeInterception(BattleController match, BagItem item, int slot)
+    {
+        if (!playerPresenter || !battleDemo || slot < 0 || !ItemLinks.Direct(item) ||
+            match.Encounter?.Fish is not { } plan ||
+            plan.Intercept(slot, item.Data.AttackStyle == AttackStyle.Melee) == FishmanPattern.Contact.Hit) return;
+        var unit = battleDemo.Stage.GetUnit(slot);
+        if (unit && unit.TryGetComponent<FishmanMotion>(out var fish)) fish.Anticipate(playerPresenter);
+    }
+
     void PrimeTreeGuard(BattleController match, BagItem item, int slot)
     {
         if (slot < 0 || match.Encounter?.Trees is not { } trees || !battleDemo) return;
@@ -117,6 +126,7 @@ public sealed partial class BattleHudBridge
         FacePlayerToward(unit.transform);
         if (!playerPresenter.TryPlayItemAttack(bound, slot, onContact, item.Data.AttackStyle, true)) return false;
         impacts?.PrepareAttack(item);
+        PrimeInterception(bound, item, slot);
         return true;
     }
 
@@ -246,6 +256,17 @@ public sealed partial class BattleHudBridge
         aim = bound.Pack.StrikeSlot;
         if (hud.ContactPoint(IndexOf(aim)) is Vector3 point) cue.AimAt(point);
         // 사망한 적도 마지막 접촉은 표시한다. 조준만 했거나 상태만 바꾼 적은 제외한다.
+        if (bound.Pack.StrikeEvaded)
+        {
+            int defender = aim;
+            bool shield = bound.Encounter?.Fish?.ShieldBearer(aim) == true;
+            cue.OnImpact(() =>
+            {
+                if (!hud || !hud.isActiveAndEnabled || !cue || cue.Flushing) return;
+                int index = IndexOf(defender);
+                if (index >= 0) hud.Impact(shield ? "패링" : "회피", FishStatusOrigin(index), StanceTint(shield), Minimal, hold: .57f);
+            });
+        }
         if (absorbed) struckSlots.Add(0);
         if (struckSlots.Count > 0)
         {
@@ -267,6 +288,12 @@ public sealed partial class BattleHudBridge
                 if (!cue || !cue.isActiveAndEnabled || cue.Flushing || impacts == null) return;
                 if (impacts.HasBurst) cue.MarkContact();
                 impacts.Strike(item, targets);
+                // 모험가가 검으로 직접 벤 순간에만 한 번 더한다. 방어와 회피에는 기존 소리만 낸다.
+                int family = item.Record.FamilyId;
+                if (impacts.Adventurer && family is 11001 or 11004 or 11026 or 11027 &&
+                    uiRoot && !uiRoot.HasModal && !uiRoot.IsBlocked &&
+                    Array.Exists(targets, hit => hit.unit && hit.direct && !hit.resisted))
+                    uiRoot.PlayAccent(impacts.Sound("PlainEdge"), .58f * WeaponAudio.ImpactBlend(family));
             });
         }
         else if (item.Record.FamilyId == 11005 && playerPresenter &&
@@ -299,7 +326,9 @@ public sealed partial class BattleHudBridge
                 pendingImpacts[slot] = count+1;
             }
             affected.Clear();
-            cue.OnImpact(() => PresentStep(targets));
+            // 쳐내거나 피한 대상에는 가방의 기본 타격 불빛도 남기지 않는다. 같은 공격의 다른 표적은 그대로 보여 준다.
+            int miss = bound.Pack.StrikeEvaded ? aim : -1;
+            cue.OnImpact(() => PresentStep(targets, miss));
         }
 
         int spent = ItemLinks.Direct(item) ? Mathf.Max(0,echo-bound.Pack.Echo) : 0;
@@ -315,7 +344,7 @@ public sealed partial class BattleHudBridge
         detonated = false;
     }
 
-    void PresentStep((int slot,int stagger)[] targets)
+    void PresentStep((int slot,int stagger)[] targets, int miss)
     {
         foreach (var (slot,stagger) in targets)
         {
@@ -324,7 +353,7 @@ public sealed partial class BattleHudBridge
             else pendingImpacts[slot] = count-1;
             if (!hud || !hud.isActiveAndEnabled) continue;
             int index = IndexOf(slot);
-            if (index<0) continue;
+            if (index<0 || slot == miss) continue;
             hud.Guide?.ShowStagger(index,stagger);
             hud.ItemContact(index);
         }

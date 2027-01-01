@@ -134,10 +134,10 @@ namespace OZGL4.Monsters
         public bool Acted(int slot) => battle.Finished(slot);
         internal FishmanPattern Fish => battle.Fish;
         internal Knights.KnightCombat Knights => battle.Knights;
-        internal void AfterStrike(int slot)
+        internal void AfterStrike(int slot, FishmanPattern.Contact contact = FishmanPattern.Contact.Hit)
         {
             Knights?.SyncGauge();
-            if (phase == Phase.Player && Fish != null) battle.RespondToStrike(slot, () => Finished);
+            if (phase == Phase.Player && Fish != null) battle.RespondToStrike(slot, contact, () => Finished);
         }
 
         // 12/18 전찬우 · 명패용 활성 효과 조회
@@ -160,6 +160,7 @@ namespace OZGL4.Monsters
             //     (ForcedTarget >= 0 && ForcedTarget != slot)) return 0;
             if (phase != Phase.Player || Finished || ForceEndRequested || !battle.CanTarget(slot)) return 0;
             if (Knights != null) slot = Knights.Actual(slot);
+            if (Fish != null && Fish.Intercept(slot, true) != FishmanPattern.Contact.Hit) return 0;
             return Math.Clamp(battle.HitPower(slot, power, false), 0, slots[slot].Unit.CurrentHp);
         }
 

@@ -182,7 +182,11 @@ namespace GameLab.UI
             presentation=source;
             slideFrame=-2;
             Entering=source && bindings is { Length: >0 };
-            if(Entering)ArrivalStarted?.Invoke();
+            if(Entering){
+                // HUD를 끄지 않고 다음 전투에 연결할 때도 이전 전투 문구는 여기까지만 보인다.
+                numbers?.Clear();
+                ArrivalStarted?.Invoke();
+            }
             escort=false;
             carrying?.Reset();
             bagStatus.Carry = null;
@@ -267,8 +271,8 @@ namespace GameLab.UI
                 targetRing.anchoredPosition=new Vector2(p.x,p.y-PlateSize(plates[target]).y*.5f-28.8f);
             }
         }
-        public void Impact(string label,Vector2 origin,Color color,bool minimal){
-            numbers.Show(BattleValue.Status,label,origin,minimal,color);
+        public void Impact(string label,Vector2 origin,Color color,bool minimal,float hold=0){
+            numbers.Show(BattleValue.Status,label,origin,minimal,color,hold:hold);
         }
         internal void ReflectionValue(int damage,Vector2 at,bool minimal)
         {

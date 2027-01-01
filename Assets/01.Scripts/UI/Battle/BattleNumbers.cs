@@ -18,7 +18,7 @@ namespace GameLab.UI
         {
             public TMP_Text label;
             public BattleValue kind;
-            public float time,duration,halfWidth;
+            public float time,duration,halfWidth,hold;
             public bool minimal;
             public Vector2 origin,offset;
             public bool Active=>time<duration;
@@ -109,13 +109,34 @@ namespace GameLab.UI
             return Vector2.zero;
         }
 
-        public void Show(BattleValue kind,string text,Vector2 at,bool minimal,Color tint,float fontSize=0)
+        // 피해량만 뜰 때는 원래 문자열을 그대로 쓴다. 수치가 섞이면 부호와 숫자는 같은 크기로 남긴다.
+        static string FormatWords(string text,ref float size)
+        {
+            bool letters=false, digits=false;
+            foreach(char c in text){
+                if(c=='<')return text;
+                if(char.IsLetter(c))letters=true;
+                if(char.IsDigit(c))digits=true;
+            }
+            if(!letters)return text;
+            int smaller=Mathf.RoundToInt(size*5f/6f);
+            if(!digits){
+                size=smaller;
+                return text;
+            }
+            return System.Text.RegularExpressions.Regex.Replace(text,@"\p{L}+(?: +\p{L}+)*",$"<size={smaller}>$0</size>");
+        }
+
+        public void Show(BattleValue kind,string text,Vector2 at,bool minimal,Color tint,float fontSize=0,float hold=0)
         {
             if(string.IsNullOrEmpty(text))return;
             var e=Rent();
             e.kind=kind;e.origin=at;e.minimal=minimal;
             e.time=0;
+            if(kind==BattleValue.Status && hold==0)hold=.57f;
+            e.hold=hold;
             e.duration=kind switch {BattleValue.Heal or BattleValue.Mana=>1f,BattleValue.Damage=>.78f,_=>.72f};
+            e.duration+=hold;
             Color high=kind switch {
                 BattleValue.Heal=>new Color32(209,255,229,255), BattleValue.Block=>new Color32(245,248,255,255),
                 BattleValue.Mana=>new Color32(219,249,255,255), BattleValue.Status=>tint,_=>new Color32(255,246,217,255)};
@@ -124,8 +145,9 @@ namespace GameLab.UI
                 BattleValue.Mana=>new Color32(87,164,255,255),
                 BattleValue.Heal=>new Color32(102,221,165,255),BattleValue.Block=>new Color32(114,184,234,255),_=>tint};
             var label=e.label;
-            // 회복량과 상태 문구는 한 줄 크기로 통일하고 피해 숫자의 강조는 유지한다.
-            label.fontSize=fontSize>0 ? fontSize : kind switch {BattleValue.Damage=>40, BattleValue.Hurt=>36, _=>24};
+            float size=fontSize>0 ? fontSize : kind switch {BattleValue.Damage=>40, BattleValue.Hurt=>36, _=>24};
+            if(kind!=BattleValue.Damage && (kind!=BattleValue.Hurt || fontSize>0))text=FormatWords(text,ref size);
+            label.fontSize=size;
             label.colorGradient=new VertexGradient(high,high,low,low);
             label.text=text;
             label.gameObject.SetActive(true);
@@ -139,7 +161,9 @@ namespace GameLab.UI
 
         static void Draw(Entry e)
         {
-            float r=e.time/e.duration;
+            // 이름을 읽는 동안만 정지한다. 뜨고 사라지는 속도와 다른 피해 숫자의 리듬은 유지한다.
+            float pause=Mathf.Clamp(e.time-.27f,0,e.hold);
+            float r=(e.time-pause)/(e.duration-e.hold);
             bool hit=e.kind==BattleValue.Damage,hurt=e.kind==BattleValue.Hurt,heal=e.kind is BattleValue.Heal or BattleValue.Mana;
             float y=hit||hurt?Rise.Evaluate(r):heal?Mathf.SmoothStep(0,1,r):1-Mathf.Pow(1-r,3);
             float direction=e.offset.x<0?-1:1;

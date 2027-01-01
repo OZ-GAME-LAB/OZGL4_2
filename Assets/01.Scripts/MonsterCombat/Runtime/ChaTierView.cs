@@ -208,11 +208,24 @@ namespace OZGL4.Monsters
                 Cued?.Invoke(cue);
         }
 
+        internal event System.Action<int> StanceShown;
+        internal void RevealStance(int slot) => StanceShown?.Invoke(slot);
         internal event System.Action<PlayerHit> HitPresented;
-        internal event System.Action<int, int, int> TreeHealthPresented;
+        internal event System.Action<int, int, int> MonsterHealthPresented;
         internal event System.Action StrikeStarting; // 12/22 신영준 ·막기 타이밍 추가
         internal GameLab.UI.UiRoot CombatAudio { get; set; }
         internal GameLab.UI.InventoryLibrary EquipmentArt { get; set; }
+        internal bool TracksForStone => Tracks(current) && current.Phase == BattlePhase.PlayerTurn;
+        internal bool FishBusy
+        {
+            get
+            {
+                if (fishPlan == null) return false;
+                foreach (var fish in school)
+                    if (fish && fish.ReactionPending) return true;
+                return false;
+            }
+        }
         internal bool PendingHits => pendingHits > 0;
         MonsterUnit onStage;
         // 전투 판정이 한 프레임에 끝나도 마지막 연타가 남아 있는 적은 예고를 유지한다.
@@ -232,7 +245,7 @@ namespace OZGL4.Monsters
         readonly List<MonsterEntrancePlayer> entrances = new();
         readonly List<FishmanMotion> school = new();
         FishmanPattern fishPlan;
-        int? beforeStone;
+        int? beforeCounter;
         // 12/20 전찬우 · 각 몬스터의 그로기 진입과 회복을 실전 판정에 연결 · AI 검토 시 사용자에게 공유
         readonly List<(MonsterCondition state, System.Action<bool> show)> groggy = new();
         internal System.Action<System.Action> QueueItemContact { get; set; }
@@ -289,9 +302,13 @@ namespace OZGL4.Monsters
             if (current?.Knights != null) current.Knights.Playback = null;
             knights = null;
             if (vitals) vitals.Damaged -= RecordBlock;
-            if (fishPlan != null) fishPlan.CounterStoneStarting -= ReserveStone;
+            if (fishPlan != null)
+            {
+                fishPlan.CounterStoneStarting -= ReserveCounter;
+                fishPlan.CounterSpearStarting -= ReserveCounter;
+            }
             fishPlan = null;
-            beforeStone = null;
+            beforeCounter = null;
             blocked = false;
             signals?.Clear();
             if (bern) bern.Unbind();
@@ -416,7 +433,11 @@ namespace OZGL4.Monsters
                 if (entry != null) entrances.Add(entry);
             }
             if (vitals && school.Count > 0) vitals.Damaged += RecordBlock;
-            if (fishPlan != null) fishPlan.CounterStoneStarting += ReserveStone;
+            if (fishPlan != null)
+            {
+                fishPlan.CounterStoneStarting += ReserveCounter;
+                fishPlan.CounterSpearStarting += ReserveCounter;
+            }
             if (battle.Pack!=null) battle.Pack.RiposteQueued+=QueueRiposte;
             battle.EnemyActed += ShowAttack;
             battle.EnemyDied += ShowDefeat;
@@ -525,6 +546,19 @@ namespace OZGL4.Monsters
                 return;
             }
             var unit = demo.Stage.GetUnit(step.Slot);
+            if (fishPlan != null && unit && !unit.IsDead && step.Ticket is { Mended: > 0, Action: { key: MonsterActionKey.Heal } } mend)
+            {
+                Enqueue(unit, MonsterActionKey.Heal, demo.Stage.GetUnit(mend.Target), 0, mend);
+                return;
+            }
+            if (fishPlan != null && unit && !unit.IsDead && step.Ticket?.Action.key == MonsterActionKey.SelfBuff &&
+                unit.TryGetComponent<FishmanMotion>(out var caster))
+            {
+                if (unit.ResolvedActionBlocked) return;
+                caster.ConcealStance = true;
+                Enqueue(unit, MonsterActionKey.SelfBuff, null, 0, step.Ticket);
+                return;
+            }
             if (unit && step.Ticket is { TreeRole: not TreantRole.None } tree)
             {
                 if (unit.ResolvedActionBlocked) return;
@@ -556,7 +590,7 @@ namespace OZGL4.Monsters
                     Enqueue(unit, key, null, 0);
                     return;
                 }
-                // Attack and Heal already arrive through the hit or presentation path.
+                // 피해와 회복이 이미 전달된 행동은 중복 재생하지 않는다.
                 if (unit.TryGetComponent<MonsterSpeedProfile>(out var dragonProfile) &&
                     dragonProfile.CastFor(key) is { Reactive: true })
                 {
@@ -586,32 +620,41 @@ namespace OZGL4.Monsters
             Enqueue(unit, MonsterActionKey.Attack, null, step.PlayerDamage);
         }
 
-        void ReserveStone(int damage)
+        void ReserveCounter(int damage)
         {
-            // 패배로 즉시 종료되는 공격에는 후속 투척이 없다.
+            // 마지막 일격도 반격이 실제로 닿을 때까지 피격과 쓰러짐 표시를 함께 보류한다.
             if (QueueItemContact == null || !Tracks(current) || current.Phase != BattlePhase.PlayerTurn ||
-                damage <= 0 || damage >= vitals.CurrentHp + vitals.CurrentBlock) return;
-            beforeStone = vitals.CurrentHp;
+                damage <= 0) return;
+            beforeCounter = vitals.CurrentHp;
             pendingHits++;
         }
 
         void QueueAction(MonsterUnit unit, MonsterActionKey action, MonsterUnit recipient)
         {
-            // 전투 수치는 가방이 한 번 확정한다. 검이 닿으면 돌을 던지고, 돌이 닿으면 그 결과를 표시한다.
+            // 전투 수치는 가방이 한 번 확정한다. 방패 접촉과 창끝 적중, 회피와 복귀 투척의 시점은 각각 따로 잡는다.
             if (action == MonsterActionKey.Attack && unit.FormationSlot != null && current?.Phase == BattlePhase.PlayerTurn)
             {
                 var owner = current;
-                PlayerHit? result = beforeStone is int hp ? new PlayerHit(vitals, hp - vitals.CurrentHp, unit, blocked, current?.Pack?.Fury ?? 0) : null;
-                beforeStone = null;
+                PlayerHit? result = beforeCounter is int hp ? new PlayerHit(vitals, hp - vitals.CurrentHp, unit, blocked, current?.Pack?.Fury ?? 0) : null;
+                beforeCounter = null;
                 blocked = false;
-                void Throw()
+                bool parry = fishPlan?.Parrying == true;
+                void ShowResult()
+                {
+                    if (current == owner && result is PlayerHit hit) Present(hit);
+                }
+                void Respond()
                 {
                     if (owner != current) return;
-                    if (unit && !unit.IsDead) QueueMotion(unit, action, recipient, result);
-                    else if (result is PlayerHit hit) Present(hit);
+                    if (unit && !unit.IsDead)
+                    {
+                        if (!parry) { QueueMotion(unit, action, recipient, result); return; }
+                        if (unit.TryGetComponent<FishmanMotion>(out var guard) && guard.Riposte(ShowResult)) return;
+                    }
+                    ShowResult();
                 }
-                if (QueueItemContact != null) QueueItemContact(Throw);
-                else Throw();
+                if (QueueItemContact != null) QueueItemContact(Respond);
+                else Respond();
                 return;
             }
             Enqueue(unit, action, recipient, 0);
@@ -883,11 +926,80 @@ namespace OZGL4.Monsters
             return null;
         }
 
-        bool PairedStrike(MonsterUnit unit)
+        int StabCount(MonsterUnit unit)
         {
+            int count = 1;
             foreach (var next in attacks)
-                if (next.unit == unit) return next.action == MonsterActionKey.Attack;
-            return false;
+            {
+                if (next.action != MonsterActionKey.Attack) break;
+                if (next.unit == unit) count++;
+                else if (!next.unit || !next.unit.TryGetComponent<FishmanMotion>(out var other) ||
+                         fishPlan?.Stone(other.Slot) != true) break;
+            }
+            return count;
+        }
+
+        // 찌르기와 돌팔매는 각자의 원본 클립으로 전진한다. 투척 준비는 창을 뻗을 때 시작하고 돌은 찌른 뒤에 손을 떠난다.
+        // 이미 판정된 체력·방어도는 화면에서 피격 순서가 바뀌더라도 앞뒤로 튀지 않게 확정 순서대로 표시한다.
+        IEnumerator PlayVolley(FishmanMotion spear, FishmanMotion sling, PlayerHit first)
+        {
+            var thrower = attacks.Peek().unit;
+            // 창이 준비하는 동안 돌팔매가 피격에서 복귀해야 첫 돌부터 실제로 날아간다.
+            if (thrower && thrower.TryGetComponent<MonsterAppearance>(out var supportView))
+                supportView.RecoverForFishmanVolley();
+            var hits = new List<PlayerHit> { first };
+            foreach (var item in attacks)
+            {
+                if (!item.mark || item.action != MonsterActionKey.Attack || item.hit is not PlayerHit hit ||
+                    item.unit != (hits.Count % 2 == 1 ? thrower : first.attacker)) break;
+                hits.Add(hit);
+            }
+            var landed = new bool[hits.Count];
+            int shown = 0, nextStab = 0, nextRock = 1;
+            void Land(int index)
+            {
+                if (landed[index]) return;
+                landed[index] = true;
+                while (shown < hits.Count && landed[shown])
+                {
+                    // 직전 찌르기의 방어 반격을 다음 타격에 중복해서 연결하지 않는다.
+                    if (counterSlot >= 0)
+                    {
+                        CounterContact();
+                        ReleaseRiposte();
+                    }
+                    Contact();
+                    if (++shown == hits.Count || current == null) break;
+                    activeHit = attacks.Dequeue().hit;
+                    StrikeStarting?.Invoke();
+                }
+            }
+
+            void Advance(FishmanMotion actor, ref int cursor, bool stone)
+            {
+                // 모션을 생략하거나 중간에 끊은 공격도 표시를 한 번만 마친다.
+                if (cursor >= 2 && !landed[cursor - 2])
+                {
+                    if (actor && actor.isActiveAndEnabled && actor.Waiting) return;
+                    Land(cursor - 2);
+                }
+                if (cursor >= hits.Count || current == null) return;
+                if (stone && !landed[cursor - 1] && (cursor >= nextStab || !spear || !spear.Extending)) return;
+                int index = cursor;
+                if (actor && actor.isActiveAndEnabled && actor.Playing &&
+                    !(stone ? actor.NextStoneReady : actor.PairPending)) return;
+                cursor += 2;
+                if (!actor || !actor.isActiveAndEnabled) { Land(index); return; }
+                int count = stone ? 1 : (hits.Count - index + 1) / 2;
+                actor.Begin(MonsterActionKey.Attack, null, count, hits[index].guarded, () => Land(index), stone);
+            }
+
+            while (current != null && shown < hits.Count)
+            {
+                Advance(spear, ref nextStab, false);
+                Advance(sling, ref nextRock, true);
+                yield return null;
+            }
         }
 
         bool FinishingFish()
@@ -993,9 +1105,9 @@ namespace OZGL4.Monsters
                         {
                             Contact();
                             if (ticket.Fracture > 0)
-                                TreeHealthPresented?.Invoke(tree.Slot, -ticket.Fracture, ticket.HealthAtContact);
+                                MonsterHealthPresented?.Invoke(tree.Slot, -ticket.Fracture, ticket.HealthAtContact);
                             else if (ticket.Mended > 0)
-                                TreeHealthPresented?.Invoke(ticket.Target, ticket.Mended, ticket.HealthAtContact);
+                                MonsterHealthPresented?.Invoke(ticket.Target, ticket.Mended, ticket.HealthAtContact);
                         });
                         while ((tree && tree.IsMoving) || counterSlot >= 0) yield return null;
                         if (tree && tree.HoldingImpact)
@@ -1010,7 +1122,17 @@ namespace OZGL4.Monsters
                         }
                         continue;
                     }
-                    if (ticket != null)
+                    if (fishPlan != null && action == MonsterActionKey.SelfBuff &&
+                        unit.TryGetComponent<FishmanMotion>(out var caster))
+                    {
+                        // 연타와 지원 공격이 제자리로 돌아온 뒤 지금 순서의 멀록만 준비한다.
+                        while (FinishingFish()) yield return null;
+                        PlayingKey = action;
+                        if (caster) caster.StartStance();
+                        while (FishBusy) yield return null;
+                        continue;
+                    }
+                    if (ticket != null && (fishPlan == null || action != MonsterActionKey.Heal))
                     {
                         if (activeHit.HasValue) StrikeStarting?.Invoke();
                         yield return Perform(unit, view, ticket.Move, ticket);
@@ -1035,8 +1157,20 @@ namespace OZGL4.Monsters
                         // 마나번·도발 준비가 먼저 시작돼도 직전 공격자가 복귀하는 동안은 원을 유지한다.
                         if (mark) markedFish = fish;
                         else if (markedFish == fish) markedFish = null;
-                        fish.Begin(action, recipient, fish.CanPair && PairedStrike(unit), hit?.guarded == true, Contact);
-                        while (fish && fish.Waiting) yield return null;
+                        int strikes = fish.CanPair ? StabCount(unit) : 1;
+                        if (strikes > 1 && mark && hit is PlayerHit lead &&
+                            attacks.Peek() is { mark: true, hit: not null, unit: var nextUnit } &&
+                            nextUnit && nextUnit.TryGetComponent<FishmanMotion>(out var sling) &&
+                            fishPlan?.Stone(sling.Slot) == true)
+                            yield return PlayVolley(fish, sling, lead);
+                        else
+                        {
+                            System.Action contact = Contact;
+                            if (action == MonsterActionKey.Heal && ticket is { Mended: > 0 } heal)
+                                contact = () => MonsterHealthPresented?.Invoke(heal.Target, heal.Mended, heal.HealthAtContact);
+                            fish.Begin(action, recipient, strikes, hit?.guarded == true, contact);
+                            while (fish && fish.Waiting) yield return null;
+                        }
                         continue;
                     }
                     view.TryGetComponent<MonsterSpeedProfile>(out var profile);

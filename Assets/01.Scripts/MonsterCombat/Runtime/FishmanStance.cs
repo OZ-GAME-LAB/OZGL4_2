@@ -4,7 +4,7 @@ using UnityEngine;
 namespace OZGL4.Monsters
 {
     // 부위 크기를 바꿔도 실제 발과 꼬리의 위치를 사용한다. 바닥 높이로 콜라이더를 옮기지 않는다.
-    internal sealed class FishmanStance
+    internal sealed partial class FishmanStance
     {
         readonly ChaTierView stage;
         readonly Transform pivot, hips, spine, left, right, tail;
@@ -13,9 +13,18 @@ namespace OZGL4.Monsters
         readonly float ratio, scale, start;
         readonly List<Vector3> vertices = new();
         FootMesh[] soles;
-        readonly List<(SkinnedMeshRenderer part, int key, float rest, float guard)> inflation = new();
-        float spread;
-        Vector3 leftBase, rightBase;
+        readonly List<(SkinnedMeshRenderer part, int key, float rest, float guard, float inhale)> inflation = new();
+        internal bool Royal;
+        internal float SideFan = 1;
+        float lastFan;
+        float spread, breath, bristle;
+        SkinnedMeshRenderer quills;
+        MaterialPropertyBlock sheen;
+        Color pearl;
+        static readonly int Glint = Shader.PropertyToID("_EmissionColor");
+        int fillIndex, backIndex, sideIndex;
+        Vector3 leftBase, rightBase, hipBase;
+        float hipHeading;
         Quaternion leftBasis, rightBasis;
         Quaternion leftThigh, rightThigh, leftKnee, rightKnee;
         bool hasBase;
@@ -137,6 +146,7 @@ namespace OZGL4.Monsters
                 for (int i=0; i<joints.Length; ++i)
                     joints[i].localRotation = Quaternion.Slerp(lastPose[i],joints[i].localRotation,blend);
                 hips.position = Vector3.Lerp(fromHip,hips.position,blend);
+                if (UseSteps && measured) return;
                 if (rush)
                     hips.position -= pivot.up*(.035f*scale*FishmanMotion.Beat(age,.048f,.150f,.254f));
                 if (shift)
@@ -206,7 +216,7 @@ namespace OZGL4.Monsters
             gear.Clear();
         }
 
-        // 기본 체형은 그대로 두고, 방어 중에만 원본의 배와 연결된 옷, 목주머니와 가시를 펼친다.
+        // 호흡과 방어에 맞춰 배와 옷, 목주머니와 가시가 함께 팽창한다.
         // 발 대신 등과 어깨가 닿는 짧은 구간만 사용한다. 충돌과 복귀는 기존의 몸통 동작이다.
         SkinnedMeshRenderer[] shellParts;
         Transform shellChest, shellHead, shellRight, shellLeft;
@@ -217,7 +227,7 @@ namespace OZGL4.Monsters
         {
             // 전복될 때마다 지면을 바꿀 수 있는 부위만 읽는다.
             var all=model.GetComponentsInChildren<SkinnedMeshRenderer>();
-            shellParts=System.Array.FindAll(all, skin => skin.name is "Body" or "Nails" or "Skirt" or "Spikes");
+            shellParts=System.Array.FindAll(all, skin => skin.name is "Body" or "Nails" or "Skirt" or "Spikes" or "Puffer quills");
             if(shellParts.Length==0) shellParts=all;
             foreach (var bone in model.GetComponentsInChildren<Transform>())
             {
@@ -264,9 +274,16 @@ namespace OZGL4.Monsters
         float lastTuck=float.PositiveInfinity;
         internal Vector3 ShellPad {get;private set;}
         internal float ShellGap {get;private set;}
-        internal void RollShell(float age, float intensity)
+        internal float ShellPitch {get;private set;}
+        internal Vector3 ShellCenter => hips && shellChest
+            ? Vector3.Lerp(hips.position,shellChest.position,.48f) : pivot.position+Vector3.up*.63f;
+        internal void RollShell(float age, float intensity, float brace, float air)
         {
-            if (age<=-44 || age>=21 || !shellChest || !shellHead || !shellRight || !shellLeft || !hips || !shellSample || intensity<=0) return;
+            if (age<=-44 || age>=21 || !shellChest || !shellHead || !shellRight || !shellLeft || !hips || !shellSample || intensity<=0)
+            {
+                Spread(brace, air, .81f * brace);
+                return;
+            }
             var side=pivot.right; var ahead=pivot.forward; var up=Vector3.up;
             float size=Mathf.Abs(pivot.lossyScale.y);
             float Rise(float start, float end) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,age));
@@ -277,7 +294,11 @@ namespace OZGL4.Monsters
             float hit=FishmanMotion.Beat(age,-5,1.5f,7);
             float pitch=438f*arc + 6*FishmanMotion.Beat(age,-.25f,1.6f,5)
                 - 87f*Rise(1.6f,12)+9*Rise(12,21);
-            Spread(Mathf.Clamp01(.66f*fold+.26f*FishmanMotion.Beat(age,-11,0,10)));
+            ShellPitch = pitch * Mathf.Deg2Rad;
+            // 몸을 먼저 말고 부딪히기 직전까지 가시를 세운다. 땅에 내려설 때는 접혀 있다.
+            float swell = Mathf.Clamp01(.66f * fold + .30f * FishmanMotion.Beat(age, -15, 0, 12));
+            float spines = Rise(-20, -4) * (1 - Rise(4, 16));
+            Spread(Mathf.Max(brace, swell), air, Mathf.Max(.81f * brace, spines));
             var origin=hips.position;
             var target=origin+up*size*.091f+ahead*size*.034f;
             var chestAim=(up*.89f+ahead*.46f+side*.067f*FishmanMotion.Beat(age,-7,1,10)).normalized;
@@ -374,6 +395,11 @@ namespace OZGL4.Monsters
             ShellPad=Vector3.Lerp(hips.position,low,.34f);
             ShellPad=new Vector3(ShellPad.x,floor,ShellPad.z);
             ShellGap=arcLift;
+            // 말아 넣은 다리가 몸보다 먼저 바닥을 긁지 않게 회전 궤적 안에서 발을 띄운다.
+            if (UseSteps)
+                arcLift += size * (.148f * FishmanMotion.Beat(age,-37,-31,-24)
+                    + .101f * FishmanMotion.Beat(age,-10,-5.5f,-1)
+                    + .070f * FishmanMotion.Beat(age,4,8,14));
             float correction=floor-bottom+arcLift;
             hips.position+=up*correction;
         }
@@ -392,42 +418,92 @@ namespace OZGL4.Monsters
                 }
             foreach (var part in model.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
+                if (part.name == "Puffer quills" && part.sharedMesh)
+                {
+                    fillIndex = part.sharedMesh.GetBlendShapeIndex("Inflate");
+                    backIndex = part.sharedMesh.GetBlendShapeIndex("Back");
+                    sideIndex = part.sharedMesh.GetBlendShapeIndex("Sides");
+                    if (fillIndex >= 0 && backIndex >= 0 && sideIndex >= 0) quills = part;
+                    if (Royal && quills && part.sharedMaterial && part.sharedMaterial.HasProperty(Glint))
+                    {
+                        sheen = new MaterialPropertyBlock();
+                        pearl = part.sharedMaterial.GetColor(Glint);
+                    }
+                    part.enabled = false;
+                    continue;
+                }
                 if (!part.enabled || !part.sharedMesh) continue;
                 var mesh = part.sharedMesh;
                 for (int i = 0; i < mesh.blendShapeCount; i++)
                 {
                     var key = mesh.GetBlendShapeName(i);
-                    float peak = key[(key.LastIndexOf('_') + 1)..] switch
+                    string shape = key[(key.LastIndexOf('_') + 1)..];
+                    float peak = shape switch
                     {
-                        "BellySizePlus" => 91,
-                        "HeadSpikesPlus" => 84,
-                        "ShoulderSpikesPlus" => 78,
+                        "ShoalFit.Puffer" => Royal ? 99 : 91,
+                        "BellySizePlus" => Royal ? 93 : 85,
+                        "HeadSpikesPlus" => Royal ? 99 : 84,
+                        "ShoulderSpikesPlus" => Royal ? 92 : 78,
                         "ArmSpikesPlus" => 73,
                         "ThroatSize" => 82,
                         "BellySizeMinus" or "HeadSpikesMinus" or "ShoulderSpikesMinus" or "ArmSpikesMinus" => 0,
                         _ => -1
                     };
                     float original = part.GetBlendShapeWeight(i);
-                    if (peak >= 0 && original != peak) inflation.Add((part, i, original, peak));
+                    float rise = shape switch
+                    {
+                        "ShoalFit.Puffer" => 6.5f,
+                        "ThroatSize" => 9,
+                        "BellySizePlus" => 10,
+                        _ => 0
+                    };
+                    if (peak >= 0 && original != peak) inflation.Add((part, i, original, peak, rise));
                 }
             }
             BindShell(model);
         }
 
-        public void Spread(float progress)
+        public void Spread(float progress, float inhale = 0, float spines = 0)
         {
-            if (spread == progress) return;
+            bool fanMoved = SideFan != lastFan;
+            lastFan = SideFan;
+            if (spread == progress && breath == inhale && bristle == spines && !fanMoved) return;
+            bool raising = spread != progress;
             spread = progress;
+            breath = inhale;
             float weight = Mathf.SmoothStep(0, 1, progress);
-            if (crest)
+            if (quills && (raising || bristle != spines || fanMoved))
+            {
+                // 등에서 옆구리 순으로 펴고 닫는다. 밑동은 부풀어 오른 피부와 같은 뼈를 따른다.
+                bool open = spines > 0;
+                if (open || quills.enabled)
+                {
+                    quills.SetBlendShapeWeight(fillIndex, open ? 100 * weight : 0);
+                    float sides = SideFan * Mathf.InverseLerp(.12f, 1, spines);
+                    quills.SetBlendShapeWeight(backIndex, (Royal ? 118 : 100) * spines);
+                    quills.SetBlendShapeWeight(sideIndex, (Royal ? 136 : 100) * sides);
+                    if (sheen != null)
+                    {
+                        // 끝에만 빛이 닿는 원래 발광 지도를 따른다. 두 겹을 세웠을 때 옆 가시가 먼저 보인다.
+                        quills.GetPropertyBlock(sheen);
+                        var edge = Color.Lerp(pearl, new Color(1.49f,3.23f,3.78f,1), .46f*sides);
+                        sheen.SetColor(Glint, edge * (1 + .21f * spines + .47f * sides));
+                        quills.SetPropertyBlock(sheen);
+                    }
+                }
+                if (quills.enabled != open) quills.enabled = open;
+            }
+            bristle = spines;
+            if (crest && raising)
             {
                 var s = crestScale;
                 s.y *= 1 + .19f * weight;
                 crest.localScale = s;
                 crest.localPosition = crestBase + crest.localRotation * Vector3.up * ((crestScale.y - s.y) * crestRoot);
             }
-            foreach (var (part, key, rest, guard) in inflation)
-                if (part) part.SetBlendShapeWeight(key, Mathf.Lerp(rest, guard, weight));
+            foreach (var (part, key, rest, guard, rise) in inflation)
+                if (part && (raising || rise > 0))
+                    part.SetBlendShapeWeight(key, Mathf.Lerp(rest + inhale * rise, guard, weight));
         }
 
         sealed class FootMesh
@@ -491,6 +567,21 @@ namespace OZGL4.Monsters
             start = Time.time - slot * .47f;
         }
 
+        // 첫 대기 자세에 잰 발목과 발끝의 중간을 쓴다. 공격·회피 중에 든 발은 따라가지 않는다.
+        internal Vector3 StanceCenter
+        {
+            get
+            {
+                if (!hasBase) return pivot.position;
+                var ankles = pivot.TransformPoint((leftBase + rightBase) * .5f);
+                if (!measured || scale <= 0f) return ankles;
+                // ReadPads에서 읽은 양발의 평균 길이에서 스킨 배율을 한 번 풀고 절반만 전진한다.
+                var toes = (leadPad.toe + rearPad.toe) * (.25f / scale);
+                toes.y = 0f;
+                return ankles + pivot.rotation * toes;
+            }
+        }
+
         // 등장 끝에서 쓰던 손, 발, 골반을 다음 행동의 기준으로 유지한다.
         void Stand(float weight)
         {
@@ -509,6 +600,8 @@ namespace OZGL4.Monsters
             {
                 leftBase = pivot.InverseTransformPoint(left.position);
                 rightBase = pivot.InverseTransformPoint(right.position);
+                hipBase = pivot.InverseTransformPoint(hips.position);
+                hipHeading = HipHeading();
                 var inverse = Quaternion.Inverse(pivot.rotation);
                 leftBasis = inverse * left.rotation;
                 rightBasis = inverse * right.rotation;
@@ -808,78 +901,22 @@ namespace OZGL4.Monsters
             return Mathf.Max(air, Mathf.Max(heel, sway));
         }
 
-        // 축이 되는 발은 앞꿈치를 중심으로 돌리고, 바깥 발만 한 번 들어 목표 방향으로 옮긴다.
-        float TurnStep(Vector2 timing)
+        float HipHeading()
         {
-            float frame = timing.x;
-            float side = Mathf.Sign(timing.y);
-            bool moveLeft = side < 0;
-            float yaw = Mathf.Clamp(timing.y * .82f, -91, 91);
-            float toward = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.082f, .335f, frame));
-            float home = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.66f, .917f, frame));
-            float progress = toward - home;
-            float step = Mathf.Sin(Mathf.PI * progress);
-            float influence = Mathf.SmoothStep(0, 1, Mathf.Min(frame/.054f,(1-frame)/.063f));
-            // 시작과 끝의 무릎은 원래 접지 방향을 이어받고, 발은 대기 위치에서 시작한다.
-            float tap = FishmanMotion.Beat(frame, .31f, .425f, .555f);
-            float stretch = FishmanMotion.Beat(frame, .49f, .568f, .682f);
-            var normal = pivot.up;
-            var rotation = Quaternion.AngleAxis(yaw*progress, Vector3.up);
-            var stand = moveLeft ? rightBase : leftBase;
-            var lead = moveLeft ? leftBase : rightBase;
-            // 기본형의 앞발가락 지지면. 발목이나 다리 축으로 돌리면 발끝이 쓸린다.
-            var pad = moveLeft ? new Vector3(.061f,-.081f,.232f) : new Vector3(-.006f,-.082f,.238f);
-            var axis = stand + pad;
-            var plantTurn = Quaternion.AngleAxis(-.047f * yaw * progress, Vector3.up);
-            float length = Mathf.InverseLerp(0, 92, Mathf.Abs(yaw));
-            var anchor = axis - rotation * plantTurn * pad;
-            var free = axis + rotation*(lead - axis);
-            free += rotation * Vector3.right * (.041f * side * step);
-            free += (anchor-free)*(.084f*step);
-            float transfer = .19f*step;
-            var center = Vector3.Lerp(free, anchor, .5f+transfer);
-            var pressure = center + rotation * (Vector3.forward*(.05f - .036f * tap + .06f * stretch)
-                + Vector3.right * (.012f + side * (.03f * progress - .032f * tap)));
-            pressure.y += .735f - .06f*progress - .058f*step - .087f*tap + .014f*stretch;
-            var waist = spine ? spine.rotation : Quaternion.identity;
-            hips.position = Vector3.Lerp(hips.position, pivot.TransformPoint(pressure), influence);
-            var hipAxis = Vector3.ProjectOnPlane(right.parent.parent.position-left.parent.parent.position, normal);
-            float facingHips = Vector3.SignedAngle(pivot.right, hipAxis, normal);
-            float hipYaw = 9 + yaw*progress + side*(5*stretch-5*tap);
-            hips.rotation = Quaternion.AngleAxis(Mathf.DeltaAngle(facingHips,hipYaw)*influence,normal) * hips.rotation;
-            if (spine) spine.rotation = waist;
+            var across = right.parent.parent.position - left.parent.parent.position;
+            return Vector3.SignedAngle(pivot.right, Vector3.ProjectOnPlane(across, pivot.up), pivot.up);
+        }
 
-            void PlaceFoot(Transform ankle, bool leftSide)
-            {
-                bool mobile = leftSide == moveLeft;
-                float sign = leftSide ? -1 : 1;
-                var foot = mobile ? free : anchor;
-                float flex = mobile ? step * (-6f + 10f*progress) : step * (2+6*length);
-                var swing = Quaternion.AngleAxis(flex, rotation*Vector3.right);
-                if (mobile) foot.y += (.022f + .034f*length) * step;
-                else
-                {
-                    var toe = rotation * plantTurn * pad;
-                    foot += toe - swing * toe;
-                }
-                var target = pivot.TransformPoint(foot);
-                var rest = leftSide ? leftBasis : rightBasis;
-                var turn = mobile ? Quaternion.AngleAxis(.063f*yaw*progress,Vector3.up) : plantTurn;
-                var footRotation = pivot.rotation * swing * rotation * turn * rest;
-                var thigh = ankle.parent.parent;
-                var startKnee = Vector3.ProjectOnPlane(ankle.parent.position - thigh.position, target - thigh.position);
-                thigh.rotation = Quaternion.Slerp(thigh.rotation,
-                    pivot.rotation * rotation * (leftSide ? leftThigh : rightThigh),influence);
-                ankle.parent.localRotation = Quaternion.Slerp(ankle.parent.localRotation,
-                    leftSide ? leftKnee : rightKnee,influence);
-                var direction = pivot.rotation * rotation * new Vector3(.50f*sign,0,1);
-                if (startKnee.sqrMagnitude > 1e-6f)
-                    direction = Vector3.Slerp(startKnee.normalized, direction, influence);
-                MonsterFooting.Bend(ankle,target,footRotation,direction);
-            }
-            PlaceFoot(left,true);
-            PlaceFoot(right,false);
-            return step;
+        // 양쪽 회복 클립의 골반 선회만 풀고, 웅크렸다 펴는 박자와 척추부터 손끝까지의 동작은 살린다.
+        void HoldRitual(float weight)
+        {
+            if (!hasBase || weight <= 0) return;
+            float yaw = Mathf.DeltaAngle(HipHeading(), hipHeading);
+            hips.rotation = Quaternion.AngleAxis(yaw * weight, pivot.up) * hips.rotation;
+            var p = pivot.InverseTransformPoint(hips.position);
+            var delta = p - hipBase;
+            var center = hipBase + Vector3.Scale(delta, new Vector3(.11f, .39f, .09f));
+            hips.position = pivot.TransformPoint(Vector3.Lerp(p, center, weight));
         }
 
         // 작은 방패를 든 채 내지르는 공격. 앞발이 먼저 착지하고 뒷발이 따라온다.
@@ -993,7 +1030,7 @@ namespace OZGL4.Monsters
             float cross = defense ? 0 : Beat(-43,-32,-13);
             float shield = defense ? Beat(38,72,118) : 0;
             float impact = defense ? 0 : Beat(-15,1,15);
-            float fall = defense ? 0 : Beat(0,10,23);
+            float fall = defense ? 0 : Beat(0,12,25);
             float retreat = defense ? 0 : Beat(12,28,42);
             float land = defense ? 0 : Beat(30,43,65);
             float press = defense ? Beat(22,34,47) : Beat(-19,-6,7);
@@ -1044,18 +1081,18 @@ namespace OZGL4.Monsters
             float w = strength * Ease(76,48);
             if (w <= 0) return 0;
             float set = Ease(-33,-10);
-            float back = Ease(20,46);
+            float back = Ease(25,52);
             float step = set - back;
             float lift = Mathf.Sin(Mathf.PI * step);
             float load = FishmanMotion.Beat(dt,-48,-20,-3);
-            float reach = FishmanMotion.Beat(dt,-20,4,32);
-            float brake = FishmanMotion.Beat(dt,0,13,34);
+            float reach = FishmanMotion.Beat(dt,-20,6,40);
+            float brake = FishmanMotion.Beat(dt,0,16,40);
             float rise = FishmanMotion.Beat(dt,-15,5,25);
             Vector3 front = leftBase + new Vector3(-.047f*step,.126f*lift,.21f*step);
             Vector3 mid = (leftBase+rightBase)*.5f;
             mid.x += .008f + .091f*load - .079f*reach - .028f*brake;
             mid.y += .754f - .095f*load - .06f*reach - .044f*brake + .007f*Mathf.Sin((Time.time-start)*2.35f);
-            mid.z += -.018f - .077f*load + .268f*reach + .073f*brake;
+            mid.z += -.018f - .077f*load + .272f*reach + .126f*brake;
             var shoulder = spine ? spine.rotation : Quaternion.identity;
             hips.position = Vector3.Lerp(hips.position,pivot.TransformPoint(mid),w);
             var axis = Vector3.ProjectOnPlane(right.parent.parent.position-left.parent.parent.position,pivot.up);
@@ -1087,32 +1124,39 @@ namespace OZGL4.Monsters
         float StoneStep(float dt, float strength)
         {
             float Ease(float a,float b) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,dt));
-            float blend = strength * Ease(-30,-23) * Ease(27,19);
+            float blend = strength * Ease(-30,-23) * Ease(27,21.5f);
             if (blend <= 0) return 0;
-            float set = Ease(-22,-6);
-            float recover = Ease(10,24);
+            // 왼손 투구. 원래 오른발이 반 보 뒤라서 왼발을 지나 목표 쪽에 닿을 때까지 내딛는다.
+            float set = Ease(-24,-6);
+            float recover = Ease(14.8f,25.9f);
             float reach = set-recover;
             float swing = Mathf.Sin(Mathf.PI * reach);
-            float gather = FishmanMotion.Beat(dt,-30,-16,1);
-            float strike = FishmanMotion.Beat(dt,-11,4,18);
-            float brake = FishmanMotion.Beat(dt,1,10,23);
+            float gather = FishmanMotion.Beat(dt,-30,-15,-2);
+            float drive = Ease(-15,1) * Ease(23,12);
+            float turn = Ease(-14,-1) * Ease(22.5f,11);
+            float cross = Ease(-3,9) * Ease(23.5f,14.5f);
             float size = Mathf.Abs(scale/pivot.lossyScale.y);
-            var front = rightBase + new Vector3(.037f*reach,.128f*swing,.245f*reach) * size;
+            // 앞발을 내딛는 동안만 무릎을 든다. 뒷발이 지면을 다시 받으면 앞발을 낮게 끌어들인다.
+            float lift = dt < 0 ? .229f*swing : .114f*swing*Ease(15.5f,20);
+            var front = rightBase + new Vector3(-.064f*reach,lift,.923f*reach)*size;
             var center = .5f * (leftBase + front);
-            center.x += size * (-.119f*gather + .084f*strike + .044f*brake);
-            center.y = leftBase.y + size*(.783f - .151f*gather - .105f*brake - .014f*strike);
-            center.z += size*(.042f - .107f*gather + .152f*strike - .041f*brake);
+            center.x += size * (-.137f*gather + .093f*drive + .038f*cross);
+            center.y = leftBase.y + size*(.782f - .137f*gather - .129f*cross - .022f*drive);
+            center.z += size*(.039f - .245f*gather + .146f*drive - .060f*reach + .178f*cross);
             var top = spine ? spine.rotation : Quaternion.identity;
             hips.position = Vector3.Lerp(hips.position,pivot.TransformPoint(center),blend);
             var axis = Vector3.ProjectOnPlane(right.parent.parent.position-left.parent.parent.position,pivot.up);
             float yaw = Vector3.SignedAngle(pivot.right,axis,pivot.up);
-            hips.rotation = Quaternion.AngleAxis(Mathf.DeltaAngle(yaw,-8-21*gather+20*strike)*blend,pivot.up)*hips.rotation;
+            // 골반이 먼저 열리고, 오른발로 체중을 받은 뒤에 뒷발 뒤꿈치가 따라 올라온다.
+            float belt = -8f - 26f*gather + 38f*turn + 7f*cross;
+            hips.rotation = Quaternion.AngleAxis(Mathf.DeltaAngle(yaw,belt)*blend,pivot.up)*hips.rotation;
             if (spine) spine.rotation = top;
-            float allowance = Mathf.Max(KneeRoom(left,pivot.TransformPoint(leftBase)), KneeRoom(right,pivot.TransformPoint(front)));
+            float trail = Ease(-1f,9f)*Ease(18f,12.5f);
+            float allowance = Mathf.Max(KneeRoom(left,pivot.TransformPoint(leftBase + size*trail*new Vector3(0,.088f,.047f))), KneeRoom(right,pivot.TransformPoint(front)));
             hips.position -= pivot.up * allowance * blend;
             Plant(left,leftBase,true);
             Plant(right,front,false);
-            if (strike > 0) Roll(left,19*strike*blend,0,0,-.56f,1);
+            if (turn > 0 || trail > 0) Roll(left,(17f*turn+14f*trail)*blend,.110f*trail*blend,.017f*trail*blend,-.56f,1);
             return swing*blend;
             void Plant(Transform foot, Vector3 goal, bool a)
             {
@@ -1166,7 +1210,7 @@ namespace OZGL4.Monsters
         }
 
         internal bool Place(SkinnedMeshRenderer[] skins, Mesh sample, Vector3 offset,
-            float idle, MonsterFooting.ActionIK feet, Vector3 load, float lean, Transform released, Vector2 support, Vector2? step, float cast, float raiseHeel, Vector2? bash, Vector2? turning, bool shield, float guardFrame, float pitchFrame, float slingWeight, float harpoonGap, Vector2? throwing, Vector2? puffer)
+            float idle, MonsterFooting.ActionIK feet, Vector3 load, float lean, Transform released, Vector2 support, Vector2? step, float cast, float raiseHeel, Vector2? bash, bool healing, bool shield, float guardFrame, float pitchFrame, float slingWeight, float harpoonGap, Vector2? throwing, Vector2? puffer)
         {
             if (!left || !right || skins == null || skins.Length == 0) return false;
             if (puffer.HasValue) shellSample = sample;
@@ -1179,6 +1223,8 @@ namespace OZGL4.Monsters
             }
 
             Stand(idle);
+            ReadPads(sample);
+            if (healing) HoldRitual(1 - idle);
             if (step.HasValue && harpoonGap >= 0)
             {
                 float firstOffset = step.Value.x;
@@ -1309,13 +1355,6 @@ namespace OZGL4.Monsters
                 support *= shield ? 0 : Mathf.Max(Mathf.SmoothStep(1, 0, (bash.Value.x + 35) / 9),
                     Mathf.SmoothStep(0, 1, (bash.Value.x - 42) / 18));
             }
-            if (turning.HasValue)
-            {
-                // 원본 클립의 두 번씩 딛는 하체는 아래 한 발 선회로 대체하고 이중 접지를 피한다.
-                feet?.Reset();
-                feet = null;
-                support = Vector2.zero;
-            }
             if (puffer.HasValue)
             {
                 feet?.Reset();
@@ -1324,7 +1363,7 @@ namespace OZGL4.Monsters
             }
             bool pivoting = !Mathf.Approximately(support.x, support.y);
             if (pivoting) feet?.Apply(Time.deltaTime, offset);
-            Brace(support, cast);
+            Brace(support, healing ? 1f : cast);
             if (!pivoting)
             {
                 if (support.x >= .999f) feet?.Reset();
@@ -1353,7 +1392,6 @@ namespace OZGL4.Monsters
 
             if (bash.HasValue && hasBase)
                 swing = DriveStep(bash.Value, out glide, shield);
-            if (turning.HasValue && hasBase) swing = TurnStep(turning.Value);
             if (guardFrame >= 0 && hasBase) swing = GuardStep(guardFrame);
             if (pitchFrame > -48 && hasBase) swing = StoneStep(pitchFrame, slingWeight);
             if (throwing.HasValue && hasBase) swing = JavelinStep(throwing.Value.x,throwing.Value.y);

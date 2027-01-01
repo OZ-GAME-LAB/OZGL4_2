@@ -9,13 +9,15 @@ namespace OZGL4.Monsters
     [DefaultExecutionOrder(80)]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(MonsterAppearance))]
-    public sealed class FishmanMotion : MonoBehaviour
+    public sealed partial class FishmanMotion : MonoBehaviour
     {
         [SerializeField] FishmanArt art;
         [SerializeField] FishmanPosture customPose;
         FishmanPosture activePose;
         [SerializeField] Material mendCurrent;
         [SerializeField] Material marshDust;
+        [SerializeField] Material wake;
+        [SerializeField] Transform staff;
         [SerializeField] FishmanTide tide;
         Camera tideCamera;
         [SerializeField] Transform projectile, chest, tip;
@@ -35,7 +37,7 @@ namespace OZGL4.Monsters
         [SerializeField, Range(0, .85f)] float spearDrive;
         [Tooltip("물방울을 두 손에 모아 밀어내는 자세와 뒷발의 체중 이동량입니다.")]
         [SerializeField, Range(0, 1)] float tideCast;
-        [Tooltip("작은 판자를 두드리고 동료에게 손을 여는 동작과 직격 시의 보폭입니다.")]
+        [Tooltip("동료에게 치유의 물길을 보내는 팔 동작과 몸의 회전량입니다.")]
         [SerializeField, Range(0, 1)] float boardBeat;
         [Tooltip("방패를 세울 때의 몸 지지와 밀어붙인 다음의 회수 동작입니다.")]
         [SerializeField, Range(0, 1)] float shieldDrive;
@@ -51,7 +53,28 @@ namespace OZGL4.Monsters
         bool Javelin => lanceStride > 0 && style == Move.Spear;
         [Tooltip("돌 던지기 준비는 살리고 뿌리는 순간과 돌의 비행만 가속한다.")]
         [SerializeField,Range(0,1)] float stoneTempo;
+        // 60Hz 원본 동작 기준. 0은 손을 펴는 순간이고 -15는 무릎을 들고 어깨를 감는 시점이다.
+        static readonly AnimationCurve PitchSpeed = new(
+            new Keyframe(-30, 1.18f), new Keyframe(-16, 1.06f), new Keyframe(-10, 1.58f),
+            new Keyframe(-3, 2.44f), new Keyframe(4, 1.92f), new Keyframe(12, 1.44f),
+            new Keyframe(19, .89f), new Keyframe(27, 1.21f));
+        // 연속 지원은 짧게 감아서 던진다. 창이 몇 번 찌르든 투척자의 박자는 일정하다.
+        static readonly AnimationCurve VolleySpeed = new(
+            new Keyframe(-30, 2.87f), new Keyframe(-16, 2.47f), new Keyframe(-10, 3.29f),
+            new Keyframe(-3, 5.04f), new Keyframe(4, 3.94f), new Keyframe(12, 3.07f),
+            new Keyframe(19, 2.52f), new Keyframe(27, 2.94f));
+        bool volley;
+
+        // 가로는 타격 사이의 시간, 세로는 원본 클립 진행률. 접선이 구간별 재생 배율이다.
+        // 접촉 후 버티고 창을 거두면서 가속한다. 팔꿈치를 접는 순간 감속했다가 다시 찌른다.
+        static readonly AnimationCurve ThrustCycle = new(
+            new Keyframe(0, 0, .47f, .47f), new Keyframe(.115f, .05f, .55f, .55f),
+            new Keyframe(.37f, .332f, 1.38f, 1.38f), new Keyframe(.68f, .655f, .80f, .80f),
+            new Keyframe(.89f, .91f, 1.39f, 1.39f), new Keyframe(1, 1, .43f, .43f));
+        float cycleAge;
         bool Slinging => slingDrive > 0 && style == Move.Stone;
+        [Tooltip("돌팔매의 양팔 길이입니다. 손과 돌은 원래 크기를 유지합니다.")]
+        [SerializeField, Range(1, 1.25f)] float armReach = 1;
         // Prop은 원본 동작에 묶여 있다. 그립은 부모 손잡이 좌표계, 크기는 원본 메시의 배수다.
         [SerializeField] Vector3 rockGrip;
         [SerializeField, Min(0)] float rockSize;
@@ -59,7 +82,8 @@ namespace OZGL4.Monsters
         void SeatRock()
         {
             if (!projectile || rockSize <= 0) return;
-            projectile.localPosition = rockGrip;
+            // weapon_left가 이미 손바닥 안에 있으므로 예전 돌의 추가 오프셋은 절반만 쓴다.
+            projectile.localPosition = rockGrip * .48f;
             projectile.localScale = Vector3.one * rockSize;
         }
         bool Shielded => shieldDrive > 0 && style == Move.Taunt;
@@ -73,6 +97,7 @@ namespace OZGL4.Monsters
         Move style;
         bool Coupled => style == Move.Double && tip && spearDrive > 0;
         bool Braced => spearSpan > 0 && style == Move.Hit && tip;
+        FishmanEffects.StoneChips chips;
         readonly FishmanEffects effects = new();
         MonsterAppearance view;
         ChaTierView stage;
@@ -86,7 +111,7 @@ namespace OZGL4.Monsters
         float queuedAt = -1, liftFrame;
         Vector3 adjustment, source, playerHome;
         Quaternion facing;
-        float scale, turn, guardedStart;
+        float scale, guardedStart;
         bool guard;
         Collider body;
         AdventurerGuard shield;
@@ -95,7 +120,14 @@ namespace OZGL4.Monsters
         FishmanStance stance;
         FishmanHands hands;
         float breathStart, held, releaseHold, letGo;
-        float Breath => (Time.time - breathStart) * breathRate * 3.34f;
+        float Breath
+        {
+            get
+            {
+                float t = (Time.time - breathStart) * breathRate * 3.01f;
+                return t + .16f * Mathf.Sin(.5f * t - .4f) + .12f * Mathf.Sin(t);
+            }
+        }
         Renderer droplet;
         MonsterUnit unit;
         int heldHp;
@@ -105,7 +137,112 @@ namespace OZGL4.Monsters
         Transform castPoint;
         Vector3 carryDirection;
         Vector3 load;
-        float lean, spread;
+        float lean, spread, air, flareLeft;
+        int lastPoints;
+        // 같은 2연격의 두 번째 직후부터 다음 찌르기까지 이어 붙인다.
+        AnimationClip recovery;
+        bool again;
+        int stab;
+        int thrusts;
+        PlayerBattlePresenter ownerSwing;
+        PlayerAnimation hero;
+        [SerializeField] AnimationClip evade;
+        float skipFrame, skipWeight, stepAge = -1, warmup, strikeAge, releaseWait;
+        bool dodging, returnPending, answering;
+        // 잔물결은 마지막 멀록까지 재생한다. 먼저 착지한 멀록은 첫 공격부터 방패를 들거나 몸을 뺀다.
+        bool RespondingOnEntry => !view.EnteringField && (ownerSwing || riposting || brace > 0 || stepAge >= 0);
+        bool Landing => stage.PlayingEntrances && !RespondingOnEntry;
+
+        internal bool ReactionPending => isActiveAndEnabled &&
+            (returnPending || (answering && waiting) || castingStance || riposting);
+
+        internal void Anticipate(PlayerBattlePresenter striker)
+        {
+            if (!unit || !unit.IsElite || Playing || pattern == null) return;
+            if (Coupled && pattern.CanParry(slot))
+            {
+                // 직전 원거리 피격의 남은 복귀 구간만 방패를 드는 자세로 흡수한다.
+                if (view.Reacting) view.RecoverForFishmanVolley();
+                ownerSwing = striker;
+                return;
+            }
+            if (!Slinging || !pattern.CanDodge(slot)) return;
+            ownerSwing = striker;
+            if (striker) striker.TryGetComponent(out hero);
+            warmup = 0;
+        }
+
+        void Sidestep(int index)
+        {
+            if (slot != index || !Slinging || !unit || unit.IsDead || view.IsGroggy) return;
+            dodging = true;
+            returnPending = pattern.ReturningStone && stage && stage.TracksForStone;
+            if (stepAge < 0) BeginStep();
+            strikeAge = 0;
+        }
+
+        void BeginStep()
+        {
+            stepAge = skipFrame = strikeAge = releaseWait = 0;
+            foley?.Skip(stage.CombatAudio, false);
+        }
+
+        void SkipAside(float step)
+        {
+            if (view.Dying || view.IsGroggy || view.Reacting || !evade)
+            {
+                ownerSwing = null;
+                hero = null;
+                stepAge = -1;
+                skipWeight = 0;
+                dodging = returnPending = answering = false;
+                return;
+            }
+            // 원본 Dodge 0~60프레임. 상체가 뒤로 빠지는 15프레임을 피격 시각에 맞춘다.
+            if (!dodging && ownerSwing && ownerSwing.IsPlayingAction && pattern?.CanDodge(slot) == true)
+            {
+                warmup += step;
+                float u = Mathf.InverseLerp(.53f,1,ownerSwing.SwingProgress);
+                if (u > .01f && warmup > 1 && stepAge < 0) BeginStep();
+                if (stepAge >= 0)
+                    skipFrame = Mathf.MoveTowards(skipFrame,Mathf.Max(skipFrame,15 * u),step * 1.31f);
+            }
+            else if (!dodging && stepAge >= 0)
+            {
+                skipFrame = Mathf.MoveTowards(skipFrame,0,step);
+                if (skipFrame <= 0) stepAge = -1;
+            }
+            if (stepAge < 0) { skipWeight = 0; return; }
+            float previous = skipFrame;
+            stepAge += step;
+            if (dodging)
+            {
+                strikeAge += step;
+                skipFrame = Mathf.MoveTowards(skipFrame,Mathf.Min(60,15 + .94f * strikeAge),step * 1.48f);
+                if (previous < 24 && skipFrame >= 24) foley?.Skip(stage.CombatAudio,true);
+            }
+            // 도약의 정점부터 팔을 미리 걷어 올린다. 착지 뒤에는 던지기의 앞발에 힘을 싣는다.
+            float settle = answering && Playing ? Mathf.InverseLerp(3,20,strikeAge) :
+                Mathf.InverseLerp(32,60,skipFrame);
+            skipWeight = Mathf.SmoothStep(0,1,Mathf.Min(skipFrame / 6f,1 - settle));
+            if (skipFrame > 4 && skipFrame < 40 && marshDust && CanSpray())
+            {
+                var sole = source + facing * Vector3.back * (.76f * scale);
+                effects.Silt(marshDust,tideCamera,skipFrame < 24 ? skipFrame-4 : skipFrame-24,
+                    skipFrame < 24 ? source : sole,facing,scale,skipFrame < 24 ? .52f : .42f,skipFrame >= 24);
+            }
+            if (dodging && !returnPending && (skipFrame >= 60 || settle >= 1))
+            {
+                ownerSwing = null;
+                stepAge = -1;
+                skipWeight = 0;
+                dodging = false;
+            }
+        }
+        float EvadeTime => evade.length * skipFrame / 60;
+        float SkipHeight => .125f * scale * skipWeight * Beat(skipFrame,9,16,24);
+
+
         Vector2? footwork;
         float retreat, arrive;
         bool projectileReleased;
@@ -116,20 +253,18 @@ namespace OZGL4.Monsters
         // 가시를 세운 상태가 끝까지 웅크린 공격 준비처럼 보이지 않도록 착지 자세를 유지한다.
         static float GuardWeight(float progress) => .39f * Mathf.SmoothStep(0, 1, progress);
 
-        static float StepSupport(float phase, float liftStart, float liftEnd, float landStart, float landEnd)
-        {
-            if (phase < liftEnd) return Mathf.SmoothStep(1, 0, Mathf.InverseLerp(liftStart, liftEnd, phase));
-            return Mathf.SmoothStep(0, 1, Mathf.InverseLerp(landStart, landEnd, phase));
-        }
-
         internal bool Place(SkinnedMeshRenderer[] skins, Mesh mesh, Vector3? offset, float idle, MonsterFooting.ActionIK feet)
         {
             if (!stage || stance == null || !isActiveAndEnabled) return false;
             bool active = Playing && offset.HasValue;
-            if (Slinging && !active) SeatRock();
+            if (Slinging)
+            {
+                hands?.FitArms(armReach);
+                if (!active) SeatRock();
+            }
             var pressure = active ? load : Vector3.zero;
             float tilt = active ? lean : 0;
-            float posture = idle * poseWeight;
+            float posture = idle * poseWeight * (1 - skipWeight);
             float support = posture;
             if (art.prepareFrame > 0)
             {
@@ -143,18 +278,8 @@ namespace OZGL4.Monsters
             Vector2 plant = Vector2.zero;
             if (offset.HasValue && !view.Reacting && !view.IsGroggy)
             {
-                if (!active || (!recipient && (take.release >= 0 || take.contact < 0) && offset.Value.sqrMagnitude < .0001f))
+                if (!active || recipient || ((take.release >= 0 || take.contact < 0) && offset.Value.sqrMagnitude < .0001f))
                     plant = Vector2.one;
-                else if (recipient)
-                {
-                    // 치유의 두 원본 클립에서, 첫 발을 떼고 마지막 발을 딛는 구간은 좌우가 다르다.
-                    // 한쪽이 방향을 바꾸는 동안 반대쪽 지지발까지 따라 끌지 않는다.
-                    float phase = Mathf.Clamp01(elapsed / Mathf.Max(1, take.Last));
-                    plant.x = take == art.reverse
-                        ? StepSupport(phase, .075f, .14f, .84f, .89f)
-                        : StepSupport(phase, .24f, .31f, .68f, .74f);
-                    plant.y = StepSupport(phase, .15f, .215f, .77f, .83f);
-                }
                 else if (arrive > retreat && (elapsed < take.contact || elapsed >= retreat))
                 {
                     // 출발과 착지의 보폭 안에서만 원래 서 있던 발을 따라간다.
@@ -166,24 +291,30 @@ namespace OZGL4.Monsters
             // 공통 피격이 재생되면 전용 준비 자세의 지지 가중치만 같은 속도로 푼다.
             if (Casting && view.Reacting && !view.Dying && !view.IsGroggy)
                 plant = Vector2.one * Mathf.SmoothStep(0, 1, ready > 0 ? HoldWeight : letGo);
+            if (skipWeight > 0)
+            {
+                feet = null;
+                plant *= 1 - skipWeight;
+                pressure *= 1 - skipWeight;
+                tilt *= 1 - skipWeight;
+            }
             bool grounded = stance.Place(skins, mesh, offset.GetValueOrDefault(), idle, feet, pressure, tilt,
                 active && projectileReleased ? projectile : null, plant, active && (Braced || Coupled) ? footwork : null,
-                Slinging && offset.HasValue && !view.Reacting && !view.IsGroggy ? slingDrive :
+                Slinging && offset.HasValue && !view.Reacting && !view.IsGroggy ? slingDrive * (1 - skipWeight) :
                 active && Inflating ? rushWeight :
                 active && Shielded && take.contact < 0 ? shieldDrive :
                     Casting && !view.IsGroggy && (view.Reacting ? plant.x > 0 : offset.HasValue) ? tideCast : 0,
                 active && Casting ? Beat(elapsed, take.release - 24, take.release + 3, take.release + 32) : 0,
                 active && (Mending || Shielded) && !recipient ? footwork : null,
-                active && Mending && recipient
-                    ? new Vector2(elapsed / Mathf.Max(1, take.Last),
-                        Vector3.SignedAngle(Vector3.forward, Vector3.ProjectOnPlane(take.target, Vector3.up), Vector3.up))
-                    : null, Shielded, active && Shielded && take.contact < 0 ? elapsed : -1f,
-                active && Slinging && take.release >= 0 ? elapsed - take.release : -100f, slingDrive,
+                active && Mending && recipient, Shielded, active && Shielded && take.contact < 0 ? elapsed : -1f,
+                active && Slinging && take.release >= 0 ? elapsed - take.release : -100f, slingDrive * (1 - skipWeight),
                 active && Coupled ? Mathf.Max(0, take.second - take.contact) : -1f,
                 Javelin && offset.HasValue && !view.Reacting && !view.Dying && !view.IsGroggy
                     ? new Vector2(active ? elapsed - take.release : -100f, lanceStride * (active
                         ? Mathf.Max(held,Mathf.SmoothStep(0,1,elapsed/14f)) : HoldWeight)) : null,
                 active && Inflating ? new Vector2(take.contact>=0 ? elapsed-take.contact : elapsed, take.contact<0 ? -rushWeight : rushWeight) : null);
+            if (grounded && hands != null)
+                hands.Breathe(view.Facing, style, Breath, view.Reacting || view.IsGroggy ? 0f : posture);
             if (grounded && hands != null && !view.IsGroggy && posture > 0 &&
                 !(castPoint && !active && offset.HasValue))
             {
@@ -200,7 +331,7 @@ namespace OZGL4.Monsters
             }
             if (grounded && Slinging && !view.Reacting && !view.IsGroggy && !view.Dying)
             {
-                if (!active) hands?.SlingWrist(slingDrive * posture, view.Facing, -30);
+                if (!active) hands?.PitchStone(slingDrive * posture, view.Facing, -30);
             }
             if (grounded && (Braced || Coupled || Casting || Mending || Shielded || Slinging || Javelin || Inflating) && !Playing)
                 stance.Recover(view.Reacting, !view.Dying && !view.IsGroggy, idle, Shielded || Slinging || Coupled || Javelin || Inflating || Braced || Mending || Casting, Slinging || Javelin || Casting, Casting, Inflating);
@@ -232,19 +363,31 @@ namespace OZGL4.Monsters
                 tilt += (4.5f - 2.4f * inhale) * weight;
                 return;
             }
-            pressure += new Vector3(.037f * sway, -.025f * inhale - down,
+            pressure += new Vector3(.048f * sway, -.031f * inhale - down,
                 advance + .025f * Mathf.Sin(phase - .46f)) * weight;
             tilt += (bow + 3.5f * inhale) * weight;
         }
 
+        internal Vector3 StanceCenter => stance?.StanceCenter ?? transform.position;
         internal int Slot => slot;
         internal bool Playing => take != null;
         internal Vector3? StationaryCrown { get; private set; }
         // 이 프레임에 전용 최종 자세가 대기 자세를 완전히 대체하는 경우에만 중간 접지를 생략한다.
-        internal bool SamplesPose => stage && !stage.PlayingEntrances && isActiveAndEnabled &&
-            (Playing || ready >= 1f && pattern != null && (art.guardFrame > 0 || art.prepareFrame > 0));
+        internal bool SamplesPose => stage && !Landing && isActiveAndEnabled &&
+            (Playing || (castingStance && poseAge > 0) || riposting ||
+                ready >= 1f && pattern != null && (art.guardFrame > 0 || art.prepareFrame > 0));
         internal bool Waiting => waiting;
         internal bool PairPending => paired && first;
+
+        // 연속 투척의 끝과 다음 투척의 시작은 같은 대기 자세다. 새 돌이 준비됐을 때만 두 자세를 한 프레임에 잇는다.
+        internal bool NextStoneReady => volley && Slinging && take != null && !waiting && elapsed >= take.Last;
+
+        float ThrustInterval => 27f / (1f + .175f * Mathf.Clamp(thrusts - 2, 0, 4));
+
+        // 찌르기 직전에 돌을 쥔 손을 당긴다. 60Hz 기준 준비 10프레임 중 앞 6프레임만 겹친다.
+        internal bool Extending => waiting && paired && take != null &&
+            (first ? cycleAge >= ThrustInterval - 6f : elapsed >= take.contact - 7f);
+
         internal bool CanPair => art.alternate != null && art.alternate.clip && art.alternate.second >= 0;
 
         internal void Bind(ChaTierView owner, FishmanPattern plan, int index)
@@ -269,7 +412,7 @@ namespace OZGL4.Monsters
             playerHome = owner.player ? owner.player.position : Vector3.zero;
             body = owner.player ? owner.player.GetComponentInChildren<Collider>(true) : null;
             facing = view.Facing.rotation;
-            stance = new FishmanStance(owner, view, index);
+            stance = new FishmanStance(owner, view, index) { Royal = unit.IsElite };
             stance.ExposeGear(view.Model.transform, gearExposure);
             if (art.guardFrame > 0) stance.BindGuard(view.Model.transform);
             // 편성에 지정한 고유 기술을 기준으로 기본 자세를 정한다. 회차와 순서에는 의존하지 않는다.
@@ -283,10 +426,22 @@ namespace OZGL4.Monsters
             else if (Slinging) stance.Stride = .026f;
             else if (Javelin) stance.Stride = .026f;
             else if (Inflating) stance.Stride = .041f;
+            stance.UseSteps = member != null
+                && (Coupled || Inflating || Javelin || Slinging || Mending);
             hands = FishmanHands.Bind(view.Model, groundGear: true);
             activePose = customPose != null && customPose.Bind(view.Model.transform, view.Facing, style, scale)
                 ? customPose : null;
             breathStart = Time.time - index * .43f;
+            foley = stance.UseSteps ? new FishmanFoley(style, index, unit.IsElite) : null;
+            chips = Slinging && projectile ? new FishmanEffects.StoneChips(projectile) : null;
+            BindStance();
+            if (Slinging && unit.IsElite && pattern != null)
+            {
+                if (evade) view.AddPresentationClip(evade);
+                pattern.Dodged += Sidestep;
+            }
+            if (foley == null && (Coupled || Inflating || Javelin || Slinging) && !mudStep)
+                mudStep = Resources.Load<AudioClip>("CombatContacts/PlainStep");
             // 물방울은 손 장비와 달리 모델 아래에서 독립적으로 날아가는 시전 소품이다.
             if (projectile && art.prepareFrame > 0)
             {
@@ -307,17 +462,31 @@ namespace OZGL4.Monsters
 
         internal void Clear()
         {
+            ClearStance();
+            chips = null;
             StationaryCrown = null;
+            effects.ResetSpray();
             contact = null;
             take = null;
             stage = null;
+            foley = null;
             healingTarget = null;
             recipient = null;
+            if (pattern != null) pattern.Dodged -= Sidestep;
             pattern = null;
             waiting = paired = first = linked = false;
             ready = inhale = guardedStart = 0;
             queuedAt = -1;
-            spread = 0;
+            spread = air = flareLeft = 0;
+            if (recovery) Destroy(recovery);
+            recovery = null;
+            stab = lastPoints = 0;
+            again = false;
+            skipFrame = skipWeight = 0;
+            stepAge = -1;
+            ownerSwing = null;
+            hero = null;
+            dodging = returnPending = answering = false;
             stance?.ResetDisplay();
             stance = null;
             hands = null;
@@ -338,8 +507,10 @@ namespace OZGL4.Monsters
         Matrix4x4 Space => Matrix4x4.TRS(source, facing, Vector3.one * scale);
 
         // 두 번째 작살은 같은 돌진 클립 안에서 이어진다. 첫 타와 사이의 돌은 각자 별도의 확정 결과다.
-        internal void Begin(Key action, MonsterUnit ally, bool twice, bool guarded, System.Action hit)
+        internal void Begin(Key action, MonsterUnit ally, int strikes, bool guarded, System.Action hit, bool rapidSupport = false)
         {
+            bool twice = strikes > 1;
+            volley = rapidSupport;
             draining = action == Key.ManaBurn;
             heldHp = 0;
             contact = hit;
@@ -350,6 +521,7 @@ namespace OZGL4.Monsters
             if (PairPending)
             {
                 linked = true;
+                again = twice && unit.IsElite && Coupled && recovery;
                 return;
             }
 
@@ -375,26 +547,35 @@ namespace OZGL4.Monsters
                 contact = null;
                 return;
             }
+            if (strikes > 2 && unit.IsElite && Coupled && !recovery)
+            {
+                // 같은 클립에서 서로 다른 두 시점을 샘플링하기 위한 전투 중의 보조 트랙.
+                recovery = Instantiate(take.clip);
+                recovery.hideFlags = HideFlags.HideAndDontSave;
+                if (!view.AddPresentationClip(recovery)) { Destroy(recovery); recovery = null; }
+            }
+            again = false;
+            stab = 0;
+            thrusts = twice && Coupled ? strikes : 0;
+            answering = returnPending;
+            returnPending = false;
+            effects.ResetSpray();
             activePose?.Begin(view, take);
             ReadReturn();
             paired = twice;
             first = linked = false;
             adjustment = Vector3.zero;
-            turn = 0;
+            // 좌우 주문 클립의 원래 박자는 유지한다. 방향과 거리는 물길에만 전달한다.
             healingTarget = null;
-            if (recipient)
-            {
-                if (action == Key.Heal) recipient.TryGetComponent(out healingTarget);
-                delta.y = (stage.GroundAt(recipient.position) - source.y) / scale;
-                adjustment = delta - take.target;
-                turn = Vector3.SignedAngle(take.target, Vector3.ProjectOnPlane(delta, Vector3.up), Vector3.up);
-            }
+            if (action == Key.Heal && recipient) recipient.TryGetComponent(out healingTarget);
             guardedStart = art.guardFrame > 0 && take != art.special ? ready : 0;
             // 앞 개체가 공격하는 동안 예고 자세만 완성한다. 기존 적중 시계는 대기열 진입 값을 쓴다.
             liftFrame = castPoint && queuedAt >= 0 ? art.prepareFrame * Mathf.SmoothStep(0, 1, ready) : 0;
             float clock = queuedAt >= 0 ? queuedAt : ready;
             queuedAt = -1;
             elapsed = art.prepareFrame > 0 ? Mathf.SmoothStep(0, 1, clock) * art.prepareFrame : 0;
+            // 공격자가 복귀하는 동안 돌이 손을 떠나게 한다. 뒤로 뛸 때 이미 끝낸 준비만큼만 겹친다.
+            if (answering) elapsed = Mathf.Max(elapsed, take.release - 20);
             // 피격 뒤 준비 도중 바로 차례가 오면 다리가 완전히 앉은 자세로 튀지 않도록
             // 예고에서 보인 만큼만 넘긴다. 창을 놓는 자세와 공격 시계는 유지한다.
             held = Javelin ? Mathf.SmoothStep(0, 1, ready) : castPoint && ready > 0 ? 1f : HoldWeight;
@@ -431,6 +612,7 @@ namespace OZGL4.Monsters
         internal float OpeningPose(float progress)
         {
             if (!stage || !isActiveAndEnabled || pattern == null) return 0;
+            if (RespondingOnEntry) return 1;
             // 착지 회복 중에 역할별 대기로 이행해 첫 입력 시점에 자세가 갈아 끼워지지 않게 한다.
             if (Braced || Coupled || Casting || Mending || Shielded || Slinging || Javelin || Inflating) stance?.BeforeLanding(progress);
             if (art.prepareFrame > 0 && pattern.Preparing(slot))
@@ -457,31 +639,68 @@ namespace OZGL4.Monsters
             grip.rotation = Quaternion.Slerp(turn, Quaternion.identity, fade) * grip.rotation;
         }
 
+        void Puff(float step, bool interrupted)
+        {
+            bool rising = Playing && take == art.special && !interrupted;
+            int remaining = pattern?.Points(slot) ?? 0;
+            bool armed = remaining > 0;
+            // 실제 가시 반격을 소모한 첫 피격만 한 번 더 세운다. 턴 만료와 그로기는 제외한다.
+            if (view.Dying || view.IsGroggy) flareLeft = 0;
+            else if (lastPoints > remaining && view.Reacting && spread > 0)
+            {
+                flareLeft = 16;
+                foley?.Reflect(stage.CombatAudio);
+            }
+            lastPoints = remaining;
+            if (stance.Royal)
+            {
+                // 마지막 반격 뒤 부기가 빠지는 동안 이미 접힌 옆 가시가 다시 펴지지 않게 한다.
+                bool folded = remaining == 1 || (remaining == 0 && spread > 0 && stance.SideFan < 1);
+                bool keepBack = folded && !rising && !(Playing && take.contact >= 0);
+                stance.SideFan = Mathf.MoveTowards(stance.SideFan, keepBack ? 0 : 1, step / 10f);
+            }
+
+            // 도발하며 발을 디뎌야 부푼다. 앞 동료의 행동 중에는 미리 방어 자세를 잡지 않는다.
+            if (rising) spread = Mathf.Max(spread, Mathf.InverseLerp(art.guardFrame * .43f, art.guardFrame * 1.25f, elapsed));
+            else if (flareLeft <= 8 && (!armed || spread > 0 || !stage.PlayingActions))
+                spread = Mathf.MoveTowards(spread, armed ? 1 : 0, step / (armed ? 22 : 16));
+
+            // 가슴이 먼저 움직이고 배가 늦게 따라온다. 공격이 시작돼도 들이쉰 숨을 한 프레임에 빼지 않는다.
+            float target = !Playing && !interrupted && !view.Dying ? Mathf.Sin(Breath - .53f) : 0;
+            air = Mathf.MoveTowards(air, target, step * .088f);
+            float flare = flareLeft > 0 ? Beat(16 - flareLeft, -1, 3, 16) : 0;
+            if (flareLeft>0 && Inflating && chest && CanSpray())
+            {
+                if (flareLeft == 16) reboundOrigin = chest.position;
+                var spray = effects.BeginSpray(tideCamera);
+                spray.Spines(reboundOrigin, facing*Vector3.forward, 16-flareLeft, scale, true);
+                spray.Flush(wake);
+            }
+            flareLeft = Mathf.Max(0, flareLeft - step);
+            // 박치기는 멈춤과 접촉 프레임을 확정한 후 RollShell에서 한 번만 갱신한다.
+            if (!Playing || !Inflating || take.contact < 0 || interrupted)
+                stance.Spread(spread, air, spread * (stance.Royal ? .92f + .08f * flare : .81f + .19f * flare));
+        }
+
         void LateUpdate()
         {
             if (!stage || !view || !view.isActiveAndEnabled) return;
-            if (stage.PlayingEntrances)
+            if (Slinging && (view.IsGroggy || view.Dying || Landing))
+                hands?.FitArms(armReach);
+            if (Landing)
             {
-                // 먼저 착지한 개체도 마지막 개체가 등장할 때까지 같은 자세를 유지한다.
                 if (ready > 0 && !view.Reacting && !view.IsGroggy) Signal(0);
                 return;
             }
+            if (chips != null && chips.Active)
+                chips.Draw(stage, CanSpray() ? tideCamera : null, Time.deltaTime, effects, wake);
             float step = Time.deltaTime * FishmanArt.FramesPerSecond;
             // 취소된 주문은 목표 지점에 효과를 남기지 않는다. 손에서 흩어지는 물보라만 표시한다.
             bool interrupted = view.Reacting || view.IsGroggy;
+            if (interrupted || view.Dying) CancelStance();
             if (!stage.PlayingActions || interrupted) queuedAt = -1;
             else if (!Playing && ready > 0 && queuedAt < 0) queuedAt = ready;
-            if (art.guardFrame > 0)
-            {
-                // 판정은 턴 시작에 확정되므로 도발하는 동안은 발을 디디는 시점을 기준으로 편다.
-                bool rising = Playing && take == art.special && !interrupted;
-                bool armed = pattern != null && pattern.Thorns(slot) > 0;
-                // 판정이 미리 준비되더라도 앞 동료의 행동 중에는 몸이 먼저 부풀지 않는다.
-                if (rising) spread = Mathf.Max(spread,Mathf.InverseLerp(art.guardFrame * .43f, art.guardFrame * 1.25f, elapsed));
-                else if (!armed || spread > 0 || !stage.PlayingActions)
-                    spread = Mathf.MoveTowards(spread, armed ? 1 : 0, step / (armed ? 22 : 12));
-                stance.Spread(spread);
-            }
+            if (art.guardFrame > 0) Puff(step, interrupted);
             if (droplet)
             {
                 bool preparing = !Playing && HasSignal;
@@ -501,6 +720,7 @@ namespace OZGL4.Monsters
                     if (splashTime > 17 || view.Dying) splashTime = -1;
                 }
             }
+            if (Slinging && unit.IsElite && (ownerSwing || stepAge >= 0 || interrupted)) SkipAside(step);
             if (interrupted)
             {
                 activePose?.Reset();
@@ -520,17 +740,31 @@ namespace OZGL4.Monsters
                     waiting = paired = false;
                     contact = null;
                 }
+                if (!view.Dying && !view.IsGroggy)
+                    stance.FinishStep(source, facing, style, null, 0, view.RecoilTime);
                 return;
             }
+            var sampled = take;
             letGo = 0;
+            bool response = !Playing && SampleStance(step);
             if (Playing) Sample(step);
-            else if (pattern != null && (!stage.PlayingActions || ready > 0)) Signal(step);
+            else if (!response)
+            {
+                if (skipWeight > 0 && evade)
+                    view.SamplePresentation(null, 0, 0, evade, EvadeTime, skipWeight, Vector3.up * SkipHeight);
+                else if (pattern != null && (!stage.PlayingActions || ready > 0)) Signal(step);
+            }
+
+            // 돌은 손 본의 자식이다. 손을 떠나면 발 고정과 팔로스루가 끝난 뒤에도 탄도 위에 둔다.
+            bool inFlight = Slinging && Playing && projectileReleased && projectile;
+            var rockPosition = inFlight ? projectile.position : Vector3.zero;
+            var rockRotation = inFlight ? projectile.rotation : Quaternion.identity;
             if (Javelin && !Playing && !view.Dying) hands?.SeatLance(castPoint);
             if (style == Move.Stone && hands != null)
             {
                 var ally = stage.IncomingAttacker;
                 float target = 0;
-                if (!Playing && ally && ally.transform != transform)
+                if (!response && !Playing && ally && ally.transform != transform)
                 {
                     var aim = ally.transform.position - transform.position;
                     float yaw = Vector3.SignedAngle(facing * Vector3.forward, Vector3.ProjectOnPlane(aim, Vector3.up), Vector3.up);
@@ -543,19 +777,59 @@ namespace OZGL4.Monsters
                 hands?.KeepAbove(stage.GroundAt(view.Facing.position), Playing && projectileReleased);
             if (activePose != null && !view.Dying)
             {
-                activePose.Apply(Time.deltaTime, art, take, last, tip, hands);
+                if (!response) activePose.Apply(Time.deltaTime, art, take, last, tip, hands);
                 if ((style == Move.Hit || style == Move.Double) && Playing && marshDust)
                 {
                     if (!tideCamera || !tideCamera.isActiveAndEnabled) tideCamera = Camera.main;
                     activePose.Silt(last, effects, marshDust, tideCamera, stage);
                 }
             }
+            if (Slinging && hands != null && !view.Dying)
+            {
+                // 손에 있을 때만 감싼다. 날아가는 돌은 상체 보정의 영향을 받지 않는다.
+                float grip = 1f;
+                if (Playing)
+                {
+                    if (last < take.release) grip = 1f;
+                    else if (last <= take.contact)
+                        grip = last == take.release ? .8f : 0f;
+                    else grip = Mathf.SmoothStep(0,1,Mathf.InverseLerp(5f,9f,last-take.contact));
+                }
+                hands.GripStone(projectile,grip);
+            }
+            if (!view.Dying) stance.FinishStep(source, facing, style, sampled, last, -1, skipWeight);
+
+            SetStaff();
             if (inhale > 0)
             {
                 // 치유 대상은 시전자 쪽으로 돌지 않고 가슴만 살짝 들어 올린다.
                 inhale = Mathf.Max(0, inhale - step);
                 chest.localRotation *= Quaternion.Euler(-3f * Mathf.Sin(inhale * Mathf.PI / 32f), 0, 0);
             }
+            if (response) ShowStanceEffects();
+            else if (Slinging && dodging && strikeAge < 14 && skipWeight > 0 && CanSpray())
+            {
+                var spray = effects.BeginSpray(tideCamera);
+                spray.Slipstream(StanceCenter, facing, 9 + strikeAge, scale, true);
+                spray.Flush(wake);
+            }
+            if (inFlight) projectile.SetPositionAndRotation(rockPosition, rockRotation);
+        }
+
+        // 지팡이의 매듭은 왼손에 고정하고 끝 장식만 몸의 회전과 주문 동작을 따른다.
+        void SetStaff()
+        {
+            if (!staff || !Mending || hands == null) return;
+            float cast = recipient && Playing ? last - take.contact : -140f;
+            float gather = Beat(cast, -85, -39, -7);
+            float offer = Beat(cast, -36, -9, 21);
+            float fall = Beat(cast, -4, 19, 48);
+            float roll = .066f * Mathf.Sin(Breath * .5f - 1.30f);
+            var body = view.Facing;
+            var rod = Vector3.up + body.right * (-.36f + roll + .31f * gather + .23f * offer - .095f * fall)
+                + body.forward * (.14f - .17f * gather + .19f * offer + .25f * fall);
+            var eye = Vector3.ProjectOnPlane(body.forward - .23f*body.right, rod);
+            staff.rotation = Quaternion.LookRotation(eye,rod);
         }
 
         void Signal(float step)
@@ -712,17 +986,10 @@ namespace OZGL4.Monsters
                 float gather = Beat(at, hit - 84, hit - 36, hit);
                 float send = Beat(at, hit - 24, hit - 1, hit + 22);
                 float exhale = Beat(at, hit + 3, hit + 22, hit + 56);
-                Vector3 toward = Local(recipient.position);
-                toward = Vector3.ProjectOnPlane(toward, Vector3.up).normalized;
-                load += effort * (Vector3.up * (-.047f * gather + .058f * send - .022f * exhale)
-                    + toward * (-.057f * gather + .061f * send - .023f * exhale));
-                lean += effort * toward.z * (6f * gather - 9f * send + 6f * exhale);
-                if (Mending)
-                {
-                    // 팔이 펴질 때까지 골반을 뒷발과 앞발 사이에 두고 무릎의 여유를 남긴다.
-                    float extend = Beat(at, hit - 20, hit - 5, hit + 13) * boardBeat;
-                    load -= (.065f * Vector3.up + .046f * toward) * extend;
-                }
+                load += effort * new Vector3(.016f * gather - .023f * send,
+                    -.037f * gather + .033f * send - .018f * exhale,
+                    -.032f * gather + .043f * send - .018f * exhale);
+                lean += effort * (3.6f * gather - 4.5f * send + 3.1f * exhale);
             }
             else if (hit < 0)
             {
@@ -774,7 +1041,7 @@ namespace OZGL4.Monsters
             {
                 // 다음 돌은 회수하는 손이 허리로 내려올 때 드러낸다.
                 if (style == Move.Stone)
-                    projectile.localScale = launchSize * Mathf.SmoothStep(.001f, 1, Mathf.InverseLerp(Slinging ? 2.5f : 5, Slinging ? 6.95f : take.Last - take.contact, after));
+                    projectile.localScale = launchSize * Mathf.SmoothStep(.001f, 1, Mathf.InverseLerp(5f, Slinging ? 9f : take.Last - take.contact, after));
                 return;
             }
             var goal = Space.MultiplyPoint3x4(take.target + adjustment);
@@ -795,7 +1062,7 @@ namespace OZGL4.Monsters
                 projectile.position = aim;
                 if (style == Move.Stone)
                 {
-                    float fade = Mathf.SmoothStep(1, 0, after / 2.5f);
+                    float fade = Mathf.SmoothStep(1, 0, after / (chips == null ? 2.5f : 1.34f));
                     float clear = Mathf.SmoothStep(1, Slinging ? 1.06f : 1.32f, Mathf.InverseLerp(0, Slinging ? .36f : .24f, t));
                     projectile.localScale = launchSize * (Mathf.Max(.001f, fade) * clear);
                     projectile.rotation = Quaternion.AngleAxis(270 * u, view.Facing.right) * launchRotation;
@@ -803,33 +1070,142 @@ namespace OZGL4.Monsters
             }
         }
 
+        FishmanFoley foley;
+        AudioClip mudStep;
+        float lastAccent = -1f;
+
+        // 공용 타격음에 손을 놓고 발을 딛는 소리만 보탠다.
+        void Accents(float frame)
+        {
+            var ui = stage ? stage.CombatAudio : null;
+            if (foley != null)
+            {
+                if (!Mending || recipient) foley.Sample(ui, take, last, frame, linked, guard, art.guardFrame, again, stab);
+                return;
+            }
+            if (!ui || ui.HasModal || !ui.style || !ui.style.sounds || ui.style.sounds.items is not { } kit) return;
+            float rate = Mathf.Clamp(Time.timeScale, .5f, 3f);
+            void Sound(float cue, AudioClip clip, float volume, float lead = 0f)
+            {
+                float sample = Mathf.Max(0, cue - lead * Mathf.Min(rate, 2f));
+                if (!clip || last >= sample || frame < sample) return;
+                float now = Time.unscaledTime;
+                if (now - lastAccent < .052f) volume *= .46f;
+                if (rate > 1.75f) volume *= .71f;
+                if (ui.PlayAccent(clip, volume)) lastAccent = now;
+            }
+            int hit = take.contact;
+            if (Coupled && hit > 0)
+            {
+                Sound(hit - 24, mudStep, .18f, 2f);
+                Sound(hit, kit.axe, .39f, 8f);
+                if (take.second > hit && linked) Sound(take.second, kit.air, .32f, 4f);
+                Sound(take.Last - 26, mudStep, .21f, 1f);
+            }
+            else if (Slinging && take.release > 0)
+            {
+                Sound(take.release - 6, mudStep, .14f, 1f);
+                Sound(take.release, kit.air, .235f, 2f);
+                Sound(hit, kit.buckler, .108f, 1f);
+            }
+            else if (Mending && recipient && hit > 0)
+            {
+                Sound(hit - 32, kit.liquid, .175f, 3f);
+                Sound(hit, kit.prayer, .225f, 6f);
+            }
+            else if (Inflating)
+            {
+                if (hit < 0)
+                {
+                    Sound(take.Last * .22f, kit.gust, .24f, 4f);
+                    Sound(take.Last * .43f, kit.brass, .148f, 2f);
+                }
+                else
+                {
+                    Sound(hit - 20, mudStep, .31f, 2f);
+                    Sound(hit, kit.bass, .25f, 2f);
+                    Sound(hit + 40, mudStep, .26f, 2f);
+                }
+            }
+            else if (Javelin && take.release > 0)
+            {
+                Sound(take.release - 12f, mudStep, .21f, 1f);
+                Sound(take.release, kit.sweep, .32f, 5f);
+            }
+        }
+
+        // 예고 중에는 잔상을 띄우지 않는다. 발사와 접촉은 실제 판정 시계를 따른다.
+        bool CanSpray()
+        {
+            if (!wake || stage.ReducePatternMotion?.Invoke() == true) return false;
+            if (!tideCamera || !tideCamera.isActiveAndEnabled) tideCamera = Camera.main;
+            return tideCamera;
+        }
+
+        Vector3 reboundOrigin;
+
+        void DrawWake(float frame)
+        {
+            if (!wake || !Coupled && !Slinging && !Javelin && !Inflating) return;
+            var heading = facing*Vector3.forward;
+            if (take.contact < 0)
+            {
+                float rise = frame-art.guardFrame+8;
+                if (!Inflating || rise<0 || rise>27 || !chest || !CanSpray()) return;
+                var guardSpray = effects.BeginSpray(tideCamera);
+                guardSpray.Spines(chest.position,heading,rise,scale,false);
+                guardSpray.Flush(wake);
+                return;
+            }
+
+            bool heavy = linked && take.second > take.contact && frame >= take.second-11;
+            float tick = frame-(heavy ? take.second : take.contact);
+            bool airborne = (Slinging || Javelin) && take.release >= 0;
+            if (tick>25 || (!airborne && tick<(Inflating ? -29 : -11)) ||
+                (airborne && frame<take.release) || !CanSpray()) return;
+
+            var spray = effects.BeginSpray(tideCamera);
+            var target = Space.MultiplyPoint3x4(take.target+adjustment);
+            var axis = heading;
+            if (Coupled && tip)
+            {
+                axis = (tip.position-tip.parent.position).normalized;
+                if (Vector3.Dot(axis,heading) < 0) axis = -axis;
+                spray.Thrust(tip.position,axis,tick,scale,guard,heavy);
+                // 창날과 충돌면 사이에만 반사광이 생긴다.
+                target = Vector3.Lerp(tip.position,target,.76f);
+            }
+            else if (airborne && projectile)
+            {
+                float fraction = Mathf.InverseLerp(take.release,take.contact,frame);
+                var delta = target-flightStart;
+                float hump = ArcHeight*Vector3.ProjectOnPlane(delta,Vector3.up).magnitude;
+                float u = fraction*(.88f+.12f*fraction);
+                axis = (delta+Vector3.up*(4f*hump*(1-2*u))).normalized;
+                if (tick<0) spray.Cast(flightStart,delta,hump,axis,fraction,scale,Javelin);
+            }
+            else if (Inflating && stance != null)
+                spray.Rush(stance.ShellCenter,heading,stance.ShellPitch,tick,scale);
+            if (tick >= 0)
+                spray.Impact(style,target,axis,tick,scale,guard,heavy);
+            spray.Flush(wake);
+        }
+
         void Sample(float step)
         {
             // 프레임이 건너뛰어도 놓는 순간과 닿는 순간에 원본 자세를 한 번씩 노출한다.
             float at = Mathf.Min(elapsed, take.Last);
+            if (answering && last < take.release && at >= take.release - 4 &&
+                hero && hero.Combo && hero.Combo.enabled && !hero.Combo.Returning && releaseWait < 55)
+            {
+                at = take.release - 4;
+                releaseWait += step;
+            }
             if (last < take.release && at >= take.release) at = take.release;
             int marker = !first ? take.contact : paired ? take.second : -1;
             if (marker >= 0 && last < marker && at >= marker) at = marker;
-            if (paired && first && !linked && at >= take.second - 8)
-                elapsed = at = take.second - 8;
-            // 2타는 몸을 다시 일으키지 않고 팔꿈치에 한 번 더 모았다가 닿는 순간까지 가속한다.
-            // 표시 자세만 다르게 읽는다. 명중, 동료 연계, 공통 피격은 원래 시각을 쓴다.
+            // 신호용 시간은 항상 앞으로 흐르게 두고, 한 발을 회수하는 동안의 관성은 자세에서 처리한다.
             float signalFrame = at;
-            if (Coupled && first && take.second > take.contact)
-            {
-                float nearHit = at - take.second;
-                if (nearHit > -7.55f && nearHit < 0f)
-                {
-                    // 마지막에만 가속하고 낮은 프레임에서도 끝까지 한 번에 건너뛰지 않는다.
-                    float drive = 1f + nearHit / 7.55f;
-                    drive *= drive;
-                    at += 1.6f * nearHit * drive * drive;
-                }
-                else if (nearHit > 0f && nearHit < 11.5f)
-                {
-                    at -= 1.26f * Beat(nearHit, 0, 3.3f, 11.5f);
-                }
-            }
             // 가시 방어 상태에서 돌진할 때 대기를 한 프레임 거치면 팔과 머리가 반대편으로 튄다.
             float blendIn = guardedStart > 0 ? 18f : 15f;
             // 투창을 이미 든 채 기다렸다면 착수할 때 팔과 상체가 과거 프레임으로 되감기지 않게 한다.
@@ -852,7 +1228,7 @@ namespace OZGL4.Monsters
             var travel = Vector3.ProjectOnPlane(adjustment, Vector3.up);
             if (!recipient && take.contact >= 0) travel.z += approach;
             float movement = ReturnFrame(at);
-            var path = take.Travel(movement, travel);
+            var path = recipient ? Vector3.zero : take.Travel(movement, travel);
             bool thrust = tip && !recipient && take.release < 0 && (style == Move.Hit || style == Move.Double);
             if (thrust)
             {
@@ -937,6 +1313,7 @@ namespace OZGL4.Monsters
                 float u = Mathf.InverseLerp(-34,0,dt);
                 float drive = u*u*(2.32f-1.32f*u);
                 Vector3 impact = take.Travel(take.contact,travel);
+                stance.StopPoint = (Vector3.ProjectOnPlane(impact, Vector3.up) - Vector3.forward * 1.285f) * scale;
                 var chase = impact * (drive*(1-exit));
                 chase.z += -.455f*drive*(1-exit)-.142f*coil+.064f*Beat(dt,-4,.5f,3)
                     -.058f*Beat(dt,-4,-.4f,0)
@@ -969,10 +1346,12 @@ namespace OZGL4.Monsters
                 float mark = take.Travel(take.contact, travel).z + .027f;
                 float a = at - take.contact;
                 float b = at - (take.second > take.contact ? take.second : take.contact);
-                // 접근 거리는 유지하고, 발을 디딘 뒤의 창끝 거리는 팔로 조절한다.
+                // 마지막 보폭에서 창날 길이만큼 더 들어간다. 발 고정점도 함께 옮겨 지지발이 밀리지 않게 한다.
+                float plantZ = mark + .16f + (take.second > 0 ? .218f : .245f) / Mathf.Max(.01f,scale);
                 float fade = Mathf.SmoothStep(0, 1, Mathf.Min((a + 38f) / 18f, (47f - b) / 19f));
-                path.z = Mathf.Lerp(path.z, mark + .16f + .26f * (path.z - mark), fade);
-                footwork = new Vector2(a, mark + .16f - path.z);
+                path.z = Mathf.Lerp(path.z, plantZ + .26f * (path.z - mark), fade);
+                footwork = new Vector2(a, plantZ - path.z);
+                stance.StopPoint = new Vector3(take.Travel(take.contact, travel).x, 0, plantZ) * scale;
                 float gap = take.second > take.contact ? Beat(a, 7, 25, 48) : 0;
                 float press = Beat(b, -12, -4, 0);
                 // 단타와 연격의 복귀 구간은 서로 길이가 다르다.
@@ -1045,27 +1424,40 @@ namespace OZGL4.Monsters
             }
             if (Slinging && take.release > 0)
             {
-                // 투석 타이밍은 편성의 즉시 추가 공격으로 유지한다.
+                // 등과 어깨가 골반을 따라가는 작은 시간차를 원본 클립에 더한다.
                 float stoneAge=at-take.release;
                 poseFrame += .52f*Beat(stoneAge,-28,-21,-13) + .94f*Beat(stoneAge,-14,-8,0)
-                            - 1.2f*Beat(stoneAge,0,7,16);
+                            - .66f*Beat(stoneAge,0,7,16);
             }
             float fromGuard = at < blendIn ? GuardWeight(guardedStart) : 0;
             var travelClip = fromGuard > 0 ? art.special.clip : null;
             float travelTime = art.guardFrame / FishmanArt.FramesPerSecond;
             activePose?.Travel(take, at, travel, ref path, ref travelClip, ref travelTime, ref fromGuard, ref weight);
+            if (skipWeight > 0 && evade)
+            {
+                travelClip = evade;
+                travelTime = EvadeTime;
+                fromGuard = 1;
+                weight = 1 - skipWeight;
+            }
+            if (stab > 0 && recovery && at < take.contact + 18)
+            {
+                // 2타의 반동에서 1타 뒤의 회수 자세로 0.3초 동안 넘어간다.
+                float age = at - take.contact;
+                float mix = 1 - Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,18,age));
+                float frame = Mathf.Min(take.Last,take.second + age);
+                path = Vector3.Lerp(path,take.Travel(frame,travel),mix);
+                travelClip = recovery;
+                travelTime = frame / FishmanArt.FramesPerSecond;
+                fromGuard = 1;
+                weight = 1 - mix;
+            }
             var offset = facing * (path * scale);
-            offset.y = stage.GroundAt(source + offset) - source.y;
+            offset.y = stage.GroundAt(source + offset) - source.y + (skipWeight > 0 ? SkipHeight : 0);
             view.SamplePresentation(travelClip, travelTime, fromGuard, take.clip,
                 poseFrame / FishmanArt.FramesPerSecond, weight, offset);
-            if (recipient)
-            {
-                float gaze = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(18, 70, at))
-                           * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(take.Last, take.contact, at));
-                view.Facing.rotation = Quaternion.AngleAxis(turn * gaze, Vector3.up) * facing;
-            }
-            if (hands != null && !Casting)
-                hands.Action(style, view.Facing, take, at, recipient, poseWeight * impactWeight);
+            if (hands != null && !Casting && !(recipient && Mending))
+                hands.Action(style, view.Facing, take, at, recipient, poseWeight * impactWeight * (1 - skipWeight));
             if (Mending && hands != null)
             {
                 hands.MendBeat(view.Facing, take, at, recipient, recipient ? recipient.position : Aim(), boardBeat * poseWeight);
@@ -1092,11 +1484,14 @@ namespace OZGL4.Monsters
                     float linger = gap>0 ? Beat(age,10,25,gap-12) : 0;
                     bool secondStroke = gap > 0 && age > gap * .5f;
                     if (secondStroke) age -= gap;
-                    hands.Sequence(view.Facing, tip, Coupled, age, engage * poseWeight, linger, secondStroke);
+                    bool shortDraw = secondStroke && thrusts > stab + 2;
+                    bool closing = secondStroke && thrusts > 2 && thrusts == stab + 2;
+                    hands.Sequence(view.Facing, tip, Coupled, age, engage * poseWeight, linger, secondStroke, shortDraw, closing);
                 }
             }
             if (tip && !recipient && take.contact >= 0) AimSpear(at);
             at = signalFrame;
+            Accents(at);
             if (Shielded && hands != null)
             {
                 hands.Wall(view.Facing,take,at,shieldDrive * poseWeight);
@@ -1115,7 +1510,7 @@ namespace OZGL4.Monsters
             }
             if (Slinging && hands != null)
             {
-                hands.SlingWrist(slingDrive * poseWeight, view.Facing, at - take.release);
+                hands.PitchStone(slingDrive * poseWeight * (1 - skipWeight), view.Facing, at - take.release);
                 stance.Recover(false, at < 17, 0, true, true);
             }
             if (Casting) stance.Recover(false, at < 48, 0, true, true, true);
@@ -1124,7 +1519,7 @@ namespace OZGL4.Monsters
             {
                 // 창은 바로 날아가고, 빈손만 팔의 관성을 따라 뒤늦게 접는다.
                 float age = at - take.release;
-                float armTime = age - 2.45f * lanceStride * Beat(age, 0, 11, 23);
+                float armTime = age - 1.35f * lanceStride * Beat(age, 0, 12, 26);
                 hands?.Lance(view.Facing, castPoint, Breath, armTime, Mathf.Max(held, Mathf.SmoothStep(0,1,at/17))
                     * Mathf.SmoothStep(0,1,(take.Last-at)/21f), poseWeight, releaseStyle);
                 stance.Recover(false,at < 17,0,true,true);
@@ -1132,7 +1527,7 @@ namespace OZGL4.Monsters
             }
             else if (castPoint)
                 hands?.Throw(view.Facing, castPoint, at, take.release, poseWeight);
-            if (Inflating && take.contact>=0) stance.RollShell(at-take.contact,rushWeight);
+            if (Inflating && take.contact>=0) stance.RollShell(at-take.contact, rushWeight, spread, air);
             FishmanEffects.Flight flight = default;
             if (take.release >= 0 && projectile)
             {
@@ -1162,20 +1557,22 @@ namespace OZGL4.Monsters
                         ArcHeight, Mathf.InverseLerp(take.release, take.contact, at),
                         droplet ? (draining ? .79f : .62f) : Slinging ? .72f : 1f, style);
             }
+            DrawWake(at);
             if (recipient && healingTarget && healingTarget.view && healingTarget.chest && hands != null)
             {
                 // 이동하는 아군의 실제 상체를 따라간다. 팔 동작과 실제 회복 판정은 원래 시계를 쓴다.
                 if (mendCurrent && (!tideCamera || !tideCamera.isActiveAndEnabled))
                     tideCamera = Camera.main;
-                if (mendCurrent && tideCamera && tide)
-                    tide.Schedule(mendCurrent, tideCamera, at - take.contact, hands,
+                if (mendCurrent && tideCamera && tide && stage.ReducePatternMotion?.Invoke() != true)
+                    tide.Schedule(mendCurrent, tideCamera, at - take.contact, hands, staff,
                         healingTarget.chest, healingTarget.view.Facing, scale, healingTarget);
                 else
-                    effects.Mend(take, at, hands.SendPoint, healingTarget.chest.position,
+                    effects.Mend(take, at, staff ? FishmanTide.Jewel(staff) : hands.SendPoint, healingTarget.chest.position,
                         healingTarget.view.Facing.forward, scale);
             }
             else effects.Draw(take, at,
-                Casting && at >= take.release ? Space : FlowSpace(shift, releaseHold), adjustment, false, flight, Casting);
+                Casting && at >= take.release ? Space : FlowSpace(shift, releaseHold), adjustment, false, flight, Casting,
+                wake && (Coupled || Slinging || Javelin || Inflating) && stage.ReducePatternMotion?.Invoke() != true);
             if (Inflating && take.contact>=0 && marshDust && stance != null)
             {
                 float dt = at - take.contact;
@@ -1233,12 +1630,24 @@ namespace OZGL4.Monsters
             }
             if (marker >= 0 && at == marker && last < marker)
             {
+                if (chips != null && contact != null && take.release >= 0 && CanSpray())
+                {
+                    var hit = Space.MultiplyPoint3x4(take.target + adjustment);
+                    chips.Break(hit, hit - flightStart, scale, guard);
+                }
                 if (recipient && healingTarget) healingTarget.inhale = 32;
-                if (first) paired = false;
+                bool repeat = first && again;
+                if (first) paired = repeat;
                 first = true;
                 waiting = false;
                 var apply = contact;
                 contact = null;
+                if (repeat)
+                {
+                    again = linked = false;
+                    stab++;
+                    at = take.contact;
+                }
                 apply?.Invoke();
                 if (!Playing) return;
             }
@@ -1246,38 +1655,36 @@ namespace OZGL4.Monsters
             if (take.contact < 0 && at >= (Shielded ? take.Last * .61f + 6 : take.Last * .43f))
                 waiting = false;
             last = at;
-            if (Coupled && thrust)
+            if (Coupled && thrust && paired && first)
+            {
+                // 60Hz 기준 2타는 27프레임, 3타는 23, 4타는 20. 진입과 마지막 복귀에는 적용하지 않는다.
+                if (at == take.contact) cycleAge = 0;
+                cycleAge += step;
+                float phase = Mathf.Clamp01(cycleAge / ThrustInterval);
+                float next = Mathf.Lerp(take.contact, take.second, ThrustCycle.Evaluate(phase));
+                step = next - at;
+            }
+            else if (Coupled && thrust)
             {
                 float mid = at + step*.5f;
-                // 첫 타 내려찍기 준비를 남긴다. 돌팔매가 끼면 추가 공격을 기다리는 동안
-                // 앞부분만 가속하고, 실제 두 번째 신호가 오기 전에는 타점을 넘지 않는다.
-                float hit = take.second > 0 ? take.second : take.contact;
-                float charge = .81f * Beat(mid, 9, 24, 38) + Beat(mid, 30, take.contact - 19, take.contact - 9);
-                float withdraw = Beat(mid, hit + 12, hit + 34, take.Last - 6);
-                step *= 1 + spearDrive * (charge + .81f * withdraw);
-                float lead = mid-take.contact;
-                if(take.second > take.contact)
+                float age = mid-take.contact;
+                bool pair = take.second > take.contact;
+                float lastHit = pair ? take.second : take.contact;
+                float settle = mid-lastHit;
+                // 첫발을 내딛고 창을 뻗은 뒤, 방패에 중심을 남겨 다음 찌르기를 준비한다.
+                float stride = .18f*Beat(mid,8,23,37) + .22f*Beat(age,-17,-7,-1);
+                float check = Beat(age,-1,2.8f,10f);
+                float rhythm = 1f + spearDrive*stride - .29f*check;
+                if (pair)
                 {
-                    float sweep = Beat(lead,-10,-5,0);
-                    step *= 1-.195f*Beat(lead,-18,-12,-8)+.174f*sweep;
-                    if (first && paired && lead > 0)
-                    {
-                        float gap=take.second-take.contact;
-                        // 손끝이 박히는 한 박자만 남기고, 다음 공격이 실제로 허가된 경우에만 등과 팔을 이어 쓴다.
-                        float run = linked ? 3.31f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.2f,17.4f,lead))*
-                            Mathf.SmoothStep(0,1,Mathf.InverseLerp(gap-4,gap-23,lead))
-                            : .30f*Beat(lead,1,12,31);
-                        if(linked) run+=.57f*Beat(lead,gap-18,gap-6,gap)+.16f*Beat(lead,4,8,15);
-                        step *= 1+run-.33f*Beat(lead,-.3f,1.2f,3.8f)+.15f*Beat(lead,1,3.6f,8);
-                        // 외부 후속 신호가 늦은 편성에서는 회수 구간에 여유를 남긴다.
-                        if(!linked) step *= 1-.39f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(28,gap-8,lead));
-                    }
-                    var stop=first?take.second:take.contact;
-                    // 프레임률이 달라져도 닿기 직전의 한 프레임이 너무 길거나 짧아지지 않게 나눈다.
-                    float left = stop-at;
-                    if(left>0 && left<step*2.38f)
-                        step = left / Mathf.Clamp(Mathf.CeilToInt(left/step-.18f),1,3);
+                    if (thrusts > 2) rhythm -= .075f * Beat(settle, 0, 4, 14);
+                    rhythm += .22f*Beat(settle,-12,-4,-.5f) - .28f*Beat(settle,-1,3,11);
                 }
+                rhythm += .48f*Beat(settle,10,34,68);
+                step *= rhythm;
+                float left = (first && pair ? take.second : take.contact) - at;
+                if (left>0 && left<step*2.4f)
+                    step = left / Mathf.Clamp(Mathf.RoundToInt(left/step),1,3);
             }
             if (Braced && thrust && spearDrive > 0)
             {
@@ -1302,7 +1709,7 @@ namespace OZGL4.Monsters
                 float mid = at + step * .5f;
                 float cue = take.contact;
                 float drive = recipient
-                    ? .55f * Beat(mid, 3, 41, cue - 25) + .82f * Beat(mid, cue + 10, cue + 54, take.Last - 4)
+                    ? .17f * Beat(mid, 3, 41, cue - 25) + .20f * Beat(mid, cue + 10, cue + 54, take.Last - 4)
                     : .36f * Beat(mid, 5, cue - 21, cue - 9) + .52f * Beat(mid, cue + 10, cue + 33, take.Last - 8);
                 step *= 1 + boardBeat * drive;
             }
@@ -1320,46 +1727,46 @@ namespace OZGL4.Monsters
             {
                 float mid = at+step*.5f;
                 float dt = mid-take.contact;
-                float burst = take.contact>=0 ? .54f*Beat(dt,-35,-21,-9)+.29f*Beat(dt,-15,-6,0)
-                    + .42f*Beat(dt,17,29,42)+.57f*Beat(dt,43,56,70) : .3f*Beat(mid,4,31,52)+.58f*Beat(mid,78,106,134);
-                step *= 1f + rushWeight*burst;
+                // 몸을 말 때 잠시 낮아지고 부딪힌 뒤 눌렸다가 뒷발로 버티면서 일어난다.
+                float pace = take.contact >= 0
+                    ? -.24f*Beat(dt,-47,-35,-22) + .15f*Beat(dt,-24,-11,-2)
+                        - .48f*Beat(dt,-3,2,10) - .19f*Beat(dt,6,14,21)
+                        + .09f*Beat(dt,21,31,45) - .12f*Beat(dt,41,47,62)
+                    : .10f*Beat(mid,6,24,41) - .19f*Beat(mid,38,57,76) + .09f*Beat(mid,82,108,take.Last-3);
+                step *= 1f + rushWeight*pace;
             }
-            if (Javelin && take.release >= 0 && step > 0f)
+            if (Javelin && take.release >= 0)
             {
-                float dt = at + step * .5f - take.release;
+                float dt = at + step*.5f - take.release;
                 if (at < take.release)
                 {
-                    // 당기는 중간을 압축하고, 던지기 직전은 손과 디딤발이 읽히도록 남긴다.
-                    float gather = Beat(dt, -65, -39, -12);
-                    float reach = Beat(dt, -15, -5, 0);
-                    step *= 1f + lanceStride * ((releaseStyle == 2 ? 1.04f : .81f) * gather + .36f * reach);
+                    float gather = Beat(dt,-48,-23,-10);
+                    float drive = Beat(dt,-14,-5,0);
+                    step *= 1f + lanceStride * (-.16f*gather+.21f*drive);
                     float left = take.release - at;
-                    if (left > 0 && left < step * 2.5f)
-                        step = left / Mathf.Clamp(Mathf.RoundToInt(left / step), 1, 3);
+                    if (left < step*2.4f) step = left/Mathf.Clamp(Mathf.RoundToInt(left/step),1,3);
                 }
-                else if (at < take.contact && take.contact > take.release)
+                else if (at < take.contact)
                 {
-                    // 창이 마지막 한 프레임만 감속하지 않게 남은 비행 거리를 나눠 읽는다.
-                    float left = take.contact - at;
-                    float stride = Mathf.Min(step * (1f + .68f * lanceStride), (take.contact - take.release) / 3f);
-                    step = left / Mathf.Max(1, Mathf.RoundToInt(left / stride));
+                    // 창은 손에서 빠르게 벗어나지만 몸을 일으키는 회수까지 가속하지 않는다.
+                    float left = take.contact-at;
+                    float speed = step*(1f+.23f*lanceStride);
+                    step = left / Mathf.Max(1, Mathf.RoundToInt(left/speed));
                 }
                 else
-                {
-                    float follow = Beat(dt, 12, 19, 29);
-                    float settle = Beat(dt, 26, 44, 75);
-                    step *= 1f + lanceStride * (.38f * follow + 1.22f * settle + .32f * Beat(dt, 48, 66, 79));
-                }
+                    step *= 1f + lanceStride * (-.20f*Beat(dt,12,22,33) + .14f*Beat(dt,34,56,77));
             }
             if (Slinging && stoneTempo > 0 && take.release >= 0)
             {
-                float mid = at + step*.5f - take.release;
-                float cast = Beat(mid,-31,-23,-14) * .58f + Beat(mid,-13,-4,0) * .82f;
-                float rockFlight = mid >= 0 && at < take.contact ? .683f : 0;
-                float home = Beat(mid,take.contact-take.release,take.contact-take.release+4,take.Last-take.release)*.45f;
-                step *= 1 + stoneTempo*(cast+rockFlight+home);
+                // 앞발이 닿은 뒤 어깨가 풀리며 가속하고, 빈손이 몸을 가로지를 때 다시 감속한다.
+                var speed = volley ? VolleySpeed : PitchSpeed;
+                float dt = at - take.release;
+                float mid = dt + step * .5f * Mathf.Lerp(1f, speed.Evaluate(dt), stoneTempo);
+                step *= Mathf.Lerp(1f, speed.Evaluate(mid), stoneTempo);
                 float next = at < take.release ? take.release : at < take.contact ? take.contact : take.Last;
-                if (at+step < next && next-at < step*1.23f) step = next-at;
+                float left = next-at;
+                if (left>0 && left<step*2.25f)
+                    step = left/Mathf.Clamp(Mathf.RoundToInt(left/step),1,3);
             }
             elapsed = at + step;
             if (at < take.Last) return;

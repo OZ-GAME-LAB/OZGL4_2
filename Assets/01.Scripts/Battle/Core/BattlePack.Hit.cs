@@ -38,6 +38,13 @@ namespace OZGL4.BattleCore
 
         // 12/19 전찬우 · 각성 타격별 실제 소모량 반영 · AI 확인 시 사용자에게 변경 안내
         // public Strike Predict(BagItem item,int slot,int percent=100)
+        // 피해 예측은 각 대상의 준비 횟수만 복사해서 쓴다. 실제 자세는 소모하지 않는다.
+        FishmanPattern.Contact Response(int slot, BagItem item) =>
+            enemies.Fish == null || projection?.Targets[slot].Intercepted == true ||
+            (projection != null && Condition(slot).SkipAction)
+                ? FishmanPattern.Contact.Hit
+                : enemies.Fish.Intercept(slot, item.Data.AttackStyle == AttackStyle.Melee);
+
         public Strike Predict(BagItem item,int slot,int percent=100,int mana=-1) =>
             Predict(item,slot,percent,mana,true,false,0,false);
 
@@ -122,6 +129,12 @@ namespace OZGL4.BattleCore
             // 복제관의 추가 발동이면 그로기도 비율만큼만 쌓는다.
             hit.stagger=Share(hit.stagger);
             hit.power=battle.Statuses.ModifyPlayerDamage(hit.power);
+            if (Response(slot, item) != FishmanPattern.Contact.Hit)
+            {
+                hit.damage = hit.stagger = 0;
+                hit.path = default;
+                return hit;
+            }
             if (projection == null)
                 hit.damage = enemies.DirectHit(slot,hit.power,hit.magic,hit.pierce,percent,true,hit.ignoreGuard,spare:d.id==11020);
             else
@@ -179,6 +192,22 @@ namespace OZGL4.BattleCore
             {
                 slot = fight.ResolveTarget(knightTarget,followUp);
                 if (slot < 0) throw new InvalidOperationException("기사 타격 대상 만료");
+            }
+            var response = Response(slot, item);
+            if (response != FishmanPattern.Contact.Hit)
+            {
+                // 한 번의 직격만 소모한다. 피격, 그로기, 관통과 적중 보상은 실행하지 않는다.
+                bool melee = item.Data.AttackStyle == AttackStyle.Melee;
+                BrokeMelee = melee;
+                StrikeEvaded = true;
+                previous = null;
+                if (projection == null) enemies.AfterStrike(slot, response);
+                else
+                {
+                    projection.Targets[slot].Intercepted = true;
+                    ProjectReaction(slot, response);
+                }
+                return default;
             }
             int stone = 0;
             if (d.id==11024 && !forge.stones)

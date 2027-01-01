@@ -11,7 +11,7 @@ namespace GameLab.UI
         Mirror, Dizzy, Stun, Taunt, Broken, Defense, Lock, Seal,
         Heavy, Spear, Charge, Allies, Power, Weak, Bark, Vine,
         Flower, Wing, Burst, Drain, Egg, Orb, Stop, Unknown,
-        Next, More, Kill, Heart, Escort
+        Next, More, Kill, Heart, Escort, Stone, Thorns
     }
 
     public sealed class BattleMarkStrip : MonoBehaviour
@@ -143,7 +143,7 @@ namespace GameLab.UI
             UiWidget.Place(cell,new Rect((length-m.span)*.5f+m.x,0,m.span,23));
             var icon=pictures[i];
             bool more=mark==BattleMark.More;
-            bool stock=mark==BattleMark.Escort && !m.brief && !string.IsNullOrEmpty(m.label);
+            bool stock=(mark==BattleMark.Escort || mark==BattleMark.Thorns) && !m.brief && !string.IsNullOrEmpty(m.label);
             float size=m.brief ? 18 : stock ? 22 : mark<=BattleMark.Burn || mark==BattleMark.Heart ? 24 : 23;
             icon.enabled=!more;
             icon.uvRect=Tile(mark);

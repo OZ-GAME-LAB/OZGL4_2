@@ -2590,7 +2590,7 @@ SkinnedMeshRenderer:
   - 70
   - 39
   - 0
-  - 55
+  - 50
   - 32
   - 0
   - 0
@@ -3049,12 +3049,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.FishmanMotion
   art: {fileID: 11400000, guid: e69895da67774df4896d5b34cac2ee2b, type: 2}
-  projectile: {fileID: 4973882105937389232}
-  chest: {fileID: 300002849416758982}
-  tip: {fileID: 0}
-  approach: 0
-  gearExposure: 1.26
-  breathRate: 1.02
   customPose:
     weight: 1
     lift: []
@@ -3072,7 +3066,7 @@ MonoBehaviour:
       palm: {x: -0.067958, y: 0.048106, z: -0.067271, w: 0.994255}
     - frame: 2.17
       hips: {x: 0.00663, y: -0.046001, z: 0.007153}
-      step: {x: -0.006201, y: -6.7e-05, z: -0.007375}
+      step: {x: -0.006201, y: -0.000067, z: -0.007375}
       spine: {x: 0.084414, y: -0.079875, z: -0.034699, w: 0.992618}
       head: {x: 0.050416, y: -0.016227, z: -0.00113, w: 0.998596}
       arm: {x: 0.232325, y: 0.299165, z: 0.300676, w: 0.875282}
@@ -3083,7 +3077,7 @@ MonoBehaviour:
       palm: {x: -0.167913, y: 0.073058, z: -0.03985, w: 0.982283}
     - frame: 4.75
       hips: {x: 0.016558, y: -0.050058, z: 0.018947}
-      step: {x: -0.004108, y: -6.6e-05, z: -0.01302}
+      step: {x: -0.004108, y: -0.000066, z: -0.01302}
       spine: {x: 0.076334, y: -0.021799, z: -0.025632, w: 0.996514}
       head: {x: 0.04938, y: -0.001969, z: 0.003037, w: 0.998774}
       arm: {x: -0.170805, y: -0.113899, z: -0.091443, w: 0.974418}
@@ -3105,7 +3099,7 @@ MonoBehaviour:
       palm: {x: -0.157808, y: -0.039504, z: -0.025908, w: 0.986339}
     - frame: 10.75
       hips: {x: 0.017291, y: -0.03597, z: 0.025988}
-      step: {x: -1.9e-05, y: -0.010509, z: -0.000123}
+      step: {x: -0.000019, y: -0.010509, z: -0.000123}
       spine: {x: 0.061912, y: 0.069179, z: -0.027316, w: 0.995307}
       head: {x: 0.040541, y: 0.079536, z: -0.003841, w: 0.996}
       arm: {x: -0.191727, y: -0.076501, z: -0.301326, w: 0.930909}
@@ -3183,22 +3177,43 @@ MonoBehaviour:
     - frame: 28.63
       hips: {x: 0, y: 0, z: 0}
       step: {x: 0, y: 0, z: 0}
-      spine: {x: 0, y: 0, z: 0, w: 1.0}
-      head: {x: 0, y: 0, z: 0, w: 1.0}
-      arm: {x: 0, y: 0, z: 0, w: 1.0}
-      elbow: {x: 0, y: 0, z: 0, w: 1.0}
-      hand: {x: 0, y: 0, z: 0, w: 1.0}
-      reach: {x: 0, y: 0, z: 0, w: 1.0}
-      forearm: {x: 0, y: 0, z: 0, w: 1.0}
-      palm: {x: 0, y: 0, z: 0, w: 1.0}
+      spine: {x: 0, y: 0, z: 0, w: 1}
+      head: {x: 0, y: 0, z: 0, w: 1}
+      arm: {x: 0, y: 0, z: 0, w: 1}
+      elbow: {x: 0, y: 0, z: 0, w: 1}
+      hand: {x: 0, y: 0, z: 0, w: 1}
+      reach: {x: 0, y: 0, z: 0, w: 1}
+      forearm: {x: 0, y: 0, z: 0, w: 1}
+      palm: {x: 0, y: 0, z: 0, w: 1}
+    approachArt: {fileID: 0}
+  mendCurrent: {fileID: 0}
+  marshDust: {fileID: 2100000, guid: 279c6ec618d040f2b054d582329b6fda, type: 2}
+  wake: {fileID: 2100000, guid: 6191ceb10f7f96d489c1392b51315ad6, type: 2}
+  staff: {fileID: 0}
+  tide: {fileID: 0}
+  projectile: {fileID: 4973882105937389232}
+  chest: {fileID: 300002849416758982}
+  tip: {fileID: 0}
+  approach: 0
+  gearExposure: 1.26
+  breathRate: 1.02
   poseWeight: 1
   stanceDepth: 0.87
   gripHeight: -0.061
   cupWidth: 1
-  marshDust: {fileID: 2100000, guid: 279c6ec618d040f2b054d582329b6fda, type: 2}
   impactWeight: 1.09
+  spearSpan: 0
+  spearDrive: 0
+  tideCast: 0
+  boardBeat: 0
+  shieldDrive: 0
   slingDrive: 1
+  lanceStride: 0
+  castRangeScale: 1
+  releaseStyle: 0
+  rushWeight: 0
   stoneTempo: 0.94
+  armReach: 1.18
   rockGrip: {x: -0.102, y: -0.074, z: -0.0212}
   rockSize: 1.019
 --- !u!1 &4909390434207970282
@@ -3790,7 +3805,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0.07434099, y: -0.21321917, z: 0.11590457, w: 0.9672524}
   m_LocalPosition: {x: 0.18238007, y: 0.14076911, z: -0.08194916}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.84745765, y: 0.84745765, z: 0.84745765}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7026758054719161954}
@@ -4018,7 +4033,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0.12065755, y: -0.21873204, z: 0.3574286, w: 0.8999127}
   m_LocalPosition: {x: 0.062149048, y: 0.0075500095, z: 0.11567909}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.18, y: 1.18, z: 1.18}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6574020488166668309}
@@ -5715,9 +5730,9 @@ SkinnedMeshRenderer:
   - 0
   - 67
   - 39
-  - 29
+  - 13
   - 0
-  - 55
+  - 50
   - 5
   - 0
   - 69
@@ -5832,7 +5847,7 @@ SkinnedMeshRenderer:
   - {fileID: 6388933964781173584}
   m_BlendShapeWeights:
   - 39
-  - 29
+  - 13
   - 0
   - 100
   m_RootBone: {fileID: 5411624198228620030}
@@ -5929,7 +5944,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0.12392359, y: 0.29282045, z: 0.17936726, w: 0.9309815}
   m_LocalPosition: {x: -0.062149413, y: -0.0075500635, z: -0.11567924}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.18, y: 1.18, z: 1.18}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2528282256310426153}
@@ -5961,7 +5976,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0.14288628, y: -0.11158321, z: 0.062427334, w: 0.9814456}
   m_LocalPosition: {x: -0.18238065, y: -0.14076988, z: 0.08194934}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.84745765, y: 0.84745765, z: 0.84745765}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2419608798847733422}

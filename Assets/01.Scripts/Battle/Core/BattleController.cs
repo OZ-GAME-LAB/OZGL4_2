@@ -216,6 +216,13 @@ namespace OZGL4.BattleCore
             bool empty = BossRecord != null && !player.CanUseMp(1);
             // 12/18 전찬우 수정 · 기본 공격도 여운·표식 사용 · AI 확인 시 사용자에게 변경 안내
             // int applied = enemySide.Hit(target.Slot, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
+            var response = Encounter?.Fish?.Intercept(requested, true) ?? Monsters.FishmanPattern.Contact.Hit;
+            if (response != Monsters.FishmanPattern.Contact.Hit)
+            {
+                Encounter.AfterStrike(requested, response);
+                AfterPlayerAction(target.Slot);
+                return;
+            }
             int applied = Pack != null ? Pack.Basic(requested,Setup.PlayerAttack) :
                 enemySide.Hit(requested, Statuses.ModifyPlayerDamage(Setup.PlayerAttack));
             bool wasAlive = !target.IsDead;
@@ -272,7 +279,8 @@ namespace OZGL4.BattleCore
             if (effect.ManaCost > 0) player.UseMp(effect.ManaCost);
 
             // 피해 (강화 등 피해 보정 반영)
-            if (target != null && effect.Damage > 0)
+            bool missed = target != null && effect.Damage > 0 && Encounter?.Fish?.CanDodge(target.Slot) == true;
+            if (!missed && target != null && effect.Damage > 0)
             {
                 int requested = target.Slot;
                 target = GetEnemy(PhysicalTarget(requested));
@@ -286,7 +294,7 @@ namespace OZGL4.BattleCore
             // 상태 효과: 몬스터 대상은 피해를 준 대상에게 (그 사이 쓰러졌으면 건너뜀), 플레이어 대상은 플레이어에게
             foreach (var status in effect.Statuses)
             {
-                if (status.Target == StatusTarget.Enemy && (target == null || target.IsDead)) continue;
+                if (status.Target == StatusTarget.Enemy && (missed || target == null || target.IsDead)) continue;
                 Statuses.Apply(status, target != null ? target.Slot : -1, out _);
             }
 
@@ -308,7 +316,7 @@ namespace OZGL4.BattleCore
             // MP 회복
             if (effect.Mana > 0) player.RestoreMp(effect.Mana);
             if (effect.Damage > 0 && target != null && enemySide is EncounterEnemySide encounter)
-                encounter.ItemTarget.AfterStrike(target.Slot);
+                encounter.ItemTarget.AfterStrike(target.Slot, missed ? Monsters.FishmanPattern.Contact.Dodged : Monsters.FishmanPattern.Contact.Hit);
 
             reason = "";
             AfterPlayerAction();

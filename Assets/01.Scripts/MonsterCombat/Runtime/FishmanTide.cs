@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 namespace OZGL4.Monsters
 {
-    // 실제 손과 아군의 흉곽 좌표를 받아 치유 동작의 시간 안에서만 그린다.
+    // 지팡이의 보석과 아군의 흉곽 좌표를 받아 치유 동작의 시간 안에서만 그린다.
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(220)]
     public sealed class FishmanTide : MonoBehaviour
@@ -11,14 +11,15 @@ namespace OZGL4.Monsters
         // 다음 순번의 동료도 80에서 자체 보정을 마친 뒤에야 같은 프레임의 가슴 위치가 확정된다.
         int queued = -1;
         float clock, size;
-        Transform heart, facing;
+        Transform heart, facing, staff;
+        internal static Vector3 Jewel(Transform rod) => rod.TransformPoint(0, .462f, -.009f);
         FishmanHands hand;
         Camera eye;
         Material art;
         FishmanMotion receiver;
         bool settling;
 
-        internal void Schedule(Material material, Camera camera, float time, FishmanHands hands,
+        internal void Schedule(Material material, Camera camera, float time, FishmanHands hands, Transform rod,
             Transform target, Transform look, float scale, FishmanMotion recipient)
         {
             if (queued != Time.frameCount-1 || heart != target || time < clock)
@@ -32,6 +33,7 @@ namespace OZGL4.Monsters
             clock = time;
             size = scale;
             hand = hands;
+            staff = rod;
             receiver = recipient;
             heart = target;
             facing = look;
@@ -40,13 +42,13 @@ namespace OZGL4.Monsters
         void LateUpdate()
         {
             if (queued == Time.frameCount && heart && facing && heart.gameObject.activeInHierarchy)
-                Draw(art,eye,clock,hand.SendPoint,heart.position,facing.forward,size);
+                Draw(art, eye, clock, staff ? Jewel(staff) : hand.SendPoint, heart.position, facing.forward, size);
         }
 
         void OnDisable()
         {
             queued = -1;
-            heart = facing = null;
+            heart = facing = staff = null;
             hand = null;
             receiver = null;
             eye = null;
@@ -58,10 +60,10 @@ namespace OZGL4.Monsters
         static Mesh quad;
         MaterialPropertyBlock values;
         void Awake() => values = new MaterialPropertyBlock();
-        readonly Matrix4x4[] poses = new Matrix4x4[24];
-        readonly Vector4[] colors = new Vector4[24];
-        readonly Vector4[] changes = new Vector4[24];
-        Vector3 origin, right, up, front, previousFinger;
+        readonly Matrix4x4[] poses = new Matrix4x4[40];
+        readonly Vector4[] colors = new Vector4[40];
+        readonly Vector4[] changes = new Vector4[40];
+        Vector3 origin, right, up, front, lastSource;
         float previous = float.PositiveInfinity;
         int count;
 
@@ -85,109 +87,128 @@ namespace OZGL4.Monsters
             Sheet(center, right*c+up*s, up*c-right*s, length,height,tint,gain,type,0,t);
         }
 
-        void Draw(Material art, Camera camera, float time, Vector3 finger, Vector3 heart,
+        void Draw(Material art, Camera camera, float time, Vector3 jewel, Vector3 heart,
             Vector3 facing, float scale)
         {
             if (!quad) quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             if (!quad || !camera || !art) return;
-            if (time < -44f || time >= 35f)
+            const float release = -19;
+            if (time < -76 || time >= 38)
             {
                 previous = float.PositiveInfinity;
                 return;
             }
             var view = camera.transform;
-            up = view.up; right = view.right; front = view.forward;
+            up = view.up;
+            right = view.right;
+            front = view.forward;
             count = 0;
-            // 손이 뒤로 접힐 때 물결도 손을 따라 되감기지 않도록 이탈 순간을 보간한다.
-            if (time < -8 || time < previous)
-                origin = finger;
-            else if (previous < -8)
-                origin = Vector3.Lerp(previousFinger,finger,Mathf.InverseLerp(previous,time,-8));
-            previousFinger = finger;
+            // 지팡이가 내려와도 이미 떠난 물은 발사 지점에서 이어진다.
+            if (time < release || time < previous) origin = jewel;
+            else if (previous < release)
+                origin = Vector3.Lerp(lastSource, jewel, Mathf.InverseLerp(previous, time, release));
+            lastSource = jewel;
             previous = time;
-            var shore = heart + scale*(facing*.17f - Vector3.up*.015f - front*.34f);
-            var spring = origin-front*(.16f*scale);
-            var route = shore-spring;
-            float life = (time+44f)/79f;
-            var deep = new Vector3(.067f,.37f,.281f);
-            var pearl = new Vector3(.61f,1.02f,.713f);
-            var foam = new Vector3(.213f,.694f,.462f);
-
-            float draw = Ease(-44,-29,time)*Ease(-7,-14,time);
+            var shore = heart + scale * (facing * .14f - Vector3.up * .045f - front * .31f);
+            var spring = origin - front * (.085f * scale);
+            var route = shore - spring;
+            float life = (time + 76) / 114f;
+            var deep = new Vector3(.04f, .30f, .255f);
+            var pearl = new Vector3(.86f, 1.46f, 1.07f);
+            var foam = new Vector3(.24f, .93f, .639f);
+            var sun = new Vector3(1.35f, 1.15f, .595f);
+            var socket = jewel - .112f * scale * front;
+            float draw = Ease(-76, -32, time) * Ease(1, -18, time);
             if (draw > 0)
             {
-                float spin = (time+44f)*.103f;
-                Mist(spring,.61f*scale,.5f*scale,0,deep,.42f*draw,3,life);
-                Mist(spring,.174f*scale,.16f*scale,spin,pearl,.85f*draw,1,life);
-                for (int j=0;j<3;j++)
+                // 안개와 물방울은 장식의 바깥에서 안으로 모이고, 떠나는 한순간에만 금빛이 비친다.
+                float charge = Ease(-71, -21, time);
+                float glint = Ease(-33, -19, time) * Ease(-9, -18, time);
+                float spin = (time + 76) * .074f;
+                Mist(socket, .83f*scale, .73f*scale, 0, deep, .79f*draw, 3, life);
+                Mist(socket, .33f*scale, .31f*scale, spin, foam, .84f*draw, 3, life);
+                Mist(socket, .142f*scale, .127f*scale, spin, pearl, 1.16f*draw, 3, life);
+                Mist(socket, (.51f+.39f*glint)*scale, .041f*scale, .18f, sun, 1.3f*glint, 3, life);
+                for (int j=0; j<3; j++)
                 {
-                    float t = spin + j*2.24f + .24f*Mathf.Sin(spin + j);
-                    float rad = scale*(.143f-.076f*Ease(-40,-17,time))*(1f+.19f*Mathf.Sin(j*3.1f+spin));
-                    var offset = right*Mathf.Cos(t)*rad + up*Mathf.Sin(t)*rad;
-                    float w = .319f - j*.043f;
-                    Mist(spring+offset,w*scale,.095f*scale,t+1.82f,foam,(.76f-.13f*j)*draw,1,life);
+                    float a = spin + j * 2.19f;
+                    float r = scale * (.24f - .137f*charge + j*.026f);
+                    var p = socket + right * (Mathf.Cos(a)*r) + up * (Mathf.Sin(a)*r*.52f);
+                    Mist(p, (.43f-.061f*j)*scale, .15f*scale, a+1.58f, foam, .96f*draw, 2, life+.23f*j);
+                }
+                for (int j=0; j<9; j++)
+                {
+                    float t = Mathf.Clamp01((time+75-j*2.5f)/(51-j*1.85f));
+                    float a = j*2.39f + t*2.36f;
+                    float r = scale * (.11f + .36f*(1-t));
+                    var p = socket + right * (Mathf.Cos(a)*r) + up * (Mathf.Sin(a)*r*.61f - .25f*(1-t)*scale);
+                    float d = scale * (.032f + .015f*(j%3));
+                    Mist(p, d*1.75f, d, a+1.58f, j%4==0 ? sun : pearl, 1.07f*Arc(t), 3, life);
                 }
             }
-
-            if (time >= -11f && time < 7f && route.sqrMagnitude > .02f)
+            if (time >= release && time < 8 && route.sqrMagnitude > .02f)
             {
-                float p = Mathf.Clamp01((time+11f)/11f);
-                float journey = p*p*(1.6f-.6f*p);
-                float reach = journey+Mathf.Max(0,time)*.067f;
-                float dissolve = Ease(7f,0f,time);
+                float p = Mathf.Clamp01((time-release)/-release);
+                float journey = p * (.57f + .43f*p);
+                float reach = journey + Mathf.Max(0,time)*.083f;
+                float dissolve = Ease(8, 0, time);
                 var line = route.normalized;
-                var lift = Vector3.Cross(front,line).normalized;
-                if (Vector3.Dot(lift,up)<0) lift = -lift;
-                float size = Mathf.Min(1.21f*scale,route.magnitude*.72f);
-                float bend = .103f * size;
-                Sheet(spring+route*.5f,line,lift,route.magnitude,size,foam,1.02f*dissolve,0,reach,life,bend/size);
-                var head = spring+route*journey+lift*(bend*Arc(journey));
-                float tilt = Mathf.Atan2(Vector3.Dot(route+lift*(4*bend*(1-2*journey)),up),
-                    Vector3.Dot(route,right));
-                Mist(head,.54f*scale,.34f*scale,tilt,deep,.53f*dissolve,3,life);
-                Mist(head,.36f*scale,.145f*scale,tilt,pearl,1.16f*dissolve,1,life);
-                for (int j=0;j<5;j++)
+                var lift = Vector3.Cross(front, line).normalized;
+                if (Vector3.Dot(lift,up) < 0) lift = -lift;
+                float span = route.magnitude;
+                float size = Mathf.Min(1.07f*scale, span*.60f);
+                float bend = .232f * size;
+                // 굵은 물길과 좁게 갈라진 한 가닥을 같은 포물선의 머리에 맞춘다.
+                var mid = spring + route*.5f;
+                Sheet(mid,line,lift,span,size,foam,.98f*dissolve,0,reach,life,bend/size);
+                Sheet(mid,line,lift,span,size*.73f,pearl,.72f*dissolve,0,reach,life+.42f,(bend-.081f*size)/(size*.73f));
+                var head = spring + route*journey + lift*(bend*Arc(journey));
+                var tangent = route + lift*(4*bend*(1-2*journey));
+                float tilt = Mathf.Atan2(Vector3.Dot(tangent, up), Vector3.Dot(tangent, right));
+                Mist(head,.77f*scale,.51f*scale,tilt,deep,.63f*dissolve,3,life);
+                Mist(head,.38f*scale,.167f*scale,tilt,pearl,1.35f*dissolve,1,life);
+                Mist(head,.155f*scale,.118f*scale,tilt,pearl,1.17f*dissolve,3,life);
+                for (int j=0; j<10; j++)
                 {
-                    float x = reach-(j+1)*.057f;
+                    float x = reach - (j+1)*.052f;
                     if (x <= 0 || x >= 1) continue;
-                    float spread = Mathf.Sin(j*2.37f+x*3.9f);
-                    var location = spring+route*x+lift*((bend+spread*.111f*scale)*Arc(x));
-                    float d = scale*(.025f+.014f*Mathf.Cos(j*3f));
-                    Mist(location,1.8f*d,d,tilt,pearl,dissolve*.91f,3,life);
+                    float spray = Mathf.Sin(j*2.37f + x*4.1f);
+                    var pos = spring + route*x + lift*((bend + spray*.151f*scale)*Arc(x));
+                    float d = scale*(.041f + .016f*Mathf.Cos(j*3f));
+                    Mist(pos, 1.95f*d, d, tilt, j==4 ? sun : pearl, dissolve*1.08f, 3, life);
                 }
             }
-
             if (time >= 0)
             {
-                // 치유 직후 바로 돌진하는 동료에게는 몸이 앞으로 쏠리기 전에 수신 잔광을 걷는다.
                 if (receiver && receiver.Playing) settling = true;
-                float settle = settling ? Ease(16f,7f,time) : 1f;
-                float hit = Ease(0,4,time)*Ease(27,6,time)*settle;
-                Mist(shore,1.07f*scale,.87f*scale,0,deep,hit*.63f,3,life);
-                Mist(shore,.45f*scale,.37f*scale,0,pearl,hit*.48f,3,life);
-                for (int j=0;j<3;j++)
+                // 곧장 공격할 동료에게 잔광이 꼬리처럼 따라붙지 않게 한다.
+                float settle = settling ? Ease(18, 7, time) : 1;
+                float hit = Ease(-1, 3, time) * Ease(28, 6, time) * settle;
+                Mist(shore,1.33f*scale,1.09f*scale,0,deep,hit*.77f,3,life);
+                Mist(shore,.58f*scale,.47f*scale,0,pearl,hit*.65f,3,life);
+                for (int j=0; j<3; j++)
                 {
-                    float p = Mathf.Clamp01((time-j*2.8f)/28f);
-                    float t = Ease(0,.98f,p);
-                    float lift = .56f*t-.29f;
-                    float shift = Mathf.Sin(j*2.54f+t*4f)*.11f;
-                    float angle = (j%2==0 ? 1 : -1) * (.4f-.51f*t);
+                    float p = Mathf.Clamp01((time-j*2.2f)/26f);
+                    float t = 1-(1-p)*(1-p);
+                    float rise = .68f*t-.41f;
+                    float shift = Mathf.Sin(j*2.54f+t*4)*.115f;
+                    float angle = (j%2==0 ? 1 : -1) * (.36f-.55f*t);
                     var axis = right*Mathf.Cos(angle)+up*Mathf.Sin(angle);
-                    var binormal = Vector3.Cross(front,axis);
-                    var pnt = shore + scale*(up*lift+right*shift-front*.09f);
+                    var pt = shore + scale * (up*rise + right*shift - front*.13f);
                     float gain = Mathf.Sin(p*Mathf.PI)*settle;
-                    Sheet(pnt,axis,binormal,(.66f+.25f*gain)*scale,.33f*scale,
-                        j==1 ? pearl : foam,.85f*gain,2,0,t+j*.25f,-.214f);
+                    Sheet(pt,axis,Vector3.Cross(front,axis),(.82f+.4f*gain)*scale,.51f*scale,
+                        j==1 ? pearl : foam,1.17f*gain,2,0,t+j*.25f,-.225f);
                 }
-                for (int j=0;j<9;j++)
+                for (int j=0; j<12; j++)
                 {
-                    float p = Mathf.Clamp01((time-j*.74f)/(20f+j));
+                    float p = Mathf.Clamp01((time-j*.65f)/(19f+.88f*j));
                     float t = 1-(1-p)*(1-p);
                     float a = j*2.39f;
-                    float radius = (.17f+.16f*t)*Mathf.Sin(a+.52f*t);
-                    var pnt = shore+scale*(right*radius+up*(-.29f+t*(.56f+.22f*Mathf.Cos(a)))-front*.14f);
-                    float width = scale*(.025f+.012f*Mathf.Cos(a));
-                    Mist(pnt,width*1.57f,width,1.32f-.3f*Mathf.Sin(a),pearl,.93f*settle*Mathf.Sin(p*Mathf.PI),1,life);
+                    float radius = (.215f+.21f*t)*Mathf.Sin(a+.92f*t);
+                    var pt = shore+scale*(right*radius + up*(-.41f+t*(.84f+.23f*Mathf.Cos(a))) - front*.16f);
+                    float d = scale * (.046f+.015f*Mathf.Cos(a));
+                    Mist(pt,d*1.72f,d,1.32f-.3f*Mathf.Sin(a),j%4==0 ? sun : pearl,
+                        1.21f*settle*Mathf.Sin(p*Mathf.PI),3,life);
                 }
             }
 

@@ -8,7 +8,10 @@ namespace OZGL4.Monsters
     {
         readonly Transform spine, chest, head, left, right, leftFinger, rightFinger;
         readonly float scale;
-        readonly Transform little, middle, leftLittle, leftMiddle, handle;
+        readonly Transform little, middle, leftLittle, leftMiddle, leftThumb, handle;
+        readonly Transform shoulders, neck;
+        readonly Transform[] tail;
+        readonly Quaternion[] tailSource, tailResult;
         Quaternion shieldRest, shieldWrist;
         Quaternion heldElbow, heldPalm;
         float gripTime;
@@ -16,6 +19,49 @@ namespace OZGL4.Monsters
         readonly Quaternion openLeft, openRight;
         bool shoulderSet;
         readonly Clearance shaft, board;
+
+        // 가슴이 먼저 움직이고 목과 꼬리 끝이 따라온다. 발과 손잡이는 기존 접지와 그립 보정이 맡는다.
+        internal void Breathe(Transform root, Move role, float clock, float idle)
+        {
+            float gain = role switch
+            {
+                Move.Spike => .67f, Move.Spear => .91f, Move.Heal6 => 1.03f,
+                Move.Stone => 1.08f, Move.Double => .88f, _ => 0f
+            };
+            float amount = Mathf.Clamp01(idle) * gain;
+            // 무게가 한 발에서 다른 발로 넘어갈 때 허리부터 움직이고 머리와 꼬리가 뒤따른다.
+            float t = clock * .5f - .3f;
+            float Wave(float lag) => .82f * Mathf.Sin(t - lag) + .18f * Mathf.Sin(t * 2 - lag * 2 + .64f);
+            void Turn(Transform pivot, float since, float twist, float sway, float nod)
+            {
+                if (!pivot) return;
+                float k = Wave(since) * amount;
+                pivot.rotation = Quaternion.AngleAxis(twist*k, root.up)
+                    * Quaternion.AngleAxis(sway*k, root.forward)
+                    * Quaternion.AngleAxis(nod*amount*Mathf.Sin(clock - 2*since - .28f), root.right) * pivot.rotation;
+            }
+            if (amount > .001f)
+            {
+                Turn(spine, .06f, -3.6f, 3.8f, 1.7f);
+                Turn(chest, .24f, 3.3f, 2.6f, 1.4f);
+                Turn(shoulders, .40f, 6.1f, -1.6f, .83f);
+                Turn(neck, .59f, -3.45f, -3.9f, -2.25f);
+                Turn(head, .77f, -2.25f, -1.65f, -2.1f);
+            }
+            for (int i = 0; i < tail.Length; i++)
+            {
+                var bone = tail[i];
+                if (!bone) continue;
+                // 일부 클립은 꼬리에 키가 없다. 그런 관절은 직전의 추가 회전을 먼저 걷어낸다.
+                var value = bone.localRotation;
+                if (Mathf.Abs(Quaternion.Dot(value, tailResult[i])) > .9999998f)
+                    bone.localRotation = tailSource[i];
+                else tailSource[i] = value;
+                if (amount > .001f)
+                    bone.rotation = Quaternion.AngleAxis(-(3.2f + .22f*i)*amount*Wave(.21f*i+.15f), Vector3.up) * bone.rotation;
+                tailResult[i] = bone.localRotation;
+            }
+        }
 
         internal bool TryKnock(out Vector3 point)
         {
@@ -122,6 +168,16 @@ namespace OZGL4.Monsters
             Transform Find(string name) => System.Array.Find(bones, t => t.name == name);
             spine = Find("Spine");
             chest = Find("Spine1");
+            shoulders = Find("Spine2");
+            neck = Find("Neck");
+            tail = new Transform[9];
+            tailSource = new Quaternion[tail.Length];
+            tailResult = new Quaternion[tail.Length];
+            for (int i = 0; i < tail.Length; i++)
+            {
+                tail[i] = Find("Tail" + (i + 1));
+                if (tail[i]) tailSource[i] = tailResult[i] = tail[i].localRotation;
+            }
             head = Find("Head");
             left = Find("LeftHand");
             right = Find("RightHand");
@@ -134,6 +190,7 @@ namespace OZGL4.Monsters
             }
             little = Find("f_Right_D1");
             middle = Find("f_Right_C1");
+            leftThumb = Find("f_Left_A1");
             leftLittle = Find("f_Left_D1");
             leftMiddle = Find("f_Left_C1");
             handle = Find("weapon_right");
@@ -348,57 +405,108 @@ namespace OZGL4.Monsters
             }
         }
 
+        // 공통 피격 클립이 덮어쓴 상완 배율을 다시 맞춘다. 돌과 손가락은 손목에서 배율을 상쇄한다.
+        internal void FitArms(float reach)
+        {
+            if (reach <= 1) return;
+            var arm = Vector3.one * reach;
+            var hand = Vector3.one / reach;
+            left.parent.parent.localScale = right.parent.parent.localScale = arm;
+            left.localScale = right.localScale = hand;
+        }
+
+        // 둥근 돌을 잡은 손가락 마디가 돌 표면을 타고 감기게 한다. 손가락 길이는 바꾸지 않는다.
+        internal void GripStone(Transform rock, float amount)
+        {
+            if (!rock || amount <= .001f || !left) return;
+            Vector3 center = rock.position;
+            Vector3 curl = (center-left.position).normalized;
+            // Slinger의 돌 반경과 손가락 두께. 같은 손에 붙은 돌의 월드 배율을 기준으로 쓴다.
+            float radius = .089f * Mathf.Abs(rock.lossyScale.y);
+            if (radius<.001f) return;
+            void Wrap(Transform joint, int count)
+            {
+                for (int i=0; i<count && joint && joint.childCount==1; i++)
+                {
+                    var next=joint.GetChild(0);
+                    Vector3 axis=joint.position-center;
+                    Vector3 link=next.position-joint.position;
+                    float gap=axis.magnitude;
+                    float length=link.magnitude;
+                    if (gap<.001f || length<.001f) break;
+                    axis /= gap;
+                    Vector3 tangent=Vector3.ProjectOnPlane(curl,axis);
+                    if (tangent.sqrMagnitude<.0001f) tangent=Vector3.ProjectOnPlane(link,axis);
+                    float normal=Mathf.Clamp((radius*radius-gap*gap-length*length)/(2f*length*gap),-.94f,.68f);
+                    var direction=axis*normal+tangent.normalized*Mathf.Sqrt(1f-normal*normal);
+                    var turn=Quaternion.FromToRotation(link,direction);
+                    joint.rotation=Quaternion.Slerp(Quaternion.identity,turn,amount)*joint.rotation;
+                    joint=next;
+                }
+            }
+            Wrap(leftThumb,3);
+            Wrap(leftFinger,2);
+            Wrap(leftMiddle,2);
+            Wrap(leftLittle,2);
+        }
+
         Quaternion loosePalm;
         float lastPitch = -100;
-        internal void SlingWrist(float weight, Transform root, float dt)
+        internal void PitchStone(float weight, Transform root, float dt)
         {
-            // 팔을 뻗어 회전한 뒤, 돌아오는 길에 주머니 높이에서 새 돌을 집는다.
-            var gather = FishmanMotion.Beat(dt, -27, -12, -1);
-            var release = FishmanMotion.Beat(dt, -6, 3, 15);
-            float coil=FishmanMotion.Beat(dt,-28,-17,-6);
-            var reload = FishmanMotion.Beat(dt, 8, 16.8f, 27);
             var f = root.forward;
             var side = root.right;
             var up = root.up;
-            if (reload > 0)
-            {
-                var down = FishmanMotion.Beat(dt, 5, 18.6f, 26f);
-                var knuckle = f*(.239f - down*.348f) - side*.272f - up*(.655f - down*.31f);
-                Brace(left, knuckle, -side - f*.63f - up*.56f, reload*weight*.85f, .28f);
-            }
-            // 왼쪽 팔이 열릴 때 반대편 손은 어깨를 낮춰 전방을 짚은 뒤 가슴 쪽으로 접는다.
-            if (gather + release > 0)
-            {
-                var counter = f * (.89f - .67f*release) + side * (.09f + .21f*release)
-                            + up * (.065f - .59f*release);
-                Brace(right,counter, side - .72f*up - f*.42f, (.76f*gather + .66f*release)*weight);
-            }
-            // 던지기 직전 팔꿈치를 먼저 내민다. 이탈 시점은 손대지 않고 손을 천천히 내려준다.
-            // 연계가 빨라도 가슴→팔꿈치→손의 순서가 보이도록 발사 전에 가슴을 먼저 돌린다.
-            float twist = FishmanMotion.Beat(dt,-20,-9,-1);
-            float carry = FishmanMotion.Beat(dt,0,6,15);
-            float turn = 11.5f*twist - 5.6f*carry - 5f*coil;
+            // 팔을 뻗어 놓는 순간은 클립을 따른다. 오른발을 디딘 뒤 가슴, 어깨, 빈손 순으로 넘어간다.
+            float load = FishmanMotion.Beat(dt,-27,-15,-4);
+            float uncoil = Ease(-11,3,dt)*Ease(24,12,dt);
+            float lean = Ease(-4,9,dt)*Ease(24,14,dt);
+            float carry = Ease(-1,11,dt)*Ease(24,13,dt);
+            float finish = FishmanMotion.Beat(dt,6,14.5f,22.5f);
+            float drive = FishmanMotion.Beat(dt,-11,-1,8);
             var gaze = head.rotation;
-            chest.rotation = Quaternion.AngleAxis(turn*weight,up)
-                *Quaternion.AngleAxis((7*coil-7*twist+6.2f*carry)*weight,side)*chest.rotation;
-            head.rotation = Quaternion.Slerp(head.rotation,gaze,.82f*weight);
-            // 무릎 옆에서 한 번 퍼 올려 귀 바깥을 지나간다. 왼손이 돌을 쥐고 오른팔은 거리를 잰다.
-            float armWeight = Ease(-30,-17,dt)*Ease(22,7,dt)*weight;
+            void TurnWithPitch(Transform bone,float yaw,float bow,float bank)
+            {
+                if (!bone) return;
+                bone.rotation = Quaternion.AngleAxis(bow*weight,side)
+                    * Quaternion.AngleAxis(bank*weight,f)
+                    * Quaternion.AngleAxis(yaw*weight,up)*bone.rotation;
+            }
+            TurnWithPitch(spine, -7f*load+12f*uncoil, 5f*drive+35f*lean, 3f*load+6f*lean);
+            TurnWithPitch(chest, -4f*load+12f*uncoil+10f*finish, -4f*load+14f*lean, 2f*carry);
+            TurnWithPitch(shoulders, 8f*carry+9f*finish, 6f*carry, 1f*carry);
+            head.rotation = Quaternion.Slerp(head.rotation,gaze,(.83f-.06f*lean)*weight);
+
+            // 오른팔을 먼저 접어 몸 가까이 당긴다. 던진 왼팔이 가슴 앞을 지날 공간을 비운다.
+            float guide = FishmanMotion.Beat(dt,-27,-13,0);
+            float tuck = Ease(-13,0,dt)*Ease(23,13,dt);
+            if (guide+tuck > 0)
+            {
+                Vector3 counter = f*(.88f-.81f*tuck)+side*(.12f-.11f*tuck)-up*(.09f+.25f*tuck);
+                Brace(right,counter,side*.95f-up*.6f-f*.65f,Mathf.Min(1,.8f*guide+.98f*tuck)*weight,.23f);
+            }
+            float armWeight = Ease(-30,-17,dt)*Ease(26.3f,18.5f,dt)*weight;
             if (armWeight>0)
             {
                 float lift = Ease(-21,-10,dt);
-                float snap = Ease(-9,3,dt);
-                float down = Ease(-.66f,18.3f,dt);
-                var low = -side*.562f + f*.118f + up*.109f;
-                var draw = -side*.575f - f*.352f + up*.535f;
+                float snap = Ease(-8,1.5f,dt);
+                float down = Ease(.25f,12f,dt);
+                float fold = Ease(12.5f,22.5f,dt);
+                var low = -side*.562f+f*.118f+up*.109f;
+                var draw = -side*.56f-f*.41f+up*.57f;
                 var path = Vector3.Lerp(low,draw,lift)-side*(.17f*Mathf.Sin(Mathf.PI*lift));
-                path = Vector3.Lerp(path,-side*.32f+f*.84f+up*.47f,snap)
-                    +up*(.245f*Mathf.Sin(Mathf.PI*snap));
-                path = Vector3.Lerp(path,f*.56f-side*.26f-up*.65f,down);
-                var pole = -side*(.69f+.23f*down) - f*(1.12f-.29f*lift) - up*(.54f-.05f*down);
+                path = Vector3.Lerp(path,-side*.18f+f*.94f+up*.31f,snap)+up*(.23f*Mathf.Sin(Mathf.PI*snap));
+                // 팔꿈치가 먼저 가슴을 돌고 손은 한 박자 늦게 오른쪽 허벅지 바깥으로 감긴다.
+                float cut = FishmanMotion.Beat(dt,1,6,12f);
+                path = Vector3.Lerp(path,-f*.06f+side*.735f-up*.701f,down)+f*(.212f*cut);
+                // 팔꿈치가 꺾이지 않게 손이 무릎 바깥을 돌아 주머니로 오는 경로를 한 번만 푼다.
+                path = Vector3.Lerp(path,f*.235f-side*.29f-up*.645f,fold)
+                     + f*(.325f*Mathf.Sin(Mathf.PI*fold));
+                Vector3 pole = Vector3.Lerp(-side*.77f-f*.75f-up*.54f,-side*.37f+f*.77f-up*.60f,down);
+                pole = Vector3.Lerp(pole,-side-f*.55f-up*.45f,Ease(12,21,dt));
                 var palm=left.localRotation;
-                Reach(left,left.parent.parent.position+path*Length(left),pole,armWeight*.94f);
-                left.localRotation=Quaternion.Slerp(palm,openLeft,.78f*armWeight);
+                Reach(left,left.parent.parent.position+path*Length(left),pole,armWeight*.98f);
+                left.localRotation=Quaternion.Slerp(palm,openLeft,.73f*armWeight);
             }
             AlignPalm(left,leftFinger,leftLittle,weight);
             AlignPalm(right,rightFinger,little,weight);
@@ -410,7 +518,8 @@ namespace OZGL4.Monsters
             {
                 float budget = 6.9f + 6.25f*Ease(20,28,dt);
                 var target=Quaternion.RotateTowards(loosePalm,left.localRotation,budget*pace);
-                left.localRotation=Quaternion.Slerp(left.localRotation,target,weight);
+                // 마지막 회수에서는 손목 지연을 다 풀고 대기 자세로 이어 간다.
+                left.localRotation=Quaternion.Slerp(left.localRotation,target,weight * Ease(26, 17, dt));
             }
             loosePalm = left.localRotation;
             lastPitch=dt;
@@ -441,6 +550,7 @@ namespace OZGL4.Monsters
             var up = root.up;
             float inhale = Mathf.Sin(phase);
             float drift = Mathf.Sin(phase - .85f);
+            float trail = Mathf.Sin(phase * .5f - 1.06f);
             var outside = side - up * .9f - forward * .45f;
             var inside = -side - up * .9f - forward * .45f;
             float turn = 0, nod = 0;
@@ -448,8 +558,8 @@ namespace OZGL4.Monsters
             {
                 case EncounterSet.Move.Spike:
                     // 부풀어 오른 배 옆으로 팔을 열고 도발할 때도 자세가 이어지게 한다.
-                    float fan = .5f + .065f * inhale;
-                    var guard = forward * .54f - up * (.36f - .095f * drift);
+                    float fan = .5f + .068f * Mathf.Sin(phase - .48f);
+                    var guard = forward * (.54f + .035f * trail) - up * (.36f - .104f * drift);
                     // 반격이 남은 동안 두 팔을 모으고 등 가시를 상대에게 내민 채로 숨 쉰다.
                     float block = Mathf.SmoothStep(0,1,spines);
                     var cover = forward*(.76f+.021f*drift)-side*(.123f+.02f*inhale)-up*.21f;
@@ -469,9 +579,9 @@ namespace OZGL4.Monsters
                     nod = -8;
                     break;
                 case EncounterSet.Move.Heal6:
-                    // 치유 멀록은 작은 방패를 가슴에 붙이고 빈손을 올려 아군 쪽을 살핀다.
-                    Brace(left, forward * .595f + side * .136f - up * .504f, inside, weight, .8f);
-                    Brace(right, forward * .58f + side * .11f + up * (-.14f + .09f * drift), outside, weight, .65f);
+                    // 주술구를 몸 옆에 받치고 열린 손으로 동료에게 물길을 보낸다.
+                    Brace(left, forward * (.53f + .047f * trail) - side * .32f - up * (.39f - .078f * drift), inside, weight, .84f);
+                    Brace(right, forward * .58f + side * (.11f - .071f * trail) + up * (-.14f + .118f * Mathf.Sin(phase - 1.36f)), outside, weight, .65f);
                     left.localRotation = Quaternion.Slerp(left.localRotation, openLeft, weight * .78f);
                     right.localRotation = Quaternion.Slerp(right.localRotation, openRight, weight * .95f);
                     turn = 8 + 5 * inhale;
@@ -483,13 +593,13 @@ namespace OZGL4.Monsters
                     if (slinger)
                     {
                         // 착지 후 돌은 던지는 쪽 허리 바깥에 남긴다. 빈손은 목표 쪽으로 비스듬히 열어 균형을 잡는다.
-                        Brace(left, forward * (.144f-.037f*rock) - side * .505f
-                            + up * (.248f+.052f*rock+height), -side*.52f-up*1.22f-forward*.75f, weight);
+                        Brace(left, forward * (.144f-.037f*rock+.039f*trail) - side * (.505f-.028f*trail)
+                            + up * (.222f+.094f*rock+height), -side*.52f-up*1.22f-forward*.75f, weight);
                         // 수면에서 올라올 때 가슴 앞으로 가로지르던 돌을 잡은 쪽으로 유도한다.
                         float align=FishmanMotion.Beat(weight,.01f,.34f,.9f);
                         if(align>0)
                             Brace(left,-side*.60f+forward*.13f-up*.24f,-side-forward-up*.60f,.58f*align);
-                        Brace(right,forward*.704f+side*.12f-up*(.372f+.041f*drift),outside,weight);
+                        Brace(right,forward*.704f+side*(.12f-.055f*trail)-up*(.372f+.078f*Mathf.Sin(phase-1.29f)),outside,weight);
                         turn = -12.6f + 2.35f*inhale;
                         nod = -.8f - 2.3f*rock;
                         chest.rotation = Quaternion.AngleAxis(10.4f*weight,side)*chest.rotation;
@@ -513,11 +623,11 @@ namespace OZGL4.Monsters
                     return;
                 default:
                     bool paired = style == EncounterSet.Move.Double;
-                    // 창은 몸 옆에서 찌를 준비, 작살은 방패 뒤에서 낮게 밀 준비.
-                    Brace(right, side * (paired ? .48f : .34f) - up * (.54f - .075f * drift - height)
+                    // 앞팔은 눈 아래에 두고 방패 너머로 상대를 바라본다.
+                    Brace(right, side * (paired ? .48f + .033f * trail : .34f) - up * (.54f - .075f * drift - height)
                         + forward * (paired ? .19f : .13f), outside, weight, .6f);
-                    Brace(left, forward * (paired ? .71f : .7f) - up * (paired ? .085f : .31f)
-                        + side * (paired ? -.22f : .38f), inside, weight, .78f);
+                    Brace(left, forward * (paired ? .71f - .026f * trail : .7f) - up * (paired ? .282f + .043f * drift : .31f)
+                        + side * (paired ? -.292f : .38f), inside, weight, .78f);
                     Aim(point, forward + side * (paired ? .06f : -.24f)
                         + up * ((paired ? -.124f : .24f) + (paired ? .03f : .08f) * drift + height), weight);
                     if (paired) left.rotation = Quaternion.AngleAxis(-12f * weight, up) * left.rotation;
@@ -554,8 +664,8 @@ namespace OZGL4.Monsters
             float load = Ease(quick ? -40 : -49, quick ? -12 : -11,dt);
             float pull = FishmanMotion.Beat(dt,-38,-16,-2);
             float release = Ease(quick ? -12 : -16,.8f,dt);
-            float follow = Ease(-1,14,dt);
-            float home = Ease(12,54,dt);
+            float follow = Ease(-1,17,dt);
+            float home = Ease(20,62,dt);
             float wind = Mathf.Sin(phase-.55f);
             float breath = Mathf.Sin(phase);
             float aim = load*(1-Ease(-16,5,dt));
@@ -566,12 +676,21 @@ namespace OZGL4.Monsters
             var front = root.forward;
             float guard = 1-Ease(-47,-16,dt)+Ease(21,53,dt);
             float yaw = (6+8*ready+2*wind)*guard + (cross?13:3)*aim + 6.3f*pull;
+            // 오른손으로 던진 뒤 무게가 왼쪽 디딤발 위를 지나고 시선은 창을 따라간다.
+            float finish = Ease(-5,12,dt) * Ease(45,18,dt) * strength;
+            if (finish > 0f)
+            {
+                var gaze = head.rotation;
+                spine.rotation = Quaternion.AngleAxis(12f*finish,side)*Quaternion.AngleAxis(-10f*finish,up)*spine.rotation;
+                chest.rotation = Quaternion.AngleAxis(5f*finish,side)*Quaternion.AngleAxis(-7f*finish,up)*chest.rotation;
+                head.rotation = Quaternion.Slerp(head.rotation,gaze,.82f*finish);
+            }
             chest.rotation = Quaternion.AngleAxis(yaw*strength,up)*chest.rotation;
             head.rotation = Quaternion.AngleAxis(-yaw*strength*.83f,up)*head.rotation;
             var wait = new Vector3(.31f+.035f*ready,-.717f+.042f*ready+.031f*breath,.371f+.047f*wind);
             var back = cross ? new Vector3(.74f,.206f,-.334f) : quick ? new Vector3(.54f,.36f,-.18f) : new Vector3(.427f,.073f,-.65f);
             var cast = cross ? new Vector3(.38f,.046f,.84f) : new Vector3(.14f,.06f,.92f);
-            var drop = new Vector3(.018f,-.49f,.725f);
+            var drop = new Vector3(-.276f,-.70f,.459f);
             var reach = Vector3.Lerp(wait,back,load);
             reach = Vector3.Lerp(reach,cast,release);
             reach.y += (cross?.07f:.212f)*whip - .081f*pull;
@@ -581,7 +700,8 @@ namespace OZGL4.Monsters
             reach = Vector3.Lerp(reach,drop,follow);
             reach = Vector3.Lerp(reach,wait,home);
             reach.x += .132f*Mathf.Sin(home*Mathf.PI);
-            var marker = new Vector3(-.17f, -.537f+.135f*ready+.032f*wind,.625f);
+            var marker = new Vector3(-.17f - .057f*Mathf.Sin(phase*.5f - 1.08f),
+                -.537f+.135f*ready+.073f*Mathf.Sin(phase-1.17f),.625f);
             var lead = Vector3.Lerp(marker,new Vector3(.055f,-.059f,.93f),aim);
             lead += new Vector3(-.023f,.12f,.035f)*FishmanMotion.Beat(dt,-34,-17,-8);
             lead = Vector3.Lerp(lead,new Vector3(-.58f,-.42f,.03f),FishmanMotion.Beat(dt,-13,6,32));
@@ -1050,56 +1170,42 @@ namespace OZGL4.Monsters
             float strength = amount * Ease(0, 12, frame) * Ease(take.Last, take.Last - 20, frame);
             if (amount <= 0) return;
             var up = root.up;
-            var aim = target ? Vector3.ProjectOnPlane(target.position - root.position, up).normalized : root.forward;
+            var aim = root.forward;
             var side = Vector3.Cross(up, aim);
             float Beat(float a, float b, float c) => FishmanMotion.Beat(frame,hit+a,hit+b,hit+c);
-            float tap = Beat(-57,-37,-24);
-            float spring = Beat(-38,-23,2);
-            float deliver = Beat(-31,-6,30);
-            float ready = Beat(-97,-55,-27);
-            // 회복 전환과 복귀에도 손목은 팔뚝을 따라간다. 원본의 꺾인 손목 자세가 잠깐 섞이지 않도록 한다.
+            // 지팡이를 든 왼팔이 먼저 올라오고, 빈손은 그 뒤에 물을 떠 올리듯 열린다.
             right.localRotation = Quaternion.Slerp(right.localRotation, openRight, amount);
             left.localRotation = Quaternion.Slerp(left.localRotation, openLeft, amount * .87f);
             if (target)
             {
-                var direct = strength * Ease(hit-98,hit-70,frame) * Ease(hit+58,hit+13,frame);
-                // 도는 동안 어깨의 실제 폭 안에서 두들긴다. 손을 열 때만 아군의 방향을 따른다.
-                var towards = aim;
-                float reveal = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,.72f,Vector3.Dot(root.right,towards)));
-                float carry = reveal * Ease(-37,-12,frame-hit) * Ease(24,-1,frame-hit);
-                // 반대편 손이 머리 뒤에 숨지 않도록 겨드랑이부터 열어 앞쪽으로 뻗는다.
-                if (carry > 0)
+                float gather = Beat(-94, -41, -10);
+                float cup = Beat(-76, -33, 4);
+                float lift = Beat(-46, -15, 14);
+                float pour = Beat(-22, 3, 36);
+                float relax = Beat(1, 28, 69);
+                float hold = strength * Ease(0, 25, frame) * Ease(take.Last, take.Last - 29, frame);
+                var grip = aim * (.52f + .15f * gather + .055f * pour)
+                    - side * (.32f - .15f * gather + .058f * lift)
+                    + up * (-.38f + .24f * gather + .61f * lift - .08f * relax);
+                Brace(left, grip, -side - up * .64f - aim * .36f, hold * .94f);
+                left.localRotation = Quaternion.Slerp(left.localRotation, openLeft, hold * .94f);
+                var palm = aim * (.56f + .16f * cup + .19f * pour - .063f * relax)
+                    + side * (.22f - .34f * cup + .16f * pour)
+                    + up * (-.26f + .20f * cup + .155f * lift + .071f * pour - .112f * relax);
+                Brace(right, palm, side - up * .8f - aim * .35f, hold * .93f);
+                right.localRotation = Quaternion.Slerp(right.localRotation, openRight, hold);
+                // 빈손이 눈까지 올라오지 않게 가슴 아래서 펴고 손끝은 바깥을 향해 늦게 풀린다.
+                if (rightFinger && little)
                 {
-                    var look = head.rotation;
-                    chest.rotation = Quaternion.AngleAxis(-(29f-5f*deliver)*carry,up)*chest.rotation;
-                    head.rotation = Quaternion.Slerp(head.rotation,look,.78f);
+                    var fingers = (.5f * (rightFinger.position + little.position) - right.position).normalized;
+                    var openDirection = aim + side * (.29f * pour - .27f * cup) + up * (.20f * cup - .30f * relax);
+                    var turn = Quaternion.FromToRotation(fingers,openDirection);
+                    float soften = .32f * cup + .53f * lift + .44f * pour;
+                    right.rotation = Quaternion.RotateTowards(Quaternion.identity,turn,42f * Mathf.Min(1, soften) * hold) * right.rotation;
                 }
-                side=Vector3.ProjectOnPlane(right.parent.parent.position-left.parent.parent.position,up).normalized;
-                aim=Vector3.Cross(side, up);
-                var grip = aim*(.47f+.054f*tap-.025f*spring-.048f*deliver) + side*(.25f-.39f*deliver)
-                    - up*(.56f+.115f*deliver+.053f*spring-.043f*tap);
-                Brace(left, grip, -side - up*.55f - aim*.37f,direct);
-                left.localRotation = Quaternion.Slerp(left.localRotation,openLeft,direct*.91f);
-                // 3/4 시점에서 손목만 남지 않게 작은 판을 바깥으로 연다. 받는 쪽은 제자리를 지킨다.
-                float revealBoard = direct*Beat(-25,-4,29);
-                left.rotation=Quaternion.AngleAxis(-18*revealBoard,up)
-                    *Quaternion.AngleAxis(7*revealBoard,side)*left.rotation;
-                var palm = right.parent.parent.position + Length(right)*(Vector3.Lerp(aim,towards,Mathf.Max(deliver,Beat(-25,-12,1)))*(.49f+.507f*deliver)
-                    +side*(.22f+.075f*ready+.141f*deliver)+up*(-.29f+.17f*ready+.20f*spring+.201f*deliver-.066f*Beat(0,15,34)));
-                var wave = right.parent.parent.position + Length(right) * (
-                    Vector3.Lerp(aim,towards,.23f*deliver)*(.63f+.236f*deliver)
-                    + side*(.18f+.066f*deliver) + up*(.646f-.206f*deliver));
-                palm = Vector3.Lerp(palm,wave,carry);
-                if (board != null) palm=Vector3.Lerp(palm,board.Edge(side,up) + (-.012f * aim + .012f * up + .004f * side) * Mathf.Abs(root.lossyScale.y),tap);
-                Reach(right,palm,side*(.85f-.19f*carry) - up*(.6f+.25f*carry) - aim*.44f,direct);
-                right.localRotation=Quaternion.Slerp(right.localRotation,openRight,direct*.94f);
-                if (carry>0)
-                {
-                    var across = (aim + side*.1f + up*.18f).normalized;
-                    var lengthen = Quaternion.FromToRotation(rightFinger.position-right.position,across);
-                    right.rotation = Quaternion.RotateTowards(right.rotation,lengthen*right.rotation,24*carry);
-                }
-                RelaxForBoard(direct);
+                float release = hold * (.44f + .26f * lift + .19f * pour);
+                RelaxDigit(rightFinger, aim, release);
+                RelaxDigit(middle, aim, release);
                 return;
             }
             float thrust = Beat(-16, 0, 13);
@@ -1114,15 +1220,11 @@ namespace OZGL4.Monsters
             Brace(right, aim*(.51f - .49f*thrust+.16f*pull)+side*(.33f+.19f*thrust)
                 -up*(.38f - .31f*pull + .054f*brake), side-up-aim*.53f, strength*.94f);
             right.localRotation = Quaternion.Slerp(right.localRotation, openRight,strength*.96f);
-            void RelaxForBoard(float k)
-            {
-                float f = k * (.51f + .25f * deliver);
-                RelaxDigit(rightFinger, aim, f);
-                RelaxDigit(middle, aim, f);
-            }
         }
 
-        internal void Sequence(Transform root, Transform point, bool shield, float age, float weight, float linger, bool secondStroke)
+        Quaternion bracedShoulder, bracedElbow;
+        float thrustAge = -200;
+        internal void Sequence(Transform root, Transform point, bool shield, float age, float weight, float linger, bool secondStroke, bool shortDraw, bool closing)
         {
             float Wave(float a,float b,float c) => FishmanMotion.Beat(age,a,b,c)*weight;
             float cock = Wave(-24,-12,-4);
@@ -1133,6 +1235,10 @@ namespace OZGL4.Monsters
             float approach = shield && !secondStroke ? (age+29)/18 : (age+23)/12;
             float gate = weight*Mathf.SmoothStep(0,1,Mathf.Min(approach, (21-age)/11));
             if (gate<=0f && linger<=0) return;
+            // 같은 순서로 세 번 이상 찌를 때만, 중간에는 짧게 겨누고 끝에는 방패를 앞세운다.
+            float quick = shortDraw ? Wave(-26, -12, -.7f) : 0;
+            float loadLast = closing ? Wave(-23, -11, -2) : 0;
+            float settleLast = closing ? Wave(-1, 4, 16) : 0;
             var forward=root.forward;
             var side=root.right;
             var up=root.up;
@@ -1151,6 +1257,8 @@ namespace OZGL4.Monsters
                 // 첫 회수에서 이미 2타를 비껴 겨눈다. 방패는 고정하지 않고 팔꿈치로 작살의 반동만 받는다.
                 float feed = Wave(-18,-9,-2);
                 yaw += secondStroke ? 3*cock-4*stretch - 9f*feed : -4*cock-3.2f*feed;
+                yaw += 4.8f*quick - 4.4f*loadLast + 2.3f*settleLast;
+                lean += 3.1f*quick - 4.6f*loadLast + 2.5f*settleLast;
                 yaw -= 4.3f*cradle;
                 // 작살 끝을 먼저 보낸 뒤 손목, 어깨, 방패 순서로 눌린다. 접촉점과 공통 피격 신호는 그대로 둔다.
                 float braceLoad=Wave(-20,-11,-3);
@@ -1204,6 +1312,8 @@ namespace OZGL4.Monsters
                 shift += (side*.112f - up*.149f + forward*.116f)*draw;
                 if (secondStroke)
                 {
+                    shift += (forward*.098f + up*.108f - side*.024f)*quick;
+                    shift += (-forward*.033f - up*.050f + side*.036f)*loadLast;
                     shift += (side*.101f - up*.074f + forward*.109f)*cock;
                     shift += (side*.033f-up*.105f+forward*.178f)*Wave(-26,-16,-8);
                     shift += (side*.062f-up*.024f-forward*.027f)*Wave(-13,-6.1f,-.8f);
@@ -1277,9 +1387,25 @@ namespace OZGL4.Monsters
             var bracePole=shield ? side*.76f-up*.145f-forward*1.45f : side+up*.85f-forward;
             if (shield && !secondStroke) bracePole+=side*(.44f*Wave(-26,-14,-2));
             Reach(right,aim,Vector3.Slerp(pole.normalized,bracePole,(shield?.92f:.54f)*gate),gate);
+            // 적중 뒤 팔이 펴진 한계를 벗어나는 순간에는 팔꿈치부터 당긴다.
+            // 손목과 창끝의 방향은 원래 클립을 따르고 두 번의 적중 자세는 그대로 둔다.
+            if (shield)
+            {
+                float dt = age - thrustAge;
+                if (age > 0 && age < 17 && dt >= 0 && dt <= 5)
+                {
+                    float drag = .72f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(16, 8, age));
+                    float t = 1 - Mathf.Pow(drag, dt);
+                    elbow.parent.localRotation = Quaternion.Slerp(bracedShoulder, elbow.parent.localRotation, t);
+                    elbow.localRotation = Quaternion.Slerp(bracedElbow, elbow.localRotation, t);
+                }
+                thrustAge = age;
+                bracedShoulder = elbow.parent.localRotation;
+                bracedElbow = elbow.localRotation;
+            }
             float pointDown = shield && !secondStroke ? 16.0f*Wave(-27,-11,-1.4f) : 0;
             float snap = shield ? 6.7f*Wave(.82f,5.9f,12.6f) : 1.35f*Wave(0,5.5f,12);
-            right.rotation = Quaternion.AngleAxis(4.1f*hang-3.4f*recoil+pointDown-snap,side)*rotation;
+            right.rotation = Quaternion.AngleAxis(4.1f*hang-3.4f*recoil+pointDown-snap+3.1f*quick-2.1f*loadLast,side)*rotation;
             var wristNow=right.rotation;
             var toward=right.position-elbow.position;
             var turn=wristNow*Quaternion.Inverse(original);
@@ -1309,6 +1435,8 @@ namespace OZGL4.Monsters
             var center=spine.parent.position;
             var address=center+root.lossyScale.y*(forward*(.433f+.045f*cock-.093f*cushion)
                 -side*(.413f+.040f*stretch+.025f*cushion)+up*(.208f+.048f*cock+.043f*catchUp+.032f*cradle));
+            address += root.lossyScale.y*(up*(.045f*loadLast-.039f*quick-.028f*settleLast)
+                +forward*(.052f*loadLast-.025f*quick-.038f*settleLast));
             var guardPole=-side-up*1.36f-forward*.28f;
             var goal=Vector3.Lerp(guardAim,address,.84f*protect);
             Reach(left,goal,guardPole,gate);
