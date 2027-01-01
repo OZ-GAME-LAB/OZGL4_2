@@ -13,7 +13,7 @@ namespace OZGL4.Monsters.Knights
         RecoveredGold, Stagger, Healing, Charge, Theft, ManaLoss, Taunted, Refill, Victory, Defeat, Burn, Blessing
     }
 
-    // 기존 연습용 규칙 플래그의 값은 유지한다. 영혼 보호는 본편에서도 가능하다.
+    // 예전 전투 기록과 플래그 값을 공유한다. 모든 모드에서 쓰러진 턴에 영혼을 직접 선택할 수 있다.
     [Flags]
     public enum Rules { Text = 0, AllowSameRoundManualSoul = 1, SoloCoverSoul = 2, Web = 3 }
 
@@ -22,11 +22,13 @@ namespace OZGL4.Monsters.Knights
     {
         public int Id, MaxHp, Hp, Attack, Position, Generation, Fell, Remaining, Held, Gauge;
         public int Aim = -1, AimGeneration = -1, TauntUntil;
-        public bool Returned, Credited, Fresh, Charged, Spent, Stunned, Exposed, Follow, Blessed, MendingSoul;
+        public bool Returned, Credited, Fresh, Charged, Spent, Stunned, Exposed, Follow, Rising;
         public int Blows => Intent == Move.Triple ? 3 : Intent is Move.Double or Move.Bash ? 2 : 1;
         public Move Intent;
         public Form Form;
         public string Cancel = "";
+        // 체력은 정수만 표시하므로 최대 체력의 20%를 올림한다.
+        public int ReturnHp => (int)((MaxHp + 4L) / 5);
         public bool Body => Form == Form.Body;
         public KnightSlot Copy() => (KnightSlot)MemberwiseClone();
     }
@@ -35,7 +37,7 @@ namespace OZGL4.Monsters.Knights
     [Serializable]
     public sealed class KnightSave
     {
-        public int Version = 1, Key, Round = 1, Hp, Mana, MaxMana, Block, Gold, Reserved, Cursor, Swing;
+        public int Version = 2, Key, Round = 1, Hp, Mana, MaxMana, Block, Gold, Reserved, Cursor, Swing;
         public int EventId, LastInput;
         public bool Guarded;
         public Rules Rules;
@@ -126,6 +128,17 @@ namespace OZGL4.Monsters.Knights
         {
             if (source?.Slots == null || source.Slots.Any(n=>n==null)) throw new ArgumentException("슬롯 누락");
             var battle=new KnightBattle(source.Copy());
+            // 이전 기록에는 마법기사가 영혼을 회복하도록 예약한 행동이 있을 수 있다.
+            if(battle.s.Version==1)
+            {
+                foreach(var n in battle.s.Slots)
+                {
+                    if(n.Body && n.Intent==Move.Heal10 && n.Cancel=="" && battle.Valid(n.Aim) &&
+                       battle.s.Slots[n.Aim].Form==Form.Soul) n.Cancel="대상 소멸";
+                    if(n.Form==Form.Soul && n.Remaining==2) n.Remaining=1;
+                }
+                battle.s.Version=2;
+            }
             battle.Validate();
             return battle;
         }
@@ -133,7 +146,7 @@ namespace OZGL4.Monsters.Knights
         public void Validate()
         {
             void Require(bool valid) { if (!valid) throw new ArgumentException("기사 상태 불일치 " + Room.Code); }
-            Require(s.Version==1 && s.Round>0 && s.Hp>=0 && s.Block>=0 && s.Gold>=0 && s.Mana>=0 &&
+            Require(s.Version==2 && s.Round>0 && s.Hp>=0 && s.Block>=0 && s.Gold>=0 && s.Mana>=0 &&
                 s.Mana<=s.MaxMana && s.Slots.Length==Room.Members.Count && (s.Rules & ~Rules.Web)==0 &&
                 Enum.IsDefined(typeof(Phase),s.Phase) && s.LastInput>=0 && s.EventId>=0 && s.Reserved>=0);
             Require(s.Cursor>=0 && s.Cursor<=s.Slots.Length && s.Swing>=0 && s.Swing<=2);
@@ -163,14 +176,13 @@ namespace OZGL4.Monsters.Knights
                     if(aimed && n.Cancel.Length==0) {
                         var target=s.Slots[n.Aim];
                         Require(target.Generation==n.AimGeneration &&
-                            (n.MendingSoul ? n.Intent==Move.Heal10 && target.Form==Form.Soul && target.Remaining==1 :
-                             target.Body || n.Intent==Move.Cover && target.Form==Form.Soul));
+                            (target.Body || n.Intent==Move.Cover && target.Form==Form.Soul));
                     }
                 }
                 Require(!n.Fresh || n.Returned && n.Body && n.Intent==Move.Hit);
                 Require(!n.Stunned || n.Exposed);
                 Require(!n.Charged || n.Body && def.Arm==Weapon.Greatsword);
-                Require(!n.Blessed || n.Form==Form.Soul && n.Remaining==1);
+                Require(!n.Rising || n.Fresh && s.Phase==Phase.Enemy);
                 Require(!n.Follow || n.Body && def.Id is 52104 or 52105);
             }
         }
@@ -198,7 +210,7 @@ namespace OZGL4.Monsters.Knights
                 if (n.Form==Form.Soul) { n.Form=Form.Out; n.Generation++; Log(Signal.Removed,actual:Array.IndexOf(s.Slots,n)); }
                 n.Remaining=n.TauntUntil=n.Gauge=0;
                 n.Aim=n.AimGeneration=-1;
-                n.Stunned=n.Exposed=n.Charged=n.Fresh=n.Follow=n.Blessed=n.MendingSoul=false;
+                n.Stunned=n.Exposed=n.Charged=n.Fresh=n.Follow=n.Rising=false;
             }
             if (phase!=Phase.Abandoned) Log(phase==Phase.Won?Signal.Victory:Signal.Defeat);
         }

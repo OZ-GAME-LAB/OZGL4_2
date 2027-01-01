@@ -163,7 +163,7 @@ namespace OZGL4.Monsters.Knights
                 if (atContact==null) Break(); else atContact(Break);
                 return;
             }
-            if (e.Kind==Signal.Healing || e.Kind==Signal.Blessing)
+            if (e.Kind==Signal.Healing)
             {
                 if (roles[i] && roles[i].gameObject.activeInHierarchy)
                     Actor(i).mending=Time.time;
@@ -288,6 +288,7 @@ namespace OZGL4.Monsters.Knights
                 if (clasp && f>=contact-2)
                 {
                     Sound(kit.catchSoul,.416f);
+                    combat.PresentReassembly(i);
                     clasp=false;
                 }
                 if (f>=end) break;

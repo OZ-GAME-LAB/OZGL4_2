@@ -83,8 +83,8 @@ public sealed partial class NativeActor:IDisposable {
   saveP=new Vector3[rig.Length];saveQ=new Quaternion[rig.Length];
   skins=model.GetComponentsInChildren<SkinnedMeshRenderer>(true).ToDictionary(r=>r.name);
   Clip(data.Clip("Idle"),60);
-  fit=new KnightFit(rig,skins);
   gear=Compose(source,p);
+  fit=new KnightFit(rig,skins);
   wardrobe=new KnightWardrobe(gear,view);glow=new ChaSpellGlow(hero.transform);
   props=hero.GetComponentsInChildren<MeshRenderer>(true).Where(m=>m.name.EndsWith(" armor")).ToDictionary(m=>m.name.Replace(" armor",""));
   cinder=hero.GetComponentsInChildren<MeshRenderer>(true).First(t=>t.name=="Cinder");
@@ -109,6 +109,42 @@ public sealed partial class NativeActor:IDisposable {
   if(!original)cast=new UmbralCast(this);
   Equip();
  }
+ Mesh originalMail, fittedMail;
+ // 정예의 겉판과 그 안에 가려진 몸통만 함께 맞춘다. 무기와 방패, 팔다리와 뼈의 길이는 그대로 둔다.
+ void FitPlate(ref KnightRegalia.Piece plate){
+  if(!spec.Elite)return;
+  if(plate.socket=="paudron_L" || plate.socket=="paudron_R"){
+   plate.scale*=id==4?.86f:.88f;
+   return;
+  }
+  if(plate.socket!="spine" || !skins.TryGetValue("Knight",out var mail) || !mail.sharedMesh || !mail.sharedMesh.isReadable)return;
+  int spine=Array.FindIndex(mail.bones,b=>b.name=="spine");
+  if(spine<0)return;
+  var joint=mail.bones[spine];
+  var size=id switch {
+   4=>new Vector3(.844f,.948f,.795f),
+   5=>new Vector3(.797f,.927f,.747f),
+   _=>new Vector3(.849f,.947f,.801f)
+  };
+  // 신체는 척추 뼈 기준, 흉갑은 캐릭터의 부모 기준이다. 둘을 같은 기준으로 옮긴 뒤 중심을 고정한다.
+  var relative=plate.scale*(view.Facing.parent.lossyScale.x/joint.lossyScale.x);
+  var pivot=plate.mesh.bounds.center;
+  var center=plate.point+plate.rotation*Vector3.Scale(relative,pivot);
+  plate.scale=Vector3.Scale(plate.scale,size);
+  plate.point=center-plate.rotation*Vector3.Scale(Vector3.Scale(relative,size),pivot);
+
+  originalMail=mail.sharedMesh;
+  var local=Matrix4x4.TRS(center,plate.rotation,Vector3.one).inverse*originalMail.bindposes[spine];
+  var inner=new Vector3(size.x-.085f,.985f,size.z-.078f);
+  var fitMail=local.inverse*Matrix4x4.Scale(inner)*local;
+  var vertices=originalMail.vertices;
+  var weights=originalMail.boneWeights;
+  for(int i=0;i<vertices.Length;i++)
+   if(weights[i].boneIndex0==spine)vertices[i]=fitMail.MultiplyPoint3x4(vertices[i]);
+  fittedMail=U.Instantiate(originalMail);
+  fittedMail.vertices=vertices;
+  mail.sharedMesh=fittedMail;
+ }
  KnightRegalia Compose(int source,KnightProfile p){
   if(original)return U.Instantiate(data.sets[source]);
   int SetIndex(int bank)=>bank==0?source:bank+2;
@@ -119,6 +155,7 @@ public sealed partial class NativeActor:IDisposable {
    var asset=data.sets[SetIndex(bank)];
    foreach(var k in asset.pieces.Where(x=>slots.Contains(x.socket))){
     var part=k;part.scale*=.757275f*actorScale/(asset.scale*data.scale*.89f);
+    FitPlate(ref part);
     selected.Add(part);
    }
   }
@@ -313,6 +350,10 @@ public sealed partial class NativeActor:IDisposable {
   if(disposed)return;
   disposed=true;
   wreck?.Dispose();cast?.Dispose();fit.Dispose();
+  if(fittedMail){
+   if(skins["Knight"] && skins["Knight"].sharedMesh==fittedMail)skins["Knight"].sharedMesh=originalMail;
+   Studio.Cleanup(fittedMail);
+  }
   if(Application.isPlaying){wardrobe.Dispose();glow.Dispose();}
   foreach(var m in owned)Studio.Cleanup(m);
   Studio.Cleanup(sample);Studio.Cleanup(gear);

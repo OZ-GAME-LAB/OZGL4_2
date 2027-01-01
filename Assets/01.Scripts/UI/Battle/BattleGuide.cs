@@ -76,6 +76,11 @@ namespace GameLab.UI
             for(int i=0;i<plates.Length && i<battle.Enemies.Count;i++)
             {
                 if(battle.Enemies[i].Slot!=slot)continue;
+                if(knights.Fight.State(slot).Rising && hp>0)
+                {
+                    plates[i].ShowReassembly(hp,knights,slot,details);
+                    return;
+                }
                 if(plates[i].KnightSoul)return;
                 plates[i].ShowHealth(hp);
                 if(gain>0)status.ShowValue(BattleValue.Heal,gain,status.DamageOrigin(i),root && root.reduceMotion);

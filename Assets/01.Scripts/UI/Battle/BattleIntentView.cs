@@ -293,15 +293,14 @@ namespace GameLab.UI
                 var action = fight.Intent(j);
                 if (action == null || action.Cancel.Length != 0 || action.Power <= 0) continue;
                 notes.Add(BattleMark.Heal, "회복", $"회복 대상  +{action.Power}",
-                    mage.MendingSoul ? "부활 직후 마법기사가 체력을 채웁니다.\n영혼을 없애면 부활과 회복을 모두 막습니다." :
-                        "마법기사가 이 기사의 체력을 채웁니다.\n둘 중 하나를 먼저 쓰러뜨리면 회복을 막습니다.", 1);
+                    "마법기사가 이 기사의 체력을 채웁니다.\n둘 중 하나를 먼저 쓰러뜨리면 회복을 막습니다.", 1);
                 break;
             }
         }
 
         internal static BattleMark KnightMark(K.KnightSlot n)
         {
-            if (n.Form==K.Form.Soul) return BattleMark.Orb;
+            if (n.Form==K.Form.Soul || n.Rising) return BattleMark.Orb;
             if (n.Cancel.Length>0 || n.Spent) return BattleMark.Stop;
             return n.Intent switch {
                 K.Move.Cover => BattleMark.Escort,
@@ -321,21 +320,12 @@ namespace GameLab.UI
             if (n.Form==K.Form.Soul)
             {
                 int guard=fight.Redirect(index);
-                int hp=(n.MaxHp+2)/3;
-                string when=n.Remaining==1 ? "이번 적 턴이 끝나면" : "두 턴 뒤";
-                string target=!fight.CanTarget(index) ? "다음 턴부터 직격 한 번으로 없앨 수 있습니다." :
-                    guard>=0 && guard!=index ? $"{fight.Room.Members[guard].Name}가 첫 직격을 대신 맞습니다.\n한 번 더 직접 치면 영혼이 사라집니다." :
-                    "직격 한 번으로 없앨 수 있습니다.";
-                int gain=0;
-                for (int j=0;j<fight.Count;j++)
-                {
-                    var mage=fight.State(j);
-                    if (mage.Body && mage.MendingSoul && mage.Aim==index &&
-                        fight.Intent(j) is { Cancel: "", Power: >0 } heal) gain=heal.Power;
-                }
-                string life=gain>0 ? $"부활 시 체력 {hp} → 회복 후 {hp+gain}" : $"부활 시 체력 {hp}";
-                about=$"{target}\n{when} 부활합니다.\n{life}\n살아 있는 기사를 모두 쓰러뜨려도 이깁니다.";
+                string target=guard>=0 && guard!=index
+                    ? $"{fight.Room.Members[guard].Name}가 첫 직격을 막습니다.\n한 번 더 직접 공격하면 영혼이 사라집니다."
+                    : "이번 턴에 직접 한 번 공격하면 사라집니다.";
+                about=$"{target}\n턴을 끝내면 체력 {n.ReturnHp}로 부활합니다.\n부활한 턴에는 공격하지 않습니다.\n살아 있는 기사를 모두 쓰러뜨려도 이깁니다.";
             }
+            else if (n.Rising) about="이번 턴에는 부활만 합니다.\n다음 턴부터 공격합니다.";
             else if (n.Stunned) about="그로기 상태라 이번 행동을 쉽니다.";
             else if (n.Spent) about="첫 직격을 대신 맞아 엄호가 끝났습니다." +
                 (n.Follow ? "\n다음 턴에는 방패로 밀친 뒤 찌릅니다." : "");
@@ -350,8 +340,6 @@ namespace GameLab.UI
                         "\n첫 직격을 대신 맞습니다." +
                         (n.Id==52104 ? "\n엄호로 체력을 잃으면 다음 턴에 방패 연격을 씁니다." : ""),
                     K.Move.Bash => "지난 턴에 동료를 지키다 다쳤습니다.\n이번에는 방패로 밀친 뒤 창으로 찌릅니다.",
-                    K.Move.Heal10 when n.MendingSoul =>
-                        $"{n.Aim+1}번 {ally} 부활 직후\n영혼을 없애면 부활과 회복을 모두 막습니다.",
                     K.Move.Heal10 => $"{ally}\n대상을 먼저 쓰러뜨리면 회복이 취소됩니다.",
                     K.Move.Double when n.Id==52105 =>
                         "두 번째 베기에 체력을 잃으면\n다음 턴에 두 번 벤 뒤 한 번 더 찌릅니다.",

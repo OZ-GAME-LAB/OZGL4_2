@@ -112,6 +112,7 @@ namespace OZGL4.Monsters.Knights
             Observe();
             SyncGauge();
             if (!Fight.BeginEnemy()) throw new InvalidOperationException("중복 기사 턴");
+            Flush();
         }
 
         internal int Direct(Target selected, int power, bool followUp)
@@ -188,10 +189,18 @@ namespace OZGL4.Monsters.Knights
             }
         }
 
+        // 부활 판정은 턴 경계에서 끝낸다. 명패만 무기가 손에 돌아오는 순간에 맞춘다.
+        internal void PresentReassembly(int i)
+        {
+            var n=Fight.State(i);
+            if (n.Rising && n.Body) HealthPresented?.Invoke(i,n.Hp,0);
+        }
+
         internal (string Title,string Value) Tell(int i)
         {
             var n=Fight.State(i);
-            if (n.Form==Form.Soul) return ("부활까지",$"{n.Remaining}턴");
+            if (n.Form==Form.Soul) return ("턴 끝 부활",$"{n.ReturnHp}");
+            if (n.Rising) return ("부활","");
             return Fight.Intent(i) is { } step ? Words(step) : ("","");
         }
 
@@ -213,7 +222,7 @@ namespace OZGL4.Monsters.Knights
             int value = filter.Attack(step.Power);
             return step.Move switch {
                 Move.Cover => ($"{step.Aim+1}번 엄호",""),
-                Move.Heal10 => (n.MendingSoul ? "부활 회복" : $"{step.Aim+1}번 회복", $"+{step.Power}"),
+                Move.Heal10 => ($"{step.Aim+1}번 회복", $"+{step.Power}"),
                 Move.Double => ("연속 베기",$"{value}×{n.Blows}"),
                 Move.Triple => ("연속 공격",$"{value}×{n.Blows}"),
                 Move.Bash => ("방패 연격",$"{filter.Attack((n.Attack+1)/2)}+{filter.Attack(n.Attack)}"),

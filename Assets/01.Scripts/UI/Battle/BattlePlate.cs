@@ -210,6 +210,20 @@ namespace GameLab.UI
         }
 
         internal int ShownHp {get;private set;}
+        internal void ShowReassembly(int hp, OZGL4.Monsters.Knights.KnightCombat knights,
+            int slot, BattleIntentView details)
+        {
+            soulLabel = null;
+            Locked = Aiming = false;
+            Rows.Configure(false, BossAlly.None, Name, false);
+            ShowStagger(0);
+            ShowHealth(hp);
+            var mark = BattleIntentView.KnightMark(knights.Fight.State(slot));
+            string label = knights.Hint(slot);
+            Intent(mark, label);
+            if (details) details.Knight(index, label, knights.Fight, slot, mark);
+        }
+
         internal void ShowHealth(int hp)
         {
             ShownHp=hp;
@@ -274,10 +288,8 @@ namespace GameLab.UI
             soulLabel = null;
             if (fight?.Knights is { } order && order.IsSoul(slot))
             {
-                var spirit = order.Fight.State(slot);
                 int to = order.Fight.Redirect(slot);
-                soulLabel = spirit.Fell == order.Fight.Round ? "다음 턴부터" :
-                    to >= 0 && to != slot ? "엄호 중" : "직격 1회";
+                soulLabel = to >= 0 && to != slot ? "엄호 중" : "직격 1회";
             }
             Rows.Configure(boss && slot==0, role, Name, locked, hideGauge: KnightSoul);
             if (changed) ShowHealth(enemy.Hp);
