@@ -45,11 +45,13 @@ namespace OZGL4.Monsters.Knights
         internal void MatchGauge(int slot, MonsterCondition c)
         {
             var body = State(slot);
-            if (body.Body && c.Stagger > body.Gauge) Stagger(slot, c.Stagger - body.Gauge);
+            // 가방의 이번 타격에 기절 동작을 연결한다. 예측 사본에는 Host가 없다.
+            if (body.Body && c.Stagger > body.Gauge && Stagger(slot, c.Stagger - body.Gauge))
+                Host?.Flush();
         }
 
         internal static bool Attacks(EnemyStep step) => step != null && step.Cancel.Length == 0 &&
-            step.Move is Move.Hit or Move.Order or Move.Double or Move.Cleave;
+            step.Move is Move.Hit or Move.Double or Move.Triple or Move.Bash or Move.Raise or Move.Cleave;
     }
 
     // 가방과 기사 규칙 사이의 전투 단위 연결. 새 전투마다 새로 만든다.
@@ -65,6 +67,7 @@ namespace OZGL4.Monsters.Knights
         internal Func<int,int> Forecast;
         internal KnightPlayback Playback;
         internal Action<Action> Contact;
+        internal event Action<int,int,int> HealthPresented;
         internal bool Busy => Playback?.Playing == true;
         internal bool IsSoul(int i) => i >= 0 && i < team.Length && Fight.State(i).Form == Form.Soul;
         internal bool Visible(int i) => Fight.State(i).Form != Form.Out;
@@ -147,7 +150,7 @@ namespace OZGL4.Monsters.Knights
             return drain;
         }
 
-        void Flush()
+        internal void Flush()
         {
             var events = Fight.Events;
             while (receipt < events.Count)
@@ -160,9 +163,13 @@ namespace OZGL4.Monsters.Knights
                 {
                     case Signal.Hit:
                         unit.TakeDamage(e.Amount);
+                        // 적 차례의 화상은 장비의 명중을 기다리지 않는다. 직격과 반격은 기존 표시 순서를 따른다.
+                        if (e.Source == Origin.Burn && e.Amount > 0 && Contact == null)
+                            HealthPresented?.Invoke(slot, unit.CurrentHp, 0);
                         break;
                     case Signal.Healing:
                         unit.Health.Heal(e.Amount);
+                        if (e.Amount > 0) HealthPresented?.Invoke(slot, unit.CurrentHp, e.Amount);
                         break;
                     case Signal.Theft:
                         if (gold.WithdrawUpTo(e.Amount) != e.Amount) throw new InvalidOperationException("골드 불일치");
@@ -181,27 +188,41 @@ namespace OZGL4.Monsters.Knights
             }
         }
 
-        internal string Hint(int i)
+        internal (string Title,string Value) Tell(int i)
         {
-            var n = Fight.State(i);
-            if (n.Form == Form.Soul) return $"영혼 {n.Remaining}턴";
-            var step = Fight.Intent(i);
-            if (step == null) return "";
-            return Caption(step);
+            var n=Fight.State(i);
+            if (n.Form==Form.Soul) return ("부활까지",$"{n.Remaining}턴");
+            return Fight.Intent(i) is { } step ? Words(step) : ("","");
         }
 
-        string Caption(EnemyStep step)
+        internal string Hint(int i) => Label(Tell(i));
+
+        // 약화와 직격 감소는 최종 공격력에 적용된다. 표시한 숫자를 다시 반으로 나누지 않는다.
+        internal int CutPower(int i) => conditions[i].Attack(Fight.State(i).Attack);
+        static string Label((string Title,string Value) cue) =>
+            cue.Value.Length==0 ? cue.Title : cue.Title+" "+cue.Value;
+
+        (string,string) Words(EnemyStep step)
         {
-            if (step.Cancel.Length != 0) return step.Cancel;
             var n = Fight.State(step.Owner);
-            int i = step.Owner;
-            int value = conditions[step.Actor].Attack(step.Power);
+            // 이미 막은 뒤에 동료가 쓰러져도 첫 직격을 막은 사실은 그대로 표시한다.
+            if (step.Move == Move.Cover && n.Body && n.Spent && !n.Stunned)
+                return ("엄호 소진","");
+            if (step.Cancel.Length!=0) return (step.Cancel,"");
+            var filter = conditions[step.Actor];
+            int value = filter.Attack(step.Power);
             return step.Move switch {
-                Move.Order => $"{step.Actor+1}번 지휘 {value}", Move.Cover => $"{step.Aim+1}번 보호",
-                Move.Heal10 => $"{step.Aim+1}번 회복 {step.Power}", Move.Double => $"쾌검 {value}×2",
-                Move.Drain => "마나 흡수 1", Move.Raise => $"강공격 준비 {conditions[i].Attack(n.Attack*2)}",
-                Move.Cleave => $"강공격 {value}", Move.Steal => $"골드 탈취 {step.Power}",
-                Move.Taunt => "도발", _ => $"공격 {value}"
+                Move.Cover => ($"{step.Aim+1}번 엄호",""),
+                Move.Heal10 => (n.MendingSoul ? "부활 회복" : $"{step.Aim+1}번 회복", $"+{step.Power}"),
+                Move.Double => ("연속 베기",$"{value}×{n.Blows}"),
+                Move.Triple => ("연속 공격",$"{value}×{n.Blows}"),
+                Move.Bash => ("방패 연격",$"{filter.Attack((n.Attack+1)/2)}+{filter.Attack(n.Attack)}"),
+                Move.Raise => ("올려베기",value.ToString()),
+                Move.Cleave when n.Charged => (n.Id==52106 ? "흡마 강타" : "내려베기",value.ToString()),
+                Move.Cleave => ("약한 베기",value.ToString()),
+                _ => (Fight.Room.Members[step.Actor].Arm switch {
+                    Weapon.Staff => "혼불탄", Weapon.Spear => "찌르기", _ => "베기"
+                },value.ToString())
             };
         }
 
@@ -211,9 +232,10 @@ namespace OZGL4.Monsters.Knights
             int slot = step.Actor < 0 ? step.Owner : step.Actor;
             var actor = team[slot];
             var action = actor.Source.Attack;
-            action.key = KnightRows.ActionKey(step.Move) ?? (step.Move == Move.Order ? Key.Attack : Key.Defend);
+            action.key = KnightRows.ActionKey(step.Move) ?? Key.Defend;
+            if (step.Move == Move.Cleave && !Fight.State(slot).Charged) action.key = Key.Attack;
             if (step.Cancel.Length != 0) action.key = Key.Defend;
-            action.displayName = Caption(step);
+            action.displayName = Label(Words(step));
             action.value = step.Power;
             return new MonsterActionResolver.Step(actor, action, step.Aim, false);
         }
@@ -221,6 +243,7 @@ namespace OZGL4.Monsters.Knights
         public void Dispose()
         {
             Fight.Host = null;
+            HealthPresented = null;
             Fight.Abandon();
             Contact = null;
             Playback?.Dispose();

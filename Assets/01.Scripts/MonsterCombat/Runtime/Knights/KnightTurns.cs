@@ -29,7 +29,7 @@ namespace OZGL4.Monsters.Knights
         {
             var n=s.Slots[owner];
             var move=n.Intent;
-            int actor=move==Move.Order?n.Aim:owner;
+            int actor=owner;
             string why=n.Cancel;
             if(!n.Body) why="행동자 소멸";
             else if(n.Stunned) why="그로기";
@@ -37,22 +37,23 @@ namespace OZGL4.Monsters.Knights
             {
                 var ally=s.Slots[n.Aim];
                 if(ally.Generation!=n.AimGeneration || ally.Form==Form.Out) why="대상 소멸";
-                else if(move==Move.Order && (!ally.Body || ally.Stunned)) why="지휘 대상 행동 불가";
-                else if(move==Move.Heal10 && (!ally.Body || ally.Hp==ally.MaxHp)) why="회복 대상 없음";
-                else if(move==Move.Cover && n.Spent) why="보호 소진";
+                else if(move==Move.Heal10 && (n.MendingSoul ? ally.Form!=Form.Soul || ally.Remaining!=1 :
+                         !ally.Body || ally.Hp==ally.MaxHp)) why="회복 대상 없음";
+                else if(move==Move.Cover && n.Spent) why="엄호 소진";
             }
-            if(move==Move.Taunt && HasSouls) why="영혼 등장";
-            if(move==Move.Cleave && !n.Charged) why="준비 해제";
             int power=0;
             if(why.Length==0)
             {
                 switch(move)
                 {
-                    case Move.Hit: case Move.Order: case Move.Double: power=s.Slots[actor].Attack; break;
-                    case Move.Cleave: power=checked(2*n.Attack); break;
-                    case Move.Heal10: power=Math.Min(10,s.Slots[n.Aim].MaxHp-s.Slots[n.Aim].Hp); break;
-                    case Move.Steal: power=s.Guarded?0:Math.Min(s.Gold,5); break;
-                    case Move.Drain: power=1; break;
+                    case Move.Hit: case Move.Double: case Move.Triple: case Move.Raise:
+                        power=n.Attack; break;
+                    case Move.Bash: power=swing==0 ? (n.Attack+1)/2 : n.Attack; break;
+                    case Move.Cleave: power=n.Charged ? checked(2*n.Attack) : n.Attack; break;
+                    case Move.Heal10:
+                        var ally=s.Slots[n.Aim];
+                        power=Math.Min(10,ally.MaxHp-(n.MendingSoul ? ReviveHp(ally) : ally.Hp));
+                        break;
                 }
             }
             return new EnemyStep(owner,actor,n.Aim,swing+1,move,power,why);
@@ -88,34 +89,40 @@ namespace OZGL4.Monsters.Knights
                 Log(Signal.Missed,step.Actor,step.Aim,owner:i,reason:step.Cancel);
             else switch(step.Move)
             {
-                case Move.Order:
+                case Move.Bash:
+                case Move.Triple:
                 case Move.Double:
                 case Move.Hit:
+                case Move.Raise:
                 case Move.Cleave:
                     ApplyStrike(step, out int blocked, out int taken);
                     Log(Signal.Strike,step.Actor,amount:taken,blocked:blocked,owner:i);
                     if(s.Hp==0) { Close(Phase.Lost); return true; }
-                    if(step.Move==Move.Double && s.Swing==0) { s.Swing=1; return true; }
-                    break;
-                case Move.Drain:
-                    s.Reserved+=step.Power;
-                    Log(Signal.ManaLoss,i,amount:step.Power,owner:i);
-                    break;
-                case Move.Taunt:
-                    n.TauntUntil=s.Round+1;
-                    Log(Signal.Taunted,i,amount:1,owner:i);
-                    break;
-                case Move.Steal:
-                    s.Gold-=step.Power; n.Held+=step.Power;
-                    Log(Signal.Theft,i,amount:step.Power,owner:i);
+                    if(n.Body && ++s.Swing<n.Blows) return true;
+                    if(n.Id==52105 && step.Move==Move.Double && step.Swing==2 && taken>0 && n.Body)
+                        n.Follow=true;
+                    if(step.Move==Move.Raise && n.Body)
+                    {
+                        n.Charged=true;
+                        Log(Signal.Charge,i,amount:2*n.Attack,owner:i);
+                    }
+                    if(step.Move==Move.Cleave && n.Charged && n.Id==52106)
+                    {
+                        s.Reserved++;
+                        Log(Signal.ManaLoss,i,amount:1,owner:i);
+                    }
                     break;
                 case Move.Heal10:
-                    int restored=HealBody(step.Aim,step.Power);
-                    Log(Signal.Healing,i,step.Aim,amount:restored,owner:i);
-                    break;
-                case Move.Raise:
-                    n.Charged=true;
-                    Log(Signal.Charge,i,amount:2*n.Attack,owner:i);
+                    if(n.MendingSoul)
+                    {
+                        s.Slots[step.Aim].Blessed=true;
+                        Log(Signal.Blessing,i,step.Aim,amount:step.Power,owner:i);
+                    }
+                    else
+                    {
+                        int restored=HealBody(step.Aim,step.Power);
+                        Log(Signal.Healing,i,step.Aim,amount:restored,owner:i);
+                    }
                     break;
                 case Move.Cover: break; // Protection is consumed on the player's strike.
                 default: throw new InvalidOperationException("알 수 없는 기사 행동");
@@ -123,12 +130,16 @@ namespace OZGL4.Monsters.Knights
             if(n.Body)
             {
                 if(step.Move==Move.Cleave) n.Charged=false;
-                n.Position=n.Fresh ? 0 : (n.Position+1)%Room.Members[i].Cycle.Count;
+                // 검을 들지 못한 턴에는 다음 강타도 준비되지 않는다.
+                n.Position=n.Fresh || step.Move==Move.Raise && !n.Charged ? 0 :
+                    (n.Position+1)%Room.Members[i].Cycle.Count;
                 n.Fresh=false;
             }
             s.Swing=0; s.Cursor++;
             return true;
         }
+
+        static int ReviveHp(KnightSlot n) => (int)((n.MaxHp+2L)/3);
 
         public bool FinishEnemy(int lamp=0)
         {
@@ -141,9 +152,16 @@ namespace OZGL4.Monsters.Knights
                 if(n.Form!=Form.Soul || n.Fell>=s.Round || --n.Remaining!=0) continue;
                 n.Form=Form.Body;
                 n.Generation++;
-                n.Hp=(int)((n.MaxHp+2L)/3);
+                n.Hp=ReviveHp(n);
                 n.Fresh=n.Returned=true; n.Position=0; n.Cancel="";
+                n.Intent=Move.Hit;
                 Log(Signal.Revived,actual:i,amount:n.Hp);
+                if(n.Blessed)
+                {
+                    n.Blessed=false;
+                    int mage=Array.FindIndex(s.Slots,x => x.Body && x.MendingSoul && x.Aim==i && x.Cancel.Length==0);
+                    if(mage>=0) Log(Signal.Healing,mage,i,amount:HealBody(i,10),owner:mage);
+                }
             }
             int charged=Math.Max(0,s.MaxMana-s.Reserved);
             s.Mana=charged+Math.Min(s.MaxMana-charged,lamp);

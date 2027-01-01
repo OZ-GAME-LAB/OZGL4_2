@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace OZGL4.Monsters.Knights
 {
-    // Adapt only the raw DB records. Cover/Order are knight-specific logic, never fake Defend/Buff hits.
+    // Adapt only the raw DB records. Cover are knight-specific logic, never fake Defend/Buff hits.
     public static class KnightRows
     {
         public static MonsterRecord Create(MonsterDatabase source, KnightSpec spec)
@@ -19,13 +19,19 @@ namespace OZGL4.Monsters.Knights
             row.id=spec.Id; row.displayName=spec.Name;
             row.hp=spec.Hp; row.attack=spec.Attack;
             row.physicalTaken=row.magicTaken=row.chaosTaken=100;
-            row.description=spec.Name+" "+string.Join(" → ",spec.Cycle);
+            row.description=spec.Arm switch {
+                Weapon.Spear => "동료를 한 번 지킨 다음 창으로 찌릅니다.",
+                Weapon.Sword => "한손검으로 두 번 연속 벱니다.",
+                Weapon.Greatsword => "베고 검을 듭니다. 구슬을 깨면 다음 내려베기가 약해집니다.",
+                _ => "지팡이로 혼불을 쏘거나 동료를 회복합니다."
+            };
             var actions=row.actions.ToList();
+            if(spec.Arm==Weapon.Staff) actions.Add(new MonsterActionWeight(31005,0));
             if(spec.Cycle.Contains(Move.Raise))
             {
-                // Existing action records for preparation and impact, outside weighted draws.
-                actions.Add(new MonsterActionWeight(31006,0));
+                // 첫 베기도 피해가 있는 공격이다. 기존 강공격 항목은 내려베기에만 쓴다.
                 actions.Add(new MonsterActionWeight(33003,0));
+                if(spec.Elite) actions.Add(new MonsterActionWeight(32004,0));
             }
             var keys=new HashSet<MonsterActionKey>();
             foreach(var weight in actions)
@@ -50,13 +56,10 @@ namespace OZGL4.Monsters.Knights
         {
             switch(move)
             {
-                case Move.Hit: case Move.Double: return MonsterActionKey.Attack;
-                case Move.Cover: case Move.Order: return null;
-                case Move.Drain: return MonsterActionKey.ManaBurn;
-                case Move.Taunt: return MonsterActionKey.Taunt;
+                case Move.Hit: case Move.Double: case Move.Raise:
+                case Move.Triple: case Move.Bash: return MonsterActionKey.Attack;
+                case Move.Cover: return null;
                 case Move.Heal10: return MonsterActionKey.Heal;
-                case Move.Steal: return MonsterActionKey.StealGold;
-                case Move.Raise: return MonsterActionKey.ChargeHeavyAttack;
                 case Move.Cleave: return MonsterActionKey.HeavyAttack;
                 default: throw new ArgumentOutOfRangeException(nameof(move));
             }

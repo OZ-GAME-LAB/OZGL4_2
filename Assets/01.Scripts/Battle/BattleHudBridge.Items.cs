@@ -25,6 +25,12 @@ public sealed partial class BattleHudBridge
     // 모든 예측 결과에서 대신 막을 때만 목표 앞에 있던 뿌리를 먼저 올린다. 실제 차감은 명중 때 처리한다.
     void PrimeInterception(BattleController match, BagItem item, int slot)
     {
+        // 창기사는 휘두르기 시작할 때 자리를 잡고, 엄호 소모와 피해는 명중할 때 확정한다.
+        if (slot >= 0 && playerPresenter && battleDemo && match.Knights?.Playback is { } guard && ItemLinks.Direct(item))
+        {
+            guard.Anticipate(slot, playerPresenter);
+            return;
+        }
         if (!playerPresenter || !battleDemo || slot < 0 || !ItemLinks.Direct(item) ||
             match.Encounter?.Fish is not { } plan ||
             plan.Intercept(slot, item.Data.AttackStyle == AttackStyle.Melee) == FishmanPattern.Contact.Hit) return;
@@ -161,7 +167,8 @@ public sealed partial class BattleHudBridge
             if (hud && hud.isActiveAndEnabled) PresentDamage(slot, damage);
             falling.Remove(slot);
             int index = IndexOf(slot);
-            if (index >= 0)
+            // 기사 영혼은 부활하거나 소멸할 때까지 같은 명패를 쓴다.
+            if (index >= 0 && match.Knights?.IsSoul(slot) != true)
             {
                 anchors[index].head = null;
                 anchors[index].isTargetable = false;

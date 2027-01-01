@@ -265,6 +265,13 @@ namespace GameLab.UI
 
             // 피격음 앞에 짧은 여백을 두어 타격음과 분리했다. 별도 지연 호출은 쓰지 않는다.
             if (hollow || hit.killed || now < nextVoice) return;
+            if (set == knight && hit.unit.TryGetComponent<OZGL4.Monsters.Knights.KnightRole>(out var follower))
+            {
+                // 엄호와 기절에는 이미 별도의 금속음이 있다.
+                if (!hit.stagger && !rapid && follower.PlayArmour(ui, magic, strong))
+                    nextVoice = now + .20f;
+                return;
+            }
             float level = hit.stagger || strong ? .76f : magic ? .72f : .63f;
             if (hit.unit.IsElite) level *= 1.06f;
             if (set.React(ui, now, rapid ? .48f : level))

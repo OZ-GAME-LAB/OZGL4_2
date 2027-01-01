@@ -1,10 +1,12 @@
 Shader "Hidden/OZGL4/KnightRig/ColdSteel" {
 Properties{
  _GrainMap("Forge",2D)="gray"{}
+ [HideInInspector] _Oath("Order blue", Color)=(0,0,0,0)
  _Wear("Finish, steel, exposure and signal",Vector)=(.4,1,.82,0)
  _Craft("Role, field and gear",Vector)=(0,0,0,0)
  _Alloy("Oxidised iron",Color)=(.55,.65,.72,1)
  _Panel("Blade, guard, mail and trim",Vector)=(0,0,0,0)
+ [HideInInspector] _Inlay("Motif, strength, trim",Vector)=(0,0,0,0)
  _Flare("Magic",Vector)=(0,0,0,0)
  _Source("Socket",Vector)=(0,0,0,0)
  _Ash("Ash",Float)=0
@@ -32,7 +34,7 @@ SubShader{
  TEXTURE2D(_GrainMap);SAMPLER(sampler_GrainMap);
  float4x4 _GripLocal, _GripInverse;
  float4 _Craft;
- float4 _Wear,_Alloy,_Panel,_Flare,_Source;
+ float4 _Wear,_Alloy,_Panel,_Flare,_Source,_Inlay,_Oath;
  float _Visibility,_Ash;
  float _Phase;
  float4 _Root, _VeilSpace;
@@ -136,7 +138,63 @@ SubShader{
  #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
  #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
  #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
- #define REQUIRES_WORLD_SPACE_POS_INTERPOLATOR 1
+ // Carved into the weapon, in metres. Short swords follow the grip bone.
+ // No time, camera vector or action state changes the colour of these inlays.
+ float3 engraving(float3 world){
+  float3 pos = _Inlay.x<1.5 && _Inlay.w<.5 ? mul(_GripInverse,float4(world,1)).xyz : TransformWorldToObject(world);
+  float2 p=float2(abs(pos.x),pos.y);
+  float d, jewel, width;
+  if(_Inlay.x<1.5 && _Inlay.w>.5){
+   // The edge of the held Oathblade faces down its own Y axis.
+   p.y=-p.y;
+   d=stroke(p,float2(0,.348),float2(0,1.145));
+   width=lerp(.0052,.0027,smoothstep(.716,1.152,p.y));
+   jewel=p.x+.57*abs(p.y-.252)-.016;
+   if(_Inlay.z>.5)jewel=min(jewel,abs(p.x-.082)+.68*abs(p.y-.109)-.011);
+  }else if(_Inlay.x<1.5){
+   // One hand. Leave the point of the blade bare.
+   d=stroke(p,float2(0,.715),float2(0,1.134));
+   width=lerp(.0086,.0041,smoothstep(.746,1.141,p.y));
+   jewel=p.x+.52*abs(p.y-.634)-.020;
+   if(_Inlay.z>.5)jewel=min(jewel,p.x+.72*abs(p.y-1.202)-.012);
+  }else if(_Inlay.x<2.5){
+   // Bram. Two short shoulders meet at the base of the chipped spine.
+   d=min(stroke(p,float2(.049,.484),float2(.031,.675)),
+         stroke(p,float2(.031,.675),float2(.001,.813)));
+   float2 spine=pos.xy;
+   float ridge=stroke(spine,float2(.001,.931),float2(.005,1.084));
+   ridge=min(ridge,stroke(spine,float2(.005,1.084),float2(.045,1.162)));
+   ridge=min(ridge,stroke(spine,float2(.045,1.162),float2(.047,1.249)));
+   d=min(d,ridge);
+   width=lerp(.0094,.0051,smoothstep(.992,1.264,p.y));
+   jewel=p.x+.81*abs(p.y-.394)-.034;
+   if(_Inlay.z>.5)jewel=min(jewel,abs(p.x-.139)+.92*abs(p.y-.402)-.016);
+  }else if(_Inlay.x<3.5){
+   // Roth. A fork on either side of the opening, then a short tip.
+   d=min(stroke(p,float2(.032,.937),float2(.025,1.041)),
+         stroke(p,float2(.025,1.041),float2(0,1.103)));
+   d=min(d,stroke(p,float2(0,1.142),float2(0,1.256)));
+   width=lerp(.0073,.0042,smoothstep(1.16,1.26,p.y));
+   jewel=p.x+.73*abs(p.y-.873)-.021;
+   if(_Inlay.z>.5)jewel=min(jewel,abs(p.x-.112)+abs(p.y-.878)-.013);
+  }else{
+   // Ine. Catch the two entwined tips and the collar, never the open air.
+   float3 a=abs(pos);
+   float2 cap=float2(length(a.xz),a.y);
+   d=stroke(cap,float2(.025,1.229),float2(.094,1.201));
+   d=min(d,stroke(cap,float2(.018,1.119),float2(.088,1.109)));
+   width=.0065;
+   jewel=length((cap-float2(.18,1.154))*float2(1.,.82))-.025;
+   jewel=min(jewel,abs(p.y-.985)+.49*p.x-.021);
+  }
+  // Preserve the stroke under subpixel coverage, with a little blue in the bevel.
+  float aa=clamp(max(fwidth(pos.x),fwidth(pos.y))*.53,.00075,.015);
+  float ink=1-smoothstep(max(0.,width-aa),width+aa,d);
+  float gem=1-smoothstep(-aa,aa,jewel);
+  float spill=1-smoothstep(.0,.034+aa,min(d-width*.25,jewel));
+  return (float3(.092,.324,.914)*ink + float3(.181,.471,1.155)*gem
+    + float3(.017,.057,.217)*spill*spill)*_Inlay.y;
+ }
  void coldPlate(float2 uv,half3 N,float3 world,out SurfaceData s){
   InitializeStandardLitSurfaceData(uv,s);
   float4 mask=SAMPLE_TEXTURE2D(_MetallicGlossMap,sampler_MetallicGlossMap,uv);
@@ -209,6 +267,25 @@ SubShader{
   s.occlusion=ao*(1.-.27*cavity);
   s.normalTS=normalize(s.normalTS+float3((ring.rg-.5f)*(.29+.35*shine)+(wave.gr-.5f)*.095,0));
   float fres=pow(1.-saturate(dot(normalize(N),normalize(GetWorldSpaceViewDir(world)))),3.);
+  if(_Inlay.x>.5){
+   // Keep the metal response subdued even where the torch passes near the hilt.
+   float grey=dot(s.albedo,float3(.24,.63,.13));
+   s.albedo=lerp(s.albedo,grey*float3(.869,.929,1.079),_Inlay.x>1.5 && _Inlay.x<2.5 ? .926 : .572);
+   s.smoothness=min(.381,s.smoothness);
+   s.metallic=min(.467,s.metallic);
+   s.emission=engraving(world)+s.albedo*float3(.086,.106,.164);
+   if(_Inlay.w>.5){
+    // Use the same blue bevel and steel response without the boss's moving flare.
+    float3 oath=lerp(float3(.034,.266,1.19),_Oath.rgb*(1.4/max(1.,_Oath.b)),.49);
+    float cold=saturate(.6*mask.r+.1*mask.a+.12);
+    float bevel=pow(saturate(dot(reflect(-normalize(GetWorldSpaceViewDir(world)),normalize(N)),normalize(float3(.6,.9,-.4)))),12);
+    float sharp=1.-step(1.5,_Inlay.x);
+    float ridge=smoothstep(.14,.78,fres)*cold;
+    s.emission+=oath*(.028+.044*sharp+ridge*.11)+float3(.32,.55,.86)*bevel*(.061+.106*cold);
+    s.albedo=lerp(s.albedo,s.albedo*float3(.69,.824,1.126),.67);
+   }
+   return;
+  }
   s.emission+=s.albedo*float3(.104,.126,.166)*(.64+fres*.63)*shine;
   s.emission+=(_Flare.rgb*(_Flare.a/(1.+6.*dot(_Source.xyz-world,_Source.xyz-world))))*(.22+.64*fres+.24*wear);
  }

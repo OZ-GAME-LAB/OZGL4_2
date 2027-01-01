@@ -149,7 +149,9 @@ public class PlayerBattlePresenter : MonoBehaviour
         var unit = _battleDemo.Stage.GetUnit(slot);
         // if (!unit || unit.IsDead) return false;
         // 연쇄 공격은 판정이 먼저 끝나므로, 화면에 아직 서 있는 적이면 공격 동작을 재생한다.
-        if (!unit || unit.IsDead && !(chained && IsStanding(unit))) return false;
+        // 기사 영혼은 체력이 0이어도 전투에서 직접 선택할 수 있는 동안에는 무기가 닿을 때 소멸한다.
+        if (!unit || unit.IsDead && !(chained && IsStanding(unit)) &&
+            !(match.Knights?.IsSoul(slot) == true && match.CanTarget(slot))) return false;
 
         if (_weaponVisual != null)
         {
@@ -536,6 +538,11 @@ public class PlayerBattlePresenter : MonoBehaviour
         {
             return;
         }
+
+        // 기사 턴에 들어오는 화상과 반사 피해는 이미 일어난 공격의 결과다.
+        // 피해 알림은 유지하고, 이 알림으로 모험가를 기사 앞으로 다시 보내지 않는다.
+        if (_battle?.Phase == BattlePhase.EnemyTurn && _battle.Knights != null)
+            return;
 
         // 12/26 전찬우 · 적 턴의 반격·반사 피해가 일반 돌진까지 시작하면 첫 방어 동작이 끊긴다. AI 검토 시 사용자에게 공유.
         if (_playerAnimation && _playerAnimation.Assassin && _battle?.Phase == BattlePhase.EnemyTurn)

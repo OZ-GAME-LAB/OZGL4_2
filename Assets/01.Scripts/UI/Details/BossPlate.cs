@@ -53,7 +53,7 @@ namespace GameLab.UI.Details
             t.enableAutoSizing = min < size;
         }
 
-        internal void Configure(bool boss, BossAlly ally, string label, bool unavailable)
+        internal void Configure(bool boss, BossAlly ally, string label, bool unavailable, bool hideGauge = false)
         {
             locked = unavailable;
             chief = boss;
@@ -64,7 +64,7 @@ namespace GameLab.UI.Details
             tab = orb ? 0 : small ? 14 : 15;
             pad = orb ? 3 : small ? 4 : 5;
             track = small ? 12 : 14;
-            gauge = orb || echo ? 0 : small ? 3 : 4;
+            gauge = orb || echo || hideGauge ? 0 : small ? 3 : 4;
             intent = orb ? 0 : small ? 17 : 19;
             Type(lines[4], small ? 12 : 13.5f, small ? 9 : 11);
             Type(lines[3], small ? 11.75f : 12.5f, 10);

@@ -8,6 +8,7 @@ namespace GameLab.UI
     internal sealed partial class BattleGuide
     {
         readonly BattleController battle;
+        readonly OZGL4.Monsters.Knights.KnightCombat knights;
         readonly EncounterEnemySide source;
         readonly PlayerStatus player;
         BattlePlate[] plates;
@@ -64,6 +65,22 @@ namespace GameLab.UI
             }
             forecast=hud.itemTip;
             tip=forecast?forecast.rectTransform:null;
+            knights=current.Knights;
+            if(knights!=null)knights.HealthPresented+=ShowKnightHealth;
+        }
+
+        // 다음 행동을 미리 보여 주지 않고, 적 차례에 화상과 회복이 닿을 때 체력만 바꾼다.
+        void ShowKnightHealth(int slot,int hp,int gain)
+        {
+            if(!status || !status.isActiveAndEnabled)return;
+            for(int i=0;i<plates.Length && i<battle.Enemies.Count;i++)
+            {
+                if(battle.Enemies[i].Slot!=slot)continue;
+                if(plates[i].KnightSoul)return;
+                plates[i].ShowHealth(hp);
+                if(gain>0)status.ShowValue(BattleValue.Heal,gain,status.DamageOrigin(i),root && root.reduceMotion);
+                return;
+            }
         }
 
         internal void Extend(UiWidget[] labels)
@@ -252,6 +269,7 @@ namespace GameLab.UI
 
         public void Release()
         {
+            if(knights!=null)knights.HealthPresented-=ShowKnightHealth;
             if(status.itemCue)status.itemCue.Indicators=null;
             status.bagStatus.Release();
             ResetLinks();

@@ -37,7 +37,7 @@ Shader "Hidden/OZGL4/KnightRig/Soul"
        float core=pow(saturate(1-r2),5.5);
        float lip=exp2(-abs(r-.831)*18);
        v=(.11+ .79*a.b+.39*b.g+.68*lip+.63*core)*(1-smoothstep(.866,1.,r));
-       tint+=float3(.29,.22,.12)*core;
+       tint+=float3(.14,.22,.32)*core;
      }else if(mode<3.5){
        // Ribbon coordinates are normalised along the arc and across its tapered width.
        float2 st=float2(.2+uv.x*.67-time*.011,uv.y*.73+uv.x*.19);
@@ -121,9 +121,64 @@ Shader "Hidden/OZGL4/KnightRig/Soul"
        float2 z=uv;
        float noise=SAMPLE_TEXTURE2D(_Mask8,sampler_Mask8,z).r;
        v=pow(saturate(noise),.67)*(1.-smoothstep(.942,1.,r));
-     }else{
+     }else if(mode<19.5){
        float val=SAMPLE_TEXTURE2D(_Mask8,sampler_Mask8,uv).b;
        v=val*(1.-smoothstep(.86,1.,r))*saturate(1.29*r);
+     }else if(mode<20.5){
+       // Dust and small grit from the toe of the boot. Texture anchored to the emitted clump.
+       float noise=SAMPLE_TEXTURE2D(_Mask8,sampler_Mask8,uv*.77+.072).r;
+       float grain=smoothstep(.11,.78,noise);
+       float a=(.55+.67*grain)*(1.-smoothstep(.19,1.,r+.204*(.42-grain)))*i.tint.a;
+       return half4(tint*(.53+.47*grain)*a,saturate(a));
+     }else if(mode<21.5){
+       float t=uv.x,h=uv.y;
+       float2 st=float2(.86-.49*t,.26+1.83*h);
+       float cloud=SAMPLE_TEXTURE2D(_Mask8,sampler_Mask8,st).r;
+       float brush=SAMPLE_TEXTURE2D(_Mask8,sampler_Mask8,st*float2(.71,2.34)+.24).r;
+       float y=h+.041*(cloud-.43)*(1.-h);
+       float body=smoothstep(.01,.89,y)*(1.-smoothstep(.841,.977,y));
+       float heat=exp2(-abs(y-.833)*13.5);
+       float fine=exp2(-abs(y-.698-.017*cloud)*81.)*smoothstep(.23,.64,brush);
+       float flare=.14+.47*cloud+.23*brush;
+       v=(body*flare+heat*.61+fine*.39)*smoothstep(0.,.39,t);
+       tint+=float3(.36,.289,.211)*saturate(heat+.66*fine);
+      }else if(mode<22.5){
+       // One spent pip, cut like the cyan diamond on the player's bag.
+       float radial=abs(d.x)+abs(d.y);
+       float edge=smoothstep(.39,.57,radial);
+       float shine=saturate(.52-.74*d.x+.64*d.y);
+       float face=saturate(.54+.392*d.x-.51*d.y);
+       float3 inner=lerp(float3(.012,.061,.215),float3(.246,.524,1.157),face);
+       float3 outer=lerp(float3(.008,.032,.177),float3(.567,.819,1.146),shine);
+       float glint=1.-smoothstep(.025,.241,length(d-float2(-.28,.46)));
+       float3 crystal=lerp(inner,outer,edge)+glint*float3(.543,.585,.625);
+       crystal+=float3(.239,.371,.631)*smoothstep(.676,.958,radial);
+       float a=(1.-smoothstep(.81,1.,radial))*saturate(i.tint.a);
+       return half4(crystal*a,a);
+     }else if(mode<23.5){
+       // The slip of sand is projected into the actual terrain. Leave a soft shadow behind its broken lip.
+       float2 pos=float2(uv.x*2.37,uv.y*.52+uv.x*.261);
+       float chip=SAMPLE_TEXTURE2D(_Mask8,sampler_Mask8,pos).r;
+       float sand=SAMPLE_TEXTURE2D(_Mask8,sampler_Mask8,pos*float2(2.63,1.53)+.187).r;
+       float dirtLip=uv.y+.331*(chip-.453)+.163*(sand-.5);
+       float mask=smoothstep(.03,.37,uv.y)*(1.-smoothstep(.881,1.,uv.y));
+       float rim=exp2(-abs(dirtLip-.618)*5.86);
+       float wake=exp2(-abs(dirtLip-.36)*4.72);
+       float alpha=mask*i.tint.a*(.187+.547*chip+.394*sand);
+       float3 lit=tint*rim*(.725+.76*sand)+float3(.073,.047,.026)*wake;
+       return half4(lit*alpha,saturate(alpha*(.76*rim+.723*wake)));
+     }else if(mode<24.5){
+       float phase=clamp(i.param.x,0.,62.99);
+       float a=floor(phase), b=a+1.;
+       float2 local=lerp(.02,.98,float2(lerp(uv.x,1.-uv.x,i.param.y),uv.y));
+       float2 cur=float2(fmod(a,8.),7.-floor(a*.125));
+       float2 next=float2(fmod(b,8.),7.-floor(b*.125));
+       float4 dust=lerp(SAMPLE_TEXTURE2D_LOD(_Mask8,sampler_Mask8,(local+cur)*.125,1.12),
+                        SAMPLE_TEXTURE2D_LOD(_Mask8,sampler_Mask8,(local+next)*.125,1.12),frac(phase));
+       float bank=dust.a*(1.-smoothstep(.625,1.08,r))*(.61+.842*dust.r);
+       float opacity=saturate(bank*i.tint.a)*smoothstep(.01,.164,uv.y);
+       float3 shade=lerp(tint*.21,tint*1.42,saturate(dust.r+.087*d.y));
+       return half4(shade*opacity,opacity);
      }
      return half4(max(0,tint*i.tint.a*v),0);
    }

@@ -5,7 +5,8 @@ using System.Linq;
 
 namespace OZGL4.Monsters.Knights
 {
-    public enum Move { Hit, Cover, Double, Drain, Heal10, Taunt, Steal, Raise, Cleave, Order }
+    public enum Move { Hit, Cover, Double, Heal10 = 4, Raise = 7, Cleave, Bash = 10, Triple }
+    public enum Weapon { Spear, Sword, Greatsword, Staff }
     public enum Kind { Physical, Magic, Buffer }
 
     public sealed class KnightSpec
@@ -13,6 +14,7 @@ namespace OZGL4.Monsters.Knights
         public readonly string Code, Name, Model;
         public readonly int Id, Hp, Attack, ModelSource, StatSource;
         public readonly Kind Kind;
+        public readonly Weapon Arm;
         public readonly bool Elite, Derived;
         public readonly ReadOnlyCollection<Move> Cycle;
 
@@ -27,10 +29,14 @@ namespace OZGL4.Monsters.Knights
             Elite = source >= 22000;
             Id = (Elite ? 52100 : 52000) + number;
             ModelSource = source;
-            // K5 uses the elite mage rig, but its action pool must be physical.
-            StatSource = number == 5 ? 22001 : source;
+            Arm = number switch {
+                1 or 4 => Weapon.Spear, 7 or 5 => Weapon.Sword,
+                2 or 6 => Weapon.Greatsword, 3 => Weapon.Staff,
+                _ => throw new ArgumentOutOfRangeException(nameof(number))
+            };
+            StatSource = Elite ? 22001 : Arm == Weapon.Staff ? 21002 : 21001;
             Kind = (Kind)(StatSource % 100 - 1);
-            Derived = number == 5 || number == 7;
+            Derived = number == 7 || ModelSource != StatSource;
             Cycle = Array.AsReadOnly(moves);
         }
     }
@@ -66,22 +72,21 @@ namespace OZGL4.Monsters.Knights
                     throw new ArgumentException($"슬롯 {i} 또는 행동 순환 오류");
             if (team.Any(x => x.Elite) != elite ||
                 team.Where(x => x.Elite || x.Cycle.Contains(Move.Heal10)).GroupBy(x => x.Id).Any(g => g.Count() > 1)
-                || team.Count(x => x.Cycle.Contains(Move.Taunt)) > 1
-                || team.Any(x => x.Code == "K1") && team.Any(x => x.Code == "K4"))
-                throw new ArgumentException("방 등급, 중복 역할 또는 동시 보호·도발 오류");
+                || team.Count(x => x.Arm == Weapon.Spear) > 1)
+                throw new ArgumentException("방 등급, 중복 역할 또는 동시 보호 오류");
         }
     }
 
     public static class KnightRoster
     {
         public static readonly ReadOnlyCollection<KnightSpec> All = Array.AsReadOnly(new[] {
-            new KnightSpec(1,"방패 기사",42,4,21001,"Physical",Move.Cover,Move.Hit),
-            new KnightSpec(7,"쾌검 기사",27,4,21001,"Physical",Move.Double),
-            new KnightSpec(2,"마검사",24,5,21002,"Magic",Move.Drain,Move.Hit,Move.Hit),
-            new KnightSpec(3,"치유 기사",24,3,21003,"Support",Move.Heal10,Move.Hit),
-            new KnightSpec(4,"중장 기사",54,6,22001,"ElitePhysical",Move.Taunt,Move.Steal),
-            new KnightSpec(5,"대검 기사",48,8,22002,"EliteMagic",Move.Raise,Move.Cleave,Move.Hit),
-            new KnightSpec(6,"기사단장",36,5,22003,"EliteSupport",Move.Order,Move.Hit)
+            new KnightSpec(1,"서약의 창기사",42,4,21001,"Physical",Move.Cover,Move.Hit),
+            new KnightSpec(7,"서약의 쾌검사",27,4,21001,"Physical",Move.Double),
+            new KnightSpec(2,"서약의 대검사",24,5,21002,"Magic",Move.Raise,Move.Cleave),
+            new KnightSpec(3,"서약의 마법기사",24,3,21003,"Support",Move.Heal10,Move.Hit),
+            new KnightSpec(4,"근위 창기사",54,6,22001,"ElitePhysical",Move.Cover,Move.Hit),
+            new KnightSpec(5,"근위 쾌검사",36,5,22002,"EliteMagic",Move.Double),
+            new KnightSpec(6,"근위 대검사",48,7,22003,"EliteSupport",Move.Raise,Move.Cleave)
         });
 
         public static KnightSpec Find(int id) => All.FirstOrDefault(x => x.Id == id)
@@ -89,14 +94,16 @@ namespace OZGL4.Monsters.Knights
 
         public static readonly ReadOnlyCollection<KnightRoom> Rooms = Array.AsReadOnly(new[] {
             new KnightRoom("K01",61201,11,new[]{52001,52007},0,0),
-            new KnightRoom("K02",61202,11,new[]{52001,52003,52002},0,0,2),
+            new KnightRoom("K02",61202,11,new[]{52001,52003,52002},1,0,0),
             new KnightRoom("K03",61203,11,new[]{52002,52007},0,0),
             new KnightRoom("K04",61204,11,new[]{52007,52003},0,0),
+            new KnightRoom("K05",61205,11,new[]{52001,52002},0,1),
+            new KnightRoom("K06",61206,11,new[]{52002,52003,52002},0,0,1),
             new KnightRoom("KE1",62201,11,new[]{52106,52105},0,0),
-            new KnightRoom("KE2",62202,11,new[]{52104,52105},0,2),
-            new KnightRoom("KE3",62203,12,new[]{52106,52104,52105},0,1,2),
-            new KnightRoom("KE4",62204,12,new[]{52105,52001,52002},0,0,2),
-            new KnightRoom("KE5",62205,11,new[]{52104,52007,52002},0,0,0),
+            new KnightRoom("KE2",62202,11,new[]{52104,52106},0,1),
+            new KnightRoom("KE3",62203,12,new[]{52105,52104,52106},0,1,0),
+            new KnightRoom("KE4",62204,12,new[]{52105,52003,52002},0,0,0),
+            new KnightRoom("KE5",62205,11,new[]{52104,52007,52002},1,0,0),
             new KnightRoom("KE6",62206,0,new[]{52001,52002,52105,52003,52106},0,0,0,0,0)
         });
         public static KnightRoom Room(int key) => Rooms.FirstOrDefault(x => x.Key == key)

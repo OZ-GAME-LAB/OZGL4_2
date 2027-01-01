@@ -147,15 +147,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 4415203812773347678, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: type
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 4415203812773347678, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
-      propertyPath: isElite
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4415203812773347678, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: maxHp
       value: 24
+      objectReference: {fileID: 0}
+    - target: {fileID: 4415203812773347678, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: isElite
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4415203812773347678, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: attackDamage
@@ -164,10 +164,6 @@ PrefabInstance:
     - target: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: m_Name
       value: K3_Healer
-      objectReference: {fileID: 0}
-    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
-      propertyPath: m_Enabled
-      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7373358648941007663, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: m_LocalPosition.x
@@ -246,6 +242,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 2448467774250546815}
     - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: roleMotion
       value: 1
       objectReference: {fileID: 0}
@@ -296,8 +296,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2156d899cd444c4f81cc8783cc1a151, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
-  supportTurn: {fileID: 11400000, guid: 71c3fd829f65486893602bb2bba3f6fc, type: 2}
   entrance: {fileID: 11400000, guid: e88c8ace67863f44ab28bb76178caf2a, type: 2}
+  supportTurn: {fileID: 11400000, guid: 71c3fd829f65486893602bb2bba3f6fc, type: 2}
+  dragonVfx: {fileID: 0}
+  treantVfx: {fileID: 0}
+  phaseAsset: {fileID: 0}
+  phaseShader: {fileID: 0}
+  spiral: {fileID: 0}
+  leafGuard: {fileID: 0}
+  guardShader: {fileID: 0}
+  dragonCasts: []
   performances:
   - {fileID: 11400000, guid: c82fbbb9ab3397e4db12862cf1f63f86, type: 2}
   - {fileID: 11400000, guid: 72569d0e587310e478dd9edbff9feabc, type: 2}
@@ -406,10 +414,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.KnightVeil
   motion: {fileID: 11400000, guid: 431e436a0080e2544bd891b177ea6e62, type: 2}
-  regalia: {fileID: 11400000, guid: 2870a2502c0bf3844a3da1d0bc559837, type: 2}
   smokeScale: 1
   head: {fileID: 2448467774258223511}
   neck: {fileID: 2448467774258223521}
+  regalia: {fileID: 11400000, guid: 2870a2502c0bf3844a3da1d0bc559837, type: 2}
 --- !u!114 &6572000000000052003
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -426,17 +434,18 @@ MonoBehaviour:
   bank: {fileID: 11400000, guid: d4f75a8fbb7157eda88fe6806bde0b5c, type: 2}
   profile:
     id: 3
-    arms: 57
-    waist: 4
-    breast: 28
-    plateL: -51
-    plateR: -51
-    padShape: 64
+    arms: 13
+    waist: 2
+    breast: 35
+    plateL: -53
+    plateR: -53
+    padShape: 69
     offset: 0
-    skirt: 0
-    front: 57
-    panels: 3
+    skirt: 46
+    front: 54
+    panels: 43
     blade: -61
+    breadth: 9
     curve: -8
     guard: -32
     hilt: 69
@@ -446,14 +455,14 @@ MonoBehaviour:
     raise: 0
     brace: 0
     incline: 0
-    polish: 35
-    shade: 84
+    polish: 41
+    shade: 94
     spirit: 82
     bodySet: 0
     padSet: 2
     cover: 3
     shieldSet: 0
     steel: 2
-    accent: 68
+    accent: 78
     fire: 3
-    breadth: 9
+  arsenal: {fileID: 11400000, guid: 830091902215ae84eb5c9d2e91131ab1, type: 2}

@@ -16,6 +16,7 @@ namespace GameLab.UI
         Transform unit, facing;
         FishmanMotion fish;
         TreantGrowth tree;
+        OZGL4.Monsters.Knights.KnightRole knight;
         Vector3 last;
         Vector2 offset;
         // 카메라 구도용 MonsterLook.radius와 분리한다. 모든 선택 원은 같은 월드 반지름으로 지형에 투영한다.
@@ -57,6 +58,7 @@ namespace GameLab.UI
             companion = null;
             tree = null;
             fish = null;
+            knight = null;
         }
 
         public void Draw(Camera view, Transform feet)
@@ -69,6 +71,7 @@ namespace GameLab.UI
                 feet.TryGetComponent(out companion);
                 feet.TryGetComponent(out fish);
                 feet.TryGetComponent(out tree);
+                feet.TryGetComponent(out knight);
                 facing = feet.TryGetComponent<MonsterAppearance>(out var body) && body.Facing ? body.Facing : feet;
                 ink.SetFloat(Onset, Time.time);
             }
@@ -98,6 +101,7 @@ namespace GameLab.UI
             // 접지 기준이 따로 있는 종족에는 층 공통 오프셋을 중복 적용하지 않는다.
             var center = tree ? tree.StanceCenter : companion ? facing.position :
                 fish ? fish.StanceCenter :
+                knight && knight.Actor != null ? knight.Actor.StanceCenter :
                 facing.position + facing.rotation * new Vector3(offset.x, 0, offset.y);
             center.y = 0;
             if (changed || (center - last).sqrMagnitude > .0001f) Conform(center);

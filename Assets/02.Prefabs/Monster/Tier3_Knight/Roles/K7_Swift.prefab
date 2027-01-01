@@ -142,12 +142,12 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4415203812773347678, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
-      propertyPath: isElite
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4415203812773347678, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: maxHp
       value: 27
+      objectReference: {fileID: 0}
+    - target: {fileID: 4415203812773347678, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: isElite
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4415203812773347678, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: attackDamage
@@ -156,10 +156,6 @@ PrefabInstance:
     - target: {fileID: 4477595414031102876, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: m_Name
       value: K7_Swift
-      objectReference: {fileID: 0}
-    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
-      propertyPath: m_Enabled
-      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7373358648941007663, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: m_LocalPosition.x
@@ -230,6 +226,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 7803036960428038808}
     - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7680074946118912687, guid: b8a2ea8acbd35f4409906bf3f6a7f139, type: 3}
       propertyPath: roleMotion
       value: 1
       objectReference: {fileID: 0}
@@ -281,6 +281,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.MonsterSpeedProfile
   entrance: {fileID: 11400000, guid: e88c8ace67863f44ab28bb76178caf2a, type: 2}
+  supportTurn: {fileID: 0}
+  dragonVfx: {fileID: 0}
+  treantVfx: {fileID: 0}
+  phaseAsset: {fileID: 0}
+  phaseShader: {fileID: 0}
+  spiral: {fileID: 0}
+  leafGuard: {fileID: 0}
+  guardShader: {fileID: 0}
+  dragonCasts: []
   performances:
   - {fileID: 11400000, guid: ce742b6519dc92e47aa1b18e16453aee, type: 2}
   contactMeshes: []
@@ -347,10 +356,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OZGL4.Monsters.KnightVeil
   motion: {fileID: 11400000, guid: f57897d15f3d1af4ebac5b0a3b90cbc4, type: 2}
-  regalia: {fileID: 11400000, guid: 2870a2502c0bf3844a3da1d0bc559837, type: 2}
   smokeScale: 1
   head: {fileID: 7803036960420296048}
   neck: {fileID: 7803036960420296006}
+  regalia: {fileID: 11400000, guid: 2870a2502c0bf3844a3da1d0bc559837, type: 2}
 --- !u!114 &6572000000000052007
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -367,19 +376,20 @@ MonoBehaviour:
   bank: {fileID: 11400000, guid: d4f75a8fbb7157eda88fe6806bde0b5c, type: 2}
   profile:
     id: 7
-    arms: 88
-    waist: 0
-    breast: 35
-    plateL: -71
-    plateR: -75
-    padShape: 77
+    arms: 11
+    waist: 1
+    breast: 32
+    plateL: -58
+    plateR: -18
+    padShape: 76
     offset: 0
-    skirt: 32
-    front: 8
-    panels: 14
-    blade: -85
-    curve: -17
-    guard: 33
+    skirt: 4
+    front: 14
+    panels: 4
+    blade: -45
+    breadth: 12
+    curve: 8
+    guard: -17
     hilt: 77
     shield: 0
     depth: 0
@@ -387,14 +397,14 @@ MonoBehaviour:
     raise: 0
     brace: 0
     incline: 0
-    polish: 36
-    shade: 79
+    polish: 41
+    shade: 94
     spirit: 82
     bodySet: 0
     padSet: 0
     cover: 2
     shieldSet: 0
     steel: 2
-    accent: 63
+    accent: 47
     fire: 7
-    breadth: 0
+  arsenal: {fileID: 11400000, guid: 830091902215ae84eb5c9d2e91131ab1, type: 2}

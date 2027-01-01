@@ -20,7 +20,7 @@ public sealed partial class NativeActor:IDisposable {
    min=Mathf.Min(min,Mathf.Min(Mathf.Min(v.x,1-v.x)*cam.pixelWidth,Mathf.Min(v.y,1-v.y)*cam.pixelHeight));
   }
   if(fade<.992f){
-   if(swordPhase<.99f){Pt(Tip);Pt(Hilt);Pt(fit.Sword.position);}
+   if(swordPhase<.99f){Pt(Point);Pt(Hilt);Pt(fit.Sword.position);}
    Pt(fit.Palm);Pt(fit.Wrist.position);Pt(rig[7].position);Pt(rig[3].position);
    Pt(rig[4].position);Pt(rig[8].position);Pt(cinder.transform.position);
    Pt(rig[21].position);Pt(rig[47].position);
@@ -64,13 +64,15 @@ public sealed partial class NativeActor:IDisposable {
  public float attackSample,skillSample;
  public Vector3 Tip=>fit.Sword.TransformPoint(tipLocal);
  public Vector3 tipLocal;
- internal NativeActor(Studio studio,KnightProfile p,GameObject instance) {
+ internal NativeActor(Studio studio,KnightProfile p,GameObject instance,KnightArsenal book,KnightSpec owner) {
+  arsenal=book;spec=owner;
   p.Limit();room=studio;data=room.set;id=p.id;original=false;
   int source=(id-1)%6;
   hero=instance;
   // The spawner owns this object and its MonsterUnit. No secondary target or gameplay clock.
   hero.transform.localScale*=data.scale;
   view=hero.GetComponent<MonsterAppearance>();model=view.Model.gameObject;view.Model.enabled=false;
+  model.transform.localScale=Vector3.one*(.89f*(spec.Elite?1.05f:1));
   Face.rotation=room.heading;baseHere=room.spot;
   restPos=Face.localPosition;restRot=Face.localRotation;
   veil=hero.GetComponent<KnightVeil>().motion;
@@ -105,11 +107,12 @@ public sealed partial class NativeActor:IDisposable {
   Apply(p);
   PrepareMotion();
   if(!original)cast=new UmbralCast(this);
+  Equip();
  }
  KnightRegalia Compose(int source,KnightProfile p){
   if(original)return U.Instantiate(data.sets[source]);
   int SetIndex(int bank)=>bank==0?source:bank+2;
-  var kit=U.Instantiate(data.sets[SetIndex(p.bodySet)]);
+  var kit=FittedKit(data.sets[SetIndex(p.bodySet)],p.bodySet!=0);
   var selected=new List<KnightRegalia.Piece>();
   void Add(int bank,params string[] slots){
    if(bank==0)return;
@@ -122,14 +125,14 @@ public sealed partial class NativeActor:IDisposable {
   // The source piece.scale is relative to the outer parent; use the base body's ratio, once.
   Add(p.bodySet,"spine");Add(p.padSet,"paudron_L","paudron_R");
   if(p.shieldSet==2)Add(1,"L_weapon");
-  kit.scale=data.sets[source].scale;kit.hidden=Array.Empty<string>();kit.pieces=selected.ToArray();
+  kit.scale=data.sets[0].scale*actorScale/(data.scale*.89f);kit.hidden=Array.Empty<string>();kit.pieces=selected.ToArray();
   kit.tint=Color.white;kit.embers=null;kit.wake=null;kit.seal=null;
   if(p.bodySet==0)kit.stride=0;
   return kit;
  }
  static readonly string[] metal={"Knight Metal","Knight Metal Leather","Knight Dark Metal","Knight Old Metal Leather","Knight Death Metal Leather"};
- static readonly string[] tint={"","9EB3C7","A4A3E3","81C2B5","AEB8C5","A7ABCC","D39999","B0A9D4"};
- static readonly string[] flame={"","407BCB","8833E7","26E2BF","526BCD","776CD1","CB234C","9F69D6"};
+ static readonly string[] tint={"","A2ADBA","BBB1A4","94AFC4","A7B4BF","ADB0B8","C0AF96","A6A8AE"};
+ static readonly string[] flame={"","FAA861","FFA54D","FFBC79","F2A563","FFB562","FF9944","FBB064"};
  static Color Hex(string s){ColorUtility.TryParseHtmlString("#"+s,out Color c);return c;}
  public void Apply(KnightProfile p){
   P=p.Copy();P.Limit();System.Array.Clear(cutPose,0,cutPose.Length);
@@ -165,6 +168,7 @@ public sealed partial class NativeActor:IDisposable {
      m.SetFloat("_Metallic",.62f);m.SetFloat("_Smoothness",P.polish*.01f);
      m.SetTexture("_GrainMap",grain);
      m.SetVector("_Panel",new Vector4(blade?1:0,plate?1:0,plain?1:0,metalPart?0:1));
+     if(arsenal && r.name=="Sword")m.SetVector("_Inlay",Inlay(Weapon.Sword));
      float exposure=P.shade*.01f*(plain?.77f:blade?1.03f:plate?.85f:r==shell?.64f:.78f);
      m.SetVector("_Wear",new Vector4(P.polish*.01f,1+P.breadth*.00925f,exposure,P.accent*.01f));
      m.SetVector("_Craft",new Vector4(id,r.name=="Knight"&&P.bodySet==0?1:0,P.bodySet,P.fire));
@@ -199,6 +203,7 @@ public sealed partial class NativeActor:IDisposable {
  }
  public bool Cutting13=>!original&&soulFrame<0&&test==0;
  public void Frame(float f){
+  if(arsenal&&test==0){Present(f);return;}
   int ix=Mathf.Clamp(Mathf.RoundToInt(f),0,447);
   int hit=Contact13(ix);
   if(Cutting13&&effects&&ix>=hit-12&&ix<hit+19){
@@ -235,15 +240,20 @@ public sealed partial class NativeActor:IDisposable {
   Face.position+=Vector3.up*(baseHere.y-bottom);soleLow=body.transform.position.y+height-baseHere.y;
  }
  public void RefreshCameraFx(){
-  cast?.Draw(room.cam,Mathf.RoundToInt(frame),effects);
+  cast?.Draw(room.cam,arsenal && test==0 ? Mathf.FloorToInt(frame) : Mathf.RoundToInt(frame),effects);
  }
  void Refresh(float f){
   float visible=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.03f,.36f,fade));
   var hip=rig[0].position;
   var root=new Vector4(hip.x,baseHere.y,hip.z,(attackSample<83?attackSample:attackSample-83)<=21?1:-1);
+  if(arsenal && test==0 && soulFrame<0 && take!=null && take.reach>0){
+   root.w=1;
+   visible=1-.25f*fade;
+  }
   var space=new Vector4(Face.forward.x,Face.forward.z,1/veilScale,0);
   glow.Begin();
-  wardrobe.Refresh(fade,root,space,attackSample>=0?Mathf.RoundToInt(attackSample)+38:0,f+14,visible,glow);
+  int drape=cape!=null ? cape.Sample(this) : attackSample>=0 ? Mathf.RoundToInt(attackSample)+38 : 0;
+  wardrobe.Refresh(fade,root,space,drape,f+14,visible,glow);
   if(original)glow.EndFrame();else glow.Clear();
   if(!original){
    if(lamp)lamp.intensity*=.45f*P.spirit*.01f;
@@ -269,7 +279,7 @@ public sealed partial class NativeActor:IDisposable {
    if(!m||!m.HasProperty("_BaseColor"))continue;
    if(!original){
     if(m.shader!=data.iron)continue;
-    var energy=Hex(flame[P.fire])*(.45f+.3f*light);
+    var energy=(arsenal?UmbralCast.OathBlue:Hex(flame[P.fire]))*(.45f+.3f*light);
     m.SetVector("_Flare",new Vector4(energy.r,energy.g,energy.b,.029f+.047f*skillForce));
     m.SetVector("_Source",cinder.transform.position);
     if(kv.Key=="Sword"){
@@ -281,14 +291,15 @@ public sealed partial class NativeActor:IDisposable {
    if(fade>0||!original){
     if(original&&m.shader!=veil.dissolve)m.shader=veil.dissolve;
     m.SetFloat("_Phase",fade);m.SetVector("_Root",root);m.SetVector("_VeilSpace",space);
-    m.SetColor("_Vein",original?new Color(.46f,.49f,1.07f):Hex(flame[P.fire])*1.15f);
+    m.SetColor("_Vein",original?new Color(.46f,.49f,1.07f):arsenal?UmbralCast.OathBlue:Hex(flame[P.fire])*1.15f);
    }
   }
   if(fade<=0&&wasFading&&original)Apply(P);
   wasFading=fade>0;
   if(!original&&P.shieldSet==2&&props.TryGetValue("L_weapon",out var actual)&&fade<.996f)
    fit.shieldError=Vector3.Distance(actual.transform.TransformPoint(data.shieldBar),fit.Palm);
-  if(!original)skins["Sword"].forceRenderingOff=swordPhase>.999f;
+  if(!original)skins["Sword"].forceRenderingOff=carried||swordPhase>.999f;
+  if(arsenal)Hearth(visible);
  }
  bool wasFading;
  public void Reflect(Vector3 at,Color color,float energy){

@@ -56,7 +56,9 @@ namespace GameLab.UI
         bool gaining;
         static readonly int IceId = Shader.PropertyToID("_BarrierLight");
         string barrierLabel = "";
-        string HealthLabel => Rows.Compact ? ShownHp.ToString() : $"{ShownHp} / {maxHealth}" + barrierLabel;
+        string soulLabel;
+        internal bool KnightSoul => soulLabel != null;
+        string HealthLabel => soulLabel ?? (Rows.Compact ? ShownHp.ToString() : $"{ShownHp} / {maxHealth}" + barrierLabel);
 
         internal void ShowBarrier(int value)
         {
@@ -267,9 +269,17 @@ namespace GameLab.UI
             Name = numbered ? $"{slot+1}번 {label}" : label;
             Locked = locked;
             Aiming = false;
-            Rows.Configure(boss && slot==0, role, Name, locked);
             var forest = fight?.Trees;
             ShowBarrier(forest?.Role(slot)==TreantRole.Husk ? forest.Bark(slot) : slot==0 ? turn?.Shield ?? 0 : 0);
+            soulLabel = null;
+            if (fight?.Knights is { } order && order.IsSoul(slot))
+            {
+                var spirit = order.Fight.State(slot);
+                int to = order.Fight.Redirect(slot);
+                soulLabel = spirit.Fell == order.Fight.Round ? "다음 턴부터" :
+                    to >= 0 && to != slot ? "엄호 중" : "직격 1회";
+            }
+            Rows.Configure(boss && slot==0, role, Name, locked, hideGauge: KnightSoul);
             if (changed) ShowHealth(enemy.Hp);
             else text[4].text = predictedLoss>0 ? predictedLabel : HealthLabel;
             if (details) details.Prepare(index,this);
@@ -313,6 +323,16 @@ namespace GameLab.UI
                 Intent(BattleMark.Unknown,"행동 미공개","","");
                 return;
             }
+            if (fight?.Knights is { } knights)
+            {
+                var n=knights.Fight.State(slot);
+                var (title,value)=knights.Tell(slot);
+                var mark=BattleIntentView.KnightMark(n);
+                if (title.Length==0) Rows.Caption("","","",false);
+                else Intent(mark,title,value,n.Body ? "이번턴" : "영혼");
+                if (details) details.Knight(index,knights.Hint(slot),knights.Fight,slot,mark);
+                return;
+            }
             if (fight != null)
             {
                 var tree = TreantTell.Read(fight.Trees,slot);
@@ -354,13 +374,6 @@ namespace GameLab.UI
                     details.Healing(index,step.Target,gain);
                     return;
                 }
-            }
-            if (source?.ItemTarget.Knights is { } knights)
-            {
-                var knightHint = knights.Hint(enemy.Slot);
-                Intent(step?.Strike == true ? BattleMark.Sword : BattleMark.Unknown, knightHint);
-                if (details) details.Knight(index,knightHint,knights.Fight.State(enemy.Slot));
-                return;
             }
             if (source?.ItemTarget.Fish is { } fish && !source.IntentHidden && fish.Hint(enemy.Slot) is string hint) {
                 Intent(step?.Strike == true ? BattleMark.Sword : BattleMark.Unknown, hint,

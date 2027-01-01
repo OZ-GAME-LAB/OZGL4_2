@@ -40,7 +40,7 @@ namespace OZGL4.Monsters
         internal float HatchAge { get; private set; } = -1;
         BossMoveArt moveArt;
         BernKnight bern;
-        internal (BernBlow blow, Vector3 direction, bool summoned)? BernContact => bern ? bern.ContactNow : null;
+        internal (BernBlow blow, Vector3 direction, bool summoned)? BernContact => bern ? bern.ContactNow : knights?.WeaponContact;
         internal AnimationClip HatchPose => moveArt ? moveArt.uncoil : null;
         int revealed;
         // Input stays locked across the phase cut. That lock must not shorten the next cast.

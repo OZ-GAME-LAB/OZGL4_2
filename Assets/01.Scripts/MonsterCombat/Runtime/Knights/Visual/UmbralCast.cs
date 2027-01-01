@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 namespace OZGL4.Monsters.Knights.Visual {
 // Effects are a separate transparent draw. The armour and the rig remain native Unity skins.
-sealed class UmbralCast : System.IDisposable {
+sealed partial class UmbralCast : System.IDisposable {
  const int Grad=0,Cloud=1,Plume=2,Iris=3,Wheel=4,Seal=5,Mana=6,Halo=7,Crest=8,Flash=9,Star=10,Heal=11,Ember=12,Wake=13,Glint=14,Shard=15,Diadem=16,Banner=17,Burst=18,Horns=19,Fall=20,Stars=21,Fog=22,Revenant=23,Veil=24;
  static readonly string[] labels={"","tele67","tele136","urp1288","urp178","arpg1132","arpg3868","arpg2678","arpg2369","urp1506","arpg1764","arpg3389","urp1731","urp1182","tele102","urp3233","arpg4111","arpg3363","arpg1593","arpg1857","arpg3356","arpg4280","arpg631","arpg2516","arpg2772"};
  static readonly Color cyan=new Color(.481f,.059f,1.085f),blue=new Color(.165f,.047f,.71f),ice=new Color(.68f,.485f,1.18f),warm=new Color(.799f,.321f,.055f),silver=new Color(.51f,.748f,1.07f),jade=new Color(.019f,.527f,.453f),mint=new Color(.12f,1.055f,.728f),ivory=new Color(.468f,.754f,.987f);
@@ -77,6 +77,7 @@ sealed class UmbralCast : System.IDisposable {
   effect.GetComponent<MeshFilter>().sharedMesh=m;
   tri=labels.Select(x=>new System.Collections.Generic.List<int>()).ToArray();
   used=new int[labels.Length];
+  if(owner.arsenal && owner.arsenal.trail)EquipLight(owner.arsenal);
  }
  static float E(float v,float a,float b){var s=Mathf.Clamp01((v-a)/(b-a));return s*s*(3-2*s);}
  float On(float a,float b,float c,float d)=>E(f,a,b)*E(f,d,c);
@@ -506,8 +507,39 @@ sealed class UmbralCast : System.IDisposable {
   }
   Reflect(a,col,.19f*amount+.06f*blow,.96f);
  }
+ // 장비의 중심에 짧게 빛이 맺히고 닫힐 때 금속 부스러기가 빠져나온다.
+ internal void Seating(Vector3 point, Vector3 floor, float lift, float seat, int part){
+  float upturn=On(lift,lift+4,lift+6,lift+13);
+  float joined=On(seat-3,seat,seat+1,seat+7);
+  var latch=point+facing*(part==3?.091f:part==2?.178f:.076f);
+  if(upturn>.001f){
+   Soft(floor+facing*.084f,.39f,silver,.255f*upturn);
+   var flow=E(f,lift,lift+13);
+   for(int k=0;k<2;k++){
+    var born=floor+Arc(k*2.4f+lift)*.076f;
+    var rise=Vector3.Lerp(born,point,flow*.63f)+Y12*(.183f*flow);
+    Soft(rise+facing*.092f,.056f,glint,.64f*upturn);
+   }
+  }
+  float warmup=On(lift+1,lift+9,seat-6,seat);
+  if(part>1 && warmup>.001f){
+   Soft(latch,.317f,silver,.128f*warmup);
+   Soft(latch,.061f,ivory,.515f*warmup);
+  }
+  if(joined<.001f)return;
+  float size=part==3?.66f:part==2?.462f:.263f;
+  Soft(latch,size,glint,joined*.392f);
+  Gleam(latch,size*.825f,ivory,joined*(part==3?.72f:.42f),R(Mathf.RoundToInt(seat))*1.67f);
+  float turn=E(f,seat-1,seat+7);
+  for(int k=0;k<part+1;k++){
+   float a=seat+2.4f*k;
+   var ember=latch+Arc(a)*(size*(.17f+.44f*turn))+Y12*turn*(.117f-.212f*turn);
+   Soft(ember,.061f,glint,.73f*joined);
+  }
+ }
+
  void Echo(){
-  var col=Ember10(unit.P.fire);
+  var col=unit.arsenal?OathBlue:Ember10(unit.P.fire);
   var p=unit.core;
   var c=p+facing*.025f;
   float ember=unit.soulAlpha*unit.free;
@@ -534,6 +566,7 @@ sealed class UmbralCast : System.IDisposable {
   Soft(c,.95f,col,.23f*aura);
   Soft(c-up*.13f,.27f,hue,.38f*aura);
   Miasma(c-up*.2f,.83f,col,.29f*aura,.57f);
+  if(unit.arsenal)gather*=unit.reducedMotion?0:.44f;
   GroundSeal(unit.baseHere,Veil,col,1.8f,.003f*f,.38f*ember+.33f*gather);
   GroundSeal(unit.baseHere,Wheel,col,1.55f,-.004f*f,.11f*ember+.29f*gather);
   if(ember>.001f){
@@ -545,7 +578,9 @@ sealed class UmbralCast : System.IDisposable {
     Soft(dust,.022f+.064f*R(8+j),hue,.79f*ember*S(Mathf.PI*age));
    }
   }
-  if(gather>.001f){
+  if(unit.arsenal && f>=169){
+   unit.JoinSparks(this);
+  }else if(gather>.001f){
    for(int j=0;j<10;j++){
     float a=j*2.4f-.006f*f;
     var s=unit.baseHere+(axis*C(a)+front*S(a))*(.68f+R(j)*.76f);
@@ -574,6 +609,7 @@ sealed class UmbralCast : System.IDisposable {
   margin=1000;xyz.Clear();cols.Clear();uv.Clear();aux.Clear();active.Clear();
   foreach(var a in tri)a.Clear();
   if(unit.soulFrame>=0){if(enabled)Echo();}
+  else if(unit.arsenal){if(enabled)OathEffects();}
   else if(enabled&&unit.fade<.965f&&unit.test==0){
    Sweep();
    if(unit.id==1||unit.id==4&&unit.trim!=2)Guard();
@@ -589,6 +625,7 @@ sealed class UmbralCast : System.IDisposable {
     GroundSeal(hip,Veil,col,1.5f,.00035f*frame,.41f*vanish);
    }
   }
+  FinishLight();
   if(strength>.03f)unit.Reflect(bounce,reflected,strength);
   m.Clear();draw.enabled=xyz.Count>0;
   if(draw.enabled){

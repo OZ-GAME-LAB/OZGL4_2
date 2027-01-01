@@ -10,11 +10,10 @@ namespace OZGL4.Monsters.Knights
     public enum Signal
     {
         Strike, Hit, BlockedFor, OrbBroken, Missed, Death, Credit, Soul, Removed, Revived,
-        RecoveredGold, Stagger, Healing, Charge, Theft, ManaLoss, Taunted, Refill, Victory, Defeat, Burn
+        RecoveredGold, Stagger, Healing, Charge, Theft, ManaLoss, Taunted, Refill, Victory, Defeat, Burn, Blessing
     }
 
-    // Two differences between the prose specification and the web demo.
-    // The caller has to select a policy explicitly.
+    // 기존 연습용 규칙 플래그의 값은 유지한다. 영혼 보호는 본편에서도 가능하다.
     [Flags]
     public enum Rules { Text = 0, AllowSameRoundManualSoul = 1, SoloCoverSoul = 2, Web = 3 }
 
@@ -23,7 +22,8 @@ namespace OZGL4.Monsters.Knights
     {
         public int Id, MaxHp, Hp, Attack, Position, Generation, Fell, Remaining, Held, Gauge;
         public int Aim = -1, AimGeneration = -1, TauntUntil;
-        public bool Returned, Credited, Fresh, Charged, Spent, Stunned, Exposed;
+        public bool Returned, Credited, Fresh, Charged, Spent, Stunned, Exposed, Follow, Blessed, MendingSoul;
+        public int Blows => Intent == Move.Triple ? 3 : Intent is Move.Double or Move.Bash ? 2 : 1;
         public Move Intent;
         public Form Form;
         public string Cancel = "";
@@ -136,9 +136,9 @@ namespace OZGL4.Monsters.Knights
             Require(s.Version==1 && s.Round>0 && s.Hp>=0 && s.Block>=0 && s.Gold>=0 && s.Mana>=0 &&
                 s.Mana<=s.MaxMana && s.Slots.Length==Room.Members.Count && (s.Rules & ~Rules.Web)==0 &&
                 Enum.IsDefined(typeof(Phase),s.Phase) && s.LastInput>=0 && s.EventId>=0 && s.Reserved>=0);
-            Require(s.Cursor>=0 && s.Cursor<=s.Slots.Length && s.Swing>=0 && s.Swing<=1);
+            Require(s.Cursor>=0 && s.Cursor<=s.Slots.Length && s.Swing>=0 && s.Swing<=2);
             Require(s.Phase==Phase.Enemy || s.Cursor==0 && s.Swing==0 && s.Reserved==0);
-            Require(s.Swing==0 || s.Cursor<s.Slots.Length && s.Slots[s.Cursor].Intent==Move.Double);
+            Require(s.Swing==0 || s.Cursor<s.Slots.Length && s.Swing<s.Slots[s.Cursor].Blows);
             if (s.Phase!=Phase.Abandoned) {
                 Require((s.Hp==0)==(s.Phase==Phase.Lost));
                 Require((s.Phase==Phase.Won)==!s.Slots.Any(n=>n.Body));
@@ -149,7 +149,8 @@ namespace OZGL4.Monsters.Knights
                 Require(n.Id==def.Id && n.Hp>=0 && n.MaxHp>0 && n.Attack>0 && n.Hp<=n.MaxHp &&
                     n.Position>=0 && n.Position<def.Cycle.Count && n.Gauge>=0 && n.Gauge<=10 &&
                     n.Generation>=0 && n.Held>=0 && n.Cancel!=null && Enum.IsDefined(typeof(Form),n.Form) &&
-                    (n.Intent==Move.Hit || def.Cycle.Contains(n.Intent)));
+                    (n.Intent==Move.Hit || def.Cycle.Contains(n.Intent) ||
+                        def.Id==52104 && n.Intent==Move.Bash || def.Id==52105 && n.Intent==Move.Triple));
                 Require(n.Body==(n.Hp>0) && (n.Form==Form.Soul)==(n.Remaining>0) && n.Remaining>=0 && n.Remaining<=2);
                 Require(n.Body || n.Credited || s.Phase==Phase.Abandoned);
                 Require(n.Form!=Form.Soul || !n.Returned && n.Fell>0 && n.Fell<=s.Round);
@@ -157,17 +158,20 @@ namespace OZGL4.Monsters.Knights
                 Require(n.Aim>=-1 && n.Aim<s.Slots.Length && n.Aim!=i);
                 if (n.Body && (s.Phase==Phase.Player || s.Phase==Phase.Enemy))
                 {
-                    bool aimed=n.Intent==Move.Order || n.Intent==Move.Cover || n.Intent==Move.Heal10;
+                    bool aimed=n.Intent==Move.Cover || n.Intent==Move.Heal10;
                     Require(aimed==(n.Aim>=0));
                     if(aimed && n.Cancel.Length==0) {
                         var target=s.Slots[n.Aim];
                         Require(target.Generation==n.AimGeneration &&
-                            (target.Body || n.Intent==Move.Cover && target.Form==Form.Soul));
+                            (n.MendingSoul ? n.Intent==Move.Heal10 && target.Form==Form.Soul && target.Remaining==1 :
+                             target.Body || n.Intent==Move.Cover && target.Form==Form.Soul));
                     }
                 }
                 Require(!n.Fresh || n.Returned && n.Body && n.Intent==Move.Hit);
                 Require(!n.Stunned || n.Exposed);
-                Require(!n.Charged || n.Body && def.Code=="K5");
+                Require(!n.Charged || n.Body && def.Arm==Weapon.Greatsword);
+                Require(!n.Blessed || n.Form==Form.Soul && n.Remaining==1);
+                Require(!n.Follow || n.Body && def.Id is 52104 or 52105);
             }
         }
 
@@ -194,7 +198,7 @@ namespace OZGL4.Monsters.Knights
                 if (n.Form==Form.Soul) { n.Form=Form.Out; n.Generation++; Log(Signal.Removed,actual:Array.IndexOf(s.Slots,n)); }
                 n.Remaining=n.TauntUntil=n.Gauge=0;
                 n.Aim=n.AimGeneration=-1;
-                n.Stunned=n.Exposed=n.Charged=n.Fresh=false;
+                n.Stunned=n.Exposed=n.Charged=n.Fresh=n.Follow=n.Blessed=n.MendingSoul=false;
             }
             if (phase!=Phase.Abandoned) Log(phase==Phase.Won?Signal.Victory:Signal.Defeat);
         }

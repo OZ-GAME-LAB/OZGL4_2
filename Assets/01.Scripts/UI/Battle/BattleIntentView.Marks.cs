@@ -185,7 +185,8 @@ namespace GameLab.UI
                 foreach(var healer in notes)
                     if(healer.recipient>=0 && i<battle.Enemies.Count && healer.recipient==battle.Enemies[i].Slot)
                         total+=healer.heal;
-                n.Remove(BattleMark.Heal);
+                // 기사는 첫 예고 때 회복 대상을 정한다. 부활할 영혼도 대상이 될 수 있다.
+                if (source?.ItemTarget.Knights == null) n.Remove(BattleMark.Heal);
                 if (total>0)
                 {
                     int amount=Mathf.Min(total,n.plate.Maximum-n.plate.ShownHp);

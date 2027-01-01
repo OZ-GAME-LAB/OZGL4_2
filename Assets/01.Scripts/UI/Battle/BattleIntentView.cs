@@ -1,3 +1,4 @@
+using K = OZGL4.Monsters.Knights;
 using OZGL4.BattleCore;
 using OZGL4.Monsters;
 using TMPro;
@@ -141,6 +142,8 @@ namespace GameLab.UI
             var tree=TreantTell.Read(fight.Trees,slot);
             var actor=step?.Actor;
             if(fight.Trees!=null)n.bark=fight.Trees.Bark(slot);
+            if (fight.Knights is { } knights && !source.IntentHidden)
+                KnightMarks(n, knights, slot);
             if(condition?.Exposed==true)
                 n.Add(BattleMark.Broken,"취약","취약  ×1.5",condition.SkipAction
                     ? "이번 행동을 쉽니다. 다음 내 턴까지 피해를 1.5배 받습니다."
@@ -257,20 +260,115 @@ namespace GameLab.UI
             }
         }
 
-        internal void Knight(int i,string label, OZGL4.Monsters.Knights.KnightSlot slot)
+        static void KnightMarks(Notes notes, K.KnightCombat knights, int slot)
         {
-            var description = slot.Form == OZGL4.Monsters.Knights.Form.Soul
-                ? "다음 두 플레이어 턴에 직접 타격하면 소멸합니다. 방치하면 최대 체력의 1/3로 부활합니다."
-                : slot.Cancel.Length > 0 ? "이번 행동이 취소되었습니다." : slot.Intent switch {
-                    OZGL4.Monsters.Knights.Move.Cover => "지정된 동료가 받을 첫 직격을 대신 받습니다.",
-                    OZGL4.Monsters.Knights.Move.Order => "동료가 한 번 더 공격합니다. 동료의 차례는 유지됩니다.",
-                    OZGL4.Monsters.Knights.Move.Double => "두 번 연속 공격합니다. 각 타격에 방어와 반격을 적용합니다.",
-                    OZGL4.Monsters.Knights.Move.Drain => "직접 피해를 주면 마나 흡수를 막습니다.",
-                    OZGL4.Monsters.Knights.Move.Steal => "방어하면 막습니다. 훔친 골드는 처치하면 돌려받습니다.",
-                    OZGL4.Monsters.Knights.Move.Raise => "다음 차례에 강공격을 합니다. 그로기에 걸리면 준비가 풀립니다.",
-                    _ => label
+            var fight = knights.Fight;
+            if (fight.Phase != K.Phase.Player) return;
+            var n = fight.State(slot);
+            if (n.Form == K.Form.Out) return;
+            int guard = fight.Redirect(slot);
+            if (guard >= 0 && guard != slot)
+            {
+                string name = fight.Room.Members[guard].Name;
+                notes.Add(BattleMark.Escort, "엄호", "엄호받는 중",
+                    $"{name}가 첫 직격을 대신 맞습니다.\n" +
+                    (n.Form == K.Form.Soul ? "그 뒤 영혼을 직접 공격하면 사라집니다." :
+                        "두 번째 직격부터 이 기사를 맞힐 수 있습니다."), 0);
+            }
+            if (n.Body && n.Intent == K.Move.Cleave && n.Charged && !n.Stunned && n.Cancel.Length == 0)
+            {
+                bool drain = n.Id == 52106;
+                string first = drain ? "전부 막아도 다음 턴 마나 -1\n" : "";
+                if (guard >= 0 && guard != slot)
+                    first += "창기사가 첫 직격을 대신 맞습니다.\n";
+                notes.Add(BattleMark.Charge, "충전", "강타 준비",
+                    first + "직격·추가타로 체력을 깎으면 구슬이 깨집니다.\n" +
+                    "화상과 반사 피해로는 깰 수 없습니다.\n" +
+                    $"구슬 파괴 후 피해  {knights.CutPower(slot)}" + (drain ? "  ·  마나 감소 없음" : ""), 0);
+            }
+            for (int j = 0; j < fight.Count; j++)
+            {
+                var mage = fight.State(j);
+                if (!mage.Body || mage.Intent != K.Move.Heal10 || mage.Aim != slot) continue;
+                var action = fight.Intent(j);
+                if (action == null || action.Cancel.Length != 0 || action.Power <= 0) continue;
+                notes.Add(BattleMark.Heal, "회복", $"회복 대상  +{action.Power}",
+                    mage.MendingSoul ? "부활 직후 마법기사가 체력을 채웁니다.\n영혼을 없애면 부활과 회복을 모두 막습니다." :
+                        "마법기사가 이 기사의 체력을 채웁니다.\n둘 중 하나를 먼저 쓰러뜨리면 회복을 막습니다.", 1);
+                break;
+            }
+        }
+
+        internal static BattleMark KnightMark(K.KnightSlot n)
+        {
+            if (n.Form==K.Form.Soul) return BattleMark.Orb;
+            if (n.Cancel.Length>0 || n.Spent) return BattleMark.Stop;
+            return n.Intent switch {
+                K.Move.Cover => BattleMark.Escort,
+                K.Move.Bash => BattleMark.Shield,
+                K.Move.Heal10 => BattleMark.Heal,
+                K.Move.Cleave when n.Charged => n.Id==52106 ? BattleMark.Mana : BattleMark.Heavy,
+                _ => K.KnightRoster.Find(n.Id).Arm switch {
+                    K.Weapon.Staff => BattleMark.Staff, K.Weapon.Spear => BattleMark.Spear, _ => BattleMark.Sword
+                }
+            };
+        }
+
+        internal void Knight(int i,string label,K.KnightBattle fight,int index,BattleMark mark)
+        {
+            var n=fight.State(index);
+            string about;
+            if (n.Form==K.Form.Soul)
+            {
+                int guard=fight.Redirect(index);
+                int hp=(n.MaxHp+2)/3;
+                string when=n.Remaining==1 ? "이번 적 턴이 끝나면" : "두 턴 뒤";
+                string target=!fight.CanTarget(index) ? "다음 턴부터 직격 한 번으로 없앨 수 있습니다." :
+                    guard>=0 && guard!=index ? $"{fight.Room.Members[guard].Name}가 첫 직격을 대신 맞습니다.\n한 번 더 직접 치면 영혼이 사라집니다." :
+                    "직격 한 번으로 없앨 수 있습니다.";
+                int gain=0;
+                for (int j=0;j<fight.Count;j++)
+                {
+                    var mage=fight.State(j);
+                    if (mage.Body && mage.MendingSoul && mage.Aim==index &&
+                        fight.Intent(j) is { Cancel: "", Power: >0 } heal) gain=heal.Power;
+                }
+                string life=gain>0 ? $"부활 시 체력 {hp} → 회복 후 {hp+gain}" : $"부활 시 체력 {hp}";
+                about=$"{target}\n{when} 부활합니다.\n{life}\n살아 있는 기사를 모두 쓰러뜨려도 이깁니다.";
+            }
+            else if (n.Stunned) about="그로기 상태라 이번 행동을 쉽니다.";
+            else if (n.Spent) about="첫 직격을 대신 맞아 엄호가 끝났습니다." +
+                (n.Follow ? "\n다음 턴에는 방패로 밀친 뒤 찌릅니다." : "");
+            else if (n.Cancel.Length!=0) about=n.Cancel=="완전 회복" ? "동료의 체력이 가득 차 회복을 건너뜁니다." :
+                "대상이 사라져 이번 행동을 건너뜁니다.";
+            else if (n.Fresh) about="부활한 뒤 첫 공격은 한 번만 합니다.\n다시 쓰러뜨리면 영혼이 남지 않습니다.";
+            else
+            {
+                string ally=n.Aim<0 ? "" : fight.Room.Members[n.Aim].Name;
+                about=n.Intent switch {
+                    K.Move.Cover => ally + (fight.State(n.Aim).Form==K.Form.Soul ? " 영혼" : "") +
+                        "\n첫 직격을 대신 맞습니다." +
+                        (n.Id==52104 ? "\n엄호로 체력을 잃으면 다음 턴에 방패 연격을 씁니다." : ""),
+                    K.Move.Bash => "지난 턴에 동료를 지키다 다쳤습니다.\n이번에는 방패로 밀친 뒤 창으로 찌릅니다.",
+                    K.Move.Heal10 when n.MendingSoul =>
+                        $"{n.Aim+1}번 {ally} 부활 직후\n영혼을 없애면 부활과 회복을 모두 막습니다.",
+                    K.Move.Heal10 => $"{ally}\n대상을 먼저 쓰러뜨리면 회복이 취소됩니다.",
+                    K.Move.Double when n.Id==52105 =>
+                        "두 번째 베기에 체력을 잃으면\n다음 턴에 두 번 벤 뒤 한 번 더 찌릅니다.",
+                    K.Move.Double => "첫 타를 막아도 한 번 더 벱니다.",
+                    K.Move.Triple => "두 번 벤 뒤 한 번 찌릅니다.\n다음 턴에는 다시 두 번만 벱니다.",
+                    K.Move.Raise => "검에 구슬이 생깁니다.\n다음 턴에 구슬을 깨면 강타가 약해집니다.",
+                    K.Move.Cleave when !n.Charged => n.Id==52106 ?
+                        "구슬이 깨져 강타 대신 가볍게 벱니다.\n마나는 줄지 않습니다." : "구슬이 깨져 강타 대신 가볍게 벱니다.",
+                    K.Move.Cleave => (n.Id==52106 ? "전부 막아도 다음 턴 마나 -1\n" : "") +
+                        "직격·추가타로 체력을 깎으면 구슬이 깨집니다.\n화상과 반사 피해로는 깰 수 없습니다.",
+                    _ when n.Id==52002 || n.Id==52106 => "대검으로 한 번 벱니다.",
+                    _ when n.Id==52007 || n.Id==52105 => "검으로 한 번 벱니다.",
+                    _ when n.Id==52003 => "지팡이에서 혼불을 쏩니다.",
+                    _ => "창으로 한 번 찌릅니다."
                 };
-            actions[i]=(hud.symbols.inspect,label,description);
+            }
+            actions[i]=(Glyph(mark),label,about);
         }
 
         static string Duration(int turns) => turns<=0 || turns==int.MaxValue?"":$" ({turns}턴 남음)";
@@ -322,17 +420,29 @@ namespace GameLab.UI
         {
             var n=notes[i];
             var p=n.plate;
+            if(p.KnightSoul && actions[i].title!=null)
+                return (actions[i].symbol,actions[i].title,actions[i].message);
             string s=p.Locked ? "도발 중인 적을 먼저 공격하세요." : hud.AimingAt(i) ? "선택한 대상" : "선택하면 이 적을 겨눕니다.";
             if(p.Barrier>0)s+=$"\n보호막 {p.Barrier}  ·  체력보다 먼저 피해를 막습니다.";
+            bool describe = full && (p.Rows.Showing || p.Rows.Compact) && actions[i].title != null;
+            bool charged = describe && source?.ItemTarget.Knights != null && n.Has(BattleMark.Charge);
             if(full)
             {
                 s+="\n"+Health(p);
                 if(p.Rows.HasGauge)
                     s+="\n"+Groggy(p)+(p.ShowingGroggy ? "\n"+GroggyInfo(p) : "  ·  기절 시 한 번 쉬고 피해 1.5배");
-                if((p.Rows.Showing || p.Rows.Compact) && actions[i].title!=null)
-                    s+="\n"+actions[i].title+"  ·  "+actions[i].message;
+                if(describe)
+                {
+                    // 충전 설명에 첫 엄호와 강타 약화 조건이 모두 들어 있다. 개별 아이콘은 따로 읽을 수 있다.
+                    string detail = charged ? n.active.Find(e => e.mark == BattleMark.Charge).body : actions[i].message;
+                    s+="\n"+actions[i].title+"  ·  "+detail;
+                }
             }
-            foreach(var effect in n.active) s+="\n"+effect.title+(full ? "  ·  "+effect.body : "");
+            foreach(var effect in n.active)
+            {
+                if(charged && (effect.mark == BattleMark.Charge || effect.mark == BattleMark.Escort)) continue;
+                s+="\n"+effect.title+(full ? "  ·  "+effect.body : "");
+            }
             return (Glyph(p.Locked ? BattleMark.Lock : BattleMark.Target),p.Name,s);
         }
 
@@ -351,7 +461,7 @@ namespace GameLab.UI
             Highlight(null);
             if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(plate,point,cam,out var local))return -1;
             float depth=plate.rect.yMax-local.y;
-            if (p.Rows.Compact && actions[i].title!=null) hovered=actions[i];
+            if ((p.KnightSoul || p.Rows.Compact) && actions[i].title!=null) hovered=actions[i];
             else if(depth<p.Rows.Header)hovered=Overview(i,false);
             else if(depth<p.Rows.HpTop-1 && p.Rows.Showing)
             {
@@ -566,7 +676,7 @@ namespace GameLab.UI
                 if (layer) layer.canvasRenderer.SetAlpha(opacity*(layer==body ? fit : 1));
             // 보조 글꼴은 Bind 이후 문구를 처음 표시할 때 생긴다. 페이드 도중의 알파가 남지 않도록
             // 제목, 이름, 본문의 보조 글자도 각 원문의 투명도를 그대로 따른다.
-            if (monsterCard && source?.ItemTarget.Fish != null)
+            if (monsterCard && (source?.ItemTarget.Fish != null || source?.ItemTarget.Knights != null))
             {
                 tip.GetComponentsInChildren(true, tipLetters);
                 foreach (var letters in tipLetters)

@@ -26,7 +26,7 @@ namespace OZGL4.Monsters
         static float Pulse(float a, float b, float c, float d, float t) => S(a, b, t) * (1 - S(c, d, t));
         static float Rand(int i) => Mathf.Repeat(Mathf.Sin(i * 32.716f) * 4872f, 1);
 
-        sealed class Smoke
+        internal sealed class Smoke
         {
             readonly Transform anchor;
             readonly ParticleSystem system;
@@ -55,16 +55,18 @@ namespace OZGL4.Monsters
                 renderer.sharedMaterial = mat;
             }
 
-            internal void Draw(Vector3 at, Vector3 forward, bool atHome, float f, float scale)
+            internal void Draw(Vector3 at, Vector3 forward, bool atHome, float f, float scale, float density = 0)
             {
                 float t = entering ? (f - 17) / 33 : (f - 1) / 32;
                 bool visible = t > 0 && t < 1;
                 anchor.gameObject.SetActive(visible);
                 if (!visible) return;
                 float a = Pulse(.018f, .25f, .45f, .93f, t);
-                mat.SetFloat("_VertexAlphaThreshold", Mathf.Lerp(.98f, .25f, a));
-                mat.SetFloat("_VertexAlphaMultiplier", 1.45f*a);
-                mat.SetColor("_Color", new Color(2.36f, 2.16f, 6.3f, .52f*a));
+                mat.SetFloat("_VertexAlphaThreshold", Mathf.Lerp(.98f, .25f-.182f*density, a));
+                mat.SetFloat("_VertexAlphaMultiplier", (1.45f+.564f*density)*a);
+                mat.SetColor("_Color", density > 0
+                    ? new Color(1.69f, 2.29f, 5.81f, (.52f+.32f*density)*a)
+                    : new Color(2.36f, 2.16f, 6.3f, .52f*a));
                 float height = .04f + (entering ? .13f*(1-S(.03f, .69f, t)) : .21f*S(.09f, .86f, t));
                 float z = (atHome ? -.245f : -.06f) + (entering ? -.065f : .065f);
                 anchor.SetPositionAndRotation(at + scale * (Up*height + forward*z), Quaternion.LookRotation(forward));

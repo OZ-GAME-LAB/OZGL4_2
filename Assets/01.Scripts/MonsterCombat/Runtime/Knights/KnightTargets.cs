@@ -6,28 +6,29 @@ namespace OZGL4.Monsters.Knights
     public sealed partial class KnightBattle
     {
         bool Valid(int i) => i>=0 && i<s.Slots.Length;
-        bool HasSouls => s.Slots.Any(n=>n.Form==Form.Soul);
         bool Selectable(KnightSlot n) => n.Body || n.Form==Form.Soul &&
             (n.Fell < s.Round || (s.Rules & Rules.AllowSameRoundManualSoul)!=0);
 
         void Prepare()
         {
-            int bodies=s.Slots.Count(n=>n.Body);
             for(int i=0;i<s.Slots.Length;i++)
             {
                 var n=s.Slots[i];
                 if (!n.Body) continue;
                 n.Cancel="";
-                n.Spent=false;
+                n.Spent=n.MendingSoul=false;
                 n.Aim=n.AimGeneration=-1;
                 var a=n.Fresh ? Move.Hit : Room.Members[i].Cycle[n.Position];
-                if (a==Move.Cleave && !n.Charged || a==Move.Taunt && HasSouls)
-                    a=Move.Hit;
-                if (bodies==1 && (a==Move.Taunt || a==Move.Steal || a==Move.Heal10 || a==Move.Order ||
-                    a==Move.Cover && (s.Rules & Rules.SoloCoverSoul)==0)) a=Move.Hit;
+                if(n.Follow && !n.Fresh)
+                {
+                    if(a==Move.Hit && n.Id==52104) a=Move.Bash;
+                    if(a==Move.Double && n.Id==52105) a=Move.Triple;
+                }
+                n.Follow=false;
+                n.Charged=a==Move.Cleave;
 
-                // Freeze recipient and generation before the player acts. Ties keep the leftmost slot.
-                if (a==Move.Cover || a==Move.Order || a==Move.Heal10)
+                // 예고한 대상은 바꾸지 않는다. 영혼을 먼저 보고 동률이면 왼쪽을 택한다.
+                if (a==Move.Cover || a==Move.Heal10)
                 {
                     long best=long.MinValue;
                     for(int j=0;j<s.Slots.Length;j++)
@@ -35,22 +36,20 @@ namespace OZGL4.Monsters.Knights
                         if (j==i) continue;
                         var ally=s.Slots[j];
                         long score;
-                        if (a==Move.Cover && ally.Form==Form.Soul) score=long.MaxValue-ally.Remaining;
+                        if (ally.Form==Form.Soul && (a==Move.Cover || ally.Remaining==1))
+                            score=long.MaxValue-ally.Remaining;
                         else if (!ally.Body) continue;
                         else if (a==Move.Cover) score=ally.Attack;
-                        else if (a==Move.Order && !ally.Charged) score=1;
-                        else if (a==Move.Heal10 && ally.Hp<ally.MaxHp) score=ally.MaxHp-ally.Hp;
+                        else if (ally.Hp<ally.MaxHp) score=ally.MaxHp-ally.Hp;
                         else continue;
                         if (score<=best) continue;
                         best=score; n.Aim=j; n.AimGeneration=ally.Generation;
+                        n.MendingSoul=a==Move.Heal10 && ally.Form==Form.Soul;
                     }
                     if (n.Aim<0) a=Move.Hit;
                 }
                 n.Intent=a;
             }
-            if (s.Slots.Any(n=>n.Body && n.Intent==Move.Raise))
-                foreach(var n in s.Slots)
-                    if (n.Body && n.Intent==Move.Taunt) n.Intent=Move.Hit;
         }
 
         public int Taunter => s.Phase==Phase.Player ?
@@ -85,6 +84,7 @@ namespace OZGL4.Monsters.Knights
             if (i!=t.Slot)
             {
                 n.Spent=true;
+                n.Follow=n.Id==52104 && damage>0;
                 Log(Signal.BlockedFor,i,i,asked:t.Slot,source:source);
             }
             if (n.Form==Form.Soul)
@@ -124,7 +124,7 @@ namespace OZGL4.Monsters.Knights
             if (!n.Body || n.Exposed) return false;
             n.Gauge+=Math.Min(10-n.Gauge,points);
             if(n.Gauge<10) return false;
-            n.Stunned=n.Exposed=true; n.Charged=false;
+            n.Stunned=n.Exposed=true; n.Charged=n.Follow=false;
             n.Cancel="그로기";
             Log(Signal.Stagger,actual:index);
             return true;
@@ -151,9 +151,9 @@ namespace OZGL4.Monsters.Knights
             Log(Signal.Hit,actual:i,asked:asked,amount:applied,source:source);
             if(n.Hp==0) Die(i);
             else if(applied>0 && (source==Origin.Direct || source==Origin.FollowUp)
-                && n.Intent==Move.Drain && n.Cancel.Length==0)
+                && n.Intent==Move.Cleave && n.Charged && n.Cancel.Length==0)
             {
-                n.Cancel="구슬 파괴";
+                n.Charged=false;
                 Log(Signal.OrbBroken,actual:i);
             }
         }
@@ -170,7 +170,7 @@ namespace OZGL4.Monsters.Knights
             bool soul=!n.Returned && s.Slots.Any(other=>other!=n && other.Body);
             n.Form=soul ? Form.Soul : Form.Out;
             n.Generation++; n.Remaining=soul?2:0; n.Fell=s.Round;
-            n.Stunned=n.Exposed=n.Charged=n.Fresh=false;
+            n.Stunned=n.Exposed=n.Charged=n.Fresh=n.Follow=n.Blessed=n.MendingSoul=false;
             n.TauntUntil=n.Gauge=0;
             n.Aim=n.AimGeneration=-1;
             Unlink(i);
@@ -185,8 +185,6 @@ namespace OZGL4.Monsters.Knights
             if(soul)
             {
                 Log(Signal.Soul,actual:i,amount:2);
-                foreach(var ally in s.Slots)
-                    if(ally.Body && ally.Intent==Move.Taunt) ally.Cancel="영혼 등장";
             }
             if(!s.Slots.Any(x=>x.Body)) Close(Phase.Won);
         }
