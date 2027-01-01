@@ -74,7 +74,8 @@ namespace GameLab.UI
                 return true;
             }
             if (move == None) return false;
-            string damage = battle.PreviewDamage(0).ToString();
+            int total = battle.PreviewDamage(0);
+            string damage = total.ToString();
             int need = Mathf.Max(0, 3 - (main.Stagger - turn.StartStagger));
             string next = "", power = "", defense = "";
             if (move is Heat or Fog && !turn.Hidden && battle.Preview(0) is { } step)
@@ -146,8 +147,8 @@ namespace GameLab.UI
                 Rain when turn.Rain == 0 => Show(art.inspect, "불비 차단", "", "", "불덩이를 모두 터뜨려 불비가 취소됐습니다."),
                 Rain => Show(art.staff, $"불비 {turn.Rain}", damage, "원거리나 마법으로 터뜨리세요.",
                     "다음 적 턴에 남은 불덩이가 차례로 날아옵니다.\n터뜨리면 양옆 불덩이에 피해를 2씩 줍니다.\n근접 공격으로 터뜨리면 모험가도 피해를 3 받습니다."),
-                Eclipse => Show(art.gem, "일식", damage, "턴이 끝날 때 마나를 남겨 두세요.",
-                    "턴이 끝날 때 마나가 많이 남을수록 폭발 피해가 줄어듭니다. 최대 세 칸까지 적용됩니다."),
+                Eclipse => Show(art.gem, "일식", total > 1 ? $"1×{total}" : damage, "턴이 끝날 때 마나를 남겨 두세요.",
+                    "광선에 맞을 때마다 피해를 1씩 받습니다.\n턴을 마칠 때 남긴 마나 한 칸당 10타를 막습니다."),
                 _ => default
             };
             return result.Icon;

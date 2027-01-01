@@ -40,6 +40,7 @@ namespace GameLab.UI
             }
             else if (step.Ally == BossAlly.None && !step.Entrance)
             {
+                if (step.EclipseHits > 0) return EclipseOffset(step);
                 if (step.Move == BossMove.Dive && step.Part == 0) return DiveOffset(step);
                 if (step.Move == BossMove.Wing)
                     return WingOffset(step, Vector3.ProjectOnPlane(heroAnchor - origin, Vector3.up).normalized);

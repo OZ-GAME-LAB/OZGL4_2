@@ -303,7 +303,7 @@ namespace OZGL4.Monsters
                 BossMove.Drain or BossMove.Dive => 10,
                 BossMove.Wing => Broken(main) ? 6 : 12,
                 BossMove.Rain => Rain > 0 ? 6 : 0,
-                BossMove.Eclipse => Math.Max(0, Math.Min(3, maxMp) - mp) * 8,
+                BossMove.Eclipse => Math.Max(0, Math.Min(3, maxMp) - mp) * 10,
                 _ => 0
             };
             return Mathf.RoundToInt(damage * Scale);

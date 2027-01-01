@@ -782,7 +782,7 @@ public sealed partial class BattleHudBridge : MonoBehaviour, IItemTarget
     private void ShowBlockedStrike(OZGL4.Monsters.MonsterUnit attacker, int blocked, int hpDamage)
     {
         if (blocked > 0 && hpDamage == 0 && hud && hud.isActiveAndEnabled)
-            hud.Impact("막기", PlayerValueOrigin() + Vector2.up * BlockTextLift, new Color32(170, 218, 255, 255), Minimal);
+            hud.BlockedStrike(PlayerValueOrigin() + Vector2.up * BlockTextLift, Minimal);
     }
 
     // 플레이어 피격 (PlayerStatus 이벤트): HP 가 깎인 만큼 피해 숫자

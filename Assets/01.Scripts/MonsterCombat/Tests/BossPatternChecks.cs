@@ -484,8 +484,59 @@ namespace OZGL4.MonsterTest
                         f.Hp(1) == 5 && f.Hp(2) == 5 && f.Hp(3) == 5, "fresh balls");
                 });
                 Case(Rain, f => { f.Hero.TakeDamage(97); f.End(); Check(f.Steps.Count == 1 && f.Battle.Phase == BattlePhase.Lost, "lethal"); });
-                Case(Eclipse, f => { Check(f.Risk == 0, "full mana"); f.Use(f.Sword); Check(f.Risk == 8, "one mana"); f.End(); });
-                Case(Eclipse, f => { f.Hero.RestoreRun(100, 100, 0, 2); Check(f.Risk == 16, "max mana"); f.End(); });
+                Case(Eclipse, f => { Check(f.Risk == 0, "full mana"); f.Use(f.Sword); Check(f.Risk == 10, "one mana"); f.End(); Check(f.Steps.Count == 10, "ten contacts"); });
+                Case(Eclipse, f => { f.Hero.RestoreRun(100, 100, 0, 2); Check(f.Risk == 20, "max mana"); f.End(); });
+                Case(Eclipse, f =>
+                {
+                    f.Hero.UseMp(3);
+                    Check(f.Risk == 30, "full beam");
+                    f.End();
+                    Check(f.Steps.Count == 30 && f.Steps.All(s => s.PlayerDamage == 1 && s.Ticket.Action.value == 1)
+                        && f.Steps.Select(s => s.Ticket.Part).SequenceEqual(Enumerable.Range(0, 30)), "thirty contacts");
+                });
+                Case(Eclipse, f =>
+                {
+                    var dragon = f.Room.Preview(0).Actor;
+                    dragon.Buff(new MonsterActionRecord { key = MonsterActionKey.SelfBuff, value = 50, turns = 2 });
+                    Check(dragon.SelfPower == 50, "dragon carries power across the phase change");
+                    f.Hero.UseMp(2);
+                    Check(f.Room.PreviewDamage(0) == 20 && f.Risk == 20, "mana controls empowered eclipse");
+                    f.Hero.UseMp(1);
+                    Check(f.Room.PreviewDamage(0) == 30 && f.Risk == 30, "empowered eclipse limit");
+                    f.End();
+                    Check(f.Hero.CurrentHp == 70 && f.Steps.Count == 30 &&
+                        f.Steps.All(s => s.PlayerDamage == 1), "one damage per empowered contact");
+                });
+                Case(Eclipse, f =>
+                {
+                    f.Hero.UseMp(3);
+                    f.Hero.TakeDamage(94);
+                    f.End();
+                    Check(f.Steps.Count == 6 && f.Battle.Phase == BattlePhase.Lost, "stop on lethal");
+                });
+                Case(Eclipse, f =>
+                {
+                    f.End();
+                    Check(f.Hero.CurrentHp == 100 && f.Steps.All(s => s.PlayerDamage == 0), "eclipse cancelled");
+                });
+                Case(Eclipse, f =>
+                {
+                    f.Hero.UseMp(3);
+                    f.Main.Apply(new BattleStatus(EffectKey.Weaken, 6, 1, StatusTarget.Enemy));
+                    f.Main.DrainReduction = 25;
+                    Check(f.Risk == 18, "reductions before splitting");
+                    f.End();
+                    Check(f.Steps.Count == 18 && f.Steps.All(s => s.PlayerDamage == 1), "weakened contacts");
+                });
+                Case(Eclipse, f =>
+                {
+                    f.Hero.UseMp(1);
+                    f.Main.Apply(new BattleStatus(EffectKey.Weaken, 10, 1, StatusTarget.Enemy));
+                    Check(f.Risk == 0, "no charge after weakness");
+                    f.End();
+                    Check(f.Steps.Count == 1 && f.Steps[0].Ticket.Action.value == 0 && f.Hero.CurrentHp == 100,
+                        "cancel fully weakened beam");
+                });
                 // Cross the line while a previous action is canceled. The recovery turn stays in phase one.
                 foreach (var move in new[] { Roots, Dive })
                 {
@@ -589,8 +640,38 @@ namespace OZGL4.MonsterTest
                     f.Use(f.Sword);
                     f.Use(f.Shield);
                     f.Use(f.Sword);
-                    Check(f.Risk == 19 && f.Hero.CurrentMp == 0, "mana before refill");
+                    Check(f.Risk == 25 && f.Hero.CurrentMp == 0, "mana before refill");
                     f.End();
+                    Check(f.Steps.Count == 30 && f.Steps.Take(5).All(s => s.Ticket.FullyBlocked)
+                        && f.Steps.Skip(5).All(s => s.PlayerDamage == 1), "shield breaks mid-beam");
+                });
+                Case(Eclipse, f =>
+                {
+                    f.Hero.UseMp(3);
+                    f.Hero.AddBlock(30);
+                    typeof(BattlePack).GetField("adventurer", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .SetValue(f.Battle.Pack, 6);
+                    int ripostes = 0;
+                    f.Battle.Pack.RiposteQueued += (_, _, _) => ripostes++;
+                    Check(f.Risk == 0, "fully shielded beam");
+                    f.End();
+                    Check(f.Steps.Count == 30 && f.Steps.All(s => s.Ticket.FullyBlocked)
+                        && ripostes == 30 && f.Hp(0) == DragonHalf - 90, "thirty guarded contacts");
+                });
+                Case(Eclipse, f =>
+                {
+                    f.Hero.UseMp(2);
+                    f.Hero.AddBlock(3);
+                    Check(f.Risk == 17, "one mana and three block");
+                    f.End();
+                    Check(f.Steps.Count == 20 && f.Steps.Sum(s => s.PlayerDamage) == 17, "short beam");
+                });
+                Case(Eclipse, f =>
+                {
+                    f.Hero.UseMp(3);
+                    f.Hero.TakeDamage(99);
+                    f.End();
+                    Check(f.Steps.Count == 1 && f.Battle.Phase == BattlePhase.Lost, "one lethal contact");
                 });
                 Case(Dive, f =>
                 {

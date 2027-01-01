@@ -79,49 +79,17 @@ namespace GameLab.UI
 
         void EclipseCast(BossBeat step, Vector3 middle, Vector3 mouth, float t)
         {
-            float u = step.Phase;
-            float pull = SmoothStep(0, 1, InverseLerp(.089f, .394f, u));
-            // Pull the sphere into the gap behind the teeth. Interpolate on the
-            // head-to-lip vector so the seat follows both jaw opening and boss scale.
-            var exit = head ? Vector3.Lerp(head.position, mouth, .851f) : mouth;
-            var throat = head ? Vector3.Lerp(head.position, mouth, .72f) : mouth;
-            var core = Vector3.Lerp(Sun(), exit, pull) + (Vector3.up * .53f - stageRight * .52f) * Sin(PI * pull);
-            float pressure = SmoothStep(0, 1, InverseLerp(.311f, step.ReleaseAt, u));
-            float bleed = 1 - SmoothStep(0, 1, InverseLerp(step.ReleaseAt, .672f, u));
-            float size = (1 - .82f * pull) * (.22f + .78f * bleed);
-            if (step.Power <= 0)
+            if (step.Power > 0)
             {
-                float disperse = SmoothStep(0, 1, InverseLerp(.11f, step.ContactAt, u));
-                var spent = Sun() + Vector3.up * (.77f * disperse);
-                matter.Singularity(spent, 0, 1 - disperse, stageRight, 0);
-                particles.Occult(spent, t, 1 - disperse);
-                particles.Opening(spent, InverseLerp(.31f, 1, u), Iris, .67f);
+                EclipseStorm(step, middle, mouth);
                 return;
             }
-            float stop = 1 - SmoothStep(0, 1, InverseLerp(.731f, .811f, u));
-            matter.Singularity(core, Min(3, step.SavedMana), size * stop, stageRight, pull);
-            particles.Occult(core, t, size * stop);
-            particles.DrawIn(exit, Iris, t, pressure * (.26f + .86f * bleed) * stop, 1.66f);
-            if (pressure > .01f && stop > .005f)
-                particles.DrawIn(exit, new Color(1.663f,.78f,2.68f), t, pressure * stop, .45f);
-            if (u >= step.ReleaseAt && stop > 0)
-            {
-                if (!launched)
-                {
-                    Sound(Cue(Accent.Spit), .49f);
-                    launched = true;
-                }
-                float edge = InverseLerp(step.ReleaseAt, step.ContactAt, u);
-                var tip = Vector3.Lerp(exit, middle, edge);
-                float energy = SmoothStep(0, 1, edge * 2.6f) * stop;
-                float pulse = .99f + .064f * Sin(71 * t) + .055f * Cos(43 * t);
-                matter.Jet(throat, tip, energy * pulse * 1.08f);
-                particles.ArcLight(throat, tip, t, energy * .72f * pulse);
-                particles.DrawIn(exit, new Color(2.62f, 1.59f, 3.57f), t, .81f * energy, .49f);
-                if (step.Landed)
-                    particles.DrawIn(middle, step.Blocked ? Glacier : Iris, t, energy * .86f, .91f);
-            }
-            Illuminate(core, Iris, (4.7f + 7.8f * pressure) * stop);
+            float u = step.Phase;
+            float disperse = SmoothStep(0, 1, InverseLerp(.11f, step.ContactAt, u));
+            var spent = Sun() + Vector3.up * (.77f * disperse);
+            matter.Singularity(spent, 0, 1 - disperse, stageRight, 0);
+            particles.Occult(spent, t, 1 - disperse);
+            particles.Opening(spent, InverseLerp(.31f, 1, u), Iris, .67f);
         }
 
         readonly Vector3[] launchers = new Vector3[4];
@@ -607,6 +575,7 @@ namespace GameLab.UI
                     break;
                 case Eclipse:
                     EclipseCast(step, middle, mouth, t);
+                    if (!step.Dissipates) return;
                     break;
             }
             if (!step.Landed) return;
@@ -621,7 +590,7 @@ namespace GameLab.UI
                 if (!body && !step.Blocked)
                 {
                     if (heavy) LoosenEarth(groundHit, move == Rain ? .81f : 1.28f);
-                    if (ally == BossAlly.Ember || !pet && move is Rain or Eclipse)
+                    if (ally == BossAlly.Ember || !pet && move == Rain)
                         HeatBurst(middle, Vector3.up - facing * Vector3.forward * .4f, pet ? .63f : .94f);
                     if (heavy) particles.Impact(groundHit, t, move == Rain ? .69f : .83f, dragon);
                     float amount = pet ? .36f : step.Soft ? .57f : heavy ? .88f : .69f;

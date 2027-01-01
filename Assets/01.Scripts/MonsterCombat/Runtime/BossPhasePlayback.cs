@@ -309,7 +309,13 @@ namespace OZGL4.Monsters
                     root.position = pivot + (root.position - pivot) * size;
                 }
                 dragonForm?.Animate(stage, unit, view, dragonFrame);
-                if (art.Flying) SpreadWings(fan);
+                if (art.Flying)
+                {
+                    var flight = stage.PatternBeat;
+                    bool soaring = flight?.FlightMotion && flight.Actor == unit &&
+                        flight.EclipseTime > 1.04f && flight.EclipseTime < flight.LastRay + .48f;
+                    SpreadWings(fan || soaring);
+                }
                 root.localScale = baseScale * size;
                 if (Striking)
                 {
@@ -317,6 +323,8 @@ namespace OZGL4.Monsters
                     light = art.strikeLights[Clamp(frame, 0, art.strikeLights.Length - 1)];
                 }
             }
+            if (stage.PatternBeat is { FlightMotion: { } } eclipse && eclipse.Actor == unit)
+                eclipse.LightEclipse(ref light);
             ApplySkin(row, light);
         }
 

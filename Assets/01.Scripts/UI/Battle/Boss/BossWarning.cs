@@ -71,6 +71,7 @@ namespace GameLab.UI
                     Bark => ("발동", "주먹 내려치기"),
                     Dive when beat.Part == 1 => ("연계", "꼬리 휘두르기"),
                     Wing when beat.Soft => ("약화", Wing.Name()),
+                    Eclipse => ("필살기", beat.Move.Name()),
                     Rain => ("발동", beat.RainCount switch { 3 => "불비 3연타", 2 => "불비 2연타", _ => "불비" }),
                     _ => ("발동", beat.Move.Name())
                 };
@@ -165,7 +166,7 @@ namespace GameLab.UI
             if (aiming && move == Eclipse && aim.Mp != hero.CurrentMp && aim.BossIncoming is int blast)
             {
                 risk = Mathf.Clamp(blast - aim.Block, 0, aim.Hp);
-                return Notice("사용 후", risk > 0 ? $"마나 {aim.Mp}칸이 남아 턴이 끝나면 폭발합니다." :
+                return Notice("사용 후", risk > 0 ? $"마나 {aim.Mp}칸이 남아 광선을 {blast}번 맞습니다." :
                     $"마나 {aim.Mp}칸  ·  턴이 끝나도 피해를 받지 않습니다.",
                     Mathf.Min(mp, aim.Mp), mp, risk == 0);
             }
@@ -258,7 +259,7 @@ namespace GameLab.UI
                     label: state.Rain == 3 ? "불비 3연타" : state.Rain == 2 ? "불비 2연타" : "불비"),
                 Eclipse when hero.CurrentMp >= mp => Notice("안전", $"턴이 끝날 때 마나가 {mp}칸 이상이면 안전합니다.",
                     mp, mp, true),
-                Eclipse => Notice("예고", $"폭발을 막으려면 마나가 {mp - hero.CurrentMp}칸 더 필요합니다.",
+                Eclipse => Notice("예고", $"광선을 막으려면 마나가 {mp - hero.CurrentMp}칸 더 필요합니다.",
                     hero.CurrentMp, mp),
                 _ when state.Bloom && left => Notice("개화", "토템 파괴 시 체력 +12  ·  트렌트 그로기 +3", label: "치유 토템"),
                 _ => Notice("행동 예고", left && right ? "불씨용은 공격하고 잿빛용은 흑룡을 보호합니다." :

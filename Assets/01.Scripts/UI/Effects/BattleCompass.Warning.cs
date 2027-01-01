@@ -10,6 +10,40 @@ namespace GameLab.UI
         bool detailing;
         float changedAt;
 
+        const float ActionY = 148, ActionEdge = 163, ActionTail = 63;
+        internal const float ActionReach = ActionEdge + ActionTail;
+        int actionHits;
+
+        // 같은 기술의 연타 수만 고치면 리본의 등장 동작과 글꼴 설정이 유지된다.
+        internal void CountAction(string tag, string name, int count, int total)
+        {
+            if (!announcing || detailing || count == actionHits || !AvailableForForecast) return;
+            actionHits = count;
+            LabelAction(tag, $"{name}  {count} / {total}");
+        }
+
+        void LabelAction(string tag, string name)
+        {
+            caption.text = $"<size=20><color=#{flare:X6}><b>{tag}</b></color></size>" +
+                $"<color=#B58557>  ·  </color><color=#FFF0CE>{name}</color>";
+            caption.ForceMeshUpdate(true, true);
+            // Fallback glyphs and different font sizes have different bearings.
+            // Align the ink of the whole line, not the font's layout rectangle.
+            var info = caption.textInfo;
+            Vector2 low = Vector2.positiveInfinity, high = Vector2.negativeInfinity;
+            for (int i = 0; i < info.characterCount; i++)
+            {
+                ref var c = ref info.characterInfo[i];
+                if (!c.isVisible) continue;
+                low = Vector2.Min(low, c.bottomLeft);
+                high = Vector2.Max(high, c.topRight);
+            }
+            float k = Min(1, (ActionEdge * 2 - 54) / Max(1, high.x - low.x));
+            var mid = high.x > low.x ? (low + high) * .5f : Vector2.zero;
+            caption.rectTransform.localScale = Vector3.one * k;
+            caption.rectTransform.anchoredPosition = new Vector2(-mid.x * k, 540 - ActionY - mid.y * k);
+        }
+
         // A single line below the turn banner names the action being played.
         // No forecast, progress gems, or instructions while input is locked.
         internal void ShowAction(string tag, string name, float age, float strength, bool quiet,
@@ -21,8 +55,7 @@ namespace GameLab.UI
             if (fit <= 0) return;
             plate.anchoredPosition = new Vector2(0, size.y * .5f - 540 * fit);
             plate.localScale = Vector3.one * fit;
-            const float y = 148;
-            const float edge = 163;
+            const float y = ActionY, edge = ActionEdge;
             if (!announcing)
             {
                 wasCounter = false;
@@ -38,24 +71,8 @@ namespace GameLab.UI
                 caption.richText = true;
                 caption.fontSize = 27;
                 caption.characterSpacing = .32f;
-                caption.text = $"<size=20><color=#{flare:X6}><b>{tag}</b></color></size>" +
-                    $"<color=#B58557>  ·  </color><color=#FFF0CE>{name}</color>";
-                caption.ForceMeshUpdate(true, true);
-                // Fallback glyphs and different font sizes have different bearings.
-                // Align the ink of the whole line, not the font's layout rectangle.
-                var info = caption.textInfo;
-                Vector2 low = Vector2.positiveInfinity, high = Vector2.negativeInfinity;
-                for (int i = 0; i < info.characterCount; i++)
-                {
-                    ref var c = ref info.characterInfo[i];
-                    if (!c.isVisible) continue;
-                    low = Vector2.Min(low, c.bottomLeft);
-                    high = Vector2.Max(high, c.topRight);
-                }
-                float k = Min(1, (edge * 2 - 54) / Max(1, high.x - low.x));
-                var mid = high.x > low.x ? (low + high) * .5f : Vector2.zero;
-                caption.rectTransform.localScale = Vector3.one * k;
-                caption.rectTransform.anchoredPosition = new Vector2(-mid.x * k, 540 - y - mid.y * k);
+                actionHits = 0;
+                LabelAction(tag, name);
             }
             visibility.alpha = quiet ? 1 : Smooth(0, .095f, age) * strength;
             float open = quiet ? 1 : Ease(0, .214f, age);
@@ -77,7 +94,7 @@ namespace GameLab.UI
                     Stroke(new Vector2((tip - 26) * s, z - 4 * v), new Vector2(0, z - 4 * v),
                         1, Ink(flare, .49f), Ink(accent, 0));
                 }
-                Stroke(new Vector2(tip * s, y), new Vector2((tip + 63) * s, y), 1.39f, brass, Ink(accent, 0));
+                Stroke(new Vector2(tip * s, y), new Vector2((tip + ActionTail) * s, y), 1.39f, brass, Ink(accent, 0));
                 Gem(s * tip, y, 6, 10, ivory, brass);
                 Gem(s * tip, y, 4, 7, Ink(accent), hot);
                 if (flash > .01f) Glint(s * tip, y, .63f * flash, flash, flare);

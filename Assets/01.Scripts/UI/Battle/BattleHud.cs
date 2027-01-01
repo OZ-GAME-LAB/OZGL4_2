@@ -274,6 +274,12 @@ namespace GameLab.UI
         public void Impact(string label,Vector2 origin,Color color,bool minimal,float hold=0){
             numbers.Show(BattleValue.Status,label,origin,minimal,color,hold:hold);
         }
+        internal void BlockedStrike(Vector2 at,bool minimal)
+        {
+            if(BossEffects?.EclipsePulse is > 0 and var hits)
+                numbers.Show(BattleValue.Block,"<size=22>막기</size> ×{0}",at,minimal,Color.white,26,pulse:hits);
+            else Impact("막기",at,new Color32(170,218,255,255),minimal);
+        }
         internal void ReflectionValue(int damage,Vector2 at,bool minimal)
         {
             numbers.Show(BattleValue.Hurt, "반사  -" + damage, at, minimal, Color.white, 30);
@@ -285,7 +291,9 @@ namespace GameLab.UI
                 BattleValue.Heal=>"체력 +"+amount,
                 BattleValue.Mana=>"마나 +"+amount,
                 BattleValue.Block=>"보호막 +"+amount,_=>amount.ToString()};
-            numbers.Show(kind,text,origin,minimal,Color.white);
+            if(kind==BattleValue.Hurt && BossEffects?.EclipsePulse is > 0 and var pulse)
+                numbers.Show(kind,text,origin,minimal,Color.white,30,pulse:pulse);
+            else numbers.Show(kind,text,origin,minimal,Color.white);
         }
         internal int DisplayedHp { get; private set; }
         static void ReadoutLine(TMP_Text label, Rect rect, float size, TextAlignmentOptions align=TextAlignmentOptions.MidlineLeft)
@@ -511,6 +519,14 @@ namespace GameLab.UI
             bool reserve = shape.knight ? !EnemyAnimating : BossEffects.ReserveCue;
             float aside = reserve ? Mathf.Max(0, cue.xMax + 4 - bounds.xMin - center.x) * near : 0;
             center.x += Slide(aside, owner && owner.reduceMotion);
+            if (presentation && presentation.PatternBeat is { EclipseHits: > 0 })
+            {
+                // 흑룡이 솟구칠 때는 명패가 머리를 따라가다가 기술명 가장자리에서 멈춘다.
+                var size = ((RectTransform)transform).rect.size;
+                float fit = Mathf.Min(size.x / 1920, size.y / 1080);
+                float edge = cue.center.x + BattleCompass.ActionReach * fit;
+                center.x += Mathf.Max(0, edge - bounds.xMin - center.x) * near;
+            }
             center.x = Mathf.Clamp(center.x, field.xMin - bounds.xMin, field.xMax - bounds.xMax);
             occupied[0] = new Rect(center + bounds.min, bounds.size);
             return center;

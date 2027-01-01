@@ -13,13 +13,14 @@ namespace GameLab.UI
         readonly Rect[] nameplates;
         readonly Material ink;
         readonly Entry[] entries=new Entry[Capacity];
+        Entry beamGuard;
 
         sealed class Entry
         {
             public TMP_Text label;
             public BattleValue kind;
             public float time,duration,halfWidth,hold;
-            public bool minimal;
+            public bool minimal, pulse;
             public Vector2 origin,offset;
             public bool Active=>time<duration;
         }
@@ -127,15 +128,24 @@ namespace GameLab.UI
             return System.Text.RegularExpressions.Regex.Replace(text,@"\p{L}+(?: +\p{L}+)*",$"<size={smaller}>$0</size>");
         }
 
-        public void Show(BattleValue kind,string text,Vector2 at,bool minimal,Color tint,float fontSize=0,float hold=0)
+        public void Show(BattleValue kind,string text,Vector2 at,bool minimal,Color tint,float fontSize=0,float hold=0,int pulse=0)
         {
             if(string.IsNullOrEmpty(text))return;
-            var e=Rent();
+            // 연속 방어는 한 자리에 횟수만 갱신한다. 마지막 방어 이후부터 서서히 지운다.
+            bool guard=kind==BattleValue.Block && pulse>0;
+            var e=guard && beamGuard is {Active:true,kind:BattleValue.Block,pulse:true} ? beamGuard : Rent();
             e.kind=kind;e.origin=at;e.minimal=minimal;
             e.time=0;
             if(kind==BattleValue.Status && hold==0)hold=.57f;
             e.hold=hold;
             e.duration=kind switch {BattleValue.Heal or BattleValue.Mana=>1f,BattleValue.Damage=>.78f,_=>.72f};
+            e.pulse = pulse > 0;
+            if(guard){
+                beamGuard=e;
+                e.minimal=true;
+                e.duration=.43f;
+            }
+            else if(e.pulse) e.duration = minimal ? .12f : .31f;
             e.duration+=hold;
             Color high=kind switch {
                 BattleValue.Heal=>new Color32(209,255,229,255), BattleValue.Block=>new Color32(245,248,255,255),
@@ -149,11 +159,14 @@ namespace GameLab.UI
             if(kind!=BattleValue.Damage && (kind!=BattleValue.Hurt || fontSize>0))text=FormatWords(text,ref size);
             label.fontSize=size;
             label.colorGradient=new VertexGradient(high,high,low,low);
-            label.text=text;
+            if(guard)label.SetText(text,pulse);
+            else label.text=text;
             label.gameObject.SetActive(true);
             label.transform.SetAsLastSibling();
             e.halfWidth=label.preferredWidth*.55f+6f;
-            e.offset=Offset(e);
+            int lane = (pulse - 1) % 3;
+            e.offset = guard ? new Vector2(-82,98) :
+                e.pulse ? new Vector2(-42 - 51 * lane, 15 + lane * 6) : Offset(e);
             layer.transform.SetAsLastSibling();
             layer.alpha=1;
             Draw(e);
@@ -170,7 +183,9 @@ namespace GameLab.UI
             float x=hit?13*direction*Mathf.Sin(r*Mathf.PI*.5f):0;
             float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(hit?.48f:heal?.64f:.57f,1,r));
             var t=e.label.rectTransform;
-            t.anchoredPosition=e.origin+e.offset+(e.minimal?Vector2.zero:new Vector2(x,(hit?48:heal?40:28)*y));
+            var travel = e.pulse ? new Vector2(-16*r, 109*r + 14*Mathf.Sin(Mathf.PI*r))
+                : new Vector2(x,(hit?48:heal?40:28)*y);
+            t.anchoredPosition=e.origin+e.offset+(e.minimal?Vector2.zero:travel);
             t.localScale=Vector3.one*(e.minimal?1:(hit?Strike:hurt?Hurt:Gain).Evaluate(r));
             t.localRotation=hit&&!e.minimal?Quaternion.Euler(0,0,direction*5*(1-Mathf.SmoothStep(0,1,r*2))):Quaternion.identity;
             e.label.color=new Color(1,1,1,alpha);
@@ -182,7 +197,7 @@ namespace GameLab.UI
             bool any=false;
             foreach(var e in entries){
                 if(!e.Active)continue;
-                e.time+=dt;
+                e.time += e.pulse ? Time.deltaTime : dt;
                 if(!e.Active){e.label.gameObject.SetActive(false);continue;}
                 Draw(e);any=true;
             }

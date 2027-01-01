@@ -109,6 +109,10 @@ namespace GameLab.UI
             guard=Sfx(dragon?"Mail":"Heartwood");
             if (dragon)
             {
+                eclipseVoice = Source();
+                eclipseStorm = Sfx("Resonance/EclipseStorm");
+                eclipseRay = Sfx("Resonance/EclipseRay");
+                eclipseFinish = Sfx("Resonance/EclipseFinish");
                 reflect=Sfx("Prism");
                 tick=Sfx("Tooth");
                 chain=Sfx("Clasp");
@@ -128,6 +132,7 @@ namespace GameLab.UI
             sound.pitch=Clamp(Time.timeScale,.01f,3);
             foley.pitch=sound.pitch;
             foley.volume=master;
+            if (eclipseVoice) MixEclipse(master);
             sound.volume=master*OriginalGain();
             air.pitch=Clamp(Time.timeScale,.54f,1.25f);
             float dip=showing?SmoothStep(0,1,InverseLerp(0,.16f,notice))*(1-SmoothStep(0,1,InverseLerp(.55f,1.39f,notice))):0;
@@ -149,6 +154,11 @@ namespace GameLab.UI
                 ruin.intensity=weather*(26+3*Sin(6.17f*t)+5*Sin(2.74f*t)+9*wave);
             }
             if(fill) fill.intensity=weather*12.2f;
+            if (eclipseSky != null)
+            {
+                rim.color = new Color(1,.325f,.094f);
+                rim.transform.position = origin + facing * new Vector3(-2, 2.17f, -2.84f);
+            }
             rim.intensity=weather*(dragon?39:75)*(.95f+.05f*Sin(t*3.4f)+.05f*Sin(t*5.14f));
             glow.intensity=0;
             if (particles==null) return;
@@ -310,6 +320,8 @@ namespace GameLab.UI
                 Destroy(grade);
             }
             residue.Clear();
+            eclipseSky?.Dispose();
+            eclipseSky = null;
             matter?.Dispose();
             matter=null;
             particles?.Dispose();

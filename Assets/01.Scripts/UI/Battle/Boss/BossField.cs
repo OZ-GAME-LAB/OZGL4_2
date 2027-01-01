@@ -147,9 +147,18 @@ namespace GameLab.UI
         {
             if (dragon && !disposed && !still && !root.reduceMotion) igniteTime=0;
         }
+        void CountEclipse()
+        {
+            if (performing.name != null && actors.PatternBeat is { EclipseHits: > 0, DropsLanded: > 0 } ray)
+                compass.CountAction(performing.tag, performing.name, ray.DropsLanded, ray.EclipseHits);
+        }
+
         void Contact()
         {
-            if (disposed || !actors.player || still || root.reduceMotion) return;
+            if (disposed || !actors.player) return;
+            // 체력과 연타 수를 같은 프레임에 갱신한다. Render는 캔버스 갱신보다 늦다.
+            CountEclipse();
+            if (still || root.reduceMotion) return;
             impactAt=actors.player.position;
             if (actors.PatternBeat == null) OriginalImpact();
             if (second && !dragon && actors.PlayingMove == BossMove.Fog && actors.PlayingKey == MonsterActionKey.Attack)
@@ -460,6 +469,7 @@ namespace GameLab.UI
                 if (subAge >= 0) { castAge = subAge; tail = fade; }
                 compass.ShowAction(actual.tag, actual.name, castAge, tail, still,
                     forced && count ? counter : null, limit, snapAge);
+                CountEclipse();
                 panelInUse = true;
             }
             else if (showing || count)

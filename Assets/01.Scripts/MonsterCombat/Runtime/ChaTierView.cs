@@ -135,6 +135,17 @@ namespace OZGL4.Monsters
                     shots++;
                 }
             }
+            else if (ticket is { Move: BossMove.Eclipse, Ally: BossAlly.None } && activeHit.HasValue)
+            {
+                shots = 1;
+                foreach (var next in attacks)
+                {
+                    if (next.unit != actor || !next.hit.HasValue ||
+                        next.ticket is not { Move: BossMove.Eclipse, Ally: BossAlly.None } ray ||
+                        ray.Part != ticket.Part + shots) break;
+                    shots++;
+                }
+            }
             var beat = new BossBeat(this, moveArt, actor, view, move, ticket, Quiet, Contact, shots,
                 ReducePatternMotion != null ? current?.Encounter?.Boss : null);
             PatternBeat = beat;
@@ -155,6 +166,7 @@ namespace OZGL4.Monsters
             finally
             {
                 if (actor && actor.TryGetComponent<BossCompanion>(out var member)) member.Queued = false;
+                beat.ReleaseFlight();
                 PatternBeat = null;
             }
         }
@@ -365,6 +377,7 @@ namespace OZGL4.Monsters
             PlayingCharged = false;
             attacks.Clear();
             onStage = null;
+            PatternBeat?.ReleaseFlight();
             PatternBeat = null;
             revealed = 0;
             if (motion) motion.Cancel();
@@ -705,6 +718,16 @@ namespace OZGL4.Monsters
             pendingHits--;
             HitPresented?.Invoke(hit);
             if (!activeView || !hit.attacker || !counterHits.TryGetValue(hit.attacker,out var pending)) return;
+            // 광선에 연달아 막아 낸 피해의 반격 판정은 그대로 둔다. 마지막 방어에서만
+            // 합계를 표시해 같은 자세로 수십 번 멈추지 않게 한다.
+            var ray = PatternBeat;
+            if (ray is { EclipseHits: > 0 })
+            {
+                if (!ray.Blocked || ray.NextDrop && attacks.Peek().ticket.FullyBlocked) return;
+                int damage = 0, slot = pending.Peek().slot;
+                while (pending.Count > 0) damage += pending.Dequeue().damage;
+                pending.Enqueue((slot, damage));
+            }
             counterSource=hit.attacker;
             counterSlot=pending.Peek().slot;
             counterAge=0;
@@ -713,7 +736,14 @@ namespace OZGL4.Monsters
             // 트랜트가 내민 손과 어깨는 몸통보다 멀리 앞으로 나온다. 멈춘 순간의 타격점을 유지한다.
             treeCounter = current?.Encounter?.Trees != null && counterSource.TryGetComponent<TreantGrowth>(out var tree)
                 ? tree.CounterPoint : null;
-            activeView.HoldStrike(treeCounter ?? dragon?.RipostePoint);
+            activeView.HoldStrike(treeCounter ?? ray?.EclipseAim ?? dragon?.RipostePoint);
+            if (ray is { EclipseHits: > 0, NextDrop: true })
+            {
+                // 다음 광선이 방어를 깨면 단검 후속 동작이 취소되므로 접촉 시점에 표시한다.
+                CounterContact();
+                ReleaseRiposte();
+                return;
+            }
             if (vitals && vitals.TryGetComponent(out PlayerAnimation visual)) assassin=visual.Assassin;
             if (assassin)
             {
@@ -869,7 +899,8 @@ namespace OZGL4.Monsters
                     if (phase.Owns(activeView)) phase.PrepareTreantStrike();
 
             spells?.Tick();
-            if (counterSlot < 0) PatternBeat?.Tick();
+            bool moving = counterSlot < 0 || PatternBeat is { EclipseHits: > 0 };
+            if (moving) PatternBeat?.Tick();
             if (bern)
             {
                 if (playback == null && bern.Pending) playback = StartCoroutine(PlayAttacks());
@@ -888,14 +919,14 @@ namespace OZGL4.Monsters
                     phase.Tick(dragon?.Frame ?? 0, spells?.Frame ?? 0, FanningWings());
                 if (BossShiftTime>=0) BossShiftPosed?.Invoke(BossShiftTime);
             }
-            if (counterSlot < 0) PatternBeat?.FinishPose();
+            if (counterSlot < 0 || PatternBeat is { EclipseHits: > 0 }) PatternBeat?.FinishPose();
             // 12/26 전찬우 · 보스 페이즈 갱신 후 진형과 선택 표시가 동일한 입장 상태를 보도록 통일. AI 검토 시 사용자에게 공유.
             // if (formation) formation.Follow(activeView, entrances.Count > 0);
             if (formation) formation.Follow(activeView, PlayingEntrances);
             // 자세와 진형이 확정된 뒤 암살자의 LateUpdate보다 먼저 조준하고, 단검이 닿으면 고정한다.
             if (counterSlot >= 0 && !counterLanded && activeView && assassin)
             {
-                activeView.TrackRiposte(treeCounter ?? dragon?.RipostePoint);
+                activeView.TrackRiposte(treeCounter ?? PatternBeat?.EclipseAim ?? dragon?.RipostePoint);
                 assassin.AimRiposte(activeView.RipostePoint);
             }
         }

@@ -88,6 +88,11 @@ namespace OZGL4.Monsters
                 strength = Mathf.MoveTowards(strength, free ? 1 : 0, Time.deltaTime * 5);
                 float weight = strength;
                 var beat = stage.PatternBeat;
+                if (beat?.FlightMotion && beat.Actor == unit)
+                {
+                    Present(false, beat.FlightMotion, beat.FlightFrame, weight);
+                    return;
+                }
                 if (beat != null && beat.Actor == unit && !beat.Dissipates)
                 {
                     var edge = Mathf.Min(beat.Phase, 1 - beat.Phase);

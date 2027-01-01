@@ -6,7 +6,7 @@ namespace OZGL4.Monsters
 {
     // One continuous gesture per cast, even when several projectiles hit. Sample before the
     // phase skin, so the larger silhouette, grounded feet and hand sockets keep following it.
-    internal sealed class BossBeat
+    internal sealed partial class BossBeat
     {
         internal readonly BossMove Move;
         internal readonly BossAlly Ally;
@@ -70,7 +70,7 @@ namespace OZGL4.Monsters
         float flightTime;
 
         internal BossBeat(ChaTierView stage, BossMoveArt art, MonsterUnit unit, MonsterAppearance view,
-            BossMove move, MonsterActionResolver.Step step, bool reduced, System.Action onContact, int rainShots, BossTurn arrival = null)
+            BossMove move, MonsterActionResolver.Step step, bool reduced, System.Action onContact, int shots, BossTurn arrival = null)
         {
             this.stage = stage;
             this.art = art;
@@ -87,7 +87,8 @@ namespace OZGL4.Monsters
             SavedMana = step?.SavedMana ?? 0;
             RainCount = step?.RainCount ?? 0;
             rainMask = step?.RainMask ?? 0;
-            RainShots = rainShots;
+            RainShots = move == Rain ? shots : 0;
+            EclipseHits = move == Eclipse && Power > 0 ? shots : 0;
             firstDrop = Part;
             BossHpChange = step?.BossHpChange ?? 0;
             hit = onContact;
@@ -133,7 +134,7 @@ namespace OZGL4.Monsters
                 Dive => (art.tail, 1.84f, .454f, .095f, .941f),
                 Wing => (art.wing, 1.45f, reduced ? .604f : Soft ? .679f : .697f, .38f, .522f),
                 Rain => (art.tail, RainLength, DropContact(0), .078f, .94f),
-                Eclipse => (art.eclipse, 2.02f, .61f, 0f, 1f),
+                Eclipse => (art.eclipse, EclipseLength, RayContact(0), 0f, 1f),
                 _ => (art.punch, .96f, .51f, .02f, .91f)
             };
             if (reduced)
@@ -155,6 +156,7 @@ namespace OZGL4.Monsters
                 }
             }
             if (!HasWingStrike) body.AddPresentationClip(clip);
+            if (!reduced && move == Eclipse && Power > 0) BindFlight();
             bool flying = !reduced && move is (Dive or Wing);
             if (flying && move == Dive)
             {
@@ -248,7 +250,7 @@ namespace OZGL4.Monsters
             Roots when Part == 0 => .463f, Bark => .441f,
             Pitch when Part == 0 => .447f, Pitch => .418f,
             Rain => RainRelease / RainLength,
-            Wing => .417f, Quake => .453f, Eclipse => .52f, _ => .28f
+            Wing => .417f, Quake => .453f, Eclipse => (Intake + RayLaunch) / EclipseLength, _ => .28f
         };
 
         static float Ease(float a, float b, float t) => SmoothStep(0, 1, InverseLerp(a, b, t));
@@ -266,7 +268,15 @@ namespace OZGL4.Monsters
                 // 불비의 첫 명중부터 마지막 명중까지는 원래 연타 간격을 유지한다.
                 bool falling = RainShots > 1 && age >= DropContact(0) * duration &&
                     age < DropContact(RainShots - 1) * duration;
-                if (!falling) delta = stage.MotionStep(ContactAt * duration - age, delta);
+                if (EclipseHits > 0)
+                {
+                    // 시전과 귀환만 배속하고 연타 간격은 지킨다.
+                    if (EclipseTime < RayLaunch)
+                        delta = stage.MotionStep(RayLaunch - EclipseTime, delta);
+                    else if (EclipseTime > LastRay)
+                        delta = stage.MotionStep(LastRay - EclipseTime, delta);
+                }
+                else if (!falling) delta = stage.MotionStep(ContactAt * duration - age, delta);
             }
             // 스토리 묘목의 공격이 닿은 뒤 지원 동작과 효과를 같은 속도로 재생한다.
             else if (!reduced && stage && StrikingSupport && Following && Landed && !Dungeon.RunMode.Endless)
@@ -292,6 +302,8 @@ namespace OZGL4.Monsters
             float t = Clamp01(age / duration);
             if (!Landed && t >= ContactAt)
             {
+                // 낮은 프레임률에서 타격이 밀려도 마지막 타격 뒤의 착지 시간을 남긴다.
+                if (EclipseHits > 0) age = Min(age, ContactAt * duration + RayInterval * .5f);
                 overshoot = t - ContactAt;
                 t = ContactAt;
             }
@@ -318,13 +330,13 @@ namespace OZGL4.Monsters
         float DropContact(int index) => (RainRelease + index * RainGap + RainFlight) / RainLength;
         internal float RainTime => Phase * RainLength;
         internal int DropsLanded => Part - firstDrop + (Landed ? 1 : 0);
-        internal bool NextDrop => Landed && DropsLanded < RainShots;
+        internal bool NextDrop => Landed && DropsLanded < Max(RainShots, EclipseHits);
         internal bool Shielded(int index) => (shieldedDrops & (1 << index)) != 0;
         internal void FollowDrop(MonsterActionResolver.Step step)
         {
             Part = step.Part;
             Blocked = step.FullyBlocked;
-            ContactAt = DropContact(Part - firstDrop);
+            ContactAt = EclipseHits > 0 ? RayContact(Part - firstDrop) : DropContact(Part - firstDrop);
             Landed = false;
         }
 
@@ -528,11 +540,12 @@ namespace OZGL4.Monsters
             }
             else if (Move == Eclipse && Power > 0)
             {
-                float kick = Ease(.512f, .571f, t) * (1 - Ease(.591f, .779f, t));
-                float hold = Sin(PI * InverseLerp(.52f, .816f, t));
-                sample = .295f * Ease(0, .49f, t) + .078f * InverseLerp(.49f, .76f, t)
-                    + .577f * Ease(.783f, 1, t);
-                offset = -axis * (.11f * kick + .014f * hold * Sin(47 * age));
+                if (flightRig != null)
+                {
+                    SampleEclipse(axis);
+                    return;
+                }
+                sample = .34f * Ease(0, .4f, t) + .6f * Ease(.78f, 1, t);
             }
             if (BossHpChange < 0)
             {
@@ -921,7 +934,7 @@ namespace OZGL4.Monsters
                 }
                 return;
             }
-            if (HasFeet)
+            if (HasFeet && flightRig == null)
             {
                 float grip = 1 - Ease(.954f, 1, Phase);
                 if (reduced)
@@ -948,6 +961,11 @@ namespace OZGL4.Monsters
             if (Move == Eclipse)
             {
                 // The breath clip stays braced. Its last few degrees follow the real target.
+                if (flightRig != null)
+                {
+                    AimEclipse();
+                    return;
+                }
                 float pressure = Ease(.29f, .493f, Phase) * (1 - Ease(.802f, .941f, Phase));
                 var aim = (player.position + Vector3.up * .89f - head.position).normalized;
                 float f = InverseLerp(ReleaseAt, .842f, Phase);

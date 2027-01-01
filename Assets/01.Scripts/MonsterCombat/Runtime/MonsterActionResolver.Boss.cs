@@ -8,7 +8,7 @@ namespace OZGL4.Monsters
     {
         internal BossTurn Boss { get; set; }
         internal PlayerStatus Hero { get; set; }
-        int part;
+        int part, eclipseHits;
         int? finalMana;
 
         internal void CaptureMana()
@@ -47,7 +47,11 @@ namespace OZGL4.Monsters
                 role == BossAlly.Ash ? Key.Defend : Key.SelfBuff;
             action.displayName = index == 0 ? Boss.Move.Name() : role.Name();
             int mana = finalMana ?? Hero.CurrentMp;
-            action.value = Boss.Raw(index, hit, Conditions[0], mana, Hero.MaxMp);
+            // 예고는 총 피해량이고 개별 전투 기록은 이 타격 하나의 위력이다.
+            if (index == 0 && Boss.Move == Eclipse)
+                action.value = hit == 0 ? Math.Min(1, MovePower(Boss, 0, 0, mana, Conditions[0],
+                    Conditions[0], FirstStrikeReduction, true)) : 1;
+            else action.value = Boss.Raw(index, hit, Conditions[0], mana, Hero.MaxMp);
             return new Step(actor, action, strike ? -1 : 0, false, Boss.Move, role, hit, mana,
                 Boss.Rain, Boss.RainMask);
         }
@@ -59,7 +63,8 @@ namespace OZGL4.Monsters
             MonsterCondition status, int cover, bool first)
         {
             int raw = turn.Raw(slot, hit, main, mp, Hero.MaxMp);
-            if (slot == 0)
+            // 일식은 비어 있는 마나 한 칸당 최대 10타다. 이전 턴의 공격 강화로 타수가 늘지 않는다.
+            if (slot == 0 && turn.Move != Eclipse)
                 raw = effects.Damage(raw, 100, slots[0].SelfPower);
             int amount = first ? status.Attack(raw) : Math.Max(0, raw - status.Weakness);
             return AfterCover(amount, cover);
@@ -88,8 +93,15 @@ namespace OZGL4.Monsters
             int loss = 0;
             if (step.Strike)
             {
-                int strike = MovePower(Boss, slot, step.Part, finalMana ?? Hero.CurrentMp,
-                    Conditions[0], condition, FirstStrikeReduction, step.Part == 0);
+                bool beam = slot == 0 && Boss.Move == Eclipse;
+                // 약화와 첫 타격 감소를 광선 전체에 한 번 적용하고 방어도와 체력은 한 칸씩 깎는다.
+                int strike = beam && step.Part > 0 ? 1 : MovePower(Boss, slot, step.Part,
+                    finalMana ?? Hero.CurrentMp, Conditions[0], condition, FirstStrikeReduction, step.Part == 0);
+                if (beam && step.Part == 0)
+                {
+                    eclipseHits = strike;
+                    strike = Math.Min(1, strike);
+                }
                 if (strike > 0) FirstStrikeReduction = condition.DrainReduction = 0;
                 int before = Hero.CurrentBlock;
                 loss = player.TakeHit(strike);
@@ -119,7 +131,7 @@ namespace OZGL4.Monsters
                             }
                             break;
                     }
-                    if (!Hero.IsDead && !main.Unit.IsDead && step.Part + 1 < Boss.Parts &&
+                    if (!Hero.IsDead && !main.Unit.IsDead && step.Part + 1 < (beam ? eclipseHits : Boss.Parts) &&
                         !(Boss.Move == Dive && blocked))
                     {
                         cursor = 0;
@@ -156,6 +168,14 @@ namespace OZGL4.Monsters
                     turn.Sleeps(i, main)) continue;
                 bool custom = i != 0 || turn.ReplacesAction;
                 if (!custom && actor.Intent.key is not (Key.Attack or Key.HeavyAttack)) continue;
+                if (i == 0 && cursor == 0 && part > 0 && turn.Move == Eclipse)
+                {
+                    int remaining = Math.Max(0, eclipseHits - part);
+                    if (requested == 0) return remaining;
+                    total += remaining;
+                    block = Math.Max(0, block - remaining);
+                    continue;
+                }
                 int count = i == 0 && custom ? turn.Parts : 1;
                 int damage = 0;
                 for (int h = i == cursor ? part : 0; h < count; h++)

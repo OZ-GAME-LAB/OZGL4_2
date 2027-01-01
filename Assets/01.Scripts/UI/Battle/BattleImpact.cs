@@ -492,6 +492,9 @@ namespace GameLab.UI
         void Receive(MonsterUnit enemy, int blocked, int damage)
         {
             if (!hero || !ui || damage + blocked <= 0) return;
+            // 광선은 첫 타와 마지막 타격, 중간 몇 박자에만 강한 피격음을 낸다.
+            if (stage && stage.PatternBeat is { EclipseHits: > 0 } ray &&
+                ray.DropsLanded != ray.EclipseHits && ray.Part % 6 != 0) return;
             Vector3 from = hero.transform.position;
             Vector3 forward = enemy ? Vector3.ProjectOnPlane(enemy.transform.position - from, Vector3.up).normalized : hero.transform.forward;
             bool guard = blocked > 0, full = damage == 0;
