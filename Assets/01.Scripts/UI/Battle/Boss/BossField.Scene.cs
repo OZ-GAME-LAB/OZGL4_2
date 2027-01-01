@@ -225,6 +225,7 @@ namespace GameLab.UI
                 if (dragon) BlastChain();
                 Landmarks(step);
             }
+            if (!dragon && second) GrowTree(active, dt);
             if (active)
             {
                 if (dragon) FlightLanding(actors.Airborne);

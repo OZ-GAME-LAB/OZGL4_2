@@ -28,6 +28,7 @@ namespace GameLab.UI
                 return Vector3.zero;
             if (!dragon)
             {
+                if (heartwood is { Ready: true }) return TreeOffset();
                 if (actors.PlayingKey != MonsterActionKey.HeavyAttack || actors.PlayingMove != BossMove.Slam ||
                     actors.SpellImpact <= 0) return Vector3.zero;
                 return SlamOffset(actors.SpellFrame / actors.SpellImpact, -1);
@@ -167,12 +168,12 @@ namespace GameLab.UI
                 hitFloor = true;
                 rootShift = dirtLift = false;
                 var at = Footprint(footL, footR, foot);
-                Shake(at, slam ? 1.156f : .93f, slam ? 1.091f : 1.18f, true, true);
+                if (!slam || heartwood == null) Shake(at, slam ? 1.156f : .93f, slam ? 1.091f : 1.18f, true, true);
                 LoosenEarth(at, slam ? 1.28f : 1.04f);
                 Sound(Cue(Accent.Splinter), slam ? .33f : .25f);
             }
             if (!slam) return;
-            Reframe(SlamOffset(u, a));
+            if (heartwood is not { Ready: true }) Reframe(SlamOffset(u, a));
             if (a < 0 || a > 1.24f)
                 return;
             ImpactPlume(heroAnchor, a - .009f, 1.141f, false, 1.225f);

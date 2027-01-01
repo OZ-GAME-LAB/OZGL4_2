@@ -31,7 +31,7 @@ namespace GameLab.UI
         readonly int counterOrder;
         readonly Vector2 counterPosition;
         readonly bool dragon;
-        internal Transform PlateHead => head;
+        internal Transform PlateHead => !dragon && second && !knight ? TreePlate() : head;
         internal float PlateRise => dragon ? 99 : 79;
         internal bool ReserveCue => showing || locking || (!actors.PlayingActions &&
             battle.Phase == BattlePhase.PlayerTurn && (encounter.Boss != null || turn != battle.Turn ||
@@ -129,10 +129,10 @@ namespace GameLab.UI
         }
         // 전투가 표시한 시점만 관찰한다. 피해와 모션 대기는 바꾸지 않는다.
         readonly Action stopListening;
-        static Action WatchContact(ChaTierView view,Action ignite,Action contact)
+        static Action WatchContact(ChaTierView view,Action ignite,Action<ChaTierView.PlayerHit> contact)
         {
             void Cue(MonsterCue cue) { if (cue==MonsterCue.Ember) ignite(); }
-            void Hit(ChaTierView.PlayerHit _) => contact();
+            void Hit(ChaTierView.PlayerHit hit) => contact(hit);
             view.Cued+=Cue;
             view.HitPresented+=Hit;
             return ()=>{
@@ -154,12 +154,13 @@ namespace GameLab.UI
                 compass.CountAction(performing.tag, performing.name, ray.DropsLanded, ray.EclipseHits);
         }
 
-        void Contact()
+        void Contact(ChaTierView.PlayerHit hit)
         {
             if (disposed || !actors.player) return;
             // 체력과 연타 수를 같은 프레임에 갱신한다. Render는 캔버스 갱신보다 늦다.
             CountEclipse();
             if (still || root.reduceMotion) return;
+            TreeHit(hit.damage<=0);
             impactAt=actors.player.position;
             if (actors.PatternBeat == null) OriginalImpact();
             if (second && !dragon && actors.PlayingMove == BossMove.Fog && actors.PlayingKey == MonsterActionKey.Attack)
@@ -402,6 +403,7 @@ namespace GameLab.UI
             bool blocked=root.HasModal || !hud.isActiveAndEnabled || root.CapturesGameInput;
             if (root.HasModal)
             {
+                TreeLight(0);
                 Suppress();
                 Mix(0);
                 return;
@@ -659,6 +661,7 @@ namespace GameLab.UI
             DisposeArrival();
             DisposeWind();
             DisposeGlass();
+            heartwood?.Dispose();
             DisposeEarth();
             reflection?.Dispose();
             FreeScene();

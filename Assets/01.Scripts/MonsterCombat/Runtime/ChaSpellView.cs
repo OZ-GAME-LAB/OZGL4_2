@@ -401,6 +401,21 @@ namespace OZGL4.Monsters
                         pace += .21f * Ease(p.contact + 6, p.contact + 15) * Ease(p.returning + 5, p.returning);
                 }
             }
+            // 거목 내려찍기에서만 양팔을 묶고 정점에서 무게를 싣는다. 원본의
+            // 접촉 키와 반격 대기, 지하 복귀는 다른 트랜트 동작과 같은 시계를 쓴다.
+            bool greatSlam = playingTreant && action == Key.HeavyAttack && stage &&
+                stage.PlayingMove == BossMove.Slam && stage.ReducePatternMotion != null &&
+                !stage.ReducePatternMotion() && p.contact > 0;
+            if (greatSlam)
+            {
+                float hit = p.contact;
+                float gather = Ease(0, .108f * hit) * Ease(.61f * hit, .298f * hit);
+                float clutch = Ease(.42f * hit, .631f * hit) * Ease(.934f * hit, .812f * hit);
+                float stop = frame >= hit ? Ease(hit + 5.4f, hit + 1.41f) : 0;
+                pace *= 1f - .288f * gather;
+                pace *= 1f - .614f * clutch;
+                pace *= 1f - .801f * stop;
+            }
             elapsed += MotionStep((p.contact - frame) / rate, Time.deltaTime * pace);
             if (stage && action is Key.Heal or Key.ChargeHeavyAttack or Key.AllyDamageUp or Key.SelfBuff)
                 stage.Cue(action == Key.Heal ? MonsterCue.Heal :
@@ -430,6 +445,12 @@ namespace OZGL4.Monsters
                 if (frame == 0) treant.Prepare(p, view, delta, radius, view.Model.transform.lossyScale.y);
                 var position = view.transform.position + offset;
                 position.y = stage.GroundAt(view.transform.position) + offset.y;
+                if (greatSlam)
+                {
+                    // 망치가 방패 바로 앞에 닿게 해 숙인 몸통으로 플레이어를 덮지 않는다.
+                    float reach = Ease(.39f*p.contact, p.contact) * Ease(p.contact+46, p.contact+20);
+                    position -= delta.normalized * (Mathf.Min(2.54f, delta.magnitude*.304f) * reach);
+                }
                 view.Facing.position = position;
                 if (stage && action is Key.Attack or Key.HeavyAttack)
                 {

@@ -12,6 +12,7 @@ namespace GameLab.UI
         Mesh earthMesh;
         Material earthMaterial;
         float shockTime = 10, shockPower, shockSpeed;
+        float shockRange = 1;
         bool deepImpact, shockRing;
         Vector3 shockCenter;
         int shockCount;
@@ -53,7 +54,8 @@ namespace GameLab.UI
                 for (int x = -cells; x <= cells; x++)
                 {
                     var xy = new Vector2(x * width, y * width);
-                    var spot = o + new Vector3(xy.x, 0, xy.y);
+                    // Keep the pulse UVs and kick time in their original units.
+                    var spot = o + new Vector3(xy.x, 0, xy.y) * shockRange;
                     float ground = floor ? floor.transform.position.y + floor.SampleHeight(spot) : o.y;
                     spot.y = ground + (dragon ? .121f : .079f);
                     int j = p.Count;
@@ -76,11 +78,12 @@ namespace GameLab.UI
             earthMesh.SetTriangles(t, 0);
         }
 
-        void Shake(Vector3 o, float force, float oscillation, bool rock, bool deep)
+        void Shake(Vector3 o, float force, float oscillation, bool rock, bool deep, float range = 1)
         {
             shockTime = 0;
             shockCenter = o;
             shockPower = force;
+            shockRange = range;
             shockSpeed = oscillation;
             shockRing = rock;
             deepImpact = deep;
@@ -197,7 +200,7 @@ namespace GameLab.UI
                 float alpha = Ease(0, .163f, k) * (1 - Ease(.42f, 1, k));
                 var dir = new Vector3(Cos(a), 0, Sin(a));
                 var side = Vector3.Cross(up, dir);
-                var pos = shockCenter + dir * (distance + .845f * progress) + up * (.092f + .21f * rising);
+                var pos = shockCenter + dir * ((distance + .845f * progress) * shockRange) + up * (.092f + .21f * rising);
                 if (i % 3 != 0)
                 {
                     float factor = (.393f + .483f * x1) * (.89f + .84f * progress);
@@ -210,7 +213,7 @@ namespace GameLab.UI
                 {
                     float rise = 4 * k * (1 - k);
                     float scale = (.04f + .069f * x2) * Min(1, amp + .08f) * Min(1, rise * 2.38f);
-                    var center = shockCenter + dir * (distance + .39f * k * x1) + up * (.073f + rise * (.15f + .652f * x2 * x2) * amp);
+                    var center = shockCenter + dir * ((distance + .39f * k * x1) * shockRange) + up * (.073f + rise * (.15f + .652f * x2 * x2) * amp);
                     var edge = scale * (side * Cos(13 * k + seed) + up * Sin(13 * k + seed));
                     matter?.Carve(center - edge, center + dir * (.65f * scale), center + edge, dir, scale * .79f, scale * .472f, stone, seed, Color.Lerp(soil, mineral, x1), 4);
                 }
@@ -244,7 +247,7 @@ namespace GameLab.UI
                 if (step.Move == BossMove.Dive && part == 1)
                     Shake(heroAnchor, .338f, 1.58f, false, false);
                 if (step.Move == BossMove.Quake)
-                    Shake(heroAnchor, blocked ? .63f : .965f, .876f, true, true);
+                    Shake(heroAnchor, blocked ? .63f : .965f, .876f, true, true, Heartwood.QuakeScale);
                 if (step.Move == BossMove.Bark)
                     Shake(heroAnchor, blocked ? .461f : step.Soft ? .63f : .838f, 1.24f, true, false);
                 if (step.Move == BossMove.Roots && part == 0)
