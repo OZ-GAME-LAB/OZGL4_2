@@ -71,6 +71,7 @@ namespace OZGL4.Monsters
             closeUp = null;
             if (procession) procession.Finish();
             foley?.Silence();
+            EndOath();
             Douse();
             ReleaseStance();
             stage = null;

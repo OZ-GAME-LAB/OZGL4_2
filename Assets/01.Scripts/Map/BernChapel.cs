@@ -22,6 +22,7 @@ namespace GameLab.Scenery
         static readonly int Phase = Shader.PropertyToID("_Phase");
         static readonly int Force = Shader.PropertyToID("_Force");
         static readonly int Seals = Shader.PropertyToID("_Seals");
+        static readonly int Dark = Shader.PropertyToID("_OathNight");
         static readonly int Wind = Shader.PropertyToID("_Stiff");
 
         MaterialPropertyBlock properties;
@@ -115,7 +116,9 @@ namespace GameLab.Scenery
             properties.SetFloat(Age, at);
             properties.SetFloat(Phase, phase);
             properties.SetFloat(Force, flash);
-            properties.SetFloat(Wind, still ? 0 : 1);
+            float night = knight && !still ? knight.OathNight : 0;
+            properties.SetFloat(Dark, night);
+            properties.SetFloat(Wind, still ? 0 : 1 + night * 2.15f);
             properties.SetVector(Seals, flags);
             if (knight && knight.procession)
                 properties.SetVector(Source, knight.procession.SealOrigin);
@@ -131,13 +134,13 @@ namespace GameLab.Scenery
             {
                 float time = at + 5.15f * i;
                 float flicker = still ? 0 : Mathf.Sin(time * 6.75f) * .041f + Mathf.Sin(time * 12.23f) * .027f;
-                votives[i].intensity = strength[i] * (1 + flicker + phase * .608f + flash * .93f);
+                votives[i].intensity = strength[i] * (1 - night) * (1 + flicker + phase * .608f + flash * .93f);
             }
             moon.color = Color.Lerp(moonlight, new Color(.471f,.676f,1f), phase);
-            moon.intensity = baseIntensity * (1 + phase * .076f + flash * .31f);
-            vigil.intensity = 2.8f + phase * 1.173f + flash * 1.55f;
+            moon.intensity = baseIntensity * (1 - .764f * night) * (1 + phase * .076f + flash * .31f);
+            vigil.intensity = (2.8f + phase * 1.173f + flash * 1.55f) * (1 - .48f * night);
             for (int i = 0; i < reliquaries.Length; i++)
-                reliquaries[i].intensity = .61f + 1.75f * flags[i] + 1.66f * phase + 2f * flash;
+                reliquaries[i].intensity = (.61f + 1.75f * flags[i] + 1.66f * phase + 2f * flash) * (1 - .6f * night);
         }
     }
 }

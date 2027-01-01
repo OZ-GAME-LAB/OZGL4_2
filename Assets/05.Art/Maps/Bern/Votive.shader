@@ -26,7 +26,7 @@ Shader "OZGL4/Knights/Bern/Votive"
             #include "Sanctum.hlsl"
             CBUFFER_START(UnityPerMaterial)
             half4 _Tint;
-            float _Age, _Phase, _Force, _Style, _Stiff, _Level;
+            float _Age, _Phase, _Force, _Style, _Stiff, _Level, _OathNight;
             CBUFFER_END
             struct V { float4 pos:SV_POSITION;float2 uv:TEXCOORD0; float3 param:TEXCOORD1; };
             V Vert(float3 p:POSITION, float2 uv:TEXCOORD0, float4 at:TEXCOORD1)
@@ -83,7 +83,7 @@ Shader "OZGL4/Knights/Bern/Votive"
                 float r2=dot(p,p);
                 float t=_Age;
                 float s=i.param.x;
-                float e=_Level*(1+_Phase*.69+_Force*1.6);
+                float e=_Level*(1-_OathNight)*(1+_Phase*.69+_Force*1.6);
                 float light=0;
                 float silver=0;
                 if(_Style==0)

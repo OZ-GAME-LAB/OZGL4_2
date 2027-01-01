@@ -8,6 +8,14 @@ namespace OZGL4.Monsters
     {
         public BernFoley foley;
         BernCue? sweep;
+        AudioClip toll, draw, collapse;
+        void LoadOathSounds()
+        {
+            toll ??= Resources.Load<AudioClip>("GameLab/Boss/Resonance/VowBell");
+            draw ??= Resources.Load<AudioClip>("GameLab/Boss/Resonance/VowDraw");
+            collapse ??= Resources.Load<AudioClip>("GameLab/Boss/Resonance/VowRuin");
+
+        }
         float sounding;
 
         void Listen()
@@ -35,6 +43,12 @@ namespace OZGL4.Monsters
         {
             sweep = null;
             if (foley == null) return;
+            if (FinalStroke)
+            {
+                LoadOathSounds();
+                if (stage.ActionSpeed > 1.56f) foley.Play(Heave,1.14f);
+                else foley.Accent(draw,stage.ActionSpeed);
+            }
             bool ally = spirit;
             BernCue? preparation = ticket.Blow switch
             {
@@ -88,6 +102,7 @@ namespace OZGL4.Monsters
                 return;
             }
             if (!ticket.Strike) return;
+            if (FinalStroke && !ticket.FullyBlocked) foley.Accent(collapse);
             // 피격과 방패의 첫 소리는 BattleImpact가 담당한다. 잔향만 무기에 맞춘다.
             float pitch = ticket.FullyBlocked ? 1 : ticket.Blow switch
             {

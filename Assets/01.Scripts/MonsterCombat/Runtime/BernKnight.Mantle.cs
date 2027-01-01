@@ -89,7 +89,7 @@ namespace OZGL4.Monsters
             {
                 Renderer stream = messengers[i];
                 if (!stream) continue;
-                float t = (seconds - .157f - i * .051f) / .584f;
+                float t = (seconds - .489f - i * .084f) / .698f;
                 if (!rally || t <= 0 || t >= 1.35f || i + 1 >= battle.Encounter.UnitCount)
                 {
                     if (stream.enabled) stream.enabled = false;

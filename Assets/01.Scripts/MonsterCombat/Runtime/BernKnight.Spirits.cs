@@ -14,6 +14,13 @@ namespace OZGL4.Monsters
         {
             spirit.Wield(true);
             Transform anchor = spirit.Relic;
+            if (spirit.Role == BossAlly.Bram && spirit.TryGetComponent<BernRelic>(out var relic))
+            {
+                socketOffset = anchor.InverseTransformPoint(relic.steel.transform.position);
+                var dimensions = relic.steel.transform.localScale;
+                socketScale = new Vector3(1/dimensions.x, 1/dimensions.y, 1/dimensions.z);
+                socketOffset = Vector3.Scale(socketOffset, socketScale);
+            }
             openingGrip = anchor.position;
             openingFacing = anchor.rotation;
             // 부유 무기의 원점은 메시의 중앙이다. 손잡이가 원점인 본체의 검과 길이 계산이 다르다.

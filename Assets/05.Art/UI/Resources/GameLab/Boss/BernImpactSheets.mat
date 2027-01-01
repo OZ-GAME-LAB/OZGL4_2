@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BernImpactSheets
+  m_Shader: {fileID: 4800000, guid: 697f9bc54320a8a46b2cbf14aff59a44, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Basin:
+        m_Texture: {fileID: 2800000, guid: 18b5775e3212c8b4798b90b7f710f9b1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Cinder:
+        m_Texture: {fileID: 2800000, guid: 8dd368f820231d140b1d29f2cbc15af2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Dust:
+        m_Texture: {fileID: 2800000, guid: 6016cce85461f0843a9a0223d9aa74d2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Fissure:
+        m_Texture: {fileID: 2800000, guid: 086dfab7f220d6d479cf7babbf6f0f00, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Pyre:
+        m_Texture: {fileID: 2800000, guid: 992c326e8a8788f418cb27dbad501ed9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Depth: 0
+    - _Flat: 0
+    - _Sheets: 0
+    - _Test: 4
+    m_Colors: []
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

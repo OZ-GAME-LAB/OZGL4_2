@@ -37,7 +37,7 @@ namespace OZGL4.Monsters
              Role == BossAlly.LanceEcho && turn.DelayedLance);
         internal bool Defending => Role == BossAlly.Roth && !wielded && !dying &&
             (armContacts > 0 || demo && demo.Battle?.Encounter?.Boss?.Intercepts == true);
-        internal Transform OathAnchor => bearer ? bearer.chest : null;
+        internal Transform OathAnchor => bearer && !bearer.FinalStroke ? bearer.chest : null;
         internal Vector3 Sight => stage ? stage.AdventurerHome + Vector3.up * .824f : Rest;
         internal int Stored => Role == BossAlly.BladeEcho && demo && demo.Battle?.Encounter?.Boss is { } order
             && order.Move == BossMove.Memory ? Mathf.Min(order.Direct, 2) : 0;
@@ -52,7 +52,11 @@ namespace OZGL4.Monsters
                 if (!this || !shown || dying || !stage || !owner) return;
                 if (owner.TryGetComponent<BernKnight>(out var knight))
                 {
-                    if (destroyed) knight.foley?.Play(BernCue.Rout);
+                    if (destroyed)
+                    {
+                        knight.foley?.Play(BernCue.Rout);
+                        if (Role == BossAlly.Bram) knight.BreakOath(body.position);
+                    }
                     else if (Role.Weapon() == BernArm.Lance) knight.foley?.Play(BernCue.Catch);
                 }
                 if (destroyed)

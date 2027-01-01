@@ -64,7 +64,11 @@ namespace OZGL4.Monsters
 
         internal void Play(BernCue key, float pitch = 1)
         {
-            var clip = Get(key);
+            Accent(Get(key), pitch);
+        }
+
+        internal void Accent(AudioClip clip, float pitch = 1)
+        {
             if (!clip || channels == null || channels.Length == 0 || stopped || Level <= 0) return;
             var voice = channels[next];
             if (!voice || !voice.isActiveAndEnabled) return;

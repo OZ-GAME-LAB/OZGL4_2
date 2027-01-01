@@ -113,6 +113,7 @@ namespace GameLab.UI
                     RaiseTurnRibbon();
                     actors.ReducePatternMotion = ShortCast;
                     RenderPipelineManager.beginContextRendering += Render;
+                    RenderPipelineManager.endContextRendering += RestoreDive;
                     return;
                 }
                 SetupScene();
@@ -241,6 +242,7 @@ namespace GameLab.UI
         void RestoreDive(ScriptableRenderContext _, List<Camera> cameras)
         {
             RestoreJoints();
+            RestoreAisle();
             if (framed && lens)
             {
                 lens.transform.position = viewHome;
@@ -265,6 +267,7 @@ namespace GameLab.UI
                 if (knight)
                 {
                     AnnounceKnight();
+                    FrameOath();
                     return;
                 }
                 Show();
@@ -644,6 +647,7 @@ namespace GameLab.UI
             RenderPipelineManager.endContextRendering-=RestoreDive;
             RestoreDive(default, null);
             Suppress();
+            CloseChapel(true);
             if (knight) return;
             ClearProps();
             if (hud && hud.BossEffects == this)

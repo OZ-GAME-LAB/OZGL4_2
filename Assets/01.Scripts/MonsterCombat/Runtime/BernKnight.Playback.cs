@@ -58,10 +58,19 @@ namespace OZGL4.Monsters
             var next = battle.Encounter.Boss;
             summoning = next.Move == BossMove.Rally && next.Wave == 1;
             bool echo = next.Left.IsEcho() && !next.DelayedLance;
-            duration = still ? .095f : summoning ? 1.51f : echo ? .86f : next.Wave == 2 ? .08f : .61f;
+            duration = still ? .095f : summoning ? 2.53f : echo ? .86f : next.Wave == 2 ? .08f : .61f;
             seconds = 0;
             Sign = summoning ? ("소환", next.Move.Name()) : echo ? ("잔영", next.Left.Name()) : default;
-            if (summoning) foley?.Play(BernCue.Muster);
+            if (summoning)
+            {
+                foley?.Play(BernCue.Muster);
+                if (!still)
+                {
+                    BeginOath();
+                    LoadOathSounds();
+                    foley?.Accent(toll);
+                }
+            }
             swapping = true;
             bool switched = false;
             while (view && !battle.Finished && seconds < duration)
@@ -96,6 +105,7 @@ namespace OZGL4.Monsters
             if (!continuation || still) carried = null;
             spirit = step.Ally.IsArm() ? unit.GetComponent<BossCompanion>() : null;
             if (spirit) TakeSpirit();
+            if (Gathering && !still) BeginOath();
             ticket = step;
             impact = contact;
             PrepareMagic();
@@ -127,6 +137,7 @@ namespace OZGL4.Monsters
                     BernBlow.Cut => (.847f, .391f),
                     BernBlow.ReturnCut => (.735f, .264f),
                     BernBlow.Thrust => (.904f, .469f),
+                    BernBlow.Plunge when FinalStroke => (4.89f, 3.03f),
                     BernBlow.Plunge => (1.417f, .751f),
                     _ => (duration, hitAt)
                 };
@@ -163,7 +174,7 @@ namespace OZGL4.Monsters
             float weight = ticket.Blow switch
             {
                 BernBlow.Cleave => .084f,
-                BernBlow.Plunge => spirit ? .077f : 0,
+                BernBlow.Plunge => FinalStroke ? .124f : spirit ? .077f : 0,
                 BernBlow.Charge => .058f,
                 BernBlow.Bash => .067f,
                 BernBlow.Thrust => .042f,
@@ -201,6 +212,8 @@ namespace OZGL4.Monsters
 
         float WeaponStep(float dt, float step)
         {
+            if (FinalStroke && seconds < hitAt && seconds+step > hitAt-.231f)
+                return Min(step,Max(dt,.036f));
             if (still || spirit || step <= .044f) return step;
             float end = seconds + step;
             float limit = ticket.Blow switch
@@ -268,6 +281,7 @@ namespace OZGL4.Monsters
         // 경고가 끝나고 무기를 실제로 휘두르는 동안에만 처음 한 번 이름을 부른다.
         (string tag, string name) Caption(MonsterActionResolver.Step hit)
         {
+            if (FinalStroke) return ("최후의 서약", "브람, 성문을 열어라.");
             if (hit.Ally.IsArm())
                 return (hit.Blow switch
                 {
@@ -311,6 +325,12 @@ namespace OZGL4.Monsters
 
         internal void Pose(bool pause, bool quiet)
         {
+            PoseActor(pause, quiet);
+            if (oath != null) DisplayOath(pause, quiet);
+        }
+
+        void PoseActor(bool pause, bool quiet)
+        {
             if (!view || !stage || view.Dying)
             {
                 SettleLight();
@@ -335,8 +355,16 @@ namespace OZGL4.Monsters
                 if (!pause) AdvanceStrike();
                 if (spirit)
                 {
-                    Rest(quiet);
-                    if (!still) AttackArm();
+                    if (FinalStroke) StrikeTogether();
+                    else
+                    {
+                        if (!still)
+                        {
+                            AttackArm();
+                            LeadGuard();
+                        }
+                        Rest(quiet);
+                    }
                 }
                 else AttackPose();
                 Dress(quiet);
