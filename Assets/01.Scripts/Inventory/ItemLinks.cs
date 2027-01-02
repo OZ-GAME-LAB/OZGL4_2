@@ -9,10 +9,8 @@ public static partial class ItemLinks
     public static bool Direct(BagItem item) => item != null && item.Record.category == ItemCategory.Weapon &&
         (item.Record.Effect != EffectKey.Burn || LeavesEcho(item));
     public static bool LeavesEcho(BagItem item) => item.Record.FamilyId is 11002 or 11008;
-    // public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe;
-    // 전류와 홍옥 효과를 이어 주는 관인지 확인한다.
-    public static bool IsPipe(EffectKey key) => key is EffectKey.StraightPipe or EffectKey.ElbowPipe or EffectKey.ForkPipe or
-        EffectKey.ChargePipe or EffectKey.ValvePipe or EffectKey.CopyPipe or EffectKey.ResetPipe;
+    // 관의 종류와 덩굴 봉인 예외는 같은 전류 부품 표시를 사용한다.
+    public static bool IsPipe(EffectKey key) => key.IsCurrent(out var part) && part == CurrentPart.Pipe;
     // 들어온 길을 직각으로 꺾어 내보내는 관인지 확인한다. 밸브관은 어느 갈래를 열어도 몸통과 직각이다.
     internal static bool Bends(BagItem pipe) => pipe.Record.Effect is EffectKey.ElbowPipe or EffectKey.ValvePipe;
     public static bool CanEnhance(ItemRecord data) => data.category == ItemCategory.Weapon ||
@@ -20,6 +18,10 @@ public static partial class ItemLinks
         data.Effect is EffectKey.AdjacentAttackBonus or EffectKey.ColumnAttackBonus or EffectKey.RowBlockBonus;
     public static bool CanUse(ItemRecord data) => data.category is ItemCategory.Weapon or ItemCategory.Armor or ItemCategory.Consumable ||
         data.Effect is EffectKey.PulseCore or EffectKey.BladeWheel or EffectKey.Ember or EffectKey.RemedyPouch;
+    // 덩굴처럼 아이템을 봉인하는 효과가 묶을 수 있는 아이템인지 확인한다. 무기와 전류 부품(맥동 코어, 관)은 묶지 않는다.
+    // 기계기사는 코어로만 무기를 쓰므로, 코어가 묶이면 봉인을 풀 방법이 없어진다.
+    public static bool CanBind(ItemRecord data) => data.category != ItemCategory.Weapon && CanUse(data) &&
+        !data.Effect.IsCurrent(out _);
     public static bool Equipment(BagItem item) => item.Record.category is ItemCategory.Weapon or ItemCategory.Armor;
     public static bool Touches(BagItem single, BagItem target)
     {
@@ -54,6 +56,8 @@ public static partial class ItemLinks
         if(source.Record.category==ItemCategory.Gem && other.Record.id==11016 && Touches(source,other))return true;
         if(key is EffectKey.EchoPearl or EffectKey.TwinRuby or EffectKey.GamblerDie or EffectKey.BladeWheel)
             return (key==EffectKey.EchoPearl?LeavesEcho(other):Direct(other)) && Touches(source,other);
+        // 공명관은 입구와 출구를 포함해 상하좌우에 놓인 보석과 이어진다.
+        if (Resonates(source,other)) return true;
         if (key!=EffectKey.PulseCore && !IsPipe(key)) return false;
         for(int side=0;side<4;side++)
         {
@@ -77,6 +81,94 @@ public static partial class ItemLinks
         return false;
     }
 
+    // 공명관의 효과를 키우는 보석인지 확인한다. 상하좌우만 세고 대각선은 세지 않으며, 보석 연계가 없는 빛바랜 조각은 제외한다.
+    static bool Resonates(BagItem pipe, BagItem gem) => pipe.Record.Effect == EffectKey.ResonancePipe &&
+        gem.Record.category == ItemCategory.Gem && gem.Record.id != Gauntlet.FadedShard && Touches(pipe,gem);
+
+    // 공명관 상하좌우에 놓인 보석의 수
+    public static int Resonators(BagInventory bag, BagItem pipe, BagItem blocked = null)
+    {
+        int count = 0;
+        foreach (var gem in bag.Items) if (gem != blocked && Resonates(pipe,gem)) count++;
+        return count;
+    }
+
+    // 공명관이 다음 무기의 피해나 방패의 보호막에 더해 주는 수치. 보석 하나당 관의 수치만큼 늘어난다.
+    public static int Resonance(BagInventory bag, BagItem pipe, BagItem blocked = null) => Resonators(bag,pipe,blocked) * pipe.Record.value;
+
+    // 과열관에서 전류 길을 따라 cells 칸 떨어진 자리에 남아 있는 열. 바로 다음 칸이 1이고, 한 칸 멀어질 때마다 1씩 줄어든다.
+    public static int Heat(BagItem pipe, int cells) => Math.Max(0,pipe.Record.value - (cells - 1));
+
+    // 공명관과 과열관의 수치를 받는 장비인지 확인한다. 직격 무기는 피해가, 방패는 보호막이 늘어난다.
+    public static bool TakesBonus(BagItem item) => Direct(item) || Shield(item);
+
+    // 전류가 싣고 가는 추가 수치와 그 수치를 만든 관
+    public readonly struct Bonus
+    {
+        // 관이 없으면 null
+        public readonly BagItem[] pipes;
+        public readonly int amount;
+        internal Bonus(BagItem[] pipes, int amount)
+        {
+            this.pipes=pipes;
+            this.amount=amount;
+        }
+        // 관 하나의 수치를 더한 값
+        internal Bonus Add(BagItem pipe, int extra) => new(Append(pipes,pipe),amount + extra);
+        // 관은 그대로 두고 수치만 바꾼 값. 수치가 없으면 관도 담지 않는다.
+        internal Bonus Part(int share) => share > 0 ? new(pipes,share) : default;
+        public bool From(BagItem pipe) => pipes != null && Array.IndexOf(pipes,pipe) >= 0;
+    }
+
+    // 지난 과열관과 그 관을 지난 자리. at 은 코어에서 그 관까지 지나온 칸 수이다.
+    readonly struct Heater
+    {
+        internal readonly BagItem pipe;
+        internal readonly int at;
+        internal Heater(BagItem pipe, int at)
+        {
+            this.pipe=pipe;
+            this.at=at;
+        }
+    }
+
+    // 갈래마다 따로 이어지도록 원래 배열은 그대로 두고 하나를 더한 새 배열을 만든다. 이미 있으면 원래 배열을 돌려준다.
+    static BagItem[] Append(BagItem[] list, BagItem item)
+    {
+        if (list == null) return new[] { item };
+        if (Array.IndexOf(list,item) >= 0) return list;
+        var next = new BagItem[list.Length + 1];
+        list.CopyTo(next,0);
+        next[^1] = item;
+        return next;
+    }
+
+    // 지난 과열관을 기록한다. 같은 관을 다시 지나면 처음 온도로 돌아간다.
+    static Heater[] Ignite(Heater[] list, BagItem pipe, int at)
+    {
+        var next = new List<Heater>();
+        if (list != null) foreach (var heater in list) if (heater.pipe != pipe) next.Add(heater);
+        next.Add(new Heater(pipe,at));
+        return next.ToArray();
+    }
+
+    // walked 칸을 지나온 전류에 남아 있는 열을 모두 더한다.
+    static Bonus Warmth(Heater[] list, int walked)
+    {
+        var sum = default(Bonus);
+        if (list != null)
+            foreach (var heater in list)
+                if (Heat(heater.pipe,walked - heater.at) is > 0 and var heat) sum = sum.Add(heater.pipe,heat);
+        return sum;
+    }
+
+    // 관 하나를 따로 지나는 길의 번호. 교차관은 세로가 0, 가로가 1이고 다른 관과 장비는 모두 0이다.
+    static int Lane(BagItem item, int dir) => item.Record.Effect == EffectKey.CrossPipe ? dir % 2 : 0;
+
+    // dir 방향으로 들어온 길이 관의 side 면으로 나갈 수 있는지 확인한다. 교차관은 들어온 방향 그대로만 나간다.
+    static bool Leaves(BagItem pipe, int dir, int side) => side != (dir + 2) % 4 && Port(pipe,side) &&
+        (pipe.Record.Effect != EffectKey.CrossPipe || side == dir);
+
     static bool Port(BagItem pipe, int direction)
     {
         int side = (direction - pipe.QuarterTurns + 4) % 4;
@@ -88,6 +180,12 @@ public static partial class ItemLinks
             EffectKey.CopyPipe => side == 1 || side == 3,
             // 초기화관도 직선관과 같은 양쪽 두 방향을 잇는다.
             EffectKey.ResetPipe => side == 1 || side == 3,
+            // 공명관도 직선관과 같은 양쪽 두 방향을 잇는다.
+            EffectKey.ResonancePipe => side == 1 || side == 3,
+            // 과열관도 직선관과 같은 양쪽 두 방향을 잇는다.
+            EffectKey.OverheatPipe => side == 1 || side == 3,
+            // 교차관은 네 방향이 모두 열려 있다. 어느 면으로 나갈지는 Leaves 가 정한다.
+            EffectKey.CrossPipe => true,
             // 밸브관은 T자의 몸통과 열린 갈래 하나만 잇는다. 닫힌 갈래는 막혀 있다.
             EffectKey.ValvePipe => side == 3 || side == ValveOutlet(pipe),
             EffectKey.ElbowPipe => side == 0 || side == 3,
@@ -164,9 +262,18 @@ public static partial class ItemLinks
     // - 복제관을 지나면 그 전류가 다음에 발동하는 장비를 copy(장비, 복제관)로 알려 준다. 추가 발동은 전류를 쓰지 않는다.
     //   장비 없이 복제관을 연달아 지나면 마지막 하나만 적용되고, 갈림관 뒤에서는 두 갈래를 통틀어 먼저 발동한 장비 하나에만 적용된다.
     //   복제관 하나는 한 번 쏠 때 한 번만 적용된다.
+    // - 공명관을 지나면 그 전류가 다음에 발동하는 직격 무기나 룰렛, 방패 하나를 tune(장비, 추가 수치)로 알려 준다. copy 보다 먼저 부른다.
+    //   무기는 피해가, 방패는 보호막이 늘어난다. 직격하지 않는 무기와 방패가 아닌 방어구는 건너뛴다. 받을 장비 없이 여러 개를 지나면 수치를 모두 더한다.
+    //   갈림관에서 전류가 나뉘면 추가 수치도 반씩 나눈다. 홀수면 남는 1은 사라지고, 1이면 시계 방향 첫 갈래로만 간다.
+    //   전류가 1이라 한 갈래로만 흐르면 추가 수치도 나누지 않는다. 공명관 하나는 한 바퀴에 한 번만 적용된다.
+    // - 과열관을 지나면 그 뒤로 발동하는 직격 무기와 룰렛, 방패를 heat(장비, 추가 수치)로 알려 준다. copy 보다 먼저 부른다.
+    //   수치는 관에서 장비에 들어간 칸까지 전류가 지나온 칸 수로 정한다. 빈칸과 다른 관, 여러 칸짜리 장비 안에서 지난 칸도 모두 센다.
+    //   열이 남아 있는 동안 여러 장비에 적용되고, 과열관이 여러 개면 남은 열을 더한다. 갈림관에서 나뉘지 않는다.
     // - 같은 관과 장비는 한 번 쏠 때 한 번만 지나간다. 이미 지난 관을 다시 만나면 그 앞에서 멈춘다.
+    //   교차관은 가로와 세로를 서로 다른 길로 보므로 방향마다 한 번씩 지나갈 수 있다.
     // - 초기화관을 지나면 그 뒤로 흐르는 전류가 관의 수치로 바뀌고 새 바퀴가 시작된다.
-    //   새 바퀴에서는 이미 지난 관을 다시 지나고, 이미 발동한 무기도 전류를 내고 다시 발동하며, 증폭관도 다시 적용된다.
+    //   새 바퀴에서는 이미 지난 관을 다시 지나고, 이미 발동한 무기도 전류를 내고 다시 발동하며, 증폭관과 공명관, 과열관도 다시 적용된다.
+    //   아직 쓰지 않은 공명관의 추가 수치와 남은 열은 초기화관을 지나도 이어진다.
     //   방어구와 룰렛은 다시 발동하지 않는다. 초기화관은 하나당 한 번만 작동하므로 바퀴 수는 놓인 초기화관 수를 넘지 않는다.
     // - boost 는 전류를 실제로 늘리거나 초기화한 관을 지난 순서대로 알려 준다.
     // - probe 가 true 이면 전류의 양은 그대로 두고 닿을 수 있는 곳만 찾는다.
@@ -175,7 +282,8 @@ public static partial class ItemLinks
     public static int Flow(BagInventory bag, BagItem core, int power, Func<BagItem,int,int> spend,
         List<BagItem> route = null, Action<CurrentLeg> leg = null, Action<CurrentEnd> wall = null,
         Action<BagItem,int,int> split = null, Action<BagItem,BagItem> copy = null, Action<BagItem> boost = null, bool probe = false,
-        Action<CurrentLevel> level = null, BagItem blocked = null)
+        Action<CurrentLevel> level = null, BagItem blocked = null,
+        Action<BagItem,Bonus> tune = null, Action<BagItem,Bonus> heat = null)
     {
         // var passed = new HashSet<BagItem> { core };
         // 초기화관을 지나지 않은 전류의 바퀴. 뒤 바퀴에서 지난 관과 장비도 함께 담는다.
@@ -188,19 +296,20 @@ public static partial class ItemLinks
         var copied = new HashSet<BagItem>();
         // 모든 갈래에서 쓰지 못하고 남은 전류의 합
         long left = 0;
-        // power 는 이 갈래에 흐르는 전류, copier 는 다음 장비를 기다리는 복제관, previous 는 이 갈래가 마지막으로 지난 구간의 순번, lap 은 이 갈래가 속한 바퀴
-        void Walk(BagItem from, Vector2Int last, int dir, int power, BagItem copier, int previous, Lap lap)
+        // power 는 이 갈래에 흐르는 전류, copier 는 다음 장비를 기다리는 복제관, tuner 는 다음 무기나 방패를 기다리는 공명관의 추가 수치, heaters 는 지나온 과열관, walked 는 코어에서 지나온 칸 수, previous 는 이 갈래가 마지막으로 지난 구간의 순번, lap 은 이 갈래가 속한 바퀴
+        void Walk(BagItem from, Vector2Int last, int dir, int power, BagItem copier, Bonus tuner, Heater[] heaters, int walked, int previous, Lap lap)
         {
             void Advance(BagItem to, Vector2Int entry)
             {
-                lap.passed.Add(to);
-                whole.passed.Add(to);
+                lap.passed.Add((to,Lane(to,dir)));
+                whole.passed.Add((to,Lane(to,dir)));
                 leg?.Invoke(new CurrentLeg(from,to,last,entry,previous));
                 previous = legs++;
             }
             var cell = last + Step[dir];
             for (; power > 0 && bag.IsOpen(cell); cell += Step[dir])
             {
+                walked++;
                 var next = bag.ItemAt(cell);
                 // 여러 칸짜리 장비는 마지막으로 지난 칸에서 다음 구간이 이어진다.
                 if (next == from) { last = cell; continue; }
@@ -210,7 +319,7 @@ public static partial class ItemLinks
                 {
                     int back = (dir + 2) % 4;
                     // if (!Port(next,back) || !passed.Add(next))
-                    if (!Port(next,back) || lap.passed.Contains(next))
+                    if (!Port(next,back) || lap.passed.Contains((next,Lane(next,dir))))
                     {
                         // 막힌 관 앞에서 멈춘 전류도 남은 전류로 센다.
                         left += power;
@@ -222,7 +331,7 @@ public static partial class ItemLinks
                     if (next.Record.Effect == EffectKey.ResetPipe && restarted.Add(next))
                     {
                         lap = new Lap();
-                        lap.passed.Add(next);
+                        lap.passed.Add((next,Lane(next,dir)));
                         if (!probe) power = Math.Max(1,next.Record.value);
                         boost?.Invoke(next);
                     }
@@ -235,33 +344,52 @@ public static partial class ItemLinks
                     }
                     if (power != before) level?.Invoke(new CurrentLevel(previous,power,cell));
                     if (next.Record.Effect == EffectKey.CopyPipe && !copied.Contains(next)) copier = next;
+                    // 보석이 닿은 공명관만 다음 무기나 방패를 기다린다. 이미 기다리는 추가 수치가 있으면 더한다.
+                    if (next.Record.Effect == EffectKey.ResonancePipe && Resonance(bag,next,blocked) is > 0 and var ring) tuner = tuner.Add(next,ring);
+                    if (next.Record.Effect == EffectKey.OverheatPipe) heaters = Ignite(heaters,next,walked);
                     // 갈림관의 첫 갈래와 둘째 갈래로 갈 전류. 다른 관은 출구가 하나라 그대로 내보낸다.
                     int share = power, second = 0;
+                    // 갈래마다 가져갈 공명관의 추가 수치
+                    Bonus carried = tuner, other = default;
                     if (next.Record.Effect == EffectKey.ForkPipe)
                     {
                         second = probe ? power : power / 2;
                         share = Math.Max(1,second);
                         split?.Invoke(next,share,second);
+                        // 두 갈래로 모두 흐를 때만 공명관의 추가 수치를 전류와 같은 방법으로 나눈다.
+                        if (second > 0 && tuner.amount > 0)
+                        {
+                            other = tuner.Part(tuner.amount / 2);
+                            carried = tuner.Part(Math.Max(1,tuner.amount / 2));
+                        }
                     }
                     for (int side=0; side<4; side++)
                     {
-                        if (side == back || !Port(next,side)) continue;
+                        if (!Leaves(next,dir,side)) continue;
                         if (share > 0 && share != power) level?.Invoke(new CurrentLevel(previous,share,cell,Step[side]));
-                        if (share > 0) Walk(next,cell,side,share,copier,previous,lap);
+                        if (share > 0) Walk(next,cell,side,share,copier,carried,heaters,walked,previous,lap);
                         share = second;
+                        carried = other;
                     }
                     return;
                 }
                 // if (!Equipment(next) && next.Record.Effect != EffectKey.BladeWheel || passed.Contains(next)) continue;
-                if (!Equipment(next) && next.Record.Effect != EffectKey.BladeWheel || lap.passed.Contains(next)) continue;
+                if (!Equipment(next) && next.Record.Effect != EffectKey.BladeWheel || lap.passed.Contains((next,0))) continue;
                 // 새 바퀴에서 다시 발동하는 것은 무기뿐이다.
-                if (whole.passed.Contains(next) && next.Record.category != ItemCategory.Weapon) continue;
+                if (whole.passed.Contains((next,0)) && next.Record.category != ItemCategory.Weapon) continue;
                 int cost = spend(next,power);
                 // 지나치기만 한 장비는 전류가 더 많은 다른 갈래에서 발동할 수 있다.
                 if (cost < 0 || cost > power) continue;
                 power -= cost;
                 Advance(next,cell);
                 if (cost > 0) level?.Invoke(new CurrentLevel(previous,power,cell,gear:true));
+                bool boosted = TakesBonus(next) || next.Record.Effect == EffectKey.BladeWheel;
+                if (tuner.amount > 0 && boosted)
+                {
+                    tune?.Invoke(next,tuner);
+                    tuner = default;
+                }
+                if (heat != null && boosted && Warmth(heaters,walked) is { amount: > 0 } warm) heat(next,warm);
                 if (copier != null)
                 {
                     if (copied.Add(copier)) copy?.Invoke(next,copier);
@@ -275,14 +403,15 @@ public static partial class ItemLinks
             wall?.Invoke(new CurrentEnd(from,last,cell-Step[dir],Step[dir],previous));
         }
         level?.Invoke(new CurrentLevel(-1,power,core.Position));
-        Walk(core,core.Position,(1+core.QuarterTurns)%4,power,null,-1,whole);
+        Walk(core,core.Position,(1+core.QuarterTurns)%4,power,null,default,null,0,-1,whole);
         return (int)Math.Min(int.MaxValue,left);
     }
 
     // 전류가 흐르는 한 바퀴. 이 바퀴에서 지난 관과 장비, 증폭관이 이미 적용됐는지를 담는다.
+    // 교차관은 가로와 세로를 따로 담는다.
     sealed class Lap
     {
-        internal readonly HashSet<BagItem> passed = new();
+        internal readonly HashSet<(BagItem item,int lane)> passed = new();
         internal bool charged;
     }
     public static List<BagItem> Trace(BagInventory bag, BagItem start, List<BagItem> route = null, Action<BagItem,BagItem> edge = null, BagItem blocked = null)
@@ -297,21 +426,22 @@ public static partial class ItemLinks
                 link => edge?.Invoke(link.from,link.to),probe:true,blocked: blocked);
             return result;
         }
-        var visited = new HashSet<BagItem> { start };
+        // 이미 지난 관과 찾은 무기. 교차관은 가로와 세로를 따로 담는다.
+        var visited = new HashSet<(BagItem item,int lane)> { (start,0) };
         bool ruby = start.Record.Effect == EffectKey.AdjacentAttackBonus;
         void Walk(Vector2Int from, int dir)
         {
             var cell = from + Step[dir];
             if (!bag.IsOpen(cell)) return;
             var next = bag.ItemAt(cell);
-            if (next == null || next == blocked || visited.Contains(next)) return;
+            if (next == null || next == blocked || visited.Contains((next,Lane(next,dir)))) return;
             // 홍옥은 기존 무기 판정 유지
             // if (Equipment(next))
             if (Equipment(next) || (!ruby && next.Record.Effect==EffectKey.BladeWheel))
             {
                 if (!ruby || next.Record.category == ItemCategory.Weapon)
                 {
-                    visited.Add(next);
+                    visited.Add((next,0));
                     result.Add(next);
                     edge?.Invoke(bag.ItemAt(from),next);
                 }
@@ -319,11 +449,11 @@ public static partial class ItemLinks
             }
             int back = (dir + 2) % 4;
             if (!Port(next,back)) return;
-            visited.Add(next);
-            route?.Add(next);
+            visited.Add((next,Lane(next,dir)));
+            if (route != null && !route.Contains(next)) route.Add(next);
             edge?.Invoke(bag.ItemAt(from),next);
             for (int side=0; side<4; side++)
-                if (side != back && Port(next,side)) Walk(cell,side);
+                if (Leaves(next,dir,side)) Walk(cell,side);
         }
         if (ruby)
             for (int dir=0; dir<4; dir++) Walk(start.Position,dir);

@@ -179,6 +179,20 @@ namespace GameLab.UI
                 // 복제관이 추가한 발동은 마나 대신 효과 비율을 보여 준다.
                 if(step.Copier!=null)value=$"추가 발동 · 효과 {step.Copier.Record.value}%";
                 forecast.Row($"{i+1}   {node.Record.displayName}",value,Badge(node),true);
+                // 공명관과 과열관이 이 장비에 더해 주는 수치. 관이 여러 개면 개수와 합계를 보여 준다.
+                if(step.Copier==null)
+                {
+                    string gain=node.Record.category==ItemCategory.Armor?"보호막":"피해";
+                    Boost(step.Tuning,gain);
+                    Boost(step.Heat,gain);
+                }
+                void Boost(ItemLinks.Bonus bonus,string stat)
+                {
+                    if(bonus.pipes==null)return;
+                    var first=bonus.pipes[0];
+                    forecast.Row(first.Record.displayName+(bonus.pipes.Length>1?$" {bonus.pipes.Length}개":""),
+                        $"{stat} +{bonus.amount}",Badge(first),nested:true);
+                }
                 // 추첨의 모든 결과에서 이 장비가 실제로 받는 효과만 해당 순번 아래에 놓는다.
                 if(relay.Outcomes.Any(o=>o.Steps[i].Item!=step.Item))continue;
                 var links=step.Links.Where(link=>relay.Outcomes.All(o=>o.Steps[i].Links.Contains(link)));
@@ -229,6 +243,27 @@ namespace GameLab.UI
             if(charger!=null && entry.source.Record.Effect==EffectKey.ChargePipe && !plan.boosts.Contains(entry.source))
                 forecast.Row("이미 늘어난 전류는 더 늘지 않습니다.");
             if(entry.source.Record.Effect==EffectKey.ResetPipe)forecast.Row("이미 쓴 무기도 다시 발동합니다.");
+            if(entry.source.Record.Effect==EffectKey.CrossPipe)forecast.Row("가로와 세로 전류가 섞이지 않습니다.");
+            // 공명관 옆에 놓인 보석 수와 다음 무기나 방패에 더해지는 수치를 보여 준다.
+            if(entry.source.Record.Effect==EffectKey.ResonancePipe)
+            {
+                int gems=ItemLinks.Resonators(battle.Pack.Inventory,entry.source,battle.Pack.Captured);
+                if(gems==0)forecast.Row("상하좌우에 보석이 없습니다.");
+                else
+                {
+                    // 초기화관을 지나 다시 지나가면 지나간 횟수도 함께 보여 준다.
+                    int hits=plan.legs.Count(leg=>leg.to==entry.source);
+                    forecast.Row($"인접한 보석 {gems}개",$"다음 무기 · 방패 +{ItemLinks.Resonance(battle.Pack.Inventory,entry.source,battle.Pack.Captured)}"+
+                        (hits>1?$" × {hits}회":""));
+                    if(!plan.tuners.Any(t=>t.From(entry.source)))forecast.Row("이번 전류에서는 적용되지 않습니다.");
+                }
+            }
+            // 과열관의 수치가 거리에 따라 줄어드는 규칙과, 이번 전류에서 쓰이는지를 보여 준다.
+            if(entry.source.Record.Effect==EffectKey.OverheatPipe)
+            {
+                forecast.Row($"바로 다음 칸 +{entry.source.Record.value}","한 칸마다 −1");
+                if(!plan.heats.Any(h=>h.From(entry.source)))forecast.Row("이번 전류에서는 적용되지 않습니다.");
+            }
             // 전류가 모자라 발동하지 못하는 장비가 있으면 알려 준다.
             if(plan.Skipped)forecast.Row("전류가 모자란 장비는 지나칩니다.");
             if(limit<guaranteed)forecast.Note($"이어서 {guaranteed-limit}회 더 발동");
@@ -339,6 +374,13 @@ namespace GameLab.UI
                         time+=.116f;
                         continue;
                     }
+                    // 장비의 수치를 늘린 공명관과 과열관에는 관마다 만드는 가장 큰 수치를 한 번만 표시한다.
+                    foreach(var tuner in steps[i].Tuning.pipes ?? System.Array.Empty<BagItem>())
+                        if(!steps.Take(i).Any(s=>s.Tuning.From(tuner)))
+                            relayView.Mark(tuner,1,"+"+ItemLinks.Resonance(battle.Pack.Inventory,tuner,battle.Pack.Captured),time-.019f,model,false);
+                    foreach(var heater in steps[i].Heat.pipes ?? System.Array.Empty<BagItem>())
+                        if(!steps.Take(i).Any(s=>s.Heat.From(heater)))
+                            relayView.Mark(heater,1,"+"+heater.Record.value,time-.019f,model,false);
                     bool shared=relay.Outcomes.Any(o=>o.RolledWeapon==end);
                     // 다시 발동하는 장비에는 처음 순번을 그대로 두고, 위쪽에 전체 발동 횟수를 한 번만 더한다.
                     int nth=Times(i+1,end);

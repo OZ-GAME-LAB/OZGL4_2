@@ -40,6 +40,11 @@ namespace OZGL4.BattleCore
             internal readonly List<int> currents=new();
             // 복제관이 추가한 발동이면 그 복제관, 원래 발동이면 null. 코어를 쓸 때만 채우며 steps 와 순서가 같다.
             internal readonly List<BagItem> copiers=new();
+            // 각 단계의 장비에 적용되는 공명관들과 늘어나는 피해나 보호막. 없으면 비어 있다. 코어를 쓸 때만 채우며 steps 와 순서가 같다.
+            // 전류를 내보내는 순간의 보석으로 정하므로, 연쇄 도중에 새로 얻은 보석은 세지 않는다.
+            internal readonly List<ItemLinks.Bonus> tuners=new();
+            // 각 단계의 장비에 적용되는 과열관들과 늘어나는 피해나 보호막. 없으면 비어 있다. 코어를 쓸 때만 채우며 steps 와 순서가 같다.
+            internal readonly List<ItemLinks.Bonus> heats=new();
             // 이번 전류를 늘리거나 초기화한 관. 지난 순서대로 담고, 다시 늘리면 또 담는다.
             internal readonly List<BagItem> boosts=new();
             // 이번 전류를 늘려 준 증폭관. 지나지 않으면 null
@@ -92,6 +97,7 @@ namespace OZGL4.BattleCore
             int Price(BagItem gear,int power) => gear.Awakened ? power : ManaCost(gear,true);
             plan.Leftover=ItemLinks.Flow(bag,core,mana,(node,power) =>
             {
+                // 덩굴에 묶인 장비는 발동하지 않고 전류도 쓰지 않은 채 지나간다.
                 if (IsBound(node)) return -1;
                 int cost;
                 if(node.Record.Effect==EffectKey.BladeWheel)
@@ -118,6 +124,8 @@ namespace OZGL4.BattleCore
                     plan.prices.Add(cost);
                     plan.currents.Add(power);
                     plan.copiers.Add(null);
+                    plan.tuners.Add(default);
+                    plan.heats.Add(default);
                 }
                 return cost;
             },plan.pipes,
@@ -134,8 +142,15 @@ namespace OZGL4.BattleCore
                 plan.prices.Add(0);
                 plan.currents.Add(plan.currents[^1]-plan.prices[^2]);
                 plan.copiers.Add(copier);
+                // 추가 발동에도 공명관과 과열관의 수치가 들어가며, 원래 위력과 함께 복제관의 비율로 줄어든다.
+                plan.tuners.Add(plan.tuners[^1]);
+                plan.heats.Add(plan.heats[^1]);
                 plan.arrivals.Add(plan.arrivals[^1]);
-            },plan.boosts.Add,level:plan.levels.Add,blocked: Captured);
+            },plan.boosts.Add,level:plan.levels.Add,blocked: Captured,
+            // 방금 발동한 장비에 공명관의 수치를 더한다.
+            tune:(_,bonus) => plan.tuners[^1]=bonus,
+            // 방금 발동한 장비에 과열관의 열을 더한다.
+            heat:(_,bonus) => plan.heats[^1]=bonus);
         }
 
         // 밸브관의 열린 갈래를 반대쪽으로 바꾼다. 내 턴에만 바꿀 수 있고 마나와 횟수 제한은 없다.
@@ -155,6 +170,10 @@ namespace OZGL4.BattleCore
 
         // 지금 발동의 효과 비율(%). 복제관의 추가 발동일 때만 100보다 작다.
         int copyPower=100;
+        // 지금 발동하는 무기의 피해나 방패의 보호막에 공명관이 더해 주는 수치. 공명관을 지나지 않았으면 0
+        int tuned;
+        // 지금 발동하는 무기의 피해나 방패의 보호막에 과열관이 더해 주는 수치. 열이 남아 있지 않으면 0
+        int heated;
         // 추가 발동의 수치에 비율을 적용한다. 소수점은 버리고, 원래 효과가 있으면 최소 1을 남긴다.
         int Share(int amount) => copyPower==100 || amount<=0 ? amount : Math.Max(1,amount*copyPower/100);
 
@@ -310,7 +329,7 @@ namespace OZGL4.BattleCore
             // 12/19 전찬우 · 채굴한 보석은 다음 사용부터 · AI 확인 시 사용자에게 변경 안내
             // finally { revealing=false; }
             // finally { newShard=null; revealing=false; }
-            finally { StrikeMana=0; Absorbed=null; copyPower=100; freshGems.Clear(); revealing=false; }
+            finally { StrikeMana=0; Absorbed=null; copyPower=100; tuned=heated=0; freshGems.Clear(); revealing=false; }
         }
 
         // 12/19 전찬우 · 예측과 실제 사용 순서 및 비용 공유 · AI 확인 시 사용자에게 변경 안내
@@ -406,6 +425,10 @@ namespace OZGL4.BattleCore
                 if (BrokeMelee && copier != null && IsDirect(node) && node.Data.AttackStyle == AttackStyle.Melee) continue;
                 StrikeEvaded = false;
                 copyPower=copier?.Record.value ?? 100;
+                var tuner=at<plan.tuners.Count ? plan.tuners[at] : default;
+                tuned=tuner.amount;
+                var warm=at<plan.heats.Count ? plan.heats[at] : default;
+                heated=warm.amount;
                 // 화면 연출이 이번 장비의 실제 대상을 따라가도록 알린다.
                 if (projection==null)
                 {
@@ -477,6 +500,7 @@ namespace OZGL4.BattleCore
                 // var path = Apply(step, slot, roll ? 100+plan.WheelBonus : 100, links, cost, source==step, core);
                 var path = Apply(step, actual, (roll ? 100+plan.WheelBonus : 100)*copyPower/100, links, basis, source==step, core);
                 copyPower=100;
+                tuned=heated=0;
                 if (step.Record.category == ItemCategory.Consumable) ArmCitrine(step,links);
                 CommitBossStep(step, actual, blockBefore);
                 CommitBinding(step, actual, core);
@@ -492,7 +516,7 @@ namespace OZGL4.BattleCore
                 }
                 if (projection != null)
                 {
-                    if (projection.CompleteStep(new StepForecast(node, step, cost, links, path, StrikeBeat, copier), echo, enemies)) break;
+                    if (projection.CompleteStep(new StepForecast(node, step, cost, links, path, StrikeBeat, copier, tuner, warm), echo, enemies)) break;
                     continue;
                 }
                 // 이번 타격과 보석 연계 정산 후 각성
@@ -500,6 +524,12 @@ namespace OZGL4.BattleCore
                 Absorbed=awaken ? bag.Awaken(step, protectedItem ?? Captured) : null;
                 if(Absorbed!=null)StrikeReward=step;
                 Record?.Step(step,links,battle.Turn,actor.CurrentBlock-blockBefore);
+                // 가방 연출에서 공명관과 과열관을 장비와 잇는 빛을 보여 준다.
+                if (copier==null)
+                {
+                    if (tuner.pipes!=null) links.AddRange(tuner.pipes);
+                    if (warm.pipes!=null) links.AddRange(warm.pipes);
+                }
                 Triggered?.Invoke(step, links, path);
                 if (step.Record.category == ItemCategory.Consumable) bag.Remove(step);
                 battle.ItemComplete();
@@ -539,7 +569,8 @@ namespace OZGL4.BattleCore
                 case EffectKey.Block:
                 case EffectKey.Crescent:
                     // int block = Guard(item,links);
-                    int block = Share(Guard(item,links));
+                    // 공명관이나 과열관을 지난 전류로 발동한 방패는 그 수치만큼 보호막을 더 얻는다.
+                    int block = Share(Guard(item,links) + (ItemLinks.Shield(item) ? tuned+heated : 0));
                     if (d.id==12001) woodUses++;
                     if (d.id==12010) forge.heat=0;
                     else ShieldBonus(item, true);

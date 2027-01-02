@@ -106,6 +106,15 @@ namespace GameLab.UI
                 if(linked.Count==0)Warning("화살표 방향에 발동할 장비가 없습니다.");
                 else Row("전류 경로",string.Join(" · ",linked.Select(i=>i.Record.displayName)));
             }
+            // 가방에 놓인 공명관은 옆에 놓인 보석 수와 더해지는 수치를 보여 준다.
+            else if(d.Effect==EffectKey.ResonancePipe && placed)
+            {
+                int near=ItemLinks.Resonators(bag,item);
+                if(near==0)Warning("상하좌우에 보석을 놓으세요.");
+                else Row($"인접한 보석 {near}개",$"다음 무기 · 방패 +{ItemLinks.Resonance(bag,item)}");
+            }
+            // 과열관은 거리에 따라 줄어드는 수치를 보여 준다.
+            else if(d.Effect==EffectKey.OverheatPipe)Row($"바로 다음 칸 +{d.value}","한 칸마다 −1");
             else if(d.Effect==EffectKey.BladeWheel && placed)
             {
                 var groups=ItemLinks.NearbyWeapons(bag,item).GroupBy(v=>v.Record.FamilyId).ToArray();

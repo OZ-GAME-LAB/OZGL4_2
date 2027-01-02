@@ -103,6 +103,9 @@ namespace OZGL4.BattleCore
             }
             if (!boosted) hit.power+=boost;
             hit.power+=borrowedPower;
+            // 공명관을 지난 전류로 발동한 무기는 옆에 놓인 보석 수만큼 더 강하게 때린다.
+            // 과열관을 지난 전류라면 남은 열만큼 더 강하게 때린다.
+            if (ItemLinks.Direct(item)) hit.power+=tuned+heated;
             foreach(var (die,weapon) in rolls)
             {
                 if(weapon!=item || spent.Contains(die) || BoundByTree(die))continue;

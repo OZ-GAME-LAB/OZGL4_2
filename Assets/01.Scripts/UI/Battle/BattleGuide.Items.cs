@@ -408,6 +408,14 @@ namespace GameLab.UI
                         forecast.FinishBody();
                     }
                     return;
+                // 코어에 이어지지 않은 공명관도 옆에 놓인 보석 수를 보여 준다.
+                case EffectKey.ResonancePipe:
+                    int gems=ItemLinks.Resonators(bag,item,pack.Captured);
+                    if(gems==0)forecast.End("인접한 보석 없음","상하좌우에 보석 필요",true);
+                    else forecast.End($"인접한 보석 {gems}개",$"다음 무기 · 방패 +{ItemLinks.Resonance(bag,item,pack.Captured)}");
+                    return;
+                // 코어에 이어지지 않은 과열관은 수치가 줄어드는 규칙을 보여 준다.
+                case EffectKey.OverheatPipe:forecast.End($"바로 다음 칸 +{d.value}","한 칸마다 −1");return;
                 case EffectKey.Moonwell:forecast.End("마나 상한",player.MaxMp.ToString());return;
                 case EffectKey.Feather:forecast.End("전투 시작 조건",ItemLinks.HasSpace(bag,item)?"인접 빈칸 있음":"인접 빈칸 필요");return;
             }

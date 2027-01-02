@@ -148,7 +148,7 @@ namespace OZGL4.Monsters
         internal void BindVine(BagItem item)
         {
             if (Move == BossMove.Grove && bound == null && item != null &&
-                item.Record.category != ItemCategory.Weapon && ItemLinks.CanUse(item.Record)) bound = item;
+                ItemLinks.CanBind(item.Record)) bound = item;
         }
 
         internal BossTurn Copy() => (BossTurn)MemberwiseClone();

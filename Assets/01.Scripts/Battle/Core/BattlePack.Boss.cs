@@ -28,8 +28,9 @@ namespace OZGL4.BattleCore
                     break;
                 }
 
+            // 전류 부품과 무기는 제외하고, 비상 주머니는 회복약이 남아 있을 때만 묶는다.
             static bool Available(BagItem item) =>
-                item.Record.category != ItemCategory.Weapon && ItemLinks.CanUse(item.Record) &&
+                ItemLinks.CanBind(item.Record) &&
                 (item.Record.Effect != EffectKey.RemedyPouch || item.Bottles > 0 && item.HealPerBottle > 0);
         }
 
